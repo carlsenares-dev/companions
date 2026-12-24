@@ -21,6 +21,8 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 // The animation that is picked in the editor: one for "Now and then", which has a Show me of its own by the name of the move, so
 // the log says which one played. It is done on the spot, wherever there is a floor, and takes 5.4 s, always the same.
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
+// An app that every computer has, by the name of the file that stands for it; and how many of the first apps in the list are looked at.
+const APP = { macOS: 'Safari.app', Windows: 'Microsoft Edge.lnk' }, FIRST_APPS = 12;
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -251,7 +253,7 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       await closed(await colorAndClose());
       const drafts = app.drafts();
       if (drafts.length !== 1) throw new Error(`${drafts.length} are kept, not one`);
-      const [{ id }] = drafts;
+      const { id } = JSON.parse(drafts[0].text).source;   // (the skin's: its file has a name of its own)
       await openSettings();
       for (const on of [`roster:${FOR_BIT}`, `skin:continue:${FOR_BIT}:${id}`]) await byHand({ do: 'press', on });
       begun = id;
@@ -303,6 +305,38 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       return `${PICK.move}, ${r.ms} ms`;
     });
     if (second) try { await remove(second); } catch (e) { note(`the companion with the picked animation is still there: ${e.message}`); }
+    // One of an app's icon. Only here are there real apps: which ones is up to the computer, so of the list only counts are said.
+    async function lookFor(what, ms) {
+      for (const end = now() + ms; ; await sleep(250)) { const seen = await byHand({ do: 'look' }); if (what(seen) || now() > end) return seen; }
+    }
+    await check('the apps on this computer are listed with their icons, and one that is picked has companions to choose from', async () => {
+      for (const on of ['makeentry', 'made:app']) await byHand({ do: 'press', on });
+      const from = now(), known = ({ apps = 0, icons = 0, without = 0 }) => apps > 0 && icons + without >= Math.min(apps, FIRST_APPS);
+      const { apps = 0, icons = 0, without = 0, first } = await lookFor(known, 30000), ms = u(now() - from);
+      if (!apps) throw new Error(`there are none after ${ms} ms`);
+      if (!first || icons < without || icons + without < Math.min(apps, FIRST_APPS)) throw new Error(`${apps} apps, and after ${ms} ms ${icons} have their icon and ${without} have none`);
+      await byHand({ do: 'press', on: first });
+      const { ways = 0, line } = await lookFor(seen => seen.ways > 0, 15000);
+      if (!ways) throw new Error(`nothing came of the first icon: ${line}`);
+      return `${apps} apps; ${icons} icons and ${without} without one after ${ms} ms; ${ways} to choose from`;
+    });
+    let third = null;
+    await check('an app dropped on the settings window becomes a companion, saved and on the screen', async () => {
+      await byHand({ do: 'press', on: 'makeentry' });   // (away from the app before: what is there now would look like an answer)
+      await byHand({ do: 'drop', name: APP[system], bytes: [] });
+      const name = APP[system].replace(/\.\w+$/, ''), { ways = 0, line } = await lookFor(seen => seen.ways > 0, 15000);
+      if (!ways) throw new Error(`nothing came of ${APP[system]}: ${line ?? 'its page did not open'}`);
+      const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
+      await byHand({ do: 'press', on: 'apps:use' });
+      await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);
+      third = saved().entry.id;
+      const file = files().find(f => f.id === third);
+      if (!file || file.problem) throw new Error(`its file ${file ? `can't be read (${file.problem})` : 'is not there'}`);
+      if (file.name !== name) throw new Error(`it is called ${file.name}, not ${name}`);
+      await until('it is on the screen', () => notResting(here(third), where()) || notAsMade(here(third), file), 60000);
+      return `${name}, one of ${ways}, on ${here(third).on}`;
+    });
+    if (third) try { await remove(third); } catch (e) { note(`the companion of an app's icon is still there: ${e.message}`); }
     return kept ? ['bit', mine] : ['bit'];
   });
 

@@ -102,6 +102,11 @@ export const STRINGS = {
   // (these two instead of the two above where the menu has the editor)
   'made.entrySubBoth': 'Color one or use your skin',
   'made.aboutBoth': 'Color a companion yourself, or turn your player skin into one. It walks, sits and sleeps on your screen.',
+  // (and these where it has the apps: two without the editor, two with it)
+  'made.entrySubApps': 'From an app or your skin',
+  'made.aboutApps': 'An app’s icon or your player skin becomes a companion that walks, sits and sleeps on your screen.',
+  'made.entrySubBothApps': 'Color one, use an app or skin',
+  'made.aboutBothApps': 'Color a companion yourself, or have one made from an app’s icon or your player skin. It walks, sits and sleeps on your screen.',
   'made.color': 'Color one yourself',
   'made.colorSub': 'Square by square, from an empty grid or a shape to start with. You see it move while you color.',
   'made.colorStart': 'Start coloring',
@@ -139,6 +144,7 @@ export const STRINGS = {
   'made.problemDrafts': 'Your unfinished companions couldn’t be read. Start again to try once more.',
   'made.dropNow': 'Drop it here',
   'made.dropNowSub': 'A player skin (PNG), or a companion somebody gave you.',
+  'made.dropNowSubApps': 'A player skin (PNG), an app, or a companion somebody gave you.',
   'made.ask': 'Is this a player skin?',
   'made.askWhy': 'It doesn’t quite look like one. If it’s an ordinary picture, the companion will look odd.',
   'made.yes': 'Yes, use it',
@@ -171,9 +177,11 @@ export const STRINGS = {
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
   'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
+  'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
+  'made.save.no.icon': 'Made from an app’s icon, so it can’t be saved as a file.',
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
   'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
   'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',
@@ -279,6 +287,37 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
+
+  // … and the way from one of the apps on this computer: its icon becomes a companion
+  'apps.card': 'From an app',
+  'apps.cardSub': 'Pick one of your apps, and its icon becomes a companion.',
+  'apps.pick': 'Pick an app',
+  'apps.back': 'Back',
+  'apps.which': 'Which app?',
+  'apps.about': 'Its icon becomes a companion: you see a few and choose one.',
+  'apps.find': 'Find an app',
+  'apps.findNone': 'No app found for “{q}”',
+  'apps.yours': 'Your apps',
+  'apps.count': { one: '{n} app', other: '{n} apps' },
+  'apps.looking': 'Looking for your apps…',
+  'apps.failed': 'The apps on this computer couldn’t be listed.',   // (also when there is none: the computer may just not have told)
+  'apps.ownPicture': 'A picture works too: of an app’s icon, or any other.',   // under it, with a button to choose one
+  'apps.choosePicture': 'Choose a picture',
+  'apps.noIcon': 'No icon',
+  'apps.making': 'Making companions of its icon…',
+  'apps.whichOne': 'Which one?',
+  'apps.onlyOne': 'This is what its icon becomes.',   // instead of “Which one?”, when there is only one
+  'apps.came': { one: 'One companion, and it’s chosen', other: '{n} companions, and the first one is chosen' },
+  'apps.nth': '{n} of {all}',   // the name of each of them, for screen readers
+  'apps.use': 'Use it',
+  'apps.change': 'Change it',
+  'apps.other': 'Another app',
+  'apps.no.icon': 'The icon of {name} can’t be read. The app may be gone. Pick another one.',
+  'apps.no.empty': 'Nothing could be made of this icon. Pick another app.',
+  'apps.no.slow': 'This takes too long.',
+  'apps.no.not-shown': 'This one couldn’t be brought on screen. Try another one.',
+  'apps.dropped': '{name} is an app. Its icon can become a companion.',   // about a file that was dropped
+  'apps.pickThis': 'Pick this app',
 
   // its actions
   'group.travel': 'Getting around',

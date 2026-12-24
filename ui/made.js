@@ -1,6 +1,7 @@
 // A person's own companions in the menu (panel.js, with the host's `made`): what happens to the files they
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), made-page.js and made-card.js draw it; those that were deleted: made-deleted.js.
+import { newMadeId } from '../engine/made-file.js';
 import { t } from './strings.js';
 import { companionName, groupOf } from './content.js';
 import { h, icon, note } from './dom.js';
@@ -10,6 +11,7 @@ import { createDeleted } from './made-deleted.js';
 
 const MOST_FILES = 10;                       // at once
 const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
+const NAMED = 5000;                          // ms for the host to say which app a file stands for
 const ADDRESS = 40000;                       // ms a file that is being downloaded keeps its address (Safari may ask first)
 const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG file begins
 
@@ -17,7 +19,9 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
 //   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null,
-//   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, or "make" }.
+//   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, or "make",
+//   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
+//   named(fileName) → a promise of the app that a file stands for, or of null }. Without apps the last two are null.
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
@@ -30,6 +34,7 @@ export function createMadeMenu(ctx) {
     asked: null,                             // { id, bytes, on }: another file for it, which may not be a skin
     name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
     deleted: new Map(),                      // id -> { id, rev, name, wasOn, failed, over }: for its row, while it has an Undo, or says that there is none (over)
+    said: [],                                // what stays above the menu until it's closed (addMade)
     halfBack: new Set(),                     // ids: here without their unfinished drawing, which couldn't be brought back, said in their card until it's there too
   };
   const nameOf = id => companionName(all[id].design), isOn = id => runtime.getOptions().companions.includes(id);
@@ -65,9 +70,17 @@ export function createMadeMenu(ctx) {
   // Its first bytes say what a file is, whatever it's called: a picture is a skin's, and anything else is one that this
   // app made, or no good.
   async function add(file) {
-    const row = { key: `answer:${++rows}`, file: file.name }, bytes = await bytesOf(file, made.maxFile);
-    if (bytes && !isPng(bytes)) return takeIn({ ...row, text: textOf(bytes) });
-    return addSkin({ ...row, bytes: bytes && await bytesOf(file, made.maxBytes) });
+    const row = { key: `answer:${++rows}`, file: file.name }, bytes = await bytesOf(file, made.maxFile), isPicture = !!bytes && isPng(bytes);
+    const answer = bytes && !isPicture ? await takeIn({ ...row, text: textOf(bytes) }) : await addSkin({ ...row, bytes: bytes && await bytesOf(file, made.maxBytes) });
+    const app = answer.refused && !isPicture ? await appOf(file.name) : null;
+    return app ? { ...row, app } : answer;
+  }
+  // An app comes as a file, too: a folder on a Mac, a shortcut elsewhere. (A host that doesn't answer knows of none: the next file waits.)
+  async function appOf(fileName) {
+    if (!ctx.named) return null;
+    let limit = 0;
+    const late = new Promise(done => { limit = setTimeout(done, NAMED, null); });
+    return Promise.race([(async () => ctx.named(fileName))().catch(() => null), late]).finally(() => clearTimeout(limit));
   }
   // Null when it isn't UTF-8. One that is too long was cut, maybe within a letter: that is said of it, and nothing else.
   function textOf(bytes) {
@@ -88,7 +101,7 @@ export function createMadeMenu(ctx) {
   }
   let rows = 0;                              // counts them, for their keys
   const isCompanion = a => !a.kind || a.kind === 'companion';   // (a skin or an animation has no page of its own yet)
-  const asks = a => !!(a.unsure || a.ask), isOpen = a => asks(a) || !!a.refused;
+  const asks = a => !!(a.unsure || a.ask || a.app), isOpen = a => asks(a) || !!a.refused;
   let batch = Promise.resolve();             // files dropped while others are still opening come after them
   const takeFiles = during(files => {
     const list = [...files];
@@ -98,6 +111,7 @@ export function createMadeMenu(ctx) {
       redraw();
       const answers = [];
       for (const file of list.slice(0, MOST_FILES)) answers.push(await add(file));
+      if (list.length === 1 && answers[0].app) { state.opening = false; ctx.openApps(answers[0].app); return; }
       Object.assign(state, { answers: [...state.answers, ...answers], opening: false });
       settle(answers);
     }).catch(e => { state.opening = false; console.error(e); redraw(); }));
@@ -130,7 +144,7 @@ export function createMadeMenu(ctx) {
     const parts = [...on.length > 1 ? [t('made.addedMany', { names: on.map(a => nameOf(a.id)).join(', ') })] : on.map(cameTo),
       ...came.filter(a => !on.includes(a)).map(cameTo),
       ...news.filter(a => a.refused).map(a => `${a.file}: ${a.refused.text}`),
-      ...news.filter(asks).map(a => `${a.file}: ${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
+      ...news.filter(asks).map(a => `${a.app ? '' : `${a.file}: `}${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
     return parts.map((part, i) => (i === parts.length - 1 || /[.?!]$/.test(part) ? part : `${part}.`)).join(' ');
   }
   // What became of one that came, as it is now.
@@ -171,6 +185,12 @@ export function createMadeMenu(ctx) {
     focusRows();
   }
 
+  // An app that came among other files. (Those that are still open stay on "Make your own".)
+  function pickApp(answer) {
+    state.answers = state.answers.filter(a => a !== answer);
+    ctx.openApps(answer.app);
+  }
+
   // The browser's own way to choose a file, opened by our buttons. One of each for as long as the menu is there.
   function chooser(key, multiple, accept, take) {
     const input = h('input', { type: 'file', accept, multiple, hidden: true, tabindex: '-1', 'aria-hidden': 'true', 'data-files': key,
@@ -191,6 +211,25 @@ export function createMadeMenu(ctx) {
     otherFor = { id, on: underWay.size ? Promise.all(underWay).then(seen) : seen() };
     openOther();
   }
+
+  // ---------- from an app's icon ----------
+  // One that somebody chose there (app-icons.js), { design, source, name }: it's kept and on screen, and its page opens. Resolves to
+  // { id }, or to { refused }. isHere(): whether they are still where they pressed "Use it". If not, no page opens and no focus
+  // moves: they hear what became of it, and what didn't work stands above the menu.
+  const addMade = during(async (what, isHere) => {
+    const id = newMadeId(), answer = await made.addDrawn(id, what).catch(error => { console.error(error); return { refused: { code: 'failed', text: t('made.no.failed') } }; });
+    if (answer.refused) {
+      const { code } = answer.refused, text = code === 'not-shown' ? t('apps.no.not-shown') : answer.refused.text;   // (the words for that one speak of a skin's file)
+      if (!isHere()) { state.said.push({ text: `${what.name}: ${text}` }); redraw(); }
+      return { refused: { code, text } };
+    }
+    tellScreen(id, answer);
+    if (isHere()) { ctx.show(id); ctx.focus('hero:onScreen'); }
+    undo.say(cameTo({ id }));
+    return { id };
+  });
+  // theirs: what the host says already (the desktop's says why the window stayed open).
+  const notices = theirs => state.said.filter(({ text }) => !theirs.some(one => one.text.includes(text))).map(one => ({ text: one.text, close: () => { state.said = state.said.filter(it => it !== one); } }));
 
   // ---------- one of them ----------
   // What came of a change: kept, or why not, on its page.
@@ -386,9 +425,9 @@ export function createMadeMenu(ctx) {
     if (type === 'designs') state.answers = state.answers.filter(isHere);
   });
   return {
-    isMade: made.isMade, inOrder, takeFiles, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
+    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
-    page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, open: ctx.show, cameTo, asks,
+    page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, openApps: ctx.openApps, pickApp, open: ctx.show, cameTo, asks,
       deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
     card: (me, coloring) => madeCard({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther }, me),
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.

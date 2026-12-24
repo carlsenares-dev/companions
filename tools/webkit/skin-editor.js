@@ -16,8 +16,11 @@ import { SIZES, look } from './look.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
 
-export function skinParts({ open: openAny, check, until, frame, pause, place, seen, rgb }) {
+export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
+  // (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
+  // id has none of that: each of its looks is a pose by itself.)
+  const alone = async () => ({ ...await load('kratt'), id: 'kratt-alone' });
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
     const design = typeof id === 'string' ? await load(id) : id, figures = createFigures(design, more.skin?.id ?? ID), told = [];
@@ -110,7 +113,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
     },
 
     async poses() {
-      const me = await open('kratt'), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
+      const me = await open(await alone()), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
       await me.ready(); await until(() => canvas(cards()[0]).width > 1);
       check('its other poses are under the grid, with names', names().join() === 'Surprised,Happy,Pose 1,Pose 2,Surprised,Happy,Pose 3', { names: names() });
       const had = canvas(cards()[0]).toDataURL(), square = me.find({ key: 'front' }, 'front', 30);
@@ -133,7 +136,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
       check('Escape leads back to the front', !!me.one('[data-focus="view:front"]') && seen(me, square) === rgb(RED));
       me.close();
       // Where everything is under one another, the grid is out of sight from down there.
-      const small = await open('kratt', { size: [420, 760] }), body = small.one('.ed-body');
+      const small = await open(await alone(), { size: [420, 760] }), body = small.one('.ed-body');
       await until(() => small.one('.ed-pose')); body.scrollTop = 1e5; await frame();
       const down = body.scrollTop; small.one('[data-focus="pose:front.oh"]').click(); await frame(); await frame();
       const paper = small.paper().getBoundingClientRect(), top = small.one('.ed-top').getBoundingClientRect().bottom;
@@ -230,6 +233,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
         const named = `${size.join('x')} ${theme}`, seeing = (me, when) => bad.push(...look(me, { size, name: `${named} ${when}` }));
         for (const id of ['medusa', 'kratt', 'clawd']) {
           let me = null;
+          tellAt(`skinSizes, ${named} ${dir}, ${id}`);
           try {
             // (Where a scroll bar takes room, the grid has its size one frame after what is beside it.)
             me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); await frame(); await frame(); seeing(me, `${id}`);
