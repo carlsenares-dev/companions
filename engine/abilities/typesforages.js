@@ -3,7 +3,7 @@
 // one bumps it awake. The bubble gets bigger, and bigger: this will be something really long. Enter! "ok".
 // It's very pleased with how that came out.
 
-import { env, wait, animate, lerp, clamp, easeInOut, rand, isCurrent } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeInOut, rand, isCurrent, readable } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -42,7 +42,7 @@ function typingProp(me) {
       ctx.save();
       ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y);
       if (prop.text) {
-        const u = Math.max(1, Math.round(s * 0.5)), { L, T } = box(ctx, x, y, textWidth(prop.text) + 8, 11, u);
+        const u = Math.max(1, Math.round(readable(s) * 0.5)), { L, T } = box(ctx, x, y, textWidth(prop.text) + 8, 11, u);
         drawText(ctx, prop.text, L + 4 * u, T + 3 * u, u, DOT);
       } else {
         const w = Math.round(prop.w), h = Math.round(prop.h), { L, T } = box(ctx, x, y, w, h, s);
