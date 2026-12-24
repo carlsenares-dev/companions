@@ -42,14 +42,16 @@
 //
 // Which square is which: engine/play-paint.js knows it for each colored square of a picture, laid by itself into the companion as it was, picked
 // or not. What is new beside it (a horn, a tail) goes where the squares went that it touches, those of the same part first, if they all went the same
-// way, and nowhere when it wouldn't touch there what it touches on the companion.
+// way, and nowhere when it wouldn't touch there what it touches on the companion. In a picture somebody turned over, or drew anew as something else,
+// nobody can say it, so it stays as it is ("unsure").
 //
 // Ready arms and legs stand at the edge of its drawing, so a tail or a wider body moves them further out by itself, and what is colored under the body
 // moves the legs down. They go there in the pictures too, with whatever has moved them, unless something is in their way or they lie over the body: then
 // they stay, and what is new lies over them.
 //
 // When something is carried into an animation, all its pictures get the same rows and columns at the same edges, as many as it takes for the
-// companion to stand where it stood and for all that is new to have room. Its feet are as high as they were in each picture.
+// companion to stand where it stood and for all that is new to have room. Its feet are as high as they were in each picture. An animation can have been
+// begun when some of it was there already (a tail, and nobody had asked for it): that isn't put in again, and it stays in the middle as it is.
 //
 // Pure: nothing from the browser.
 
@@ -397,12 +399,29 @@ function pictureOf(was, found, { as, view }, art, shown) {
   found.set(key, laidIn(was, isFlying, view, seen, Object.fromEntries([...letters].map(([color, ch]) => [ch, color]))));
   return { its: found.get(key), isNew: true };
 }
+// Whether a picture still is the companion, whatever else is in it: laid over it in the best way, most of its squares have the color they have there, and no
+// fewer than when the picture is turned over. (Somebody can turn one over, or draw another one in its colors: a ball, or it lying on its side.)
+const STILL = 0.55, TALL = 256, votes = new Int16Array(TALL * TALL);
+function isStillIt({ squares }, art, colors) {
+  const those = new Map(), w = art[0].length, h = art.length;
+  for (const [n, { color }] of squares) { if (!those.has(color)) those.set(color, []); those.get(color).push(n); }
+  const seen = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[c, r, those.get(colors[ch]) ?? []]])));
+  const alike = turned => {
+    votes.fill(0);
+    let most = 0;
+    for (const [c, r, its] of seen) { const [x, y] = turned(c, r); for (const n of its) most = Math.max(most, ++votes[(rowOf(n) - y + TALL / 2) * TALL + colOf(n) - x + TALL / 2]); }
+    return most;
+  };
+  const most = alike((c, r) => [c, r]);
+  return most >= squares.size * STILL && most >= alike((c, r) => [w - 1 - c, r]) && most >= alike((c, r) => [c, h - 1 - r]);
+}
 function laidIn(was, isFlying, view, seen, colors) {
   const figure = was.figure(view);
   if (!figure) return null;
   // (One that rests is laid in all the same: for another moment, and as wide in odd or even as it takes.)
   const { left, top, fits } = placeOfPicture(isFlying, seen, figure), art = seen[0].length % 2 === figure.wide % 2 ? seen : seen.map(row => row + EMPTY);
   const one = { art, ms: 100 }, moment = fits ? { as: 'fly', pictures: [one, one] } : { as: 'idle', times: 1, pictures: [one] };
+  if (!isStillIt(figure, art, colors)) return null;
   const { design, left: refused } = layPlays(was.design(), [{ id: LAID, name: 'One', view, ...moment }], { colors });
   if (refused.length) return null;
   const [{ corner, w, ways }] = whichSquares(design, () => was.ready(view)), lowest = corner[1] - top;
@@ -471,20 +490,21 @@ function lookedAt(picture, art, change, figure, shown) {
   }
   return { said: new Map([...best.out].map(([thing, its]) => [thing, saidOf(thing, its)])), limbs: best.limbs, goes: best.goes };
 }
-// How the body went in a picture: as most of it did.
-function wayOfBody(of, figure) {
-  const ways = new Map();
-  for (const [n, m] of of) if (figure.squares.get(m).part === 'body') ways.set(n - m, (ways.get(n - m) ?? 0) + 1);
+// How the body went in a picture: as most of it did, or most of what is seen of it in some rows of that, if there is any.
+function wayOfBody(of, figure, isIn = () => false) {
+  const ways = new Map(), all = [...of].filter(([, m]) => figure.squares.get(m).part === 'body'), near = all.filter(([n]) => isIn(rowOf(n)));
+  for (const [n, m] of near.length ? near : all) ways.set(n - m, (ways.get(n - m) ?? 0) + 1);
   return [...ways].reduce((most, one) => (one[1] > most[1] ? one : most), [0, 0])[0];
 }
 // The limbs that stand further out, where nothing else is in their way there: they go there in the picture too, with the letters they have. Not when
 // one lies over the body, as nobody knows what color that would show in then. Legs go down or up together or not at all.
 function limbsIn({ left, top, shows }, art, now, { limbs, way: on }, figure, { goes, of }) {
   if (!limbs.length) return [];
-  const way = wayOfBody(of, figure);
   const all = limbs.flatMap(({ squares, by, takes, isLower, things }) => {
     const those = [...of].filter(([n, m]) => squares.has(m) && now.has(n)).map(([n]) => n), isIt = new Set(those);
     if (!those.length) return [];
+    // (Where a row was left out the body didn't come down beside its feet.)
+    const rows = those.map(rowOf), way = wayOfBody(of, figure, r => r >= Math.min(...rows) - 1 && r <= Math.max(...rows));
     // (Where the body is no more, as nobody else did anything there.)
     const isLeft = n => of.has(n) && takes.has(of.get(n) + on) && shows.get(n) === figure.squares.get(of.get(n)).color;
     const canGo = those.every(n => isIt.has(n + by) || !now.has(n + by) || isLeft(n + by)) && !those.some(n => !isIt.has(n - by) && figure.drawn(n - way));
