@@ -138,7 +138,8 @@
     "travel": ["slide", "icefloe"],
     "attack": "peck",
     "sleep": "bellynap",
-    "idle": ["fish", "preen", "startsup", "dinnerserved", "eggonfeet"]
+    "idle": ["fish", "preen", "startsup", "dinnerserved", "eggonfeet"],
+    "weather": ["snowslide"]
   },
   "does": {
     "jetpack": true,

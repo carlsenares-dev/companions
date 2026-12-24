@@ -48,7 +48,7 @@
 import { clockNow } from './clock.js';
 import { duelBegins, duelEnds } from './duel.js';
 import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, isCurrent, theirs, Cancelled } from './core.js';
-import { cast, setShape, pulse, spotPoint, snapShape, resetPose } from './companion.js';
+import { cast, setShape, pulse, spotPoint, snapShape, resetPose, onScreen } from './companion.js';
 import { travelTo, arrive, fallDown, baseOf } from './travel.js';
 import { discoverLedges, visibleOn, surfaceBelow, FLOOR, castleLeft } from './world.js';
 import { clearProps } from './stage.js';
@@ -166,15 +166,17 @@ async function both(...runs) {
   if (bad) throw bad.reason;
 }
 
-// Where it can stand on a surface: not over its ends (the floor ends at the sandcastle) and, in
-// the gallery, inside the picture.
+// Where it can stand on a surface: not over its ends (the floor ends at the sandcastle), with all
+// of it on the screen (wings reach further than the body) and, in the gallery, inside the picture.
 function span(me, base, D) {
   const g = base?.geom();
   if (!g) return null;
   const room = (me.shape.bw / 2 + 1) * me.s;
   let lo = g.x1 + room, hi = (base === FLOOR ? castleLeft() : g.x2) - room;
   if (D?.area) { lo = Math.max(lo, D.area.x1 + room); hi = Math.min(hi, D.area.x2 - room); }
-  return hi >= lo ? { lo, hi, g } : null;
+  if (hi < lo) return null;
+  [lo, hi] = onScreen(me, me.s, lo, hi);
+  return { lo, hi, g };
 }
 
 // ---------- the stand-in ----------
@@ -494,11 +496,11 @@ function standsOn(me, D) {
 // move that reaches from where it is); then a short wind-up the other can see coming (a crouch and
 // a glint) and its own attack (abilities/, or the move picked of several), aimed at a stand-in for
 // the other. Then a moment before it can attack again.
-async function strike(D, g) {
+async function strike(D, g, move = null) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), toward = Math.sign(foe.x - me.x) || 1, gap = gapBetween(me, foe);
   g.tempo = f.tempo;
   if (rangeOf(me) === 'near' && gap > (STRIKE_GAP + 1) * env.S && gap <= REACH * env.S) await nudge(g, toward * (gap - STRIKE_GAP * env.S), 1, 200, D);
-  const m = pickMove(D, me, foe), S = standIn(D, me, foe), attack = m ? null : attackOf(me);   // (what S was made for: its skin can change before the blow)
+  const m = pickMove(D, me, foe, move), S = standIn(D, me, foe), attack = m ? null : attackOf(me);   // (what S was made for: its skin can change before the blow)
   if (m) Object.assign(S, { reach: m.reach, power: m.power });
   f.attack = S;
   try {
@@ -517,8 +519,11 @@ async function strike(D, g) {
 
 // The move of an attack made of several (its "moves"), or null: its special and big ones much
 // more often than its plain one (each move's "duel" weight), never the same twice running, and
-// from afar only one that reaches that far ("reach"; all of a ranged attack's do).
-function pickMove(D, me, foe) {
+// from afar only one that reaches that far ("reach"; all of a ranged attack's do). id: the one
+// that was asked for, if it has it.
+function pickMove(D, me, foe, id = null) {
+  const asked = id && movesOf(me)?.find(m => m.id === id);
+  if (asked) return asked;
   const f = fighterOf(D, me), gap = gapBetween(me, foe) / env.S;
   const ok = (movesOf(me) || []).filter(m => rangeOf(me) === 'far' || gap <= (m.reach ?? REACH));
   const m = weighted(ok, m => (m.id === f.lastMove && ok.length > 1 ? 0 : m.duel ?? 1));
@@ -833,11 +838,18 @@ async function dizzy(g) {
 }
 
 // One attack of A's on B as in a duel, outside one (the gallery shows every attack this way): B
-// just stands there and takes it. Returns how many blows landed.
-export async function attackOnce(gA, gB, { area = null, ledges = null } = {}) {
-  const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters;
-  Object.assign(fighterOf(D, B), { calm: true, dodgy: 0 });
-  await both(perform(D, A, g => strike(D, g), true).finally(() => { D.stop = true; }), fighter(D, B));
+// just stands there and takes it. It's over once B is there again and on its feet (thrown about,
+// swallowed). move: which of A's moves it is (the id in its attack's "moves"), however far apart
+// they are; without one, or when A has no such move, it's as A would choose. Returns how many blows landed.
+export async function attackOnce(gA, gB, { move = null, area = null, ledges = null } = {}) {
+  const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters, f = fighterOf(D, B);
+  Object.assign(f, { calm: true, dodgy: 0 });
+  const away = () => f.heldBy || f.back || !B.anchor || B.alpha < 0.5;
+  const blow = async () => {
+    await perform(D, A, g => strike(D, g, move), true);
+    while (fighting(D) && away()) await tick(gA);
+  };
+  await both(blow().finally(() => { D.stop = true; }), fighter(D, B));
   return D.hits;
 }
 

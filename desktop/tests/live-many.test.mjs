@@ -296,7 +296,10 @@ test('the workflow has the kind many, with the numbers the run knows by itself, 
   assert.equal(inputs.steps.default, '', 'many.mjs knows them');
   assert.ok(Object.keys(inputs).length <= 25, 'GitHub allows no more');
   for (const [, name] of SOAK.matchAll(/inputs\.(\w+)/g)) assert.ok(inputs[name], `there is no input ${name}`);
-  assert.deepEqual(jobs.app.strategy.matrix.include.map(m => m.name), ['macOS', 'Windows']);
+  // On both systems, or on the one that is asked for. (The lists stand in GitHub's own way to choose: `system == 'windows' && list || ...`.)
+  const { include } = jobs.app.strategy.matrix, lists = [...include.matchAll(/'(\[.*?\])'/g)].map(([, list]) => JSON.parse(list).map(m => `${m.name} ${m.os}`));
+  assert.match(include, /inputs\.system == 'windows' && '\[.*?\]' \|\| inputs\.system == 'macos' && '\[.*?\]' \|\| '\[/);
+  assert.deepEqual(lists, [['Windows windows-latest'], ['macOS macos-latest'], ['macOS macos-latest', 'Windows windows-latest']]);
   for (const kind of inputs.kind.options) assert.ok(Object.values(jobs).some(job => job.if.includes(`inputs.kind == '${kind}'`)), `nothing runs for ${kind}`);
 });
 
@@ -305,20 +308,31 @@ test('what is asked for reaches the run as it is, and nothing else does', { skip
   const step = name => jobs.app.steps.find(s => s.name === name).run;
   const bash = (script, env) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], { encoding: 'utf8', env: { PATH: process.env.PATH, COMMIT: 'a'.repeat(40), AGAINST: '', SEED: '1', MINUTES: '120', RUNNER_TEMP: '/tmp/x y', ...env } });
   const ask = env => bash(step('What to run'), env).status;
-  for (const STEPS of ['', '1,5,20,50,all', 'all', '7', 'weather']) assert.equal(ask({ KIND: 'many', STEPS }), 0, STEPS);
-  for (const STEPS of ['0', '1,', ',1', '1 5', 'all;ls', '$(ls)', '1,5\n6', '5,weather', 'weather,5', 'weather;ls']) assert.equal(ask({ KIND: 'many', STEPS }), 2, STEPS);
+  for (const STEPS of ['', '1,5,20,50,all', 'all', '7', 'rest:5,20', 'weather', 'snowfall']) assert.equal(ask({ KIND: 'many', STEPS }), 0, STEPS);
+  for (const STEPS of ['0', '1,', ',1', '1 5', 'all;ls', '$(ls)', '1,5\n6', '5,weather', 'weather,5', 'weather;ls', 'snowfall,weather', 'rest:', 'rest:weather', 'rest:snowfall', '5,rest:20']) assert.equal(ask({ KIND: 'many', STEPS }), 2, STEPS);
   assert.equal(ask({ KIND: 'app', STEPS: '' }), 0, 'the other kind has none');
+  for (const STEPS of ['', 'T1', 'T1,T6,T8']) assert.equal(ask({ KIND: 'press', STEPS }), 0, STEPS);
+  for (const STEPS of ['T9', 'T1,', 'T1 T2', 'all', 'T1;ls', 'T1\nls']) assert.equal(ask({ KIND: 'press', STEPS }), 2, STEPS);
   assert.equal(ask({ KIND: 'many', STEPS: 'all', SEED: 'x' }), 2);
   const AGAINST = 'b'.repeat(40);
   assert.equal(ask({ KIND: 'many', STEPS: '', AGAINST }), 0);
-  assert.equal(ask({ KIND: 'many', STEPS: 'weather', AGAINST }), 2, 'the snow with two versions');
+  for (const STEPS of ['weather', 'snowfall']) assert.equal(ask({ KIND: 'many', STEPS, AGAINST }), 2, 'the snow with two versions');
   for (const wrong of ['b'.repeat(39), 'main', '$(ls)', `${AGAINST} ${AGAINST}`]) assert.equal(ask({ KIND: 'many', STEPS: '', AGAINST: wrong }), 2, wrong);
   const called = env => bash(`node() { printf '%s|' "$@"; }\n${step('Live through it')}`, env).stdout;
   assert.equal(called({ KIND: 'many', STEPS: '1,all', RUNNER_OS: 'macOS' }), 'desktop/tests/live/many.mjs|--from|/tmp/x y/after|--steps|1,all|--app|/tmp/x y/apps/after/Companions.app|--out|/tmp/x y/numbers|');
+  assert.equal(called({ KIND: 'many', STEPS: 'snowfall', RUNNER_OS: 'Windows' }), 'desktop/tests/live/many.mjs|--from|/tmp/x y/after|--steps|weather|--turns|off,alone,off,alone,off,falling,off|--runs|resting|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|');
+  assert.equal(called({ KIND: 'many', STEPS: 'rest:5,20', RUNNER_OS: 'macOS' }), 'desktop/tests/live/many.mjs|--from|/tmp/x y/after|--steps|5,20|--at-rest|--app|/tmp/x y/apps/after/Companions.app|--out|/tmp/x y/numbers|');
   assert.equal(called({ KIND: 'many', STEPS: '', AGAINST, RUNNER_OS: 'Windows' }), `desktop/tests/live/many.mjs|--from|/tmp/x y/after,/tmp/x y/before|--against|/tmp/x y/apps/before/companions.exe|--note|Before: ${AGAINST}, after: ${'a'.repeat(40)}|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|`);
+  assert.match(called({ KIND: 'app', STEPS: 'weather', RUNNER_OS: 'Windows' }), /\/long\.mjs\|--for\|120\|--seed\|1\|--weather\|--app\|/);
   assert.equal(called({ KIND: 'app', STEPS: '1,all', RUNNER_OS: 'Windows' }), 'desktop/tests/live/long.mjs|--for|120|--seed|1|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|');
+  assert.equal(called({ KIND: 'press', STEPS: 'T1,T6', RUNNER_OS: 'macOS' }), `desktop/tests/live/pressing.mjs|--note|The commit ${'a'.repeat(40)}|--only|T1,T6|--app|/tmp/x y/apps/after/Companions.app|--out|/tmp/x y/numbers|`);
+  assert.equal(called({ KIND: 'press', STEPS: '', RUNNER_OS: 'Windows' }), `desktop/tests/live/pressing.mjs|--note|The commit ${'a'.repeat(40)}|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|`);
   // Both are built, the one it is compared with first, each from its own checkout and into a folder of its own.
   const built = env => bash(`for name in git npm npx ditto cp mkdir; do eval "$name() { echo $name \\"\\$@\\"; }"; done; pushd() { :; }; popd() { :; }\n${step('Build')}`, { STEPS: '', KIND: 'many', RUNNER_OS: 'Windows', ...env }).stdout.split('\n').filter(l => /^(git|cp)/.test(l));
   assert.deepEqual(built({}), [`git worktree add --detach /tmp/x y/after ${'a'.repeat(40)}`, 'cp /tmp/x y/target/release/companions.exe /tmp/x y/apps/after/']);
   assert.deepEqual(built({ AGAINST }).filter(l => l.startsWith('git')), [`git worktree add --detach /tmp/x y/before ${AGAINST}`, `git worktree add --detach /tmp/x y/after ${'a'.repeat(40)}`]);
+  // Only for the tries with a press the box is put in, before the build.
+  const all = env => bash(`for name in git node npm npx ditto cp mkdir; do eval "$name() { echo $name \\"\\$@\\"; }"; done; pushd() { :; }; popd() { :; }\n${step('Build')}`, { STEPS: '', RUNNER_OS: 'Windows', ...env }).stdout.split('\n');
+  assert.deepEqual(all({ KIND: 'press' }).slice(0, 2), [`git worktree add --detach /tmp/x y/after ${'a'.repeat(40)}`, 'node desktop/tests/live/pressing.mjs --into /tmp/x y/after']);
+  for (const KIND of ['app', 'many']) assert.ok(!all({ KIND }).some(line => line.startsWith('node')), KIND);
 });

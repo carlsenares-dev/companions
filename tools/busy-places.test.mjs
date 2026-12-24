@@ -208,6 +208,23 @@ test('one that floats with nowhere to go fades out once, too, and is back once t
   } finally { await w.close(); }
 });
 
+test('one that floats and may not stay there squeezes in between two others when they leave no room: it isn\'t out of sight until one of them leaves', async () => {
+  const full = { id: 'full', kind: 'edge', x1: 300, x2: 620, y: 760 };
+  const { now, host } = world([full], { rest: [] }), w = await live(['spark', 'clawd', 'bit'], { host });
+  try {
+    w.place('clawd', 'full', 400); w.place('bit', 'full', 520);
+    const me = w.me('spark');
+    arrive(me, airSpot(me, 800, 400));
+    await w.play(300);
+    now.busy = [{ x: Math.round(me.x), y: Math.round(me.y - 4 * me.s) }];
+    await w.until(() => me.anchor?.ledge.id === 'full' && !me.moving && me.alpha === 1, 15000);
+    for (const id of ['clawd', 'bit']) assert.ok(Math.abs(w.me(id).x - me.x) >= 8 * me.s, `${id} at ${w.me(id).x}, and it is at ${me.x}`);
+    await w.play(10000);
+    assert.deepEqual([me.alpha, me.anchor.ledge.id], [1, 'full']);
+    assert.deepEqual(w.errors, []);
+  } finally { await w.close(); }
+});
+
 test('with something under one end of an edge nobody sits anywhere along it', async () => {
   const { now, host } = world(), w = await live(['clawd'], { host });
   try {

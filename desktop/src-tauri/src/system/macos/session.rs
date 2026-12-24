@@ -36,15 +36,31 @@ const POWER_POLL: Duration = Duration::from_secs(2);
 /// `kCGAnyInputEventType`: keys, buttons, moves and scrolls alike.
 const ANY_INPUT: CGEventType = CGEventType(u32::MAX);
 
+/// The combined session state counts synthetic input too (a mouse and keyboard shared from
+/// another computer); the HID state would see only this Mac's own devices.
+const SESSION: CGEventSourceStateID = CGEventSourceStateID::CombinedSessionState;
+
+/// Time since the last event of any of these kinds.
+fn since(kinds: &[CGEventType]) -> u64 {
+    let ms = |&kind| {
+        let seconds = CGEventSource::seconds_since_last_event_type(SESSION, kind);
+        if seconds.is_finite() && seconds > 0.0 { (seconds * 1000.0) as u64 } else { 0 }
+    };
+    kinds.iter().map(ms).min().unwrap_or(0)
+}
+
 pub fn idle_ms() -> u64 {
-    // The combined session state counts synthetic input too (a mouse and keyboard shared from
-    // another computer); the HID state would see only this Mac's own devices.
-    let seconds = CGEventSource::seconds_since_last_event_type(CGEventSourceStateID::CombinedSessionState, ANY_INPUT);
-    if seconds.is_finite() && seconds > 0.0 {
-        (seconds * 1000.0) as u64
-    } else {
-        0
-    }
+    since(&[ANY_INPUT])
+}
+
+pub fn typed_ms() -> Option<u64> {
+    Some(since(&[CGEventType::KeyDown, CGEventType::FlagsChanged, CGEventType::ScrollWheel]))
+}
+
+pub fn presses() -> Option<(u32, u64)> {
+    let kinds = [CGEventType::LeftMouseDown, CGEventType::RightMouseDown, CGEventType::OtherMouseDown];
+    let count = kinds.iter().fold(0u32, |sum, &kind| sum.wrapping_add(CGEventSource::counter_for_event_type(SESSION, kind)));
+    Some((count, since(&kinds)))
 }
 
 #[link(name = "IOKit", kind = "framework")]
@@ -204,7 +220,10 @@ mod tests {
     #[test]
     fn idle_time_and_power_answer() {
         // The real values depend on the machine; they only have to come back (no prompt, no hang).
-        let _ = idle_ms();
+        let any = idle_ms();
+        let (_, pressed) = presses().unwrap();
+        // (Read after it, and a kind by itself is never newer than any input.)
+        assert!(typed_ms().unwrap() + 50 >= any && pressed + 50 >= any);
         let _ = power();
     }
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,6 +29,21 @@ test("a companion's file brings how far its idle animations reach, and the scrip
   for (const id of ['bit', 'spark']) {
     const text = await readFile(path.join(parts, files.find(name => name.startsWith(id + '-'))), 'utf8');
     assert.deepEqual(reachIn(text), Object.values(IDLE_REACH[id]).map(({ up, left, right }) => [up, left, right]), id);
+  }
+});
+
+test('the maps say where the sources are in the repository, wherever the script is written, and nothing of the folders around it', async t => {
+  const folder = await realpath(await mkdtemp(path.join(tmpdir(), 'web-build-')));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const maps = (await readdir(folder, { recursive: true })).filter(name => name.endsWith('.map'));
+  assert.ok(maps.length > 5, `${maps.length} maps`);
+  for (const name of maps) {
+    const from = path.join(ROOT, 'web/dist', path.dirname(name));
+    for (const source of JSON.parse(await readFile(path.join(folder, name), 'utf8')).sources.filter(source => !/^[\w-]+:/.test(source))) {
+      const file = path.relative(ROOT, path.resolve(from, source)).split(path.sep).join('/');
+      assert.ok(!file.startsWith('..') && source.endsWith('/' + file) && /^(\.\.\/)+$/.test(source.slice(0, -file.length)), `${name}: ${source}`);
+    }
   }
 });
 
@@ -160,5 +175,21 @@ test('the script has no weather, and something in its place with all the runtime
   assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
   // Without weather to be had they answer the same.
   for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
+  // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
+  const standIn = async name => {
+    await writeFile(path.join(folder, 'it.mjs'), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`runtime/${name}.js`))]);
+    return import(`${pathToFileURL(path.join(folder, 'it.mjs'))}?${name}`);
+  };
+  const gesture = { holds: () => false, busy: () => false }, me = { gen: 1 }, all = { gesture, shown: () => true, release() {}, changed() {}, here: () => false };
+  for (const [name, make, given, asked] of [
+    ['things', 'createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
+    ['strike', 'createStrikes', [all], [['hittable', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
+    ['work', 'createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
+  ]) {
+    const theirs = (await standIn(name))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
+    assert.deepEqual(Object.keys(theirs).sort(), Object.keys(its).sort(), name);
+    for (const [what, ...values] of asked) assert.deepEqual(theirs[what](...values), its[what](...values), `${name}.${what}`);
+  }
 });

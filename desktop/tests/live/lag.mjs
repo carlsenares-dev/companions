@@ -230,10 +230,10 @@ export function aboutCompositor(own) {
 // steps.mjs liveSteps()'s result and `system` ('macOS' or 'Windows'). Returns { zero, steps, rate, findings, notes }: the
 // numbers, processes.mjs aboutRates(), what the app did wrong whatever the number of companions, [{ count, t, what }], and
 // what is worth knowing but isn't wrong.
-export function judge({ desk, zero, steps, rates, system }) {
+export function judge({ desk, zero, steps, resting = false, rates, system }) {
   const findings = [], notes = [];
   for (const step of steps) {
-    const { count, samples } = step, wrong = wrongIn(step, [...samples.life, ...samples.busy.slice(1)], system);
+    const { count, samples } = step, wrong = wrongIn(step, [...samples.life, ...samples.busy.slice(1)], system, { sleeps: resting });
     findings.push(...wrong.findings.map(f => ({ count, ...f })));
     notes.push(...wrong.notes.map(n => `With ${count}: ${n}`));
   }

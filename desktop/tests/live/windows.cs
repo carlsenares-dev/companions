@@ -4,7 +4,8 @@
 // borders. Its windows are plain ones filled with one color, so a screenshot can tell them. It also moves
 // the real pointer and presses its button, counts the presses its windows get, and notes how late one of them comes to
 // its turn. One can have a text that is scrolled. And it reads the system's own window for saving a file above the app's,
-// writes into it and presses its buttons.
+// writes into it and presses its buttons. For what becomes of a press over something of the app's (presses.mjs) it types,
+// turns the wheel and presses to the millisecond, says who is in front, and has a palette and a menu.
 // (C# 5: what the compiler that comes with Windows knows.)
 using System;
 using System.Collections;
@@ -27,6 +28,42 @@ class PlainWindow : Form {
         if (m.Msg == WM_LBUTTONUP) Ups++;
         if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt64() & 0xFFF0) == SC_KEYMENU) return;
         base.WndProc(ref m);
+    }
+}
+
+// A small window that floats over all ordinary ones, as programs have them for tools and colors. It opens without the keyboard.
+class Palette : PlainWindow {
+    const int WS_EX_TOPMOST = 0x8;   // (TopMost, as Forms has it, would give it the keyboard)
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams { get { var how = base.CreateParams; how.ExStyle |= WS_EX_TOPMOST; return how; } }
+}
+
+// What the mouse brings to this program's windows, seen as the program takes it from its queue, whichever part of the window it
+// is for: how often the left button went down and up, the right one, and how many notches the wheel turned. (What a press on a
+// title bar or an edge brings after it, Windows takes itself.) A press of the right button ends here: a text would open its menu.
+class Mouse : IMessageFilter {
+    const int WM_NCLBUTTONDOWN = 0x00A1, WM_NCLBUTTONUP = 0x00A2, WM_NCLBUTTONDBLCLK = 0x00A3, WM_NCRBUTTONDOWN = 0x00A4, WM_NCRBUTTONUP = 0x00A5,
+        WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_RBUTTONDBLCLK = 0x0206, WM_MOUSEWHEEL = 0x020A;
+    const uint GA_ROOT = 2;
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint which);
+    readonly Dictionary<long, int[]> got = new Dictionary<long, int[]>();   // for each window: down, up, right, rightUp, wheel
+
+    public int[] Of(IntPtr window) {
+        int[] one;
+        if (!got.TryGetValue(window.ToInt64(), out one)) got[window.ToInt64()] = one = new int[5];
+        return one;
+    }
+
+    public bool PreFilterMessage(ref Message m) {
+        if (m.Msg != WM_MOUSEWHEEL && (m.Msg < WM_LBUTTONDOWN || m.Msg > WM_RBUTTONDBLCLK) && (m.Msg < WM_NCLBUTTONDOWN || m.Msg > WM_NCRBUTTONUP)) return false;
+        int[] one = Of(GetAncestor(m.HWnd, GA_ROOT));
+        switch (m.Msg) {
+            case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_NCLBUTTONDOWN: case WM_NCLBUTTONDBLCLK: one[0]++; return false;
+            case WM_LBUTTONUP: case WM_NCLBUTTONUP: one[1]++; return false;
+            case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: case WM_NCRBUTTONDOWN: one[2]++; return true;
+            case WM_RBUTTONUP: case WM_NCRBUTTONUP: one[3]++; return true;
+            default: one[4] += Math.Abs((short)((m.WParam.ToInt64() >> 16) & 0xFFFF)) / 120; return false;
+        }
     }
 }
 
@@ -102,9 +139,19 @@ public static class LiveWindows {
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint what, uint more, out int value, uint keep);
     [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(uint what, uint more, IntPtr value, uint keep);
 
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool EndMenu();
+    [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int Size, Flags; public IntPtr Shape; public int X, Y; }
+    [DllImport("user32.dll", SetLastError = true)] static extern bool GetCursorInfo(ref CURSORINFO info);
+    [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr module, IntPtr which);
+
     static readonly Dictionary<long, PlainWindow> open = new Dictionary<long, PlainWindow>();
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static Watch watch;
+    static readonly Mouse mouse = new Mouse();
+    static readonly Dictionary<long, int> lost = new Dictionary<long, int>();   // how often each window with a text to write in lost the keyboard
+    static int chosen;                                                         // how many items were picked in the menu
 
     static RECT Visible(IntPtr h) {
         RECT r;
@@ -115,6 +162,7 @@ public static class LiveWindows {
 
     // Which other window is in front of that one at a point, for the mouse, or null: one that lets clicks through or that
     // nobody sees is none. (`apart`: the app's process, whose windows are passed over.)
+    static bool IsDesktop(string name) { return name == "Progman" || name == "WorkerW"; }
     static string Over(Form f, int x, int y, uint apart) {
         const uint GW_HWNDNEXT = 2;
         const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, DWMWA_CLOAKED = 14;
@@ -127,6 +175,7 @@ public static class LiveWindows {
             RECT r = Visible(h);
             if (x < r.Left || x >= r.Right || y < r.Top || y >= r.Bottom) continue;
             if (h == f.Handle) return null;
+            if (IsDesktop(ClassOf(h))) break;          // (the last one of all, and Explorer's)
             try { return "a window of " + Process.GetProcessById((int)process).ProcessName; } catch (Exception) { return "a window of process " + process; }
         }
         return "nothing of it is there";
@@ -395,6 +444,54 @@ public static class LiveWindows {
         return sent ? null : "\"" + what + "\" could not be pressed (error " + Marshal.GetLastWin32Error() + ")";
     }
 
+    // ---------- a press to the millisecond ----------
+    static double Number(Dictionary<string, object> c, string key, double without) { return c.ContainsKey(key) ? Convert.ToDouble(c[key]) : without; }
+
+    // To the millisecond, which sleeping alone isn't: Windows wakes a program every 16 ms or so.
+    static void Wait(double ms) {
+        long end = Stopwatch.GetTimestamp() + (long)(Math.Max(0, ms) * Stopwatch.Frequency / 1000);
+        for (long left; (left = end - Stopwatch.GetTimestamp()) > 0;) {
+            if (left * 1000 / Stopwatch.Frequency > 20) Thread.Sleep(1);
+        }
+    }
+    static double Since(long from) { return (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency; }
+    static Dictionary<string, object> Took(long from) { return new Dictionary<string, object> { { "from", from }, { "to", Stopwatch.GetTimestamp() } }; }
+    static void Press(uint what) { mouse_event(what, 0, 0, 0, UIntPtr.Zero); }
+    const uint LEFT_DOWN = 0x0002, LEFT_UP = 0x0004, RIGHT_DOWN = 0x0008, RIGHT_UP = 0x0010, WHEEL = 0x0800;
+
+    // The pointer's shape on the screen now, whoever gave it.
+    static string Shape() {
+        var now = new CURSORINFO { Size = Marshal.SizeOf(typeof(CURSORINFO)) };
+        if (!GetCursorInfo(ref now)) return "Windows does not say (error " + Marshal.GetLastWin32Error() + ")";
+        if (now.Flags != 1) return "hidden";
+        string[] names = { "arrow", "text", "hand", "move", "no entry", "wait", "left and right", "up and down" };
+        int[] numbers = { 32512, 32513, 32649, 32646, 32648, 32514, 32644, 32645 };
+        for (int i = 0; i < names.Length; i++) if (LoadCursor(IntPtr.Zero, new IntPtr(numbers[i])) == now.Shape) return names[i];
+        return "another one";
+    }
+
+    // Which program is in front, and all windows on the screen, the one in front first (layer 1: those that are always on top).
+    static Dictionary<string, object> Who() {
+        const uint GW_HWNDNEXT = 2;
+        const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x8, DWMWA_CLOAKED = 14;
+        uint front, process;
+        int cloaked;
+        string name = "nobody";
+        GetWindowThreadProcessId(GetForegroundWindow(), out front);
+        try { if (front != 0) name = Process.GetProcessById((int)front).ProcessName; } catch (Exception) { name = "process " + front; }
+        var order = new List<object>();
+        for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero && order.Count < 200; h = GetWindow(h, GW_HWNDNEXT)) {
+            if (!IsWindowVisible(h) || IsIconic(h) || (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, sizeof(int)) == 0 && cloaked != 0)) continue;
+            GetWindowThreadProcessId(h, out process);
+            order.Add(new Dictionary<string, object> { { "id", h.ToInt64() }, { "pid", process }, { "layer", (GetWindowLong(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 ? 1 : 0 } });
+        }
+        return new Dictionary<string, object> { { "front", front }, { "name", name }, { "order", order } };
+    }
+
+    // The text somebody writes in, in a window that has one.
+    static TextBox FieldOf(Form f) { return f == null || f.Controls.Count == 0 ? null : f.Controls[0] as TextBox; }
+    static void Lost(Form f) { long id = f.Handle.ToInt64(); lost[id] = (lost.ContainsKey(id) ? lost[id] : 0) + 1; }
+
     static Dictionary<string, object> Handle(Dictionary<string, object> c) {
         PlainWindow f = null;
         if (c.ContainsKey("id")) open.TryGetValue(Convert.ToInt64(c["id"]), out f);
@@ -423,9 +520,131 @@ public static class LiveWindows {
                 return new Dictionary<string, object>();
             case "pointer":   // where it is, whoever moved it
                 return new Dictionary<string, object> { { "x", Cursor.Position.X }, { "y", Cursor.Position.Y } };
-            case "clicks":
+            // (`down` and `up` are what came to the window beside whatever is in it; `anywhere` counts all of it, with its title bar.)
+            case "clicks": {
                 if (f == null) break;
-                return new Dictionary<string, object> { { "down", f.Downs }, { "up", f.Ups } };
+                int[] got = mouse.Of(f.Handle);
+                return new Dictionary<string, object> { { "down", f.Downs }, { "up", f.Ups }, { "anywhere", got[0] }, { "right", got[2] }, { "rightUp", got[3] }, { "wheel", got[4] } };
+            }
+            case "frame": {
+                if (f == null) break;
+                var told = Told(f);
+                told["dpi"] = GetDpiForWindow(f.Handle);
+                return told;
+            }
+            // The window has an empty text with the cursor in it.
+            case "field": {
+                if (f == null) break;
+                var field = FieldOf(f);
+                if (field == null) {
+                    field = new TextBox { Multiline = true, Dock = DockStyle.Fill, Font = new Font("Consolas", 10) };
+                    f.Controls.Add(field);
+                    f.Deactivate += (s, e) => Lost(f);
+                    field.LostFocus += (s, e) => Lost(f);
+                }
+                field.Clear();
+                field.Focus();
+                return new Dictionary<string, object>();
+            }
+            // What is in that text, how often its window or the text itself lost the keyboard since the text is there, and whether
+            // what is typed goes into it now.
+            case "typed": {
+                var field = FieldOf(f);
+                if (field == null) return new Dictionary<string, object> { { "error", "no text in that window" } };
+                long id = f.Handle.ToInt64();
+                return new Dictionary<string, object> { { "text", field.Text }, { "lost", lost.ContainsKey(id) ? lost[id] : 0 }, { "keyboard", Keyboard() == field.Handle } };
+            }
+            case "who":
+                return Who();
+            case "shape":
+                return new Dictionary<string, object> { { "shape", Shape() } };
+            // Types a text with the real keyboard, a letter every so many ms. (The helper does nothing else meanwhile, so it is one
+            // of its own.)
+            case "type": {
+                long from = Stopwatch.GetTimestamp();
+                string text = (string)c["text"];
+                for (int nth = 0; nth < text.Length; nth++) {
+                    Wait(nth * Number(c, "every", 60) - Since(from));
+                    if (!Key(0, text[nth])) return Why("Windows does not let this program type (error " + Marshal.GetLastWin32Error() + ")");
+                }
+                return Took(from);
+            }
+            // Turns the wheel by one notch, so many times.
+            case "wheel": {
+                long from = Stopwatch.GetTimestamp();
+                for (int nth = 0; nth < Int(c, "times"); nth++) {
+                    Wait(nth * Number(c, "every", 50) - Since(from));
+                    mouse_event(WHEEL, 0, 0, unchecked((uint)-120), UIntPtr.Zero);
+                }
+                return Took(from);
+            }
+            // Presses the right button where the pointer is, twice: `gap` ms lie between letting go and pressing again.
+            case "rightTwice":
+                for (int nth = 0; nth < 2; nth++) {
+                    if (nth > 0) Wait(Number(c, "gap", 150));
+                    Press(RIGHT_DOWN);
+                    Wait(40);
+                    Press(RIGHT_UP);
+                }
+                return new Dictionary<string, object>();
+            // From one place to another at once, and `wait` ms after that a press there. Answers how long it really was.
+            case "leap": {
+                Cursor.Position = new Point(Int(c, "x"), Int(c, "y"));
+                Wait(Number(c, "rest", 0));
+                Cursor.Position = new Point(Int(c, "toX"), Int(c, "toY"));
+                long left = Stopwatch.GetTimestamp();
+                Wait(Number(c, "wait", 0));
+                double waited = Since(left);
+                Press(LEFT_DOWN);
+                Wait(30);
+                Press(LEFT_UP);
+                return new Dictionary<string, object> { { "waited", waited } };
+            }
+            // Presses at a place, drags to another one and lets go.
+            case "haul": {
+                const int steps = 5;
+                int x = Int(c, "x"), y = Int(c, "y");
+                Cursor.Position = new Point(x, y);
+                Wait(60);
+                Press(LEFT_DOWN);
+                for (int nth = 1; nth <= steps; nth++) {
+                    Wait(20);
+                    Cursor.Position = new Point(x + (Int(c, "toX") - x) * nth / steps, y + (Int(c, "toY") - y) * nth / steps);
+                }
+                Wait(20);
+                Press(LEFT_UP);
+                Wait(60);
+                return new Dictionary<string, object>();
+            }
+            case "palette": {
+                f = new Palette { Text = "Live test", StartPosition = FormStartPosition.Manual, BackColor = Color.FromArgb(0x2E, 0x9E, 0x5B), FormBorderStyle = FormBorderStyle.SizableToolWindow, ShowInTaskbar = false };
+                f.Show();
+                Place(f, c);
+                open[f.Handle.ToInt64()] = f;
+                return Told(f);
+            }
+            // A menu drops down with its corner there. (It takes this thread until it closes, so it opens after the answer. What is
+            // asked meanwhile still gets its turn: Windows hands on messages while a menu is open.)
+            case "menu": {
+                if (f == null) break;
+                var items = new MenuItem[10];
+                for (int nth = 0; nth < items.Length; nth++) items[nth] = new MenuItem("An item of the menu, number " + (nth + 1), (s, e) => chosen++);
+                var menu = new ContextMenu(items);
+                var at = f.PointToClient(new Point(Int(c, "x"), Int(c, "y")));
+                f.BeginInvoke(new Action(() => menu.Show(f, at)));
+                return new Dictionary<string, object> { { "chosen", chosen } };
+            }
+            case "menuOver":
+                EndMenu();
+                Application.DoEvents();   // (an item that was picked is told now)
+                return new Dictionary<string, object> { { "chosen", chosen } };
+            // How large Windows shows everything, in steps from what it recommends for this screen (0): 100, 125, 150 % ... It holds for
+            // all of the computer, so only for one that is lent out (unattended.mjs lentOut()). Windows says this nowhere in its
+            // documentation, so whoever asks for it looks afterwards what came of it.
+            case "scale": {
+                const uint SPI_SETLOGICALDPIOVERRIDE = 0x009F;
+                return SystemParametersInfo(SPI_SETLOGICALDPIOVERRIDE, unchecked((uint)Int(c, "steps")), IntPtr.Zero, 1) ? new Dictionary<string, object>() : Why("Windows refused it (error " + Marshal.GetLastWin32Error() + ")");
+            }
             case "over":
                 if (f == null) break;
                 return new Dictionary<string, object> { { "over", Over(f, Int(c, "x"), Int(c, "y"), (uint)Int(c, "apart")) } };
@@ -534,8 +753,10 @@ public static class LiveWindows {
         return new Dictionary<string, object> { { "error", "no such window" } };
     }
 
-    [STAThread] public static void Main() {
-        SetProcessDPIAware();
+    // `per-monitor`: it sees the pixels of the screen as they are also after the scale changed while it was logged in.
+    [STAThread] public static void Main(string[] args) {
+        if (Array.IndexOf(args, "per-monitor") < 0 || !SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware();
+        Application.AddMessageFilter(mouse);
         var host = new Form { ShowInTaskbar = false };   // never shown: commands come to its thread
         var handle = host.Handle;
         var reader = new Thread(() => {

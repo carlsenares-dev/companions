@@ -9,7 +9,8 @@ mod keys;
 /// and key. An entry a language lacks, or a damaged one, stays as it is: the app says it in English then, and
 /// `tools/strings.mjs --check` reports it. The English has to be whole.
 fn write_texts() {
-    let i18n = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../i18n");
+    // (Asked as it runs: several checkouts that build into one folder share this script once it is compiled.)
+    let i18n = Path::new(&std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).join("../../i18n");
     println!("cargo:rerun-if-changed={}", i18n.display());
     let read = |file: &Path| -> Map<String, Value> {
         let text = std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));

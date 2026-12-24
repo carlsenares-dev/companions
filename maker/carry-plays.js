@@ -170,7 +170,7 @@ function* carried(was, found, after, build) {
     const into = intoPlay(change.things, looks), one = { id: play.id, pictures: [], left: into.left };
     for (const thing of into.has) left.delete(thing);
     if (into.goes.some(squares => squares.size)) {
-      const got = kept(source, play, { ...into, isLater: into.has.size > 0 && isLater(play, looks, change, figure) }, change, was, is);
+      const got = kept(source, play, { ...into, already: into.has.size ? alreadyBy(play, looks, change, figure) : 0 }, change, was, is);
       yield;
       if (got.why) into.goes.forEach((squares, i) => { if (squares.size) one.left.push({ i, why: got.why, squares: squares.size }); });
       else { source = got.source; one.pictures = got.pictures; count += got.pictures.reduce((n, { squares }) => n + squares, 0); }
@@ -629,9 +629,9 @@ function placesOf({ squares }, { way, stays, isChanged }, figure, { goes, of }, 
 }
 
 // ---------- the animation with it ----------
-// The source with all of that in this animation, { source, pictures }, or { why }. goes, limbs: as above. isLater: whether it was begun after that.
-function kept(source, play, { goes, limbs, isLater }, { way }, was, is) {
-  const figure = is.figure(play.view), frame = frameFor(play, goes, limbs, isLater, way, was.figure(play.view), figure, was.source.kind === 'floats');
+// The source with all of that in this animation, { source, pictures }, or { why }. goes, limbs: as above. already: how far it stands to the right by itself.
+function kept(source, play, { goes, limbs, already }, { way }, was, is) {
+  const figure = is.figure(play.view), frame = frameFor(play, goes, limbs, already, way, was.figure(play.view), figure, was.source.kind === 'floats');
   if (!frame) return { why: 'size' };
   const { w, h, dc, isAnother } = frame, letterOf = lettersFor(source, play, figure, is);
   const pictures = play.pictures.map((one, i) => {
@@ -654,21 +654,20 @@ function kept(source, play, { goes, limbs, isLater }, { way }, was, is) {
   };
 }
 
-// Whether an animation was begun when the companion stood where it does now: with a tail or a wider body its middle is another one, and most of what is seen
-// of it in these pictures is where that puts it, not where it was.
-function isLater({ pictures }, looks, { way, stays }, { wide }) {
-  const w = pictures[0].art[0].length, later = colOf(way + at(0, 0)) - (w % 2 && wide % 2 === 0 ? 1 : 0), count = { there: 0, here: 0 };
-  if (!later) return true;
-  for (const look of looks) for (const [n, m] of look?.goes ?? []) if (stays(n)) { const by = colOf(m) - colOf(n); if (by === later) count.there++; else if (!by) count.here++; }
-  return count.there > count.here;
+// How many columns an animation stands further to the right already than one from before would: with a tail or a wider body the companion's middle is another
+// one, and one that was begun since then, or in between, has most of what is seen of it where that put it.
+function alreadyBy({ pictures }, looks, { way, stays }, { wide }) {
+  const w = pictures[0].art[0].length, all = colOf(way + at(0, 0)) - (w % 2 && wide % 2 === 0 ? 1 : 0), counts = new Map(range(Math.min(0, all), Math.max(0, all)).map(by => [by, 0]));
+  for (const look of looks) for (const [n, m] of look?.goes ?? []) { const by = colOf(m) - colOf(n); if (counts.has(by) && stays(n)) counts.set(by, counts.get(by) + 1); }
+  const most = Math.max(...counts.values());
+  return [all, 0, ...counts.keys()].find(by => counts.get(by) === most);
 }
 
 // How large the pictures are then: { w, h, dc, drs: how many columns there are more at the left, and for each picture how many rows at the top, isAnother:
 // whether that is anything else than before, cell(n, i): the column and the row of a square in one }, or null when that can't be.
-function frameFor({ as, pictures }, goes, limbs, isLater, way, was, is, floats) {
+function frameFor({ as, pictures }, goes, limbs, already, way, was, is, floats) {
   const [{ art }] = pictures, wide = art[0].length, high = art.length, { left, top, fits } = placeOfPicture(as === 'fly' && floats, art, was);
-  const isFull = isLater && as === 'fly' && floats && wide === is.wide && high === is.high, down = isFull ? 1 - high - is.under - top : rowOf(way + at(0, 0));
-  const by = isLater ? -Math.floor(wide / 2) - left : colOf(way + at(0, 0));        // (One that was begun later stands in the middle already.)
+  const by = colOf(way + at(0, 0)) - already, isFull = !fits && as === 'fly' && floats && wide === is.wide && high === is.high && left + by === -Math.floor(wide / 2), down = isFull ? 1 - high - is.under - top : rowOf(way + at(0, 0));
   // (From which column and row to which there is something to see in any of them.)
   let [c0, c1, r0, r1] = [Infinity, -Infinity, Infinity, -Infinity];
   const downs = pictures.map(({ art }, i) => {
