@@ -318,6 +318,30 @@ both('a companion comes back by its row, its drawing can not: the answer says so
   assert.equal(await there(w, page), '7');
 });
 
+for (const [way, back] of WAYS) both(`a page that closes while several drawings come back waits for all of them, also for one whose turn hasn't come, by ${way}`, async (w, page) => {
+  // 7, which only this page has, should be back since a Delete that failed, and is discarded. Then 8 is begun, and Delete takes both.
+  await color(w, page, 5);
+  await color(w, page, 7, { saved: false });
+  for (const what of ['made.remove', 'drafts.restore', 'drafts.save']) w.refuse.add(what);
+  assert.equal((await page.made.remove(A)).draft.code, 'write-failed');
+  w.refuse.clear();
+  await discard(page);
+  await color(w, page, 8);
+  const gone = await page.made.remove(A), of = page.host.drafts, { restore } = of, row = await itsRow(page);
+  let open, isSent = false;
+  const gate = new Promise(resolve => { open = resolve; });
+  of.restore = async (...args) => { await gate; return restore(...args); };
+  const coming = way === 'its row' ? page.made.restoreDeleted(row) : back(page, gone);
+  await settle();
+  assert.deepEqual([w.kept(), page.drafts.unsent().map(({ id }) => id)], [[], [A]], '8 is on its way, and 7 is only here');
+  const sent = page.drafts.flush().then(left => { isSent = true; return left; });
+  await settle();
+  assert.equal(isSent, false);
+  open();
+  assert.deepEqual([await sent, w.kept().map(([, n]) => n).sort()], [[], [7, 8]]);
+  assert.equal((await coming).id, A);
+});
+
 // ---------- the answers ----------
 for (const [way, back] of WAYS) both(`a drawing whose place is taken goes on beside its companion, and the answer says where and why, by ${way}`, async (w, page) => {
   const other = await w.open();

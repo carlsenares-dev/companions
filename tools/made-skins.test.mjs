@@ -27,7 +27,7 @@ const { addSkin, cleanSource, createHistory, MOST, PAINT_LETTERS, removeSkin, re
 const RUNS = Number(process.env.RUNS) || 1000, SEED = Number(process.env.SEED) || 0;
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
-const ID = 'my-000000007777', PINK = '#ff5fa2', TEAL = '#1fa3a0', GOLD = '#ffe08a';
+const ID = 'my-000000007777', OTHER = 'my-000000008888', PINK = '#ff5fa2', TEAL = '#1fa3a0', GOLD = '#ffe08a';
 const FIVE = ['bit', 'clawd', 'dachshund', 'jellyfish', 'lamp'].map(name => [name, frozen(cleanSource(JSON.parse(read(`./maker/${name}.json`))))]);
 const bit = FIVE[0][1];
 
@@ -489,11 +489,10 @@ test('in the editor: a step there is no room for changes nothing beside the draw
 
 test('one that is too large all the same isn\'t saved, neither as a draft nor as a companion, and what is there stays', async t => {
   const full = filledTo(300), over = addSkin(full, coloredFor(bit, 1)), text = fileOf(full), { host, texts, writes } = await pretendHost({ made: { [ID]: text } }), { made, drafts } = await windowOn(t, host);
-  const answer = await made.changeDrawn(ID, { design: build(over).design, source: over }, () => true);
-  assert.deepEqual([answer.refused.code, answer.refused.text], ['too-big', STRINGS['made.draft.no.too-big']]);
-  const used = await drafts.use(ID, { design: build(over).design, source: over, name: 'Pebble' });
-  assert.deepEqual([used.became, used.refused.code, used.refused.text], ['refused', 'too-big', STRINGS['made.draft.no.too-big']]);
-  const huge = withSkins(bit, ...[100000, 100000, 62000].map((size, i) => filler(size, skinId(i)))), kept = drafts.keep(ID, huge);
+  for (const answer of [await made.changeSkins(ID, () => over), await drafts.changeSkins(ID, () => over), await made.changeDrawn(ID, { design: build(full).design, source: full, own: over.skins }, () => true)]) {
+    assert.deepEqual([answer.refused.code, answer.refused.text], ['too-big', STRINGS['made.draft.no.too-big']]);
+  }
+  const huge = withSkins(bit, ...[100000, 100000, 62000].map((size, i) => filler(size, skinId(i)))), kept = drafts.keep(OTHER, huge);
   await drafts.flush();
   const { became, refused } = await kept;
   assert.deepEqual([became, refused.code, refused.text], ['refused', 'too-big', STRINGS['made.draft.no.too-big']]);
@@ -509,43 +508,12 @@ test('a draft the host has no room for stays unsaved and says so', async t => {
   assert.equal(drafts.unsent().length, 1, 'this page still has it');
 });
 
-// ---------- a design that isn't what its source gives ----------
-
-test('opening one whose skins would look otherwise says which, and writes nothing', async t => {
-  const [a, b, c] = [1, 2, 3].map(n => coloredFor(bit, n)), source = withSkins(bit, a, b), text = fileOf(source);
-  const other = changed(text, (s, file) => {
-    const ink = file.design.skins[b.id].ink;
-    file.design.skins[c.id] = { ...file.design.skins[a.id], label: 'Only here' };
-    ink.colors[Object.keys(ink.colors)[0]] = '#010203';
-  });
-  assert.equal(opened(other).locked, undefined);
-  for (const [what, files, from] of [['its companion', { made: { [ID]: other } }, 'companion'], ['its draft', { made: { [ID]: other }, drafts: { [ID]: draftOf(change.paint(source, 'front', [[5, 5]], TEAL)) } }, 'draft']]) {
-    const { host, texts, writes } = await pretendHost(files), { drafts } = await windowOn(t, host), found = await drafts.open(ID);
-    assert.equal(found.from, from);
-    assert.deepEqual(found.skins, [{ id: b.id, name: b.name, what: 'other' }, { id: c.id, name: 'Only here', what: 'gone' }], what);
-    await drafts.flush();
-    assert.deepEqual([texts.made.get(ID), writes], [other, []], `${what}: nothing is written`);
-  }
-  const { host } = await pretendHost({ made: { [ID]: text } }), { drafts } = await windowOn(t, host);
-  assert.ok(!('skins' in await drafts.open(ID)), 'nothing to say where both are the same');
-});
-
-test('what somebody drew is given back, also when nothing can be said about its skins', async t => {
-  const source = withSkins(bit, coloredFor(bit, 1)), { host } = await pretendHost({ made: { [ID]: fileOf(source) } }), { made, drafts } = await windowOn(t, host), drawn = change.paint(source, 'front', [[5, 5]], TEAL), said = [];
-  t.mock.method(console, 'error', error => said.push(error.message));
-  t.mock.method(made, 'wornBy', () => { throw new Error('no skins today'); });
-  drafts.keep(ID, drawn, 'Pebble');
-  const { source: back, from, name, ...more } = await drafts.open(ID);
-  assert.deepEqual([back, from, name, more], [drawn, 'draft', 'Pebble', {}]);
-  await drafts.flush();
-  const again = await drafts.open(ID);
-  assert.deepEqual([again.source, again.from, 'skins' in again], [drawn, 'draft', false], 'and once it is sent');
-  assert.deepEqual(new Set(said), new Set(['no skins today']));
-});
+// ---------- used ----------
 
 test('using it keeps its skins, in both parts of the file', async t => {
   const skin = coloredFor(bit, 1), { host, texts } = await pretendHost({ made: { [ID]: fileOf(bit) } }), { drafts } = await windowOn(t, host), { source, name } = await drafts.open(ID);
-  const next = addSkin(source, skin), answer = await drafts.use(ID, { design: build(next, { name }).design, source: next, name });
+  assert.deepEqual(await drafts.changeSkins(ID, now => addSkin(now, skin)), { id: ID });
+  const next = change.paint(source, 'front', [[5, 5]], TEAL), answer = await drafts.use(ID, { design: build(next, { name }).design, source: next, name });
   assert.equal(answer.became, 'kept');
   const file = opened(texts.made.get(ID));
   assert.deepEqual([file.source.skins, Object.keys(file.design.skins)], [[skin], [skin.id]]);

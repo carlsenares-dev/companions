@@ -54,10 +54,10 @@ const DOES = {
   setFirm: () => SOURCE.setFirm(ICON, false), setFacing: () => SOURCE.setFacing(ICON, true), pickMove: () => SOURCE.pickMove(ICON, 'walk', 'hop'),
   changeColor: () => SOURCE.changeColor(ICON, LETTER, '#123456'), mergeColors: () => SOURCE.mergeColors(ICON, ...Object.keys(ICON.colors)),
   withPartColors: () => SOURCE.withPartColors(ICON, { how: 'added', style: 'block', color: '@Z' }, { Z: '#123456' }).source,
-  addSkin: () => SKINNED, replaceSkin: () => SOURCE.replaceSkin(SKINNED, { ...SKIN, name: 'Another' }), renameSkin: () => SOURCE.renameSkin(SKINNED, skinId(1), 'Another'), removeSkin: () => SOURCE.removeSkin(SKINNED, skinId(1)),
+  addSkin: () => SKINNED, replaceSkin: () => SOURCE.replaceSkin(SKINNED, { ...SKIN, name: 'Another' }), renameSkin: () => SOURCE.renameSkin(SKINNED, skinId(1), 'Another'), removeSkin: () => SOURCE.removeSkin(SKINNED, skinId(1)), withSkins: () => SOURCE.withSkins(ICON, [SKIN]),
   keepPlay: () => PLAYED, pickPlay: () => SOURCE.pickPlay(PLAYED, playId(1), false), renamePlay: () => SOURCE.renamePlay(PLAYED, playId(1), 'Another'), removePlay: () => SOURCE.removePlay(PLAYED, playId(1)),
 };
-const OTHERS = ['cleanSource', 'partIn', 'emptySource', 'viewOf', 'hasRoomFor', 'partColors', 'withLegs', 'withMoreLegs', 'pickedOf', 'followsNow', 'playToOpen', 'createHistory'];   // (they give something else, a new one, or what they got)
+const OTHERS = ['cleanSource', 'partIn', 'emptySource', 'viewOf', 'hasRoomFor', 'partColors', 'withLegs', 'withMoreLegs', 'pickedOf', 'followsNow', 'playToOpen', 'createHistory', 'missingIn', 'skinFor'];   // (they give something else, a new one, or what they got)
 
 test('whatever is done to the drawing, the mark stays, and nothing puts it on another one', () => {
   assert.deepEqual(Object.keys(SOURCE).filter(name => typeof SOURCE[name] === 'function').sort(), [...Object.keys(DOES), ...OTHERS].sort(), 'a function that gives a source is in DOES');

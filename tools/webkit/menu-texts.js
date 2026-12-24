@@ -9,6 +9,7 @@ const { LANGUAGES, addTexts } = await import('/engine/i18n.js'), { STRINGS, t } 
 const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf } = await import('/engine/skins.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
+const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { createMarker } = await import('/maker/app-icon/marked.js');
 const SMALLEST = [760, 520], USUAL = [1040, 744];               // desktop/src-tauri/src/panel.rs
 // Each differs from the one before in one thing, and so does the way back.
 const WAYS = [[SMALLEST, true], [SMALLEST, false], [USUAL, false], [USUAL, true]].map(([size, bars]) => ({ size, bars }));
@@ -36,7 +37,7 @@ function keysIn(texts) {
 // The longest names a person can give (engine/made-file.js: 24 characters), each one word of wide letters.
 const LONGEST = { ru: 'Щ'.repeat(24), ja: 'ウルトラスーパーハイパーデラックスロボットマスタ' }, longest = () => LONGEST[code] ?? 'W'.repeat(24);
 // The same in every language: names, also of files.
-const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Luma', 'Notes', 'Firefox', 'Discord']), isName = text => NAMES.has(text) || /^\S+\.(png|json)$/.test(text);
+const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Luma', 'Notes', 'Firefox', 'Discord', ...APPS.map(({ name }) => name)]), isName = text => NAMES.has(text) || /^[^.]+\.(png|json|app)$/.test(text);
 const KEYS = new Set(ENGLISH.flatMap(([key]) => [key, key.replace(/^menu\./, '')]).filter(key => key.includes('.')));
 
 // ---------- looking at what is there ----------
@@ -136,8 +137,8 @@ function look(root) {
   };
   // (An unfinished one says so under its name, and has no picture when it's from a newer version. What a drawing can begin
   // with is a card with a name and a sentence under it, both as long as they are: two lines each. A question about a file
-  // has a button with the name of the one it's about.)
-  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button, .answer button, .ed-kind, .ed-from)', 2], ['.foe, .ed-kind, .ed-from', 4], ['.unready:not(.locked) button, .answer button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
+  // has a button with the name of the one it's about. An app's tile without an icon has a letter, a name and why.)
+  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button, .answer button, .ed-kind, .ed-from, .app-list .tile-pick)', 2], ['.foe, .ed-kind, .ed-from, .app-list .tile-pick', 4], ['.unready:not(.locked) button, .answer button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
     const lines = node.getClientRects().length ? linesOf(node) : 0;
     if (lines > most) add('lines', plain(node.textContent), `takes ${lines} lines, not ${most}`);
   }
@@ -205,6 +206,8 @@ async function come(which, file) {
 // A press whose answer takes a while.
 async function pressed(key, done, what = key) { focusOn(key).click(); await until(done, what); }
 const REFUSALS = Object.keys(STRINGS).filter(key => key.startsWith('made.no.')).map(key => key.slice('made.no.'.length));
+// An answer of the app that waits until what this gives is called.
+const late = command => { let answer; app.wait[command] = new Promise(done => { answer = done; }); return () => { delete app.wait[command]; answer(); }; };
 const refused = which => ({ refused: { code: which, text: t(`made.no.${which}`) } });
 const PNG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);   // (how a skin's file begins)
 const page = () => one('.main'), side = () => one('.side');
@@ -504,7 +507,6 @@ async function tour([nova, zuzu]) {
     over();
     await until(() => !one('.notice'), 'the end of that message');
   };
-  const late = command => { let answer; app.wait[command] = new Promise(done => { answer = done; }); return () => { delete app.wait[command]; answer(); }; };
   app.fail.store_set = 'write-failed';
   runtime.setCompanion('bit', { size: 1 });
   await closing('a setting couldn’t be saved', () => focusOn('notice:0').click());
@@ -528,6 +530,81 @@ async function tour([nova, zuzu]) {
   await until(() => one('.drop-here').hidden, 'the sign going away');
   await press(focusOn('filter:all'), () => all('.pick').length > 9);
   if (own.some(([key]) => key === 'menu.made.colorStart')) await coloring();
+  if (own.some(([key]) => key === 'menu.apps.card')) await fromAnApp();
+}
+
+// A companion made of an app's icon, in each language that has the texts for it: the list, one app, and each of their sentences.
+async function fromAnApp() {
+  const { Worker } = window, { addDrawn } = made, is = (selector, key, values) => () => one(selector)?.getClientRects().length > 0 && one(selector).textContent.includes(t(key, values));
+  const long = { ...APPS[0], id: 'made-up-998', name: longest() }, wordy = { ...APPS[1], id: 'made-up-997', name: 'Amber Barrow Professional Edition 2026', files: [] }, [without, some] = [APPS.find(({ id }) => !hasIcon(id)), APPS[7]];
+  const tile = ({ id }) => focusOn(`apps:app:${id}`), open = async () => { await pressed('makeentry', () => focusOn('made:app')); focusOn('made:app').click(); };
+  const isDrawn = () => all('.app-list .tile-pic').length > 0 && all('.app-list .tile-pic').slice(0, 12).every(place => place.firstChild);
+  const pick = async (which, done, what) => { await until(() => tile(which), 'the apps'); tile(which).click(); await until(done, what); };
+  const toList = () => pressed('apps:other', () => !one('.app-list').hidden, 'the list');
+  // In place of the worker that makes the companions: one that says what the script wants.
+  const saying = answer => { window.Worker = class { terminate() {} postMessage({ wish }) { if (wish) setTimeout(() => this.onmessage?.({ data: answer }), 0); } }; };
+  app.apps = [long, wordy, ...APPS.slice(2, 60)];
+  try {
+    const listCome = late('installed_apps');
+    await open();
+    await until(is('.app-list .empty', 'apps.looking'), 'that it looks for them');
+    await visit('the apps, on their way', page);
+    listCome();
+    await until(isDrawn, 'the apps');
+    await visit('the apps', page);
+    tile(without).click();
+    await until(is('.app-why', 'apps.no.icon', { name: without.name }), 'why nothing comes of that one');
+    await visit('an app without an icon', page);
+    const field = focusOn('apps:find'), find = text => { field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); };
+    find(`${longest()}W`);
+    await until(is('.app-list .empty', 'apps.findNone', { q: `${longest()}W` }), 'no app of that name');
+    await visit('no app of that name', page);
+    find('');
+
+    // One of them. (Long names of apps that somebody has are as long as they are.)
+    const iconComes = late('installed_app_icon');
+    await pick(some, is('.app-line', 'apps.making'), 'that they are made');
+    await visit('one app, its companions on their way', page);
+    iconComes();
+    await until(is('.app-line', 'apps.whichOne'), 'its companions');
+    await visit('one app', page);
+    for (const [code, key] of [['not-shown', 'apps.no.not-shown'], ...REFUSALS.map(which => [which, `made.no.${which}`]).sort(([, a], [, b]) => t(b).length - t(a).length).slice(0, 1)]) {
+      made.addDrawn = async () => refused(code);
+      await pressed('apps:use', is('.app-no', key), 'why it isn’t used');
+      await visit(`one app, not used: ${code}`, page);
+    }
+    made.addDrawn = addDrawn;
+    await toList();
+    await pick(long, is('.app-line', 'apps.whichOne'), 'its companions');
+    await visit('one app with the longest name', page);
+    await toList();
+    const { characters: [first] } = createMarker({ width: 256, height: 256, data: iconOf(some.id, 256) })({ name: some.name, category: null });
+    for (const [answer, key] of [[{ characters: [first] }, 'apps.onlyOne'], [{ problem: 'empty' }, 'apps.no.empty'], [{ problem: 'slow' }, 'apps.no.slow']]) {
+      saying(answer);
+      await pick(some, is('.app-line', key), key);
+      await visit(`one app: ${key}`, page);
+      await toList();
+    }
+    window.Worker = Worker;
+    app.fail.installed_app_icon = 'gone';
+    await pick(some, is('.app-line', 'apps.no.icon', { name: some.name }), 'that its icon can’t be read');
+    await visit('one app whose icon can’t be read', page);
+    delete app.fail.installed_app_icon;
+
+    // No list, and apps that were dropped.
+    app.fail.installed_apps = 'failed';
+    await open();
+    await until(is('.app-list .empty', 'apps.failed'), 'that they can’t be listed');
+    await visit('no list of the apps', page);
+    delete app.fail.installed_apps;
+    await pressed('apps:back', () => focusOn('made:app'), '“Make your own”');
+    panel.takeFiles([new File(['-'], some.files[0]), new File(['-'], 'notes.json')]);
+    await until(() => all('.answer').some(row => row.textContent.includes(t('apps.dropped', { name: some.name }))), 'the question about it');
+    await visit('an app among the files', page);
+    const row = all('.answer').find(row => row.textContent.includes(some.files[0]));
+    row.querySelector('[data-focus$=":no"]').click();
+    await until(() => !row.isConnected, 'its going');
+  } finally { Object.assign(window, { Worker }); made.addDrawn = addDrawn; app.apps = APPS.slice(0, 60); delete app.fail.installed_apps; delete app.fail.installed_app_icon; }
 }
 
 // Coloring one, in each language that has the texts for it. (The others name them as still English, on "Make your own".)
@@ -564,9 +641,10 @@ async function coloring() {
   await press(focusOn('list:list'), () => !one('.tile-pick'));
   drafts.problems = problems;
 
-  // what is said above the menu about one of them
-  for (const key of Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key))) {
-    drafts.open = refusing(t(key));
+  // what is said above the menu about one of them (a counted text for one and for several, and every name as long as it can be)
+  const about = Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key)).flatMap(key => (typeof STRINGS[key] === 'object' ? [1, 2] : [1]).map(n => [key, n]));
+  for (const [key, n] of about) {
+    drafts.open = refusing(t(key, { n, name: longest(), which: `${longest()}, …`, names: `${longest()}, ${longest()}` }));
     await pressed(`roster:${unnamed}`, () => one('.notice'), 'the message');
     await visit(`about an unfinished one: ${key}`, () => one('.notices'));
     await pressed('notice:0', () => !one('.notice'), 'the end of the message');
@@ -696,13 +774,13 @@ try {
 } catch (error) { check('the menu', error?.stack || error, false); }
 check('no errors in the page', app.errors.join('; ') || 'none', !app.errors.length);
 // Of these all have to be there, so that a new one is shown above too. (Only heard: what the last change did.)
-// (Or only where nobody can color one, which the app's menu always offers.)
+// (Or only where nobody can color one or pick an app, which the app's menu always offers.)
 // (Or on a button for a tenth of a second, and what is said when one that can be copied can't: in the line above the menu, where
 // longer ones are looked at.)
-const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'made.fileSaved', 'made.fileSent', 'made.isBack', 'made.bin.backOne', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], BRIEF = ['made.copying', 'made.noCopy'], texts = [...looked];
+const HEARD = ['apps.count', 'apps.came', 'made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'made.fileSaved', 'made.fileSent', 'made.isBack', 'made.bin.backOne', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about', 'made.entrySubBoth', 'made.aboutBoth', 'made.entrySubApps', 'made.aboutApps', 'made.dropNowSub'], BRIEF = ['made.copying', 'made.noCopy'], texts = [...looked];
 // (What is said of somebody's own skins counts where the app's page brings them.)
 const hasSkins = (await (await fetch('/app/settings.js')).text()).includes('/own-skins.js');
 const formsOf = text => (typeof text === 'object' ? Object.values(text) : [text]);   // (a counted one: any of its forms)
-const missed = Object.keys(STRINGS).filter(key => /^(made\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE, ...BRIEF].includes(key) && (hasSkins || !key.startsWith('made.skin.')) && !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
+const missed = Object.keys(STRINGS).filter(key => /^(made\.|apps\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE, ...BRIEF].includes(key) && (hasSkins || !key.startsWith('made.skin.')) && !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
 check('all of them were looked at', missed.join(', ') || 'yes', !missed.length);
 return JSON.stringify(results);
