@@ -1,5 +1,5 @@
 // The skins of a companion somebody made themselves: they have no files, they lie in its drawing. This is their place, for
-// maker/own-skins.js (what a place is: kept-things.js). No page in here.
+// maker/own-skins.js (what a place is stands there). No page in here.
 //
 //   const place = theirPlace({ drafts, files, host });        // drafts: createDrafts's, files: bindMade's
 //
@@ -133,8 +133,8 @@ export function theirPlace({ drafts, files, host }) {
     },
     isFree: skin => !whose().some(id => hasId(drafts.holding(id).source, skin) || find(skinsIn(id), skin)),
     isThere: () => false,
-    all: id => { const { skins = [], locked } = drafts.holding(id) ?? {}; return skins.map(skin => ({ thing: skin, locked, on: skin })); },
-    get(id, skin) { const is = find(skinsIn(id), skin); return is ? { thing: is, locked: drafts.holding(id).locked, on: is } : null; },
+    all: id => { const { skins = [], locked } = drafts.holding(id) ?? {}; return skins.map(skin => ({ skin, locked, on: skin })); },
+    get(id, skin) { const is = find(skinsIn(id), skin); return is ? { skin: is, locked: drafts.holding(id).locked, on: is } : null; },
     add: (id, skin) => put(id, skin, (is, source) => (hasId(source, skin.id) || went.has(keyOf(id, skin.id)) ? no('changed') : isFull(id, source))),
     // (Only for looking at it and for coloring it. Whatever is written or compared is the skin as it's kept, or what waits in it would be lost.)
     counts(id, skin) { const its = drafts.holding(id); return its ? counted(skin, its.source) : skin; },
