@@ -3,7 +3,6 @@
 // with its own settings:
 //   { skin: 'gold', paint: { 'head#F0C09A': false, … }, outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm',
 //     parachute: { color: 'match', pattern: 'stripes' }, block: 'linen',
-//     plays: { walk: 'my-…', sleep: 'my-…' },
 //     does: { jetpack: false, 'party.host': true } }       (only what differs from the defaults)
 // paint is which of its colors take the skin's and which stay (paint.js), or {}: as its design says. It's always
 // there, so that going back to that reaches the other pages a host tells.
@@ -19,13 +18,7 @@
 // skin and parachute.color are what was chosen. A skin somebody made ("my-...") can be chosen and not be there: its file
 // comes later, is gone for now, or another window has it. Then the choice is kept (me.chosen) and written back, and
 // meanwhile the companion wears "original", its parachute the color of what it wears ("match"). wornOf says what it wears
-// (runtime/follow-own.js asks it again when such a skin comes or goes).
-//
-// plays is which animation somebody made it has for walking, flying, sleeping and a bug, by its id. A moment that isn't in it:
-// what it does by itself. It's always there, {} too, and replaced as a whole, so taking one out reaches the other pages.
-// Those for now and then are switches in `does`, under the name of the move (playName in play-pictures.js), on at the start.
-// Like a skin, an animation can be chosen or switched off and not be there: what it is, is kept and written back, and counts
-// once its file is here (runtime/follow-own.js). (Of the switches the newest MOST_OFF: files that are gone for good.)
+// (runtime/own-skins.js asks it again when such a skin comes or goes).
 
 import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
@@ -34,7 +27,6 @@ import { actionsFor, canByDefault } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
 
-const MOMENTS = ['walk', 'fly', 'sleep', 'attack'], MOST_OFF = 100;
 const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
 
 // A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
@@ -46,8 +38,8 @@ export function checkPaint(paint) {
 
 // What it builds with when nobody chose.
 const firstBlock = design => Object.keys(design.blocks)[0];
-// The key of a skin somebody made, whether it's there or not. (Shaped like the id of a companion or an animation somebody
-// made: made-file.js, which the website's script does without.)
+// The key of a skin somebody made, whether it's there or not. (Shaped like the id of a companion somebody made:
+// made-file.js, which the website's script does without.)
 export const isOwnSkin = key => typeof key === 'string' && /^my-[a-z0-9]{12}$/.test(key);
 
 // What it wears of what was chosen: { skin, chute }.
@@ -59,7 +51,7 @@ export function wornOf({ design, chosen }) {
 export function settingsOf(me) {
   const head = 'restoreHead' in me ? me.restoreHead : me.outfit.head;     // not the nightcap it sleeps in
   return { skin: me.chosen.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute, color: me.chosen.chute },
-    ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...me.does } };
+    ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), does: { ...me.does } };
 }
 
 // It and its little ones in this look from now on.
@@ -85,11 +77,8 @@ export function applySettings(me, s = {}) {
   me.activity = Object.hasOwn(OWN_LEVELS, s.activity) ? s.activity : null;
   me.parachute = { color: worn.chute, pattern: CHUTE_PATTERNS[pattern] ? pattern : 'plain' };
   if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
-  me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
-  // Only choices that differ from the defaults are kept, so a later change of a default still reaches it. (And what is off of
-  // the animations that aren't here, the last ones first: a choice goes to the end.)
-  const actions = new Set(actionsFor(design).map(a => a.id)), own = `${design.id}.`;
-  let room = MOST_OFF;
-  me.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(([id, on]) => (actions.has(id) ? typeof on === 'boolean' && on !== canByDefault(design, id)
-    : on === false && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0)).reverse());
+  // Only choices that differ from the defaults are kept, so a later change of a default still reaches it.
+  const actions = new Set(actionsFor(design).map(a => a.id));
+  me.does = Object.fromEntries(Object.entries(s.does || {})
+    .filter(([id, on]) => actions.has(id) && typeof on === 'boolean' && on !== canByDefault(design, id)));
 }

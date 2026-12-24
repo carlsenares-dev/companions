@@ -655,8 +655,8 @@ The code for animations a person drew (`"plays"` in a design: `engine/plays.js` 
 script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has
 some. None of ours has. In general the script holds the modules it uses itself, and a module that only the companions'
 files or the menu import goes with those (the plans and main colors of player skins, what lies over a skin for a while).
-Following the skins and animations a person made (`runtime/follow-own.js`) is replaced by a few empty functions (`WITHOUT_OWN` in
-`build.mjs`): `setOwn` says that it isn't there, and `setSkins` answers `false`. `node --test tools/web-build.test.mjs tools/web-plays.test.mjs` fails
+Following the skins a person made (`runtime/own-skins.js`) is replaced by a few empty functions (`WITHOUT_OWN` in
+`build.mjs`), and `setOwn` says that it isn't there. `node --test tools/web-build.test.mjs tools/web-plays.test.mjs` fails
 when one of these comes back into the script.
 
 The fights (`engine/fights.js`) are a file of their own, `fights-<hash>.js`: the build replaces `runtime/fights-source.js`

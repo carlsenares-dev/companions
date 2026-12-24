@@ -224,18 +224,8 @@
   "menu.made.draft.keptAsNew": "It was changed or deleted in another window meanwhile. What you colored goes on as one of its own.",
   "menu.made.draft.backAsNew": "Another one has its place by now, so this one is back as one of its own.",
   "menu.made.draft.backBeside": "Its unfinished changes are back as one of their own, because others have their place by now.",
-  "menu.made.draft.backBesideAll": "Its unfinished changes are back as ones of their own ({names}), because others have their place by now.",
   "menu.made.draft.notBack": "Its unfinished changes couldn’t be brought back.",
   "menu.made.draft.usedAsNew": "It was changed or deleted meanwhile, so what you colored is a companion of its own now.",
-  "menu.made.draft.only.skin": {
-    "one": "{name} has a skin that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.",
-    "other": "{name} has skins that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion."
-  },
-  "menu.made.draft.only.play": {
-    "one": "{name} has an animation that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.",
-    "other": "{name} has animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion."
-  },
-  "menu.made.draft.only.both": "{name} has skins and animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.",
   "menu.made.draft.no.locked": "This one can’t be opened with this version of the app. Update the app to go on with it.",
   "menu.made.draft.no.no-drawing": "This one wasn’t colored here, so it can’t be changed here.",
   "menu.made.draft.no.too-big": "This one is too big to be saved. Make it smaller, or take away some of what you added last.",
@@ -246,14 +236,8 @@
   "menu.made.draft.use.half": "It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.",
   "menu.made.skin.anew": "{name} looks different now, so what you color is a new skin. The old one stays as it is.",
   "menu.made.skin.usedAsNew": "It was changed or deleted meanwhile, so what you colored is a skin of its own now.",
-  "menu.made.skin.apart": "There are other unfinished changes to the same skin, so what you colored is a skin of its own now.",
   "menu.made.skin.no.not-worn": "It’s kept, but it couldn’t be put on. Try again.",
   "menu.made.skin.no.another": "We’ve drawn {name} anew since this skin was made, and it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.",
-  "menu.made.skin.no.anotherOfTheirs": "{name} has changed so much since this skin was made that it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.",
-  "menu.made.skin.no.too-many": "{name} has {n} skins, and that’s the most. Delete one, then try again.",
-  "menu.made.skin.no.no-undo": "There’s no room to keep {name} under “Recently deleted”, so it wasn’t deleted.",
-  "menu.made.skin.forGood.ask": "Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.",
-  "menu.made.skin.forGood.yes": "Delete for good",
   "menu.made.skin.no.not-replaced": "The new one is here, but it couldn’t be put on, so {name} is still here, too.",
   "menu.group.travel": "Getting around",
   "menu.group.idle": "Pastimes",
