@@ -45,13 +45,16 @@ export function makeCompanion(design, s) {
     pose: restPose(),
     anchor: null, dest: null, moving: false, steady: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
+    aside: false, staysUntil: 0,                        // it is to step aside for somebody; until when nobody asks it to (apart.js)
+    beneath: null,                                      // at whose feet it sleeps on purpose (underfoot.js)
+    atIt: 0,                                            // the run (gen) in which it does one of its own things just now (acts.js)
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
     chute: 0,
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
     // What was chosen for it (settings.js). `look` above and the parachute's color below are what it wears of that: a
     // skin somebody made can be chosen and not be there.
-    chosen: { skin: 'original', chute: 'match' },
+    chosen: { skin: 'original', chute: 'match', activity: null, does: {} },
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, rig: null, babies: [], chair: null, bed: null,
   };

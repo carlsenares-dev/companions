@@ -112,12 +112,20 @@ different origins. The preview listens on its scene, so empty areas still reach 
   move them on its own: a newcomer (`'new'`: instead of the floor or `startOn`, with no puff and no
   hop), one whose spot went away, stopped showing it or leaving it room, or is floor it may not stay
   on (`'lost'`: instead of falling or moving on), and one the visitor lets go of (`'dropped'`:
-  instead of the fall). For `'lost'`, a third argument gives the previous spot, even if the runtime
-  already cleared its anchor, so a host can treat page spots and the floor differently.
+  instead of the fall). While Alive is off, also one of two that stand over each other (`'over'`:
+  without Alive nobody steps aside by itself; false leaves it there). For `'lost'`, a third argument
+  gives the previous spot, even if the runtime already cleared its anchor, so a host can treat page
+  spots and the floor differently.
   It gets the engine companion and returns true when it took care of it (put
   it on a spot with `arrive()` from `engine/travel.js`, or started a run of its own); false leaves
   it to the runtime. `chooseSpot(me, { near: { x, y } })` (`engine/acts.js`) finds the free spot
   closest to a point. The website's Still uses this (`web/still.js`); without it nothing changes.
+- Companions keep clear of each other by themselves (`engine/apart.js`): a trip or a walk ends where
+  there is room for all of one beside the others, as long as there is such a place, and of two that
+  rest drawn over each other for longer than a moment one steps aside along what it is on. Not one
+  that sleeps, plays with others, is at Still or in a Show me, nor for a minute one that the visitor
+  put there; and where there is no room, both stay. `node tools/apart.mjs` measures how often and how
+  long they stand over each other.
 - With `ride: true`, an occupied surface marked `riding: true` stays attached while clipped by
   scrolling. The runtime ends a walk or flight on its destination and waits there until the spot
   returns; sitting, standing and lounging keep their rest, sleepers wake. It also waits when only
@@ -166,6 +174,12 @@ different origins. The preview listens on its scene, so empty areas still reach 
   the two differs from that. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
   (true as far as is known, for a storage without `unsaved`). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
   descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
+- `forNow(id, { activity, does })` has a companion go by another behavior level, by other switches or both for a while, as
+  a page needs it for a scene, whatever the person chose. Nothing of it is saved, and `getCompanion`, the menu and `change`
+  know nothing of it. It applies at once, like `setCompanion`; one that isn't here yet has it from its first frame. The next
+  call for the same companion replaces it as a whole, and `null` takes it back. What the person changes meanwhile
+  (`setCompanion`) counts at once and ends it for just that: the level, or that one switch in `does`; the rest of it stays.
+  `activity: null` is a level too: like everyone. What isn't a level or a switch is left out. An unknown id throws.
 - At creation, `options.looks` supplies starting looks by id, for example
   `{ ares: { skin: 'golden', outfit: { head: 'crown' }, size: 1,
   parachute: { color: 'gold', pattern: 'stripes' } } }`. Each field is optional: `skin`,
@@ -545,6 +559,8 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: floor: { x1: 0, x2: 1000, y: 694, weight: 1.2, z: 20 } (z: what the floor lies on,
   // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
+  // Optional, on an occluder that is moving: ahead: { id: 'app', z: 10, l: 76, t: 200, r: 640, b: 500 } (where it will be
+  // by the time the next picture is on the screen: lying snow is hidden behind that already)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }

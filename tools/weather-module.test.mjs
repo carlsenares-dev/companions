@@ -744,7 +744,7 @@ test('switched off in the middle of a big one, all of them are gone within a sec
   const page = open({}, { wall: BIG });
   page.snow(); page.play(50 * SECOND); page.off(); page.play(1100);
   assert.deepEqual(page.air(), []);
-  const veil = wall => { const over = open({ full: [0, 0, W, FLOOR] }, { wall }); let n = 0; over.snow(); over.play(60 * SECOND, 100); for (let i = 0; i < 300; i++) { over.play(200, 100); n += flakes(over); } over.weather.destroy(); return n / 300; };
+  const veil = wall => { const over = open({ full: [0, 0, W, FLOOR], small: [100, 500, 400, 700] }, { wall }); let n = 0; over.snow(); over.play(60 * SECOND, 100); for (let i = 0; i < 300; i++) { over.play(200, 100); n += flakes(over); } over.weather.destroy(); return n / 300; };
   const ordinary = veil(NOON), big = veil(BIG);
   assert.ok(big > ordinary && big < 1.4 * ordinary, `${big} on average, else ${ordinary}`);
 });
@@ -985,7 +985,7 @@ test('flakes behind a window are not seen: who naps sleeps on, and noticing begi
   const { flakes: rules } = SNOW_WEATHER, { sizes } = rules;
   rules.sizes = [{ ...sizes[0], share: 1, far: true }];    // (all of them behind the windows)
   try {
-    const page = open({ all: [0, 0, W, H] }, { cast: [napper('a')] }), others = ['b', 'c', 'd', 'e'].map(id => someone(id));
+    const page = open({ all: [0, 0, W, H], small: [100, 500, 400, 700] }, { cast: [napper('a')] }), others = ['b', 'c', 'd', 'e'].map(id => someone(id));
     page.snow();
     for (let s = 0; s < 70; s++) {
       page.play(SECOND);
@@ -999,6 +999,36 @@ test('flakes behind a window are not seen: who naps sleeps on, and noticing begi
     assert.deepEqual([early, others.filter(me => hooks.weather.notice(me)).length], [0, 4], 'each at a moment of its own from then on');
   } finally { rules.sizes = sizes; }
 });
+
+test('where windows leave nothing to see of it, it snows no flakes, asks for no frames and nothing comes down; it does once there is something to see', () => {
+  const all = { 'one window over everything': { full: [0, 0, W, H] }, 'under a menu bar and over a Dock': { full: [0, 0, W, FLOOR + 6] }, 'two side by side, nearly': { left: [0, 0, W / 2 - 4, H], right: [W / 2 + 4, 0, W, H] },
+    'with one behind it': { behind: A, full: [0, 0, W, H] } };
+  for (const [what, windows] of Object.entries(all)) {
+    // One that begins by itself: from its first moment on.
+    const t = shower(NOON, 'often', 0)?.start ?? nextOften(), page = open(windows, { wall: t - SECOND });
+    page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true });
+    for (let s = 0; s < 60; s++) { page.play(SECOND, 100); assert.deepEqual([many(page), page.weather.level(), page.heaps().length], [0, 'still', 0], `${what}, after ${s} s`); }
+    assert.equal(hooks.weather.snows(), true, 'by the clock it snows');
+    // Another place to land in front of it, or some sky: there they are, at once.
+    page.see({ ...windows, small: [100, 500, 400, 700] }); page.play(3 * SECOND, 100);
+    assert.ok(many(page) > 20 && page.weather.level() === 'drift', `${what}, with one in front: ${many(page)}`);
+    page.see(windows); page.play(5 * SECOND, 100);
+    assert.deepEqual([many(page), page.weather.level()], [0, 'still'], `${what}, without it again`);
+    page.see(APART); page.play(20 * SECOND, 100);
+    assert.ok(many(page) > 20 && sum(page.tall(A[1])) > 5, `${what}, with sky`);
+    page.weather.destroy();
+  }
+  // One somebody asks for is seen, for its first moments.
+  const page = open({ full: [0, 0, W, H] });
+  page.snow(); page.play(5 * SECOND, 100);
+  assert.ok(flakes(page) > 0, `${flakes(page)}`);
+  page.play(20 * SECOND, 100);
+  assert.deepEqual([many(page), page.weather.level(), page.heaps().length], [0, 'still', 0]);
+  // And so is the next one, asked for while that one still falls.
+  page.snow(); page.play(5 * SECOND, 100);
+  assert.ok(flakes(page) > 0, `the second time: ${flakes(page)}`);
+});
+function nextOften() { for (let wall = NOON; ; wall += MINUTE) { const next = shower(wall, 'often', 0); if (next) return next.start; } }
 
 test('nobody is woken when nobody was there for 5 minutes, or where no flakes are drawn, nor one that is awake or sleeps in a way of its own', () => {
   for (const [change, why, how] of [[{ idle: 5 * MINUTE }, 'nobody there'], [{ saving: true }, 'no flakes'], [{}, 'awake', { sleeping: false }], [{}, 'no nap', { napping: false }]]) {

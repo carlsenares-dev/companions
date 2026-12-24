@@ -680,7 +680,8 @@ async function comeBack(D, g, S) {
   const me = g.me;
   Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0, bob: 0 });
   resetPose(me);
-  if (me.alpha >= 0.5) { me.anchor = null; await fallDown(g); return; }
+  // (Set down at the height of the ground, as a pest is, its middle is there: it's let go across the edge, and stands on it.)
+  if (me.alpha >= 0.5) { me.anchor = null; await fallDown(g, { dropped: true }); return; }
   if (fighterOf(D, me).hp <= 0) return;                  // beaten in there: the end takes it from here
   await wait(rand(350, 650), g);
   popBack(me, S.home && spotPoint(me, S.home) ? offOf(me, S.home, S.from, D) : null, D);
@@ -875,7 +876,7 @@ async function ending(g, D) {
   Object.assign(me, { tint: null, rot: 0, rotAround: 'feet', jump: 0, bob: 0, sink: 0, chute: 0, moving: false });
   if (me === R.loser && R.ko) { await beaten(g, D, R.winner); return; }
   if (me.alpha < 0.5) popBack(me, null, D);
-  else if (!standsOn(me, D)) { me.anchor = null; await fallDown(g); }
+  else if (!standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
   standHere(me);
   resetPose(me);
   if (R.off) { mark(me, HUH); await lookAround(g); }
@@ -905,7 +906,7 @@ export async function defeat(g, D, from) {
   const fall = ability(me.design.fight?.fall)?.fall;
   try {
     me.tint = litUp(me, 260);                            // (the last blow still shows)
-    if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g); }
+    if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
     if (fall) await fall(g, from); else await goDown(g);
   } finally { me.tint = null; }
   Object.assign(me, { alpha: 0, rot: 0 });

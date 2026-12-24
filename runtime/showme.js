@@ -128,7 +128,7 @@ export function createShowMe(rt) {
   // another place on it, and then all along the floor (`quick`: just one look).
   function spotFor(me, options, ok = always, quick = false) {
     const { only = null, filter = always } = options;
-    const trips = list => list.map(c => ({ ...c, far: tripLength(me, c.spot) })).filter(c => c.far >= LEAST && ok(c.spot));
+    const trips = list => acts.roomiest(list.map(c => ({ ...c, far: tripLength(me, c.spot) })).filter(c => c.far >= LEAST && ok(c.spot)));
     const pickFrom = list => (weighted(list.filter(c => c.far >= SEEN), c => c.w) ?? list.reduce((a, c) => (a?.far >= c.far ? a : c), null))?.spot ?? null;
     let near = [];
     for (let i = 0; i < (quick ? 1 : LOOKS); i++) {

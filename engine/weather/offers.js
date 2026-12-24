@@ -82,7 +82,7 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
   }
 
   // `began`: the snowfall that is on, or null.
-  function step(now, snow, began) {
+  function step(now, snow, began, flaky) {                  // (`flaky`: there are flakes to catch)
     if (began !== null && began !== snowfall) missed = climbs = 0;
     frame++; at = now; field = snow; snowfall = began ?? snowfall; turn = null;
     const p = pointerAt(), state = ball.now()?.state;
@@ -95,9 +95,9 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
         if (side) { nearest = distanceTo(me, p); turn = { me, side, first: false }; }
       }
     }
-    if (!turn && began !== null && first !== began) firstOne(p);
+    if (!turn && began !== null && first !== began) firstOne(p, flaky);
   }
-  function firstOne(p) {
+  function firstOne(p, flaky) {
     if (idle() >= there) { ready = null; return; }       // (nobody there to throw it: when they are back)
     if (ball.now()) { first = snowfall; ready = null; return; }
     if (!nobodyHas() || resting() < own.free) return;    // (somebody at work: once they pause)
@@ -105,7 +105,7 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
       if (at - looked < 1000) return;
       looked = at;
       const enough = deepest(), snowed = field.at - snowfall;
-      airy = !enough && snowed >= (field.landOwner.every(owner => owner === null) ? own.catches : own.late);
+      airy = flaky && !enough && snowed >= (field.landOwner.every(owner => owner === null) ? own.catches : own.late);
       if (!enough && !airy) return;
       ready = at;
     }

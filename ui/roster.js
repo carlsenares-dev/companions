@@ -2,7 +2,7 @@
 // is too full for a language), a search, On screen or All, rows or pictures, App settings as the
 // first entry (and, where a person can, Make your own), then every companion by group, each with a switch that puts it on screen or takes
 // it off. The pictures are drawn as they come into view.
-import { settingsOf } from '../engine/settings.js';
+import { asChosen, settingsOf } from '../engine/settings.js';
 import { keepsStill } from '../engine/activity.js';
 import { t } from './strings.js';
 import { companionName, groupName, groupOf } from './content.js';
@@ -56,7 +56,7 @@ export function createRoster(ctx) {
   // changed: the ids of the companions with something unfinished, which have a pencil.
   function entryOf(me, changed) {
     const { on } = ctx.onScreen(me), name = companionName(me.design);
-    return { me, on, name, label: on ? t('takeOff', { name }) : t('putOn', { name }), still: keepsStill(me) ? t('stillMark') : null,
+    return { me, on, name, label: on ? t('takeOff', { name }) : t('putOn', { name }), still: keepsStill(asChosen(me)) ? t('stillMark') : null,
       change: changed.has(me.design.id) ? t('made.unfinishedChanges') : null, picture: thumb(me, pictureSize()) };
   }
   function entry({ me, on, name, label, still, change, picture }, grid) {

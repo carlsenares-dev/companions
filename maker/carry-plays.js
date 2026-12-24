@@ -419,29 +419,42 @@ function pictureOf(was, found, { as, view }, art, shown) {
   found.set(key, laidIn(was, isFlying, view, seen, Object.fromEntries([...letters].map(([color, ch]) => [ch, color]))));
   return { its: found.get(key), isNew: true };
 }
+// The runs of one color in the rows of some squares, [column, row, name] each: name -> [[row, from, to: the column after its last]].
+function runsOf(squares) {
+  const runs = new Map();
+  for (const [c, r, name] of squares.sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
+    if (!runs.has(name)) runs.set(name, []);
+    const its = runs.get(name), last = its.at(-1);
+    if (last?.[0] === r && last[2] === c) last[2]++; else its.push([r, c, c + 1]);
+  }
+  return runs;
+}
 // Whether a picture still is the companion, whatever else is in it. Somebody can turn one over, or draw another one in its colors: a ball, or it lying on its
 // side. So it's laid over the companion in the way in which most of its squares have the color they have there, and turned over it mustn't have more of them.
 // And with what is over one of its rows and what is under that a step apart, as in a hop or where somebody shifted its upper half, enough of the companion
 // has to be there: all its eyes and HALF of it, as something large can lie over the rest, or it can sink into the ground. Or at least STILL of it and either
 // half its eyes or SOME of what else isn't in its main color, unless that's only a FEW squares. (Eyes can be shut, and a belly that was colored later isn't in
 // it yet. A ball as large as the companion has neither. Eyes in its main color say nothing.)
-const STILL = 0.72, NEARLY = 0.9, SOME = 0.25, FEW = 4, SIDE = 256, STEPS = [-SIDE - 1, -SIDE, 1 - SIDE, -1, 0, 1, SIDE - 1, SIDE, SIDE + 1], laidOut = new Uint8Array(SIDE * SIDE), votes = new Uint16Array(SIDE * SIDE);
+const STILL = 0.72, NEARLY = 0.9, SOME = 0.25, FEW = 4, SIDE = 256, STEPS = [-SIDE - 1, -SIDE, 1 - SIDE, -1, 0, 1, SIDE - 1, SIDE, SIDE + 1], laidOut = new Uint8Array(SIDE * SIDE), votes = new Int16Array(SIDE * SIDE);
 function isStillIt({ squares }, { left, top }, art, colors) {
-  const names = new Map(), places = new Map(), spot = (c, r) => (r + SIDE / 2) * SIDE + c + SIDE / 2, h = art.length, w = art[0].length;
+  const names = new Map(), spot = (c, r) => (r + SIDE / 2) * SIDE + c + SIDE / 2, h = art.length, w = art[0].length;
   laidOut.fill(0);
-  for (const [n, { color }] of squares) {
-    if (!names.has(color)) { names.set(color, names.size + 1); places.set(names.size, []); }
-    laidOut[spot(colOf(n), rowOf(n))] = names.get(color);
-    places.get(names.get(color)).push(spot(colOf(n), rowOf(n)));
-  }
+  for (const [n, { color }] of squares) { if (!names.has(color)) names.set(color, names.size + 1); laidOut[spot(colOf(n), rowOf(n))] = names.get(color); }
   const seen = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[c, r, names.get(colors[ch]) ?? -1]])));
-  // The best way to lay it: { fits: how many of its squares have their color there, by }. Each square of it says for each of that color how far that is.
+  // The best way to lay it, the shortest of several: { fits: how many of its squares have their color there, by }. Counted for all ways at once, a run of one
+  // color in a row held against each of that color there: from way to way it's one square more, then as many, then one less.
+  const its = runsOf([...squares].map(([n, { color }]) => [colOf(n), rowOf(n), names.get(color)]));
   const best = turned => {
-    let fits = 0, by = 0;
+    let fits = 0, by = 0, far = 0;
     votes.fill(0);
-    for (const [c, r, name] of seen) {
-      const [x, y] = turned(c, r), from = spot(left + x, top + y) - spot(0, 0);
-      for (const to of places.get(name) ?? []) { const n = ++votes[to - from]; if (n > fits) { fits = n; by = to - from - spot(0, 0); } }
+    for (const [name, runs] of runsOf(seen.map(([c, r, name]) => { const [x, y] = turned(c, r); return [left + x, top + y, name]; }))) for (const [r, from, to] of runs) for (const [y, start, end] of its.get(name) ?? []) {
+      const row = spot(1, y - r);
+      votes[row + start - to]++; votes[row + start - from]--; votes[row + end - to]--; votes[row + end - from]++;
+    }
+    for (let r = 0; r < SIDE; r++) for (let c = 0, more = 0, n = 0; c < SIDE; c++) {
+      more += votes[r * SIDE + c]; n += more;
+      const way = Math.abs(r - SIDE / 2) + Math.abs(c - SIDE / 2);
+      if (n > fits || (n && n === fits && way < far)) { fits = n; far = way; by = r * SIDE + c - spot(0, 0); }
     }
     return { fits, by };
   };
