@@ -15,15 +15,28 @@ class SizeWatcher extends Watcher {
   observe(target) { setTimeout(() => this.does?.([{ target, contentRect: { left: 0, top: 0, ...PLACE } }], this)); }
   disconnect() { this.does = null; }
 }
-const { prototype } = document.createElement('div').constructor, { querySelectorAll, getBoundingClientRect } = prototype;
+const { prototype } = document.createElement('div').constructor, { matches, getBoundingClientRect } = prototype;
 const beside = (el, by) => { const all = el.parentNode?.children ?? []; return all[all.indexOf(el) + by] ?? null; };
+// (One right after another, one right in another, and what the pointer or the keyboard is on.)
+function isOne(el, selector) {
+  const parts = selector.trim().split(/\s*([+>])\s*/), own = parts.pop();
+  if (/:hover|:focus-visible/.test(own) || (own.includes(':enabled') && el.disabled) || !matches.call(el, own.replace(':enabled', ''))) return false;
+  if (!parts.length) return true;
+  const on = parts.pop() === '+' ? beside(el, -1) : el.parentNode;
+  return on?.nodeType === 1 && isOne(on, parts.join(' '));
+}
+const isAny = (el, selector) => selector.split(/,(?![^(]*\))/).some(one => isOne(el, one));
 Object.defineProperties(prototype, Object.getOwnPropertyDescriptors({ clientWidth: PLACE.width, clientHeight: PLACE.height, offsetWidth: PLACE.width, offsetHeight: PLACE.height, scrollWidth: 0, scrollHeight: 0, scrollTo() {},
   get disabled() { return this.hasAttribute('disabled'); }, set disabled(is) { if (is) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); },
   get nextElementSibling() { return beside(this, 1); }, get previousElementSibling() { return beside(this, -1); },
   get firstElementChild() { return this.children[0] ?? null; }, get lastElementChild() { return this.children.at(-1) ?? null; },
   toggleAttribute(key, is = !this.hasAttribute(key)) { if (is) this.setAttribute(key, ''); else this.removeAttribute(key); return is; },
-  compareDocumentPosition: () => 0, setSelectionRange() {}, select() {}, blur() {},
-  querySelectorAll(selector) { return selector === '*' ? [...this.inside()] : querySelectorAll.call(this, selector); },
+  compareDocumentPosition: () => 0, setSelectionRange() {}, select() {}, blur() {}, animate: () => ({ cancel() {}, finished: Promise.resolve() }),
+  after(...nodes) { const next = this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; for (const one of nodes) this.parentNode.insertBefore(one, next); },
+  replaceWith(...nodes) { this.before(...nodes); this.remove(); },
+  matches(selector) { return isAny(this, selector); },
+  closest(selector) { for (let up = this; up?.nodeType === 1; up = up.parentNode) if (isAny(up, selector)) return up; return null; },
+  querySelectorAll(selector) { const all = [...this.inside()]; return selector === '*' ? all : all.filter(one => isAny(one, selector)); },
   getClientRects() { return [this.getBoundingClientRect()]; },
   getBoundingClientRect() {
     const [left, top, width, height] = ['left', 'top', 'width', 'height'].map(side => parseFloat(this.style[side]));
