@@ -5,7 +5,7 @@
 //   carry.look(after, ms)
 //
 //   before, after    the companion as it was and as it is now, two sources (source.js). after has the animations. Nothing in either is changed
-//   build            the build step for them (plans/free.js), handed in as this knows none itself
+//   build            the build step for them (plans/free.js), handed in as nothing here says how a companion is built
 //   ms               how long to look, at most, but for the piece that is going on then: it's all done in pieces of a few ms. (A build is one.)
 //
 // look gives undefined while there is more to do: ask again with the same `after`. Another one begins anew, and nothing of the one before stays.
@@ -60,7 +60,7 @@ import { limbColors } from '../engine/arms.js';
 import { readyPictures } from '../engine/beginnings.js';
 import { mainOf } from '../engine/at-rest.js';
 import { layPlays, withoutPlays } from '../engine/lay-plays.js';
-import { LARGEST, PAINT_LETTERS, PARTS, isObject } from '../engine/made-source.js';
+import { LARGEST, PAINT_LETTERS, PARTS, isObject, same } from '../engine/made-source.js';
 import { LIMBS } from '../engine/own-file.js';
 import { whichSquares } from '../engine/play-paint.js';
 import { standingFigure } from '../engine/standing.js';
@@ -185,7 +185,8 @@ function* carried(was, found, after, build) {
     const rests = (yield* restsIn(source, build)).filter(id => !rested.includes(id));
     if (!rests.length) break;
     const [one] = into.splice(into.findLastIndex(({ id }) => rests.includes(id)), 1);
-    source = keepPlay(source, { play: plays.find(({ id }) => id === one.id), colors: after.colors, follows: after.follows }).source;
+    const its = plays.find(({ id }) => id === one.id), rowsOf = ({ pictures }) => pictures.map(({ art }) => art), put = keepPlay(source, { play: its, colors: after.colors, follows: after.follows }).source;
+    source = { ...put, plays: put.plays.map(play => (play.id === its.id && same(rowsOf(play), rowsOf(its)) ? its : play)) };   // (as before, so the same object)
     one.left = summed([...one.left, ...one.pictures.map(({ i, squares }) => ({ i, why: 'size', squares }))]);
     count -= one.pictures.reduce((n, { squares }) => n + squares, 0);
     one.pictures = [];
@@ -420,34 +421,38 @@ function pictureOf(was, found, { as, view }, art, shown) {
 }
 // Whether a picture still is the companion, whatever else is in it. Somebody can turn one over, or draw another one in its colors: a ball, or it lying on its
 // side. So it's laid over the companion in the way in which most of its squares have the color they have there, and turned over it mustn't have more of them.
-// And with what is over one of its rows and what is under that a step apart, as in a hop or where somebody shifted its upper half, most of the companion
-// has to be there: at least STILL of it, and either its eyes or SOME of what else isn't in its main color, unless that's only a FEW squares. (Eyes can be shut,
-// and a belly that was colored later isn't in it yet. A ball as large as the companion has neither.)
-const STILL = 0.72, SOME = 0.25, FEW = 4, SIDE = 256, ASIDE = 12, UP = 16, STEPS = [-SIDE - 1, -SIDE, 1 - SIDE, -1, 0, 1, SIDE - 1, SIDE, SIDE + 1], laidOut = new Uint8Array(SIDE * SIDE);
+// And with what is over one of its rows and what is under that a step apart, as in a hop or where somebody shifted its upper half, enough of the companion
+// has to be there: all its eyes and HALF of it, as something large can lie over the rest, or it can sink into the ground. Or at least STILL of it and either
+// half its eyes or SOME of what else isn't in its main color, unless that's only a FEW squares. (Eyes can be shut, and a belly that was colored later isn't in
+// it yet. A ball as large as the companion has neither. Eyes in its main color say nothing.)
+const STILL = 0.72, NEARLY = 0.9, SOME = 0.25, FEW = 4, SIDE = 256, STEPS = [-SIDE - 1, -SIDE, 1 - SIDE, -1, 0, 1, SIDE - 1, SIDE, SIDE + 1], laidOut = new Uint8Array(SIDE * SIDE), votes = new Uint16Array(SIDE * SIDE);
 function isStillIt({ squares }, { left, top }, art, colors) {
-  const names = new Map(), spot = (c, r) => (r + SIDE / 2) * SIDE + c + SIDE / 2, h = art.length, w = art[0].length;
+  const names = new Map(), places = new Map(), spot = (c, r) => (r + SIDE / 2) * SIDE + c + SIDE / 2, h = art.length, w = art[0].length;
   laidOut.fill(0);
-  for (const [n, { color }] of squares) { if (!names.has(color)) names.set(color, names.size + 1); laidOut[spot(colOf(n), rowOf(n))] = names.get(color); }
+  for (const [n, { color }] of squares) {
+    if (!names.has(color)) { names.set(color, names.size + 1); places.set(names.size, []); }
+    laidOut[spot(colOf(n), rowOf(n))] = names.get(color);
+    places.get(names.get(color)).push(spot(colOf(n), rowOf(n)));
+  }
   const seen = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[c, r, names.get(colors[ch]) ?? -1]])));
-  // The best way to lay it: { misses: how many of its squares have another color there, by }.
+  // The best way to lay it: { fits: how many of its squares have their color there, by }. Each square of it says for each of that color how far that is.
   const best = turned => {
-    const those = seen.map(([c, r, name]) => { const [x, y] = turned(c, r); return [spot(left + x, top + y), name]; });
-    let misses = Infinity, by = 0;
-    for (let up = -UP; up <= UP; up++) for (let aside = -ASIDE; aside <= ASIDE; aside++) {
-      const step = up * SIDE + aside;
-      let n = 0;
-      for (let i = 0; i < those.length && n < misses; i++) if (laidOut[those[i][0] + step] !== those[i][1]) n++;
-      if (n < misses) { misses = n; by = step; }
+    let fits = 0, by = 0;
+    votes.fill(0);
+    for (const [c, r, name] of seen) {
+      const [x, y] = turned(c, r), from = spot(left + x, top + y) - spot(0, 0);
+      for (const to of places.get(name) ?? []) { const n = ++votes[to - from]; if (n > fits) { fits = n; by = to - from - spot(0, 0); } }
     }
-    return { misses, by };
+    return { fits, by };
   };
-  const { misses, by } = best((c, r) => [c, r]);
-  if (best((c, r) => [w - 1 - c, r]).misses < misses || best((c, r) => [c, h - 1 - r]).misses < misses) return false;
+  const { fits: most, by } = best((c, r) => [c, r]);
+  if (best((c, r) => [w - 1 - c, r]).fits > most || best((c, r) => [c, h - 1 - r]).fits > most) return false;
   // For each step how many squares fit from the top down to each row, of all that count.
   const counts = new Map(), of = color => counts.get(color) ?? 0;
   for (const { color } of squares.values()) counts.set(color, of(color) + 1);
   const main = names.get([...names.keys()].reduce((most, color) => (of(color) > of(most) ? color : most))), those = [...squares].map(([n, its]) => ({ ...its, at: spot(colOf(n), rowOf(n)) }));
-  const eyes = new Set(those.filter(({ part }) => part === 'eyes').map(({ at }) => at)), others = new Set(those.filter(({ color, at }) => names.get(color) !== main && !eyes.has(at)).map(({ at }) => at));
+  const notMain = those.filter(({ color }) => names.get(color) !== main);
+  const [eyes, others] = [true, false].map(isEye => new Set(notMain.filter(({ part }) => (part === 'eyes') === isEye).map(({ at }) => at)));
   const fits = isCounted => STEPS.map(step => {
     const out = new Array(h + 1).fill(0);
     for (const [c, r, name] of seen) { const at = spot(left + c, top + r) + by + step; if (laidOut[at] === name && isCounted(at)) out[r + 1]++; }
@@ -456,8 +461,9 @@ function isStillIt({ squares }, { left, top }, art, colors) {
   });
   const [ofAll, ofEyes, ofOthers] = [() => true, at => eyes.has(at), at => others.has(at)].map(fits);
   return STEPS.some((_, a) => STEPS.some((_, b) => {
-    const there = (down, r) => down[a][r] + down[b][h] - down[b][r];
-    return range(0, h).some(r => there(ofAll, r) >= squares.size * STILL && (others.size < FEW || there(ofOthers, r) >= others.size * SOME || (eyes.size && there(ofEyes, r) >= eyes.size * HALF)));
+    const there = (down, r) => down[a][r] + down[b][h] - down[b][r], hasEyes = (r, share) => eyes.size && there(ofEyes, r) >= eyes.size * share;
+    return range(0, h).some(r => (there(ofAll, r) >= squares.size * HALF && hasEyes(r, NEARLY))
+      || (there(ofAll, r) >= squares.size * STILL && (others.size < FEW || there(ofOthers, r) >= others.size * SOME || hasEyes(r, HALF))));
   }));
 }
 function laidIn(was, isFlying, view, seen, colors) {
@@ -568,7 +574,8 @@ function limbsIn({ left, top, shows }, art, now, { limbs, way: on }, figure, { g
     return out;
   }
 }
-// thing -> { states: a square of it -> "has", "done", "goes", "theirs", "unsure" or "hidden", places: the one in the picture, near: whether it's somewhere near }
+// thing -> { states: a square of it -> "has", "done", "goes", "theirs", "unsure" or "hidden", places: the one in the picture, near: whether it's
+// somewhere near, isGone: of what is gone, whether there is nothing where it was }
 function statesIn({ shows }, now, { things, way, ...change }, figure, where, limbs) {
   const out = new Map(), taken = new Set(), went = wayOfBody(where.of, figure) - way;
   for (const thing of things) {

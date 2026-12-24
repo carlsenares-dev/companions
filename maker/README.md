@@ -187,6 +187,7 @@ Its limits:
   - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer. (Once the companion is as it was again, there is.)
   - Where somebody moved half of a picture by a pixel, a stroke in rows of one color can be a pixel further on there.
   - A picture that was turned over, or drawn anew as something else (a ball, the companion lying down), stays as it is: "unsure". Of a companion that is nearly all of one color, or has only a few squares, nobody can tell a ball of its size from it, and now and then not it lying on its side either, so there it can get a stroke in another place.
+  - A companion that looks to the other side in a picture counts as turned over in nearly half of them, and that picture stays as it is. So does one in which something lies over more than about a third of it, over its eyes, or over one side (a third of its width, in most).
   - Of an animation somebody has changed a lot, or several times in between, a square or two can be off: in a handful of a thousand days by chance (`tools/carry-plays-outside-chance.test.mjs`).
   - In the low pictures of a hop something small that is colored under the body can stay out ("unsure") where ready legs are in the way. In a picture where the shape "tall" got wider, its arm can be a column narrower.
   - After it got wider and that was carried, painting over the whole body can leave a few squares of the old color on a side made from the front, beside an eye or an arm. A color changed in the palette leaves none.

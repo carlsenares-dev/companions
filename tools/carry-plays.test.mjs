@@ -1,5 +1,5 @@
 // What somebody colors on a companion that has animations goes into their pictures too (maker/carry-plays.js).
-//   node --test tools/carry-plays.test.mjs        RUNS=500 for more companions by chance, SEED=1000 for others (or node tools/carry-plays.test.mjs 500 1000). EVERY=1 holds every stroke and
+//   node --test tools/carry-plays.test.mjs        RUNS=500 for more companions by chance, SEED=1000 for others (or node tools/carry-plays.test.mjs 500 1000). EVERY=1, or the word every, holds every stroke and
 //                                                 every beginning on every companion there is against what a beginning would give (a minute or two)
 import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
@@ -24,7 +24,7 @@ import { animated, flat, given, heaviest, lettersOf, playId } from './lib/made-p
 import { coloredFor, skinId } from './lib/made-skins.mjs';
 import { SECOND, STROKE, anyStroke, everybody, strokesOn } from './lib/strokes.mjs';
 
-const [runs, seed] = process.argv.slice(2).map(Number), RUNS = Number(process.env.RUNS) || runs || 120, SEED = Number(process.env.SEED) || seed || 0;
+const [runs, seed] = process.argv.slice(2).map(Number), RUNS = Number(process.env.RUNS) || runs || 120, SEED = Number(process.env.SEED) || seed || 0, EVERY = process.env.EVERY || process.argv.includes('every');
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const RED = STROKE, PINK = SECOND, ANEW = '#0badf0';
@@ -114,7 +114,7 @@ test('another kind of body and back again is the same companion', () => {
   const kinds = new Set();
   let trips = 0;
   everybody().forEach(([name, make], n) => {
-    const plain = !name.startsWith('a copy') || n % 6 === 0 || process.env.EVERY ? make() : null;
+    const plain = !name.startsWith('a copy') || n % 6 === 0 || EVERY ? make() : null;
     if (!plain) return;
     const before = begun(plain, 'hop'), { nose } = strokesOn(before, 'front'), straight = nose && carried(before, nose);
     if (!straight?.source) return;
@@ -580,9 +580,9 @@ test('every companion there is, as a copy, with strokes: its pictures are as a b
     if (!source) continue;
     n++;
     for (const painted of ['front', 'side']) {
-      const strokes = Object.entries(strokesOn(source, painted)), some = process.env.EVERY ? strokes : [0, 3].map(k => strokes[(n + k + (painted === 'side' ? 1 : 0)) % strokes.length]).filter(Boolean);
+      const strokes = Object.entries(strokesOn(source, painted)), some = EVERY ? strokes : [0, 3].map(k => strokes[(n + k + (painted === 'side' ? 1 : 0)) % strokes.length]).filter(Boolean);
       some.forEach(([stroke, after], k) => {
-        for (const view of painted === 'front' && !viewOf(source, 'side') && !source.faces ? ['front', 'side'] : [painted]) for (const way of process.env.EVERY ? ways : [ways[(n + k) % ways.length]]) {
+        for (const view of painted === 'front' && !viewOf(source, 'side') && !source.faces ? ['front', 'side'] : [painted]) for (const way of EVERY ? ways : [ways[(n + k) % ways.length]]) {
           // (What is colored beside an eye moves the eyes of such a side. A test of its own holds that against the eyes: see below.)
           if (view !== painted && /blush|glasses/.test(stroke)) continue;
           const got = beside(source, after, view, way, /gone|hole/.test(stroke)), its = view === painted ? count.drawn : count.made;
@@ -741,7 +741,7 @@ test('an animation that plays never rests because of what goes into it: then it 
   for (const squares of [horn, [...horn, ...tail]]) {
     const after = paint(high, 'front', squares, RED), answer = carried(before, after), had = rests(after);
     if (answer.source) assert.deepEqual(rests(answer.source).filter(id => !had.includes(id)), []);
-    for (const { id, pictures, left: out } of answer.plays ?? []) if (!pictures.length) { assert.deepEqual(answer.source.plays.find(one => one.id === id).pictures, after.plays.find(one => one.id === id).pictures); if (out.some(({ why }) => why === 'size')) stay++; }
+    for (const { id, pictures, left: out } of answer.plays ?? []) if (!pictures.length) { assert.equal(answer.source.plays.find(one => one.id === id), after.plays.find(one => one.id === id)); if (out.some(({ why }) => why === 'size')) stay++; }
   }
   assert.ok(stay > 0);
 });
@@ -770,6 +770,24 @@ test('a ball in the companion\'s color, or it lying on its side, gets nothing', 
       assert.ok(!its?.pictures.some(({ i }) => i === 2), `${who}, ${what}, ${stroke}`);
       if (its) assert.ok(its.pictures.length > 2, `${who}, ${what}, ${stroke}: the other pictures get it`);
     }
+  }
+});
+test('a picture is still the companion where it jumps high or far aside, something large lies over it, or it sinks into the ground', () => {
+  const shapes = new Map(everybody()), boxOf = (hand, i) => { const all = [...hand.squares(i).keys()].map(outside.place), [cs, rs] = [0, 1].map(k => all.map(q => q[k])); return { left: Math.min(...cs), right: Math.max(...cs), top: Math.min(...rs), low: Math.max(...rs) }; };
+  const further = by => (hand, i) => { for (let k = 0; k < 30; k++) for (const side of ['sides', 'top']) hand.work.more(side); const { left, right, top, low } = boxOf(hand, i); assert.ok(hand.lift(i, [`${left},${top}`, `${right},${low}`], by)); };
+  const lower = (hand, i, share) => { const { top, low } = boxOf(hand, i), rows = Math.round((low - top + 1) * share); return { rows, squares: [...hand.squares(i).keys()].filter(spot => outside.place(spot)[1] > low - rows) }; };
+  const deeds = {
+    'jumps up 22 rows': further([0, -22]),
+    'is 14 columns aside': further([14, 0]),
+    'something lies over its lower quarter': (hand, i) => hand.color(i, lower(hand, i, 0.25).squares, '#8844cc'),
+    'is a quarter in the ground': (hand, i) => { const { rows, squares } = lower(hand, i, 0.25); hand.erase(i, squares); const { left, right, top, low } = boxOf(hand, i); assert.ok(hand.lift(i, [`${left},${top}`, `${right},${low}`], [0, rows])); },
+  };
+  for (const who of ['a painted one', 'the shape blob', 'the shape tall', 'a copy of glyph', 'a copy of bit']) for (const [what, does] of Object.entries(deeds)) {
+    const start = outside.PEOPLE.includes(who) ? outside.person(who) : shapes.get(who)(), { source, book } = outside.begun(start, { way: 'hop', does: hand => does(hand, 1) }), all = strokesOn(source, 'front');
+    // (Where something lies over the place of a nose there is nothing to say of that picture.)
+    const its = stroke => carried(source, all[stroke]).plays.find(({ id }) => id === book.id);
+    for (const stroke of ['nose', 'horn'].filter(one => all[one])) assert.ok(!its(stroke).left.some(({ i, why }) => i === 1 && why === 'unsure'), `${who}, ${what}, ${stroke}`);
+    if (all.horn) assert.ok(its('horn').pictures.some(({ i }) => i === 1), `${who}, ${what}`);
   }
 });
 test('what somebody drew into a picture stays on the body where it was, also when that got taller over long wide legs', () => {
