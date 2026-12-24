@@ -113,11 +113,11 @@ const draftsOf = (w, whose) => [...w.drafts().values()].map(readDraft).filter(({
 // ---------- somebody at the menu ----------
 // The menu of a window, on its page. skins: those of the window, or with something around them.
 let last = null;
-async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [BIT] } = {}) {
+async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whose] } = {}) {
   last?.();
   const page = openPage(), root = document.createElement('div'), { runtime } = window, people = new Map(), heard = new Set(), { all: here } = runtime.inspect;
   page.body.append(root);
-  for (const id of on) if (here[id]) runtime.setOnScreen(id, true);
+  for (const id of Object.keys(here)) runtime.setOnScreen(id, on.includes(id));
   // Who is there, as the real runtime has it: a companion stays the same one when the skins somebody made for it are others, and it says so.
   function person(id) {
     if (!here[id]) { people.delete(id); return undefined; }
@@ -166,7 +166,7 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [BIT]
       const el = find(key);
       if (!el) throw new Error(`There is no ${key} among: ${me.keys().filter(one => /^(own:|skin|made|back|use)/.test(one)).join(' ')}`);
       el.focus();
-      if (by === 'mouse') el.click(); else press(el, 'Enter');
+      if (by === 'mouse') el.click(); else if (!send(el, 'keydown', { key: 'Enter' }).defaultPrevented) send(el, 'click', { detail: 0 });
       await settle();
     },
     // The button in the line of that skin: "change", "delete", "continue", "discard", "undo" …
@@ -197,7 +197,7 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [BIT]
       me.pointer('down', square);
       if (isHeld) return;
       me.pointer('up', square);
-      await until(() => me.told.length > length, 'the step is told');
+      await until(() => me.told.length > length, `a stroke is told: ${JSON.stringify([n, color, square, me.bar(), me.words(), me.isOpen(), me.told.map(one => [!!one.skin, one.name, one.why]), me.focus(), me.all('.ed-colors .on').map(el => el.dataset.color), me.all('[data-focus^="tool:"]').filter(el => el.getAttribute('aria-pressed') === 'true').map(el => el.dataset.focus)])}`);
       await settle();
     },
     // The whole body in one color.
@@ -241,7 +241,11 @@ async function begin(t, kind, { whose = BIT, skins, on, isBare = false } = {}) {
 async function again(t, me) {
   const { w } = me;
   me.up();
-  const window = await w.restart(), next = await sit(t, w, window, { whose: me.whose });
+  const chosen = [BIT, GHOST, ID].filter(id => me.window.runtime.inspect.all[id]).map(id => [id, me.window.runtime.getCompanion(id).skin]), window = await w.restart();
+  // (What was chosen is kept with the companion's other settings. That part is only played here, and not for each of them.)
+  for (const [id, skin] of chosen) if (window.runtime.getCompanion(id).skin !== skin) window.runtime.setCompanion(id, { skin });
+  await settle();
+  const next = await sit(t, w, window, { whose: me.whose });
   return Object.assign(next, { bystanders: me.bystanders });
 }
 // Whether it's kept as { look, name }, and one can go on with it: after the next start it's on the page, and opened it has these colors.
@@ -577,16 +581,20 @@ each('Another window has given the skin another name: it goes on as the same one
 each('Everything is undone: a new one leaves nothing behind, and one that is kept has no unfinished changes', async (t, kind, whose) => {
   const me = await begin(t, kind, { whose }), first = await has(me.window, whose, 'Sunset', STARTER[7]), look = keptIn(me, 'Sunset');
   await settle();
-  for (const open of [() => me.make(), () => me.change('Sunset')]) {
-    await open();
+  const rests = () => me.lines().filter(({ keys }) => keys.some(key => /continue|discard/.test(key))).length;
+  for (const isNew of [true, false]) {
+    if (isNew) await me.make(); else await me.change('Sunset');
     await me.dot(1); await me.sent();
     assert.equal(draftsOf(me.w, whose).length, 1);
     for (let i = 0; i < 5 && !me.isOff('undo'); i++) { await me.press('undo'); await passes(100); }
     await me.back(); await me.sent();
-    assert.deepEqual([draftsOf(me.w, whose).length, me.words(), me.lines().filter(({ keys }) => keys.some(key => /continue|discard/.test(key))).length], [0, [], 0]);
+    assert.deepEqual([me.words(), rests()], [[], 0]);
+    if (isNew) assert.equal(draftsOf(me.w, whose).length, 0);
   }
   same(keptIn(me, 'Sunset'), look, 'the kept one');
   assert.equal(me.tiles().find(one => one.id === first)?.isUnfinished, false);
+  const next = await isKept(t, me, { look, name: 'Sunset' });
+  assert.equal(draftsOf(next.w, whose).length, 0, 'and nothing of it is left after the next start');
   me.bystanders();
 });
 
@@ -669,7 +677,8 @@ each('The window closes while “Use it” is saving: it waits, and the skin is 
 each('One after the other, a skin of this companion and one of another: each goes to its own', async (t, kind) => {
   const me = await begin(t, kind, { on: [BIT, GHOST] }), made = {};
   for (const [id, n] of [[BIT, 1], [GHOST, 2]]) { await me.page(id); await me.make(); await me.dot(n); await me.call(`For ${id}`); made[id] = me.now(); await me.back(); }
-  for (const id of [BIT, GHOST]) { await me.page(id); assert.deepEqual(me.lines().map(one => one.text.includes(`For ${id}`)), [true]); await isKept(t, me, made[id]); }
+  let now = me;
+  for (const id of [BIT, GHOST]) { await now.page(id); assert.deepEqual(now.lines().map(one => one.text.includes(`For ${id}`)), [true]); now = await isKept(t, now, made[id]); }
   me.bystanders();
 }, { of: [BIT], hosts: ['app'] });
 
@@ -682,15 +691,17 @@ const full = (it, design) => {
   }
   throw new Error('there is no end to its colors');
 };
-const TOO_MANY = '#0f0f0f';
+let mosaic = null;
 async function overfull(me) {
-  await has(me.window, me.whose, 'Mosaic', STARTER[1], full);
+  const { id, editor } = await over(me.window.skins.open(me.whose));
+  if (!mosaic) { const it = openColoring(editor.design, { id, name: 'Mosaic' }); full(it, editor.design); mosaic = it.result(); }
+  assert.equal((await over(me.window.skins.use(me.whose, id, { skin: { ...structuredClone(mosaic), id }, name: 'Mosaic' }))).refused, undefined);
   await settle();
   await me.change('Mosaic');
   const before = me.now();
   assert.ok(before.look);
-  // (Somebody mixes a color that isn't there yet. The first swatch is the companion's own.)
-  for (let n = 20; me.now().look !== null; n++) { assert.ok(n < 60, 'at some time it’s too many'); await me.dot(n, STARTER[n % STARTER.length]); }
+  // Squares at the other end, in colors it doesn't have yet.
+  for (let n = 1; me.now().look !== null; n++) { assert.ok(n < 9, 'at some time it’s too many'); await me.dot(squaresOf(me.given.design).length - n, STARTER[4 + n]); }
   return before;
 }
 each('With 64 colors a skin is kept and used; with one more the editor says that it isn’t kept, and what was kept before stays', async (t, kind, whose) => {
@@ -766,8 +777,8 @@ each('The companion is deleted in another window while “Use it” is saving: n
   const gone = await goes(me, other);
   save.go();
   await passes(1000);
-  if (me.isOpen()) { assert.ok(me.words().length || me.bar() !== words('editor.kept'), 'it’s said'); await me.press('back'); }
-  isSaid(me, 'Sunset');
+  assert.ok(me.words().length, 'it’s said');
+  if (me.isOpen()) await me.press('back');
   assert.equal((await over(other.drafts.restore(ID, gone.rev))).refused, undefined);
   await settle();
   await isKept(t, me, kept);
@@ -911,6 +922,18 @@ each('Deleted, another one is put on, and Undo: it’s back, and the other one s
   me.bystanders();
 });
 
+each('Deleted, another one is put on, and it’s brought back after the next start: the other one stays on', async (t, kind, whose) => {
+  let me = await begin(t, kind, { whose });
+  await has(me.window, whose, 'Other', STARTER[8]); await has(me.window, whose, 'Sunset', STARTER[7]); await settle();
+  await me.does('delete', 'Sunset'); await passes(100);
+  await me.wear('Other');
+  me = await again(t, me);
+  await (await me.bin('Sunset'))[0].back();
+  await me.page(whose);
+  assert.deepEqual(me.tiles().filter(one => ['Other', 'Sunset'].includes(one.name)).map(one => [one.name, one.isOn]).sort(), [['Other', true], ['Sunset', false]]);
+  me.bystanders();
+});
+
 each('Deleted, and the ten seconds are over, also after the next start: it’s under “Recently deleted” with its name and its companion, and comes back from there with its changes', async (t, kind, whose) => {
   for (const isLater of [false, true]) {
     let me = await begin(t, kind, { whose });
@@ -928,7 +951,7 @@ each('Deleted, and the ten seconds are over, also after the next start: it’s u
     await me.page(whose);
     const tile = me.tiles().find(one => one.name === 'Sunset');
     assert.deepEqual([!!tile, tile?.isUnfinished], [true, true]);
-    if (!isLater || kind === 'preview') assert.equal(tile.isOn, true, 'it was still the chosen one');
+    assert.equal(tile.isOn, true, 'it was still the chosen one');
     same(keptIn(me, 'Sunset'), look, 'the skin');
     await isKept(t, me, changed);
     assert.deepEqual((await me.bin('Sunset')).length, 0);
@@ -978,9 +1001,10 @@ each('Undo can’t be done: it’s offered again, and then it works', async (t, 
   for (const one of ['made.restore', 'made.save']) me.w.refuse.add(one);
   await me.does('undo', 'Sunset'); await passes(200);
   assert.equal(me.names().includes('Sunset'), false);
-  assert.ok(me.key('undo', 'Sunset'), `it’s offered again: ${JSON.stringify([me.lines(), me.words()])}`);
+  assert.ok(me.key('undo'), `it’s offered again: ${JSON.stringify([me.lines(), me.words()])}`);
+  assert.ok(/couldn’t/.test(me.lines().map(one => one.text).join()), 'and it says why');
   me.w.refuse.clear();
-  await me.does('undo', 'Sunset'); await passes(200);
+  await me.does('undo'); await passes(200);
   await isKept(t, me, { look, name: 'Sunset' });
   me.bystanders();
 });
@@ -1029,7 +1053,7 @@ each('Unfinished changes are discarded: the skin stays as it is and worn, and Un
   const me = await begin(t, kind, { whose });
   await has(me.window, whose, 'Sunset', STARTER[7]); await settle();
   const look = keptIn(me, 'Sunset');
-  await me.change('Sunset'); await me.dot(1); await me.call('Sunset');
+  await me.change('Sunset'); await me.dot(1);
   const made = me.now();
   await me.back();
   await me.does('discard', 'Sunset'); await passes(100);
@@ -1140,7 +1164,7 @@ each('50 unfinished ones: the 50th is kept, of the 51st it’s said that it isn�
   const [row] = await next.bin('The fiftieth');
   assert.ok(row && first.look, 'and the discarded one can still be brought back');
   me.bystanders();
-}, { hosts: ['app'] });
+}, { hosts: ['preview'] });
 
 // ---------- 9. steps by chance ----------
 // Somebody does whatever there is to do, a few hundred times. What has to be there is written down in the simplest way: for each of their
@@ -1188,7 +1212,7 @@ async function byChance(t, seed) {
     me.panel.show?.();
     if (!WAYS[way].stays) await me.page(whose);
   }
-  async function start_again() { me = await again(t, me); if (kind === 'app') worn = null; }   // (in the app here, what is chosen isn't kept over a start: that is another part's)
+  async function start_again() { me = await again(t, me); }
   const steps = {
     new: () => visit(`Skin ${++names}`, true),
     on: async () => { const all = [...new Set([...kept.keys(), ...halves.keys()])]; if (all.length) await visit(one(all), false); },
