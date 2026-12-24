@@ -3,7 +3,7 @@
 // selection; engine/beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
 // them, and what comes out: an animation as it's kept (cleanPlay in engine/own-file.js), or why there is none yet.
 //
-//   const work = createPlayWork({ design, play, colors, follows, reserved, on, others, as, name, id, floats }, { kept, changed, release, clipboard })
+//   const work = createPlayWork({ design, play, colors, follows, reserved, later, on, others, as, name, id, floats }, { kept, changed, release, clipboard })
 //
 // What a host gives. Only `design` has to be there.
 //   design     the companion. It stays the same for as long as the work is there

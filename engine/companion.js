@@ -12,6 +12,7 @@ import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR, busyIn } from './world.js';
 import { playsFor } from './plays-here.js';
+import { ability } from './abilities.js';
 
 export const cast = [];
 
@@ -26,12 +27,17 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
 
 export function makeCompanion(design, s) {
   playsFor(design);                                         // (without the code for its animations it says so now, not when it first walks)
-  const shapes = shapesOf(design);
-  return {
+  const shapes = shapesOf(design), always = design.moves?.always;
+  let scale = s;
+  const me = {
     design, shapes, gen: 0,
+    // Its scale. A move that makes it bigger or smaller on its way goes there in whole numbers (Math.round): where its own
+    // (scaleOf) lies between two, as at size 2.5, the one next to it stands for it, or it would grow with every hop.
+    get s() { return scale; },
+    set s(v) { const own = scaleOf(this); scale = v === Math.round(own) ? own : v; },
     look: lookFor(design),                                  // its colors now: the design in a skin, for a moment also in another
     outfit: { body: 'none', head: 'none' },
-    x: 0, y: 0, s, jump: 0, bob: 0, alpha: 1, tint: null,
+    x: 0, y: 0, jump: 0, bob: 0, alpha: 1, tint: null,
     sink: 0,                                            // how far it's dug into the ground, 0..1 (the gopher)
     // rot: a smooth rotation of the whole drawing (radians, clockwise), around 'feet', 'top' or 'center'.
     rot: 0, rotAround: 'feet',
@@ -49,6 +55,10 @@ export function makeCompanion(design, s) {
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, rig: null, babies: [], chair: null, bed: null,
   };
+  // What it does all the time, whatever else it does ("always" in its moves: eyes that never leave the pointer): letters of
+  // its drawing drawn as others, asked for each time it is drawn (pose.swap in rig.js; resetPose leaves it alone).
+  if (always) me.pose.swap = () => ability(always)?.swap?.(me) ?? null;
+  return me;
 }
 
 // ---------- shape changes ----------

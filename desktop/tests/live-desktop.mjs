@@ -9,7 +9,7 @@
 import { showerAt } from '../../engine/weather/showers.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
-import { CORNERS, RIBBONS } from './live/cast.mjs';
+import { appOf, CORNERS, RIBBONS } from './live/cast.mjs';
 import { Log } from './live/log.mjs';
 
 const W = 1200, H = 800, TALL = 39, HZ = 2e9;   // (HZ: cycles the processor counts in a second)
@@ -25,7 +25,7 @@ const SHAPES = {
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 // One made in the editor, by what it does now and then: that is part of its looks.
-const SECOND = 'my-000000000002', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
+const THIRD = 'my-000000000003', SECOND = 'my-000000000002', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
 
 export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 0, versions = {} } = {}) {
   let version = {};                                               // (of the app that runs)
@@ -197,7 +197,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     version = versions[which] ?? {};
     // (An hour later everything takes half as long again.)
     const slow = (version.work ?? 1) * (is('the computer gets slower and slower') ? 1 + time / 7200000 : 1);
-    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), bin: new Map(), values: { ...settings } });
+    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), bin: new Map(), drafts: new Map(), values: { ...settings } });
     const disk = disks.get(part);
     if (start > 1 && is('gone after a restart')) { disk.made.clear(); disk.cast = ['bit']; }
     if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
@@ -263,8 +263,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
       text: id => (disk.made.has(id) ? JSON.stringify(disk.made.get(id)) : null), reports: () => (is('the system notes a hang') ? ['companions.hang'] : []) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, haltedAt = 0, rested = 0, tickets = 0, silent = false, asks = 0;
-    let minimized = false, refuses = false, sent = 0;
+    let minimized = false, refuses = false, refusesDrafts = false, sent = 0;
     the.refuseCompanions = on => { refuses = on; };
+    the.refuseDrafts = on => { refusesDrafts = on; };
+    the.drafts = () => [...disk.drafts].map(([id, text]) => ({ id, text }));
 
     const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
     function where() {
@@ -464,7 +466,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     const comes = (id, as = null) => { disk.cast.push(id); cast.push({ ...placed(id, cast.length), ...as }); where(); };
     const hands = {
-      drop() {
+      drop({ file }) {
+        const name = file.split(/[\\/]/).at(-1);
+        if (/\.(app|lnk)$/.test(name)) {
+          if (!is('a dropped app is not known')) Object.assign(shown, { row: is('nothing is made of an icon') ? { ways: 0, line: STRINGS['apps.no.empty'] } : { ways: 3, line: '' }, dropped: name.replace(/\.\w+$/, '') });
+          return;
+        }
         if (is('a drop does nothing')) return;
         keep(MADE, { name: SKIN.name, looks: is('drawn differently') ? 'bad' : SKIN.looks });
         if (is('stays off the screen')) return;
@@ -494,10 +501,28 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           keep(which, { ...gone, ...(is('its file comes back different') && { more: 1 }) }, 0);
           if (is('brought back, it is on the screen by itself')) at(20, () => comes(which));   // (the app itself doesn't know any more whether it was)
         }
+        if (on === 'makeentry') shown.row = null;
+        if (on === 'made:app') shown.row = is('the apps can not be listed') ? null : is('no app has its icon') ? { apps: 40, icons: 0, without: 40, first: null } : { apps: 40, icons: 11, without: 1, first: 'apps:app:one' };
+        if (what === 'apps' && which === 'app') shown.row = is('nothing is made of an icon') ? { ways: 0, line: STRINGS['apps.no.empty'] } : { ways: 2, line: '' };
+        if (on === 'apps:use') {
+          if (is("an app's companion is not saved")) return;
+          const its = { name: is("an app's companion has another name") ? 'Companion' : shown.dropped, looks: 'an icon' };
+          keep(THIRD, its);
+          at(80, () => { Object.assign(shown, { id: THIRD, row: null }); comes(THIRD, is("an app's companion looks different on the screen") && { ...its, looks: 'bad' }); });
+        }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
         if (on === 'back') shown.row = null;
+        // A skin somebody colors (the one there is), with what is colored of it and not kept yet.
+        if (what === 'skins') shown.skin = { color: 'red', text: '' };
+        if (what === 'color') shown.skin.color = on.split(':')[1];
+        if (on === 'grid') shown.skin.text += ` ${shown.skin.color}`;
+        if (what === 'skin') {
+          const [file, text] = [...disk.drafts].find(([, kept]) => JSON.parse(kept).source.id === on.split(':')[3]) ?? [];
+          if (!file || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
+          if (which === 'discard') disk.drafts.delete(file); else shown.skin = { color: 'red', text: JSON.parse(text).source.colored };
+        }
         if (on === 'use') {
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
@@ -520,13 +545,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           const undo = { ...disk.made.get(id) };
           shown.undo = null;
           at(400, () => { shown.undo = undo; });   // (its list is drawn again a moment later)
-          if (id === SECOND || !is('its file stays')) {
+          if (id !== MADE || !is('its file stays')) {
             const number = String(time).padStart(16, '0');
             disk.bin.set(number, undo);
             disk.made.delete(id);
             say({ kind: 'made', event: 'deleted', id, which: number });
           }
-          if (id !== SECOND && is('stays on the screen when deleted')) return;
+          if (id === MADE && is('stays on the screen when deleted')) return;
           cast.splice(cast.findIndex(c => c.id === id), 1);
           disk.cast = disk.cast.filter(x => x !== id);
           where();
@@ -545,6 +570,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, notes: shown.notes, said: shown.said, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
+      if (shown.skin) {
+        if (refusesDrafts && !is('closes though it can not save the skin')) {
+          if (!is('does not say that the skin is not saved')) shown.says = [`${STRINGS['made.mySkin']}: ${STRINGS['made.draft.no.write-failed']} ${STRINGS['closing.again']}`];
+          return;
+        }
+        if (!is('an unfinished skin is lost')) disk.drafts.set('my-1', is('the last color is lost') && disk.drafts.has('my-1') ? disk.drafts.get('my-1') : JSON.stringify({ source: { id: 'my-2', colored: shown.skin.text } }));
+        Object.assign(shown, { skin: null, says: [] });
+      }
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
         shown.kept = true;
         const what = is('does not name what is not saved') ? '' : `${disk.made.get(shown.id).name}: ${STRINGS['made.no.write-failed']} `;
@@ -578,7 +611,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         const act = () => {
           let answer;
           try { answer = { done: true, ...hands[what.do](what) }; } catch (e) { answer = { done: false, why: e.message }; }
-          say({ kind: 'settings_did', overlay: 'settings', does: what.do, ...(what.drawn && { drawn: true }), ...answer });
+          say({ kind: 'settings_did', overlay: 'settings', does: what.do, on: what.on ?? what.into, ...(what.drawn && { drawn: true }), ...answer });
         };
         if (!what.drawn) act(); else if (drawn()) at(16, act); else pictures.push(act);
       }
@@ -728,6 +761,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }

@@ -8,7 +8,7 @@ import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { dollsOf } from './dolls.js';
 
-const LOW = 9;                             // the rows its lid stands on at home
+const LOW = 7;                             // the rows its lid stands on at home
 
 export default {
   label: 'Claps its lid over it',

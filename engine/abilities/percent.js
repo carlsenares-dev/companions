@@ -5,7 +5,7 @@
 // move says so, by drawing those letters as others (pose.swap). Also the tag that pops up over its head
 // for numbers too long for it. Not an ability itself.
 
-import { env, clamp, isCurrent } from '../core.js';
+import { env, clamp, isCurrent, readable } from '../core.js';
 import { props } from '../stage.js';
 import { glyph, textWidth, drawText } from '../pixelfont.js';
 
@@ -56,7 +56,7 @@ export const asDrawn = me => { me.pose.swap = null; };
 // the number gets longer. `k` pops it up (0..1). It can tip over its right end (`turn`) and fall (`drop`,
 // screen pixels).
 const SIGN = '#23304A', RIM = '#8C97BC';
-const unitOf = me => Math.max(1, Math.round(me.s * 0.5));
+const unitOf = me => Math.max(1, Math.round(readable(me.s) * 0.5));
 export function tagProp(me, text, { from = 3 } = {}) {
   const tag = { kind: 'percentTag', owner: me, text, k: 1, turn: 0, drop: 0, drawFront() {
     if (tag.k <= 0 || !me.bbox) return;

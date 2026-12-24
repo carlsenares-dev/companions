@@ -38,10 +38,10 @@ function headCell(me, c, r) {
   const x = (hx * Math.cos(a) - hy * Math.sin(a) + pc - (bw - 1) / 2) * me.face, y = hx * Math.sin(a) + hy * Math.cos(a) + pr - bh - leg;
   return { x: me.x + (x * Math.cos(b) - y * Math.sin(b)) * s, y: me.y - me.jump + (x * Math.sin(b) + y * Math.cos(b)) * s };
 }
-export const rimOf = me => headCell(me, 13, 1);
+export const rimOf = me => headCell(me, 11, 1);
 // The middle of the dish on screen, seen from the front or from the side, standing or lying there.
 export function dishAt(me) {
-  if (me.view === 'side') return headCell(me, 8, 0);
+  if (me.view === 'side') return headCell(me, 7, 0);
   return { x: me.x, y: me.y - me.jump + me.bob - (me.shape.bh + me.shape.leg) * me.s };
 }
 
@@ -86,7 +86,7 @@ export async function goLimp(g) {
 }
 export function getUp(me) {
   onFours(me); me.pose.eyes = 'center'; pulse(me, 'squash');
-  fx.star(me.x + 8 * me.s, me.y - 18 * me.s, 460);
+  fx.star(me.x + 7 * me.s, me.y - 14 * me.s, 460);
 }
 
 // A bamboo ladle, its cup at (0, 0) and its handle out to the right.
@@ -97,7 +97,7 @@ const CLOUD = sprite(['....www......', '..wwwwwwww...', '.wwwwwwwwwww.', 'wwwggw
 // His dish is filled again: from a ladle somebody holds over it, on `side` of him, or else from a small rain
 // cloud that happens to come by. keep: the cloud stays (for the next time), and is returned.
 export async function refill(g, o, { side = 1, ladle = true, cloud = null, keep = false } = {}) {
-  const me = g.me, s = me.s, water = waterOf(me), up = () => (ladle ? { x: me.x, y: dishAt(me).y - 7 * s } : { x: me.x, y: me.y - 30 * s });
+  const me = g.me, s = me.s, water = waterOf(me), up = () => (ladle ? { x: me.x, y: dishAt(me).y - 7 * s } : { x: me.x, y: me.y - 24 * s });
   const px = ladle ? (side > 0 ? LADLE : LADLE.map(([c, r, k]) => [-c, r, k])) : CLOUD;
   const it = cloud || { kind: ladle ? 'ladle' : 'raincloud', owner: me, off: 1, alpha: 0, rot: 0, drawFront(now) {
     const q = up();
@@ -141,7 +141,7 @@ export function drift(it, way = -1) {
 
 // ---------- cucumbers ----------
 const GREEN = { G: '#3F8F3F', g: '#2C6E33', h: '#7CC05A', e: '#D6EFA6', y: '#F3D24B' };
-const CUKE = ['..hhhGhhhhGhh..', '.hGGGGGgGGGGGg.', 'yGGgGGGGGgGGGGg', '.gGGGgGGGGGgGg.', '..ggggggggggg..'];
+const CUKE = ['..hhGhhhGhh..', '.hGGGGgGGGGg.', 'yGGgGGGGgGGGg', '.gGGgGGGGgGg.', '..ggggggggg..'];
 // A cucumber lying across, its middle at (0, 0): the columns from `from` on are still there, and where he has
 // bitten into it, it's light inside.
 export function cucumberPx(from = 0, to = CUKE[0].length) {
@@ -166,7 +166,7 @@ export function slicesProp(me) {
       SLICE.forEach((row, r) => [...row].forEach((ch, k) => {
         if (ch === '.') return;
         env.ctx.fillStyle = ch === 'y' ? '#B9DB7C' : GREEN[ch];
-        env.ctx.fillRect(Math.round(me.x + (c + q.c + k - 2.5) * s), Math.round(top + (6 + q.r + r) * s), s, s);
+        env.ctx.fillRect(Math.round(me.x + (c + q.c + k - 2.5) * s), Math.round(top + (3 + q.r + r) * s), s, s);
       }));
     });
   } };

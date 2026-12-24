@@ -9,7 +9,7 @@ import { onFours } from './bluedye.js';
 import { slicesProp, dishAt } from './kappadish.js';
 import { eatSlices } from './cucumberlove.js';
 
-const R = 13, UNDER = 6;         // his pond's size, and how many rows of him are under water
+const R = 11, UNDER = 4;         // his pond's size, and how many rows of him are under water
 const naps = new WeakMap();      // the pond he sleeps in, the slices, and the height he's at
 
 const seated = me => { Object.assign(me.pose, { variant: null, legs: 'none' }); me.view = 'front'; me.shape = { ...me.shapes.normal, leg: 0 }; me.target = { ...me.shape, view: 'front', face: me.face }; };

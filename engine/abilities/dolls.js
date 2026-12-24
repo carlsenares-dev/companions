@@ -20,17 +20,17 @@ import { designOf, drawTurned } from './weapons.js';
 // Of each doll: how wide it is, the rows of its lid and of its lower half, and where its eyes are (a cell each,
 // `tall` high). The big one's are its design's own.
 const DOLLS = [
-  { w: 15, up: 10, low: 9 },
-  { w: 11, up: 7, low: 7, eyes: [3, 7], row: 3, tall: 2, look: 'first' },
-  { w: 8, up: 5, low: 5, eyes: [2, 5], row: 2, tall: 2, look: 'second' },
+  { w: 11, up: 8, low: 7 },
+  { w: 9, up: 7, low: 5, eyes: [2, 6], row: 3, tall: 2, look: 'first' },
+  { w: 7, up: 4, low: 5, eyes: [2, 4], row: 1, tall: 2, look: 'second' },
   { w: 5, up: 6, low: 0, eyes: [1, 3], row: 2, tall: 1, look: 'third', turns: true },      // (so small that it turns its head to look)
 ];
 export const PIP = 3;
 export const tallOf = i => DOLLS[i].up + DOLLS[i].low;
 export const wideOf = i => DOLLS[i].w;
 // In a row by size: where each stands, its pixels from the middle of the big one. ROW: how far that goes.
-export const SPOT = [0, 15, 27, 36], ROW = 32;
-const HIGH = [0, 13, 11, 13];             // how high each jumps when it gets out (its pixels)
+export const SPOT = [0, 12, 22, 30], ROW = 27;
+const HIGH = [0, 11, 10, 12];             // how high each jumps when it gets out (its pixels)
 
 // Parts of a scene that overlap: [at (ms), ms, part(0..1)], each part called every frame while it's on, and with 1 at its end.
 export async function score(g, parts) {

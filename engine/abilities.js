@@ -20,10 +20,11 @@
 //     fall: async (g, from) => { ... },                     // its own way of going down when it's beaten ("fall" in its "fight")
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
 //                reach: 'screen', again: [lo, hi] },        // ... from anywhere on screen (else only when it lingers close), seconds between plays
+//     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
 //   };
 //
 // A design names the ones it uses in "moves" ("travel": ["burrow"], "attack": "burrow",
-// "sleep": "curlup", "idle": ["graze"], "hop": "bounce", "walk": "waddle") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
+// "sleep": "curlup", "idle": ["graze"], "hop": "bounce", "walk": "waddle", "always": "monaeyes") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
 // plus its name in the designs that use it. The engine's own styles (BUILT_IN, WALKS) need no file.
 
 export const BUILT_IN = new Set(['sword', 'bed', 'sit']);
@@ -34,7 +35,7 @@ const loaded = new Map();
 // from its design: withPlays in plays.js. There is no file for it.)
 export function abilityNames(design) {
   const m = design.moves || {};
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
 }
 
 export async function loadAbilities(designs) {

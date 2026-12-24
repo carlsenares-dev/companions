@@ -76,7 +76,7 @@ export default {
     if (!q) return;
     const room = dir => {
       let to = Math.min(LEAVE, ((dir > 0 ? q.x2 - me.x : me.x - q.x1) / s) - 4);
-      for (const o of cast) if (o !== me && o.alpha > 0 && Math.abs(o.y - me.y) < 12 * s && Math.sign(o.x - me.x) === dir) to = Math.min(to, Math.abs(o.x - me.x) / s - 13);
+      for (const o of cast) if (o !== me && o.alpha > 0 && Math.abs(o.y - me.y) < 12 * s && Math.sign(o.x - me.x) === dir) to = Math.min(to, Math.abs(o.x - me.x) / s - 11);
       return clamp(to, 0, LEAVE);
     };
     let it = null;
@@ -94,7 +94,7 @@ export default {
       it = broodProp(me);
       p.eyes = 'down';
       await getUp(g);
-      for (const n of [6, 7, 8]) { legsTo(me, n); await wait(60, g); }
+      for (const n of [5, 6, 7, 8]) { legsTo(me, n); await wait(60, g); }
       await wait(520, g);
       for (const [k, crack] of [[3, false], [3, true]]) {
         for (let i = 0; i < k; i++) { it.rock = i % 2 ? 1 : -1; await wait(90, g); it.rock = 0; await wait(70, g); }
@@ -132,7 +132,7 @@ export default {
       await down;
       p.eyes = 'closed';
       await wiggle(g, 500, 0.04);
-      const top = me.bbox?.t ?? me.y - 20 * s;
+      const top = me.bbox?.t ?? me.y - 17 * s;
       fx.heart(me.x, top - 2 * s, s);
       puff(me, { n: 4 });
       await wait(700, g);

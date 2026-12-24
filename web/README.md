@@ -4,12 +4,13 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (117.1 kB gzip) and
+build step on your side, no account, no cookies. A page loads only the script (113.6 kB gzip) and
 the files of those on screen (8.1–59.6 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (66.0 kB gzip) and, opening
-them, every design, for the pictures and descriptions (249.1 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (15.9 kB gzip, including
-shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.7 kB gzip).
+once). A visitor who reaches for the settings also gets the menu (68.9 kB gzip) and, opening
+them, every design, for the pictures and descriptions (248.2 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (16.0 kB gzip, including
+shared parts), the sky windows once somebody would go by them (7.9 kB gzip, including shared parts), and a visitor who
+chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -62,7 +63,7 @@ companions' files load as module scripts; GitHub Pages allows that from any site
 | Attribute | What it does |
 |---|---|
 | `data-companions="bit,chrome"` | Who comes, as a comma-separated list of ids (the folder names in [`companions/`](../companions/index.json)). Unknown ids are left out with a warning in the console. Without it, Bit (the app's face) comes alone. Phones get only the first one. |
-| `data-size="4"` | The pixel scale, 3 to 8. The default is 4. Phones use 3 instead (see `phone` below). |
+| `data-size="4"` | The pixel scale, 2 to 8. The default is 4. One between the whole ones (2.5) is drawn in whole pixels of the screen, so at 3 where a CSS pixel is one. Phones use 3 instead (see `phone` below). |
 | `data-activity="calm"` | How lively they are: `lively`, `normal`, `calm` (the default), `chill` or `background`. |
 | `data-gatherings="normal"` | How often they play together or throw a party: `often`, `normal` (the default), `sometimes`, `rarely` or `never`. Parties and games happen on one clock for the page, about every 6 to 10 minutes at `normal` activity and rarer the calmer it is (every 12 to 20 at `calm`); this makes them that much more or less frequent, and the visits and games some companions start with others too. The page's choice only: the settings don't offer it, and it isn't saved. |
 | `data-language="de"` | The page's language: the settings' "Like this page" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
@@ -82,7 +83,7 @@ tag's attributes:
 await Companions.start({
   companions: ['ares', 'chrome', 'ferris'],
   looks: { ares: { skin: 'golden' } },        // Golden God, unless the visitor chose otherwise
-  size: 4,                      // 3 to 8
+  size: 4,                      // 2 to 8
   activity: 'calm',
   gatherings: 'rarely',
   scroll: 'ride',
@@ -665,6 +666,11 @@ with a function that loads it, and the runtime asks for it when a duel or an evi
 are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
 with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
 looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
+
+The sky windows (`engine/skywindows.js`), one of the general ways to travel, are a file of their own too, `sky-<hash>.js`. The
+script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that
+once (`engine/travel.js`), and a Show me of them, or one with a `place`, waits until they are here. Where they can't be had,
+everybody goes by the other ways, a trip asks for them again ten minutes later at the earliest, and that Show me says no.
 
 The colors a person chose (`engine/paint.js`) are a file of their own as well, `paint-<hash>.js`, and come along with the menu,
 where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for

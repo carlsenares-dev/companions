@@ -13,7 +13,7 @@ import { hooks } from './hooks.js';
 import { can, walkStyle, ownTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
 import { playsFor } from './plays-here.js';
-import { skyWindowsTo, skyBusy } from './skywindows.js';
+import { skyWindowsTo, skyBusy, skyReady } from './skywindows.js';
 
 export { arrive, baseOf } from './companion.js';
 
@@ -122,8 +122,10 @@ function longWay(me, goal) {
   }
   const usable = opts.filter(([way]) => can(me, way));
   // While someone else's sky windows are open it takes another way, if it has one.
-  const now = skyBusy(me) && usable.length > 1 ? usable.filter(([way]) => way !== 'skywindows') : usable;
-  return weighted(now, o => o[1])?.[0] || 'hop';
+  const others = usable.filter(([way]) => way !== 'skywindows'), pick = from => weighted(from, o => o[1])?.[0] || 'hop';
+  const way = pick(skyBusy(me) && others.length ? others : usable);
+  // (Where they come later: another way until they are here.)
+  return way !== 'skywindows' || skyReady() ? way : pick(others);
 }
 
 // A way that only goes down (the baby dragon fluttering), asked to go up, takes the general way up

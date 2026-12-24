@@ -60,9 +60,9 @@ async function played(d, worn, move, seed, see = () => {}) {
 // middle), in which moves: the first three in all of theirs, the others where a move draws squares itself or lays
 // another look over them. WHO=all, or their ids: all moves of those.
 const ALL = d => ['walk', ...(d.moves?.idle || []).filter(key => ability(key)?.idle && !ability(key).partners), ...(d.moves?.travel || []).filter(key => ability(key)?.travel), 'sleep'];
-const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [7, 10]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
+const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
   ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 9, 'front.empty'], ['househunt']],
-  ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [7, 9], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
+  ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [6, 7], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
   ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']],
   // Arms, legs and tails: where a move draws them itself, and where the rig does.
   ['zombie', 'original', [0, 1, 'armR']], ['zombie', 'original', [1, 3, 'arm'], ['walk', 'loosearm']], ['kratt', 'original', [1, 4, 'armR']], ['kratt', 'original', [0, 5, 'arm']], ['kratt', 'original', [0, 2, 'leg']], ['kratt', 'original', [6, 13], ['fallapart']],
@@ -84,6 +84,8 @@ const middle = ({ art, main }) => {
 };
 for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a painted square${cell?.[2] ? ` of ${cell[2]}` : ''} through its moves`, async () => {
   const d = load(id);
+  // (Resized evenly here: with care, the lines left out go by the letters, and one square has a letter of its own below.)
+  delete d.body.fit;
   await loadAbilities({ [id]: d });
   const { inked, lettered } = both(d, skin, cell || middle(d.body));
   for (const move of some || ALL(d)) {
@@ -95,6 +97,29 @@ for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a paint
     assert.equal(painted.findIndex(differs), -1, `${move}: the first frame that shows it differently`);
     assert.ok(painted.some(f => f.some(is)), `${move} never shows it`);
     if (ALWAYS.has(move) && cell[2] === 'armR') assert.equal(painted.findIndex(f => !f.some(is)), -1, `${move}: the first frame without it`);
+  }
+});
+
+// Byte as it is, resized with care: each square is where it is without paint, and only the painted one has another color.
+test('byte, resized with care, shows its painted square in place and changes no other', async () => {
+  const d = load('byte'), cell = [2, 0];
+  assert.equal(d.body.fit, 'careful');
+  await loadAbilities({ byte: d });
+  const { inked } = both(d, 'original', cell), { ink, ...plain } = inked, place = q => q.slice(q.indexOf(' '));
+  for (const move of ['walk', 'poppixel', 'sleep']) {
+    start += 1e7;
+    const painted = await played(d, inked, move, 'byte'), other = await played(d, plain, move, 'byte');
+    assert.equal(painted.length, other.length, `${move} takes another time`);
+    let shown = 0;
+    painted.forEach((f, i) => {
+      assert.equal(f.length, other[i].length, `${move}, frame ${i}`);
+      f.forEach((q, k) => {
+        if (q === other[i][k]) return;
+        shown++;
+        assert.ok(q.startsWith(PAINT) && place(q) === place(other[i][k]), `${move}, frame ${i}: ${q} for ${other[i][k]}`);
+      });
+    });
+    assert.ok(shown, `${move} never shows it`);
   }
 });
 

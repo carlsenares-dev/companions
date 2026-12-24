@@ -7,7 +7,8 @@ import { makeStage, ability, loadAbilities, hooks } from './lib/pretend-stage.mj
 
 const { gatherings } = await import('../engine/activity.js');
 const WITH_FRIENDS = { 'cheshire-cat': ['allmad'], pinocchio: ['fibs'], sherlock: ['footprints', 'violin'], dracula: ['noglass', 'nightmusic'],
-  frankenstein: ['learnswords'], scream: ['silentscream', 'jarscream'], snake: ['framed'], mine: ['minefield', 'nextdoor'] };
+  frankenstein: ['learnswords'], scream: ['silentscream', 'jarscream'], snake: ['framed'], mine: ['minefield', 'nextdoor'],
+  cthulhu: ['oldonecall', 'oldonetap'], 'mona-lisa': ['monapaints', 'monastill', 'monastolen'], 'nota-bot': ['notaask'] };
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
 
 for (const [id, moves] of Object.entries(WITH_FRIENDS)) test(`${id}: ${moves.join(', ')}`, async () => {

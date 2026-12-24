@@ -63,6 +63,12 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   app.windows.settings.send({ type: 'paused', on: false });
   assert.deepEqual((await byHand(app, { does: 'look' })).notices, []);
 
+  // Pressed on the editor's grid, a part of Bit is colored: unfinished, and kept when the window closes right away.
+  for (const on of ['roster:bit', 'skins:make', 'color:#ffd34e', 'grid']) assert.equal((await byHand(app, { does: 'press', on })).why, undefined);
+  assert.equal(await app.closeSettings(), true);
+  assert.match([...app.kept.drafts.values()][0] ?? '', /#ffd34e/);
+  await app.openSettings();
+
   const from = app.logged.length;
   for (const on of [`roster:${id}`, 'made:delete']) { const did = await byHand(app, { does: 'press', on }); assert.equal(did.done, true, did.why); }
   await app.windows.settings.until(`!!document.querySelector('[data-focus="undo:${id}"]')`, 'its Undo');
@@ -136,6 +142,35 @@ test('in the editor the animations to pick have their pictures, and nothing of i
   assert.equal('tiles' in await byHand(app, { does: 'look' }), false);
   assert.deepEqual([app.kept.files.size, app.kept.drafts.size, app.errors], [0, 0, []]);
   await app.close();
+});
+
+test('the list of apps says how many there are and which have their icon, one that is picked or dropped what came of it', { timeout: 60000 }, async t => {
+  // (A white dot on a blue tile.)
+  const icon = size => Array.from({ length: size * size }, (_, i) => (Math.hypot(i % size - size / 2, Math.floor(i / size) - size / 2) < size / 4 ? [250, 250, 250, 255] : [30, 110, 240, 255])).flat();
+  const apps = [['barrow', 'Barrow', null], ['lantern', 'Lantern', icon]].map(([id, name, its]) => ({ id, name, category: null, files: [`${name}.app`], icon: its }));
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], apps } });
+  t.after(() => app.close());
+  await app.openOverlay(0);
+  const settings = await app.openSettings(), press = async on => { await settings.until(`!!document.querySelector('[data-focus="${on}"]:not([aria-disabled])')`, on); const did = await byHand(app, { does: 'press', on }); assert.ok(did.done, did.why); };
+  const PICTURES = `document.querySelector('.app-one:not([hidden]) .app-ways canvas')`, seen = async () => { const { apps: all, icons, without, first, ways, line: says } = await byHand(app, { does: 'look' }); return { all, icons, without, first, ways, says }; };
+  assert.deepEqual(await seen(), { all: undefined, icons: undefined, without: undefined, first: undefined, ways: undefined, says: undefined });
+  for (const on of ['makeentry', 'made:app']) await press(on);
+  await settings.until(`!!document.querySelector('.tile-pick canvas') && !!document.querySelector('.tile-pick[aria-disabled]')`, 'both are known');
+  assert.deepEqual(await seen(), { all: 2, icons: 1, without: 1, first: 'apps:app:lantern', ways: undefined, says: undefined });
+  await press('apps:app:lantern');
+  await settings.until(`!!${PICTURES}`, 'its companions');
+  const { all, ways, says } = await seen();
+  assert.equal(all, undefined, 'the list is out of sight');
+  assert.ok(ways >= 1 && ways <= 3, `${ways}`);
+  assert.ok([STRINGS['apps.whichOne'], STRINGS['apps.onlyOne']].includes(says), says);
+  await press('makeentry');
+  assert.equal((await seen()).ways, undefined);
+  assert.equal((await byHand(app, { does: 'drop', name: 'Lantern.app', bytes: [] })).done, true);
+  await settings.until(`!!${PICTURES}`, 'what comes of one that was dropped');
+  await press('apps:use');
+  await settings.until(`document.querySelector('.main h1')?.textContent === 'Lantern'`, 'its page');
+  assert.equal(app.kept.files.size, 1);
+  assert.deepEqual(app.errors, []);
 });
 
 // What the live test does with it (live/checks.mjs), on these pages: what it presses is there, and what it reads in the file

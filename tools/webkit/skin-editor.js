@@ -17,8 +17,11 @@ import { SIZES, look } from './look.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
 
-export function skinParts({ open: openAny, check, until, frame, pause, place, seen, rgb }) {
+export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
+  // (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
+  // id has none of that: each of its looks is a pose by itself.)
+  const alone = async () => ({ ...await load('kratt'), id: 'kratt-alone' });
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
     const design = typeof id === 'string' ? await load(id) : id, figures = createFigures(asDrawing(design), more.skin?.id ?? ID), told = [];
@@ -111,7 +114,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
     },
 
     async poses() {
-      const me = await open('kratt'), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
+      const me = await open(await alone()), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
       await me.ready(); await until(() => canvas(cards()[0]).width > 1);
       check('its other poses are under the grid, with names', names().join() === 'Surprised,Happy,Pose 1,Pose 2,Surprised,Happy,Pose 3', { names: names() });
       const had = canvas(cards()[0]).toDataURL(), square = me.find({ key: 'front' }, 'front', 30);
@@ -134,7 +137,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
       check('Escape leads back to the front', !!me.one('[data-focus="view:front"]') && seen(me, square) === rgb(RED));
       me.close();
       // Where everything is under one another, the grid is out of sight from down there.
-      const small = await open('kratt', { size: [420, 760] }), body = small.one('.ed-body');
+      const small = await open(await alone(), { size: [420, 760] }), body = small.one('.ed-body');
       await until(() => small.one('.ed-pose')); body.scrollTop = 1e5; await frame();
       const down = body.scrollTop; small.one('[data-focus="pose:front.oh"]').click(); await frame(); await frame();
       const paper = small.paper().getBoundingClientRect(), top = small.one('.ed-top').getBoundingClientRect().bottom;
@@ -204,10 +207,10 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
       await quick.ready(); await quick.key('b');
       quick.send('pointerdown', first); quick.send('pointerup', first); quick.one('.ed-back').click();
       check('a stroke is told before “Back”, also in the same moment', order.join() === 'kept,back', { order });
-      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 4)); quick.send('pointerup', first); dispatchEvent(new PageTransitionEvent('pagehide'));
+      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 1)); quick.send('pointerup', first); dispatchEvent(new PageTransitionEvent('pagehide'));
       check('and before the page is left', order.join() === 'kept,back,kept', { order });
       await frame(); await frame();
-      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 8)); quick.send('pointerup', first); quick.one('[data-focus="use"]').click();
+      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 4)); quick.send('pointerup', first); quick.one('[data-focus="use"]').click();
       check('and before “Use it” is done', await until(() => order.includes('done')) && order.slice(3).join() === 'kept,done', { order });
       const undoing = () => quick.one('[data-focus="undo"]');
       undoing().focus();
@@ -235,6 +238,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
         const named = `${size.join('x')} ${theme}`, seeing = (me, when) => bad.push(...look(me, { size, name: `${named} ${when}` }));
         for (const id of ['medusa', 'kratt', 'clawd']) {
           let me = null;
+          tellAt(`skinSizes, ${named} ${dir}, ${id}`);
           try {
             // (Where a scroll bar takes room, the grid has its size one frame after what is beside it.)
             me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); await frame(); await frame(); seeing(me, `${id}`);

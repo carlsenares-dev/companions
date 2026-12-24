@@ -28,6 +28,12 @@ export function programOf(app) {
   return path.join(bundle, 'Contents/MacOS', value('CFBundleExecutable'));
 }
 
+const draftsIn = folder => (fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.json')).map(name => ({ id: name.slice(0, -'.json'.length), text: fs.readFileSync(path.join(folder, name), 'utf8') })) : []);
+function block(folder, on) {
+  const inTheWay = path.join(folder, 'saving.tmp');
+  if (on) fs.mkdirSync(inTheWay, { recursive: true }); else fs.rmdirSync(inTheWay);
+}
+
 // `settings`: what its settings.json holds at the start (none: a first start). `made`: companions somebody made that are
 // there at the start ([{ id, file }]). `env`: more switches.
 // `start`: 2 for the second start in the same folder, with what the first one left there; each has a log
@@ -59,12 +65,12 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     made: () => madeIn(path.join(config, 'made')),
     // The file of one of them, to the byte (places.mjs). Null when it has none.
     text: id => bytesOf(path.join(config, 'made', `${id}.json`)),
-    // Until it's taken back the app can save no companion: something is where it writes their files first (TEMPORARY
-    // in src-tauri/src/made.rs).
-    refuseCompanions(on) {
-      const inTheWay = path.join(config, 'made', 'saving.tmp');
-      if (on) fs.mkdirSync(inTheWay, { recursive: true }); else fs.rmdirSync(inTheWay);
-    },
+    // What is colored but not used yet, companions and skins: their files.
+    drafts: () => draftsIn(path.join(config, 'made', 'drafts')),
+    // Until it's taken back the app can save no companion, or nothing that is colored but not used yet: something is where
+    // it writes their files first (TEMPORARY in src-tauri/src/kept.rs).
+    refuseCompanions: on => block(path.join(config, 'made'), on),
+    refuseDrafts: on => block(path.join(config, 'made', 'drafts'), on),
     // Its processes with those of its web views (processes.mjs), and the processor time all of them have used.
     pid: child.pid,
     // What the system noted since then about a crash or a hang of it: the reports' names.

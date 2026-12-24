@@ -78,6 +78,16 @@ export async function writeSkin(folder) {
   return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
 }
 
+// A file in `folder` that is called like the one that stands for an app every computer has, with nothing in it: `file`, and the
+// app's name. (A page hears of a dropped app only what it is called.)
+const APPS = { macOS: 'Safari.app', Windows: 'Microsoft Edge.lnk' };
+export const appOf = (folder, system) => ({ file: path.join(folder, APPS[system]), name: path.parse(APPS[system]).name });
+export function writeApp(folder, system) {
+  const app = appOf(folder, system);
+  fs.writeFileSync(app.file, '');
+  return app;
+}
+
 // Two that somebody made and whose files lie here, for where clicks go, with the places on them the test clicks at: in
 // squares right of their middle and below their feet (tools/clickable.test.mjs checks what is at each).
 //   CORNERS   four small squares far apart: `seen` is on each of them, the one at the top right first, and `bare` where

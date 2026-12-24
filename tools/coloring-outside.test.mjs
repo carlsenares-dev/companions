@@ -526,13 +526,13 @@ test('Medusa keeps a correction on an idle frame through a front recolor and und
   const coloring = open(design);
   coloring.choose(['arms'], green);
   coloring.choose(['iris'], blue);
-  coloring.paint('front', [[3, 0]], red);
+  coloring.paint('front', [[0, 0]], red);
   assert.ok(drawing(coloring, 'front.f0').group.includes('front.f1'));
-  coloring.paint('front.f0', [[3, 0]], blue);
+  coloring.paint('front.f0', [[0, 0]], blue);
   const fixed = snapshot(coloring);
-  coloring.paint('front', [[3, 0]], green);
-  assert.equal(pixels(coloring, 'front')[0][3], green);
-  assert.equal(pixels(coloring, 'front.f0')[0][3], blue);
+  coloring.paint('front', [[0, 0]], green);
+  assert.equal(pixels(coloring, 'front')[0][0], green);
+  assert.equal(pixels(coloring, 'front.f0')[0][0], blue);
   const skin = roundTrip(coloring, design);
   assert.deepEqual(skin.colors, { arms: green, iris: blue });
   assert.equal(skin.palette.arms, design.body.arms.color);
@@ -543,7 +543,7 @@ test('Medusa keeps a correction on an idle frame through a front recolor and und
 
 test('Medusa’s extra and Byte’s opacity survive editing built-in skins', () => {
   for (const [companion, from, feature, column] of [
-    ['medusa', 'stheno', 'extra', 3],
+    ['medusa', 'stheno', 'extra', 0],
     ['byte', 'ice', 'opacity', 2],
   ]) {
     const design = freeze(load(companion));
@@ -589,7 +589,7 @@ test('Persephone’s Proserpina keeps her winter and Winter Queen keeps her seas
 
 test('front strokes stay under 5 ms on Medusa and follower drawing costs are measured', t => {
   let slowest = { name: '', ms: 0 };
-  for (const [name, column] of [['medusa', 3], ['byte', 2], ['persephone', 6]]) {
+  for (const [name, column] of [['medusa', 0], ['byte', 2], ['persephone', 6]]) {
     const coloring = open(load(name));
     coloring.drawings();
     const strokes = [], reads = [], repeats = [];

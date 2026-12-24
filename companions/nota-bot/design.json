@@ -1,0 +1,211 @@
+{
+  "id": "nota-bot",
+  "name": "Nota Bot",
+  "group": "Classics",
+  "about": "The little box that says it's not a robot. It would like to know whether you are one, too: it asks everybody, and hardly anybody passes. It finds every robot in the picture but one. Now and then a word comes off its label, or a small aerial out of its head, and then it looks round to see who saw that.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...........GG....",
+      ".BBBBBBBBBGGG....",
+      "BWWWWWWWWGGG.....",
+      "BWWWWWWWGGGB.....",
+      "BWWWWWWWGGWB.....",
+      "BWWWWWWWGGWB.....",
+      "BWGWWWWGGWWBCCCCC",
+      "BWGGWWGGGWWBTTTCC",
+      "BWGGGGGGWWWBCCCCC",
+      "BWWGGGGWWWWBTTCCC",
+      ".BBBBBBBBBB.CCCCC"
+    ],
+    "palette": { "B": "#4A5274", "W": "#FFFFFF", "G": "#2FC56D", "C": "#D3D9EE", "T": "#5B658C", "m": "#8A93B5", "R": "#F0524B" },
+    "main": "B",
+    "paint": ["B", "C", "T", "legs"],
+    "fit": "careful",
+    "eyes": { "style": "bead", "at": [[2, 3], [5, 3]], "w": 2, "h": 3, "iris": "#23263A", "lid": "#23263A" },
+    "arms": { "style": "none", "row": 7 },
+    "legs": { "cols": [2, 8, 12, 15], "color": "#4A5274" },
+    "head": { "cols": [0, 11], "top": 1 },
+    "variants": {
+      "empty": {
+        "art": [
+          ".................",
+          ".BBBBBBBBBB......",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWBCCCCC",
+          "BWWWWWWWWWWBTTTCC",
+          "BWWWmmmWWWWBCCCCC",
+          "BWWWWWWWWWWBTTCCC",
+          ".BBBBBBBBBB.CCCCC"
+        ]
+      },
+      "half": {
+        "art": [
+          ".................",
+          ".BBBBBBBBBB......",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWGWWWWWWWWBCCCCC",
+          "BWGGWWWWWWWBTTTCC",
+          "BWGGGWWWWWWBCCCCC",
+          "BWWGGWWWWWWBTTCCC",
+          ".BBBBBBBBBB.CCCCC"
+        ],
+        "piece": true
+      },
+      "blank": {
+        "art": [
+          ".................",
+          ".BBBBBBBBBB......",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWB.....",
+          "BWWWWWWWWWWBCCCCC",
+          "BWWWWWWWWWWBTTTCC",
+          "BWWWWWWWWWWBCCCCC",
+          "BWWWWWWWWWWBTTCCC",
+          ".BBBBBBBBBB.CCCCC"
+        ],
+        "eyes": [],
+        "piece": true
+      },
+      "cross": {
+        "art": [
+          ".................",
+          ".BBBBBBBBBB......",
+          "BWRRWWWWRRWB.....",
+          "BWWRRWWRRWWB.....",
+          "BWWWRRRRWWWB.....",
+          "BWWWWRRWWWWB.....",
+          "BWWWWRRWWWWBCCCCC",
+          "BWWWRRRRWWWBTTTCC",
+          "BWWRRWWRRWWBCCCCC",
+          "BWRRWWWWRRWBTTCCC",
+          ".BBBBBBBBBB.CCCCC"
+        ],
+        "eyes": []
+      }
+    },
+    "side": {
+      "art": [
+        "................GG",
+        "......BBBBBBBBBGGG",
+        ".....BWWWWWWWWGGG.",
+        ".....BWWWWWWWGGGB.",
+        ".....BWWWWWWWGGWB.",
+        ".....BWWWWWWWGGWB.",
+        "CCCCCBWGWWWWGGWWB.",
+        "TTTCCBWGGWWGGGWWB.",
+        "CCCCCBWGGGGGGWWWB.",
+        "TTCCCBWWGGGGWWWWB.",
+        "CCCCC.BBBBBBBBBB.."
+      ],
+      "eyes": [[8, 3], [11, 3]],
+      "legs": [1, 4, 8, 14],
+      "head": { "cols": [5, 16], "top": 1 },
+      "back": { "col": 5, "rows": [3, 8] },
+      "variants": {
+        "empty": {
+          "art": [
+            "..................",
+            "......BBBBBBBBBB..",
+            ".....BWWWWWWWWWWB.",
+            ".....BWWWWWWWWWWB.",
+            ".....BWWWWWWWWWWB.",
+            ".....BWWWWWWWWWWB.",
+            "CCCCCBWWWWWWWWWWB.",
+            "TTTCCBWWWWWWWWWWB.",
+            "CCCCCBWWWmmmWWWWB.",
+            "TTCCCBWWWWWWWWWWB.",
+            "CCCCC.BBBBBBBBBB.."
+          ]
+        }
+      },
+      "left": {
+        "art": [
+          "....GG............",
+          "....GGGBBBBBBBBB..",
+          ".....GGGWWWWWWWWB.",
+          ".....BGGGWWWWWWWB.",
+          ".....BWGGWWWWWWWB.",
+          ".....BWGGWWWWWWWB.",
+          "CCCCCBWWGGWWWWGWB.",
+          "CCTTTBWWGGGWWGGWB.",
+          "CCCCCBWWWGGGGGGWB.",
+          "CCCTTBWWWWGGGGWWB.",
+          "CCCCC.BBBBBBBBBB.."
+        ],
+        "variants": {
+          "empty": {
+            "art": [
+              "..................",
+              "......BBBBBBBBBB..",
+              ".....BWWWWWWWWWWB.",
+              ".....BWWWWWWWWWWB.",
+              ".....BWWWWWWWWWWB.",
+              ".....BWWWWWWWWWWB.",
+              "CCCCCBWWWWWWWWWWB.",
+              "CCTTTBWWWWWWWWWWB.",
+              "CCCCCBWWWWmmmWWWB.",
+              "CCCTTBWWWWWWWWWWB.",
+              "CCCCC.BBBBBBBBBB.."
+            ]
+          }
+        }
+      }
+    }
+  },
+  "moves": {
+    "walk": "notawalk",
+    "hop": "notahop",
+    "travel": ["notatiles"],
+    "attack": "notacross",
+    "sleep": "notanap",
+    "idle": ["notaask", "notagrid", "notaword"],
+    "pointer": "notawatch",
+    "no": ["lean"]
+  },
+  "does": { "pointer": true },
+  "outfits": ["head"],
+  "skins": {
+    "white": { "colors": { "B": "#CDD3E2", "C": "#EEF0F7", "T": "#A9B1C9", "legs": "#CDD3E2" } },
+    "cookie": {
+      "label": "Accepted cookie",
+      "colors": { "B": "#A9713C", "W": "#EBC48C", "G": "#1FAF5C", "C": "#F6E2BF", "T": "#A9713C", "m": "#A9713C", "k": "#5C3522", "legs": "#A9713C" },
+      "eyes": { "iris": "#4A2A1B", "lid": "#4A2A1B" },
+      "extra": {
+        "front": [[1, 2, ["k"]], [4, 2, ["k"]], [9, 5, ["k"]], [4, 6, ["k"]], [8, 9, ["k"]], [1, 8, ["k"]]],
+        "side": [[6, 2, ["k"]], [10, 2, ["k"]], [14, 6, ["k"]], [9, 6, ["k"]], [6, 8, ["k"]], [13, 9, ["k"]]]
+      }
+    },
+    "dark": {
+      "label": "Dark mode",
+      "colors": { "B": "#8FA0DC", "W": "#1D2136", "G": "#3FE48F", "C": "#2C3354", "T": "#A6B3E6", "m": "#6F7CB4", "legs": "#8FA0DC" },
+      "eyes": { "iris": "#F2F5FF", "lid": "#F2F5FF" }
+    },
+    "costume": {
+      "label": "Robot costume",
+      "colors": {
+        "B": "#7E8BA3",
+        "W": "#D3DBE6",
+        "G": "#FFC23D",
+        "C": "#BCC7D6",
+        "T": "#7E8BA3",
+        "m": "#7E8BA3",
+        "q": "#94A1B8",
+        "y": "#FF7A4D",
+        "legs": "#7E8BA3"
+      },
+      "extra": {
+        "front": [[6, -3, ["yy", "yy", "q.", "q."]], [1, 2, ["q"]], [1, 9, ["q"]], [10, 9, ["q"]], [0, 5, ["y", "y"]]],
+        "side": [[11, -3, ["yy", "yy", "q.", "q."]], [6, 2, ["q"]], [6, 9, ["q"]], [15, 9, ["q"]]]
+      }
+    }
+  }
+}

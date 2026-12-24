@@ -34,21 +34,22 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
 });
 
-test('the settings window gets what makes a companion from a skin or a drawing, the editor and the live preview', t => {
+test('the settings window gets what makes a companion from a skin, a drawing or an app\'s icon, the editor and the live preview', t => {
   const out = temp(t);
   execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   const files = readdirSync(join(out, 'maker'), { recursive: true, withFileTypes: true }).filter(f => f.isFile())
     .map(f => relative(join(out, 'maker'), join(f.parentPath, f.name)).replaceAll('\\', '/'));
-  const isEditor = file => file.startsWith('editor/');
-  assert.deepEqual(files.filter(isEditor).sort(), readdirSync(resolve(desktop, '../maker/editor')).map(name => `editor/${name}`).sort());
-  assert.ok(files.includes('editor/editor.js'));
-  assert.deepEqual(files.filter(file => !isEditor(file)).sort(), ['arms.js', 'arrow.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'guess.js', 'kept-things.js', 'own-animations.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'room.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+  // (The editor, and the characters made from an app's icon, each with all of its folder.)
+  const folders = ['editor', 'app-icon'], isIn = folder => file => file.startsWith(`${folder}/`);
+  for (const folder of folders) assert.deepEqual(files.filter(isIn(folder)).sort(), readdirSync(resolve(desktop, '../maker', folder)).map(name => `${folder}/${name}`).sort());
+  assert.ok(files.includes('editor/editor.js') && files.includes('app-icon/index.js'));
+  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['arms.js', 'arrow.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'guess.js', 'kept-things.js', 'own-animations.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'room.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
     'skins-in-drawing.js', 'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-loop.js', 'stage-name.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js', 'ways-seen.js']);
 });
 
-// The editor starts it by its address, so no import of a page leads to it.
-test('the worker that films a companion\'s moves is there, with everything it imports', t => {
-  const out = temp(t), todo = [join(out, 'maker/film-worker.js')], all = new Set(todo);
+// A worker is started by its address, so no import of a page leads to it. The files that one needs, its own first.
+function neededBy(out, worker) {
+  const todo = [join(out, worker)], all = new Set(todo);
   execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   for (const file of todo) {
     assert.ok(existsSync(file), relative(out, file));
@@ -57,10 +58,18 @@ test('the worker that films a companion\'s moves is there, with everything it im
       if (!all.has(next)) { all.add(next); todo.push(next); }
     }
   }
-  const files = todo.map(file => relative(out, file).replaceAll('\\', '/'));
+  return todo.map(file => relative(out, file).replaceAll('\\', '/'));
+}
+test('the worker that films a companion\'s moves is there, with everything it imports', t => {
+  const out = temp(t), files = neededBy(out, 'maker/film-worker.js');
   for (const file of ['maker/arrow.js', 'maker/film-page.js', 'maker/film.js', 'maker/film-moves.js', 'engine/companion.js', 'engine/design-check.js']) assert.ok(files.includes(file), file);
   // The moves come only when they're filmed.
   for (const id of Object.keys(MADE_MOVES)) if (existsSync(join(desktop, '../engine/abilities', `${id}.js`))) assert.ok(existsSync(join(out, 'engine/abilities', `${id}.js`)), id);
+});
+test('the worker that makes companions of an app\'s icon is there, with everything it imports, and needs no page', t => {
+  const files = neededBy(temp(t), 'maker/app-icon/worker.js');
+  for (const file of ['maker/app-icon/marked.js', 'maker/app-icon/index.js', 'maker/app-icon/look.js', 'maker/plans/free.js', 'engine/design-check.js']) assert.ok(files.includes(file), file);
+  assert.deepEqual(files.filter(file => /^(ui|runtime|desktop|preview)\//.test(file) || file.startsWith('..')), []);
 });
 
 test('the bundle ships it, from a build with the crates', () => {

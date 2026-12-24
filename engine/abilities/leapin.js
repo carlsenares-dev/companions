@@ -14,8 +14,8 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 // if they fit there) and Pip on the other. None of them past an end of the surface.
 export function standsOf(me, geo, away) {
   const lo = geo ? (geo.x1 - me.x) / me.s : -Infinity, hi = geo ? (geo.x2 - me.x) / me.s : Infinity;
-  const far = 25 + wideOf(2) / 2, fits = side => (side < 0 ? lo <= -far : hi >= far), two = fits(away) || !fits(-away) ? away : -away;
-  return [two * 14, two * 25, -two * 11].map((x, k) => {
+  const far = 22 + wideOf(2) / 2, fits = side => (side < 0 ? lo <= -far : hi >= far), two = fits(away) || !fits(-away) ? away : -away;
+  return [two * 12, two * 22, -two * 9].map((x, k) => {
     const left = Math.floor(wideOf(k + 1) / 2), from = Math.ceil(lo + left), to = Math.floor(hi - wideOf(k + 1) + left);
     return from > to ? Math.round((lo + hi) / 2) : clamp(x, from, to);
   });
@@ -38,7 +38,7 @@ export default {
       await score(g, [set.rattle(0, 0, 260)]);
       big.eyes = dir > 0 ? 'right' : 'left';
       // Out they get, two on one side and Pip on the other.
-      await score(g, [set.lidUp(0, 0, 28, 200), set.leap(1, 110, xa, 0, { high: 12, ms: 380 }), set.eyes(0, 700, dir > 0 ? 'right' : 'left'),
+      await score(g, [set.lidUp(0, 0, 24, 200), set.leap(1, 110, xa, 0, { high: 12, ms: 380 }), set.eyes(0, 700, dir > 0 ? 'right' : 'left'),
         ...[[2, 300, xb], [3, 440, xp]].flatMap(([i, t, x]) => [[t - 1, 1, () => { Object.assign(set.list[i], { home: false, behind: 0, x: 0, y: -1 }); }], set.leap(i, t, x, 0, { high: 13, ms: 380 })]),
         set.lidDown(0, 760, 160)]);
       const dirEyes = dir > 0 ? 'right' : 'left';
@@ -58,14 +58,14 @@ export default {
       fx.burst(me.x, me.y, me.s, DUST, 6, 5, 0, 320);
       // Open again, and it looks back at them.
       big.eyes = dir > 0 ? 'left' : 'right';
-      await score(g, [set.lidUp(0, 90, 19, 180), [0, 270, () => { me.x = end.x; stay(); }]]);
+      await score(g, [set.lidUp(0, 90, 16, 180), [0, 270, () => { me.x = end.x; stay(); }]]);
       const t0 = clockNow(), jumps = [[0, 0], [1, 260], [2, 900]];
       const one = clamp(far() / s1 * 6, 460, 950);
       await animate(jumps[2][1] + one, g, () => {
         const now = clockNow() - t0;
         end = spotPoint(me, spot) || end;
         me.x = end.x; me.y = end.y;
-        big.lid = 19 + Math.sin(now / 130);
+        big.lid = 16 + Math.sin(now / 130);
         jumps.forEach(([i, at]) => {
           const q = small[i], u = clamp((now - at) / one, 0, 1);
           // Pip waits, looks round, and takes a run-up on the spot.
@@ -77,7 +77,7 @@ export default {
           for (const o of small.slice(0, i)) o.lid = o.home ? 12 * Math.sin(Math.PI * clamp((u - 0.6) / 0.4, 0, 1)) : 0;
           const from = { x: x0 + left[i] * s0, y: y0 }, p = arc(from, { x: end.x, y: end.y - me.s }, u, over() * 0.9 + 12 * me.s);
           q.x = (p.x - me.x) / me.s; q.y = (p.y - me.y) / me.s;
-          q.behind = u > 0.6 && q.y > -10 && Math.abs(q.x) < 5 ? 0 : null;
+          q.behind = u > 0.6 && q.y > -8 && Math.abs(q.x) < 4 ? 0 : null;
           q.rot = i === 2 ? dir * u * Math.PI * 2 : 0;
         });
         stay();

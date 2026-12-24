@@ -76,6 +76,22 @@ test('a setting the app did not take keeps it open too', async () => {
   wrong = [];
 });
 
+test('what would be lost with the window keeps it open and is said, first of all, also when something else takes too long', async () => {
+  for (const isStuck of [false, true]) {
+    let isLost = true;
+    const stuck = later(), { closing, done, said } = setUp({ finish: async () => (isLost ? 'Sunset is lost.' : null), unsaved: () => isLost, settled: async () => (isLost ? ['A setting could not be saved.'] : []), every: 5 });
+    if (isStuck) closing.track('Alex', stuck.promise);
+    await closing.close(1);
+    const first = [done.at(-2), said.at(-1)];
+    // Colored on, and kept: nothing that was said is true any more.
+    isLost = false;
+    stuck.end({ id: 'a' });
+    await new Promise(resolve => setTimeout(resolve, 40));
+    assert.deepEqual(first, ['stay 1', isStuck ? `Sunset is lost. Alex: ${t('closing.notYet')}${AGAIN}` : `Sunset is lost. A setting could not be saved.${AGAIN}`]);
+    assert.deepEqual([done.at(-1), said.at(-1)], ['close 1', null]);
+  }
+});
+
 test('after it stayed open, the app hears once nothing is unsaved any more, and not before', async () => {
   let wrong = ['A setting could not be saved.'], typed = true;
   const save = later(), { closing, done, said } = setUp({ settled: async () => wrong, unsaved: () => typed, every: 5 });

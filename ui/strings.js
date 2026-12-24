@@ -102,6 +102,11 @@ export const STRINGS = {
   // (these two instead of the two above where the menu has the editor)
   'made.entrySubBoth': 'Color one or use your skin',
   'made.aboutBoth': 'Color a companion yourself, or turn your player skin into one. It walks, sits and sleeps on your screen.',
+  // (and these where it has the apps: two without the editor, two with it)
+  'made.entrySubApps': 'From an app or your skin',
+  'made.aboutApps': 'An app’s icon or your player skin becomes a companion that walks, sits and sleeps on your screen.',
+  'made.entrySubBothApps': 'Color one, use an app or skin',
+  'made.aboutBothApps': 'Color a companion yourself, or have one made from an app’s icon or your player skin. It walks, sits and sleeps on your screen.',
   'made.color': 'Color one yourself',
   'made.colorSub': 'Square by square, from an empty grid or a shape to start with. You see it move while you color.',
   'made.colorStart': 'Start coloring',
@@ -139,6 +144,7 @@ export const STRINGS = {
   'made.problemDrafts': 'Your unfinished companions couldn’t be read. Start again to try once more.',
   'made.dropNow': 'Drop it here',
   'made.dropNowSub': 'A player skin (PNG), or a companion somebody gave you.',
+  'made.dropNowSubApps': 'A player skin (PNG), an app, or a companion somebody gave you.',
   'made.ask': 'Is this a player skin?',
   'made.askWhy': 'It doesn’t quite look like one. If it’s an ordinary picture, the companion will look odd.',
   'made.yes': 'Yes, use it',
@@ -172,9 +178,12 @@ export const STRINGS = {
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
   'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
+  'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
+  'made.save.no.icon': 'Made from an app’s icon, so it can’t be saved as a file.',
+  'made.save.no.in-companion': 'It belongs to {name} and has no file of its own. Save {name} as a file: it’s in there.',   // a skin or an animation; name: of the companion somebody made
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
   'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
   'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',
@@ -249,9 +258,9 @@ export const STRINGS = {
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
-  'made.draft.only.skin': { one: '{name} has a skin that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.' },
-  'made.draft.only.play': { one: '{name} has an animation that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.' },
-  'made.draft.only.both': '{name} has skins and animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.',
+  'made.draft.only.skin': { one: '{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
+  'made.draft.only.play': { one: '{name} has an animation that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
+  'made.draft.only.both': '{name} has skins and animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.',
   'made.draft.no.locked': 'This one can’t be opened with this version of the app. Update the app to go on with it.',
   'made.draft.no.no-drawing': 'This one wasn’t colored here, so it can’t be changed here.',
   'made.draft.no.too-big': 'This one is too big to be saved. Make it smaller, or take away some of what you added last.',
@@ -262,10 +271,17 @@ export const STRINGS = {
   'made.draft.use.not-shown': 'It couldn’t be brought on screen. What you colored is saved: change it, then try again.',
   'made.draft.use.half': 'It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.',
   // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
+  'made.skin.make': 'Make your own skin',
+  'made.skin.list': 'Your own skins',
+  'made.skin.wears': '{name} wears “{skin}” now.',
+  'made.skin.saved': '“{skin}” is saved.',
+  'made.skin.lost': '{name} was deleted, so what you colored in “{skin}” since then isn’t saved.',
+  'made.skin.lostColors': 'What you colored last in “{skin}” isn’t saved: a skin can have 64 colors at most.',
   'made.skin.anew': '{name} looks different now, so what you color is a new skin. The old one stays as it is.',   // name: of the companion
   'made.skin.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a skin of its own now.',
   'made.skin.apart': 'There are other unfinished changes to the same skin, so what you colored is a skin of its own now.',
   'made.skin.no.not-worn': 'It’s kept, but it couldn’t be put on. Try again.',
+  'made.skin.no.unfinished': '{name} isn’t finished yet. Open it and click “Use it” first.',   // name: of the skin
   'made.skin.no.another': 'We’ve drawn {name} anew since this skin was made, and it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',   // name: of the companion
   // … in a companion somebody made themselves (name: of the companion, in the others of the skin).
   'made.skin.no.anotherOfTheirs': '{name} has changed so much since this skin was made that it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',
@@ -284,6 +300,37 @@ export const STRINGS = {
   'made.play.no.not-replaced': 'The new one is here, but it couldn’t be set to play, so {name} is still here, too.',   // name: of the old animation, as in the next ones
   'made.play.no.otherMoment': 'The new one is here, but it plays at another moment, so {name} is still here, too.',
   'made.play.no.cannot': 'The new one is here, but it can’t play right now, so {name} is still here, too.',
+
+  // … and the way from one of the apps on this computer: its icon becomes a companion
+  'apps.card': 'From an app',
+  'apps.cardSub': 'Pick one of your apps, and its icon becomes a companion.',
+  'apps.pick': 'Pick an app',
+  'apps.back': 'Back',
+  'apps.which': 'Which app?',
+  'apps.about': 'Its icon becomes a companion: you see a few and choose one.',
+  'apps.find': 'Find an app',
+  'apps.findNone': 'No app found for “{q}”',
+  'apps.yours': 'Your apps',
+  'apps.count': { one: '{n} app', other: '{n} apps' },
+  'apps.looking': 'Looking for your apps…',
+  'apps.failed': 'The apps on this computer couldn’t be listed.',   // (also when there is none: the computer may just not have told)
+  'apps.ownPicture': 'A picture works too: of an app’s icon, or any other.',   // under it, with a button to choose one
+  'apps.choosePicture': 'Choose a picture',
+  'apps.noIcon': 'No icon',
+  'apps.making': 'Making companions of its icon…',
+  'apps.whichOne': 'Which one?',
+  'apps.onlyOne': 'This is what its icon becomes.',   // instead of “Which one?”, when there is only one
+  'apps.came': { one: 'One companion, and it’s chosen', other: '{n} companions, and the first one is chosen' },
+  'apps.nth': '{n} of {all}',   // the name of each of them, for screen readers
+  'apps.use': 'Use it',
+  'apps.change': 'Change it',
+  'apps.other': 'Another app',
+  'apps.no.icon': 'The icon of {name} can’t be read. The app may be gone. Pick another one.',
+  'apps.no.empty': 'Nothing could be made of this icon. Pick another app.',
+  'apps.no.slow': 'This takes too long.',
+  'apps.no.not-shown': 'This one couldn’t be brought on screen. Try another one.',
+  'apps.dropped': '{name} is an app. Its icon can become a companion.',   // about a file that was dropped
+  'apps.pickThis': 'Pick this app',
 
   // its actions
   'group.travel': 'Getting around',

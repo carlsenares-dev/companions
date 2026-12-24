@@ -12,7 +12,7 @@ import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 import { lunge, hiss } from './snakehair.js';
 
-const FRONT = 13;                // how far ahead of her middle it gets bitten, her pixels
+const FRONT = 11;                // how far ahead of her middle it gets bitten, her pixels
 const SNAP = ['#FFFFFF', '#F2EEE6'];
 
 export default {

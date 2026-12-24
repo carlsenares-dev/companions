@@ -284,6 +284,17 @@ each('no room among its skins: it says so, and the row stays', async (w, window)
   assert.deepEqual(refused, { code: 'too-many', text: say('made.skin.no.too-many', { name: NAME, n: 12 }) });
   assert.deepEqual([skinsIn(w).length, await listed(window)], [12, ['2 22']]);
 });
+each('no more: with 12 it says so before anybody colors one, in the words “Use it” has for it', async (w, window, { isNew }) => {
+  const { skins } = window, full = { code: 'too-many', text: say('made.skin.no.too-many', { name: NAME, n: 12 }) };
+  const { id, refused } = await skins.open(ID);
+  assert.deepEqual([refused, skins.noMore(ID)], [undefined, null]);
+  await window.drafts.changeSkins(ID, source => Array.from({ length: 9 }, (_, i) => i).reduce((now, i) => addSkin(now, tinted(PLAIN, 50 + i, skinId(50 + i))), source));
+  assert.deepEqual([skins.noMore(ID), skins.noMore('bit')], [full, null], 'the others have room of their own');
+  const answer = await skins.use(ID, id, { skin: tinted(PLAIN, 99, id), name: 'Late' });
+  assert.deepEqual({ code: answer.refused.code, text: answer.refused.text }, full);
+  await skins.remove(ID, TWO);
+  assert.equal(skins.noMore(ID), null);
+});
 each('something else has its id by then: it’s gone, and that stays', async (w, window) => {
   const { rev } = await window.skins.remove(ID, TWO), other = tinted(PLAIN, 99, TWO, { name: 'Other' });
   await window.drafts.changeSkins(ID, source => addSkin(source, other));
@@ -325,3 +336,25 @@ for (const [what, does] of Object.entries({
   const { id, became } = await window.skins.use(ID, TWO, { skin: tinted(PLAIN, 13, TWO), name: 'Mine' });
   assert.deepEqual([became, id === TWO, skinsIn(w).map(one => one.split(' ')[1])], ['as-new', false, ['11', '33', '13']]);
 });
+
+each('a deleted skin whose color is gone from the drawing: the picture of it in the list says nothing about what has that letter now', async (w, window, { isNew }) => {
+  await window.skins.remove(ID, ONE);
+  // The belly goes, and something new is painted, which gets the letter that is free.
+  const now = sourceIn(w), belly = now.front.art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === C ? [[c, r]] : [])));
+  const next = paint(paint(now, 'front', belly, COLORS[A]), 'front', [[0, 0], [1, 0]], '#8e4585');
+  assert.equal(next.colors[C], '#8e4585', 'the same letter for another thing');
+  if (isNew) { window.drafts.keep(ID, next, NAME); await window.drafts.flush(); }
+  else assert.equal((await window.made.changeDrawn(ID, { design: designOf(next), source: next, name: NAME }, () => true)).refused, undefined);
+  await settle();
+  const [{ source: { skin } }] = await rowsOf(window), seen = window.skins.counts(ID, skin);
+  assert.deepEqual([skin.colors[C], seen.colors[C], shade(seen)], ['#e01b24', undefined, 11]);
+}, { source: addSkin(PLAIN, tinted(PLAIN, 11, ONE, { name: 'Skin 11', does: it => it.choose(C, '#e01b24') })) });
+
+each('one that begins (an app\'s icon gave it): its colors get names, and no two such ones share one. Any other keeps what it has', async (w, window) => {
+  const [first, second, plain] = ['my-000000008881', 'my-000000008882', 'my-000000008883'], source = { ...small(), icon: true };
+  const add = (id, more) => window.made.addDrawn(id, { design: designOf(source), source, name: NAME, ...more });
+  await add(first, { begins: true }); await add(second, { begins: true }); await add(plain);
+  const [one, other, none] = [first, second, plain].map(id => sourceIn(w, id).names);
+  assert.deepEqual([Object.keys(one), Object.keys(other), none], [Object.keys(COLORS), Object.keys(COLORS), undefined]);
+  assert.equal(new Set([one, other].flatMap(Object.values)).size, 8);
+}, { as: [false] });

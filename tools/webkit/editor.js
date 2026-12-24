@@ -12,7 +12,15 @@ import { skinParts } from './skin-editor.js';
 
 const results = [], place = document.getElementById('place');
 const pause = ms => new Promise(done => setTimeout(done, ms));
-const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+const frame = async () => { const mine = [performance.now()]; waits.add(mine); await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); waits.delete(mine); };
+// Every few seconds check-editor.mjs hears where this is and how long it has waited for a frame, and tells it when no result comes.
+const waits = new Set();
+let where = 'the start';
+const at = what => { where = what; };
+function tellWhere() {
+  const [since] = [...waits][0] ?? [];
+  fetch('/at', { method: 'POST', body: `${where}${since === undefined ? '' : `, waiting for a frame for ${Math.round((performance.now() - since) / 1000)} s`}` }).catch(() => {});
+}
 const until = async (done, ms = 8000) => { const end = performance.now() + ms; while (!done() && performance.now() < end) await pause(20); return !!done(); };
 const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen });
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
@@ -135,7 +143,8 @@ const PARTS = {
       const shown = art.map((row, r) => Array.from({ length: wide }, (_, c) => { const at = 4 * (Math.floor((r + 0.5) * k) * canvas.width + Math.floor((c + 0.5) * k)); return data[at + 3] ? `#${[0, 1, 2].map(i => data[at + i].toString(16).padStart(2, '0')).join('')}` : ''; }).join());
       if (!same(shown, art.map(row => [...row.slice(left, left + wide)].map(ch => source.colors[ch] ?? '').join()))) bad.push(`${id}: another picture`);
       await me.click(`[data-shape="${id}"]`);
-      if (JSON.stringify(me.now().source) !== JSON.stringify(source)) bad.push(`${id}: another drawing`);
+      const { names, ...drawn } = me.now().source;           // (each of its colors has a name of its own from here on)
+      if (JSON.stringify(drawn) !== JSON.stringify(source) || Object.keys(names).sort().join() !== Object.keys(source.colors).sort().join()) bad.push(`${id}: another drawing`);
       if (!await ready(me) || me.one('[data-focus="use"]').hasAttribute('aria-disabled')) bad.push(`${id}: it doesn’t move`);
       await me.click('[data-focus="undo"]');
       if (!me.one('.ed-start') || me.paper() || me.now().source !== null || me.now().name !== 'Bobby' || me.on() !== me.one(`[data-focus="start:${source.kind}"]`)) bad.push(`${id}: one step back isn’t the first question`);
@@ -694,7 +703,7 @@ const PARTS = {
     await full.click('[data-color="#e5484d"]');
     check('the 65th color is refused in words, where the colors are', full.one('.ed-palette .ed-words').textContent === '64 colors is the most. Pick one of these.' && !full.one('.ed-palette .ed-words').hidden, { said: full.one('.ed-palette .ed-words').textContent });
     await full.stroke([[0, 0], [3, 0]]);
-    check('and nothing is drawn with it', full.now().source === source || Object.keys(full.now().source.colors).length === 64);
+    check('and nothing is drawn with it', !Object.values(full.now().source.colors).includes('#e5484d'), { colors: Object.keys(full.now().source.colors).length });
     full.close();
   },
 
@@ -939,7 +948,7 @@ const PARTS = {
         }
         return { heights: [...heights].sort((a, b) => a - b), up, ups, aside, plays: plays.slice(from).join(), on: toggle().getAttribute('aria-checked') };
       };
-      const press = () => me.click('[data-focus="about:squishy"]'), once = seen => seen.plays === 'hop' && seen.ups === 1 && seen.up >= 2 && seen.aside <= 0.5, same = seen => seen.heights.join() === String(high);
+      const press = () => me.click('[data-focus="about:squishy"]'), once = seen => seen.plays === 'hop' && seen.ups === 1 && seen.up >= 2 && seen.aside <= 0.5, same = seen => seen.heights.every(now => Math.abs(now - high) < 0.5);   // (between two pixels its edge is drawn soft, and isn't counted)
       check(`${kind}: it is squishy from the start, and stands still`, toggle().getAttribute('aria-checked') === 'true' && !me.now().source.firm && Number.isInteger(square), { square, still });
       const off = await watched(press);
       check(`${kind}: switched off it hops once on the spot, always as high as it is`, once(off) && same(off) && off.on === 'false' && me.now().source.firm === true, off);
@@ -1543,14 +1552,16 @@ const PARTS = {
 };
 
 // figure(): someone with two legs, two eyes and arms, that somebody drew. ready(me): the preview of the companion's editor moves.
-const kit = { open, check, until, frame, pause, place, seen, rgb, ready, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
+const kit = { at, open, check, until, frame, pause, place, seen, rgb, ready, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
 export default async function all() {
-  const parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
+  const telling = setInterval(tellWhere, 3000), parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)
   window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false, addEventListener() {}, removeEventListener() {} } : media(query));
   for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit), ...ownParts(kit) })) {
     if (parts.length && !parts.includes(name)) continue;
+    at(name);
     try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }
   }
+  clearInterval(telling);
   return JSON.stringify(results);
 }

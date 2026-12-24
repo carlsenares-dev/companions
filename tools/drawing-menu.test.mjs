@@ -103,6 +103,21 @@ test('left while "Use it" is under way: the answer opens nothing and moves nothi
   }
 });
 
+test('one that is there already is opened as a new one: only looked at it leaves nothing, and once it is kept the way back leads to where it is listed', async t => {
+  const kept = [], m = start(t, { all: () => kept.map(id => ({ id, name: 'Nova', new: true, source: 'B' })),
+    keep(id, source) { m.log.push(`keep ${source}`); if (!kept.includes(id)) kept.push(id); return Promise.resolve({ id, became: 'kept' }); } });
+  const open = () => m.menu.openNew(A, 'apps:change', () => m.log.push('the page with it'));
+  open();
+  assert.deepEqual([m.given(), m.places.length, m.did()], [A, 1, ['focus']]);
+  m.back();
+  assert.deepEqual([m.places.length, m.did()], [0, ['now', 'destroy', 'flush', 'focus apps:change']]);
+  open();
+  m.did();
+  m.color(B);
+  m.back();
+  assert.deepEqual([m.places.length, m.did()], [0, ['keep B', 'now', 'destroy', 'flush', 'the page with it', 'focus apps:change']]);
+});
+
 test('refused, the editor stays with the words, until the next try', async t => {
   let refused = { code: 'not-shown', text: 'It can’t be shown.' };
   const m = start(t, { use: async id => (refused ? { id, became: 'refused', refused } : { id, became: 'kept' }) });
@@ -352,11 +367,13 @@ test('a copy of one of ours opens with its name; left without a change nothing i
   assert.deepEqual(others, []);
 });
 
-test('the editor is told of a copy that it begins, so its colors get their names there, and of what goes on that it doesn’t', async t => {
+test('the editor is told of a copy and of what an app’s icon gave that it begins, so its colors get their names there, and of what goes on that it doesn’t', async t => {
   const m = start(t, OURS);
   m.menu.openCopy('clawd', 'made:copy');
   await painted();
   assert.deepEqual([m.given().source, m.begins()], ['copy of clawd-here', true]);
+  m.menu.openNew({ source: 'of an icon', name: 'Barrow' }, 'apps:change');
+  assert.deepEqual([m.given(), m.begins()], [{ source: 'of an icon', name: 'Barrow' }, true]);
   await m.open('my-2');
   assert.deepEqual([m.given().source, m.begins()], ['A', false]);
 });
@@ -385,6 +402,12 @@ test('a picture from outside opens the editor, and its first question hears of t
   assert.deepEqual([m.places.length, m.given(), m.pictures], [1, { source: null, name: '' }, [file]]);
   m.did(); m.back();
   assert.deepEqual(m.did(), ['now', 'destroy', 'flush', 'focus made:drop']);
+});
+test('a picture from a page that has nothing to go back to: the way back leads where it is told, once something was kept', t => {
+  const m = start(t, OURS), kept = [];
+  m.menu.openPicture({ name: 'a.png' }, 'apps:picture', () => kept.push('there'));
+  m.did(); m.back();
+  assert.deepEqual([kept, m.did()], [[], ['now', 'destroy', 'flush', 'focus apps:picture']]);
 });
 
 // ---------- what the first question tells, and what it's asked (maker/editor/start.js) ----------
