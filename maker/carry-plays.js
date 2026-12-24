@@ -237,6 +237,12 @@ const isSameThing = (ch, was, is) => Object.hasOwn(was.colors, ch) && Object.has
 // Whether a view shows limbs of that kind that were added, so nobody can color them square by square: what is new where one was lies on the body.
 const isReady = (source, view, kind) => [view, 'front'].some(one => viewOf(source, one)?.[kind]?.how === 'added');
 
+// What is drawn of a companion as it's seen from a view, without its ready arms and legs: those stand at its edges, and say nothing about where the rest of
+// it is by now. (The build step puts a part of some legs into the body: they are what is under the drawing's last row.)
+function bodyOf({ source, figure }, view) {
+  const one = figure(view), rows = (viewOf(source, view) ?? source.front).art.flatMap((row, r) => (/[^.]/.test(row) ? [r] : [])), last = rows.at(-1) - rows[0] + 1 - one.high - one.under;
+  return [...one.squares].filter(([n, { part }]) => !(part === 'arms' && isReady(source, view, part)) && !(rowOf(n) > last && isReady(source, view, 'legs')));
+}
 // What was done to a companion as it's seen from a view: { way: from where a square of it was to where that is now, stays, isChanged, colors, on,
 // things, limbs } or null, so much is different.
 //   things   what hangs together of it, also at a corner: [{ kind, squares, touches }].
@@ -251,7 +257,7 @@ const isReady = (source, view, kind) => [view, 'front'].some(one => viewOf(sourc
 function doneIn(was, is, view, front) {
   const [one, other] = [was, is].map(its => its.figure(view));
   if (!one || !other) return null;
-  const colorsOf = figure => new Map([...figure.squares].map(([n, { color }]) => [n, color])), way = wayBetween(colorsOf(one), colorsOf(other));
+  const colorsOf = its => new Map(bodyOf(its, view).map(([n, { color }]) => [n, color])), way = wayBetween(colorsOf(was), colorsOf(is));
   const changes = new Map(), became = new Map();                // (became: a color -> what its squares have now -> how many of them)
   const along = ({ ch, color }) => (isSameThing(ch, was.source, is.source) ? solid(is.source.colors[ch]) : color);
   let apart = 0, all = other.squares.size;

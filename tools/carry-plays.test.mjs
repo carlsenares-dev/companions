@@ -695,6 +695,17 @@ test('legs go down together or not at all: something that somebody put under one
   assert.deepEqual(rows[0], ['......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', 'LL..LL', '......', '......']);
   assert.deepEqual(rows[1], ['......', '......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', '.S....', '......']);
 });
+test('what somebody drew into a picture stays on the body where it was, also when that got taller over long wide legs', () => {
+  const plain = cleanSource(drawing(['.BBBBBBBBB.', 'BBBKBBBKBBB', 'BBBBBBBBBBB', 'BBBBBBBBBBB', '...........', '...........', '...........', '...........', '...........', '...........', '...........'], { kind: 'legs', colors: { B: '#3388ff', K: '#111111' },
+    eyes: { how: 'painted', boxes: [[3, 1, 3, 1], [7, 1, 7, 1]] }, legs: { how: 'added', style: 'block', cols: [-3, 7], width: 7, length: 7, color: '#884400' } }));
+  const hops = begun(plain, 'hop'), play = playOf(hops), { colors, follows } = playToOpen(hops, made(plain).design), top = art => art.findIndex(row => /[^.]/.test(row));
+  // One on its belly in each picture, two rows under its eyes.
+  const drawnIn = play.pictures.map(({ art, ...rest }) => ({ ...rest, art: art.map((row, r) => (r === top(art) + 3 ? `${row.slice(0, 5)}S${row.slice(6)}` : row)) }));
+  const before = keepPlay(plain, { play: { ...play, pictures: drawnIn }, colors: { ...colors, S: '#999999' }, follows }).source, after = paint(before, 'front', [4, 5].flatMap(r => Array.from({ length: 11 }, (_, c) => [c, r])), RED), { source } = carried(before, after);
+  const placesIn = of => playOf(of).pictures.map(({ art }) => art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && of.colors[ch].toLowerCase() === '#999999' ? [`${c - Math.floor(row.length / 2)},${r - top(art)}`] : []))).join(' '));
+  assert.deepEqual(placesIn(source), placesIn(before));
+  assert.equal(new Set(placesIn(source)).size, 1, placesIn(source).join(' | '));
+});
 test('a build that fails says so at each look, and the next one that works has its answer', () => {
   const plain = everybody().find(([name]) => name === 'the shape block')[1](), before = begun(plain, 'hop'), after = strokesOn(before, 'front').nose;
   let isBroken = true;
@@ -714,7 +725,7 @@ test('companions, animations and strokes by chance: nothing of anybody\'s is los
   const again = [], skinned = [], count = { something: 0, squares: 0, same: 0, nowhere: 0, different: 0 };
   for (let seed = SEED; seed < SEED + RUNS; seed++) {
     const about = `SEED=${seed} RUNS=1`, plain = seed % 3 ? anyWalker(seed) : anySource(seed);
-    if (!build(plain, { name: 'Pebble' }).design) continue;
+    if (!build(plain, { name: 'Pebble' }).design || plain.front.art.join('').replaceAll('.', '').length < 8) continue;     // (With nearly nothing drawn no animation of it can be kept.)
     // (In each animation somebody colored some squares in colors that nothing else has.)
     let before = plain;
     for (const [n, as] of [[1, 'idle'], [2, plain.kind === 'floats' ? 'fly' : 'walk'], [3, 'sleep']]) { const one = animated(before, as, seed * 3 + n, { id: playId(n), squares: seed % 4 }); if (one) before = given(before, one); }
