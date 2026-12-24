@@ -346,7 +346,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
           const longest = (what, text) => { const el = me.one(what), was = [...el.childNodes]; el.textContent = text; looks(`${what} as long as it can be`); el.replaceChildren(...was); };
           await me.stroke(NOSE); await offered(me); looks('offered'); if (!small) longest('.ed-carries', '11 of your 12 animations don’t have your changes yet.'); else if (!letters) longest(`${offer} .ed-brief`, 'Change one of your 12 animations, too');
           if (seen(me.one('.ed-carries')) === small || seen(me.one(`${offer} .ed-brief`)) !== small) bad.push(`${name}: ${small ? 'the sentence is there beside the button' : 'the sentence is missing'}`);
-          await me.click(offer); looks('pressed'); if (!small || !letters) longest('.ed-carried', `11 of your 12 animations have them now.${small ? '' : ' 24 pictures didn’t get all of it.'}`);
+          me.one(offer).click(); await frame(); looks('pressed'); if (!small || !letters) longest('.ed-carried', `11 of your 12 animations have them now.${small ? '' : ' 24 pictures didn’t get all of it.'}`);
           if (!seen(me.one('.ed-carried')) || seen(me.one(see)) === small) bad.push(`${name}: pressed, ${small ? '“See them” lies over the preview' : 'there is no “See them”'}`);
           if (small && me.on() !== me.paper()) bad.push(`${name}: pressed, the keyboard is on ${me.focus()}`);
           await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
