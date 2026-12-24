@@ -151,9 +151,10 @@ for (const kind of ['skins', 'animations']) test(`one of a companion that isn't 
 });
 
 // ---------- whose colors ----------
-test('an animation brings its own colors: another drawing of its companion takes nothing from them but the ones that follow it', async () => {
+// (So a list needs no `counts` for one, as skins have it for what waits in them: what its row shows is what comes back.)
+test('an animation has a color of its own for every letter in it, also for those that follow the companion\'s', () => {
   const { play, colors, follows, on } = moved(7, A, 'walk'), file = readKept(writeAnimation({ for: 'bit', play, colors, follows, on }));
   const used = new Set(play.pictures.flatMap(({ art }) => art.join('').replaceAll('.', '').split('')));
   for (const letter of used) assert.ok(letter in file.colors, letter);
-  assert.ok(Object.keys(file.follows).every(letter => letter in file.colors), 'one that follows has the color it had, too');
+  assert.ok(Object.keys(file.follows).length > 0 && Object.keys(file.follows).every(letter => letter in file.colors), 'one that follows has the color it had, too');
 });
