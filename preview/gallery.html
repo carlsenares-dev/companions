@@ -27,21 +27,35 @@
   // tools/gallery.mjs waits on this to take the pictures.
   window.galleryReady = new Promise((done, fail) => { window.galleryDone = done; window.galleryFail = fail; });
   window.galleryReady.catch(() => {});
+  window.realTimeout = window.setTimeout.bind(window);   // (the gallery's own clock takes its place, and stands still between pictures)
 </script>
 <script type="module">
 import './gallery/clock.js';   // first: everything after it runs on the gallery's clock
 import { buildSheets, buildPreviewSheets } from './gallery/sheets.js';
 import { comparePixels } from './gallery/compare.js';
 
-const out = document.getElementById('out');
+const out = document.getElementById('out'), query = new URLSearchParams(location.search);
+// ?only=duck,snail: just those companions, as a preview (nothing is compared or kept in gallery/).
+const only = query.get('only')?.split(',').filter(Boolean) || null;
+// ?save: tools/gallery.mjs takes the pictures, nobody looks at the page. Then each one is compared and packed as soon as
+// it's drawn: the canvases of all thousand together are 6 GB, more than a page gets.
+const save = query.has('save');
 let group = null;
-function show(sheet) {
+async function show(sheet) {
+  if (save) { await pack(sheet); return; }
   if (sheet.group !== group) {
     group = sheet.group;
     out.append(Object.assign(document.createElement('h2'), { textContent: group }));
   }
   sheet.canvas.title = sheet.file;
   out.append(sheet.canvas);
+}
+async function pack(sheet) {
+  const comparison = only ? 'new' : await compareWithSaved(sheet);
+  sheet.renderingNoise = comparison === 'noise';
+  sheet.status = sheet.renderingNoise ? 'same' : comparison;
+  if (sheet.status !== 'same') sheet.png = sheet.canvas.toDataURL('image/png').split(',')[1];
+  empty(sheet.canvas);
   console.log(`gallery: ${sheet.file}`);   // tools/gallery.mjs shows these as progress
 }
 
@@ -64,7 +78,7 @@ async function compareWithSaved(sheet) {
 // On GitHub's runner the browser now and then can't open one of a thousand pictures, each time another one: so it gets a
 // second try. When that fails too, the error says whether the file is whole (a PNG ends with an IEND chunk).
 async function opened(blob, file) {
-  try { return await createImageBitmap(blob); } catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
+  try { return await createImageBitmap(blob); } catch { await new Promise(resolve => realTimeout(resolve, 1000)); }
   try {
     const saved = await createImageBitmap(blob);
     console.log(`gallery: ${file} opened at the second try`);
@@ -77,26 +91,12 @@ async function opened(blob, file) {
 // Gives a canvas's memory back at once: all the pictures together take a lot.
 const empty = canvas => { canvas.width = canvas.height = 0; };
 
-// ?only=duck,snail: just those companions, as a preview (nothing is compared or kept in gallery/).
-const only = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) || null;
-
-// The list of pictures and whether each changed; the pictures themselves are fetched one at a
-// time with png(i), since all of them together are too big for one message.
-async function exportSheets(sheets) {
-  const list = [];
-  for (const sheet of sheets) {
-    const comparison = only ? 'new' : await compareWithSaved(sheet);
-    if (comparison === 'same' || comparison === 'noise') empty(sheet.canvas);   // (nobody asks for it any more)
-    list.push({ file: sheet.file, group: sheet.group, title: sheet.title, about: sheet.about,
-      status: comparison === 'noise' ? 'same' : comparison, renderingNoise: comparison === 'noise' });
-  }
-  return list;
-}
-const png = (sheets, i) => sheets[i].canvas.toDataURL('image/png').split(',')[1];
-
 try {
   const sheets = only ? await buildPreviewSheets(only, show) : await buildSheets(show);
-  window.galleryDone({ export: () => exportSheets(sheets), png: i => png(sheets, i) });
+  // The list of pictures and whether each changed; the pictures themselves are fetched one at a time with png(i), since
+  // all of them together are too big for one message.
+  window.galleryDone({ list: () => sheets.map(({ file, group, title, about, status, renderingNoise }) => ({ file, group, title, about, status, renderingNoise })),
+    png: i => sheets[i].png });
 } catch (e) {
   out.append(Object.assign(document.createElement('p'), { className: 'error', textContent: e.stack || String(e) }));
   window.galleryFail(e);

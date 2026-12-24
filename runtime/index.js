@@ -1029,13 +1029,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       ownSkins.set(id, own);
     }
-    // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
-    // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
-    // changed. Those need a whole design (replaceDesign).
-    function setSkins(id, skins) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
-      return !!all[id] && !failures.has(id) && !changing.has(id) && ownSkins.setIn(id, structuredClone(skins));
-    }
     // The new companion where the old one was: resting where that rested, else on what is under it
     // (up in the air it falls). A visit (a Show me's) ends instead.
     function takePlace(me, old) {
@@ -1251,7 +1244,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      ready, isReady, addDesign, replaceDesign, removeDesign, setOwn, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),

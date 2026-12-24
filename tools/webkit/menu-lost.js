@@ -2,7 +2,6 @@
 // ui/lost.js). In WebKit it really does: page.swift ends it, and every canvas is empty. In Chrome the menu's canvases are only
 // emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that).
 // Returns a JSON list of { what, saw, ok }.
-const { openColoring } = await import('/maker/coloring.js');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -33,7 +32,7 @@ function apart(a, b) {
   for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2, 3].some(k => Math.abs(a.data[i + k] - b.data[i + k]) > 40)) n++;
   return 400 * n / a.data.length;
 }
-const same = (a, b) => apart(a, b) < 3;                      // (a candle flickers)
+const same = (a, b) => apart(a, b) < 2;
 const inSight = el => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && el.checkVisibility() && el.closest('button, .portrait, .brand, .ed-paper')?.contains(document.elementFromPoint(x, y)); };
 const pictures = () => [...menu.querySelectorAll('canvas')].filter(inSight).map(look);
 const all = () => { const seen = pictures(); return seen.length > 0 && seen.every(Boolean); };
@@ -49,9 +48,13 @@ const comesBack = () => { if (real) dispatchEvent(new Event('focus')); else engi
 
 try {
   window.__companion.runtime.setOptions({ companions: ['bit'] });
-  window.__companion.runtime.setCompanion('bit', { activity: 'still' });   // (on its own it tries on other colors now and then: another picture)
   await click('roster:gingerbread');
   await until(all, 'the pictures of the menu');
+  // (All of them of one moment, or a candle flickers and a rainbow has moved on.)
+  window.__companion.runtime.pause();
+  engine.look(true);
+  await pause(500);
+  await until(all, 'the pictures of that moment');
   const before = pictures(), entry = on('roster:gingerbread').querySelector('canvas');
   await lose();
   const empty = pictures();
@@ -66,23 +69,6 @@ try {
   await pause(100);
   await until(all, 'the pictures at the end of the list');
   check('so have those that come into view later', `${pictures().length} pictures`, all());
-
-  // Skins of one's own on a companion's page: a tile, and the line of one that isn't finished.
-  const { skins, panel } = window.__companion, used = await skins.open('bit'), begun = await skins.open('bit');
-  const red = ({ id, editor }, name) => { const work = openColoring(editor.design, { id, name }); work.choose(['B'], '#e5484d'); return work.result(); };
-  await skins.use('bit', used.id, { skin: red(used, 'Sunset'), name: 'Sunset' });
-  await skins.keep('bit', begun.id, red(begun, 'Half done'), 'Half done');
-  panel.choose('bit');
-  await until(() => on(`skin:continue:bit:${begun.id}`), 'the line of the unfinished one');
-  on(`skin:continue:bit:${begun.id}`).scrollIntoView({ block: 'center' });
-  const its = () => [on(`own:${used.id}`), on(`skin:continue:bit:${begun.id}`).closest('.draft')].map(el => look(el.querySelector('canvas')));
-  await until(() => its().every(Boolean), 'the pictures of the skins');
-  const worn = its();
-  await lose();
-  const none = its();
-  comesBack();
-  await until(() => its().every(Boolean), 'the pictures of the skins again', 10000).catch(() => {});
-  check('so have one’s own skins on a companion’s page', `${none.filter(one => !one).length} of 2 empty, then at most ${Math.max(...its().map((one, i) => apart(one, worn[i]))).toFixed(2)} % of one is different`, !none.some(Boolean) && its().every((one, i) => same(one, worn[i])));
 
   // The drawing somebody works on.
   await click('makeentry'); await click('made:color'); await click('start:noLegs'); await click('start:empty');
