@@ -46,7 +46,7 @@ function start(t, own = {}) {
   };
   const menu = createDrawingMenu({ drafts, undo, check() {}, build: () => ({}), redraw: () => redraws.push(1), focus: (...keys) => log.push(`focus ${keys[0]}`), show: id => log.push(`show ${id}`),
     copy: own.copy, open: (el, given) => { options = given; if (!given.source) el.found = { '.ed-start': question }; state = { source: given.source, name: given.name }; if (own.broken) throw new Error('no editor'); return editor; },
-    made: { drawing: own.drawing ?? (() => null), isMade: own.isMade ?? (() => true) }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
+    made: { drawing: () => null, isMade: own.isMade ?? (() => true) }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
@@ -61,7 +61,7 @@ function start(t, own = {}) {
     tell(answer) { for (const fn of listeners) fn(answer.id, answer); },
     words: theirs => menu.notices(theirs).map(({ text }) => text),
     async open(id = 'my-1') { await menu.openDraft(id); log.length = 0; },
-    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action), used: () => options.used,
+    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action),
   };
 }
 
@@ -193,15 +193,6 @@ test('the editor hears whether the companion plays with the pointer: its own swi
   assert.equal(m.isOn('pointer'), true);
   await m.menu.draw();
   assert.equal(m.isOn('pointer'), false);
-});
-
-test('the editor gets what the companion was last used with, also beside a draft, and nothing for one that is none yet', async t => {
-  let from = 'companion';
-  const m = start(t, { drawing: id => (id === 'my-1' ? { ...B, locked: false } : id === 'my-3' ? { name: 'A skin', source: null, locked: false } : null), open: async id => ({ ...A, from, id }) });
-  for (from of ['companion', 'draft']) { await m.open('my-1'); assert.deepEqual([m.given().source, m.used()], ['A', 'B'], from); }
-  for (const id of ['my-2', 'my-3']) { await m.open(id); assert.deepEqual([m.given().source, m.used()], ['A', null], id); }
-  await m.menu.draw();
-  assert.equal(m.used(), null);
 });
 
 test('strokes that are kept do not have the menu drawn again', async t => {
