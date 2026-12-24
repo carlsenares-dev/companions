@@ -294,6 +294,17 @@ const isSaid = (me, text, what = 'above the menu') => assert.ok(me.words().some(
 const each = (name, run, { hosts = HOSTS, of = [BIT, ID], ...options } = {}) => { for (const kind of hosts) for (const whose of of) test(`${name} (${kind}, ${whose === ID ? 'one somebody made' : 'one of ours'})`, async t => { const { error } = console; console.error = () => {}; try { await run(t, kind, whose); } finally { console.error = error; } }, options); };
 
 // ---------- 1. “Use it”, and what it can answer ----------
+each('A window that wanted to close and stayed open: the keyboard is where it was, or on something that is seen when that isn’t any more', async (t, kind, whose) => {
+  const me = await begin(t, kind, { whose }), key = 'skins:make', button = me.find(key);
+  button.focus();
+  me.panel.lock(true); me.panel.lock(false); await settle();
+  assert.equal(me.focus(), key);
+  me.panel.lock(true);
+  button.getClientRects = () => [];                          // (another part of the page came over it meanwhile)
+  me.panel.lock(false); await settle();
+  assert.ok(me.focus() && document.activeElement !== button, `it’s on ${me.focus()}`);
+}, { hosts: HOSTS.slice(0, 1) });
+
 each('“Use it”: the skin is kept with its colors and its name, it’s worn, and the page has it', async (t, kind, whose) => {
   const me = await begin(t, kind, { whose });
   await me.make();

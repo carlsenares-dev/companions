@@ -505,9 +505,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (what === 'color') shown.skin.color = on.split(':')[1];
         if (on === 'grid') shown.skin.text += ` ${shown.skin.color}`;
         if (what === 'skin') {
-          const id = on.split(':')[3];
-          if (!disk.drafts.has(id) || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
-          if (which === 'discard') disk.drafts.delete(id); else shown.skin = { color: 'red', text: disk.drafts.get(id) };
+          const [file, text] = [...disk.drafts].find(([, kept]) => JSON.parse(kept).source.id === on.split(':')[3]) ?? [];
+          if (!file || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
+          if (which === 'discard') disk.drafts.delete(file); else shown.skin = { color: 'red', text: JSON.parse(text).source.colored };
         }
         if (on === 'use') {
           if (time < shown.built) throw new Error('use is switched off: not built yet');
@@ -561,7 +561,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('does not say that the skin is not saved')) shown.says = [`${STRINGS['made.mySkin']}: ${STRINGS['made.draft.no.write-failed']} ${STRINGS['closing.again']}`];
           return;
         }
-        if (!is('an unfinished skin is lost')) disk.drafts.set('my-1', is('the last color is lost') && disk.drafts.has('my-1') ? disk.drafts.get('my-1') : shown.skin.text);
+        if (!is('an unfinished skin is lost')) disk.drafts.set('my-1', is('the last color is lost') && disk.drafts.has('my-1') ? disk.drafts.get('my-1') : JSON.stringify({ source: { id: 'my-2', colored: shown.skin.text } }));
         Object.assign(shown, { skin: null, says: [] });
       }
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {

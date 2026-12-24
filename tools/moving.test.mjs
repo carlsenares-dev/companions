@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { drawing } from './lib/drawn-sources.mjs';
 import { LoggedCanvas } from './lib/logged-canvas.mjs';
 import { env } from '../engine/core.js';
-import { idleIsHeld } from '../engine/companion.js';
+import { holdIdle, idleIsHeld } from '../engine/companion.js';
 import { look } from '../engine/lost.js';
 import { build } from '../maker/plans/free.js';
 import { movingPictures } from '../ui/moving.js';
@@ -148,13 +148,14 @@ test('several don\'t move in step', t => {
 });
 
 test('it draws only what changed, and leaves the engine as it was', t => {
-  const p = page(t), before = env.ctx, held = idleIsHeld(), m = p.start([WALKS]);
+  const was = idleIsHeld(); holdIdle(false); t.after(() => holdIdle(was));      // (others before this may have left them held)
+  const p = page(t), before = env.ctx, m = p.start([WALKS]);
   let sizes = 0;
   const { canvas } = m.list[0], own = Object.getOwnPropertyDescriptor(LoggedCanvas.prototype, 'width');
   Object.defineProperty(canvas, 'width', { get: own.get, set(v) { sizes++; own.set.call(this, v); } });
   p.run(1100);
   assert.equal(sizes, 10, '110 frames, ten steps');
-  assert.deepEqual([env.ctx === before, idleIsHeld()], [true, held]);
+  assert.deepEqual([env.ctx === before, idleIsHeld()], [true, false]);
 });
 
 test('each square is a whole number of the screen\'s pixels, on every screen, and they stand as large in the page', t => {
@@ -242,6 +243,12 @@ test('stopped, nothing of it is left: no frame, nobody listening, no drawing', t
   look(true);
   p.run(500);
   assert.deepEqual([m.seen(), p.waiting()], [last, 0]);
+  // (Pictures that got lost are laid out anew, for which the screen's pixels are asked for: nobody does that any more.)
+  let asked = 0;
+  Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, get() { asked++; return 1; } });
+  for (const { canvas } of m.list) canvas.width = canvas.width;
+  look(true);
+  assert.equal(asked, 0);
 });
 
 test('one that can\'t be drawn leaves its place empty, and the others move', t => {

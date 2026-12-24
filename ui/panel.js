@@ -559,14 +559,14 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     // One of them stopped in another page of the host (last: it stays off until the next start).
     stopped: (id, { last = false } = {}) => { stopped.set(id, { last, elsewhere: true }); queue(); },
     // While it's locked nothing can be changed. Afterwards the keyboard's focus is where it was, or where it goes when
-    // that is gone ("Use it" was through meanwhile, and the editor closed).
+    // that is gone or not seen any more ("Use it" was through meanwhile, and the editor closed).
     lock(on) {
       if (on === container.inert) return;
       const at = focused();
       if (on) lockedAt = container.contains(at) ? { node: at, key: at.closest('[data-focus]')?.dataset.focus, inMaker: inMaker(at) } : null;
       container.inert = on;
       if (on || !lockedAt) return;
-      const was = lockedAt.node.isConnected ? lockedAt.node : lockedAt.inMaker ? null : control(lockedAt.key);
+      const was = lockedAt.node.isConnected && lockedAt.node.getClientRects().length ? lockedAt.node : lockedAt.inMaker ? null : control(lockedAt.key);
       if (was) was.focus({ preventScroll: true });
       else if (lockedAt.inMaker && maker.isOpen) maker.focus();
       else { lost = true; if (!instead.length) instead = [`roster:${state.chosen.design.id}`]; queue(); }
