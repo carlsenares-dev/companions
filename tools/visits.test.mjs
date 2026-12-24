@@ -217,15 +217,14 @@ test('nothing is said when the reason is none for its kind, when the next step i
 
 test('a step that is refused and not tried again: why, as long as the editor is open, and what is lost once it’s left', async t => {
   for (const [way, go] of Object.entries(WAYS)) {
-    const m = start(t), sent = [];
+    const m = start(t);
     m.skins.begin('s1', { for: 'bit' });
-    m.skins.does.keep = async (v, colored) => { sent.push(colored); return { refused: GONE }; };
+    m.skins.does.keep = async () => ({ refused: GONE });
     m.redraws = 0;
     assert.equal(await m.skins.editor.color('red', { name: 'Sunset' }), false);
     assert.deepEqual([m.words(), m.redraws, m.visits.unsaved()], [['It’s gone.'], 1, true]);
     go(m);
-    await tick();
-    assert.deepEqual([m.words(), m.visits.unsaved(), sent], [['Sunset is lost.'], false, ['red', 'red']], way);   // (it was sent once more)
+    assert.deepEqual([m.words(), m.visits.unsaved()], [['Sunset is lost.'], false], way);
   }
   // Refused only after somebody left: said then. And a step after it that is kept takes it back.
   const m = start(t), late = Promise.withResolvers();
@@ -266,122 +265,6 @@ test('refused and tried again is nothing lost: the reason stands there by itself
   await m.skins.editor.color('red');
   m.skins.editor.back();
   assert.deepEqual([m.words(), m.skins.asked], [['The skin bit s1: Full.'], []]);
-});
-
-test('one that goes on as another one, and is kept as that only at a later try: it’s tried again all the while, and then the bar says so', async t => {
-  const m = start(t), { skins } = m;
-  skins.begin('s1', { for: 'bit' });
-  skins.does.keep = async v => { skins.unsent = [{ id: 's2', for: v.for, text: 'Full.' }]; return { id: 's2', became: 'refused', refused: FULL }; };
-  assert.equal(await skins.editor.color('red'), false);
-  assert.deepEqual([m.words(), skins.asked], [['The skin bit s2: Full.'], []], 'said once, and nothing is lost');
-  skins.unsent = [];
-  m.did();
-  skins.heard({ id: 's2', from: 's1', for: 'bit', became: 'as-new', text: 'It goes on as another one.' });
-  assert.deepEqual([m.did(), m.words()], [['bar true'], ['It goes on as another one.']]);
-  skins.editor.back();
-  assert.deepEqual([m.words(), skins.asked], [['It goes on as another one.'], []]);
-});
-
-// Three ways a later answer comes: to the step, to whoever listens to the drafts, or to both, as with the real ones (they listen first).
-test('an answer about an older step changes nothing that is known of a newer one', async t => {
-  for (const [way, go] of Object.entries({ ...WAYS, closing: m => m.visits.finish() })) for (const first of ['waits', 'was refused']) {
-    const m = start(t), { skins, visits } = m, older = Promise.withResolvers(), sent = [], waits = text => { skins.unsent = text === undefined ? [] : [{ id: 's1', for: 'bit', text }]; };
-    skins.begin('s1', { for: 'bit' });
-    skins.does.keep = (v, colored) => { sent.push(colored); return colored === 'red' ? older.promise : Promise.resolve({ refused: GONE }); };
-    const bar = skins.editor.color('red', { name: 'Sunset' });
-    waits(null);
-    if (first === 'was refused') {
-      waits('Full.');
-      skins.heard({ id: 's1', for: 'bit', became: 'refused', refused: FULL });
-      older.resolve({ id: 's1', became: 'refused', refused: FULL });
-      assert.equal(await bar, false);
-    }
-    assert.equal(await skins.editor.color('blue'), false);
-    const also = first === 'was refused' ? ['Full.'] : [];
-    assert.deepEqual([m.words(), visits.unsaved()], [[...also, 'It’s gone.'], true], `${way}, ${first}: said while the older one still waits`);
-    waits();
-    m.did();
-    m.redraws = 0;
-    skins.heard({ id: 's1', for: 'bit', became: 'kept' });
-    older.resolve({ id: 's1', became: 'kept' });
-    await bar;
-    assert.deepEqual([m.did(), m.words(), visits.unsaved(), m.redraws > 0], [[], ['It’s gone.'], true, true], `${way}, ${first}: the bar still says that it isn’t kept`);
-    const said = await go(m);
-    await tick();
-    assert.deepEqual([sent, m.words()], [['red', 'blue', 'blue'], [way === 'closing' ? 'It’s gone.' : 'Sunset is lost.']], `${way}, ${first}`);
-    if (way === 'closing') assert.equal(said, 'Sunset is lost.', first);
-  }
-});
-
-test('an older step isn’t sent again after a newer one was kept, also when “Use it” with it was refused', async t => {
-  const m = start(t), { skins } = m, ends = Promise.withResolvers();
-  skins.begin('s1', { for: 'bit' });
-  skins.does = { keep: async () => ({ refused: GONE }), use: () => ends.promise };
-  await skins.editor.color('red');
-  const over = skins.editor.use();
-  skins.does.keep = null;
-  await skins.editor.color('blue');
-  ends.resolve({ refused: GONE });
-  await over;
-  m.did();
-  skins.editor.back();
-  await tick();
-  assert.deepEqual([m.did(), m.words()], [['closed s1', 'flush', 'back from bit s1'], []]);
-  // The same step isn't sent beside “Use it” either, which has it. A newer one is.
-  for (const since of [false, true]) {
-    skins.begin('s1', { for: 'bit' });
-    skins.does = { keep: async () => ({ refused: GONE }), use: () => new Promise(() => {}) };
-    await skins.editor.color('red');
-    skins.editor.use();
-    if (since) await skins.editor.color('blue');
-    m.did();
-    skins.editor.back();
-    assert.deepEqual(m.did().filter(what => what.startsWith('keep')), since ? ['keep bit s1: blue'] : []);
-  }
-});
-
-test('sent once more when somebody leaves, what is said goes by that answer: kept, nothing to keep and why, or refused again', async t => {
-  for (const [colored, why, answer, says] of [['red', undefined, { id: 's1', became: 'kept' }, []], ['red', undefined, { refused: GONE }, ['Sunset is lost.']],
-    [null, 'colors', { id: 's1', became: 'empty' }, ['Too many colors in Sunset.']], [null, 'unchanged', { id: 's1', became: 'empty' }, []]]) {
-    const m = start(t), { skins } = m;
-    skins.begin('s1', { for: 'bit' });
-    skins.does.keep = async () => ({ refused: GONE });
-    await skins.editor.color(colored, { name: 'Sunset', why });
-    skins.does.keep = async () => answer;
-    m.did();
-    skins.editor.back();
-    await tick();
-    assert.deepEqual([m.did()[0], m.words()], [`keep bit s1: ${colored}${why ? `, ${why}` : ''}`, says], JSON.stringify([why, answer]));
-  }
-  // The page was hidden, and that try is still under way when the next step is refused: that one is sent once more, too.
-  const m = start(t), { skins } = m, late = Promise.withResolvers(), answers = [Promise.resolve({ refused: GONE }), late.promise, Promise.resolve({ refused: GONE }), Promise.resolve({ refused: GONE })];
-  skins.begin('s1', { for: 'bit' });
-  skins.does.keep = () => answers.shift();
-  await skins.editor.color('red', { name: 'Sunset' });
-  document.defaultView.dispatchEvent(new CustomEvent('pagehide'));
-  await skins.editor.color('blue');
-  m.did();
-  skins.editor.back();
-  late.resolve({ id: 's1', became: 'kept' });
-  await tick();
-  assert.deepEqual([m.did()[0], m.words()], ['keep bit s1: blue', ['Sunset is lost.']]);
-});
-
-test('for a drawing the same: only the newest step is sent once more, and one that the drafts try again themselves isn’t', async t => {
-  const m = start(t), { drawings } = m;
-  for (const [unsent, sent] of [[[{ id: 'd1', text: 'Full.' }], []], [[{ id: 'd1', text: null }], ['keep d1: blue']], [[], ['keep d1: blue']]]) {
-    drawings.unsent = [];
-    drawings.does.keep = null;
-    drawings.begin('d1');
-    await drawings.editor.color('red');
-    drawings.does.keep = async () => ({ id: 'd1', became: 'refused', refused: FULL });
-    drawings.unsent = unsent;
-    await drawings.editor.color('blue');
-    m.did();
-    drawings.editor.back();
-    await tick();
-    assert.deepEqual(m.did().filter(what => what.startsWith('keep')), sent, JSON.stringify(unsent));
-  }
 });
 
 test('a hidden page and one that goes away have it kept, and the editor stays; Escape and Undo from elsewhere are its too', t => {

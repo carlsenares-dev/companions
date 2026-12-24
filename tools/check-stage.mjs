@@ -65,7 +65,7 @@ const ENGINES = {
     return (await run(join(work, 'page'), [page, join(root, SCRIPT)], { timeout: LIMIT })).stdout;
   }),
   Chrome: CHROME && (async work => {
-    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
       '--window-size=1040,840', `${page}&run=${SCRIPT}`], { stdio: 'ignore' });
     const closed = new Promise(done => { child.on('close', done); child.on('error', done); });

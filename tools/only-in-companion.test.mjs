@@ -21,12 +21,12 @@ const moving = (source, ...plays) => plays.reduce((now, play) => keepPlay(now, p
 // The design of `all`, over the drawing `source`.
 const fileOf = (source, all) => writeMade({ design: { id: ID, ...designOf(all) }, source });
 const CASES = {
-  'a skin': [source => glitter(source, SKINS[0]), 'Pebble has a skin that would be lost with this change (Glitter), so Pebble stays as it is. What you colored is a new companion.'],
-  'two skins': [source => glitter(source, ...SKINS), 'Pebble has skins that would be lost with this change (Glitter, …), so Pebble stays as it is. What you colored is a new companion.'],
-  'an animation': [source => moving(source, WALK), 'Pebble has an animation that would be lost with this change (Hop), so Pebble stays as it is. What you colored is a new companion.'],
-  'two animations': [source => moving(source, WALK, IDLE), 'Pebble has animations that would be lost with this change (Hop, …), so Pebble stays as it is. What you colored is a new companion.'],
-  'one of each': [source => moving(glitter(source, SKINS[0]), WALK), 'Pebble has skins and animations that would be lost with this change (Glitter, Hop), so Pebble stays as it is. What you colored is a new companion.'],
-  'two and one': [source => moving(glitter(source, ...SKINS), WALK), 'Pebble has skins and animations that would be lost with this change (Glitter, Hop, …), so Pebble stays as it is. What you colored is a new companion.'],
+  'a skin': [source => glitter(source, SKINS[0]), 'Pebble has a skin that isn’t in its drawing (Glitter), so Pebble stays as it is. What you colored is a new companion.'],
+  'two skins': [source => glitter(source, ...SKINS), 'Pebble has skins that aren’t in its drawing (Glitter, …), so Pebble stays as it is. What you colored is a new companion.'],
+  'an animation': [source => moving(source, WALK), 'Pebble has an animation that isn’t in its drawing (Hop), so Pebble stays as it is. What you colored is a new companion.'],
+  'two animations': [source => moving(source, WALK, IDLE), 'Pebble has animations that aren’t in its drawing (Hop, …), so Pebble stays as it is. What you colored is a new companion.'],
+  'one of each': [source => moving(glitter(source, SKINS[0]), WALK), 'Pebble has skins and animations that aren’t in its drawing (Glitter, Hop), so Pebble stays as it is. What you colored is a new companion.'],
+  'two and one': [source => moving(glitter(source, ...SKINS), WALK), 'Pebble has skins and animations that aren’t in its drawing (Glitter, Hop, …), so Pebble stays as it is. What you colored is a new companion.'],
 };
 
 function each(name, run, { cases = Object.keys(CASES) } = {}) {

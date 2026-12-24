@@ -779,7 +779,7 @@ for (const own of [false, true]) test(`a file with many pictures, whose letters 
   const text = JSON.stringify({ format: 'companion', version: 1, design: { id: 'my-000000000001', ...made } }), times = [];
   assert.ok(new TextEncoder().encode(text).length < FILE.file);
   // (The best of three, by its own time, on a busy computer too. Once is enough when it's quick. Lids are asked about anew for each picture that has them.)
-  const most = own ? 2000 : 300;                               // (a slow machine at GitHub needs up to 1100)
+  const most = own ? 1000 : 300;
   while (times.length < 3 && !(Math.min(...times) < most)) {
     const start = process.cpuUsage(), { design } = readKept(text, { id: 'my-000000000001' }), { user, system } = process.cpuUsage(start);
     times.push((user + system) / 1000);

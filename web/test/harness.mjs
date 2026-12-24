@@ -56,11 +56,9 @@ const PROFILE = `companions-web-${process.pid}-`;   // (whose browser it is: sev
 // `more`: further flags (tools/soak/scroll.mjs draws frames as fast as they come).
 // They talk over a pipe and not a port: when this process ends, in whatever way, the pipe closes and the browser quits.
 // (On a port it went on without anybody, at full speed, when a check was killed.)
-// Without sound, like every test browser: what a page plays would come out of the speakers of whoever sits at this computer.
-// (--mute-audio alone still opens the speakers, and plays silence; --disable-audio-output doesn't, and a page's sound clock runs on.)
 export async function launchBrowser({ more = [] } = {}) {
   const profile = await fsp.mkdtemp(path.join(os.tmpdir(), PROFILE));
-  const args = ['--headless=new', '--mute-audio', '--disable-audio-output', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
+  const args = ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
     '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', ...more, 'about:blank'];
   if (process.env.COMPANIONS_NO_SANDBOX) args.unshift('--no-sandbox');
   // (3 and 4: where the browser reads and writes the protocol)
