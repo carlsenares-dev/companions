@@ -8,6 +8,7 @@ import { props } from '../engine/stage.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const S = 4, SECOND = 1000, { offers, building } = SNOW_WEATHER, WINDOWS = [[60, 760, 520, 800], [820, 1540, 380, 700]], FULL = [[0, 1600, 0, 880]];                        // (down to the floor, on which companions stand)
+building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); });
 const page = async (who, more = {}) => { await desk?.close(); desk = null; return desk = await snowballDesk(who, { every: 50, lies: null, windows: WINDOWS, ...more }); };

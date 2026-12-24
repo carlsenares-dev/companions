@@ -1,4 +1,4 @@
-// What a big snowfall (showers.js) has more of than any other: a second set of flakes on top of the ordinary ones, faster and with more large ones, and gusts of wind
+// What a big snowfall (showers.js) has more of than any other: a second set of flakes on top of the ordinary ones, large and fast ones, and gusts of wind
 // that go through all of them. How much of it there is, its `share`, is how strongly those are drawn: the ordinary flakes stay as they are, and nothing is made anew
 // when it swells or drops. (One takes a quarter of a minute to come down, so that a number of them that changed would show much too late.)
 import { clamp } from '../core.js';

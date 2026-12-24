@@ -1762,13 +1762,6 @@ export const IDLE_REACH = {
       "local": false
     },
     "carrotnose": {
-      "up": 27,
-      "left": 18,
-      "right": 18,
-      "solo": false,
-      "local": true
-    },
-    "carrotnose": {
       "up": 19,
       "left": 14,
       "right": 14,

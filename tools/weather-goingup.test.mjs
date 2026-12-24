@@ -13,6 +13,7 @@ import { FLOOR } from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, { playing, up, offers, building } = SNOW_WEATHER;
+building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; pace.activity = pace.gatherings = 'normal'; assert.deepEqual(wrong.map(String), []); });
 const WINDOWS = [[200, 760, 420, 760], [820, 1400, 420, 760]];
@@ -89,19 +90,19 @@ test('two never have a third one standing between them', async () => {
   assert.ok((other.x - one.x) * (other.x - two.x) > 0, `${other.x} between ${one.x} and ${two.x}`);
 });
 
-test('two come together for a snowman, from the hundredth second of the snow on', async () => {
+test('two come together for a snowman, as soon as it is time for one', async () => {
   await page(['clawd', 'cat'], { seed: 'man' });
   await desk.play(building.first + SECOND);
   // (Whatever they did meanwhile: nothing keeps them busy here, they only live when asked.)
   does('clawd', 1);
   await desk.until(() => hooks.weather.snowmen().men.some(man => man.has.has('hat')), 90 * SECOND);
   const [man] = hooks.weather.snowmen().men;
-  assert.deepEqual([man.who.length, man.look.alone ?? false], [2, false]);
+  assert.deepEqual([man.who.length, man.look.small], [2, false]);
 });
 
 test('for the one snowman of a snowfall also two that have just played in the snow come together, and for nothing else', async () => {
   await page(['clawd', 'cat'], { seed: 'again' });
-  await desk.play(45 * SECOND);
+  await desk.play(20 * SECOND);
   for (const id of ['clawd', 'cat']) { const over = does(id); await desk.until(over, 60 * SECOND); await desk.play(up.after + SECOND); }
   const [a, b] = ['clawd', 'cat'].map(desk.me);
   assert.deepEqual([deep(a) > 0, deep(b) > 0], [true, true]);
@@ -128,6 +129,65 @@ test('where others stand about on the edge they step aside for the snowman; one 
     await desk.until(built, 60 * SECOND);
     assert.deepEqual(built().who.map(me => me.design.id).sort(), ['cat', 'clawd']);
     assert.ok(others.every(me => !me.anchor || baseOf(me.anchor).id !== 'w0:top' || Math.abs(me.x - built().x) > 14 * S), 'nobody stands where it is');
+  }
+});
+
+// (So close to the top of the screen that there is room for no snowman above it; and one with room.)
+const LOW = [200, 760, 25 * S, 760], ROOMY = [820, 1400, 33 * S, 760], on = id => { const { anchor } = desk.me(id); return anchor && baseOf(anchor).id; };
+const stands = () => hooks.weather.snowmen().men.find(man => man.has.has('hat'));
+
+test('for a snowman two go where there is room for one, also past an edge that is nearer', async () => {
+  for (const seed of ['r1', 'r2', 'r3']) {
+    await page(['clawd', 'cat'], { seed, windows: [LOW, ROOMY] });
+    await desk.play(building.first + SECOND);
+    does('clawd', -1);
+    await desk.until(stands, 60 * SECOND);
+    assert.deepEqual([stands().heap.owner, stands().who.length], ['w1', 2], seed);
+  }
+});
+
+test('two who stand in the snow where there is no room for one go over to where there is, though they could have a fight there', async () => {
+  await page(['clawd', 'cat'], { seed: 'over', windows: [LOW, ROOMY] });
+  desk.world.place('clawd', 'w0:top', 400); desk.world.place('cat', 'w0:top', 600);
+  await desk.play(building.first + SECOND);
+  assert.deepEqual(names(desk.me('clawd')), [playing.falling / 2, playing.falling / 2, playing.falling * up.eager]);
+  does('clawd', -1);
+  await desk.until(stands, 60 * SECOND);
+  assert.equal(stands().heap.owner, 'w1');
+});
+
+test('where there is no room for a snowman anywhere it is looked for once, and not again for a while', async () => {
+  await page(['clawd', 'cat'], { seed: 'nowhere', windows: [LOW] });
+  await desk.play(45 * SECOND);
+  for (const id of ['clawd', 'cat']) { const over = does(id); await desk.until(over, 60 * SECOND); await desk.play(up.after + SECOND); }
+  const [a, b] = ['clawd', 'cat'].map(desk.me);
+  while (!names(a).length) { await desk.play(SECOND); assert.ok(desk.world.now - began < building.first + 5 * SECOND); }
+  // (They have just played: the snowman is all they would do now.)
+  assert.deepEqual([names(a), names(b)], [[playing.falling * up.eager], [playing.falling * up.eager]]);
+  const over = does('clawd');
+  await desk.until(over, 10 * SECOND);
+  assert.deepEqual([on('clawd'), on('cat'), names(a), names(b)], ['w0:top', 'w0:top', [], []]);
+  await desk.play(up.later - 5 * SECOND);
+  assert.deepEqual([names(a), names(b)], [[], []]);
+  await desk.play(6 * SECOND);
+  assert.deepEqual(names(a), [playing.falling * up.eager], 'then again: snow and windows change');
+});
+
+test('with somebody asleep between them, or a snowball, they build it on the free side of that', async () => {
+  for (const what of ['duck', 'ball']) {
+    await page(['clawd', 'cat', ...(what === 'duck' ? ['duck'] : [])], { seed: `free ${what}`, windows: [[200, 1100, 420, 760]], ...(what === 'ball' ? { host: {} } : {}) });
+    if (what === 'ball') await desk.aBall();
+    const at = what === 'ball' ? desk.ball().x : 640, lies = () => (what === 'duck' ? desk.me('duck').x : desk.ball()?.x);
+    if (what === 'duck') { desk.world.place('duck', 'w0:top', at); desk.me('duck').sleeping = true; }
+    await desk.play(building.first + SECOND - (desk.world.now - began));
+    desk.world.place('clawd', 'w0:top', at - 100); desk.world.place('cat', 'w0:top', at + 100); await desk.play(100);
+    assert.equal(hooks.weather.builds(desk.me('clawd'), desk.me('cat'), true), null, `${what}: not where they stand`);
+    does('clawd', -1);
+    await desk.until(stands, 60 * SECOND);
+    const { x, who } = stands();
+    assert.deepEqual(who.map(me => me.design.id).sort(), ['cat', 'clawd']);
+    assert.ok(Math.abs(lies() - at) < 1, `${what}: it lies where it lay`);
+    assert.ok(who.every(me => (me.x - at) * (x - at) > 0), `${what} at ${at}, the snowman at ${x}, they at ${who.map(me => me.x)}`);
   }
 });
 
@@ -200,8 +260,9 @@ test('to a pointer that rests within 60 units one in the snow lobs a ball, never
     desk.mouse.to(at);
     const was = desk.ball(), from = desk.world.now;
     let least = Infinity;
-    // (It lives there as it likes: for the one far off only as long as it stays that far.)
-    for (let t = 0; t < 20 * SECOND && (comes || distanceTo(me, at) > (offers.lobs + 5) * S); t += 100) { await desk.play(100); const it = desk.ball(); if (it && it !== was) least = Math.min(least, Math.hypot(it.x - at.x, it.y - at.y) / S - it.r); }
+    // (It lives there as it likes: it may take its time, and for the one far off only as long as it stays that far.)
+    const goesOn = t => (comes ? t < 40 * SECOND && (desk.ball() === was || desk.ball()?.state !== 'lying') : t < 20 * SECOND && distanceTo(me, at) > (offers.lobs + 5) * S);
+    for (let t = 0; goesOn(t); t += 100) { await desk.play(100); const it = desk.ball(); if (it && it !== was) least = Math.min(least, Math.hypot(it.x - at.x, it.y - at.y) / S - it.r); }
     const it = desk.ball();
     if (!comes) { assert.equal(it, was); assert.ok(desk.world.now - from > 7 * SECOND, 'it stayed there long enough'); continue; }
     assert.notEqual(it, was);

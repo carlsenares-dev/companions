@@ -228,7 +228,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const falling = flakes();
       if (falling || snowing(clock.now())) sky.lies = !is('no snow stays');
       if (!sky.on && (sky.offAt === null || (time - sky.offAt > 10000 && !is('snow stays when it is switched off')))) return null;
-      return { flakes: falling, heaps: sky.lies ? HEAPS : 0, strips: sky.strips };
+      return { flakes: falling, heaps: sky.lies ? HEAPS : 0, strips: sky.strips, ...(!is('its log says nothing of big snowfalls') && { big: is('a big snowfall') }) };
     }
     // Asked once for each frame. (Lying snow that keeps them up does so for the first one of every minute.)
     let minute = 0;

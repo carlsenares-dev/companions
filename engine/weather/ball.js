@@ -5,7 +5,7 @@
 //             r: how large, ready: it can be taken }), until that offer ends, in whatever way. Then it falls from there.
 //   forming   it rolls together by itself on a heap
 //   lying     on an edge or on the floor: it goes along with that, and waits for somebody
-//   inHand    it hangs at the pointer, and takes the snow it comes past
+//   inHand    it hangs at the pointer, and takes the snow it comes past; also one that wasn't there before, out of a hill (press.js, takes())
 //   flying    thrown, let go, or fallen off something
 //   rolling   along an edge, slower and slower
 //
@@ -42,7 +42,8 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
   let edges = null;                                      // what it can come down on, in this step
   const boxes = { of: null, x: 0, y: 0, r: 0, top: 0, list: [] }, drawn = { x: 0, y: 0, R: 0, angle: 0, sky: 0, ground: Infinity, twinkles: false, gold: false, shadow: 0 };      // (kept: nothing is made in a frame while it lies)
 
-  const thing = { id: 'snowball', front: true, box, down };
+  // (placed: the person let go of it there, and may take it right up again.)
+  const thing = { id: 'snowball', front: true, box, down, placed: () => ball?.state === 'lying' && ball.left !== null && Math.abs(ball.x - ball.left) < radius() };
   const radius = (r = ball.r) => r * field.S;
   const sky = () => world.ceiling() ?? 0;                // where the screen begins
   const turns = () => !idleIsHeld();
@@ -50,7 +51,7 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
   function begin(state, x, y, r, more) {
     ball = { state, x, y, r, angle: 0, vx: 0, vy: 0, at: clockNow(), rest: 0, offer: null, going: null, hand: null,
       on: null, lies: 0, sunk: 0,                        // lying: what on (rests), since when, how far it has sunk away
-      let: null, top: y, met: null,                      // on its way: how it was let go ('gently', 'dropped', 'thrown'), its highest point since, whom it met
+      let: null, top: y, met: null, left: null,          // on its way: how it was let go ('gently', 'dropped', 'thrown'), its highest point since, whom it met, and where the person let go of it
       ...EMPTY, still: false, shown: { x, y }, ...more };
     ball.seat = seatIn(ball);
     things.add(thing);
@@ -174,7 +175,8 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
   // How large it can get on that heap, and how many units of snow that still takes; none for one that is as large already, wherever it became that. (Close under the
   // top of the screen only so large that about half of it can still be seen there.)
   const mostOn = heap => Math.min(heap.owner === FLOOR ? own.most.floor : own.most.window, own.most.page * Math.min(field.W, field.H) / field.S, (heap.y - sky()) / field.S);
-  function wants(heap) { const units = (mostOn(heap) ** 2 - ball.r ** 2) / own.gains; return units > 1e-6 ? units : 0; }
+  // (One that the hand has only just taken from a hill swells: it isn't larger yet than it can be by then.)
+  function wants(heap) { const units = (Math.min(mostOn(heap), ball.hand?.swells ?? Infinity) ** 2 - ball.r ** 2) / own.gains; return units > 1e-6 ? units : 0; }
   // On its way from one place to another it takes the snow it is in, and what is up to `reach` units under its middle half, and leaves `leaves` of each column: one
   // column after the other as it comes to them, until it is full. How many units.
   function gather(x0, y0, x1, y1, reach) {
@@ -199,6 +201,17 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
     return got;
   }
   const grow = units => { ball.r = Math.sqrt(ball.r ** 2 + own.gains * units); };
+  // Going through the snow in the hand it throws some of it up, as crumbs: most hop off in front of it, as fast as it goes (`speed`), and now and then one is left behind. Each is gone where it comes down again.
+  function sprays(got, speed) {
+    const { hand, x, y } = ball, { S } = field, R = radius(), { units, most, fastest } = own.sprays, to = Math.sign(speed), along = clamp(speed, -fastest * S, fastest * S), g = 150 * S;
+    hand.snow = Math.min(hand.snow + got, most * units);
+    for (; hand.snow >= units; hand.snow -= units) {
+      const front = to && Math.random() < 0.88, side = front ? to : -to || pick([-1, 1]), out = x + side * R * rand(0.75, 1.1), high = hand.on ? depthOn(hand.on, out) * S : R;
+      const from = front ? Math.max(y, y + R - high) - S : y + R * rand(0.2, 0.8), down = front ? 0 : y + R - from, up = rand(18, 40) * S;
+      fx.emit({ kind: 'square', x: out, y: from, vx: along * (front ? rand(0.95, 1.3) : rand(0.2, 0.5)) + side * rand(2, 14) * S, vy: -up, g, life: (up + Math.sqrt(up * up + 2 * g * down)) / g * SECOND, size: rand(0.7, 1.4), color: pick(SNOW), fade: 1 });
+    }
+  }
+  const depthOn = (heap, x) => { const c = columnAt(field, heap, x); return c < 0 ? 0 : heap.h[c]; };
   // Some of it jumps up where it comes down or rolls.
   function specks(n, x, y, speed) {
     const { S } = field;
@@ -209,14 +222,43 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
   // ---------- in the hand ----------
   function down(pt) {
     if (!ball || (ball.state !== 'lying' && ball.state !== 'offered')) return null;
-    const mine = ball, R = radius(), held = () => ball === mine && ball.state === 'inHand';
-    Object.assign(ball, { state: 'inHand', offer: null, going: null, on: null, sunk: 0, at: clockNow(),
-      hand: { x: pt.x, y: pt.y, dx: clamp(ball.x - pt.x, -R, R), dy: clamp(ball.y - pt.y, -R, R), on: null, over: 0, slips: 0, from: pt, went: 0, trail: [{ t: clockNow(), x: pt.x, y: pt.y }] } });
+    const R = radius(), t = clockNow();
+    Object.assign(ball, { state: 'inHand', offer: null, going: null, on: null, sunk: 0, at: t, hand: handAt(pt, t, clamp(ball.x - pt.x, -R, R), clamp(ball.y - pt.y, -R, R)) });
+    return held();
+  }
+  const handAt = (pt, t, dx, dy) => ({ x: pt.x, y: pt.y, dx, dy, on: null, over: 0, slips: 0, grown: 0, swells: Infinity, snow: 0, from: pt, went: 0, trail: [{ t, x: pt.x, y: pt.y }] });
+  function held() {
+    const mine = ball, holds = () => ball === mine && ball.state === 'inHand';
     return {
-      move(at) { if (held()) point(at); },
-      up(at) { if (held()) { point(at); letGo(); } },
-      cancel() { if (held()) { carry(); falls('gently'); } },
+      move(at) { if (holds()) point(at); },
+      up(at) { if (holds()) { point(at); letGo(); } },
+      cancel() { if (holds()) { carry(); falls('gently'); } },
     };
+  }
+  // Pressed into a hill (press.js): one is in the hand from nothing, of the snow around that place. Any other one makes room for it. Null when that can't be: somebody is in the other one, or too little lies there.
+  function takes(pt, heap) {
+    if (!field || field.heaps.get(heap.owner) !== heap || heap.goneAt != null || (ball && taken())) return null;
+    const r = scoops(heap, pt.x);
+    if (!r) return null;
+    if (ball) { if (onItsWay()) bursts(); else crumbles(); }
+    const t = clockNow();
+    begin('inHand', pt.x, pt.y, r, { hand: { ...handAt(pt, t, 0, 0), swells: r } });
+    return held();
+  }
+  // The snow for it, most of it from right there; where that isn't enough some from further out. How large it gets of that, or 0: then all of it is where it was.
+  function scoops(heap, x) {
+    upToNow();
+    const { size, wide, least } = own.scoop, units = size ** 2 / own.gains, { S } = field, took = [];
+    let got = 0;
+    for (const n of wide) for (let i = 0; i < n; i++) {
+      const at = x + (i - (n - 1) / 2) * S, c = columnAt(field, heap, at);
+      if (c < 0 || got >= units) continue;
+      const some = take(field, heap, at, Math.min(units - got, units * shareOf(i, n), Math.max(0, heap.h[c] - own.leaves)));
+      got += some; took.push([at, some]);
+    }
+    if (got < least ** 2 / own.gains) { for (const [at, some] of took) put(field, heap, at, some, field.fell); return 0; }
+    heap.waits = false;
+    return Math.sqrt(own.gains * got);
   }
   function point({ x, y }) {
     const { hand } = ball, t = clockNow(), { trail } = hand;
@@ -229,8 +271,11 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
   function carry() {
     const { hand, x: x0, y: y0 } = ball, { S } = field, now = clockNow(), dt = now - ball.at;
     ball.at = now;
-    const { x, y: goal } = onPage(hand.x + hand.dx, hand.y + hand.dy);
-    const bottom = Math.min(hand.y + hand.dy + radius(), world.floorY()), holds = heap => heap.goneAt == null && field.heaps.get(heap.owner) === heap && bottom <= heap.y + own.gives * S && snowUnder(heap, x);
+    hand.swells += dt / own.scoop.swells;
+    // (Off the edge it comes back to where the hand holds it.)
+    if (!hand.on) hand.grown *= Math.exp(-dt / own.sags);
+    const { x, y: goal } = onPage(hand.x + hand.dx, hand.y + hand.dy - hand.grown);
+    const bottom = Math.min(hand.y + hand.dy - hand.grown + radius(), world.floorY()), holds = heap => heap.goneAt == null && field.heaps.get(heap.owner) === heap && bottom <= heap.y + own.gives * S && snowUnder(heap, x);
     const was = hand.on;
     if (was && (!holds(was) || bottom < was.y - (was.max + own.reach) * S)) { hand.on = null; if (bottom >= was.y) hand.slips = y0 - goal; }
     if (!hand.on) for (const heap of field.heaps.values()) {
@@ -248,8 +293,8 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
       const before = radius();
       grow(got);
       // It grows upwards: the hand stays as far above its underside as it was, or a grown one would soon be too low for its edge.
-      if (hand.on) { hand.dy -= radius() - before; ball.y = Math.min(ball.y, lowest()); }
-      specks(Math.min(3, Math.ceil(got / 6)), ball.x, ball.y + radius(), 0);
+      if (hand.on) { hand.grown += radius() - before; ball.y = Math.min(ball.y, lowest()); }
+      sprays(got, (x - x0) * SECOND / Math.max(dt, 8));
     }
     const there = onPage(ball.x, ball.y);
     ball.x = there.x; if (!hand.on) ball.y = there.y;
@@ -274,7 +319,7 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
     carry();
     const { hand } = ball, { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
     // (One that was only clicked stays where it is: it would fall on whoever holds it out.)
-    if (speed < least) { falls(hand.went < own.throws.clicks * field.S ? 'gently' : 'dropped'); return; }
+    if (speed < least) { falls(hand.went < own.throws.clicks * field.S ? 'gently' : 'dropped'); ball.left = ball.x; return; }
     // Rolled along and let go, it rolls on.
     const rolls = hand.on && ball.y >= lowest() - 0.5 && vy > -0.3 * Math.abs(vx), slower = Math.min(1, most / speed);
     falls('thrown', vx * slower, vy * slower);
@@ -286,7 +331,7 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
   // Let go from where it is: 'gently' (an offer that ended, only clicked, taken out of the hand, thrown back) it hits nobody and lies wherever it comes down; 'dropped' by
   // the person, or 'thrown'.
   function falls(how, vx = 0, vy = 0) {
-    Object.assign(ball, { state: 'flying', let: how, vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), offer: null, going: null, hand: null, on: null });
+    Object.assign(ball, { state: 'flying', let: how, vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), left: null, offer: null, going: null, hand: null, on: null });
   }
   function moves(at, dt) {
     lookAround();
@@ -533,6 +578,7 @@ export function createBall({ kind, things, cast, hit, men = null, upToNow, throw
       begin('offered', x, y, offer.r, { offer });
       return true;
     },
+    takes,
     // How deep in the snow it would lie at x on a surface (units above the edge).
     seatOn: (ledge, x) => seat(field && heapOn(field, ledge), x, own.size),
     // Whether a click can still come for it.

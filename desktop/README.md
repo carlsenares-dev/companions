@@ -1506,18 +1506,22 @@ for both. The rules are in `tests/live/pairs.mjs`, tested by `tests/live-pairs.t
 
 Whether somebody with about five companions notices in the computer's speed that it snows: the same `tests/live/many.mjs`
 with `weather` in place of the numbers. Five companions (those of `5`) are on the screen, the app is started once, and the
-settings window switches the weather in turns: none, it falls, it lies, none, falls, lies, none, about five minutes each.
+settings window switches the weather in turns: none, it falls, it lies, none, falls, lies, none, falls, none, about five
+minutes each. (The third snowfall is there for the memory: whether what the second one left behind goes on growing.)
 Turns and not two starts, because a runner's speed changes within an hour. All of it once with everybody awake, and once at
 rest: nobody is at the computer (without `awake` in COMPANIONS_DEBUG), the behavior is Background, all of them nap, and the
-snow alone keeps the frames up. An hour and a quarter in all:
+snow alone keeps the frames up. About two hours in all, or 45 minutes with `snowfall`, which is only what falling snow costs
+at rest: twice when nobody has touched anything for three minutes (`alone`: that is what the flakes cost), and once right after
+a touch, when everybody stays up to play in it for whoever watches:
 
 ```sh
 gh workflow run soak.yml --ref <a branch with it> -f kind=many -f steps=weather -f commit=<40 digits>
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f steps=snowfall -f system=windows -f commit=<40 digits>
 node tests/live/many.mjs --app <the app built for the live test> --steps weather --take-the-screen
 ```
 
 Each turn begins with a touch of the mouse and the settings window open for a moment, also where nothing is switched. It
-counts from 75 s later on, for three minutes; "it lies" begins when the last flake is gone. How often is set to Rarely, and
+counts from 75 s later on, for three minutes; "it lies" begins five minutes after the last flake, when the snow has settled. How often is set to Rarely, and
 the snow is switched on when no shower would come by itself before it has fallen and lain.
 
 Two settings of the system decide how many flakes there are, so the report says what they were:
@@ -1561,15 +1565,16 @@ Red, whatever the computer:
 - in one of the turns the weather wasn't what the turn is about: no flake though it was switched on (the message names what
   keeps the app from it), no snow that lies, or still some after it was switched off; or "The weather ended" in the log;
 - a frame that came because of the weather while the snow lies;
-- a picture of a heap drawn while nothing changes, or more than 4 a second of one that grows;
+- a picture of a heap drawn while nothing changes, or more than 4 a second of one that grows. (Lying snow is drawn again for
+  who walks, lands or digs in it: awake that is told and not judged, at rest nobody does.)
 - a pace over 30 frames a second asked for by the weather.
 
 And, as it is measured, only when it is so every time and more than once (what is so once is told in a line):
 - awake, falling costs over a quarter more of a core than the turn without weather before it, the app or the compositor. At
   rest that is told and not judged: there every frame is the snow's;
 - lying snow costs more than the turn without weather before it, by more than two such turns differ from each other;
-- the app's memory is over 10 MB higher than in the turn without weather before it, or after the second snowfall
-  than after the first.
+- the app's memory is over 10 MB higher than in the turn without weather before it, or after the third snowfall
+  than after the second.
 A difference of less than half a percent of a core, or a twentieth of the load, counts as none.
 
 What is wrong with any number of companions is red here too. The playing is `tests/live/snow.mjs`, the numbers, limits and

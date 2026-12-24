@@ -13,7 +13,7 @@ import { env } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { distanceTo } from '../engine/pointer.js';
 import { props } from '../engine/stage.js';
-import { ballSquares, drawnRadius, onPixels } from '../engine/weather/balllook.js';
+import { drawnRadius, markSquares, onPixels, roundOf } from '../engine/weather/balllook.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import * as world from '../engine/world.js';
 
@@ -36,6 +36,8 @@ async function withBall(more = {}) {
 }
 const ball = () => desk.ball();
 const R = () => ball().r * S;
+// The squares a ball so many units across is drawn on.
+const squaresOf = across => Array.from({ length: across * across }, (_, i) => [i % across, Math.floor(i / across)]).filter(([c, r]) => roundOf(across)(c, r));
 // In the hand, up in the air at a point, at rest; made to be so large.
 async function inHand(x, y, r) {
   assert.deepEqual(await desk.grab(), { thing: 'snowball' });
@@ -401,7 +403,7 @@ test('of every size only what is drawn of it takes a click, and most of that', a
     Object.assign(ball(), { r, lies: desk.world.now });
     await desk.play(2 * SECOND);
     const { x, y } = ball(), half = drawnRadius(r), left = onPixels(x, half) - half, top = onPixels(y, half) - half, across = 2 * half / S;
-    const drawn = new Set(ballSquares(across, SNOW_WEATHER.colors).map(([c, row]) => `${c},${row}`)), boxes = desk.boxes();
+    const drawn = new Set(squaresOf(across).map(([c, row]) => `${c},${row}`)), boxes = desk.boxes();
     let taken = 0;
     for (let py = Math.floor(top) - 3; py < top + 2 * half + 3; py++) for (let px = Math.floor(left) - 3; px < left + 2 * half + 3; px++) {
       const at = { x: px + 0.5, y: py + 0.5 };
@@ -759,6 +761,22 @@ test('before it can be taken its maker hops with it, looks at the pointer, and a
   await desk.play(500); golden.length = 0;
   await desk.play(5 * SECOND);
   assert.equal(golden.length, 0, 'not one that nobody wanted');
+});
+
+test('what goes round on it are one to three small lumps at any size, clear of its rim', () => {
+  const { colors: { ball: colors }, mounds: { fine } } = SNOW_WEATHER;
+  for (let across = 4; across <= 40; across++) {
+    const wide = across * fine, marks = markSquares(across, fine, colors), left = new Set(marks.map(([c, r]) => `${c},${r}`)), all = left.size;
+    let lumps = 0;
+    for (const at of left) {
+      lumps++;
+      for (const todo = [at]; todo.length;) { const [c, r] = todo.pop().split(',').map(Number); if (left.delete(`${c},${r}`)) for (let i = 0; i < 9; i++) todo.push(`${c - 1 + i % 3},${r - 1 + Math.floor(i / 3)}`); }
+    }
+    assert.equal(lumps, across < 6 ? 1 : across < 10 ? 2 : 3, `${across} across`);
+    assert.ok(all < 0.12 * squaresOf(wide).length, `${across} across: ${all} squares`);
+    assert.ok(marks.every(([c, r]) => Math.hypot(c + 0.5 - wide / 2, r + 0.5 - wide / 2) < wide / 2 - 1), `${across} across: on its rim`);
+    assert.ok(marks.some(([, , color]) => color === colors.marks), `${across} across: too pale`);
+  }
 });
 
 test('one that lies there is white like the snow, with a rim that can just be seen on it and on a white window, darker below; where the snow is thin it has a narrow shadow, deep in it none, and none in the hand', async () => {

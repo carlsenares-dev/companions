@@ -1013,14 +1013,20 @@ is on): `notice(me)` gives a script or null while one rests, `things(me)` what i
 has; one that is going on ends when `on()` says that the weather is off.
 `mayFight()` says whether the Snowman may begin one of his own: he has them all year round, but while there is snow to play in they count among the four of a snowfall.
 Whoever stands where no snow lies goes up onto an edge with some, alone or with a friend for a fight or a snowman (`engine/weather/goingup.js`), one such way at a time on the page.
+For a snowman two go where there is room for one, also when they stand in the snow already and there is none (`placesFor` in `building.js` lists the places of an edge). When there is none anywhere, nobody looks again for a while.
 `node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
-Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on). How a body does that, `builders.js` asks of its drawing: where a ball
+Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): two of them one of three balls, or of two where there isn't room for that, one alone one of two. How a body does that, `builders.js` asks of its drawing: where a ball
 lies on its head, how close one comes to it, whether it holds a thing in a hand, its mouth or on its head. A new companion needs nothing for it; what says so in a design is `"head"`, `"mouths"`, `"beak"` or `"nose"`, `"arms"` and `"faces"`. While they do, all of it belongs to the
 snowman (`snowman.js`: the balls that are rolled and carried, the things for its face and its dress), and nothing to a companion, so it may end in any frame: with its head on it is finished and stands, before that it crumbles. What it is made of is
 taken from the lying snow and comes back when it falls apart: `ground.js` is the one place that takes it and puts it back. `looksAt()` in `snowman.js` says where its face looks, `manlook.js` draws it. It asks for no frames while it stands there or melts.
 
-A person makes a snowball of their own by rubbing the pointer to and fro through the snow on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way
+Whoever presses into a hill of snow and drags has a snowball in the hand at once (`engine/weather/press.js`). For that up to four things of the weather's (`snow-1` to `snow-4`, always the same ones, with `lets: true`) have a box or two each within what is drawn of
+a hill. A place counts where 3 units and 12 points of snow are drawn (a point is `pixelScale` page pixels). The boxes keep away from what a person does at the edges of windows, in points: 6 above the own edge and 14 from its ends, 44 from the top of every other window and 8 from its other edges, and from what the
+world says lies `over` them. They are worked out once a second at most, stay as they are while something is in the hand, and there are none while a window moves and for half a second after, nor at the bottom of the screen while a window covers the page.
+A press that didn't move has that hill give way.
+
+Where the snow is thinner than that, a person makes a snowball of their own by rubbing the pointer to and fro through it on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way
 and lies there like any other. While the pointer does that `level()` is `'fast'`; the strokes are read from where the pointer went, so a host that draws only a few frames while snow lies needs nothing else, as
 long as it reports the moves as they come. Going across the snow, along it once, or with a button down changes nothing.
 All that comes near the pointer (a ball held out or lobbed over beside it, one that bursts beside its tip) waits until the person hasn't worked for 3.5 seconds; the last kind never comes with less motion, nor from

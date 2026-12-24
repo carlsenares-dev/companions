@@ -30,7 +30,8 @@ function minutes(samples, only) {
   return loads.includes(null) ? null : median(loads);
 }
 
-// Each turn of one start of the app (snow.mjs): { kind, t: when it began to count, ...lag.mjs readStep()'s part, with the
+const sleeping = e => e.companions.filter(c => c.asleep).length;
+// Each turn of one start of the app (snow.mjs): { kind, alone (it falls, and nobody had touched anything for a while), t: when it began to count, ...lag.mjs readStep()'s part, with the
 // load of the middle one of its minutes, touch: snow.mjs's, idle: how long ago the last input was at its end, in ms,
 // load: snow.mjs's, weather }. `weather` is what the log says of it:
 //   looks, other   how often the page said what there is of it, and how often that wasn't this kind of turn
@@ -39,11 +40,13 @@ function minutes(samples, only) {
 //   frames         how many came sooner because of it, or null when the log doesn't say; and in how many `seconds`
 //   pictures       how many pictures of heaps were drawn, and of one heap in a second (`each`)
 //   asleep         how many companions were, on average
+//   big            whether it was a big snowfall (null: the app is from before it said so)
+//   minutes        for each of its minutes { cpu, asleep, flakes }
 // Only processes that are there in every turn count: the page of a closed settings window is kept by macOS for a while.
 export function turnNumbers(step) {
   const log = readStep(step), all = step.turns.flatMap(t => t.samples).map(s => new Set(s.processes.map(p => p.key)));
   const steady = p => all.every(keys => keys.has(p.key));
-  return step.turns.filter(t => t.samples.length > 1).map(({ kind, touch, life, samples, load }) => {
+  return step.turns.filter(t => t.samples.length > 1).map(({ kind, alone = false, touch, life, samples, load }) => {
     const from = log.system(life[0].from), to = log.system(life.at(-1).to), during = e => e.t >= from && e.t <= to;
     const looks = log.of('timing', during), counted = log.of('frames', e => during(e) && e.t - e.ms >= from), where = log.of('where', during);
     const asked = looks.map(e => e.weather).join(''), ofEach = count => (looks.length ? median(looks.map(e => count(e.snow))) : 0);
@@ -51,13 +54,19 @@ export function turnNumbers(step) {
     const made = looks.map(e => e.snow?.strips ?? 0), drawn = sum(made.slice(1).map((n, i) => Math.max(0, n - made[i])), n => n);
     const heaps = ofEach(snow => snow?.heaps ?? 0), seconds = looks.length ? (looks.at(-1).t - looks[0].t) / 1000 : 0;
     // (How long ago the last input was at the turn's end, for the system: nobody is there after the test's touch.)
-    return { kind, t: from, touch, load, idle: touch.idle[1] + samples.at(-1).t - touch.t, ...log.part(life, samples.map(s => ({ ...s, processes: s.processes.filter(steady) })), minutes),
+    // What each minute was like: the load goes with how many are up, and with how much is in the air.
+    const minuteOf = (part, i) => {
+      const within = e => e.t >= log.system(part.from) && e.t <= log.system(part.to), its = where.filter(within), seen = looks.filter(within);
+      return { cpu: loadBetween(samples[i], samples[i + 1], steady), asleep: its.length ? sum(its, sleeping) / its.length : null, flakes: seen.length ? median(seen.map(e => e.snow?.flakes ?? 0)) : null };
+    };
+    return { kind, alone, t: from, touch, load, idle: touch.idle[1] + samples.at(-1).t - touch.t, ...log.part(life, samples.map(s => ({ ...s, processes: s.processes.filter(steady) })), minutes),
       weather: {
         looks: looks.length, other: looks.filter(e => !AS[kind](e.snow)).length, flakes: ofEach(snow => snow?.flakes ?? 0), heaps,
         asked: Object.fromEntries(LEVELS.map(l => [l, asked.split(l[0]).length - 1])),
         frames: counted.length ? sum(counted, e => e.why.weather ?? 0) : null, seconds: sum(counted, e => e.ms) / 1000,
         pictures: drawn, each: heaps && seconds ? drawn / heaps / seconds : 0,
-        asleep: where.length ? sum(where, e => e.companions.filter(c => c.asleep).length) / where.length : null,
+        asleep: where.length ? sum(where, sleeping) / where.length : null,
+        big: looks.findLast(e => e.snow)?.snow.big ?? null, minutes: life.map(minuteOf),
       } };
   });
 }
@@ -107,12 +116,13 @@ function aboutWaits(waits) {
   return [`It gave way to somebody else who needed the computer ${waits.length === 1 ? 'once' : `${waits.length} times`}, for ${ago(sum(waits, w => w.ms))} in all (${each}). Each time the app was quit and the series of turns began anew; the turns it had played count.`];
 }
 const aboutLeft = (left, steps) => (left?.length ? [`${left.length} of the ${left.length + steps.filter(s => !s.cut).length} series to the end (${left.map(run => NAMES[run].toLowerCase()).join(', ')}). After ${TIMES.most / 60 / MINUTE} hours it ends with what it has`] : []);
-// What it did that it must not do, however fast the computer is: a list of texts.
-function counts({ kind, weather: { asked, frames, pictures, each, seconds } }) {
+// What it did that it must not do, however fast the computer is: a list of texts. (Lying snow that has settled is drawn again only for
+// who walks, lands or digs in it: at rest nobody does.)
+function counts({ kind, weather: { asked, frames, pictures, each, seconds } }, run) {
   const found = [];
   if (frames === null) found.push('the log does not say why frames came');
   if (kind === 'lying' && frames) found.push(`${count(frames, 'frame')} came because of the weather in ${Math.round(seconds)} s, though the snow only lay there`);
-  if (kind !== 'falling' && pictures) found.push(`${count(pictures, 'picture')} of the snow ${pictures === 1 ? 'was' : 'were'} drawn, though nothing changed`);
+  if (pictures && (kind === 'off' || kind === 'lying' && run === 'resting')) found.push(`${count(pictures, 'picture')} of the snow ${pictures === 1 ? 'was' : 'were'} drawn, though nothing changed`);
   if (kind === 'falling' && each > LIMITS.pictures) found.push(`each heap was drawn ${one(each)} times a second, not at most ${LIMITS.pictures} times`);
   if (asked.fast) found.push(`the weather asked for ${RATES.mains.fast} frames a second ${count(asked.fast, 'time')}`);
   return found;
@@ -147,13 +157,14 @@ export function judge({ steps, waits, left, motion, picture, rates, system }) {
     runs.push({ run, start, cut, count: step.ids.length, turns });
     for (const turn of turns) {
       const other = otherwise(turn, run);
-      if (other && nobody(turn, run)) turn.unmeasured = true; else if (other) find(turn.t, other); else { good.add(turn); for (const what of counts(turn)) find(turn.t, what); }
+      if (other && nobody(turn, run)) turn.unmeasured = true; else if (other) find(turn.t, other); else { good.add(turn); for (const what of counts(turn, run)) find(turn.t, what); }
       const { active } = turn.weather.asked;
       if (turn.kind === 'falling' && active) notes.push(`${called(step)}, ${at(turn.t)}: the weather asked for ${RATES.mains.active} frames a second ${count(active, 'time')}: some of it fell off a window.`);
     }
-    // What a whole snowfall left behind, once everything had been loaded by the one before it.
-    const [, first, last] = turns.filter(t => t.kind === 'off' && good.has(t));
-    if (last && last.used.memory - first.used.memory > LIMITS.memory) find(null, `the app's memory: ${mb(first.used.memory)} without weather after the first snowfall, ${mb(last.used.memory)} after the second: over ${mb(LIMITS.memory)} stayed behind`);
+    // What the last whole snowfall left behind, once everything had been loaded by those before it.
+    const [first, last] = turns.filter(t => t.kind === 'off' && good.has(t)).filter(t => t !== turns[0]).slice(-2);
+    const after = turn => ['first', 'second', 'third'][turns.slice(0, turns.indexOf(turn)).filter(t => t.kind === 'falling').length - 1] ?? 'last';
+    if (last && last.used.memory - first.used.memory > LIMITS.memory) find(null, `the app's memory: ${mb(first.used.memory)} without weather after the ${after(first)} snowfall, ${mb(last.used.memory)} after the ${after(last)}: over ${mb(LIMITS.memory)} stayed behind`);
   }
   for (const run of new Set(steps.map(s => s.run))) {
     const mine = runs.filter(r => r.run === run), empty = mine.flatMap(r => r.turns).filter(t => t.unmeasured).length;
@@ -192,6 +203,8 @@ const weatherRows = many => [
   { name: 'Heaps that lie', of: t => t.weather.heaps, show: String },
   { name: 'Pictures of a heap drawn a second', of: t => t.weather.each, show: v => v.toFixed(2) },
   { name: `Companions asleep, of ${many}`, of: t => t.weather.asleep, show: one },
+  { name: 'A big snowfall (one in six is)', of: t => t.kind === 'falling' ? t.weather.big : null, show: big => (big ? 'yes' : 'no') },
+  { name: 'Each minute: % of a core · asleep · flakes', of: t => t.weather.minutes, show: list => list.map(m => [m.cpu, m.asleep, m.flakes].map(v => (v === null ? '–' : one(v))).join(' · ')).join('<br>') },
 ];
 
 // In Markdown. `about`: lines on what ran, and where; the rest from judge().
@@ -204,7 +217,7 @@ export function report({ title, about, runs, rate, findings, notes, facts, unmea
       const { before, after } = beside(turns, i), says = off => { const was = off && of(off); return was == null || was.why ? '–' : signed(show === mb ? (v - was) / MB : v - was); };
       return rise && turn.kind !== 'off' ? `${show(v)} (${says(before)}, ${says(after)})` : show(v);
     };
-    return [row([`**${called({ run, start })}**`, ...turns.map(t => HEADS[t.kind] + (t.unmeasured ? ', not measured' : ''))]), `|---|${turns.map(() => '--:|').join('')}`, row(['Counted from minute', ...turns.map(t => Math.round(t.t / 60000))]),
+    return [row([`**${called({ run, start })}**`, ...turns.map(t => HEADS[t.kind] + (t.alone ? ', nobody there' : '') + (t.unmeasured ? ', not measured' : ''))]), `|---|${turns.map(() => '--:|').join('')}`, row(['Counted from minute', ...turns.map(t => Math.round(t.t / 60000))]),
       ...[...(turns.some(t => t.load) ? [LOAD] : []), ...weatherRows(many), ...rowsOf('life', turns.map(t => ({ life: t })), system)].map(r => row([r.name, ...turns.map(cell(r))])), ''];
   };
   return [`### ${title}: ${broke ? 'not run to the end' : findings.length === 1 ? 'one finding' : findings.length ? `${findings.length} findings` : 'nothing found'}${unmeasured.length && !broke ? `, ${unmeasured.length === 1 ? 'one thing' : `${unmeasured.length} things`} not measured` : ''}`, '',

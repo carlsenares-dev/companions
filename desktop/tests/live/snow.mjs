@@ -12,15 +12,22 @@ import { measuring, TIMES as STEPS } from './steps.mjs';
 
 const SECOND = 1000, MINUTE = 60 * SECOND;
 export const MANY = 5;
-export const TURNS = ['off', 'falling', 'lying', 'off', 'falling', 'lying', 'off'];
+// (The third snowfall is there for the memory: whether what the second one left behind goes on growing.)
+export const TURNS = ['off', 'falling', 'lying', 'off', 'falling', 'lying', 'off', 'falling', 'off'];
 // awake: as many.mjs has it, somebody is always moving and the frames come anyway. resting: nobody at the computer, so all
 // of them nap, and the snow alone keeps the frames up.
 export const RUNS = { awake: { flags: 'log,awake,measure' }, resting: { flags: 'log,measure', settings: { activity: 'background' } } };
 // Other turns and other starts of the app than those, each a list of names: throws what is wrong with it.
+// (`alone`: it falls as well, but begins when nobody has touched anything for a while. Right after a touch companions at rest
+// stay up to play in it for whoever watches, and that costs more than the flakes do.)
 export function turnsOf(list) {
-  if (!/^(off,(falling,(lying,)*)?)+$/.test(`${list.join()},`) || !list.includes('falling')) throw new Error(`--turns ${list.join()}: they are off, falling and lying. The first is off, falling comes right after off, and lying after falling.`);
+  if (!/^(off,((falling|alone),(lying,)*)?)+$/.test(`${list.join()},`) || !list.some(falls)) throw new Error(`--turns ${list.join()}: they are off, falling, alone and lying. The first is off, falling or alone comes right after off, and lying after one of those.`);
   return list;
 }
+const falls = turn => turn === 'falling' || turn === 'alone';
+const settling = (turn, i, turns) => turn === 'lying' && falls(turns[i - 1]);
+// About how many minutes one start of the app takes with them.
+export const minutesOf = turns => 5 * (turns.length + turns.filter(settling).length) + turns.filter(turn => turn === 'alone').length * TIMES.alone / MINUTE + 3;
 export function runsOf(list) {
   if (!list.every(run => Object.hasOwn(RUNS, run))) throw new Error(`--runs ${list.join()}: it takes ${Object.keys(RUNS).join(' and ')}, as often as the app is to be started for each.`);
   return list;
@@ -30,6 +37,8 @@ export const startName = ({ run, start = 1 }) => (start > 1 ? `${run}-${start}` 
 export const TIMES = {
   arrive: STEPS.arrive, settle: STEPS.settle,
   rest: 75 * SECOND,     // from the switch until a turn counts: a nap begins 45 s after the last input. (Heaps grow evenly for about three minutes, so a turn has the most there is to draw.)
+  settles: 5 * MINUTE,   // so long after the last flake snow still settles into its hills: "it lies" begins after that
+  alone: 3 * MINUTE,     // so long before nobody has touched anything where it falls `alone`. (The app makes no flakes from ten minutes on.)
   life: 3,               // so many times a minute with nobody at the computer, with a sample before and after each
   look: 20 * SECOND,     // while it gives way: from one look whether it may go on to the next
   most: 240 * MINUTE,    // after so long no turn begins any more
@@ -40,7 +49,7 @@ export const AS = { off: snow => snow === null, falling: snow => snow?.flakes > 
 // Showers that come by themselves would mix up the turns, so there are as few of them as can be chosen, and it is switched
 // on when none comes before this turn and the next are over.
 const OFTEN = 'rarely', { asked } = SNOW_WEATHER.showers;
-const BOTH = ({ rest, life }) => asked + rest + life * MINUTE + 3 * MINUTE;
+const BOTH = ({ rest, life, settles, alone }) => asked + settles + alone + rest + life * MINUTE + 3 * MINUTE;
 
 // Each start of the app plays all the turns, a series. Where others need the computer now and then, `taken()` says whether
 // somebody does: it is asked before the app starts and before each turn, and then the app is quit and the test's window
@@ -106,12 +115,17 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
         return played.cut ??= late() ? 'late' : null;
       };
       let on = false;
-      for (const kind of order) {
+      for (const [i, item] of order.entries()) {
+        const alone = item === 'alone', kind = alone ? 'falling' : item;
+        const pass = async ms => { for (const over = now() + ms; now() < over && !leaves();) await sleep(10 * SECOND); };
         if (kind === 'falling') while (comes(now()) && !leaves()) await sleep(10 * SECOND);
         if (kind === 'lying') await waitFor(is => !is?.flakes || leaves(), asked + MINUTE);
+        if (settling(item, i, order)) await pass(times.settles);
         if (leaves()) break;
         // Each turn begins the same way: somebody touches the mouse and has the settings window open for a moment.
         const touch = { t: time(), ...await windows.nudge() };
+        if (alone) await pass(times.alone);
+        if (leaves()) break;
         await drive.openSettings();
         if (on !== (kind !== 'off')) {
           await drive.byHand({ do: 'press', on: 'appentry' });
@@ -128,14 +142,14 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
           pictured = await picture();
         }
         await sleep(Math.max(0, counts - now()));
-        const turn = { kind, touch, life: [], samples: [sample()], load: load && [load()] };
+        const turn = { kind, alone, touch, life: [], samples: [sample()], load: load && [load()] };
         played.turns.push(turn);
         for (let i = 0; i < times.life; i++) {
           turn.life.push(await quiet());
           turn.samples.push(sample());
           if (load) turn.load[1] = load();
         }
-        tell(`${name}, ${kind}: done`);
+        tell(`${name}, ${item}: done`);
       }
     });
     if (step.problems.length) tell(`${name}: ${step.problems.map(p => p.what).join('; ')}`);

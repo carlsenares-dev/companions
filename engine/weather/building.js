@@ -2,7 +2,7 @@
 // a smaller one, lifts that over its head, wobbles under it and sets it on top with a hop. Then it digs out what the snowman wears and puts it on, thing by thing: coals for
 // eyes and buttons, a carrot, one long stick for both arms, a hat. A step back, a look, and there they stand.
 // Two do it together: each rolls a ball, the one lifts while the other holds what stands there, and a head that came down beside its place is pushed right by the other.
-// Theirs has three balls and a scarf in the friend's color. They dress it by turns, each from its side, and whoever waits watches, with what it brings in its hand.
+// Theirs has three balls, or two where there is no room for a higher one, and a scarf in the friend's color. They dress it by turns, each from its side, and whoever waits watches, with what it brings in its hand.
 //
 // Whoever does it does it with the body it has: on its legs or pushing itself along (GLIDES), with its hands or with its head. Everything that isn't theirs is the site's,
 // and when anything ends this, the site knows by itself what becomes of it: here is only what they do, each movement with what leads up to it and how it settles.
@@ -11,7 +11,7 @@
 // crosses over to the other side. The numbers are `building` in snow.js.
 import { clockNow } from '../clock.js';
 import { env, animate, wait, tick, clamp, lerp, easeOut, isCurrent, Cancelled } from '../core.js';
-import { cast, baseOf, handPoint, marginOn, onScreen, setShape, spanOf, standHere, takesPlace } from '../companion.js';
+import { cast, baseOf, handPoint, marginOn, onScreen, setShape, spanOf, spotScale, standHere, takesPlace } from '../companion.js';
 import { hooks } from '../hooks.js';
 import { gatherings } from '../activity.js';
 import { walkStyle } from '../catalog.js';
@@ -32,7 +32,8 @@ import { armOn, hasHands, hoversBy, limbOf, mouthOf, onHead, roomFor } from './b
 const GLIDES = new Set(['none', 'hop', 'zip', 'rubberband', 'lidwalk', 'pumpkinhop', 'bunnyhop', 'tumble', 'stiffhop']);
 const UNLIKE = 0.12;                                      // how far apart the colors of its scarf and its hat are at least (OKLab)
 const DYES = ['#3D86E0', '#3FB56C', '#D23FB0', '#E8842C'];     // for one that is only black and white
-const TURN = 2 * Math.PI;
+const SIZES = [false, true];                              // two build one of three balls where there is room for it, else a small one, of two
+const TURN = 2 * Math.PI, TINY = 1e-6;                    // (sums of fractions of a pixel aren't exact)
 // From 0 to 1: evenly at both ends; and a little too far first, then back.
 const smooth = t => t * t * (3 - 2 * t), overshoot = t => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
@@ -40,71 +41,95 @@ let built = -Infinity;                                    // when two of them la
 
 // field(): the snow, or null while there is no weather. lying(): the snowball for the person, or null.
 export function createBuilding({ kind, men, field, upToNow, lying }) {
-  const { building: own, playing } = kind;
+  const { building: own, playing, up: { every } } = kind;
 
   // ---------- where ----------
   // Half as wide as it is, whichever way it's turned, and how far all it is drawn with reaches to the side it pushes to (page pixels; a front that faces a way is mirrored to the left).
-  const halfOf = me => Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 * me.s, reachTo = (me, dir) => Math.max(me.shapes.normal.bw / 2, Math.abs(spanOf(me)[dir > 0 || (me.look?.design || me.design).body.faces === 'right' ? 1 : 0])) * me.s;
-  // Where they can build one now, the one asked first: { heap, x, s, dress, parts, span }, or null. A part is what each of them does: { me, dir: to which side it pushes, i: which ball,
-  // from, to: where that begins and ends, begins, pushed, ends: where it stands then }.
-  function fit(builders) {
-    const now = field(), ledge = baseOf(builders[0].anchor), heap = now && heapOn(now, ledge), edge = heap && ledge.geom();
-    if (!edge || heap.goneAt != null || men.full(heap)) return null;
-    upToNow();
-    const { S } = now, s = Math.min(...builders.map(me => me.s)), alone = builders.length < 2, balls = ballsOf({ alone }), sizes = balls.map(({ across }) => across / 2 * s), begun = BEGINS / 2 * s;
-    const [left, right] = [...builders].sort((a, b) => a.x - b.x), x1 = left.x, x2 = (right ?? left).x;
-    // The piece of edge that shows there, up to whoever or whatever else is on it.
-    const at = x => Math.floor((x - heap.x0) / S), free = c => c >= 0 && c < heap.n && heap.show[c] && heap.limit[c] === heap.max;
-    let first = at(x1), last = at(x2);
-    for (let c = first; c <= last; c++) if (!free(c)) return null;
-    while (free(first - 1)) first--;
-    while (free(last + 1)) last++;
-    const piece = heap.pieces.find(one => one.x1 <= x1 && one.x2 >= x2);
-    if (!piece) return null;
-    let lo = Math.max(piece.x1, heap.x0 + first * S), hi = Math.min(piece.x2, heap.x0 + (last + 1) * S);
-    const others = cast.filter(o => !builders.includes(o) && takesPlace(o) && Math.abs(o.y - heap.y) < own.high * s).map(o => ({ x: o.x, half: halfOf(o) })), ball = lying();
-    if (ball && ball.state !== 'flying' && ball.state !== 'rolling' && Math.abs(ball.y - heap.y) < own.high * s) others.push({ x: ball.x, half: ball.r * S });
-    for (const { x, half } of others) {
-      if (x + half > x1 && x - half < x2) return null;
-      if (x < x1) lo = Math.max(lo, x + half + S); else hi = Math.min(hi, x - half - S);
+  const halfOf = (me, s = me.s) => Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 * s, reachTo = (me, dir, s = me.s) => Math.max(me.shapes.normal.bw / 2, Math.abs(spanOf(me)[dir > 0 || (me.look?.design || me.design).body.faces === 'right' ? 1 : 0])) * s;
+  // The free stretches of an edge for a snowman `high` page pixels high: what shows of it, up to whoever or whatever else is on it. [{ x1, x2 }]. others: those that stand there and stay.
+  function stretches({ S }, heap, high, others) {
+    const { x0, n, show, limit, max } = heap, free = c => c >= 0 && c < n && show[c] && limit[c] === max, all = [], ball = lying();
+    for (const { x1, x2, room } of heap.pieces) {
+      if (room < high) continue;
+      for (let c = Math.floor((x1 - x0) / S), last = Math.floor((x2 - x0) / S); c <= last; c++) {
+        if (!free(c)) continue;
+        const from = c;
+        while (c < last && free(c + 1)) c++;
+        all.push({ x1: Math.max(x1, x0 + from * S), x2: Math.min(x2, x0 + (c + 1) * S) });
+      }
     }
-    // The larger of the two pushes the larger ball. How far each could be from the middle, and what that costs it in steps.
-    const big = alone || halfOf(left) >= halfOf(right) ? left : right, margin = me => marginOn(me, edge, me.s);
-    // How far from its middle a ball touches it that it rolls till half of that is `r`; and how far that is from the snowman's when it stands right beside all of that.
-    const frontFor = (me, dir, r) => (me.shapes.normal.bw / 2 - Math.min(...[begun, r].map(half => half / me.s).map(half => roomFor(me, dir, [{ wide: half, tall: half, up: half }], { low: hoversBy(me) })))) * me.s;
-    // (Its head and its hat are seen whole, whoever is taller.)
-    const beside = (me, dir) => sizes[0] + (me.shapes.normal.bw / 2 - roomFor(me, dir, balls.map(({ across, tall, top }, k) => { const high = tall + (k === balls.length - 1 ? 5 : 0); return { wide: across / 2 * s / me.s, tall: high / 2 * s / me.s, up: (high / 2 - top - tall) * s / me.s, blunt: k > 0 }; }), { ever: true })) * me.s;
-    const partOf = (me, dir, x) => {
-      const i = me === big ? 0 : 1, half = halfOf(me), to = x - dir * (i ? sizes[0] + sizes[1] : 0), top = sizes.at(-1), front = frontFor(me, dir, sizes[i]), headFront = frontFor(me, dir, top), [least, most] = own.way;
-      const way = clamp(((to - me.x) * dir - begun - front) / S, least, most), from = to - dir * way * S, begins = from - dir * (begun + front), ends = x - dir * (own.back * s + reachTo(me, dir));
-      const [a, b] = onScreen(me, me.s, Math.max(lo + half, edge.x1 + margin(me)), Math.min(hi - half, edge.x2 - margin(me)));
-      // (Whoever rolls the body makes the head, too, a little way behind where it stood: from, to, and where it stands before and after.)
-      const headTo = x - dir * (sizes[0] + top), headFrom = headTo - dir * own.short * S, heads = i ? begins : headFrom - dir * (begun + headFront);
-      if ([begins, ends, heads].some(at => at < a || at > b)) return null;
-      return { me, dir, i, from, to, begins, pushed: to - dir * (sizes[i] + front), near: x - dir * beside(me, dir), headFrom, headTo, heads, headPushed: headTo - dir * (top + headFront), ends,
-        costs: Math.abs(begins - me.x) + (own.likes - way) ** 2 * S / 40 + own.tails * Math.max(0, reachTo(me, dir) - reachTo(me, -dir)) };
+    const things = others.map(o => ({ x: o.x, y: o.y, half: halfOf(o) }));
+    if (ball && ball.state !== 'flying' && ball.state !== 'rolling') things.push({ x: ball.x, y: ball.y, half: ball.r * S });
+    return things.filter(({ y }) => Math.abs(y - heap.y) < high).reduce((left, { x, half }) => left.flatMap(one => (x + half + S <= one.x1 || x - half - S >= one.x2 ? [one]
+      : [{ x1: one.x1, x2: x - half - S }, { x1: x + half + S, x2: one.x2 }].filter(({ x1, x2 }) => x2 > x1))), all);
+  }
+  // Where on an edge these can build one of two balls (`small`) or of three, one place after the other, what costs them least first: { heap, ledge, x, s, small, parts, costs }. A part is what each of them does:
+  // { me, dir: to which side it pushes, i: which ball, from, to: where that begins and ends, begins, pushed, ends: where it stands then }. They stand there, and it comes between them; or
+  // they are only coming (`stays(o)`: who of the others won't have stepped aside by then), and it can be anywhere.
+  function* placesOn(ledge, builders, small, stays = null) {
+    const now = field(), heap = now && heapOn(now, ledge), edge = heap && ledge.geom();
+    if (!edge || heap.goneAt != null || men.full(heap)) return;
+    upToNow();
+    const { S } = now, alone = builders.length < 2, sizeOf = me => (stays ? spotScale(me, { ledge }) : me.s), s = Math.min(...builders.map(sizeOf)), high = own.high[small ? 0 : 1] * s;
+    const balls = ballsOf({ small }), sizes = balls.map(({ across }) => across / 2 * s), begun = BEGINS / 2 * s, [left, right] = [...builders].sort((a, b) => a.x - b.x), x1 = left.x, x2 = (right ?? left).x;
+    const others = cast.filter(o => !builders.includes(o) && takesPlace(o) && (!stays || stays(o)));
+    let free = stretches(now, heap, high, others);
+    // (Nothing between the two.)
+    if (!stays) free = free.filter(one => one.x1 <= x1 + S && one.x2 >= x2 - S);
+    if (!free.length) return;
+    // The larger of the two pushes the larger ball, and makes the head, too, a little way behind where it stood. Of a small one the other's ball is the head: that is the lower one's, since there is little room above who has it on its own.
+    const large = me => (small ? me.shapes.normal.bh + me.shapes.normal.leg : 2 * halfOf(me, 1)) * sizeOf(me), big = alone || large(left) >= large(right) ? left : right, top = sizes.at(-1);
+    // What doesn't depend on the place: how far from a ball's middle it stands that it rolls till half of that is `r`; and how far from the snowman's when it stands right beside all of that. (Its head and its hat are seen whole, whoever is taller.)
+    const frontFor = (me, dir, r) => (me.shapes.normal.bw / 2 - Math.min(...[begun, r].map(half => half / sizeOf(me)).map(half => roomFor(me, dir, [{ wide: half, tall: half, up: half }], { low: hoversBy(me) })))) * sizeOf(me);
+    const beside = (me, dir) => sizes[0] + (me.shapes.normal.bw / 2 - roomFor(me, dir, balls.map(({ across, tall, top }, k) => { const high = tall + (k === balls.length - 1 ? 5 : 0); return { wide: across / 2 * s / sizeOf(me), tall: high / 2 * s / sizeOf(me), up: (high / 2 - top - tall) * s / sizeOf(me), blunt: k > 0 }; }), { ever: true })) * sizeOf(me);
+    const bodies = new Map(), bodyOf = (me, dir) => {
+      const key = me === left ? dir : 2 * dir;
+      if (!bodies.has(key)) { const i = me === big ? 0 : 1, its = sizeOf(me), reach = reachTo(me, dir, its);
+        bodies.set(key, { i, its, half: halfOf(me, its), margin: marginOn(me, edge, its), front: frontFor(me, dir, sizes[i]), headFront: frontFor(me, dir, top), beside: beside(me, dir), reach, tail: Math.max(0, reach - reachTo(me, -dir, its)) }); }
+      return bodies.get(key);
     };
-    const places = [];
-    for (let x = lo + own.clear * S; x <= hi - own.clear * S; x += S) {
-      if (alone) for (const dir of [1, -1]) { const part = (x - left.x) * dir > 0 && partOf(left, dir, x); if (part) places.push({ x, parts: [part], costs: part.costs }); }
-      else if (x > x1 && x < x2) {
-        const parts = [partOf(left, 1, x), partOf(right, -1, x)];
+    const partOf = (me, dir, x, one) => {
+      const { i, its, half, margin, front, headFront, beside, reach, tail } = bodyOf(me, dir), to = x - dir * (i ? sizes[0] + sizes[1] : 0), [least, most] = own.way, ends = x - dir * (own.back * s + reach);
+      const [a, b] = onScreen(me, its, Math.max(one.x1 + half, edge.x1 + margin), Math.min(one.x2 - half, edge.x2 - margin)), ofWay = at => ((to - at) * dir - begun - front) / S;
+      const way = clamp(stays ? own.likes : ofWay(me.x), least, clamp(ofWay(dir > 0 ? a : b), least, most)), from = to - dir * way * S, begins = from - dir * (begun + front);
+      const headTo = x - dir * (sizes[0] + top), headFrom = headTo - dir * own.short * S, heads = i || (small && !alone) ? begins : headFrom - dir * (begun + headFront);
+      if ([begins, ends, heads].some(at => at < a - TINY || at > b + TINY)) return null;
+      return { me, dir, i, from, to, begins, pushed: to - dir * (sizes[i] + front), near: x - dir * beside, headFrom, headTo, heads, headPushed: headTo - dir * (top + headFront), ends, half,
+        costs: Math.abs(begins - me.x) + (own.likes - way) ** 2 * S / 40 + own.tails * tail };
+    };
+    const places = [], step = stays ? every * S : S;
+    for (const one of free) for (let x = one.x1 + own.clear * S; x <= one.x2 - own.clear * S; x += step) {
+      if (alone) for (const dir of [1, -1]) { const part = (stays || (x - left.x) * dir > 0) && partOf(left, dir, x, one); if (part) places.push({ x, parts: [part], costs: part.costs }); }
+      else if (stays || (x > x1 && x < x2)) {
+        const parts = [partOf(left, 1, x, one), partOf(right, -1, x, one)];
         if (parts.every(Boolean)) places.push({ x, parts: parts.sort((a, b) => a.i - b.i), costs: parts[0].costs + parts[1].costs });
       }
     }
     places.sort((a, b) => a.costs - b.costs);
-    const wins = world.windowList();
-    const seen = (x, up) => world.showsAt(ledge, x, heap.y - up, wins), good = ({ x, parts }) => {
-      const ways = [...parts.flatMap(({ from }) => from), x], from = at(Math.min(...ways)), to = at(Math.max(...ways));
+    const wins = world.windowList(), seen = (x, up) => world.showsAt(ledge, x, heap.y - up, wins), at = x => Math.floor((x - heap.x0) / S);
+    for (const place of places) {
+      const { x, parts } = place, ways = [...parts.flatMap(({ from }) => from), x], from = at(Math.min(...ways)), to = at(Math.max(...ways));
       let sum = 0;
       for (let c = from; c <= to; c++) sum += heap.h[c];
-      return sum / (to - from + 1) >= own.deep && piece.room >= own.high * s && seen(x, 2) && seen(x, own.high * s / 2) && seen(x, own.high * s - 1)
-        && parts.every(({ me, begins, ends, heads }) => [begins, ends, heads].every(at => world.visibleOn(ledge, at, heap.y, me.s, wins)));
-    };
-    const place = places.find(good);
-    if (!place) return null;
-    const ends = place.parts.flatMap(({ me, begins, heads }) => [begins - halfOf(me), begins + halfOf(me), heads - halfOf(me), heads + halfOf(me)]);
-    return { ...place, heap, ledge, s, alone, span: [Math.min(place.x - own.back * s, ...ends), Math.max(place.x + own.back * s, ...ends)] };
+      if (sum / (to - from + 1) >= own.deep && [2, high / 2, high - 1].every(up => seen(x, up))
+        && parts.every(({ me, begins, ends, heads }) => [begins, ends, heads].every(at => world.visibleOn(ledge, at, heap.y, sizeOf(me), wins)))) yield { ...place, heap, ledge, s, small };
+    }
+  }
+  // Where they can build one now from where they stand, the one asked first, as large as there is room for: such a place with `alone`, and `span`: from where to where all of it goes on. Or null.
+  function fit(builders) {
+    const alone = builders.length < 2;
+    for (const small of alone ? [true] : SIZES) {
+      const { value: place } = placesOn(baseOf(builders[0].anchor), builders, small).next();
+      if (!place) continue;
+      const { x, s, parts } = place, ends = parts.flatMap(({ begins, heads, half }) => [begins - half, begins + half, heads - half, heads + half]);
+      return { ...place, alone, span: [Math.min(x - own.back * s, ...ends), Math.max(x + own.back * s, ...ends)] };
+    }
+    return null;
+  }
+
+  // Where on that edge two who come there could build one: [{ x, at: where each of them begins, small, costs }]. stays(o): who of the others won't have stepped aside by then.
+  function placesFor(ledge, builders, stays) {
+    return SIZES.flatMap(small => Array.from(placesOn(ledge, builders, small, stays), ({ x, parts, costs }) => ({ x, small, costs, at: builders.map(me => parts.find(part => part.me === me).begins) })));
   }
 
   // ---------- who and when ----------
@@ -129,13 +154,13 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
     for (const me of builders) standHere(me);
     const all = builders.every(me => me.anchor && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= playing.deep) && fit(builders);
     if (!all) return false;
-    const { heap, ledge, x, s, alone, span } = all, look = dressFor({ ...colorsFor(builders), alone, face: -all.parts.find(({ me }) => me === builders[0]).dir });
+    const { heap, ledge, x, s, small, alone, span } = all, look = dressFor({ ...colorsFor(builders), small, face: -all.parts.find(({ me }) => me === builders[0]).dir });
     const site = men.claim({ heap, x, s, look, who: builders, gs: tokens, most: own.takes, span });
     if (!site) return false;
     claimed();
     const gs = asLongAs(tokens, site.open), was = ledge.geom(), parts = all.parts.map(part => ({ ...part, g: gs[builders.indexOf(part.me)] }));
     try {
-      await (alone ? byOne : byTwo)({ site, ledge, s, x }, parts);
+      await (alone ? byOne : byTwo)({ site, ledge, s, x, small }, parts);
     } catch (e) {
       if (!(e instanceof Cancelled) || !tokens.every(isCurrent)) throw e;
     } finally {
@@ -581,8 +606,9 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
 
   // The larger one rolls the body, the other a ball for its middle and lifts it on, while the first holds what stands there. Then the first makes the head and lifts it up,
   // a little too far over: the other, who holds the snowman now, pushes it right. Meanwhile and after they dress it by turns, and whoever waits watches.
+  // (Of a small one the other's ball is the head already, and it is the first who pushes that right.)
   async function byTwo(all, [a, b]) {
-    const { site, ledge } = all, head = 2, face = () => site.spot(head);
+    const { site, ledge, small } = all, head = small ? 1 : 2, face = () => site.spot(head);
     for (const part of [a, b]) ready(part);
     looksAt(a, b.me.x, topOf(b.me));
     await wait(own.greets * 0.4, a.g);
@@ -596,29 +622,34 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
     const middle = (async () => { await watches(b, () => site.ball(0), wait(280, b.g)); await pushes(b, all, 1, b.from, b.to, b.pushed); })();
     body.catch(() => {});
     await Promise.all([middle, body.then(() => watches(a, () => site.ball(1), middle))]);
-    // The second one up on it.
-    const lifted = (async () => { const load = await lifts(b, all, 1); await carries(b, b.near, load); await setsOn(b, all, 1, load); })();
+    // The second one up on it. (A small one's body gets its buttons meanwhile, before it is held.)
+    const lifted = (async () => { const load = await lifts(b, all, 1); await carries(b, b.near, load); await setsOn(b, all, 1, load, small ? b.dir * own.off : 0); })();
+    lifted.catch(() => {});
+    if (small) { await shuffles(a, a.near, 200); await buttons(a, all); }
     await Promise.all([lifted, steadies(a, () => site.ball(1) ?? site.spot(1), lifted)]);
     // The head: made behind the first one, and lifted on. Meanwhile the other pats the middle firm, gives it its buttons and then holds it all.
-    const made = (async () => {
-      await shuffles(a, a.heads, 420, () => looksAt(a, site.man.x, site.spot(1).y));
-      await pushes(a, all, head, a.headFrom, a.headTo, a.headPushed);
-      const load = await lifts(a, all, head, 0.6);
-      await carries(a, a.near, load);
-      await setsOn(a, all, head, load, a.dir * own.off);
-    })();
-    made.catch(() => {});
-    await pats(b, all, 1, 1);
-    await buttons(b, all);
-    await Promise.all([made, steadies(b, () => site.ball(head) ?? site.spot(head), made)]);
+    if (!small) {
+      const made = (async () => {
+        await shuffles(a, a.heads, 420, () => looksAt(a, site.man.x, site.spot(1).y));
+        await pushes(a, all, head, a.headFrom, a.headTo, a.headPushed);
+        const load = await lifts(a, all, head, 0.6);
+        await carries(a, a.near, load);
+        await setsOn(a, all, head, load, a.dir * own.off);
+      })();
+      made.catch(() => {});
+      await pats(b, all, 1, 1);
+      await buttons(b, all);
+      await Promise.all([made, steadies(b, () => site.ball(head) ?? site.spot(head), made)]);
+    }
     // Its dress, each from its own side and by turns (whoever has something in its hand waits with it and watches): the one who set the head on sees what it has done
-    // and gets coals for the eyes, while the other pushes the head right. Then the larger one goes on with what is high up, the carrot and the hat, and the other
+    // and gets coals for the eyes, while the other pushes the head right. Then it goes on with what is high up, the carrot and the hat, and the other
     // brings the scarf and a stick for its arms.
+    const [one, other] = small ? [b, a] : [a, b];
     let last = Promise.resolve();
     const turn = async part => { const before = last; let done; last = new Promise(free => { done = free; }); await watches(part, face, before); return done; };
     await Promise.all([
-      (async () => { eyes(a, 'wide'); await wait(own.oh, a.g); await eyesOf(a, all, turn); for (const thing of [carrot, hat]) await thing(a, all, turn); await watches(a, face, last); })(),
-      (async () => { const done = await turn(b); await nudges(b, all); done(); for (const thing of [scarf, stick]) await thing(b, all, turn); await watches(b, face, last); })(),
+      (async () => { eyes(one, 'wide'); await wait(own.oh, one.g); await eyesOf(one, all, turn); for (const thing of [carrot, hat]) await thing(one, all, turn); await watches(one, face, last); })(),
+      (async () => { const done = await turn(other); await nudges(other, all); done(); for (const thing of [scarf, stick]) await thing(other, all, turn); await watches(other, face, last); })(),
     ]);
     await proud([a, b], all);
   }
@@ -644,7 +675,7 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
     await proud([a], all);
   }
 
-  return { plan, fit, due, together };
+  return { plan, fit, placesFor, due, together };
 }
 
 // What it can give something in its colors: those it wears most, the colorful ones first; nothing like snow or coal.

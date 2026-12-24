@@ -48,9 +48,9 @@ const HATS = {
 export const DRESS = ['face', 'buttons', 'scarf', 'arms', 'hat'];
 export const PIECES = { face: ['eye0', 'eye1', 'carrot'], buttons: ['button0', 'button1', 'button2'], arms: ['arm-1', 'arm1'] };
 
-// How one is dressed: `scarf` and `cap` are the colors of those (no scarf: null), `alone`: built by one, of two balls, face: 1, its carrot points right when it looks ahead, -1
+// How one is dressed: `scarf` and `cap` are the colors of those (no scarf: null), `small`: of two balls, face: 1, its carrot points right when it looks ahead, -1
 // left. `carrot`: how long it is and whether its tip hangs; `tilt`: its head sits a square to that side; `arms`: how its twigs are; `buttons`: how many.
-export const dressFor = ({ scarf = null, cap, alone = false, face = 1 }) => ({ alone, face, scarf, cap, hat: pick(Object.keys(HATS)), arms: pick(['up', 'out', 'wave']), buttons: pick([2, 2, 3]),
+export const dressFor = ({ scarf = null, cap, small = false, face = 1 }) => ({ small, face, scarf, cap, hat: pick(Object.keys(HATS)), arms: pick(['up', 'out', 'wave']), buttons: pick([2, 2, 3]),
   carrot: pick(['short', 'long', 'long', 'hangs']), tilt: chance(0.4) ? pick([-1, 1]) : 0 });
 
 // The balls from the lowest up: how many squares across and high, and by how many rows each is sunk into the one below (the lowest: into the ground, at the end of its days).
@@ -77,7 +77,7 @@ const SMALL = [
   { balls: [[9, 5]], sunk: [3], hat: 1, only: 'hat' },
 ];
 export const STAGES = TALL.length;
-const formOf = ({ alone }, stage) => (alone ? SMALL : TALL)[stage];
+const formOf = ({ small }, stage) => (small ? SMALL : TALL)[stage];
 
 // Its balls: [{ across, tall, top, bottom, dc }], rows from the ground up, `n` of them (all, if not said); dc: how many columns beside the middle one it sits (its head, tilted).
 // `press`: by how many rows each is pressed down for a moment (something has just come down on it): as much lower and wider.

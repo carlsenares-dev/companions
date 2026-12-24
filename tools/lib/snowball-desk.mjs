@@ -33,6 +33,7 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
   let send = () => {}, given = null, weather = null;
   const input = { subscribe(fn) { send = fn; return () => { send = () => {}; }; }, release() {} };
   const sent = [], steps = [];
+  let told = 0, last = '[]';
   const module = async () => {
     const { createWeather, ...rest } = await import('../../engine/weather/index.js');
     return { ...rest, createWeather: theirs => (weather = createWeather(given = { ...theirs, ...host, ...(host.wraps?.(theirs) ?? {}) })) };
@@ -40,7 +41,7 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
   const world = await live(who, { surfaces: surfacesOf(windows), occluders: occludersOf(windows), seed: 'snowball', weather: module, host: { input }, ...more });
   const from = world.now;
   Date.now = () => NOON + world.now - from;
-  world.runtime.on('hitRegions', list => { sent.push(list); if (sent.length > 4) sent.shift(); });
+  world.runtime.on('hitRegions', list => { const its = JSON.stringify(list.filter(r => /^snow/.test(r.id))); if (its !== last) { last = its; told++; } sent.push(list); if (sent.length > 4) sent.shift(); });
   const edge = i => ({ id: `w${i}:top`, ownerId: `w${i}`, geom: () => world.screen.surfaces.find(s => s.ownerId === `w${i}`) });
   const desk = {
     world, steps, every,
@@ -50,6 +51,9 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     ball: () => hooks.weather?.ball?.() ?? null,
     // Its boxes as the host has them, and whoever gets a press there.
     boxes: () => sent.at(-1)?.find(r => r.id === 'snowball')?.parts ?? null,
+    // The hills that can be pressed into, as the host has them: { id, parts }; and how often it was told of other boxes than before of anything here that can be grabbed.
+    hills: () => (sent.at(-1) ?? []).filter(r => r.lets).map(({ id, parts }) => ({ id, parts })),
+    told: () => told,
     let(windows) { world.screen.surfaces = surfacesOf(windows).filter((_, i) => windows[i].length); world.screen.occluders = occludersOf(windows).filter((_, i) => windows[i].length); },
     choose(weather) { world.runtime.setOptions({ weather }); },
     snows(more = {}) { desk.choose({ kind: 'snow', often: 'rarely', started: Date.now(), bottom: true, ...more }); },

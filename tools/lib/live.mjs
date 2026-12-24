@@ -129,7 +129,7 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
   try {
     runtime = await createRuntime({
       canvas: new Canvas(), designs: Object.fromEntries(companionsHere.map(id => [id, designs[id]])),
-      world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20, ...screen.floor }, home: screen.home, occluders: screen.occluders }), ...host.world },
+      world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20, ...screen.floor }, home: screen.home, occluders: screen.occluders, ...(screen.over && { over: screen.over }) }), ...host.world },
       input: host.input ?? { subscribe(fn) { send = fn; return () => { send = () => {}; }; } },
       clock: { now: () => now, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => { frames.delete(id); } },
       ...(weather && { weather }),

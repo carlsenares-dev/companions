@@ -14,6 +14,7 @@ import { drawFight, snowFight } from '../engine/weather/fight.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const SECOND = 1000, S = 4, TOP = 520, { fight: own, building } = SNOW_WEATHER;
+building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 const WINDOW = [200, 1400, TOP], OTHER = [20, 180, 200, 400];
 let desk = null, start = 1e10, spots = {}, place = 'w0:top';
 const closes = async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); };

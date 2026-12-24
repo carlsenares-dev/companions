@@ -58,7 +58,8 @@ test('rolled along a window\'s edge it gets 16 units large, on the floor 20, and
     assert.equal(ball().r, most - 6);
     const before = snow(0, 1600, on);
     if (on === 'floor') await desk.mouse.moves([{ x: 10, y: 300, ms: 200 }, { x: 10, y: FLOOR - 60, ms: 300 }]);
-    const rolls = async () => { for (const x of [1500, 100]) await desk.mouse.moves([{ x, y: y - R() + 6, ms: 1500 }]); await desk.play(200); };
+    // (Never past the window's end: off the edge a grown one comes back to where the hand holds it.)
+    const rolls = async () => { for (const x of [1500, on === 0 ? 240 : 100]) await desk.mouse.moves([{ x, y: y - R() + 6, ms: 1500 }]); await desk.play(200); };
     await rolls(); await rolls();
     const took = before - snow(0, 1600, on), needs = (most ** 2 - (most - 6) ** 2) / own.gains;
     assert.equal(+ball().r.toFixed(6), most, `on ${on}`);

@@ -19,6 +19,8 @@ import { DRESS, STAGES, ballsOf, dressFor, manSquares, partSquares } from '../en
 
 const SECOND = 1000, MINUTE = 60 * SECOND, S = 4, TOP = 520;
 const { snowman: own, building, playing, ball: { throws, gravity, tick }, melting, clearing } = SNOW_WEATHER;
+const LATE = building.late;
+building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 const WINDOW = [200, 1400, TOP], OTHER = [20, 180, 200, 400];       // the one they build on, and one that is still there when that closes
 const LEDGE = { id: 'w0:top', ownerId: 'w0', geom: () => desk.screen.surfaces.find(s => s.ownerId === 'w0') };
 let desk = null, start = 1e10;
@@ -26,11 +28,12 @@ const closes = async () => { holdIdle(false); const wrong = desk?.errors ?? []; 
 afterEach(closes);
 
 // A desktop where these stand on the first window, and it has snowed for so long. (And enough lies everywhere.)
-async function snowy(who, { at = [690, 910], snowed = building.first + 10 * SECOND, windows = [WINDOW, OTHER], ...more } = {}) {
+async function snowy(who, { at = [690, 910], snowed = building.first + 10 * SECOND, windows = [WINDOW, OTHER], later = 0, ...more } = {}) {
   await closes();
   desk = await snowballDesk(who, { windows, snow: false, start: start += 1e8, ...more });
   await desk.until(() => who.every(id => desk.me(id).idle));
   who.forEach((id, i) => { if (at[i] !== undefined) desk.world.place(id, 'w0:top', at[i]); });
+  if (later) desk.world.pass(later);
   desk.snows();
   await desk.until(() => hooks.weather);
   await desk.play(50);
@@ -106,10 +109,40 @@ test('one without a friend builds a smaller one, and so does one where nobody ge
   for (const [who, options] of [[['bit'], {}], [['bit', 'clawd'], { gatherings: 'never' }]]) {
     await snowy(who, { at: [800, 1300], options });
     const it = await builds('bit', who[1] ?? null);
-    assert.ok(whole(it) && it.balls.length === 2 && it.look.alone);
+    assert.ok(whole(it) && it.balls.length === 2 && it.look.small);
     assert.deepEqual([it.look.scarf ?? null, partSquares(it.look, 'scarf')], [null, []]);
     assert.equal(it.who.length, 1);
     assert.deepEqual(leftOn(desk.me('bit')), []);
+  }
+});
+
+// So close to the top of the screen that there is room for one of two balls, not of three.
+const LOW = [200, 1400, 30 * S];
+test('where there is no room for more, two build a small one together: the higher one its body, the other its head, which is pushed right; and both dress it, by turns, with a scarf and the hat last', async () => {
+  assert.ok(LOW[2] >= building.high[0] * S && LOW[2] < building.high[1] * S);
+  for (const pair of [['clawd', 'bit'], ['snail', 'zeus'], ['ghost', 'fox'], ['duck', 'cactus']]) {
+    await snowy(pair, { windows: [LOW, OTHER] });
+    const seen = [], see = word => { if (!seen.includes(word)) seen.push(word); }, from = desk.world.now, brings = new Map();
+    begins(...pair);
+    await desk.until(() => men().men.length);
+    const it = man();
+    while (it.site) {
+      for (const one of it.site.rolling) { see(`${one.held ? 'holds' : 'rolls'} ${one.i}`); assert.ok(one.y - one.tall / 2 * it.s >= 0, `${pair}: a ball over the top of the screen, by ${one.tall / 2 * it.s - one.y}`); }
+      if (it.n) see(`${it.n} there`);
+      if (it.shift) see('beside its place');
+      for (const { part, x } of it.site.things) { see(part); if (!brings.has(part)) brings.set(part, Math.sign(x - it.x)); }
+      if (it.n) assert.ok(desk.me(pair[0]).x < it.x && desk.me(pair[1]).x > it.x, 'nobody is in it, or on the other side');
+      await desk.world.frame();
+    }
+    const took = desk.world.now - from, order = [...seen];
+    assert.deepEqual(order, ['rolls 0', 'rolls 1', '1 there', 'holds 1', 'coal', '2 there', 'beside its place', 'scarf', 'carrot', 'stick', 'hat'], pair.join());
+    // (Each from its own side: the scarf and the arms by the one who rolled the body, the carrot and the hat by the other.)
+    assert.ok(brings.get('scarf') === brings.get('stick') && brings.get('carrot') === brings.get('hat') && brings.get('scarf') === -brings.get('hat'), JSON.stringify([...brings]));
+    assert.ok(took > 9 * SECOND && took < 17 * SECOND, `${pair}: ${took} ms`);
+    assert.ok(whole(it) && it.balls.length === 2 && it.look.small && it.look.scarf && it.who.length === 2);
+    await desk.until(() => idle(...pair), 5 * SECOND);
+    await desk.play(300);
+    for (const id of pair) assert.deepEqual(leftOn(desk.me(id)), [], id);
   }
 });
 
@@ -199,7 +232,7 @@ test('on hills that go on settling all the while the same: none is lost or won w
 });
 
 // ---------- when and where ----------
-test('from the hundredth second on, once in a snowfall on the whole page, and only when it has begun', async () => {
+test('from its first moment on, once in a snowfall on the whole page, and only when it has begun', async () => {
   await snowy(['clawd', 'bit'], { snowed: building.first - 5 * SECOND });
   assert.equal(plan('clawd', 'bit', false), null);
   await desk.play(6 * SECOND);
@@ -225,6 +258,23 @@ test('from the hundredth second on, once in a snowfall on the whole page, and on
   await desk.play(100);
   assert.equal(plan('clawd', null, false), null, 'a second one in this snowfall');
   assert.ok(plan('clawd', null, true), 'but somebody who wants to see it does');
+});
+
+test('each snowfall has a time of its own for it, but whoever wants to see one has it from the first on', async () => {
+  building.late = LATE;
+  try {
+    const waits = [];
+    for (let k = 0; k < 5; k++) {
+      await snowy(['clawd', 'bit'], { snowed: building.first - 2 * SECOND, later: k * 7 * SECOND });
+      assert.equal(plan('clawd', 'bit', true), null);
+      await desk.play(2 * SECOND);
+      assert.ok(plan('clawd', 'bit', true));
+      let more = 0;
+      while (!plan('clawd', 'bit', false)) { desk.world.pass(SECOND); await desk.play(50); more++; assert.ok(more <= LATE / SECOND + 1, `${more} s later`); }
+      waits.push(more);
+    }
+    assert.ok(Math.max(...waits) - Math.min(...waits) > 20, `${waits} s after the first moment`);
+  } finally { building.late = 0; }
 });
 
 test('three windows with room, three snowfalls: one a snowfall, two at most', async () => {
@@ -263,7 +313,7 @@ test('not where there is too little snow, no room beside, above or before them, 
   await desk.mouse.moves([{ x: 700, y: 300, ms: 400 }, { x: 700, y: TOP - 40, ms: 600 }]); await desk.play(300);
   desk.mouse.up(); desk.mouse.to({ x: 5, y: 5 });
   await desk.until(() => desk.ball().state === 'lying');
-  desk.world.pass(building.first - 95 * SECOND); await desk.play(100);
+  desk.world.pass(5 * SECOND); await desk.play(100);
   const { x, y, state } = desk.ball();
   assert.ok(state === 'lying' && near(y, TOP, 10 * S));
   desk.world.place('clawd', 'w0:top', x - 110); desk.world.place('bit', 'w0:top', x + 110); await desk.play(100);
@@ -425,15 +475,16 @@ for (const id of ['clawd', 'docker', 'slonik']) test(`one alone, cut short at ea
 });
 
 // Not only between two parts: any frame can be the last one. (A frame here and there over all of it, each cut in another way.)
-for (const who of [['clawd'], ['clawd', 'bit']]) test(`cut short at any frame leaves nothing: ${who.join(' and ')}`, async () => {
-  await snowy(who, { at: who.length > 1 ? [690, 910] : [800] });
+for (const [who, window] of [[['clawd'], WINDOW], [['clawd', 'bit'], WINDOW], [['clawd', 'bit'], LOW]]) test(`cut short at any frame leaves nothing: ${who.join(' and ')}${window === LOW ? ', a small one' : ''}`, async () => {
+  const page = { at: who.length > 1 ? [690, 910] : [800], windows: [window, OTHER] };
+  await snowy(who, page);
   const from = desk.world.now;
   await builds(...who);
   const takes = desk.world.now - from, cuts = Object.entries(CUTS).filter(([cut]) => who.length > 1 || !['a duel', 'sent off'].includes(cut)), N = 26;
   for (let k = 0; k < N; k++) {
     // (Never the same phase of a movement twice: the steps between them are no round number of frames.)
     const after = takes * (k + 0.37) / N, [cut, does] = cuts[k % cuts.length], why = `${Math.round(after)} ms, ${cut}`;
-    await snowy(who, { at: who.length > 1 ? [690, 910] : [800] });
+    await snowy(who, page);
     begins(...who);
     await desk.world.play(after, 1000 / 60);
     const it = man(), stood = !!it && it.n === ballsOf(it.look).length;
@@ -934,7 +985,7 @@ test('nothing of it takes a click: what stands there behind it does, and else th
 test('all of its looks: whole pixels, each once, from the ground up, and a dozen of them are ones of their own', async () => {
   const looks = new Set();
   for (let k = 0; k < 60; k++) {
-    const look = dressFor({ scarf: '#3D86E0', cap: '#D97757', alone: k % 3 === 0, face: k % 2 ? 1 : -1 });
+    const look = dressFor({ scarf: '#3D86E0', cap: '#D97757', small: k % 3 === 0, face: k % 2 ? 1 : -1 });
     looks.add(JSON.stringify(look));
     for (let stage = 0; stage < STAGES; stage++) for (const squares of [manSquares(look, stage), partSquares(look, 'hat', stage)]) {
       assert.ok(squares.every(([c, r, color]) => Number.isInteger(2 * c) && Number.isInteger(r) && r < 1 && /^#[0-9A-F]{6}$/i.test(color)), `stage ${stage}`);
