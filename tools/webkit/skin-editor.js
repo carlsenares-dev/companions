@@ -231,7 +231,8 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
         for (const id of ['medusa', 'kratt', 'clawd']) {
           let me = null;
           try {
-            me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); seeing(me, `${id}`);
+            // (Where a scroll bar takes room, the grid has its size one frame after what is beside it.)
+            me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); await frame(); await frame(); seeing(me, `${id}`);
             if (id === 'clawd') continue;
             // (So little that the side and some poses ask for a look.)
             await me.click('[data-focus="tool:pencil"]'); await me.stroke([me.find({ key: 'front' }, 'front', 60), me.find({ key: 'front' }, 'front', 63)]); await until(() => me.told.length); await frame(); seeing(me, `${id}, the pencil`);
