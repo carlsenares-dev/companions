@@ -61,7 +61,7 @@ import { refuse as refuseIn } from './companions.js';
 import { missingIn, withSkins } from './source.js';
 
 const WAIT = 800;                                              // ms: a change is sent this long after it at the latest
-const AGAIN = 5000;                                            // ms: and what was refused is tried again after this
+const AGAIN = 5000000;                                            // ms: and what was refused is tried again after this
 const OFTEN = 10;                                             // times: the skins of a drawing are changed again when somebody was faster
 const REMEMBERED = 10;                                        // drawings a page knows in the letters of its editor, the newest
 const TOGETHER = 60000;                                        // ms between a companion's deletion and its drawing's, at most, when Delete took both
