@@ -76,8 +76,13 @@ pub(super) fn without_links(path: &Path, may: impl Fn(&Path) -> bool, link: impl
     while let Some(part) = to_go.pop() {
         match part.components().next() {
             None | Some(Component::CurDir) => {}
-            // (A drive or a share: what was before it doesn't count any more.)
-            Some(Component::Prefix(_)) => real = part,
+            // (A drive or a share: what was before it doesn't count any more. The share itself is one that is looked at, too.)
+            Some(Component::Prefix(_)) => {
+                real = part;
+                if !may(&real) {
+                    return None;
+                }
+            }
             Some(Component::RootDir) => real.push(&part),
             Some(Component::ParentDir) => drop(real.pop()),
             Some(Component::Normal(_)) => {
@@ -233,12 +238,14 @@ fn is_uninstaller(name: &str, file: &str) -> bool {
     has_word || (file.starts_with("unins") && file.ends_with(".exe"))
 }
 
-/// Whether this says where a file is, and not only which app it is: `C:\...`, `\\server\...`.
+/// Whether this says where a file is, and not only which app it is: `C:\...`, `\\server\...`, `\??\UNC\server\...`,
+/// `file://server/...`.
 #[cfg(any(windows, test))]
 pub(super) fn is_place(text: &str) -> bool {
     let b = text.as_bytes();
     let is_slash = |at: usize| b.get(at).is_some_and(|b| matches!(b, b'\\' | b'/'));
-    (is_slash(0) && is_slash(1)) || (b.first().is_some_and(u8::is_ascii_alphabetic) && b.get(1) == Some(&b':') && (b.len() == 2 || is_slash(2)))
+    let is_address = b.get(..5).is_some_and(|start| start.eq_ignore_ascii_case(b"file:"));
+    is_address || (is_slash(0) && (is_slash(1) || b.get(1) == Some(&b'?'))) || (b.first().is_some_and(u8::is_ascii_alphabetic) && b.get(1) == Some(&b':') && (b.len() == 2 || is_slash(2)))
 }
 
 /// Whether a place (`is_place`) is on a drive of this computer. `is_share`: whether a drive's letter stands for a share.
@@ -356,6 +363,7 @@ mod tests {
         };
         assert_eq!(looked(r"C:\Apps\pen.exe"), None);
         assert_eq!(looked(r"C:\Tools\pen.exe"), None);
+        assert_eq!(looked(r"C:\Tools"), None, "the share itself");
         assert_eq!(looked(r"S:\pen.exe"), None);
         assert_eq!(looked(r"\\server\share\pen.exe"), None);
         assert_eq!(looked(r"C:\Programs\pen.exe"), Some(PathBuf::from(r"C:\Programs\pen.exe")));
@@ -487,10 +495,10 @@ mod tests {
         for place in [r"C:\Programs\pen.exe", "c:/Programs/pen.exe", r"\\?\C:\Programs\pen.exe", "D:"] {
             assert!(is_place(place) && here(place), "{place}");
         }
-        for place in [r"\\server\share\pen.exe", "//server/share/pen.exe", r"\\?\UNC\server\share\pen.exe", r"\\.\pipe\pen", r"\\wsl$\Linux\pen", r"S:\pen.exe", r"s:\pen.exe"] {
+        for place in [r"\\server\share\pen.exe", "//server/share/pen.exe", r"\\?\UNC\server\share\pen.exe", r"\\.\pipe\pen", r"\\wsl$\Linux\pen", r"S:\pen.exe", r"s:\pen.exe", r"\??\UNC\server\share\pen.exe", "file://server/share/pen.ico", "FILE:///S:/pen.ico"] {
             assert!(is_place(place) && !here(place), "{place}");
         }
-        for text in ["", "pen.exe", "com.example.pen", "steam://rungameid/10", r"{6D809377}\Pen\pen.exe", "C:pen.exe"] {
+        for text in ["", "pen.exe", "com.example.pen", "steam://rungameid/10", r"{6D809377}\Pen\pen.exe", "C:pen.exe", "files.exe", r"\Pen\pen.exe"] {
             assert!(!is_place(text), "{text}");
         }
     }

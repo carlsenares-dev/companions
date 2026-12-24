@@ -22,6 +22,7 @@ use ::windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
     COINIT_DISABLE_OLE1DDE, STGM_READ,
 };
+use ::windows::Win32::System::Diagnostics::Debug::{SetThreadErrorMode, SEM_FAILCRITICALERRORS};
 use ::windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use ::windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, FOLDERID_CommonPrograms, FOLDERID_Programs, IEnumShellItems, IShellItem, IShellItem2,
@@ -30,20 +31,24 @@ use ::windows::Win32::UI::Shell::{
 };
 
 use super::super::installed::{app_of, icon_in, is_on_this_computer, is_place, without_links, Entry, InstalledApp};
-use super::super::picture::{centered, unpremultiply};
+use super::super::picture::{centered, straight};
 use super::exe_icon::{bits, to_rgba};
 
-/// `GetDriveTypeW`'s answer for a drive that is a network share.
-const REMOTE: u32 = 4;
+/// `GetDriveTypeW`'s answers for a drive of this computer: a stick, a disk, a CD, a disk in memory. (4 is a network share, 0
+/// and 1 are letters it doesn't know: that can be a share that isn't connected just now.)
+const DRIVES_HERE: [u32; 4] = [2, 3, 5, 6];
 /// Folders in the Start menu's folder are looked into this deep.
 const DEEPEST: usize = 6;
 
 /// The installed apps but our own (`own`: this copy's identifier), in no order, and some maybe twice.
 pub fn installed_apps(own: &str) -> Vec<InstalledApp> {
     let program = std::env::current_exe().map(|exe| exe.to_string_lossy().into_owned()).unwrap_or_default();
-    // SAFETY: on a thread with COM, and nothing of the shell's leaves it.
-    let entries = with_com(|| unsafe { entries().unwrap_or_default() }).unwrap_or_default();
-    entries.iter().filter_map(|entry| app_of(entry, own, &program, may_be_looked_at)).collect()
+    let apps = with_com(|| {
+        // SAFETY: on a thread with COM, and nothing of the shell's leaves it.
+        let entries = unsafe { entries().unwrap_or_default() };
+        entries.iter().filter_map(|entry| app_of(entry, own, &program, may_be_looked_at)).collect()
+    });
+    apps.unwrap_or_default()
 }
 
 /// The icon of an app of that list, by its place: its name in the Start menu's list.
@@ -52,11 +57,13 @@ pub fn installed_icon(place: &str, size: u32) -> Option<Vec<u8>> {
     with_com(|| unsafe { icon(place, size.clamp(16, 256)) }).flatten()
 }
 
-/// Does `work` on a thread of its own with COM in an apartment (that belongs to a whole thread), as the shell wants it.
+/// Does `work` on a thread of its own with COM in an apartment (that belongs to a whole thread), as the shell wants it. Windows
+/// opens no window there that asks for a disk when a drive is empty.
 fn with_com<T: Send>(work: impl FnOnce() -> T + Send) -> Option<T> {
     let on_thread = move || {
         // SAFETY: COM is given back only when this thread got it, after `work` has let go of everything.
         unsafe {
+            let _ = SetThreadErrorMode(SEM_FAILCRITICALERRORS, None);
             CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok().ok()?;
             let done = work();
             CoUninitialize();
@@ -108,15 +115,15 @@ unsafe fn taken(text: PWSTR) -> String {
 /// Whether a place may be looked at: it is on a drive of this computer, and no folder on the way there is a link to a
 /// share. What is no place (a file's name alone, which Windows looks for in its own folders) may be.
 fn may_be_looked_at(place: &str) -> bool {
-    let place = expanded(place);
+    let place = expanded(place.trim_matches([' ', '"']));
     let here = |at: &Path| is_on_this_computer(&at.to_string_lossy(), is_share);
     !is_place(&place) || (here(Path::new(&place)) && without_links(Path::new(&place), here, |at| fs::read_link(at).ok()).is_some())
 }
 
-/// Whether this drive's letter stands for a network share. Windows knows that without asking the server.
+/// Whether this drive's letter stands for a network share, as far as Windows can say. It knows that without asking the server.
 fn is_share(drive: char) -> bool {
     // SAFETY: the text lives until the call is back.
-    unsafe { GetDriveTypeW(&HSTRING::from(format!("{drive}:\\"))) == REMOTE }
+    !DRIVES_HERE.contains(&unsafe { GetDriveTypeW(&HSTRING::from(format!("{drive}:\\"))) })
 }
 
 /// A path with its `%ProgramFiles%` and the like filled in.
@@ -227,23 +234,23 @@ unsafe fn pixels_of(bitmap: HBITMAP, size: usize) -> Option<Vec<u8>> {
     centered(straight(to_rgba(drawn, None)), width as usize, height as usize, size)
 }
 
-/// The shell's pictures are premultiplied; now and then one isn't, and that shows: a color is stronger than its opacity
-/// allows.
-fn straight(mut pixels: Vec<u8>) -> Vec<u8> {
-    if pixels.chunks_exact(4).all(|p| p[..3].iter().all(|color| *color <= p[3])) {
-        unpremultiply(&mut pixels);
-    }
-    pixels
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn only_a_premultiplied_picture_is_turned_back() {
-        assert_eq!(straight(vec![128, 0, 0, 128, 0, 64, 0, 255]), [255, 0, 0, 128, 0, 64, 0, 255]);
-        assert_eq!(straight(vec![255, 0, 0, 128, 0, 64, 0, 255]), [255, 0, 0, 128, 0, 64, 0, 255], "red stronger than half");
+    fn a_letter_without_a_drive_is_not_of_this_computer() {
+        // SAFETY: it only says which letters there are.
+        let known = unsafe { ::windows::Win32::Storage::FileSystem::GetLogicalDrives() };
+        let free = ('A'..='Z').enumerate().find(|(bit, _)| known & (1 << bit) == 0).map(|(_, letter)| letter);
+        assert!(!is_share('C') && free.is_none_or(is_share), "{free:?}");
+    }
+
+    #[test]
+    fn an_empty_drive_opens_no_window_on_the_thread_that_looks() {
+        // SAFETY: it only says how the thread is set.
+        let set = with_com(|| unsafe { ::windows::Win32::System::Diagnostics::Debug::GetThreadErrorMode() });
+        assert_eq!(set.map(|mode| mode & SEM_FAILCRITICALERRORS.0), Some(SEM_FAILCRITICALERRORS.0));
     }
 
     #[test]
@@ -251,7 +258,7 @@ mod tests {
         for place in [r"%SystemRoot%\System32\notepad.exe", r"%windir%\explorer.exe", "imageres.dll", "", r"C:\Windows"] {
             assert!(may_be_looked_at(place), "{place}");
         }
-        for place in [r"\\server.invalid\share\pen.exe", r"\\?\UNC\server.invalid\share\pen.exe"] {
+        for place in [r"\\server.invalid\share\pen.exe", r"\\?\UNC\server.invalid\share\pen.exe", "\"\\\\server.invalid\\share\\pen.exe\"", "file://server.invalid/pen.ico"] {
             assert!(!may_be_looked_at(place), "{place}");
         }
         assert_eq!(expanded("%companions_no_such_thing%"), "%companions_no_such_thing%");
