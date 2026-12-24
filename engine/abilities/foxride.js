@@ -22,7 +22,7 @@ import { gatherings } from '../activity.js';
 import { BANG } from '../props.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 import { topAt } from './ontop.js';
 import { pond, rise, sink, waterLine, waterOf, shakeDry } from './pond.js';
 import { splash } from './water.js';
@@ -206,7 +206,7 @@ export default {
     // asked to (the preview's test button), whenever the fox is free.
     const due = !me.idle || clockNow() - (me.rodeAt ?? -Infinity) > AGAIN * gatherings().wait;
     const fox = due && !me.evil ? cast.find(o => FOXES.includes(o.design.id) && free(me, o) && o.idle) : null;
-    if (fox && hooks.playWith?.(me, [fox], asOne(([gG, gF]) => ride(gG, gF)))) { me.rodeAt = clockNow(); return; }
+    if (fox && hooks.playWith?.(me, [fox], ([gG, gF]) => ride(gG, gF))) { me.rodeAt = clockNow(); return; }
     // Without it, he peeks about warily for the fox, one way and the other.
     for (const face of chance(0.5) ? [1, -1] : [-1, 1]) { setShape(me, 'side', 'side', face); me.pose.eyes = face > 0 ? 'right' : 'left'; await wait(rand(600, 900), g); }
     setShape(me, 'normal', 'front');

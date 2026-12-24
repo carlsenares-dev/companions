@@ -80,7 +80,7 @@ const downOn = (ledge, { l, r }, { x, y, to }, d) => {
 function wayTo(me, spot, start, end, edgesNow, speed) {
   const s = me.s, body = bodyOf(me), space = edgesNow(), ledge = baseOf(spot), q = start?.geom();
   const strip = landingStrip(me, ledge, end.x), whole = ledge.geom();
-  if (!strip) return null;
+  if (!strip || !whole) return null;
   let best = null;
   // Setting off `off` further along: where that way comes down on it, or null. (It's a way to go only
   // if that's where it may land; if not, it still tells how far off that was.)

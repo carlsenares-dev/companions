@@ -180,17 +180,22 @@ fn serialize(values: &BTreeMap<String, String>, extra: &Map<String, Value>) -> S
     text
 }
 
-/// Writes the file whole into a temporary file next to it, then replaces it with that (one
-/// rename, which Windows and macOS do atomically on one volume).
-fn write_atomic(dir: &Path, text: &str) -> io::Result<()> {
+/// Writes the file `name` in `dir` whole into the file `temporary` next to it, then replaces it with
+/// that (one rename, which Windows and macOS do atomically on one volume). `temporary` is always a new
+/// file: one a crash left there goes first, and what a link in its place points to is never written to.
+pub(crate) fn write_atomic(dir: &Path, temporary: &str, name: &str, text: &str) -> io::Result<()> {
     fs::create_dir_all(dir)?;
-    let temporary = dir.join(TEMPORARY);
+    let temporary = dir.join(temporary);
     {
-        let mut file = fs::File::create(&temporary)?;
+        match fs::remove_file(&temporary) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let mut file = fs::File::options().write(true).create_new(true).open(&temporary)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
     }
-    fs::rename(&temporary, dir.join(FILE))
+    fs::rename(&temporary, dir.join(name))
 }
 
 /// What loading found.
@@ -205,7 +210,7 @@ struct Loaded {
 }
 
 fn load(dir: &Path) -> Loaded {
-    load_with(dir, || read_bounded(&dir.join(FILE)))
+    load_with(dir, || read_bounded(&dir.join(FILE), MAX_FILE))
 }
 
 /// `load`, with the reading of settings.json given: a test decides what each try finds.
@@ -273,17 +278,19 @@ pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> T, mut may_pass: impl Fn
 
 /// Whether a file that could not be read may be readable a moment later: it is there, and what is
 /// wrong isn't in it.
-fn may_pass(error: &io::Error) -> bool {
+pub(crate) fn may_pass(error: &io::Error) -> bool {
     !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData)
 }
 
-fn read_bounded(path: &Path) -> io::Result<String> {
+/// The text of a file of at most `max` bytes. A bigger one, and one that isn't UTF-8, is an
+/// `InvalidData` error.
+pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<String> {
     let file = fs::File::open(path)?;
-    if file.metadata()?.len() > MAX_FILE {
+    if file.metadata()?.len() > max {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "the file is too big"));
     }
     let mut text = String::new();
-    file.take(MAX_FILE + 1).read_to_string(&mut text)?;
+    file.take(max + 1).read_to_string(&mut text)?;
     Ok(text)
 }
 
@@ -319,7 +326,7 @@ impl Pending {
     }
 }
 
-type Log = Arc<dyn Fn(Value) + Send + Sync>;
+pub(crate) type Log = Arc<dyn Fn(Value) + Send + Sync>;
 
 struct State {
     values: BTreeMap<String, String>,
@@ -361,7 +368,7 @@ impl Inner {
             st.pending = Pending::default();
             serialize(&st.values, &st.extra)
         };
-        let written = write_atomic(&self.dir, &text);
+        let written = write_atomic(&self.dir, TEMPORARY, FILE, &text);
         if let Err(e) = &written {
             let now = Instant::now();
             let mut st = self.lock();
@@ -410,6 +417,12 @@ impl Settings {
         Opened { settings: Settings { inner, writer: Mutex::new(writer.ok()) }, fresh: loaded.fresh }
     }
 
+    /// Whether what changes is saved in this run. It isn't when the file that is there could be neither
+    /// read nor kept aside (`Loaded::left_alone`).
+    pub fn saves(&self) -> bool {
+        !self.inner.left_alone
+    }
+
     pub fn get(&self, key: &str) -> Option<String> {
         self.inner.lock().values.get(key).cloned()
     }
@@ -433,6 +446,15 @@ impl Settings {
         st.pending.touch(Instant::now());
         self.inner.wake.notify_all();
         Ok(true)
+    }
+
+    /// Forgets a value. Saved a little later, like a change.
+    pub fn remove(&self, key: &str) {
+        let mut st = self.inner.lock();
+        if st.values.remove(key).is_some() {
+            st.pending.touch(Instant::now());
+            self.inner.wake.notify_all();
+        }
     }
 
     /// A page's change: like `set`, except for the keys only the app writes.
@@ -486,7 +508,8 @@ fn write_loop(inner: &Inner) {
 
 /// A page changed a value: saved, and passed to every other page (the overlays on every monitor
 /// and the settings window), which apply it to their runtimes. An unchanged value goes nowhere.
-/// A switch for where companions go also changes the rules the finder follows, at once.
+/// A switch for where companions go also changes the rules the finder follows, and the language the tray's menu,
+/// at once.
 #[tauri::command]
 pub async fn store_set(
     window: WebviewWindow,
@@ -503,12 +526,21 @@ pub async fn store_set(
     if !settings.set_from_page(&key, &value).map_err(|e| format!("{}: {e}", short(&key)))? {
         return Ok(());
     }
-    if crate::places::is_rule(&key) {
-        overlays.set_places(crate::places::rules(|k| settings.get(k)));
-    }
+    follow(&key, || overlays.set_places(crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
     overlays.stored(from, &key, &value);
     app.state::<Panel>().stored(from, &key, &value);
     Ok(())
+}
+
+/// What a changed setting means for the app itself: other rules for where companions go, or another language for
+/// what it writes itself.
+pub(crate) fn follow(key: &str, places: impl FnOnce(), language: impl FnOnce()) {
+    if crate::places::is_rule(key) {
+        places();
+    }
+    if key == crate::texts::CHOICE {
+        language();
+    }
 }
 
 /// For tests: a file nobody can read, as when another program holds it.
@@ -786,7 +818,7 @@ mod tests {
         let mut lock = Some(Locked::new(&dir.file(FILE)));
         let mut tries = Vec::new();
         let loaded = load_with(&dir.0, || {
-            let read = read_bounded(&dir.file(FILE));
+            let read = read_bounded(&dir.file(FILE), MAX_FILE);
             tries.push(read.is_ok());
             drop(lock.take());
             read
@@ -829,6 +861,7 @@ mod tests {
         drop(lock);
         assert!(!opened.fresh, "not a first start");
         let s = opened.settings;
+        assert!(!s.saves(), "and the settings window can say so");
         assert!(s.values().is_empty(), "defaults");
         let line = lines.lock().unwrap()[0].clone();
         assert_eq!((&line["problem"], &line["kept_as"], &line["saving"]), (&json!("unreadable"), &Value::Null, &json!(false)));
@@ -844,6 +877,7 @@ mod tests {
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1, "and there is no copy of it");
         // The next start finds every setting.
         let again = open(&dir);
+        assert!(again.settings.saves());
         assert_eq!(again.settings.get("activity").as_deref(), Some("calm"));
         again.settings.set("activity", "still").unwrap();
         again.settings.flush().unwrap();

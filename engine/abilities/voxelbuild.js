@@ -7,13 +7,14 @@ import { clockNow } from '../clock.js';
 import { env, wait, animate, pick, clamp } from '../core.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
+import { mixHex } from '../color.js';
 import { standHere, lookAround } from '../acts.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 import { coloredCube } from './voxelcube.js';
 import { roomBeside } from './roombeside.js';
+import { fitted, painted } from './anybody.js';
 
-const N = 4;                     // a little cube's size, its pixels (front 3, and 1 deep)
 const DROP = 160;                // ms a cube takes to drop into place
 // The things it builds: rows of cubes from the top ('.' none), and each letter's color.
 const BUILDS = [
@@ -24,13 +25,17 @@ const BUILDS = [
 ];
 
 export default {
-  label: 'Builds something out of little voxels',
+  label: 'Builds with little cubes',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const build = pick(BUILDS), cols = build.rows[0].length, R = build.rows.length, w = cols * (N - 1) + 1;
-    const room = roomBeside(me, w, { gap: 3 });
+    // A little cube's size, its pixels (4: front 3, and 1 deep). Somebody painted has smaller ones, close beside
+    // it, and doesn't build Bit.
+    const { bw, bh, leg } = me.shapes.normal, own = !painted(me);
+    const N = Math.max(3, Math.round(fitted(own ? 4 : 3, Math.min(bw, bh + leg), 11, 20)));
+    const build = pick(own ? BUILDS : BUILDS.slice(0, 3)), cols = build.rows[0].length, R = build.rows.length, w = cols * (N - 1) + 1;
+    const room = roomBeside(me, w, { gap: own ? 3 : 1 });
     if (!room) { await lookAround(g); return; }
     turn(me, 0);
     me.pose.eyes = room.side > 0 ? 'right' : 'left';
@@ -39,7 +44,7 @@ export default {
     const cubes = [];
     for (let r = R - 1; r >= 0; r--) for (let c = 0; c < cols; c++) {
       const ch = build.rows[r][c];
-      if (ch !== '.') cubes.push({ c, r, color: build.colors[ch], px: coloredCube(N, build.colors[ch]), at: Infinity, gone: false });
+      if (ch !== '.') cubes.push({ c, r, color: build.colors[ch], px: coloredCube(N, build.colors[ch], N < 4 ? mixHex(build.colors[ch], 1.2) : undefined), at: Infinity, gone: false });
     }
     const where = q => {
       const g0 = room.ledge.geom(), x = (g0 ? g0.x1 + room.dx : room.x) - (w / 2) * s, y = (g0 ? g0.y : me.y) - N * s;

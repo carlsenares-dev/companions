@@ -1,6 +1,6 @@
 // Copies the web code the app serves into desktop/dist/, keeping the repository's layout so the
 // ES module imports and engine/designs.js's fetches work unchanged:
-//   runtime/ engine/ ui/ companions/ i18n/ from the repository root, and desktop/app/ as dist/app/.
+//   runtime/ engine/ ui/ maker/ companions/ i18n/ from the repository root, and desktop/app/ as dist/app/.
 // i18n/ holds the languages' tables (app/languages.js); it may not exist yet (English needs none).
 // And LICENSES.txt, every license text and credit (tools/licenses.mjs): the settings window shows
 // it, and tauri.conf.json also puts it into the installed app as a file of its own.
@@ -28,6 +28,7 @@ const sources = [
   [join(repo, 'runtime'), 'runtime'],
   [join(repo, 'engine'), 'engine'],
   [join(repo, 'ui'), 'ui'],
+  [join(repo, 'maker'), 'maker'],
   [join(repo, 'companions'), 'companions'],
   [join(repo, 'i18n'), 'i18n', { optional: true }],
   [join(desktop, 'app'), 'app'],

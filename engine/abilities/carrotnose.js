@@ -10,6 +10,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { designOf } from './weapons.js';
+import { inkAt } from '../ink.js';
 import { arc } from './pebble.js';
 import { sprinkle } from './snowfall.js';
 
@@ -17,11 +18,11 @@ const NOSE = ['O', 'o'];         // the carrot's letters in its drawing
 
 // The carrot's pixels in its drawing (front view), from its top-left cell, and that cell.
 function carrotOf(me) {
-  const art = designOf(me).body.art, cells = [];
-  art.forEach((row, r) => [...row].forEach((ch, c) => { if (NOSE.includes(ch)) cells.push([c, r, '@' + ch]); }));
+  const { body } = designOf(me), { art } = body, cells = [];
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (NOSE.includes(ch)) cells.push([c, r, '@' + ch, inkAt(body, 'front', c, r)]); }));
   if (!cells.length) return null;
   const c0 = Math.min(...cells.map(q => q[0])), r0 = Math.min(...cells.map(q => q[1]));
-  return { at: [c0, r0], px: cells.map(([c, r, t]) => [c - c0, r - r0, t]) };
+  return { at: [c0, r0], px: cells.map(([c, r, t, ink]) => [c - c0, r - r0, t, ink]) };
 }
 
 // The carrot as a prop in its skin's colors: at x, y (its top-left), or held (a function giving where).
@@ -52,14 +53,14 @@ export default {
       await animate(320, g, t => { me.rot = 0.05 * Math.sin(t * 4 * Math.PI); });
       me.rot = 0;
       // ...and plop, off it drops and bounces, on the side with room for it.
-      const q = me.anchor && baseOf(me.anchor).geom(), dir = !q || q.x2 - me.x > 14 * s || me.x - q.x1 < 14 * s ? 1 : -1;
+      const q = me.anchor && baseOf(me.anchor).geom(), dir = !q || q.x2 - me.x > 12 * s || me.x - q.x1 < 12 * s ? 1 : -1;
       const hand = dir > 0 ? 'R' : 'L', arm = 'arm' + hand;
       const top = pointOf(me, carrot.at), start = { x: top.x - s / 2, y: top.y - s / 2 };
       p.variant = 'nonose';
       p.eyes = 'wide';
       prop = carrotProp(me, carrot.px);
       Object.assign(prop, start);
-      const ground = me.y - 2 * s, land = { x: me.x + (dir > 0 ? 9 : -13) * s, y: ground };
+      const ground = me.y - 2 * s, land = { x: me.x + (dir > 0 ? 8 : -11) * s, y: ground };
       await arc(g, prop, start, land, 420, 4);
       sprinkle(me, land.x + s, me.y - s, 3, 0.5);
       await arc(g, prop, land, { x: land.x + dir * 2 * s, y: ground }, 220, 2);

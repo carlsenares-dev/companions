@@ -298,6 +298,7 @@ export async function collect() {
   const { SIZES } = await engine('engine/companion.js');
   const { OWN_LEVELS } = await engine('engine/activity.js');
   const { loadAbilities, ability, abilityNames } = await engine('engine/abilities.js');
+  const { PLANS } = await engine('engine/plans.js');
   const { MADE_MOVES } = await engine('engine/made-moves.js');
 
   // The menu, in ui/strings.js's order.
@@ -307,11 +308,12 @@ export async function collect() {
   const ids = readJson(path.join(ROOT, 'companions/index.json'));
   const designs = {};
   for (const id of ids) designs[id] = readJson(path.join(ROOT, 'companions', id, 'design.json'));
+  const plans = Object.values(PLANS).map(plan => plan.adds);
   // The moves a companion made in the editor can have: all of them, whoever has them today.
   // (The engine's own styles aren't abilities: they have their words in ui/content.js.)
   const STYLES = { walk: content.WALKS, attack: content.ATTACKS, sleep: content.SLEEPS };
   const made = Object.keys(MADE_MOVES).filter(id => MADE_MOVES[id].as.some(list => !Object.hasOwn(STYLES[list] || {}, id)));
-  await loadAbilities({ ...designs, made: { moves: { idle: made } } });
+  await loadAbilities({ ...designs, ...plans, made: { moves: { idle: made } } });
 
   // What every companion shares.
   const groups = [...new Set([...content.GROUP_ORDER, ...ids.map(id => designs[id].group || 'Others')])];
@@ -351,6 +353,7 @@ export async function collect() {
     const d = designs[id];
     put(`companion.${id}.name`, d.name, id);
     put(`companion.${id}.about`, d.about, id);
+    for (const [key, label] of Object.entries(d.clothes || {})) put(`clothes.${key}`, label, id);
     for (const key of skinsFor(d).filter(k => !SKINS[k])) put(`skin.${id}.${key}`, lookFor(d, key).label, id);
     for (const name of abilityNames(d)) {
       const label = ability(name)?.label;
@@ -359,6 +362,15 @@ export async function collect() {
     }
     for (const s of speech.said.filter(s => owner.get(s.file) === id)) put(`say.${s.text}`, s.text, id);
   }
+  // What the plans add (engine/plans.js), for every companion made from one: clothes, blocks, moves, and what's said doing them.
+  for (const adds of plans) {
+    const names = abilityNames(adds);
+    for (const [key, label] of Object.entries(adds.clothes || {})) put(`clothes.${key}`, label, 'shared');
+    for (const [key, label] of Object.entries(adds.blocks || {})) put(`block.${key}`, label, 'shared');
+    for (const name of names) if (!entries.has(`ability.${name}`)) put(`ability.${name}`, ability(name).label, 'shared');
+    for (const file of closure(names)) if (!owner.has(file)) owner.set(file, 'plan');
+  }
+  for (const s of speech.said.filter(s => owner.get(s.file) === 'plan')) put(`say.${s.text}`, s.text, 'shared');
   // The labels of the moves only a companion made in the editor has, and what it says doing them.
   for (const name of made) put(`ability.${name}`, ability(name)?.label, 'shared');
   for (const file of closure(made)) if (!owner.has(file)) owner.set(file, 'made');

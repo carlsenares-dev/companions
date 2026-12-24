@@ -1,7 +1,7 @@
 // Dealing with pests the way a pointer deals with things (Cursor): it points its tip at the pest
 // and clicks it away (a click ring, and it flips over), double-clicks it open (two rings, and it
-// pops), or grabs it and drags it into the recycle bin: a little bin pops up beside it (or, with
-// Binny the recycle bin close by, into Binny), in it goes, the lid shuts and the bin is gone. In a
+// pops), or grabs it and drags it into the bin: a little one pops up beside it (or, with
+// Binny the waste-paper basket close by, into Binny), in it goes, the lid shuts and the bin is gone. In a
 // duel each is a blow; dragged into the bin, the other is gone a moment and pops back out.
 
 import { wait, animate, lerp, clamp, weighted } from '../core.js';
@@ -64,7 +64,7 @@ async function doubleClick(g, mite) {
   } finally { await unaim(g).catch(() => {}); }
 }
 
-// A little recycle bin, 7 by 9 of its pixels, its lid open or shut.
+// A little bin, 7 by 9 of its pixels, its lid open or shut.
 const BIN = { B: '#7FA2C8', b: '#5D7FA6', L: '#A9C3DE', l: '#8DAACB', D: '#3E5677' };
 const binArt = open => [
   ...(open ? ['L......', '.lL....', '..lL...'] : ['.......', 'LLLLLLL', 'lllllll']),
@@ -112,7 +112,7 @@ async function intoTheBin(g, mite) {
     } finally {
       me.moving = false;
       const q = base?.geom();
-      if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
     }
     mite.hit = 0;
     await animate(200, g, t => { mite.y = over.y - 3 * s + 4 * s * t; mite.alpha = 1 - t; });

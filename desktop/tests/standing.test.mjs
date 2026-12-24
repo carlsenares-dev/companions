@@ -178,8 +178,12 @@ test('let go on or just above a window\'s top edge, they land on it', async t =>
 test('they go up to an ordinary window on their own', async t => {
   const d = await desktop(t, ['bit', 'qubit', 'snowman'], world([400, 280, 1100, 780]));
   const been = new Set();
-  await d.until(() => { for (const me of d.cast) if (standsOn(me) === 'win:0:top') been.add(me.design.id); return been.size === 3; }, 180000);
-  assert.deepEqual([...been].sort(), ['bit', 'qubit', 'snowman'], 'within three minutes');
+  // (Somebody works at the computer, far from them: when nobody does, they all take a nap after 45 seconds.)
+  for (let i = 0; i < 60 && been.size < 3; i++) {
+    d.input({ type: 'move', x: 20 + i % 2, y: 60 });
+    await d.run(10000, () => { for (const me of d.cast) if (standsOn(me) === 'win:0:top') been.add(me.design.id); });
+  }
+  assert.deepEqual([...been].sort(), ['bit', 'qubit', 'snowman'], 'within ten minutes');
 });
 
 test('falling past windows doesn\'t look at what covers them', async t => {
@@ -282,7 +286,8 @@ test('on their way when the window goes full screen, they fall from where they a
 
 test('where there is no room for the nightcap, they sleep without it', async t => {
   const d = await desktop(t, ['clawd'], world([400, 280, 1100, 780])), [me] = d.cast;
-  d.runtime.setCompanion('clawd', { does: { bed: false } });
+  // (None of its own things either: it would finish the one it is at before it sleeps.)
+  d.runtime.setCompanion('clawd', { does: { bed: false, ...Object.fromEntries(me.design.moves.idle.map(id => [id, false])) } });
   await d.run(100);
   // Clawd is 5 rows tall, and the cap stands 5 rows up as it goes on: with room for 8, and for 10.
   for (const [room, head] of [[8 * SIZE, 'none'], [10 * SIZE, 'nightcap']]) {

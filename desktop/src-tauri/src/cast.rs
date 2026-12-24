@@ -50,6 +50,29 @@ pub struct Member {
     pub next_wander: Instant,
     /// It was asked to leave over this side and hasn't answered yet (since then).
     pub leaving: Option<(Side, Instant)>,
+    /// Which time on screen this is: another number each time it is put there. So the answer of a
+    /// page about a companion that was taken off meanwhile doesn't count for the one that is back.
+    pub stay: u64,
+    /// The page that has it reported that it stopped with an error (`overlay::failed`): it is off the
+    /// screen there until it is tried again, though nobody took it off.
+    pub failed: Option<Failure>,
+}
+
+/// Why one stopped: the error in words, for the log, and whether it was the `last` time: its page
+/// then doesn't put it on screen again before the next start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Failure {
+    pub text: String,
+    pub last: bool,
+}
+
+impl Member {
+    /// It is on another monitor now, where the page there shows it anew.
+    pub fn moves_to(&mut self, monitor: String) {
+        self.monitor = monitor;
+        self.leaving = None;
+        self.failed = None;
+    }
 }
 
 /// A small random number source (xorshift); wandering needs no better.
@@ -91,6 +114,8 @@ pub fn ordered(mut monitors: Vec<Monitor>) -> Vec<Monitor> {
 pub struct Cast {
     pub members: Vec<Member>,
     pub wander_every: Duration,
+    /// How many times somebody was put on screen (`Member::stay`).
+    stays: u64,
 }
 
 impl Cast {
@@ -98,17 +123,14 @@ impl Cast {
     /// put the rest on the primary). An id listed twice is kept once, where it was first listed.
     pub fn new(lists: &[Vec<String>], monitors: &[Monitor], wander_every: Duration, now: Instant, rng: &mut Rng) -> Cast {
         let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
-        let mut members: Vec<Member> = Vec::new();
+        let mut cast = Cast { members: Vec::new(), wander_every, stays: 0 };
         for (i, list) in lists.iter().enumerate() {
             let monitor = monitors.get(i).map_or(primary.clone(), |m| m.id.clone());
             for id in list {
-                if !members.iter().any(|m| &m.id == id) {
-                    let next_wander = now + rng.around(wander_every);
-                    members.push(Member { id: id.clone(), monitor: monitor.clone(), next_wander, leaving: None });
-                }
+                cast.add(id, &monitor, now, rng);
             }
         }
-        Cast { members, wander_every }
+        cast
     }
 
     pub fn ids(&self) -> Vec<String> {
@@ -133,7 +155,8 @@ impl Cast {
             return false;
         }
         let next_wander = now + rng.around(self.wander_every);
-        self.members.push(Member { id: id.to_string(), monitor: monitor.to_string(), next_wander, leaving: None });
+        self.stays += 1;
+        self.members.push(Member { id: id.to_string(), monitor: monitor.to_string(), next_wander, leaving: None, stay: self.stays, failed: None });
         true
     }
 
@@ -160,8 +183,7 @@ impl Cast {
         let mut moved = Vec::new();
         for m in &mut self.members {
             if !monitors.iter().any(|x| x.id == m.monitor) {
-                m.monitor = home.id.clone();
-                m.leaving = None;
+                m.moves_to(home.id.clone());
                 moved.push(m.id.clone());
             }
         }
@@ -171,7 +193,7 @@ impl Cast {
     /// The next one to wander off, if anyone's time has come: its id, the side of its monitor it
     /// leaves over, and that side's neighbour. `may` says whether a monitor can take part (its
     /// overlay is ready and not paused). A member whose time came but who can't go now (no
-    /// neighbour) tries again a while later.
+    /// neighbour) tries again a while later. One that stopped with an error stays where it is.
     pub fn wanderer(
         &mut self,
         monitors: &[Monitor],
@@ -181,7 +203,7 @@ impl Cast {
     ) -> Option<(String, Side, String)> {
         let every = self.wander_every;
         for m in &mut self.members {
-            if m.leaving.is_some() || now < m.next_wander {
+            if m.leaving.is_some() || m.failed.is_some() || now < m.next_wander {
                 continue;
             }
             m.next_wander = now + rng.around(every);
@@ -214,23 +236,65 @@ pub fn saved(ids: &[String]) -> String {
     serde_json::to_string(ids).unwrap_or_else(|_| "[]".into())
 }
 
+/// The list to save now that `on_screen` are on screen, from the one saved before: everyone keeps
+/// their place, new ones come at the end, and who was taken off goes. An id that isn't `known` stays
+/// in its place, though it isn't on screen: a made companion whose file is damaged or missing today
+/// is on screen again once it is back. Only `removed`, whom the person took away just now, goes
+/// whether it is known or not.
+///
+/// With nobody on screen and such ids left, a `null` ends the list: the person emptied the screen
+/// (`restore`).
+pub fn saved_after(before: Option<&str>, on_screen: &[String], removed: Option<&str>, known: impl Fn(&str) -> bool) -> String {
+    let mut ids: Vec<String> = Vec::new();
+    for id in listed(before).into_iter().chain(on_screen.iter().cloned()) {
+        let stays = on_screen.contains(&id) || (removed != Some(id.as_str()) && !known(&id));
+        if stays && !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    if on_screen.is_empty() && !ids.is_empty() {
+        let list: Vec<Option<&String>> = ids.iter().map(Some).chain([None]).collect();
+        return serde_json::to_string(&list).unwrap_or_else(|_| "[]".into());
+    }
+    saved(&ids)
+}
+
+/// The ids in a saved list, in their order.
+fn listed(saved: Option<&str>) -> Vec<String> {
+    let list = saved.and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(text).ok()).unwrap_or_default();
+    list.iter().filter_map(|v| v.as_str()).map(String::from).collect()
+}
+
+/// Where in a saved list `id` is, to give it that place again later (`saved_with`).
+pub fn place(saved: Option<&str>, id: &str) -> Option<usize> {
+    listed(saved).iter().position(|x| x == id)
+}
+
+/// A saved list with `id` at `place`, or at the end of a list that has become shorter.
+pub fn saved_with(before: Option<&str>, id: &str, place: usize) -> String {
+    let mut ids = listed(before);
+    ids.retain(|x| x != id);
+    ids.insert(place.min(ids.len()), id.to_string());
+    saved(&ids)
+}
+
 /// Who is on screen at start, from the saved list (`saved`): the default cast when nothing
 /// was saved or it can't be read; ids listed twice are kept once, and ids that aren't companions
-/// (any more) are dropped when the list of companions (`known`) is there. With none of them left
-/// it is the default cast again, but an empty list stays empty: everyone was taken off screen.
-pub fn restore(saved: Option<&str>, known: Option<&[String]>) -> Vec<String> {
+/// (any more), or can't be on screen, are skipped (`known`; the saved list keeps
+/// them: `saved_after`). With none of them left it is the default cast again, but an empty list, or
+/// one that ends with `null`, stays empty: everyone was taken off screen.
+pub fn restore(saved: Option<&str>, known: impl Fn(&str) -> bool) -> Vec<String> {
     let default = || DEFAULT_CAST.iter().map(|id| id.to_string()).collect::<Vec<_>>();
     let Some(list) = saved.and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(text).ok()) else {
         return default();
     };
     let mut ids: Vec<String> = Vec::new();
     for id in list.iter().filter_map(|v| v.as_str()) {
-        let companion = known.is_none_or(|k| k.iter().any(|x| x == id));
-        if companion && !ids.iter().any(|x| x == id) {
+        if known(id) && !ids.iter().any(|x| x == id) {
             ids.push(id.to_string());
         }
     }
-    if ids.is_empty() && !list.is_empty() {
+    if ids.is_empty() && !list.is_empty() && !list.iter().any(|v| v.is_null()) {
         return default();
     }
     ids
@@ -323,6 +387,11 @@ mod tests {
         Cast::new(&lists(spec), monitors, WANDER_EVERY, Instant::now(), &mut Rng::new(7))
     }
 
+    /// `restore` with the list of all companions there are, or without one: then none is filtered.
+    fn restore(saved: Option<&str>, known: Option<&[String]>) -> Vec<String> {
+        super::restore(saved, |id| known.is_none_or(|list| list.iter().any(|x| x == id)))
+    }
+
     fn sorted(mut v: Vec<String>) -> Vec<String> {
         v.sort();
         v
@@ -363,6 +432,10 @@ mod tests {
         assert!(c.get("chrome").unwrap().next_wander > now);
         assert_eq!(c.remove("terminal").map(|t| t.monitor).as_deref(), Some(LAPTOP));
         assert!(c.remove("terminal").is_none());
+        let first = c.get("chrome").unwrap().stay;
+        c.remove("chrome");
+        assert!(c.add("chrome", PRIMARY, now, &mut rng));
+        assert!(c.get("chrome").unwrap().stay > first, "back on screen is another stay");
         assert_eq!(saved(&c.ids()), r#"["clawd","chrome"]"#);
 
         // Restored at start: the same list, everyone then on the primary.
@@ -384,6 +457,68 @@ mod tests {
         assert_eq!(restore(Some(r#"["gone","lost"]"#), Some(&known)), DEFAULT_CAST);
         // Without the list of companions, every id is kept.
         assert_eq!(restore(Some(r#"["gone","clawd"]"#), None), ["gone", "clawd"]);
+    }
+
+    #[test]
+    fn an_id_that_is_not_known_today_keeps_its_place_in_the_saved_list() {
+        let known: Vec<String> = ["bit", "clawd", "duck"].iter().map(|s| s.to_string()).collect();
+        let is_known = |id: &str| known.iter().any(|x| x == id);
+        let ids = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let saved_before = r#"["bit","my-lost","clawd"]"#;
+        let start = restore(Some(saved_before), Some(&known));
+        assert_eq!(start, ["bit", "clawd"], "it is skipped on screen");
+
+        // Someone comes: the lost one stays where it was, the new one is last.
+        let after = saved_after(Some(saved_before), &ids(&["bit", "clawd", "duck"]), None, is_known);
+        assert_eq!(after, r#"["bit","my-lost","clawd","duck"]"#);
+        // Someone is taken off: gone from the list, the lost one stays.
+        let after = saved_after(Some(&after), &ids(&["clawd", "duck"]), Some("bit"), is_known);
+        assert_eq!(after, r#"["my-lost","clawd","duck"]"#);
+        // Known again at a later start: back on screen, in its place.
+        let more: Vec<String> = known.iter().cloned().chain(["my-lost".to_string()]).collect();
+        assert_eq!(restore(Some(&after), Some(&more)), ["my-lost", "clawd", "duck"]);
+        // Taken away itself (a deleted one isn't known any more): gone.
+        assert_eq!(saved_after(Some(&after), &ids(&["clawd", "duck"]), Some("my-lost"), is_known), r#"["clawd","duck"]"#);
+
+        // Listed twice, and junk: each id once, the junk goes.
+        assert_eq!(saved_after(Some(r#"["my-lost",3,"my-lost","bit","bit"]"#), &ids(&["bit"]), None, is_known), r#"["my-lost","bit"]"#);
+        // Nothing saved yet, or something unreadable: who is on screen.
+        assert_eq!(saved_after(None, &ids(&["bit", "duck"]), None, is_known), r#"["bit","duck"]"#);
+        assert_eq!(saved_after(Some("{oops"), &ids(&["bit"]), None, is_known), r#"["bit"]"#);
+        assert_eq!(saved_after(Some(r#"["bit"]"#), &[], Some("bit"), is_known), "[]");
+    }
+
+    #[test]
+    fn a_list_of_only_unknown_ids_shows_the_default_until_the_person_empties_the_screen() {
+        let known: Vec<String> = ["bit", "duck"].iter().map(|s| s.to_string()).collect();
+        let is_known = |id: &str| known.iter().any(|x| x == id);
+        let only_lost = r#"["my-lost","my-gone"]"#;
+        assert_eq!(restore(Some(only_lost), Some(&known)), DEFAULT_CAST);
+        // Bit is on screen now; with the next change it joins the list, which keeps the lost ones.
+        let after = saved_after(Some(only_lost), &["bit".to_string(), "duck".to_string()], None, is_known);
+        assert_eq!(after, r#"["my-lost","my-gone","bit","duck"]"#);
+
+        // Bit taken off instead: nobody, and that holds at the next start, but the lost ones stay.
+        let emptied = saved_after(Some(only_lost), &[], Some("bit"), is_known);
+        assert_eq!(emptied, r#"["my-lost","my-gone",null]"#);
+        assert!(restore(Some(&emptied), Some(&known)).is_empty());
+        let more: Vec<String> = known.iter().cloned().chain(["my-gone".to_string()]).collect();
+        assert_eq!(restore(Some(&emptied), Some(&more)), ["my-gone"], "one that is back shows");
+        // Someone comes again: an ordinary list.
+        assert_eq!(saved_after(Some(&emptied), &["duck".to_string()], None, is_known), r#"["my-lost","my-gone","duck"]"#);
+    }
+
+    #[test]
+    fn one_that_was_deleted_gets_its_place_back() {
+        let before = r#"["bit","my-a","my-lost","duck"]"#;
+        assert_eq!(place(Some(before), "my-a"), Some(1));
+        assert_eq!(place(Some(before), "clawd"), None);
+        assert_eq!(place(None, "my-a"), None);
+        assert_eq!(saved_with(Some(r#"["bit","my-lost","duck"]"#), "my-a", 1), before);
+        // The list became shorter, or is gone: at its end. It is never in there twice.
+        assert_eq!(saved_with(Some(r#"["bit",null]"#), "my-a", 3), r#"["bit","my-a"]"#);
+        assert_eq!(saved_with(None, "my-a", 3), r#"["my-a"]"#);
+        assert_eq!(saved_with(Some(r#"["my-a","bit"]"#), "my-a", 1), r#"["bit","my-a"]"#);
     }
 
     #[test]
@@ -471,8 +606,11 @@ mod tests {
         m0.leaving = Some((side, due));
         let later = due + Duration::from_secs(3600);
         assert!(c.wanderer(&m, later, &mut rng, |_| true).is_none());
-        // Answered: it may go again once its time comes.
+        // Answered: it may go again once its time comes, but not while it is stopped by an error.
         c.get_mut("clawd").unwrap().leaving = None;
+        c.get_mut("clawd").unwrap().failed = Some(Failure { text: "oops".into(), last: false });
+        assert!(c.wanderer(&m, later, &mut rng, |_| true).is_none());
+        c.get_mut("clawd").unwrap().failed = None;
         assert!(c.wanderer(&m, later, &mut rng, |_| true).is_some());
         // The neighbour isn't ready (paused, still loading): not now, later.
         let mut c = Cast::new(&lists("clawd"), &m, Duration::from_secs(60), start, &mut rng);

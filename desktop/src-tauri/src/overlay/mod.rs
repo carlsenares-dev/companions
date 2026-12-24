@@ -2,7 +2,7 @@
 //! the overlays' pages hear from the desktop.
 //!
 //! Operating systems only offer click-through for a whole window, so every overlay ignores the
-//! mouse except while the cursor is over one of its companions (the hit regions its page reports),
+//! mouse except while the cursor is over one of its companions (the parts of them its page reports),
 //! and while a press that it accepted is held (a drag). A tracker follows the global cursor and
 //! switches each overlay only on transitions. While an overlay ignores the mouse, the cursor's
 //! moves over it are sent to its page (so eyes follow the pointer over other apps, and companions
@@ -45,14 +45,15 @@ use serde_json::{json, Value};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::cast::{Cast, Rng, ShowPlace, Side, WANDER_EVERY};
+use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
 use crate::geometry::Rect;
-use crate::settings::Settings;
+use crate::made;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, SessionEvent, Snapshot, SpotRules, World};
+use crate::Parts;
 
-/// Extra room around each hit region, in logical pixels, so a companion that moved since its
-/// region was reported can still be grabbed. The runtime's regions already include its own
-/// 4 px grab margin; clicks inside this extra band reach the overlay but hit nothing.
+/// Extra room around each part of a companion that takes clicks, in logical pixels, so one that moved
+/// since its parts were reported can still be grabbed. They already include the runtime's own 4 px
+/// grab margin; clicks inside this extra band reach the overlay but hit nothing.
 const MARGIN: f64 = 2.0;
 
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
@@ -108,6 +109,12 @@ pub fn show_behind(window: &WebviewWindow) {
     platform::show_behind(window);
 }
 
+/// Brings a window in front of every app's, also while this app isn't the active one. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn show_in_front(window: &WebviewWindow) {
+    platform::show_in_front(window);
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]
@@ -134,7 +141,9 @@ pub enum Halves {
 ///   `freeze` keeps the companions in place (`alive: false`) so tests can find and hit them;
 ///   `awake` reports no idle time, so they never nap (tests without input); `away` reports an
 ///   hour of idle time and no input, so they nap as if nobody were there (measurements);
-///   `behind` keeps the app out of the way of whoever uses the computer (`stays_behind`).
+///   `behind` keeps the app out of the way of whoever uses the computer (`stays_behind`);
+///   `measure` has the pages time every frame (`app/timing.js`), and leaves out of the log what is
+///   said as often as a frame comes: with everyone on screen that would cost more than it tells.
 /// - `COMPANIONS_DEBUG_LOG`: write the log to this file instead of stdout.
 /// - `COMPANIONS_DEBUG_COMPANIONS`: who is on screen per monitor, primary first, monitors
 ///   separated by `;` (for example `clawd,chrome,terminal,explorer;chrome`).
@@ -156,6 +165,7 @@ pub struct Config {
     awake: bool,
     away: bool,
     behind: bool,
+    measure: bool,
     companions: Option<Vec<Vec<String>>>,
     /// How often the tracker samples the cursor.
     poll: Duration,
@@ -310,7 +320,7 @@ impl Config {
                 Some(path) => match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                     Ok(file) => Box::new(file),
                     Err(e) => {
-                        eprintln!("companions: cannot open debug log {path}: {e}; logging to stdout");
+                        crate::complain(std::io::stderr(), format_args!("cannot open debug log {path}: {e}; logging to stdout"));
                         Box::new(std::io::stdout())
                     }
                 },
@@ -351,6 +361,7 @@ impl Config {
             awake: flag("awake"),
             away: flag("away"),
             behind: flag("behind"),
+            measure: flag("measure"),
             companions,
             poll,
             inset,
@@ -401,7 +412,7 @@ pub struct Pointer {
     pub pressed: bool,
 }
 
-/// A companion's hit region as the runtime reports it: page pixels, overlay-local.
+/// A part of a companion that takes clicks, as the page reports it: page pixels, overlay-local.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub id: String,
@@ -430,11 +441,13 @@ pub enum HostEvent {
     PointerOut,
     /// The button was let go while a companion dragged in from another monitor was held here.
     PointerUp { x: f64, y: f64 },
-    /// Wander off over that side of the screen, if free to go (answer with `wandered`).
-    Wander { id: String, side: Side },
+    /// Wander off over that side of the screen, if free to go (answer with `wandered` and the same
+    /// `stay`: `cast::Member::stay`).
+    Wander { id: String, side: Side, stay: u64 },
     /// Comes in over that side, `at` 0..1 along it (for the top and bottom).
     Arrive { id: String, side: Side, at: f64 },
-    /// Appears the runtime's usual way: turned on in the settings, or its monitor went away.
+    /// Appears the runtime's usual way: turned on in the settings, tried again after an error, or its
+    /// monitor went away.
     Appear { id: String },
     /// Dragged in from another monitor: held under the cursor.
     Hold { id: String, x: f64, y: f64 },
@@ -444,6 +457,12 @@ pub enum HostEvent {
     Vanish { id: String },
     /// Another page changed a setting (`settings::store_set`).
     Stored { key: String, value: String },
+    /// There is a new made companion, or one has another design now (`made.rs`): `text` is
+    /// `{ "format", "version", "design" }`, `rev` the number of the change. It comes before the companion
+    /// is told to appear.
+    MadeSaved { id: String, rev: u64, text: String },
+    /// A made companion was deleted. It comes after the companion was told to vanish.
+    MadeRemoved { id: String, rev: u64 },
     /// Plugged in, on battery or saving energy: the page paces its frames for it.
     Power { mode: PowerMode },
     /// Show me (`panel::show_me`): `id` does `key` now, with the partner `with` if any; one off
@@ -473,6 +492,8 @@ pub struct OverlayConfig {
     companions: Vec<String>,
     /// Every setting (the page's store starts from these; changes come as `Stored`).
     store: BTreeMap<String, String>,
+    /// Every made companion's design (changes come as `MadeSaved` and `MadeRemoved`).
+    made: made::Listing,
     /// Said once by a companion on the primary monitor at the app's first start.
     hint: Option<Hint>,
     /// Offered once by a companion on the primary monitor, a while after it appears.
@@ -511,6 +532,7 @@ pub struct Offer {
 pub struct DebugFlags {
     log: bool,
     freeze: bool,
+    measure: bool,
     fps: Option<u32>,
 }
 
@@ -526,7 +548,7 @@ struct Overlay {
     /// Its webview was asked to use little memory (paused, hidden or nobody on it).
     memory_low: bool,
     events: Option<Channel<HostEvent>>,
-    /// Hit regions in physical pixels, margin included, and the page's number for them.
+    /// Its companions' parts that take clicks, in physical pixels, margin included, and the page's number for them.
     regions: Vec<Rect>,
     regions_seq: u64,
     /// The page grabbed a companion and holds pointer capture.
@@ -787,6 +809,30 @@ impl Overlays {
         }
     }
 
+    /// A made companion is there or has a new design: every overlay's page gets it (`text` as in
+    /// `HostEvent::MadeSaved`). The caller holds `Made::hold`, so nobody asks for it to appear before.
+    /// One that had stopped with an error gets another try with its new design.
+    pub fn made_saved(&self, id: &str, rev: u64, text: &str) {
+        let mut st = self.shared.lock();
+        for o in &st.overlays {
+            o.send(HostEvent::MadeSaved { id: id.to_string(), rev, text: text.to_string() });
+        }
+        try_again(&self.shared, &mut st, id);
+    }
+
+    /// Who stopped with an error and wasn't tried again since, for the settings window.
+    pub fn failures(&self) -> Vec<Failed> {
+        let st = self.shared.lock();
+        st.cast.members.iter().filter_map(|m| Some(Failed { id: m.id.clone(), failure: m.failed.clone()? })).collect()
+    }
+
+    /// A made companion is gone for every overlay's page. It has left the screen before.
+    pub fn made_removed(&self, id: &str, rev: u64) {
+        for o in &self.shared.lock().overlays {
+            o.send(HostEvent::MadeRemoved { id: id.to_string(), rev });
+        }
+    }
+
     /// "Show over full-screen apps" switched: every overlay at once, hidden and paused or shown
     /// again where something is full screen (on macOS also joining full-screen Spaces or not).
     pub fn set_over_full_screen(&self, on: bool) {
@@ -812,7 +858,8 @@ impl Overlays {
 
     /// Turned on or off in the settings. On: it appears on the primary monitor the runtime's usual
     /// way (an overlay that isn't up yet gets it when its page starts). Off: it goes with a puff
-    /// from whichever monitor it is on, even on its way to another. `then` gets who is on screen
+    /// from whichever monitor it is on, even on its way to another. On for one that is in the cast but
+    /// stopped with an error: it appears again where it was. `then` gets who is on screen
     /// now, still under the lock, so changes made at the same time are saved and announced in the
     /// order they happened.
     pub fn set_on_screen(&self, id: &str, on: bool, then: impl FnOnce(&[String])) {
@@ -825,6 +872,8 @@ impl Overlays {
                     o.send(HostEvent::Appear { id: id.to_string() });
                 }
                 self.shared.log(json!({ "kind": "membership", "id": id, "on": true, "monitor": primary }));
+            } else {
+                try_again(&self.shared, &mut st, id);
             }
         } else if let Some(m) = cast.remove(id) {
             if drag.as_ref().is_some_and(|d| d.id == id) {
@@ -835,7 +884,7 @@ impl Overlays {
             }
             self.shared.log(json!({ "kind": "membership", "id": id, "on": false, "monitor": m.monitor }));
         }
-        then(&cast.ids());
+        then(&st.cast.ids());
     }
 
     /// Show me from the settings window: `id` does `key` now on the overlay that has it (or its
@@ -894,6 +943,14 @@ impl Overlays {
     /// settings window opens behind all others, and no question of ours or the system's is asked.
     pub fn stays_behind(&self) -> bool {
         self.shared.config.behind
+    }
+
+    /// Brings an ordinary window of ours in front of the other apps', minimized or not, without the keyboard:
+    /// whoever types goes on where they are, also in that window. Someone in a full-screen app isn't pulled out
+    /// of it: the window is right behind that then (macOS: in front on its own Space). Main thread only.
+    pub fn raise_quietly(&self, window: &WebviewWindow) {
+        let behind = self.shared.lock().snapshot.as_ref().and_then(|s| s.full_screen_in_use());
+        platform::raise_quietly(window, behind);
     }
 
     /// Quitting: the cursor tracker and the once-a-second tick stop.
@@ -1263,6 +1320,20 @@ fn start_tracker(shared: Arc<Shared>) {
 
 // ---------- commands (the overlay page calls these) ----------
 
+/// One that stopped with an error appears again on the overlay that has it, and that is forgotten.
+/// Nothing for one that didn't stop.
+fn try_again(shared: &Shared, st: &mut State, id: &str) {
+    let State { cast, overlays, .. } = &mut *st;
+    let Some(m) = cast.get_mut(id) else { return };
+    if m.failed.take().is_none() {
+        return;
+    }
+    if let Some(o) = overlays.iter().find(|o| o.monitor.id == m.monitor) {
+        o.send(HostEvent::Appear { id: id.to_string() });
+    }
+    shared.log(json!({ "kind": "membership", "id": id, "again": true, "monitor": m.monitor }));
+}
+
 fn overlay_index(st: &State, label: &str) -> Result<usize, String> {
     st.overlays.iter().position(|o| o.label == label).ok_or_else(|| format!("{label} is not an overlay"))
 }
@@ -1270,18 +1341,21 @@ fn overlay_index(st: &State, label: &str) -> Result<usize, String> {
 /// The page is ready: it gets its monitor's world, who is on it and every setting, and passes a
 /// channel for host events. The channel is in place before the settings are read, so a change
 /// made meanwhile is in the copy or comes as `Stored` (or both: applying it twice is harmless).
+/// No made companion comes or goes meanwhile, so the page knows everyone who is on its monitor.
 #[tauri::command]
-pub async fn attach(
-    window: WebviewWindow,
-    overlays: tauri::State<'_, Overlays>,
-    settings: tauri::State<'_, Settings>,
-    events: Channel<HostEvent>,
-) -> Result<OverlayConfig, String> {
-    let shared = &overlays.shared;
+pub async fn attach(window: WebviewWindow, events: Channel<HostEvent>) -> Result<OverlayConfig, String> {
+    attach_page(&Parts::of(window.app_handle()), window.label(), events)
+}
+
+/// `attach` for the page of the overlay `label`.
+fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Result<OverlayConfig, String> {
+    let _still = parts.made.hold(); // before the overlays' lock (`made.rs`)
+    let shared = &parts.overlays.shared;
     let mut st = shared.lock();
-    let i = overlay_index(&st, window.label())?;
+    let i = overlay_index(&st, label)?;
+    transfer::let_go(shared, &mut st, &[label.to_string()]);
     let snapshot = st.snapshot.clone();
-    let State { overlays: list, cast, drag, hint, offer, power, shows, .. } = &mut *st;
+    let State { overlays: list, cast, hint, offer, power, shows, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
@@ -1292,14 +1366,12 @@ pub async fn attach(
     o.feed_seen = None;
     o.feed_out = false;
     o.world = snapshot.as_deref().and_then(|s| desktop::world_for(o, s));
-    if drag.as_ref().is_some_and(|d| d.involves(&o.label)) {
-        *drag = None;
-    }
     // Show me's it was playing are over (they answer false: their senders go).
     shows.retain(|_, (label, _)| *label != o.label);
     let companions = cast.on(&o.monitor.id);
     for m in cast.members.iter_mut().filter(|m| m.monitor == o.monitor.id) {
         m.leaving = None;
+        m.failed = None; // the page tries it anew, and says so if it stops again
     }
     let s = o.unit();
     let config = OverlayConfig {
@@ -1311,13 +1383,14 @@ pub async fn attach(
         pixel_scale: o.pixel_scale(),
         world: o.world.clone(),
         companions,
-        store: settings.values(),
+        store: parts.settings.values(),
+        made: parts.made.shown(),
         hint: if o.monitor.primary { hint.take() } else { None },
         offer: if o.monitor.primary { offer.take() } else { None },
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         paused: o.paused,
         power: power.mode,
-        debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, fps: shared.config.fps },
+        debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, measure: shared.config.measure, fps: shared.config.fps },
     };
     shared.log(json!({
         "kind": "attach", "overlay": config.label, "companions": config.companions, "paused": config.paused,
@@ -1330,7 +1403,8 @@ pub async fn attach(
     Ok(config)
 }
 
-/// The page's companions moved: their hit regions in its page pixels.
+/// The page's companions moved, or look different: the parts of them that take clicks, in its page
+/// pixels, several for each companion.
 #[tauri::command]
 pub async fn set_hit_regions(
     window: WebviewWindow,
@@ -1348,9 +1422,14 @@ pub async fn set_hit_regions(
         }
         o.regions_seq = seq;
         o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
-        if shared.logging() {
-            let by_id: serde_json::Map<String, Value> =
-                regions.iter().filter_map(|r| Some((r.id.clone(), json!(o.to_physical(r)?)))).collect();
+        if shared.logging() && !shared.config.measure {
+            // Of each companion all its parts.
+            let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
+            for r in &regions {
+                if let Some(part) = o.to_physical(r) {
+                    by_id.entry(&r.id).or_default().push(part);
+                }
+            }
             shared.log(json!({ "kind": "regions", "overlay": o.label, "physical": o.regions, "by_id": by_id }));
         }
         shared.reevaluate(&mut st)
@@ -1359,7 +1438,8 @@ pub async fn set_hit_regions(
     Ok(())
 }
 
-/// The page grabbed a companion (pointer capture started) or let it go.
+/// The page grabbed a companion (pointer capture started) or let it go; let go with a `companion`: that one
+/// isn't held any more, whatever the button does (`transfer::captured`).
 #[tauri::command]
 pub async fn set_capture(
     window: WebviewWindow,
@@ -1377,6 +1457,7 @@ pub async fn set_capture(
         o.captured = active && pressed;
         let label = o.label.clone();
         shared.log(json!({ "kind": "capture", "overlay": label, "active": active, "pressed": pressed, "companion": companion }));
+        let companion = companion.filter(|_| pressed || !active); // (late: only that nothing is held any more)
         transfer::captured(shared, &mut st, &label, active && pressed, companion);
         shared.reevaluate(&mut st)
     };
@@ -1384,8 +1465,8 @@ pub async fn set_capture(
     Ok(())
 }
 
-/// The answer to `wander`: `gone` when it went off over `side` (at `x`, page pixels, along the
-/// top or bottom), else it stayed (it was busy, or something interrupted it on the way).
+/// The answer to `wander`, with its `stay`: `gone` when it went off over `side` (at `x`, page pixels,
+/// along the top or bottom), else it stayed (it was busy, or something interrupted it on the way).
 #[tauri::command]
 pub async fn wandered(
     window: WebviewWindow,
@@ -1394,11 +1475,51 @@ pub async fn wandered(
     side: Side,
     gone: bool,
     x: f64,
+    stay: u64,
 ) -> Result<(), String> {
     let shared = &overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, window.label())?;
-    transfer::wandered(shared, &mut st, i, &id, side, gone, x);
+    transfer::wandered(shared, &mut st, i, &id, transfer::Wandered { side, gone, x, stay });
+    Ok(())
+}
+
+/// A companion that stopped with an error, for the settings window.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Failed {
+    pub id: String,
+    #[serde(flatten)]
+    pub failure: Failure,
+}
+
+/// The longest error text that is kept (characters).
+const MOST_TEXT: usize = 300;
+
+/// One of the page's companions stopped with an error and is off the screen (`runtime/index.js`: the
+/// guard). It stays in the cast and in the saved list, since nobody took it off, and the settings
+/// window says so. `last`: the page doesn't put it on screen again before the next start.
+#[tauri::command]
+pub async fn failed(window: WebviewWindow, id: String, text: String, last: bool) -> Result<(), String> {
+    page_failed(&Parts::of(window.app_handle()), window.label(), &id, &text, last)
+}
+
+/// `failed` from the page of the overlay `label`. News of a companion that isn't on its monitor (any
+/// more), or that only visited for a Show me, counts for nothing.
+fn page_failed(parts: &Parts<'_>, label: &str, id: &str, text: &str, last: bool) -> Result<(), String> {
+    let shared = &parts.overlays.shared;
+    let mut st = shared.lock();
+    let i = overlay_index(&st, label)?;
+    let State { overlays, cast, drag, .. } = &mut *st;
+    let member = cast.get_mut(id).filter(|m| m.monitor == overlays[i].monitor.id);
+    shared.log(json!({ "kind": "failed", "overlay": label, "id": id, "text": text, "last": last, "counts": member.is_some() }));
+    let Some(m) = member else { return Ok(()) };
+    let failure = Failure { text: text.chars().take(MOST_TEXT).collect(), last };
+    m.failed = Some(failure.clone());
+    if drag.as_ref().is_some_and(|d| d.id == id) {
+        *drag = None;
+    }
+    // Under the lock, so a window that attaches now hears it or finds it in its list, or both.
+    parts.panel.failed(Failed { id: id.to_string(), failure });
     Ok(())
 }
 
@@ -1423,7 +1544,7 @@ fn stage<'a>(
             return Err(format!("{w} is on its way to another monitor"));
         }
         if let Some(m) = cast.get_mut(w) {
-            m.monitor = place.monitor.clone();
+            m.moves_to(place.monitor.clone());
         }
         if let Some(left) = overlays.iter().find(|o| &o.monitor.id == from) {
             left.send(HostEvent::Vanish { id: w.to_string() });
@@ -1518,6 +1639,269 @@ mod tests {
         // No switch (Windows for now): full screen always hides, whatever was saved.
         assert!(!over_full_screen_with(None, Some("true")));
         assert_eq!(over_full_screen(None), OVER_FULL_SCREEN_DEFAULT.unwrap_or(false));
+    }
+
+    /// A page that attaches to the overlay `label`: what it starts with, and what it hears from then on.
+    fn attached(parts: &Parts<'_>, label: &str) -> (OverlayConfig, Arc<Mutex<Vec<Value>>>) {
+        let heard: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let into = Arc::clone(&heard);
+        let events = Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(text) = body {
+                into.lock().unwrap().push(serde_json::from_str(&text).unwrap());
+            }
+            Ok(())
+        });
+        (attach_page(parts, label, events).unwrap(), heard)
+    }
+
+    /// The app's parts with two monitors side by side, their overlays without pages yet, and a folder of
+    /// their own.
+    fn with_two_overlays(name: &str, test: impl FnOnce(&Parts<'_>)) {
+        let dir = std::env::temp_dir().join(format!("companions-overlay-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let settings = crate::settings::Settings::open(&dir, crate::settings::Timing::default(), Arc::new(|_| {})).settings;
+        let made = made::Made::open(&dir, Arc::new(|_| {}));
+        let (overlays, panel) = (Overlays::new(Config::from_env()), crate::panel::Panel::default());
+        let companions = crate::Companions(Some(vec!["bit".into()]));
+        let parts = Parts { settings: &settings, overlays: &overlays, panel: &panel, made: &made, companions: &companions };
+        for (n, left) in [0, 1920].into_iter().enumerate() {
+            let bounds = Rect::new(left, 0, left + 1920, 1080);
+            let monitor = Monitor { id: format!("display:{n}"), primary: n == 0, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: Vec::new() };
+            let mut st = overlays.shared.lock();
+            st.overlays.push(Overlay::new(format!("overlay-{n}"), monitor.clone(), 1));
+            st.monitors.push(monitor);
+        }
+        test(&parts);
+        settings.close();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A made companion's id, its whole file, and what the overlays get of it.
+    const MADE: &str = "my-aaaaaaaaaaaa";
+    fn whole(design: &str, notes: &str) -> String {
+        format!(r#"{{"format":"companion","version":1,"design":{design},"source":"{notes}"}}"#)
+    }
+    fn design(design: &str) -> String {
+        format!(r#"{{"format":"companion","version":1,"design":{design}}}"#)
+    }
+    /// Saves it on top of what is there.
+    fn save(parts: &Parts<'_>, text: &str) {
+        made::save(parts, MADE, text, parts.made.now(MADE).rev).unwrap();
+    }
+    fn remove(parts: &Parts<'_>) {
+        made::delete(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
+    fn bring_back(parts: &Parts<'_>) {
+        made::restore(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
+    const BLUE: &str = r#"{"color":"blue"}"#;
+    const GREEN: &str = r#"{"color":"green"}"#;
+
+    /// The events of these types among what a page heard.
+    fn only(heard: &Mutex<Vec<Value>>, types: &[&str]) -> Vec<Value> {
+        heard.lock().unwrap().iter().filter(|e| types.iter().any(|t| e["type"] == *t)).cloned().collect()
+    }
+
+    #[test]
+    fn every_page_knows_a_made_companion_before_it_shows_it_and_until_it_is_gone() {
+        with_two_overlays("made", knows_a_made_companion);
+    }
+
+    fn knows_a_made_companion(parts: &Parts<'_>) {
+        let (id, blue, green) = (MADE, BLUE, GREEN);
+        let Parts { settings, overlays, panel, .. } = parts;
+        let menu = panel.listen();
+        let (start, first) = attached(parts, "overlay-0");
+        assert!(start.made.files.is_empty() && start.companions.is_empty());
+        save(parts, &whole(blue, "1"));
+        crate::panel::put_on_screen(parts, id, true, None).unwrap();
+
+        // The second monitor's page comes later: it starts with what the first one heard.
+        let (start, second) = attached(parts, "overlay-1");
+        let listed = |rev: u64, its: u64, text: String| made::Listing { rev, files: vec![made::Entry { id: id.into(), rev: its, text }] };
+        assert_eq!(start.made, listed(2, 1, design(blue)), "its own number, and that of putting it on screen");
+        assert!(start.companions.is_empty(), "it is on the other monitor");
+
+        save(parts, &whole(blue, "2")); // another note, the same design
+        save(parts, &whole(green, "2"));
+        made::delete(parts, id, 4).unwrap();
+        assert!(overlays.cast().is_empty());
+        made::restore(parts, id, 5).unwrap();
+
+        // 1 saved, 2 on screen, 3 and 4 saved again, 5 deleted, 6 off the screen, 7 back, 8 on screen again.
+        let saved = |rev: u64, text: String| json!({ "type": "madeSaved", "id": id, "rev": rev, "text": text });
+        let removed = json!({ "type": "madeRemoved", "id": id, "rev": 5 });
+        let (appear, vanish) = (json!({ "type": "appear", "id": id }), json!({ "type": "vanish", "id": id }));
+        assert_eq!(*first.lock().unwrap(), [
+            saved(1, design(blue)), appear.clone(),
+            saved(4, design(green)),
+            vanish, removed.clone(),
+            saved(7, design(green)), appear,
+        ]);
+        assert_eq!(*second.lock().unwrap(), [saved(4, design(green)), removed.clone(), saved(7, design(green))]);
+        let on_screen = |rev: u64, ids: &[&str]| json!({ "type": "cast", "rev": rev, "companions": ids });
+        assert_eq!(*menu.lock().unwrap(), [
+            saved(1, whole(blue, "1")), on_screen(2, &[id]),
+            saved(3, whole(blue, "2")), saved(4, whole(green, "2")),
+            on_screen(6, &[]), removed,
+            saved(7, whole(green, "2")), on_screen(8, &[id]),
+        ]);
+        // A page that starts over finds it all.
+        let (again, _) = attached(parts, "overlay-0");
+        assert_eq!(again.made, listed(8, 7, design(green)));
+        assert_eq!(again.companions, [id]);
+        assert_eq!(settings.get(crate::cast::SAVED_KEY), Some(format!(r#"["{id}"]"#)));
+    }
+
+    #[test]
+    fn one_that_stopped_is_reported_and_tried_again_when_asked_or_with_a_new_design() {
+        with_two_overlays("failed", |parts| {
+            let Parts { settings, overlays, panel, .. } = parts;
+            let menu = panel.listen();
+            let (_, first) = attached(parts, "overlay-0");
+            let (_, second) = attached(parts, "overlay-1");
+            save(parts, &whole(BLUE, ""));
+            let on = |on: bool| {
+                crate::panel::put_on_screen(parts, MADE, on, None).unwrap();
+            };
+            on(true);
+            let report = |last: bool| Failed { id: MADE.into(), failure: Failure { text: "oops".into(), last } };
+            let appear = json!({ "type": "appear", "id": MADE });
+
+            // Not from a page that doesn't have it, nor about one who only visits.
+            page_failed(parts, "overlay-1", MADE, "oops", false).unwrap();
+            page_failed(parts, "overlay-0", "bit", "oops", false).unwrap();
+            assert!(page_failed(parts, "settings", MADE, "oops", false).is_err());
+            assert!(overlays.failures().is_empty() && only(&menu, &["failed"]).is_empty());
+
+            // A window opened later finds it in its list. It is in the cast and saved all the same.
+            page_failed(parts, "overlay-0", MADE, "oops", false).unwrap();
+            assert_eq!(only(&menu, &["failed"]), [json!({ "type": "failed", "id": MADE, "text": "oops", "last": false })]);
+            assert_eq!(overlays.failures(), [report(false)]);
+            assert_eq!(overlays.cast(), [MADE]);
+            assert_eq!(settings.get(crate::cast::SAVED_KEY), Some(format!(r#"["{MADE}"]"#)));
+
+            // Asked for again: it appears where it is, once.
+            assert_eq!(only(&first, &["appear"]).len(), 1);
+            on(true);
+            on(true);
+            assert_eq!(only(&first, &["appear"]), [appear.clone(), appear.clone()]);
+            assert!(overlays.failures().is_empty());
+
+            // Another design: its page has that before it tries it.
+            page_failed(parts, "overlay-0", MADE, "oops", true).unwrap();
+            assert_eq!(overlays.failures(), [report(true)]);
+            save(parts, &whole(BLUE, "2"));
+            assert_eq!(overlays.failures(), [report(true)], "the same design would only stop again");
+            save(parts, &whole(GREEN, "2"));
+            let last_two: Vec<Value> = first.lock().unwrap().iter().rev().take(2).rev().cloned().collect();
+            assert_eq!(last_two, [json!({ "type": "madeSaved", "id": MADE, "rev": parts.made.now(MADE).rev, "text": design(GREEN) }), appear]);
+            assert!(overlays.failures().is_empty());
+
+            // Taken off, or its page starts over: nothing is left of it.
+            page_failed(parts, "overlay-0", MADE, "oops", false).unwrap();
+            on(false);
+            assert!(overlays.failures().is_empty());
+            on(true);
+            page_failed(parts, "overlay-0", MADE, "oops", false).unwrap();
+            attached(parts, "overlay-0");
+            assert!(overlays.failures().is_empty());
+            assert!(only(&second, &["appear", "vanish"]).is_empty());
+        });
+    }
+
+    #[test]
+    fn an_answer_about_an_earlier_stay_on_screen_moves_nobody() {
+        with_two_overlays("stays", |parts| {
+            let overlays = parts.overlays;
+            let (_, first) = attached(parts, "overlay-0");
+            let (_, second) = attached(parts, "overlay-1");
+            save(parts, &whole(BLUE, ""));
+            crate::panel::put_on_screen(parts, MADE, true, None).unwrap();
+            // It is asked to wander to the other monitor: the number that came with it.
+            let asked = || {
+                let mut st = overlays.shared.lock();
+                st.cast.get_mut(MADE).unwrap().next_wander = Instant::now();
+                transfer::wander(&overlays.shared, &mut st);
+                assert!(st.cast.get(MADE).unwrap().leaving.is_some());
+                only(&first, &["wander"]).last().unwrap()["stay"].as_u64().unwrap()
+            };
+            let answer = |stay: u64| {
+                let gone = transfer::Wandered { side: Side::Right, gone: true, x: 1920.0, stay };
+                transfer::wandered(&overlays.shared, &mut overlays.shared.lock(), 0, MADE, gone);
+                overlays.shared.lock().cast.get(MADE).map(|m| m.monitor.clone())
+            };
+            let old = asked();
+            remove(parts);
+            assert_eq!(answer(old), None);
+            // Back before the answer came: it is where it appeared, and only there.
+            let old = {
+                bring_back(parts);
+                let old = asked();
+                remove(parts);
+                bring_back(parts);
+                old
+            };
+            let new = asked();
+            assert_ne!(old, new);
+            assert_eq!(answer(old).as_deref(), Some("display:0"));
+            assert!(overlays.shared.lock().cast.get(MADE).unwrap().leaving.is_some(), "it is still asked");
+            assert!(only(&second, &["arrive"]).is_empty());
+            assert_eq!(answer(new).as_deref(), Some("display:1"));
+            assert_eq!(answer(new).as_deref(), Some("display:1"), "and an answer counts once");
+            assert_eq!(only(&second, &["arrive"]).len(), 1);
+        });
+    }
+
+    #[test]
+    fn a_companion_its_page_let_go_is_not_carried_on() {
+        with_two_overlays("dragged", |parts| {
+            let shared = &parts.overlays.shared;
+            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            let mut st = shared.lock();
+            // Pressed on the first monitor, now over the second.
+            st.drag = Some(transfer::Drag { id: "bit".into(), press: "overlay-0".into(), host: "overlay-1".into() });
+            transfer::captured(shared, &mut st, "overlay-0", false, Some("bit".into()));
+            transfer::captured(shared, &mut st, "overlay-1", false, Some("robot".into()));
+            assert!(st.drag.is_some(), "only the overlay that shows it knows, and only of that one");
+            transfer::captured(shared, &mut st, "overlay-1", false, Some("bit".into()));
+            assert!(st.drag.is_none());
+        });
+    }
+
+    #[test]
+    fn a_companion_held_over_another_monitor_is_let_go_there_when_the_page_it_was_grabbed_on_is_gone() {
+        with_two_overlays("stranded", |parts| {
+            let shared = &parts.overlays.shared;
+            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            let (_, first) = attached(parts, "overlay-0");
+            let (_, second) = attached(parts, "overlay-1");
+            let hold = |press: &str, host: &str| {
+                let mut st = shared.lock();
+                st.pointer = Some(Pointer { x: 2000, y: 300, pressed: true });
+                st.drag = Some(transfer::Drag { id: "bit".into(), press: press.into(), host: host.into() });
+            };
+            let let_go = [json!({ "type": "pointerUp", "x": 80.0, "y": 300.0 })];
+            // Grabbed on the first monitor, carried to the second: then the first one's page starts anew.
+            hold("overlay-0", "overlay-1");
+            let (_, first_anew) = attached(parts, "overlay-0");
+            assert!(shared.lock().drag.is_none());
+            assert_eq!(only(&second, &["pointerUp"]), let_go);
+            // Or its monitor is gone; one of another monitor changes nothing.
+            hold("overlay-0", "overlay-1");
+            transfer::let_go(shared, &mut shared.lock(), &["overlay-7".into()]);
+            assert!(shared.lock().drag.is_some());
+            transfer::let_go(shared, &mut shared.lock(), &["overlay-0".into()]);
+            assert!(shared.lock().drag.is_none());
+            assert_eq!(only(&second, &["pointerUp"]).len(), 2);
+            // Held where it was grabbed: that page is gone, and there is nobody else to tell.
+            hold("overlay-1", "overlay-1");
+            let _ = attached(parts, "overlay-1");
+            assert!(shared.lock().drag.is_none());
+            for page in [&first, &first_anew] {
+                assert!(only(page, &["pointerUp"]).is_empty());
+            }
+        });
     }
 
     #[test]

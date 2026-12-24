@@ -15,7 +15,7 @@ const runtime = await createRuntime({
   designs: await loadDesigns(['duck', 'clippy']),
   world,
   input: createBrowserInput({ target: surface }),
-  storage, // optional; synchronous get/set or getItem/setItem, string keys and values
+  storage, // optional; synchronous get/set or getItem/setItem, string keys and values (unsaved: "Persistence and lifetime")
   languages: { preferred: () => navigator.languages, load: code => fetchTable(code) }, // optional (Languages, below)
   options: { companions: ['duck'], size: 5, activity: 'calm', gatherings: 'rarely',
     looks: { duck: { skin: 'gold' } } },
@@ -43,6 +43,31 @@ per companion at a time), and `runtime.isReady(id, { moves })` says whether they
 before it mounts the menu; a companion's page in the menu loads its moves before it shows its
 switches. Without `catalog` and `load`, `designs` is everyone and nothing of this applies.
 
+**Fights a host brings later.** Duels and evil spells (`engine/fights.js`) are here from the start. A host for which
+that is a lot to load for something this rare passes `fights`, a function that returns a promise of that module; the
+website's build puts one in the place of `runtime/fights-source.js`, which is what the runtime uses without the option.
+The runtime calls it when a duel or an evil spell is due and somebody is there for it, for a Show me of one, or for a
+host's `startDuel` or `turnEvil`, and only once while it loads. Nobody waits for it but that Show me or command: the
+companions go on, and the duel begins once it's here. When it can't be had (it rejects, or brings nothing), the console
+gets one warning, there are no duels, that Show me answers `failed`, and it's asked for again after ten minutes at the
+earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
+any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
+
+**Animations a person drew** (`"plays"` in a design) need `engine/plays.js`, which the engine doesn't load itself
+(`engine/plays-here.js`). A host whose designs can have some makes them moves with `withPlays(design)` from that file, as
+`runtime/made.js` and the editor's preview (`maker/stage-show.js`) do. Import it at the start of the page: a companion can get
+its first animation at any time. A design with animations in a page without it is an error when it's added, and says so.
+
+**Colors a person chose, brought later.** What a choice of colors does (`paint` in `setCompanion`) is in `engine/paint.js`,
+which is here from the start as well. The website's script has a stand-in for it (`web/paint-later.js`), and a function in the
+place of `runtime/paint-source.js` (the option `paint`) that loads the real one and hands it to the stand-in. The runtime
+(`runtime/paint.js`) calls it, once while it loads, before a companion is made whose saved settings hold a choice, and
+when one gets a choice while it runs. Nobody is seen in other colors first: the one with a saved choice isn't there
+before the code is (`ready` waits, too), and the other stays as it looks until then, though its choice is saved at once and
+`getCompanion` has it. Then there is a `companion` change. When it can't be had, the console gets one warning and the
+companion is in its skin as its design has it; the choice stays saved, and it's asked for again with the next companion
+that comes with a choice, or gets one.
+
 `canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
 and device scale, draws the companions, and clears it on destruction. Keep the canvas
 transparent and arrange pointer acceptance in the host. `createBrowserInput` defaults to
@@ -57,7 +82,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `await destroy()` cancels runs, lets their cleanup finish, clears props/effects and drawing,
   releases subscriptions, emits `destroy`, and releases the single-runtime guard. The host
   removes its own UI/listeners in response to `destroy`. The supplied canvas stays in the DOM.
-- `setOptions({ size, alive, activity, gatherings, companions, language })` changes any supplied fields.
+- `setOptions({ size, alive, activity, gatherings, companions, language, weather })` changes any supplied fields.
   `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
   `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
   parties and games, and the get-togethers abilities start) follows it, and so does every companion
@@ -66,10 +91,12 @@ different origins. The preview listens on its scene, so empty areas still reach 
   among those whose switches allow it. `gatherings` (`often`, `normal`, `sometimes`, `rarely`,
   `never`) is the host's own choice, never saved and not in the panel: it makes that clock and the
   abilities' get-togethers that much rarer or more frequent (`never`: none on their own).
-  `size` is the shared pixel scale (3–8); per-companion size remains a relative step (−2–2).
-  `language` is `'auto'` or a language's code (Languages, below), saved like `activity`.
+  `size` is the shared pixel scale (2–8); per-companion size remains a relative step (−2–2). A size between
+  the whole ones (the menu has 2.5 and 3.5 on a screen with two pixels to a point) is drawn in whole pixels of
+  the screen: on one with a single pixel to a point that is the next whole size.
+  `language` is `'auto'` or a language's code (Languages, below), saved like `activity`; so is `weather` (Weather, below).
   At creation, optional `pixelScale` (default 1) is the host's canvas pixels per size step: the
-  drawing scale is `size × pixelScale` rounded to whole pixels (a per-companion step too), and
+  drawing scale is `size × pixelScale` rounded to whole canvas pixels (a per-companion step too), and
   `getOptions().size` stays the person's choice. A host whose canvas pixels are device pixels on
   a 125 % screen passes 1.25, so every art pixel covers the same whole number of device pixels.
   At creation, optional `initialSpots: { id: { surfaceId, at: 0.5, rest: 'sit' } }` chooses
@@ -101,7 +128,24 @@ different origins. The preview listens on its scene, so empty areas still reach 
   they aren't offered as new destinations. Without `ride`
   the runtime keeps its usual following behavior.
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
-  a supplied `does` object replaces the overrides (`does: {}` restores action defaults).
+  a supplied `does` object replaces the overrides (`does: {}` restores action defaults). So does `plays`: which animations
+  somebody made it walks, flies, sleeps and fights a bug with (Skins and animations somebody made, below).
+  `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
+  from then on (what's already built stays), or `null`: its own colors.
+  `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
+  'top#4E9B47': false }`, true: it takes it, false: it stays as it is drawn, `null`: as its design says
+  (`keep` and `paint` in `design.json`, and its own colors for some skins), like one that isn't named;
+  `{}` is all of them so. It is replaced as a whole, like `does`, and is the same for every shared skin.
+  What takes the color only because of a choice is drawn nearer to it than its light and dark would have
+  it, so that a white belly in red is pink. A color's name is its part and the color on a player skin
+  (`head`, `top`, `legs`; `top-skin` and `legs-skin` for bare skin), so it survives the skin's file
+  being changed a little, and its letter on any other design; names it doesn't have do nothing. Limbs in
+  one color are `arms`, `hands`, `legs` and `feet`; where the right arm is described by itself
+  (`"right"` in its arms), it has `armsR` and `handsR` of its own, and a choice without those means both
+  arms with `arms`, and both hands with `hands`.
+  `choicesOf(design)` (`engine/skins.js`) lists them, `colorGroups(design)` (`ui/colorgroups.js`) says
+  which belong together to a person's eye and where they are, `seenOn(design)` (`ui/recolor.js`) which of
+  them each square of its pictures shows, and `engine/paint.js` has the rules.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
@@ -113,38 +157,49 @@ different origins. The preview listens on its scene, so empty areas still reach 
   others start: parties, games, fights and evil spells, helping against pests, the visits, rides
   and meetings abilities start (`hooks.playWith` and `takeAlong` refuse it), stepping aside for a
   game. A Show me still plays on it. It applies at once: it stops where it is.
+  `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
+  letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
+  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. Any
+  other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
-  yet). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
+  yet): what was chosen. It has `worn: { skin, chute }`, what the companion wears, only when one of
+  the two differs from that. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
+  (true as far as is known, for a storage without `unsaved`). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
   descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
 - At creation, `options.looks` supplies starting looks by id, for example
   `{ ares: { skin: 'golden', outfit: { head: 'crown' }, size: 1,
   parachute: { color: 'gold', pattern: 'stripes' } } }`. Each field is optional: `skin`,
   `outfit: { head, body }`, relative `size` (−2–2), and `parachute: { color, pattern }` are the same
-  as in `setCompanion`; `does` and `activity` are ignored. Built-in defaults come first, then these
+  as in `setCompanion`; `does`, `plays`, `paint` and `activity` are ignored. Built-in defaults come first, then these
   looks, then saved `companion.<id>` settings (outfit and parachute fields merge). Old individual
   choices win too. These starting looks are never saved; `setCompanion` saves the settings in
   effect as usual. `getCompanion` returns those in effect, including for a companion brought later
   by `ready` or `setOnScreen`. Unknown ids are skipped with one console warning each; unknown
-  skins and outfits are skipped with one warning each when the design loads. Without `looks`,
+  skins and outfits are skipped with one warning each when the design loads (not a skin somebody
+  made: that one may come later). Without `looks`,
   hosts keep their usual defaults. The website's `reset()` forgets saved choices and restores its page's looks;
   other hosts can do the same by clearing storage and creating the runtime again with their options.
 - `setOnScreen(id, boolean)` changes membership. One whose moves aren't here yet loads first (it
   then returns a promise) and comes unless it was taken off again meanwhile; `setOptions` with
   `companions` does the same for those missing. `getOptions()` returns the current options
   and on-screen IDs (members only, not a Show me's visitors), and for the language `language` (the
-  choice), `languageInUse` (the language whose texts are in use) and `systemLanguage` (what `'auto'`
-  picks here). Explicit initial options override saved global options and membership. A saved list with
+  choice), `languageInUse` (the language whose texts are in use), `systemLanguage` (what `'auto'`
+  picks here) and `systemLanguageFrom` (`'page'` or `'system'`: who says so). Explicit initial options override saved global options and membership. A saved list with
   only companions that no longer exist counts as none; a saved empty one starts with nobody.
   Saved ids that can't be shown (nobody here knows them, or they haven't loaded) are skipped on screen
   but keep their places in the saved list, so a start without them doesn't lose them;
   `setOnScreen(id, false)` takes one of them off the list too.
 - `on(name, callback)` returns an unsubscribe function. `change` reports `companion`,
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
-  only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`:
-  an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
-  `added`, `replaced` or `removed`; Companions that come and go, below) changes. `showMe` supplies
-  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
-  logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
+  only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
+  last failure with `last: true`: an error took it off the screen for now; When one fails, below), `designs` (`{ id, how }`:
+  `added`, `replaced` or `removed`; Companions that come and go, below) or `own` (`{ id, again, gone, rests }`:
+  Skins and animations somebody made, below) changes. `showMe` supplies
+  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
+  `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
+  rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
+  one of its squares larger than what shows and 4 pixels more (Clicks, below). `draw` comes in each frame when
+  everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
@@ -169,12 +224,18 @@ which the runtime itself notices only among those it knows.
   visit for a Show me does too. No `onScreen` change comes, since who is on screen didn't change. If
   the new one can't be loaded it rejects and everything stays as it was. One taken off by an error
   stays off until it's put on again, with its failures forgotten.
+- `setSkins(id, skins)`: other skins for one whose design has them in it (`skins` in its design, all of them, by their
+  ids; `undefined` for none), and nothing else about it is another. It goes on with what it does, also asleep, held or with
+  others, and from the next frame on it wears what was chosen, as far as that is there now. It stays the same object in
+  `inspect.all`, with another `design`. Returns `true` when that was done, `false` for one that isn't here, that has failed or
+  whose `addDesign` or `replaceDesign` is still loading: those need `replaceDesign`. (On the website always `false`.)
 - `removeDesign(id)`: takes it off the screen (with the usual `onScreen` or `visit` change), ends what
   it did with others and forgets it. It also takes an id off the saved list that is only there. The
   saved settings (`companion.<id>`) stay, so one that is added again has its look back; a host that
   wants them gone clears them in its storage.
 
-Each is followed by `change` `{ type: 'designs', id, how }`. The runtime keeps a copy of a design, so
+Each is followed by `change` `{ type: 'designs', id, how }`, but `setSkins` by `{ type: 'own', id, again, gone, rests }`
+(the next section), with all three empty. The runtime keeps a copy of a design, so
 changing the object later changes nothing. A replacement is a new companion object: ask `inspect.all[id]`
 again after a `designs` change instead of keeping the old one. A replacement that is still loading when
 the next one comes, and an add or a replacement when its companion is removed, resolve to `false` and
@@ -190,8 +251,217 @@ Known limits:
 - A group's script that goes on after a promise from outside (not a wait on a run token) can still change
   a pose after its group has ended.
 - A wider replacement stays on an edge that is now too short for it until it moves.
+- The drawn arms and legs of a companion that is gone, or has another look now, stay in memory until newer ones push them out
+  (at most 300 small pictures for the page: `limbPicture` in `engine/companion.js`).
 
-`node --test tools/made-designs.test.mjs` checks this section in Node.
+`node --test tools/made-designs.test.mjs tools/skins-in-place.test.mjs` checks this section in Node.
+
+### Skins and animations somebody made for a companion
+
+`setOwn(id, { skins, animations })` gives a companion what a person made for it: all of each kind, as `cleanOwnSkin` and
+`cleanAnimation` (`engine/own-file.js`) give them, the skins in the order they are to be listed in and of an animation
+`{ colors, follows, on, play }`. They are fitted to the companion as it is drawn today (`effective` in `runtime/own.js`), always
+into the design as it was loaded or replaced last; the skins come after ours. Each list takes the place of the one before: `[]`
+takes them all away, and a kind that is left out stays as it was.
+Clawd, whose body is a block, gets them on the drawing there is of him (`engine/block.js`). His design stays a block, without a
+`side`, and is drawn as one whenever no picture is on.
+A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
+animations in its design it takes none here.
+`runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
+`setOwn` throws there, and `setSkins` answers `false`, so a companion somebody made on Try it is replaced when its skins change and
+begins anew. A choice of a skin or an animation that isn't here is kept there too.
+
+`baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
+be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
+has the person's own things in it.
+
+`getOwn(id)` is `{ again, gone, rests }` as the last `change` of type `own` had them (below), for a page that opens later: copies, all
+empty for one nobody has made anything for (on the website always). It throws for one that isn't here, as `getCompanion` does.
+
+**Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
+
+- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
+  by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
+- Those for now and then are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+  `bit.my-000000000001`: on unless it's `false`.
+- One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
+  is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
+
+- **On screen** the companion goes on with what it does, where it is. From the next frame on it wears what
+  was chosen, if that is here now. What lies over its skin for a while (a coat of paint, Persephone's winter)
+  stays as far as it is, over the new skin (`engine/look-over.js`). It is the same object in `inspect.all`,
+  with another `design`.
+- **Not here yet,** or an id nobody knows: the set waits and is laid in when the design comes, by a load,
+  `addDesign` or `replaceDesign`. `removeDesign` leaves it for when the companion comes back. The newest set
+  always counts.
+- **An animation that is on** goes on in the middle, as long as it is still picked and its file has the same in it (another name is
+  no change). If not, its picture is off at once and what it kept for itself is put back, and the companion goes on: it walks the
+  rest of the way by itself, sleeps on, fights the bug its own way, flies on without pictures; one for now and then is over.
+  All that also holds in the hand, asleep, in a duel, in a group and in a Show me.
+- **An animation that throws** never costs the companion its place on the screen, and nobody else either. It rests from then on
+  (`"wrong"`), the companion goes on as above, and the error is reported once. It gets another try when its file has something else
+  in it, a new name too, or was gone meanwhile. (An error of the way it flies, or of anything else, is the companion's, as ever.)
+- **`change`** `{ type: 'own', id, again, gone, rests }` follows, for a set that waited after the `loaded` or
+  `designs` change its companion came with, and also when an animation has thrown or a setting changed which of them play:
+  `again[id of the skin]` is the list of drawings the person should look at (we have changed them since, or added them), `gone`
+  the ids of the skins that couldn't be fitted at all, `rests` the animations that can't play now, `[{ id, why }]`, `why` as in
+  `runtime/own.js` or `"wrong"`. The same set again changes nothing and tells nothing, nor does a setting that is nothing to them.
+- Settings aren't saved by it.
+
+Known limits:
+
+- An animation counts for how much room the companion needs as soon as it is laid in, also one that is switched off. One that is much
+  taller than the companion wakes a sleeper just under the top of the screen, which drops to the floor.
+- With more than 100 switches of missing files, an older switch can be dropped before the file it belongs to has come.
+- Each change lays all of them in anew: up to 50 ms for a drawing with many looks, twelve animations and twelve skins.
+- Drawings a file was compared with stay in memory as long as the companion's design does.
+- A setting is saved with all others of that companion: of two pages that change one at the same moment, the last one counts.
+- An error of a surface or of a pest in the middle of an animation is taken for the animation's.
+
+`node --test tools/own-runtime.test.mjs tools/own-plays-kept.test.mjs tools/own-plays-running.test.mjs` checks this section in Node.
+
+### Where a person's own companions are kept
+
+`bindMade(runtime, host)` (`runtime/made.js`) brings the files a host keeps (`engine/made-file.js`) into a
+runtime and follows them: the menu's page and an overlay of its own both use it. The host is an object with
+the same functions everywhere.
+
+What is kept is told as changes: `{ id, rev, text }`, with `text` null when it's gone. `rev` is a whole
+number from the host. Each change gets a higher one than every change before it, for all companions
+together, and no two changes share one. A page takes a change only when its `rev` is higher than what it
+has for that id, or than the list's when it has nothing. A delete is remembered with its `rev`. So changes
+can come in any order, any number of times, and by any route. The one exception is the `now` of a refusal:
+for an id the page has nothing for, it counts with any `rev`. The list doesn't have what was deleted before
+it, but a save under such an id builds on that deletion, and this is how the page learns its number.
+
+- `list()`: `{ rev, files: [{ id, rev, text }] }`.
+- `subscribe(fn)`: `fn` hears each change, the page's own too. Returns a function that ends it.
+- `save(id, text, on)`, `remove(id, on)`: `on` is the `rev` the page has for that id, 0 for none. Done only if
+  that is still the newest, else refused with `changed`. So nothing goes over, or goes away, that the page
+  hasn't seen: the host looks at what is really there first, and tells of it as a change if somebody else wrote it.
+- `restore(id, on)`: `on` is the `rev` of the deletion that is undone, 0 for one from before the host started
+  counting. There is no default for it: with a later deletion since, it is `changed`. A host that keeps more than one
+  deleted file of an id gives each row of `deleted()` a `which`, a text that means something only to itself, and gets it
+  back as `restore(id, on, which)`: then that one comes back, with `on` its own `rev`, whatever was deleted after it.
+- Each is fulfilled with its change. A refusal is `{ code, message, now }`: `now` is the change that is
+  kept, whenever the host knows it (always with `changed` and `list-not-saved`), and the page takes it by the
+  rule above.
+- `setOnScreen(id, on)`: puts it on the screen or takes it off, and keeps that. It's answered once that can
+  be seen in this page's runtime, also when it's refused because it couldn't be saved: whoever asked looks
+  who is on screen. Where others can change that too (another window, a tray), the answer is `true` or
+  `false`: whether it's on screen by the newest the host knows, so one that somebody took off meanwhile
+  stays off. A host that answers nothing did what was asked.
+- `deleted()`, if the host has one: what was deleted and can be brought back, `{ all: [{ id, rev, text, at }], more }`,
+  newest first. `rev` is the number for `restore`, `at` when it was deleted (ms since 1970). At most 50 and 4 MB of text in
+  one answer; `more: true` when some were left out. Not in it are ids that are there again, and files that are damaged or
+  from a newer version. The page reads each text like any kept file before it shows anything of it. There are no events
+  for this list: the page asks when it needs it, also before it keeps a file somebody gave, which must not take the id of
+  one in it (when no answer comes within 2 seconds, or `more` is true, it takes a new id). Without `deleted` the menu has no list of deleted ones.
+- `keepsDeleted`, if deleted ones go for good after a while: how many days they are kept. The menu says so.
+- One that was deleted before the page was loaded comes back with `restore(id, rev)` alone. Whether it was on screen then,
+  only the host can know: one that does puts it there itself, and tells of that as always. (The desktop app knows it until it's
+  started again, the preview not at all.)
+- `saveFile(id)`, if the host can save a file for the person itself: it asks where, writes exactly the text it keeps, and
+  answers `saved` or `closed` (the person didn't choose a place), or refuses with a code: `not-found`, `newer`, and with words
+  of their own `no-space`, `no-rights`, `place-gone` and `bad-place`. Nothing waits for it, since its
+  window can stay open for long. Without it the page makes a download of the same text.
+
+A host answers every request, and the page sets no timers. Numbers hold for one life of a page and are
+never stored by it. A host whose pages can outlive it (browser storage) keeps the counter with the files and
+gives numbers under one lock. Files changed from outside count from the next start, or as a change with a new
+`rev` if the host notices.
+
+A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
+animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
+the runtime: with `replaceDesign` when one changes, or with `setSkins` when only the skins in it do. Skins and
+animations are kept at hand, by the companion they are for. All skins and animations of one companion go to
+`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
+how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
+100 skins and 50 animations (`MOST_OF`).
+
+The codes: `changed`, `bad-id`, `too-big`, `too-many`, `too-much` (together), `not-a-companion`, `newer`,
+`write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
+who is on screen wasn't saved.
+
+`bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
+`kept(id)` (a companion's `{ rev, text, design, source, locked }` or null), `all()` (the companions' ids; `all(kind)`: those
+of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
+the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
+removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list;
+not in it is the file that a deleted skin of a companion somebody made has for a moment, `maker/skins-in-drawing.js`),
+`settled(id)` (a promise: all that was heard of that one so far has reached the runtime, for a skin: its companion has it;
+it never rejects) and `stop()`.
+
+For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
+with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
+`fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
+lies under that one's id all the same.
+
+What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
+shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also
+when it's gone. Nothing is ever saved on a number whose text wasn't read: such a file is `locked`, like one that a newer
+version wrote, except that a damaged one is made whole again by its next change. Only when the text says that it is of
+another kind, readable or not, what was there isn't shown any more.
+For `maker/companions.js` there are `save(id, text, on)`, `remove(id, on)` (without `on`: the newest this page knows) and `restore(id, on, which)`, which
+ask the host, take its answer and resolve to its `rev` once the runtime follows, and `put(id, design)` (shown, not kept yet).
+A file whose design is shown already changes
+nothing, and one that can't be used costs the others nothing. It puts nobody on screen: at a start the host does
+that, once `ready`. `preview/kept.js` is a host that keeps them in the browser's storage,
+`desktop/app/made-host.js` the one of the desktop app.
+
+Known limits of the preview, when it is open in two tabs:
+- Both save who is on screen in the same place, so the list of the tab that changed it last counts at the next start.
+- When both delete the same companion, only the first can bring it back: Undo in the other one says that it's gone.
+- A notice about a damaged file can be old: a tab doesn't look again when the other one has made the file whole.
+
+Another one, in one tab too: it keeps one deleted file of an id. Of two drawings for the same companion that were discarded one after
+the other, only the last can come back. (What this tab took away itself, its own Undo brings back from the tab's copy, as long as
+that is open: `maker/README.md`.)
+
+**Drawings and skins somebody still works on.** `host.drafts` has the same functions once more for these files
+(`writeDraft` and `readDraft` in `engine/made-file.js`), without `setOnScreen`: a draft is never on screen and
+changes no companion. Its id is that of the companion it's for; the draft of a skin has an id of its own, and says in its
+text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`; a runtime never does. What is different:
+- Its `rev`s are a count of their own. (Both may be kept in one place, as in the preview: then one waits for the other.)
+- `remove(id, on)`: with `on`, only if that is still the newest, else refused with `changed`. Without it any goes that was
+  told: what somebody else wrote meanwhile is told first, and refused with `changed`, too. `restore(id)` without
+  `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
+  it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
+  else deleted since.
+- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so the host doesn't
+  keep it.
+- `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
+- `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
+  under the name `file`. Any other was left as it is, and nothing is saved under its id.
+- The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host
+  doesn't know counts as a newer version's: `newer` refuses to save over it, delete it or bring it back.
+- Their limits are their own: 50 drafts, each of at most 256 KiB in bytes of UTF-8 (`MAX_FILE`). `LIMITS` isn't about them.
+
+`node --test tools/made-orders.test.mjs` feeds it every order and every repeat of list, event and answer, and
+`tools/made-contract-outside.test.mjs` plays random ones with several pages on each host (`MADE_RUNS=1000` for more).
+
+### When one leaves the others
+
+Companions that do something together (`hooks.playWith`, `hooks.takeAlong`) can each be called away at any
+moment: picked up, clicked, asked for a Show me, taken off the screen, their window gone.
+
+- Two: it's over for both at the next frame. Their script cleans up, and the one that stayed goes back to its
+  own life from where it is; up in the air or on its friend's head, it comes down first.
+- More than two: when the one that asked leaves, it's over for all of them in the same way. When a friend leaves,
+  only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
+  all of them, like the sheep lining up). One that's taken off the screen ends it for all.
+- With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
+- Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
+
+`node --test tools/meetings.test.mjs` checks this section, `tools/cut-moments.test.mjs` moves that once went wrong.
+
+### When its ground goes away
+
+A window can close while a companion stands on it, moves along it or is on its way to it. Its move ends there, as when
+it is picked up, and it falls to what is below (or `place` puts it somewhere, as `'lost'`). One that is out of sight on
+its way, in a wormhole or behind sky windows, comes out first; a way on which that takes longer shows it again itself
+(`goalOrShow` in `engine/travel.js`). A wall to lean on may be gone for a moment (a window being
+resized): only the surface below it counts on the way there. `node --test tools/closed-window.test.mjs` checks it.
 
 ### When one fails
 
@@ -204,8 +474,8 @@ Nobody took it off, so it doesn't count as switched off: no `onScreen` change co
 usual `visit` one does), it keeps its place in the saved `onScreen`, and it's back at the next start.
 Until then `getOptions().companions` leaves it out. `setOnScreen(id, true)` brings it back at once,
 `setOnScreen(id, false)` takes it off the saved list too. After its third failure it stays off until
-the next start or until `replaceDesign` brings a new design: `setOnScreen(id, true)` only reports
-`failed` once more, and `showMe.run`, `enter` and `hold` return false for it.
+the next start or until `replaceDesign` brings a new design: that change says `last: true`,
+`setOnScreen(id, true)` only reports `failed` (`last: true`) once more, and `showMe.run`, `enter` and `hold` return false for it.
 
 - The frame loop catches what its life each frame, its own drawing, its babies' and its things'
   throw, and draws the others again in the same frame. A thing or an effect that is nobody's goes alone.
@@ -251,6 +521,8 @@ longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
 old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
+A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
+whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
 
 Only one runtime may exist in the JavaScript context, including while it is being created or
 destroyed. Engine state is still shared at module scope. Await destruction before replacing it.
@@ -320,9 +592,15 @@ feet. Regenerate after changing designs, abilities, drawing or the measuring too
 
 ```sh
 node tools/idle-reach.mjs
+node tools/idle-reach.mjs --only duck   # just this one, into the table there is
 node tools/idle-reach.mjs --check
+node tools/idle-reach.mjs --check new.js   # and when it doesn't follow, the right table goes there
 node --test tools/idle-reach.test.mjs
 ```
+
+Companions made from a plan (`"plan"` in the design, `engine/plans.js`) share one entry under the plan's
+name, measured on the one with the largest outline the plan allows. `--only` leaves the table's stamp as
+it was, so `--check` still asks for a full run.
 
 Only Node 22+ is needed: no browser, server or dependencies. The tool runs real abilities,
 morphing, `drawCompanion`, `drawStage` and `drawStageFront` on a pretend clock, in the order used
@@ -369,6 +647,20 @@ around, sit, nap, pull out a bed or the deck chair, or throw a party there; one 
 nowhere else to go either (a page under a dialog), a companion fades out where it is and fades back
 in at the first spot that turns up.
 
+A world that finds something of its own that nobody may stay over gives `busy: [{ x, y }, ...]`: points on
+the screen (the website: where a control of the page takes the click), each standing for its whole pixel.
+Companions pass there, but choose no place and no open air where such a point would be within their body,
+and one that rests where one turns up moves on after a moment (`restless` and `moveOn` in `engine/acts.js`),
+also out of something it does by itself; a nap, a Show me and what it does with others go on. Its body is
+one box for all of that (`bodyAt` in `engine/companion.js`): the same at a place whatever it does there,
+as wide and as high as it is drawn while it just stands, with its own hat, and with its legs under the
+edge only while it sits. What it is drawn with for a while (a stretch, a nightcap, an arm up)
+is not part of it, so nothing it does by itself can make it leave; a host that minds what is under those
+too asks about the box it is drawn in (`restBox`; the website gives its clicks up there). `boxesAhead`
+is what to look under before a companion is there: its body where it is going, and under the edge where
+it may sit down, so that it walks on or stays standing instead of settling and leaving. Where such a
+point is known right under an edge, one only stands on that edge, for as long as it is known.
+
 A world can also offer undersides, where a companion hangs by its feet (a bat roosting):
 `undersides: [{ id, ownerId, x1, x2, y, room, scale }]`, such as a window's bottom edge or under a
 title bar. `y` is the edge it hangs from, `room` the free height below it, `scale` as on a surface.
@@ -403,7 +695,7 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 `cancel` (with `x`, `y`, `pointerId`), `key`, `activity`, `idle` (with `ms`) and `out` (the
 pointer left this page or screen: none here until it moves again). A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
-`down` handler returns true when it hits a companion; a browser/native adapter should then prevent
+`down` handler returns the companion's id when it hits one (else false); a browser/native adapter should then prevent
 the host click and retain capture until release or cancellation. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
@@ -415,13 +707,15 @@ is under it. The desktop app sends the cursor to the page of the monitor it's on
 a press or release even without movement) and `out` to the others, so a pointer on another monitor
 is out of this one's reach.
 
-An optional `clock` supplies `now()`, `requestFrame(callback)`, and `cancelFrame(handle)`.
+An optional `clock` supplies `now()`, `requestFrame(callback)`, and `cancelFrame(handle)`, and hears with
+`onError(error)`, if it has one, what goes wrong in a frame or a timer (else it's written in the console).
 The runtime wraps it in a pauseable scheduler. Engine animation uses `clockNow()`, `frame()`
 and `later()` from `engine/clock.js`; Ticki's wall clock stays real. The gallery uses its own
 pretend browser clock directly, without creating a runtime. `?timer` is a preview option.
 
 For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
-`runGroup`, `startParty`, `startDuel`, `turnEvil`, and `setBusy(id, on)` (chat suppresses games).
+`runGroup`, `startParty`, `startDuel`, `turnEvil`, `startShower` (Weather, below) and `setBusy(id, on)` (chat
+suppresses games).
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
@@ -445,6 +739,47 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
 The preview keeps its `window.__companion` console handle. Bundling, page discovery,
 visibility/reduced-motion policy and CSP are the website host's work (`web/`); desktop input
 regions belong to the desktop host.
+
+## Clicks
+
+A companion takes a click on a part of it that can be seen, up to 4 pixels beside it, or in a gap of
+up to 8 of its own squares between two such parts. Where nothing of it shows, it takes none, whatever
+its drawing says: a companion somebody made never blocks clicks on what is under it.
+
+`engine/clickable.js` works that out for each frame from the squares it was drawn with (those at least a
+quarter opaque), in cells of 2 x 2 squares: at most 24 rectangles, usually about five. A drawing that
+would need more (a large X) gets cells of 4 x 4 squares, or of 8 x 8, so that all of it that can be seen
+still takes clicks, and up to three or seven squares more beside it; it goes back to smaller ones once they
+would have done for 12 seconds. `drawCompanion` keeps them in
+`me.hit`, turned as it is. `runtime.input` asks them for the companion under a press, the one in front
+first, and a `down` returns its id (or false); `hitRegions` sends the same parts to a host that has to
+know beforehand. `me.bbox`, the box around all of its body, is for everything else (particles, where a
+bubble goes) and says nothing about clicks.
+
+While a companion stays put, a spot that took clicks goes on taking them for 12 seconds, as long as it is at
+most 8 squares from something of it that can be seen now. So an edge that comes and goes, whatever makes it do
+that, doesn't switch on and off under a still pointer. That ends as soon as it moves or is turned.
+
+Known limits:
+
+- A square in the color of the background counts as seen, and so does one with a light tint on it.
+- Dots that can be seen up to 8 squares apart take clicks like a filled area, as the gaps between them
+  are closed. A cell can take in one square more than what can be seen.
+- Nothing further than 160 squares from its feet takes clicks (112 while it's turned: it isn't drawn
+  further out then). Of a drawing in more than 24 pieces so far apart that cells of 8 x 8 squares don't
+  bring them together either, the smallest take none.
+- An arm or leg at an angle counts as the squares it covers, roughly. Of a turned companion the parts sent
+  to a host are the boxes around the turned ones, so on the website and the desktop it takes the corners
+  of those boxes too, where nothing of it is.
+- An edge that stays away for longer than 12 seconds, or swings further than 8 squares from everything that can be
+  seen, does switch under a still pointer each time it goes and comes back. (None of ours does.)
+- The check of a design looks at its drawing from the front. One that is see-through from the side, or in a picture of its
+  idle animation, passes and can't be seen then; it takes no clicks either.
+- Where a companion turned to its other side or changed its look in its place, the old one's edge goes on taking
+  clicks for up to 12 seconds.
+- What isn't drawn with its body takes no clicks: a drink or a file in its hand (`pose.hold`), a parachute, a
+  thinking bubble, a prop. What a block arm holds (a spear, a shield) is part of the arm and takes them where it can
+  be seen.
 
 ## Show me
 
@@ -476,13 +811,16 @@ they still decide themselves.
   middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
-  over before it began: nothing came of it), `replaced` (a newer Show me took it over) or `failed`
-  (an error in it or its partner ended it, or it failed too often and stays off). It throws for an
+  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
+  for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
+  (an error in it or its partner ended it, it failed too often and stays off, or it's a fight and the host
+  couldn't bring the fights). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
-  never brought here; and `puff: true`: visitors go in a puff instead of walking off (the website in
-  Still and Hidden).
+  never brought here; `puff: true`: visitors go in a puff instead of walking off (the website in
+  Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
+  its place with the companion's run token (the website's trip to a point its page chose).
 - `run(id, key, { with })` → the same, and only whether it played: true or false.
 
 A way to travel plays on any screen: to a window's or a box's edge where one shows, else somewhere
@@ -522,7 +860,8 @@ stay as written, in English. A host's own bubble text (`paintBubble`, the websit
 is drawn as it's given. The option `language` is `'auto'` (the default: the host's preferred languages)
 or a code from `LANGUAGES`. A host supplies at creation `languages: { preferred(), load(code) }`
 (`runtime/language.js`): `preferred()` its languages, best first (a browser's or the system's;
-`navigator.languages` by default), and `load(code)` that language's table (a promise of
+`navigator.languages` by default), on somebody's page also `page()`, the languages that page says it's in, which go
+before them (the menu then says “Like this page” instead of “Like the system”), and `load(code)` that language's table (a promise of
 `{ key: text }`, i18n/<code>.json, or null when there is none). The runtime loads the table in use
 before it resolves (waiting at most 3 s, then it starts in English and reports an `options` change
 once the table is in), and `setOptions({ language })` saves the choice, loads its table, calls
@@ -536,6 +875,64 @@ website gets each language in two parts: what the companions say at the start (a
 menu's texts with the menu (`web/build.mjs`; `addTexts` in `engine/i18n.js` adds them to the table
 in use).
 
+## Weather
+
+A host that wants weather brings its module, as a function that loads it, and may say whether the computer saves power:
+
+```js
+createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving: () => onBatterySaver });
+```
+
+Without `weather` there is none, and `runtime.hasWeather` is false. With it, the module is loaded the first time somebody
+chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
+window) can bring it too and never loads it. `runtime/weather.js` does all of this.
+
+`setOptions({ weather: { kind, often, started } })` changes any of the three, and `getOptions().weather` gives them:
+
+- `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
+  are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
+- `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
+  kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
+
+They are saved as `weather.started`, `weather.often` and `weather`, in this order. A host with several pages passes on
+what another page saved, with the `started` that is stored, and every page has the same shower.
+
+The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
+now), `idle()` (ms since the last input, the whole computer's if the host knows it), `saving()` (whether the computer
+saves power now), `wallNow()` (the computer's time) and `report(error)` (puts an error in the console). It takes the rest
+from the engine, as an ability does. What it returns is called in this order:
+
+- `set({ kind, often, started })`: right after it was made, and before the next step after each change. With the kind
+  `'off'` it melts quickly.
+- `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
+  have jumped, after a pause or while nobody was on screen.
+- `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
+- `drawBehind(now)`: over the castle and the things that hang behind everything (a negative `layer`), under all other
+  things and the companions. `drawFeet(now)`: over the companions, under what is drawn in front of them. `drawFront(now)`:
+  over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time when a companion
+  failed in it: then these are called again, without a step.
+- `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
+  `'still'`, `'drift'` (it moves slowly all the time, as falling snow does: the desktop draws it 15 times a second),
+  `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
+- `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
+  the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
+- `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
+  when it's made, and takes them away here.
+
+While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
+keeps what it has until then.
+
+An error in any of them ends the weather and costs nobody else anything: it's reported once, `destroy()` is called, and
+the same frame is drawn again without it. `change` `{ type: 'weather-failed', text }` says so with the error's message. A module that can't be loaded is reported once too. Weather is tried again
+when somebody changes the choice or asks for a shower, and at the next start. Known limits:
+
+- An error in what companions call themselves (`hooks.weather`) counts as theirs, as in any other move.
+- What the module waits for by itself (a promise) it has to catch itself, and can `report`.
+
+The website has no weather yet: its script has an empty `runtime/weather.js` (`WITHOUT_WEATHER` in `web/build.mjs`).
+
+`node --test tools/weather-slot.test.mjs` checks this in Node, `desktop/tests/weather.test.mjs` with the app's pages.
+
 ## The settings menu
 
 `mountSettings(options)` (`ui/panel.js`) is the one menu every host shows: the top bar (everyone's
@@ -545,18 +942,26 @@ buttons, in six groups, with buttons for its sections that stay at the top) or t
 settings page. It is plain modules in `ui/` (`panel.js` mounts and draws; `roster.js`,
 `companion-page.js`, `looks.js`, `actions.js`, `app-page.js`, `sections.js`, `undo.js` are its
 parts; `search.js` finds companions by name, then by their description; `css.js` and `theme.js` are
-its styles and colors, `strings.js` and `content.js` its texts). Its options, all but `root` and
+its styles and colors, `strings.js` and `content.js` its texts, `size.js` the steps of everyone's size). Its options, all but `root` and
 `runtime` optional:
 
 - `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
 - `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
   or `{ played, reason }`); by default `runtime.showMe.play`. The desktop app passes one that asks the overlay with the companion.
+- `putOnScreen(id, on)`: puts one of the app's own companions on screen or takes it off (a promise); by
+  default the runtime does. For a host whose companions live in other pages (the desktop app). The person's
+  own go through `made`.
+- `notices()`: what the host has to say about the whole menu, `[{ text, close() }]`, above the page. Without
+  `close` a notice has no OK and stays for as long as the host lists it. The host calls `refresh()` when
+  they change.
 - `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
   every companion's page under On screen (`label` a string or a function, so it follows the
   language): the desktop app's "Clicking it opens the settings".
-- `appSections: [{ key, icon, title, build() }]`: the host's parts of its App settings page, each a
+- `openSource()`: opens the page with the code (`SOURCE_URL` in `ui/source-code.js`) in a host whose page can't open a
+  link, like the desktop app's window. The row with it ends App settings in every host: the license asks for it.
+- `appSections: [{ key, icon, title, build(), short() }]`: the host's parts of its App settings page, each a
   card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
-  `title` a string or a function. Without any, that page is "Look and language" with only those two.
+  `title` a string or a function. `short()`, if there is one, is a name for the line under App settings in the list. Without any, that page is "Look and language" with only those two.
   The desktop app's are where companions go, starting with the system and its licenses.
 - `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
   buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
@@ -566,6 +971,38 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
 - `themeRoot`: an element that takes the menu's colors too (`ui/theme.js`: the `companions-theme`
   class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
   dialog, the desktop window's page.
+- `made`: the person's own companions, from `createMade({ runtime, host })` (`maker/companions.js`). The list
+  gets "Make your own" under App settings, with a page that takes the file of a player skin, and the page of
+  each one gets a card with its name, eyes, arms, another file and Delete. Files can be dropped anywhere on
+  the menu, or on `dropOn`, an element around it, which has `data-dropping` while files are held over it (the
+  preview gives the whole page). A picture that is dropped while the editor asks what it will be is begun with there, unless it's
+  a player skin; on the editor's page for a picture, every picture that is dropped is for that page. Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
+  `made-card.js`, `eyes.js` and `files.js`; nothing in `ui/` imports from `maker/`.)
+- `drawing`, beside `made`: `{ menu, drafts, open, check, build, copy }`, with which a person can color a companion in the menu:
+  `menu` is `createDrawingMenu` (`ui/drawing.js`: the host brings it, so that a page without the editor doesn't load it), `drafts` from `createDrafts` (`maker/drafts.js`), `open` is `createEditor` (`maker/editor/editor.js`), `check`
+  `checkDesign` (`maker/stage-check.js`) and `build` `maker/plans/free.js`'s, for the pictures of those that aren't
+  finished. `copy: { of, offered }` (`maker/copy.js`'s `copyOf`, `canCopy` in `maker/editor/from-companion.js`) puts a button at the end of
+  the page of each of ours, which begins a new one with a copy of it; without it that button isn't there. "Make your own" gets a card for it, the page of each one that was colored an Edit, and the list the ones
+  that aren't finished. The editor stands over the list and the page, below the top bar, and is left with Back or
+  Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
+  stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
+  and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
+  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
+  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
+  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
+  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
+  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
+  `animations: { animations, open }` is for a page of a person's animations, which the menu doesn't have yet: `animations` from `createAnimations`
+  (`maker/own-animations.js`), and `open` is `createPlayEditor` (`maker/editor/play-editor.js`).
+- `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
+  card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
+  or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:
+  `list()` gives `[{ id, name, category }]` by name, `picture(id, size)` an app's icon at that many pixels a side, up to 256, as
+  `{ width, height, data }` (it rejects when there is none), and `named(fileName)` the app of the list that a dropped file stands for, or
+  null: one that is dropped alone opens its three. `appIcons` is `{ menu, read }`: `createIconsMenu` (`ui/app-icons.js`: the host brings it, like
+  `ui/drawing.js`) and `readIcon` (`maker/app-icon/reader.js`). The page asks for the list each time it's opened, for the
+  small icons when they come into view, and waits for nothing forever. It keeps and logs neither names nor icons; only
+  the companion that was made has the app's name. Such a companion isn't saved as a file (`maker/README.md`). The desktop app gives both (`desktop/app/installed.js`).
 - `nonce`: for the `<style>` element, below.
 
 It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
@@ -575,10 +1012,22 @@ A change of many switches at once (a group's All on and All off, Reset what it d
 beside its button for ten seconds or until the next change (`ui/undo.js`). It writes nothing when
 another tab of the site has changed that companion since.
 
-It returns `show()`, `hide()`, `destroy()`, `choose(id)` (that companion's page), `openApp(section)`
-(the App settings page, scrolled to that card) and `refresh()` (draws again; for a host whose own
-parts changed). It follows the runtime's `change` events, so changes made elsewhere show at once,
-and redraws in the new language when the `language` option changes.
+It returns `show()`, `hide()` (shown again it's the menu, also when somebody was coloring), `destroy()`,
+`choose(id)` (that companion's page), `openApp(section)`
+(the App settings page, scrolled to that card), `openMake()` (the page "Make your own", as a click on it in the
+list; without `made` nothing happens), `openMake({ draw: true })` (on into the editor with a new companion, as a click on
+"Start coloring" there; whatever is open is left as with any other way out, and without `drawing` it stays on the page), `refresh()` (draws again; for a host whose own
+parts changed), `takeFiles(files)` (as if they had been dropped on it: for files that came before it was
+there), `stopped(id, { last })` (one of them stopped with an error in another page of the host: its page says
+so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
+`finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
+stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
+never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
+nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
+resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
+is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
+on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
+once, and redraws in the new language when the `language` option changes.
 
 Its texts go through `tr(key, english, vars)` (`engine/i18n.js`): the menu's under `menu.<key>`
 with the English in `ui/strings.js`, and the names and descriptions of companions, groups,
@@ -607,10 +1056,26 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs three scripts inside it: `scroll` fails when a redraw moves the list, the page or a
+websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
-stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`). Name one to run only that. It uses the
-engines this computer has. `--root <checkout>` checks another checkout's menu. The scripts press,
+stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
+than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
+change the color of just what was clicked, with the mouse, by touch and with the keyboard (`menu-colors.js`), `made`, on the preview, when a skin's
+file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
+the preview, when somebody who colors a companion loses something of it, whichever way they leave, when a redraw
+of the menu touches the editor, or when a late answer opens a page (`menu-drawing.js`; the order of late answers is in
+`tools/drawing-menu.test.mjs`), `skins`, there too, when the same goes wrong with a skin somebody makes for a companion, or when it can't be
+put on, changed, deleted or brought back (`menu-skins.js`; every answer it can get is in `tools/skins-menu.test.mjs`), `apps`, on the preview
+with made-up apps, when somebody can't get from an app's icon to a companion, with the mouse or the keyboard, or when the three stand
+still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons-menu.test.mjs`), and `texts`,
+in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
+languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
+a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
+lies over something, breaks, or isn't translated (`menu-texts.js`). Coloring a companion, with its drafts and the
+editor, is looked at in each language that has the texts for it. The page draws those scroll bars itself, so the
+answer doesn't depend on the computer.
+`--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
+run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had
-no effect, so nothing passes because nothing happened; the third script, `steps`, checks that
+no effect, so nothing passes because nothing happened; the script `steps` checks that
 (`menu-steps.js`).

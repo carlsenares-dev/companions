@@ -16,7 +16,7 @@ import { petalsOf, petals, floatHeart } from './hearts.js';
 import { doveProp, flyDove, skyBy } from './doves.js';
 
 const GREEN = ['#4E9A4F', '#2F6B36', '#7CC36F'];
-const HALF = 10, TALL = 24;      // the arch: how far either side of her its posts stand, and how high its top is (her pixels)
+const HALF = 9, TALL = 19;       // the arch: how far either side of her its posts stand, and how high its top is (her pixels)
 const STEPS = 30;                // pixels along each half, from the ground to the top
 
 // A point along one half of the arch (side -1 or 1), t from the ground (0) to the top (1): up the
@@ -31,7 +31,7 @@ function along(side, t) {
 // its roses `bloom` 0..1 open, faded by `fade` (browning, and alpha).
 function bowerProp(me) {
   const roses = petalsOf(me);
-  const prop = { kind: 'bower', owner: me, alpha: 1, grow: 0, bloom: 0, fade: 0 };
+  const prop = { kind: 'bower', redraw: 'still', owner: me, alpha: 1, grow: 0, bloom: 0, fade: 0 };
   prop.draw = () => {
     const ctx = env.ctx, s = me.s;
     const dot = (p, col) => { ctx.fillStyle = prop.fade ? blendHex(col, '#9A7A50', prop.fade) : col; ctx.fillRect(Math.round(me.x + (p.x - 0.5) * s), Math.round(me.y + (p.y - 1) * s), s, s); };
@@ -98,7 +98,7 @@ export default {
         gear.next = now + rand(1800, 3200);
         const s = me.s;
         if (Math.random() < 0.5) petals(me, me.x + rand(-6, 6) * s, me.y - (TALL - 2) * s, 1, 2);
-        else floatHeart(me, me.x + 5 * s, me.y - 15 * s, { size: 0, vy: -4, life: 1400 });
+        else floatHeart(me, me.x + 5 * s, me.y - 12 * s, { size: 0, vy: -4, life: 1400 });
       }
     },
     async wakeUp(g) {

@@ -48,9 +48,9 @@ export function addTexts(code, texts = {}) {
 
 // The supported language closest to a list of preferred ones, best first (navigator.languages,
 // the system's languages, a page's lang): 'de-AT' → 'de', 'pt' → 'pt-BR', 'zh-CN' → 'zh-Hans'.
-// Traditional Chinese has no table yet, so it moves on to the next preference. English when
-// nothing fits.
-export function matchLanguage(tags = []) {
+// Traditional Chinese has no table yet, so it moves on to the next preference. `otherwise` when
+// nothing fits: English, unless somebody wants to know.
+export function matchLanguage(tags = [], otherwise = 'en') {
   for (const tag of tags) {
     const [base, ...rest] = String(tag ?? '').trim().toLowerCase().split(/[-_]/);
     if (!base) continue;
@@ -62,7 +62,7 @@ export function matchLanguage(tags = []) {
     const code = Object.keys(LANGUAGES).find(c => c.toLowerCase() === base);
     if (code) return code;
   }
-  return 'en';
+  return otherwise;
 }
 
 // A text in the current language: the table's text under key, else the English. A counted text

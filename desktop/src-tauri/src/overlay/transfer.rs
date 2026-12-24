@@ -41,7 +41,9 @@ pub(super) fn drag_host(st: &State) -> Option<String> {
     st.drag.as_ref().filter(|d| d.host != d.press).map(|d| d.host.clone())
 }
 
-/// A page grabbed one of its companions (pointer capture) or let go.
+/// A page grabbed one of its companions (pointer capture) or let go. With a companion, letting go means
+/// that this one isn't held any more though the button may still be down: it has another design now, or
+/// it stopped. Then the overlay that shows it says so, whichever has the mouse.
 pub(super) fn captured(shared: &Shared, st: &mut State, label: &str, active: bool, companion: Option<String>) {
     if active {
         if let Some(id) = companion.filter(|id| st.cast.get(id).is_some()) {
@@ -50,6 +52,12 @@ pub(super) fn captured(shared: &Shared, st: &mut State, label: &str, active: boo
         return;
     }
     let Some(d) = &st.drag else { return };
+    if let Some(id) = companion {
+        if d.id == id && d.host == label {
+            st.drag = None;
+        }
+        return;
+    }
     if d.press != label {
         return;
     }
@@ -74,6 +82,14 @@ fn drop_held(shared: &Shared, st: &mut State) {
     let (x, y) = o.to_page(p.x, p.y);
     o.send(HostEvent::PointerUp { x, y });
     shared.log(json!({ "kind": "transfer", "how": "drop", "id": d.id, "overlay": o.label, "x": x, "y": y }));
+}
+
+/// The pages of these overlays are gone or start anew: a companion held through one of them is let go,
+/// also on the page of another monitor that shows it by now.
+pub(super) fn let_go(shared: &Shared, st: &mut State, gone: &[String]) {
+    if st.drag.as_ref().is_some_and(|d| gone.iter().any(|label| d.involves(label))) {
+        drop_held(shared, st);
+    }
 }
 
 /// The cursor moved (or a button changed) while a companion may be held: hand it to the overlay
@@ -106,8 +122,7 @@ pub(super) fn follow(shared: &Shared, st: &mut State, p: super::Pointer, release
     target.feed_out = false;
     let (label, monitor) = (target.label.clone(), target.monitor.id.clone());
     if let Some(m) = st.cast.get_mut(&d.id) {
-        m.monitor = monitor;
-        m.leaving = None;
+        m.moves_to(monitor);
     }
     shared.log(json!({ "kind": "transfer", "how": "hold", "id": d.id, "from": d.host, "to": label, "x": x, "y": y }));
     if let Some(drag) = &mut st.drag {
@@ -135,18 +150,30 @@ pub(super) fn wander(shared: &Shared, st: &mut State) {
     let Some(m) = cast.get_mut(&id) else { return };
     let Some(o) = overlays.iter().find(|o| o.monitor.id == m.monitor) else { return };
     m.leaving = Some((side, now));
-    o.send(HostEvent::Wander { id: id.clone(), side });
+    o.send(HostEvent::Wander { id: id.clone(), side, stay: m.stay });
     shared.log(json!({ "kind": "transfer", "how": "wander", "id": id, "overlay": o.label, "side": side, "toward": to }));
 }
 
-/// The page of overlay `i` answers a `Wander`: `gone` over `side` (at logical `x`), or stayed.
-pub(super) fn wandered(shared: &Shared, st: &mut State, i: usize, id: &str, side: Side, gone: bool, x: f64) {
+/// What a page answers to a `Wander`: whether it is `gone` over `side` (at `x` in its page's pixels), or
+/// stayed. `stay` is the number that came with the request.
+pub(super) struct Wandered {
+    pub side: Side,
+    pub gone: bool,
+    pub x: f64,
+    pub stay: u64,
+}
+
+/// The page of overlay `i` answers a `Wander` for the companion `id`.
+pub(super) fn wandered(shared: &Shared, st: &mut State, i: usize, id: &str, Wandered { side, gone, x, stay }: Wandered) {
     let State { cast, overlays, monitors, .. } = &mut *st;
     let from = &overlays[i];
     let Some(m) = cast.get_mut(id) else { return };
-    m.leaving = None;
-    if m.monitor != from.monitor.id {
-        // Moved meanwhile (its monitor went away, or it was dragged): the page's news is old.
+    if m.stay == stay {
+        m.leaving = None;
+    }
+    if m.stay != stay || m.monitor != from.monitor.id {
+        // Moved meanwhile (its monitor went away, or it was dragged), or taken off the screen and put
+        // there again: the page's news is old.
         shared.log(json!({ "kind": "transfer", "how": "stale", "id": id, "overlay": from.label }));
         return;
     }
@@ -165,7 +192,7 @@ pub(super) fn wandered(shared: &Shared, st: &mut State, i: usize, id: &str, side
     let x_desktop = from.area.left + (x * from.unit()).round() as i32;
     let Some(target) = overlays.iter().find(|o| o.monitor.id == to) else { return };
     let at = entry_at(&target.monitor, side, x_desktop);
-    m.monitor = to;
+    m.moves_to(to);
     // A target whose page isn't attached gets it in its first configuration instead.
     target.send(HostEvent::Arrive { id: id.to_string(), side: enters, at });
     shared.log(json!({ "kind": "transfer", "how": "arrive", "id": id, "from": from.label, "to": target.label, "side": enters, "at": at }));

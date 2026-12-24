@@ -9,7 +9,9 @@ import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { strand } from './webthread.js';
 
-const HALF = 13, TALL = 15, SAG = 4;           // the twigs' distance from the middle, their height, and how far the web sags (his pixels)
+const TALL = 15, SAG = 4;                      // the twigs' height and how far the web sags for one as tall as he is (his pixels)
+// The twigs' distance from the middle and their height for one of its size.
+const sizeOf = me => ({ half: Math.max(8, Math.ceil(me.shapes.normal.bw / 2) + 5), tall: Math.max(8, me.shapes.normal.bh + 2) });
 const UP = 2;                                  // how far off the ground he lies
 const TWIG = ['#6B4A2B', '#8A6238', '#4F9A4B'];
 const naps = new WeakMap();
@@ -17,14 +19,17 @@ const naps = new WeakMap();
 // A hammock at x0() on y: `web` of its threads spun (0..1), rocked `swing` pixels to the side.
 function hammock(me, at) {
   const o = { kind: 'webhammock', owner: me, web: 0, up: 0, swing: 0, alpha: 1 };
-  const web = (rows, n) => {
+  const { half, tall } = sizeOf(me), k = tall / TALL, threads = Math.max(2, Math.round(2 * k));
+  // Threads from the first of these [height, sag] to the second, more of them in a larger one.
+  const web = ([high, low], n) => {
+    const rows = Array.from({ length: threads }, (_, i) => high.map((v, j) => lerp(v, low[j], i / (threads - 1)) * k));
     const p = at(), s = me.s, ctx = env.ctx, a = ctx.globalAlpha;
     if (!p) return;
     ctx.globalAlpha = a * o.alpha;
     for (const [i, [high, sag]] of rows.entries()) {
-      const part = Math.max(0, Math.min(1, o.web * n - i));
+      const part = Math.max(0, Math.min(1, (o.web * n * threads) / 2 - i));
       if (part <= 0) continue;
-      const y = p.y - high * s, x1 = p.x - HALF * s, x2 = lerp(x1, p.x + HALF * s, part);
+      const y = p.y - high * s, x1 = p.x - half * s, x2 = lerp(x1, p.x + half * s, part);
       strand(s, { x: x1, y }, { x: x2, y }, (sag + o.swing * 0.25) * s * part);
     }
     ctx.globalAlpha = a;
@@ -34,9 +39,9 @@ function hammock(me, at) {
     if (!p) return;
     const a = ctx.globalAlpha; ctx.globalAlpha = a * o.alpha;
     for (const side of [-1, 1]) {
-      const h = Math.round(TALL * o.up), x = Math.round(p.x + side * HALF * s - s / 2);
+      const h = Math.round(tall * o.up), x = Math.round(p.x + side * half * s - s / 2);
       for (let r = 0; r < h; r++) { ctx.fillStyle = TWIG[r % 3 === 1 ? 1 : 0]; ctx.fillRect(x, Math.round(p.y - (r + 1) * s), s, s); }
-      if (o.up >= 1) { ctx.fillStyle = TWIG[2]; ctx.fillRect(x + side * s, Math.round(p.y - (TALL - 1) * s), s, s); ctx.fillRect(x + side * s, Math.round(p.y - TALL * s), 2 * s * side, s); }
+      if (o.up >= 1) { ctx.fillStyle = TWIG[2]; ctx.fillRect(x + side * s, Math.round(p.y - (tall - 1) * s), s, s); ctx.fillRect(x + side * s, Math.round(p.y - tall * s), 2 * s * side, s); }
     }
     ctx.globalAlpha = a;
     web([[12, SAG - 1], [11, SAG]], 4);
@@ -53,8 +58,8 @@ export default {
       const me = g.me, p = me.pose;
       standHere(me);
       setShape(me, 'normal', 'front');
-      const base = me.anchor && baseOf(me.anchor), q = base?.geom(), s = me.s;
-      const fits = q && !q.at && base.kind !== 'text' && me.x - (HALF + 1) * s >= q.x1 && me.x + (HALF + 1) * s <= q.x2 && (q.room == null || q.room > (TALL + 4) * s);
+      const base = me.anchor && baseOf(me.anchor), q = base?.geom(), s = me.s, { half, tall } = sizeOf(me);
+      const fits = q && !q.at && base.kind !== 'text' && me.x - (half + 1) * s >= q.x1 && me.x + (half + 1) * s <= q.x2 && (q.room == null || q.room > (tall + 4) * s);
       if (fits) {
         const bed = hammock(me, () => { const now = base.geom(); return now && { x: now.x1 + (me.anchor?.dx ?? me.x - now.x1), y: now.y }; });
         naps.set(me, bed);

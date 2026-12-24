@@ -56,7 +56,7 @@ export default {
         if (Math.random() < 0.4) spark(me);
       });
       me.rot = 0; me.jump = 0; me.rotAround = 'feet';
-      if (base?.geom()) me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 };
+      if (base?.geom() && me.anchor) me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 };
       // WHOOMP: flames shoot up all around it and out along the ground, and the pest is gone.
       setShape(me, 'normal');
       pulse(me, 'squash');
@@ -80,7 +80,7 @@ export default {
       const xb = me.x, back = geo ? clamp(xb - dir * 8 * s, geo.x1 + half, geo.x2 - half) : xb;
       await animate(320, g, t => { me.x = lerp(xb, back, t); me.jump = 4 * 3 * s * t * (1 - t); });
       me.jump = 0;
-      if (base?.geom()) me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 };
+      if (base?.geom() && me.anchor) me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 };
       pulse(me, 'squash');
       await wait(200, g);
     } finally {

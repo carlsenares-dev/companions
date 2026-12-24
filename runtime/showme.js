@@ -17,7 +17,8 @@
 //                             free spot on screen for it), 'paused' (the runtime isn't running),
 //                             'partner' (nobody to take part, or not that one), 'elsewhere' (it's on
 //                             another screen), 'unknown' (no such key), 'nothing' (nothing came of it),
-//                             'replaced' (a newer Show me took it over) or 'failed' (an error in it, or
+//                             'replaced' (a newer Show me took it over, or somebody picked one of them up or
+//                             took it off while something loaded for it) or 'failed' (an error in it, or
 //                             its partner, ended it, or it had too many and stays off).
 //                             `elsewhere`: ids on screen in another runtime (the desktop's other
 //                             monitors), never brought here as visitors; `puff`: visitors leave in a
@@ -33,14 +34,15 @@ import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
 import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
+import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft, home } from '../engine/world.js';
 import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/travel.js';
-import { skyWindowsFit } from '../engine/skywindows.js';
+import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
-import * as fights from '../engine/fights.js';
 import { play as playWithPointer } from '../engine/pointer.js';
+import { canWander } from '../engine/wander.js';
 import { leaveOver } from './edges.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
@@ -50,17 +52,19 @@ const ROLES = {
   'basketball.catch': 'basketball.throw', // catching: a shooter
   'party.join': 'party.host',             // joining a party: one who throws it
 };
+const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
 const PARTNER_WAIT = 6000;                // ms a friend has to get ready for an own thing done with it (one walking in needs a few seconds)
 const NAP = 12000;                        // ms of a nap (a click wakes it sooner)
 const LONGEST = 5 * 60000;                // ms after which a Show me counts as over, whatever happens
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
-// order), known(id), barred(id) (failed too often: it stays off), ready(ids), companion(id), started(),
+// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
 // free(me), joins(me, asker), emit.
 export function createShowMe(rt) {
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
   const waiting = new Set();              // promises waiting for a frame condition
+  let turns = 0;                          // which Show me was asked for first, while something loads for one
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
   // ---------- what there is to show ----------
@@ -254,7 +258,12 @@ export function createShowMe(rt) {
       if (me.anchor) { me.anchor.rest = 'lounge'; applyRest(me, me.anchor); }
       return true;                    // (it may lounge where it is, at once)
     },
-    wander: g => acts.flyAround(g),   // slowly through open air (engine/wander.js)
+    // Slowly through open air (engine/wander.js). Where there's none above it, it goes first to a place that has some.
+    async wander(g) {
+      const me = g.me;
+      if (!canWander(me)) await to(g, goal(me, [elsewhere], spot => standingAt(me, spot, () => canWander(me))));
+      await acts.flyAround(g);
+    },
     lean: g => to(g, acts.chooseSpot(g.me, { only: 'lean' })),
     text: g => to(g, acts.chooseSpot(g.me, { only: 'text' })),
     sunglasses: g => acts.sunglasses(g),
@@ -270,17 +279,20 @@ export function createShowMe(rt) {
   function stepOf(me, key) {
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
+    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
+    if (isPlayName(key) && !playsFor(me.design)?.playOf(me, key)) return g => { couldnt(g.me, 'skin'); return true; };
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }
 
-  // Starts it: its runs (the runtime's), with the partner where it has one.
-  function start(me, key, partner) {
+  // Starts it: its runs (the runtime's), with the partner where it has one. `own`: the host's own version of a move that one
+  // does alone.
+  function start(me, key, partner, own) {
     const both = script => async (gA, gB) => { await Promise.all([out(gA), out(gB)]); await script(gA, gB); };
     switch (key) {
       case 'home': return rt.run(me, g => acts.goHome(g));
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => fights.duel(gA, gB)));
+      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(together.basketball));
@@ -298,7 +310,7 @@ export function createShowMe(rt) {
           await together.danceAlong(g, together.partyOn());
         });
       default: {
-        const step = stepOf(me, key);
+        const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it.
         if (partner) rt.run(partner, async () => {});
         return rt.run(me, async g => {
@@ -328,7 +340,8 @@ export function createShowMe(rt) {
   const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
   const run = async (id, key, options) => (await play(id, key, options)).played;
 
-  async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
+  async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false, step = null } = {}) {
+    const turn = ++turns, before = new Map(rt.cast.map(m => [m, { held: m.held, member: !rt.visiting(m) }]));
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
     if (rt.barred(id)) return no('failed');                    // failed too often: it stays off
@@ -346,11 +359,16 @@ export function createShowMe(rt) {
     } else partnerId = partnerOf(me, key, away);
     if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
+    const equipped = FIGHTS.has(key) ? !!rt.fights.code || await rt.fights.bring() : key !== 'skywindows' || await bringSky();
     if (rt.destroyed() || !rt.started()) return no('paused');
+    if (!equipped) return no('failed');                        // a fight or the sky windows, and they can't be had
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
+    // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
+    const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
+    if ([me, partner].some(m => m && newer(m))) return no('replaced');
 
-    const session = { me, key, members: new Set([me, partner].filter(Boolean)), played: true, reason: null };
+    const session = { me, key, turn, members: new Set([me, partner].filter(Boolean)), played: true, reason: null };
     for (const m of session.members) {
       const older = sessions.get(m);
       if (older) Object.assign(older, { played: false, reason: 'replaced' });
@@ -358,7 +376,7 @@ export function createShowMe(rt) {
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
-    start(me, key, partner);
+    start(me, key, partner, step);
     await frameUntil(over(session), LONGEST);
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.

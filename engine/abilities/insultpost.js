@@ -16,7 +16,7 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface } from './company.js';
+import { free, beside, sameSurface, asOne } from './company.js';
 import { swearing } from './grawlix.js';
 import { RUDEST, insult, lookAs, openScroll } from './insultscroll.js';
 import { writeOne } from './poisonpen.js';
@@ -165,7 +165,7 @@ export default {
     const due = !me.idle || clockNow() - (me.postedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
     const some = friends.length >= 2 && chance(0.8) ? friends.slice(0, 2) : friends.slice(0, 1);
-    if (some.length && hooks.playWith?.(me, some, post)) { me.postedAt = clockNow(); return; }   // together from here
+    if (some.length && hooks.playWith?.(me, some, asOne(post))) { me.postedAt = clockNow(); return; }   // together from here
     await writeOne(g);
   },
 };
