@@ -271,6 +271,10 @@ Known limits of what is kept:
   where an app is, an app on a network share or with its icon there is left out, no permission is asked for, and the list is forgotten
   with the window. On a Mac an app is also left out when its Info.plist can't be read, is larger than 1 MB or unfolds into more than
   100,000 entries: macOS itself gets stuck on such a one when it's asked for the app's name.
+  The page for it is the menu's (`ui/app-icons.js`), under "Make your own": it asks for the list when it's opened, for the small icons
+  when they come into view and for the one at 256 pixels when an app is picked. An app dropped on the window is told by its file's
+  name. Known limits: while the app still works on the list, "Try again" waits for that same list. An app dragged from the Windows Start menu
+  may bring no file, and then nothing happens. The settings window's closing waits for a "Use it" as for every change (`tests/app-icons.test.mjs`).
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -1524,8 +1528,7 @@ of these once.
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
   together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
-  the drawings somebody still works on, `tests/drawing.test.mjs` coloring one in the window, and
-  `tests/skins.test.mjs` a skin for one.
+  the drawings somebody still works on, and `tests/drawing.test.mjs` coloring one in the window.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.

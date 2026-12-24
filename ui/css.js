@@ -15,8 +15,6 @@ const rules = String.raw`
 &, & * { box-sizing: border-box; }
 & [hidden] { display: none !important; }
 & button, & input { font: inherit; color: inherit; }
-/* (An iPhone zooms the page in at any field with smaller letters, and it stays that way.) */
-@media (pointer: coarse) { & input:is([type="text"], [type="search"]) { font-size: 16px; } }
 & button { cursor: pointer; }
 & button:focus-visible, & input:focus-visible, & [tabindex]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 & .ic { display: inline-grid; place-items: center; flex: none; }
@@ -232,12 +230,10 @@ const rules = String.raw`
 & .look-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; padding: 11px 0; border-top: 1px solid var(--line); }
 & .card-head + .look-row { border-top: 0; padding-top: 0; }
 & .look-label { display: grid; align-content: start; gap: 2px; color: var(--muted); font-size: 13px; padding-top: 5px; min-width: 0; }
-& .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
+& .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: break-word; }
 & .look-body { display: grid; gap: 9px; min-width: 0; }
 & .look-body > .seg { justify-self: start; }
 & .look-body > .btn { justify-self: start; }
-& .look-body > .btn[aria-disabled] { color: var(--dim); cursor: default; }
-& .look-body > .hint { overflow-wrap: anywhere; }
 & .weather-about { margin: 6px 0 12px; }
 & .strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; padding: 3px 3px 5px; margin: -3px -3px -5px;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
@@ -266,7 +262,6 @@ const rules = String.raw`
 & .pchip.on { background: var(--acc-soft); box-shadow: 0 0 0 2px var(--acc); }
 & .chute { display: grid; justify-items: center; gap: 4px; padding: 7px 8px 5px; border: 0; border-radius: 11px; color: var(--muted); font-size: 11.5px; background: var(--well); }
 & .chute.on { color: var(--acc-text); background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
-& .chute .stillmark { margin-inline-start: 4px; vertical-align: -2px; }
 & .strip .show { margin-left: 6px; }
 
 /* actions: a switch, the name and Show me, in one or two columns. (No grid: beside a scroll bar that takes room, WebKit
@@ -337,6 +332,42 @@ const rules = String.raw`
 & p.draft-name { color: var(--muted); }
 & .draft-does { display: flex; gap: 4px; }
 
+/* "From an app" (app-list.js, app-icons.js): the apps, and the one that was picked with what its icon becomes.
+   (Not .apps and .app: those are the desktop's own, in App settings.) */
+& .app-list h1, & .app-head h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+& .app-list h1 + .hint { margin-top: 3px; font-size: 13px; }
+& .app-back { height: 28px; margin: -5px 0 5px -9px; padding: 0 11px 0 7px; gap: 5px; }
+& .app-find { position: sticky; top: 0; z-index: 2; margin: 4px calc(-1 * var(--pad)) 0; padding: 8px var(--pad); background: var(--card); }
+& .app-find .search { margin: 0; }
+& .app-why { margin: 8px 2px 0; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+& .app-list .tiles { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); padding: 2px 0 0; }
+& .app-list .tile-pick { height: 100%; align-content: start; gap: 6px; padding: 10px 4px 8px; }
+& .app-list .tile-pick:focus-visible { outline-offset: -2px; }   /* (the search over them would cover what is outside) */
+& .app-list .empty { padding: 12px 2px 0; }
+& .app-list .empty .app-does { margin-top: 0; }
+& .app-list .tile-pic { width: 36px; height: 36px; }
+& .app-list .tile-pic canvas, & .app-icon canvas { display: block; width: 100%; height: 100%; }
+& .app-list .tile small { margin-top: -6px; font-size: 11.5px; line-height: 1.2; color: var(--muted); }
+& .app-list .tile-pick[aria-disabled] { cursor: default; }
+& .app-list .tile-pick[aria-disabled] .tile-name { min-height: 0; -webkit-line-clamp: 1; color: var(--muted); }   /* (why it has no icon stands in the place of a second line: no row gets higher when that comes) */
+& .app-letter { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 24%; background: var(--well); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; font-weight: 650; }
+& .app-head { display: flex; align-items: center; gap: 14px; }
+& .app-head > div { min-width: 0; }
+& .app-icon { flex: none; width: 48px; height: 48px; }
+& .app-icon .app-letter { font-size: 21px; }
+& .app-line { margin: 2px 0 0; min-height: 1.45em; color: var(--ink-2); overflow-wrap: anywhere; }
+& .app-ways { display: flex; gap: 10px; margin-top: 16px; }
+& .app-way { flex: none; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 14px; background: var(--stage); }
+& .app-way:hover { border-color: var(--line-2); }
+& .app-way[aria-checked="true"] { border-color: var(--acc); background: var(--acc-soft); }
+& .app-way[aria-disabled] { cursor: default; }
+& .app-way canvas { display: block; }
+& .app-no { margin: 14px 0 0; color: var(--ink-2); font-weight: 600; overflow-wrap: anywhere; }
+& .app-does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+& .app-does .btn[aria-disabled] { background: none; color: var(--dim); border-color: var(--line); font-weight: 500; cursor: default; }
+& .app-does .btn.primary[aria-disabled] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); }
+& .app-does .btn.primary[aria-busy][aria-disabled] { border-color: transparent; }
+
 /* "Make your own": the place to drop a file, and what came of the last ones */
 & .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 16px 28px; margin-bottom: 14px; border: 1.5px dashed var(--line-2); border-radius: 13px; background: var(--well); text-align: center; }
 & .drop p { margin: 0; }
@@ -383,6 +414,7 @@ const rules = String.raw`
 & .btn[aria-pressed="true"] { color: var(--acc-text); background: var(--acc-soft); border-color: var(--acc-line); }
 & .made-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 13px; border-top: 1px solid var(--line); }
 & .made-does { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+& .made-does .hint { flex: 1 1 180px; align-self: center; }
 & .hint.of-file { margin-top: 8px; text-align: right; }
 & .hint.of-file + .hint.of-file { margin-top: 2px; }
 
@@ -443,6 +475,7 @@ const rules = String.raw`
   & .index-in { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 30px;
     -webkit-mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
   & .card { padding: 12px 12px 14px; }
+  & .app-find { margin-inline: -12px; padding-inline: 12px; }
   & .look-row { grid-template-columns: 1fr; gap: 8px; }
   & .look-label { padding-top: 0; }
   & .act { flex-basis: 100%; }

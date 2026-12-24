@@ -38,20 +38,23 @@ import { takeDrops } from './files.js';
 //   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js),
 //   copy (of: maker/copy.js: copyOf, offered: maker/editor/from-companion.js: canCopy; without it nothing of ours is offered as a copy on its page) },
 //   beside `made`: with it a person can color companions here. The editor stands over the list and the page; without it
-//   there is no trace of it. With `skins` in it, { menu (skins-menu.js: createSkinsMenu), skins (maker/own-skins.js: createSkins),
-//   open (maker/editor/skin-editor.js: createSkinEditor) }, a person can color skins of their own, too, on a companion's page.
+//   there is no trace of it.
+// apps: the apps installed on this computer, beside `made`: { list() → [{ id, name, category }], picture(id, size) → { width, height, data }:
+//   its icon at that many pixels, named(fileName) → the app a dropped file stands for, or null }, promises all (desktop/app/installed.js).
+// appIcons: { menu (app-icons.js: createIconsMenu), read (maker/app-icon/reader.js: readIcon) }, which only the host loads. With both of
+//   these a person can have a companion made of an app's icon; without them there is no trace of it.
 // notices(): what the host has to say about the whole menu, [{ text, close() }], above the page until it's closed
 //   (without close: for as long as the host lists it).
 // openSource(): opens the page where the code is (ui/source-code.js), for a host in which a link can't.
 // themeRoot: the host's element around the panel that takes the same theme (the sheet, the window).
 // It lists the companions whose designs are here: a host that loads them when needed brings every
 // design first (runtime.ready(ids, { moves: false })).
-export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notices = () => [], switches = [], appSections = [], openSource = null, rows = () => [], brand = true, pause = true, themeRoot = null, made = null, drawing = null, dropOn = null }) {
+export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notices = () => [], switches = [], appSections = [], openSource = null, rows = () => [], brand = true, pause = true, themeRoot = null, made = null, drawing = null, apps = null, appIcons = null, dropOn = null }) {
   const { all, cast } = runtime.inspect;
   const companions = inListOrder(Object.values(all));   // (read again when some come or go: reread)
-  const look = readLook(runtime);
+  const look = readLook(runtime), hasApps = !!(made && apps && appIcons);
   // It opens on the first companion of the list that is on screen (a host can choose another).
-  // (view 'maker': the editor is over the page, which is still the one of `behind`.)
+  // (view 'maker': the editor is over the page, which is still the one of `behind`. 'apps': the page that belongs to "Make your own".)
   const state = { view: 'companion', behind: null, chosen: companions.find(me => cast.includes(me)) || companions[0], query: '', pop: null, more: false,
     recolor: { id: null, open: false, at: -1 } };   // (recolor.js: of the companion with this id)
   const play = showMe || ((id, key, options) => runtime.showMe?.play?.(id, key, options) ?? false);
@@ -75,7 +78,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     unfinished: () => maker?.list() ?? { fresh: [], changed: new Set() },
     openDraft: id => maker.openDraft(id),
     draftPicture: (one, size) => maker.pictureOf(one, size),
-    makeSub: () => t(maker ? 'made.entrySubBoth' : 'made.entrySub'),
+    makeSub: () => t(`made.entrySub${maker ? 'Both' : ''}${hasApps ? 'Apps' : ''}`),
     setFilter: v => setLook('filter', v),
     setList: v => setLook('list', v),
   });
@@ -83,7 +86,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   container.append(top, said, body);
   const undo = createUndo({ container, redraw: queue });
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost, goTo,
-    show: id => choose(id), skins: () => ownSkins,
+    openApps: hasApps ? openApps : null,
+    named: hasApps ? file => apps.named(file) : null,
+    show: id => choose(id),
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     leavePage: id => {
       if (isNarrow()) showList();
@@ -97,7 +102,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     isOurs: target => container.contains(target) || isFree(),
     opened: el => {
       undo.clear();
-      wentOn();
+      mine.left();
       Object.assign(state, { behind: state.view, view: 'maker', pop: null });
       body.toggleAttribute('data-maker', true);
       body.append(el);
@@ -110,10 +115,11 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       Object.assign(state, { view: state.behind, behind: null });
       if (state.view === 'make') mine.loadDeleted();
     } });
-  const ownSkins = (maker && drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw: queue, focus: focusLost,
-    show: id => choose(id), deletedChanged: mine.loadDeleted })) || null;
-  // Another page is open now: what was said on the last one is over.
-  function wentOn() { mine?.left(); ownSkins?.left(); }
+  const icons = hasApps ? appIcons.menu({ apps, read: appIcons.read, made, main, say: undo.say, redraw: queue, focus: focusLost, goTo,
+    back: () => { openMake(); goTo('made:app'); },
+    addMade: (what, isHere) => mine.addMade(what, () => state.view === 'apps' && !isCovered() && isHere()),
+    change: maker && (what => maker.openNew(what, 'apps:change', openMake)),
+    usePicture: maker && (file => maker.openPicture(file, 'apps:picture', openMake)) }) : null;
   // The editor's place isn't the menu's to draw, to measure or to look for something in.
   const inMaker = node => !!node?.closest?.('.companion-maker');
   const ours = selector => [...container.querySelectorAll(selector)].filter(node => !inMaker(node));
@@ -164,7 +170,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // The host's notices. Drawn again only when they change, so that a screen reader reads each once.
   let drawn = '';
   function renderNotices() {
-    const theirs = notices(), list = [...theirs, ...maker?.notices(theirs) ?? []], now = JSON.stringify([language(), ...list.map(n => [n.text, !!n.close])]);
+    const theirs = notices(), list = [...theirs, ...maker?.notices(theirs) ?? [], ...mine?.notices(theirs) ?? []], now = JSON.stringify([language(), ...list.map(n => [n.text, !!n.close])]);
     if (now === drawn) return;
     drawn = now;
     said.replaceChildren(...list.map(({ text, close }, i) => h('div', { class: 'notice' }, h('p', {}, text),
@@ -243,7 +249,6 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       get room() { return main.clientWidth ? main.clientWidth - (isNarrow() ? 48 : 84) : Infinity; },
       undoable: (from, what, partial) => undoable(from, what, Object.keys(partial)[0], () => runtime.setCompanion(state.chosen.design.id, partial)),
       say: undo.say, hold,
-      ownSkins: me => ownSkins?.row(me) ?? null,
     },
     onScreen, underSwitch,
     toggleOnScreen: me => toggleOnScreen(me),
@@ -257,8 +262,10 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   };
   function renderPage() {
     back.lastChild.textContent = t('allCompanions');
-    page.replaceChildren(...(state.view === 'app' ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump, openSource })
-      : state.view === 'make' ? mine.page(maker) : companionPage(pageCtx, state.chosen)));
+    const now = state.view === 'app' ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump, openSource })
+      : state.view === 'make' ? mine.page(maker) : state.view === 'apps' ? icons.page() : companionPage(pageCtx, state.chosen);
+    // (That one's elements are the same each time, and stay where they are.)
+    if (state.view !== 'apps' || now.some((node, i) => node !== page.childNodes[i])) page.replaceChildren(...now);
     fitAbout();
   }
   // More stands under a description only when some of it is cut off.
@@ -301,6 +308,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     renderTop();
     renderNotices();
     roster.render();
+    settleIcons();
     if (state.view !== 'maker') renderPage();   // (behind the editor it waits)
     putBack();
     // (On a phone the list and a page hide one another. An entry of the list can be hidden by a search.)
@@ -312,6 +320,10 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     lost = had && !container.contains(focused());
     if (!container.inert) { instead = []; wanted = null; }     // (while it's locked nothing takes the focus: lock)
     requestAnimationFrame(fit);
+  }
+  // The page with the apps is over when another one is open, and nothing on it moves while it can't be seen.
+  function settleIcons() {
+    if ((state.behind ?? state.view) !== 'apps') icons?.left(); else icons.rest(state.view === 'maker' || isCovered());
   }
   // Scrolls something back into view, on the page also from under the section buttons at its top.
   function reveal(node) {
@@ -333,8 +345,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // function it returns puts them back after a redraw. The rows are new elements then, WebKit (the
   // Mac app, Safari) starts the list and the page over when their content is replaced inside a size
   // container (css.js: `container`), and Chrome moves the list to follow the row that had the focus.
-  // Another page starts at its top.
-  const shownPage = (view = state.behind ?? state.view) => (view === 'companion' ? state.chosen.design.id : view);
+  // Another page starts at its top, but for the list of apps: that one says where it was.
+  const shownPage = (view = state.behind ?? state.view) => (view === 'companion' ? state.chosen.design.id : view === 'apps' && icons.step === 'one' ? 'apps:one' : view);
   const rowsOf = () => [...page.querySelectorAll('.strip, .index-in, .away')];
   let drawnPage = null;
   function scrolled() {
@@ -344,7 +356,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       drawnPage = shownPage();
       if (!same) jumped = null;
       roster.list.scrollTop = listTop;
-      main.scrollTop = same ? pageTop : 0;
+      main.scrollTop = same ? pageTop : state.view === 'apps' ? icons.top : 0;
       if (same) rowsOf().forEach((row, i) => { if (rows[i]) [row.scrollLeft, row.scrollTop] = rows[i]; });
     };
   }
@@ -434,7 +446,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const offDrops = mine && takeDrops(dropOn ?? container, {
     over(on) {
       dropHere.querySelector('b').textContent = t('made.dropNow');
-      dropHere.querySelector('b + span').textContent = t('made.dropNowSub');
+      dropHere.querySelector('b + span').textContent = t(hasApps ? 'made.dropNowSubApps' : 'made.dropNowSub');
       dropHere.hidden = !on;
       dropOn?.toggleAttribute('data-dropping', on);
     },
@@ -447,16 +459,17 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
 
   // On a phone one pane covers the other, and the keyboard's focus goes along: into the page when it
   // opens (its first button, Back), and from there back to its entry in the list.
-  const leaves = pane => isNarrow() && pane.contains(focused());
+  const leaves = pane => isNarrow() && pane.contains(focused()), isCovered = () => isNarrow() && container.dataset.pane === 'list';
   function showPage() {
     const follow = leaves(roster.el);
     container.dataset.pane = 'page';
     render();
-    if (follow) back.focus();
+    if (follow && !page.contains(focused())) back.focus();
   }
   function showList() {
     const follow = leaves(main);
     container.dataset.pane = 'list';
+    settleIcons();
     if (follow) roster.focusChosen();
   }
 
@@ -466,7 +479,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     if (!Object.hasOwn(all, id)) return false;
     maker?.leave();
     const changed = state.chosen !== all[id] || state.view !== 'companion';
-    if (changed) { undo.clear(); wentOn(); }
+    if (changed) { undo.clear(); mine?.left(); }
     Object.assign(state, { chosen: all[id], view: 'companion', pop: null, more: changed ? false : state.more });
     showPage();
     roster.scrollTo(all[id]);
@@ -477,7 +490,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function openApp(section) {
     maker?.leave();
     undo.clear();
-    wentOn();
+    mine?.left();
     Object.assign(state, { view: 'app', pop: null });
     showPage();
     main.scrollTop = 0;
@@ -488,9 +501,17 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // The page that makes a companion of the person's own.
   function openMake() {
     maker?.leave();
-    if (state.view !== 'make') { undo.clear(); wentOn(); }
+    if (state.view !== 'make') { undo.clear(); mine.left(); }
     Object.assign(state, { view: 'make', pop: null });
     mine.loadDeleted();
+    showPage();
+  }
+  // The page on which somebody picks one of the apps on this computer. app: one that is picked already.
+  function openApps(app = null) {
+    maker?.leave();
+    if (state.view !== 'apps') { undo.clear(); mine.left(); }
+    Object.assign(state, { view: 'apps', pop: null });
+    icons.open(app);
     showPage();
   }
   // The same for somebody who asks for it, in the list or through the host: what came of earlier files is over.
@@ -505,7 +526,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function destroy() {
     if (!alive) return;
     maker?.destroy();
-    ownSkins?.destroy();
+    icons?.left();
     alive = false;
     off(); offDestroy(); offDrops?.(); unheard(); mine?.destroy();
     undo.destroy();
@@ -517,7 +538,13 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   render();
   return {
     show: () => { container.hidden = false; requestAnimationFrame(fit); },
-    hide: () => { if (maker?.leave()) render(); container.hidden = true; },   // (shown again, it's the menu)
+    // (Shown again, it's the menu, and in the place of the page with the apps the one that leads there.)
+    hide: () => {
+      const wasOpen = maker?.leave(), wasApps = state.view === 'apps';
+      if (wasApps) { state.view = 'make'; mine.loadDeleted(); }
+      if (wasOpen || wasApps) render();
+      container.hidden = true;
+    },
     destroy, choose, openApp, openMake: makeAnew,
     refresh: queue,     // the host's parts changed (the desktop's list of apps)
     // One of them stopped in another page of the host (last: it stays off until the next start).

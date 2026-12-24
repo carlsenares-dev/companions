@@ -982,11 +982,15 @@ its styles and colors, `strings.js` and `content.js` its texts, `size.js` the st
   Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
   stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
   and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
-  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
-  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
-  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
-  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
-  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
+- `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
+  card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
+  or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:
+  `list()` gives `[{ id, name, category }]` by name, `picture(id, size)` an app's icon at that many pixels a side, up to 256, as
+  `{ width, height, data }` (it rejects when there is none), and `named(fileName)` the app of the list that a dropped file stands for, or
+  null: one that is dropped alone opens its three. `appIcons` is `{ menu, read }`: `createIconsMenu` (`ui/app-icons.js`: the host brings it, like
+  `ui/drawing.js`) and `readIcon` (`maker/app-icon/reader.js`). The page asks for the list each time it's opened, for the
+  small icons when they come into view, and waits for nothing forever. It keeps and logs neither names nor icons; only
+  the companion that was made has the app's name. Such a companion isn't saved as a file (`maker/README.md`). The desktop app gives both (`desktop/app/installed.js`).
 - `nonce`: for the `<style>` element, below.
 
 It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
@@ -1048,8 +1052,9 @@ change the color of just what was clicked, with the mouse, by touch and with the
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
 the preview, when somebody who colors a companion loses something of it, whichever way they leave, when a redraw
 of the menu touches the editor, or when a late answer opens a page (`menu-drawing.js`; the order of late answers is in
-`tools/drawing-menu.test.mjs`), `skins`, there too, when the same goes wrong with a skin somebody makes for a companion, or when it can't be
-put on, changed, deleted or brought back (`menu-skins.js`; every answer it can get is in `tools/skins-menu.test.mjs`), and `texts`,
+`tools/drawing-menu.test.mjs`), `apps`, on the preview with made-up apps, when somebody can't get from an app's icon to a companion,
+with the mouse or the keyboard, or when the three stand still (`menu-apps.js`; late, crossed and missing answers are in
+`tools/app-icons-menu.test.mjs`), and `texts`,
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,

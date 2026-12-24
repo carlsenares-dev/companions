@@ -17,8 +17,6 @@
 //   visits.next()                              something is being opened that needs a moment. Gives a function: whether it's still wanted
 //   visits.during(promise)                     something is under way that a window that closes waits for. Gives the promise
 //   visits.tell(text)                          says it above the menu until it's closed
-//   visits.turn                                a number that changes whenever something is opened or left: as long as it's the same, what
-//                                              was being opened then is still wanted
 //   isOpen, leave, notices, finish, focus, unsaved: as the panel asks for them
 //
 // A visit (v below) has what begin was given: id, which changes when it goes on as another one; from, the key (data-focus) of what
@@ -285,7 +283,6 @@ export function createVisits(ctx) {
     },
     next, during, tell, leave, notices,
     get isOpen() { return visit !== null; },
-    get turn() { return turn; },
     focus() { visit?.editor.focus(); },
     // Before the host closes the menu: what is open is taken over before this returns, and sent. While something is under way,
     // once more after it. The editor stays, in case the window does. Resolves to words for the first thing that would be lost with

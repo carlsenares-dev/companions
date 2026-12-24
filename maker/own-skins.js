@@ -75,7 +75,6 @@ const isOfBody = key => /^(front|side|left)([.@]|$)/.test(key);
 //                               it isn't known yet: prepare(companion) resolves when it is
 //   all(companion), get(companion, id)      { skin, locked, on }: on says which change it is, for change and remove. locked: a
 //                               newer version wrote it, so it's only shown
-//   noMore(companion)           why there can't be one more, { code, text }, or null. `add` is refused with just that
 //   asKept(companion, skin)     that skin as `change` would keep it now, when that can be another (maker/skins-in-drawing.js)
 //   isFree(id)                  nothing has this id and nothing had it
 //   isThere(id)                 something is kept with this id, also when this version can't read it
@@ -89,7 +88,6 @@ function ourPlace(runtime, files) {
   const { all } = runtime.inspect;
   const adding = new Set();
   const of = ({ skin, locked }) => ({ skin, locked, on: files.rev(skin.id) });   // (a damaged one is made whole again by the next change)
-  const noMore = () => (new Set([...files.all(SKIN), ...adding]).size < MOST_OF[SKIN] ? null : say('too-many', 'made.take.no.too-many-skins').refused);
   // Only what can be read again is kept.
   function textOf(id, skin) {
     const text = writeSkin({ for: id, skin }), { problem, locked } = readKept(text, { id: skin.id });
@@ -106,15 +104,13 @@ function ourPlace(runtime, files) {
     // Its design as we made it: what it wears and does here can have skins and animations of somebody's own laid in.
     bare: id => runtime.baseOf(id),
     on: files.on,
-    noMore,
     all: id => files.of(id).skins.map(of),
     get(id, skin) { const file = files.file(skin); return file?.kind === SKIN && file.for === id ? of(file) : null; },
     isFree: skin => !files.rev(skin),
     isThere: skin => (files.now(skin)?.text ?? null) !== null,
     revOf: (id, skin) => files.rev(skin),
     async add(id, skin) {
-      const refused = noMore();
-      if (refused) throw Object.assign(new Error('There are as many skins as there may be.'), { code: refused.code, refused });
+      if (new Set([...files.all(SKIN), ...adding]).size >= MOST_OF[SKIN]) throw Object.assign(new Error('There are as many skins as there may be.'), { code: 'too-many', ...say('too-many', 'made.take.no.too-many-skins') });
       adding.add(skin.id);
       try { await files.save(skin.id, textOf(id, skin), 0); } finally { adding.delete(skin.id); }
     },
@@ -672,11 +668,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     }),
   ];
   const skins = {
-    ready, canHave,
-    // Why "Use it" would have no room for one more skin of this companion, { code, text }, or null: for a menu, before somebody colors one.
-    // (Another window can take the last place meanwhile. Then that is what `use` answers.)
-    noMore: id => (canHave(id) ? placeOf(id).noMore(id) : null),
-    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent,
+    ready, canHave, list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent,
     // Sends all that isn't kept yet now, as in maker/drafts.js (whose own flush does it too).
     flush: async options => { await work.flush(options); return unsent(); },
     // fn(companion, answer) hears of every change of its skins, its drafts and what it wears. answer: as from keep, when it's about a draft this page has sent.
