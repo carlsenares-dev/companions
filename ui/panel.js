@@ -83,7 +83,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   container.append(top, said, body);
   const undo = createUndo({ container, redraw: queue });
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost, goTo,
-    show: id => choose(id), skins: () => ownSkins,
+    show: id => choose(id), skins: () => ownSkins, sees, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     leavePage: id => {
       if (isNarrow()) showList();
@@ -111,7 +111,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       if (state.view === 'make') mine.loadDeleted();
     } });
   const ownSkins = (maker && drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw: queue, focus: focusLost,
-    show: id => choose(id), deletedChanged: mine.loadDeleted })) || null;
+    show: id => choose(id), sees, deletedChanged: mine.loadDeleted })) || null;
   // Another page is open now: what was said on the last one is over.
   function wentOn() { mine?.left(); ownSkins?.left(); }
   // The editor's place isn't the menu's to draw, to measure or to look for something in.
@@ -336,6 +336,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // Another page starts at its top.
   const shownPage = (view = state.behind ?? state.view) => (view === 'companion' ? state.chosen.design.id : view);
   const rowsOf = () => [...page.querySelectorAll('.strip, .index-in, .away')];
+  // Whether somebody sees this page now: not behind the editor, and not behind the list on a phone.
+  function sees(which) { return state.view !== 'maker' && shownPage() === which && !(isNarrow() && container.dataset.pane === 'list'); }
   let drawnPage = null;
   function scrolled() {
     const listTop = roster.list.scrollTop, pageTop = main.scrollTop, rows = rowsOf().map(row => [row.scrollLeft, row.scrollTop]);

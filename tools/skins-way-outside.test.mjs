@@ -1034,7 +1034,7 @@ for (const isThere of [true, false]) each(isThere ? '“Bring back”, and someb
   assert.ok(save.asked && !keptIn(me, 'Sunset'), 'it’s under way');
   if (!isThere) { await me.page(GHOST); me.find('skins:make').focus(); }
   save.go(); await passes(500);
-  assert.ok(keptIn(me, 'Sunset'), 'it’s back');
+  assert.ok(filesOf(me.w, whose).some(one => one.name === 'Sunset'), 'it’s back');
   if (isThere) assert.ok(me.names().includes('Sunset') && !me.names().includes('Mist'), JSON.stringify([me.names(), me.words()]));
   else { assert.deepEqual([me.names(), me.focus()], [['Mist'], 'skins:make']); isSaid(me, 'Sunset'); }
   me.whose = whose;
@@ -1309,13 +1309,15 @@ each('A companion from a newer version of the app: its skins can be put on, and 
 // ---------- 9. steps by chance ----------
 // Somebody does whatever there is to do, a few hundred times. What has to be there is written down in the simplest way: for each of their
 // skins its colors and its name, kept, unfinished or thrown away. After every step all of it has to be found, with these colors.
-const RUNS = Number(process.env.WAY_RUNS) || 6, SEED = Number(process.env.WAY_SEED) || 0, STEPS = 40;
+const RUNS = Number(process.env.WAY_RUNS) || 150, SEED = Number(process.env.WAY_SEED) || 1000, STEPS = 40;
 async function byChance(t, seed) {
   const random = randomFrom(seedOf(`skins way ${seed}`)), one = list => list[Math.floor(random() * list.length)], chance = p => random() < p;
   const kind = HOSTS[seed % 2], whose = [BIT, ID][Math.floor(seed / 2) % 2], trail = [];
   let me = await begin(t, kind, { whose }), worn = null, names = 0;
-  const kept = new Map(), halves = new Map(), thrown = [];      // name -> look, and what was thrown away: { name, look, half }
+  const kept = new Map(), halves = new Map(), thrown = [], dropped = new Map();      // name -> look, what was thrown away: { name, look, half }, and changes that were discarded: name -> looks
   const fails = (what, error) => { throw new Error(`run ${seed} (${kind}, ${whose === ID ? 'one somebody made' : 'one of ours'}): ${what}\n  ${trail.join('\n  ')}${error ? `\n${error.stack}` : ''}`); };
+  // (Changes discarded less than a minute before their skin was deleted can come back with it: maker/README.md, known limits. No minute goes by here.)
+  const alsoBack = name => { const half = looks().halves.get(name); if (!halves.has(name) && dropped.get(name)?.includes(half)) halves.set(name, half); };
   const looks = () => { const base = baseOf(me), of = skin => lookOf(base, skin); return { kept: new Map(filesOf(me.w, whose).filter(one => !['Fern'].includes(one.name)).map(one => [one.name, of(one)])), halves: new Map(draftsOf(me.w, whose).map(({ name, source }) => [name ?? source.skin.name, of(source.skin)])) }; };
   // All that must be there now. open: the one that is being colored.
   async function holdsTrue() {
@@ -1336,12 +1338,16 @@ async function byChance(t, seed) {
     if (isNew) await me.make(); else await me.goOn(name);
     if (!isNew) { if (kept.has(name)) worn = name; const was = halves.get(name) ?? kept.get(name), now = me.now(); if (now.look !== was || now.name !== name) fails(`${name} opens as something else`); }
     if (isNew) await me.call(name);
-    const start = me.now();
+    // Now and then nothing can be saved for a moment: while somebody colors, or at “Use it”.
+    const start = me.now(), isRough = chance(0.2);
+    if (isRough) me.w.refuse.add('drafts.save');
     await color();
-    const made = me.now(), isUsed = chance(0.45), way = one(Object.keys(WAYS));
-    trail.push(`${isNew ? 'a new one' : 'on with'} ${name}, ${isUsed ? 'used' : `left: ${way}`}`);
+    if (isRough) { await passes(1000); me.w.refuse.clear(); }
+    const made = me.now(), isUsed = chance(0.45), way = one(Object.keys(WAYS)), no = isUsed && chance(0.25) ? one(['made.save', 'drafts.save', 'settings.save']) : null;
+    trail.push(`${isNew ? 'a new one' : 'on with'} ${name}${isRough ? ' (drafts.save refused meanwhile)' : ''}, ${isUsed ? `used${no ? ` (${no} refused at first)` : ''}` : `left: ${way}`}`);
     if (isUsed) {
-      await me.used();
+      if (no) { me.w.refuse.add(no); await me.used(); me.w.refuse.clear(); }
+      if (!no || me.isOpen()) await me.used();
       if (me.isOpen()) fails(`${name} couldn’t be used`);
       kept.set(name, made.look); halves.delete(name); worn = name;
       return;
@@ -1364,7 +1370,7 @@ async function byChance(t, seed) {
       await me.does('delete', name); await passes(100);
       kept.delete(name); halves.delete(name);
       trail.push(`${name} is deleted`);
-      if (chance(0.4)) { await me.does('undo', name); await passes(200); kept.set(name, was.look); if (was.half) halves.set(name, was.half); trail.push('and Undo'); } else { thrown.push(was); await passes(11000); }
+      if (chance(0.4)) { await me.does('undo', name); await passes(200); kept.set(name, was.look); if (was.half) halves.set(name, was.half); alsoBack(name); trail.push('and Undo'); } else { thrown.push(was); await passes(11000); }
     },
     discard: async () => {
       const all = [...halves.keys()].filter(name => !kept.has(name) || name === worn);
@@ -1373,7 +1379,7 @@ async function byChance(t, seed) {
       await me.does('discard', name); await passes(100);
       halves.delete(name);
       trail.push(`the unfinished ${name} is discarded`);
-      if (chance(0.4)) { const key = me.key('undo', name) ?? me.key('undo'); await me.press(key); await passes(200); halves.set(name, half); trail.push('and Undo'); } else { if (!kept.has(name)) thrown.push({ name, half }); await passes(11000); }
+      if (chance(0.4)) { const key = me.key('undo', name) ?? me.key('undo'); await me.press(key); await passes(200); halves.set(name, half); trail.push('and Undo'); } else { if (kept.has(name)) dropped.set(name, [...dropped.get(name) ?? [], half]); else thrown.push({ name, half }); await passes(11000); }
     },
     back: async () => {
       const all = thrown.filter(({ name }) => !kept.has(name) && !halves.has(name) && thrown.findLast(other => other.name === name));
@@ -1384,13 +1390,24 @@ async function byChance(t, seed) {
       thrown.splice(thrown.indexOf(was), 1);
       if (was.look) kept.set(name, was.look);
       if (was.half) halves.set(name, was.half);
+      alsoBack(name);
       trail.push(`${name} is brought back`);
       await me.page(whose);
+    },
+    // Another window, where somebody begins one or makes one.
+    other: async () => {
+      if (kept.size + halves.size > 7) return;
+      const name = `Skin ${++names}`, window = await me.w.open(), isUsed = chance(0.5);
+      trail.push(`${name} is ${isUsed ? 'made' : 'begun'} in another window`);
+      if (isUsed) await has(window, whose, name, one(STARTER)); else await begun(window, whose, name, one(STARTER));
+      await settle(); window.close(); await passes(100);
+      const now = looks();
+      if (isUsed) { kept.set(name, now.kept.get(name)); if (kind === 'preview') worn = name; } else halves.set(name, now.halves.get(name));
     },
     window: async () => { trail.push('the window closes and opens'); if (await me.finish() !== null) fails('it says that something is lost'); await start_again(); },
   };
   for (let i = 0; i < STEPS; i++) {
-    const step = one(['new', 'on', 'on', 'on', 'wear', 'delete', 'discard', 'back', 'window']);
+    const step = one(['new', 'on', 'on', 'on', 'wear', 'delete', 'discard', 'back', 'other', 'window']);
     if (step === 'new' && kept.size + halves.size > 7) continue;
     try { await steps[step](); } catch (error) { if (error.message.startsWith('run ')) throw error; fails(`“${step}” went wrong: ${error.message}`, error); }
     await holdsTrue();
