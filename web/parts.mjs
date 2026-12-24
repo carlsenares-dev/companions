@@ -34,7 +34,7 @@ export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 // keeps any: the script for websites and Try it (site/build) have this instead. (Once one of them does, it goes there. Fitting
 // them to a design takes 5 kB in the script, 40 on Try it.)
 export const WITHOUT_OWN = `export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {}, chosen() {}, fault() {}, setIn: () => false,
-  base: id => all[id]?.design ?? null, state: () => ({ again: {}, gone: [], rests: [] }),
+  base: id => all[id]?.design ?? null,
   set() { throw new Error("setOwn isn't in the website's script (web/build.mjs)."); } });`;
 const CARE = [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`];
 const careFor = designs => (designs.some(design => carefulFields(design).length) ? CARE : []);

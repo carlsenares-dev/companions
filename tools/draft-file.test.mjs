@@ -1,16 +1,13 @@
-// The file of a draft (engine/made-file.js): a drawing, a skin or an animation somebody still works on.
+// The file of a draft (engine/made-file.js): a drawing or a skin somebody still works on.
 //   node --test tools/draft-file.test.mjs
-//   EARLIER=<commit> node --test tools/draft-file.test.mjs      also what the app of that commit does with an animation's
-import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it sets up a page without a browser)
+import './lib/wear-design.mjs';                                // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { anySource } from './lib/drawn-sources.mjs';
-import { earlierApp } from './lib/earlier-app.mjs';
-import { ANIMATION, SKIN } from './lib/own-files.mjs';
-import { animationWork, bareWork, isTooLong, markOf, MAX_FILE, readDraft, skinWork, writeDraft } from '../engine/made-file.js';
+import { SKIN } from './lib/own-files.mjs';
+import { isTooLong, markOf, MAX_FILE, readDraft, skinWork, writeDraft } from '../engine/made-file.js';
 import { emptySource, paint } from '../maker/source.js';
-import { createKept } from '../preview/kept.js';
 
 const bit = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), MARK = markOf(bit);
 const changed = more => JSON.stringify({ ...JSON.parse(writeDraft({ name: 'Pebble', was: MARK, source: bit })), ...more });
@@ -78,61 +75,6 @@ test('a draft of a skin with something this version doesn\'t know is locked, and
   locked({ name: 5 }, work, null);
   // (Only one of ours has skins to start from.)
   locked({ source: { ...work, for: MADE, skin: { ...skin, from } } }, skinWork({ for: MADE, skin }));
-});
-
-// ---------- an animation's ----------
-const play = animationWork(ANIMATION), { by, plan, ...inPlay } = play, playDraft = more => JSON.stringify({ ...JSON.parse(writeDraft({ name: 'Dance', was: MARK, source: play })), ...more });
-
-test('a draft of an animation says so, and is read again as it was written', () => {
-  const { colors, follows, on, play: its } = ANIMATION;
-  assert.deepEqual(play, { plan: 'animation', by: 1, for: 'nessie', id: its.id, colors, follows, on, play: its });
-  for (const [name, was] of [[null, null], ['Dance', MARK]]) {
-    const text = writeDraft({ name, was, source: play });
-    assert.deepEqual(readDraft(text), { kind: 'animation', name, was, source: play });
-    assert.equal(writeDraft(readDraft(text)), text);
-  }
-});
-
-test('a draft of an animation with something this version doesn\'t know is locked, and still says what it is', () => {
-  const locked = (more, source, name = 'Dance') => assert.deepEqual(readDraft(playDraft(more)), { kind: 'animation', name, was: null, source, locked: true }, JSON.stringify(more).slice(0, 200));
-  locked({ mood: 'happy' }, play);
-  locked({ source: { ...play, sound: 'splash' } }, play);
-  locked({ source: { ...play, play: { ...play.play, glow: 1 } } }, play);
-  locked({ source: { ...play, by: 2 } }, null);
-  locked({ source: { ...play, id: MADE } }, null);
-  locked({ source: { ...play, for: MADE } }, null);                         // (those of a companion somebody made lie in its drawing)
-  locked({ source: { ...play, on: { ...play.on, view: 'side' } } }, null);
-  locked({ source: { ...play, play: { ...play.play, pictures: [] } } }, null);
-  locked({ source: { plan: 'animation' } }, null);
-  assert.deepEqual(inPlay, { for: play.for, id: play.id, colors: play.colors, follows: play.follows, on: play.on, play: play.play });
-});
-
-test('another id and another name are not another skin or animation; anything else is', () => {
-  const bare = source => markOf(bareWork(source)), named = { ...ANIMATION, play: { ...ANIMATION.play, id: MADE, name: 'Other' } };
-  assert.equal(bareWork(bit), null);
-  assert.equal(bare(work), bare(skinWork({ for: 'ghost', skin: { ...skin, id: MADE, name: 'Other' } })));
-  assert.equal(bare(play), bare(animationWork(named)));
-  const others = [{ colors: { ...play.colors, a: '#000000' } }, { follows: {} }, { on: { ...play.on, palette: { G: '#3f8f6b', K: '#000000' } } }, { play: { ...play.play, times: 4 } }];
-  assert.equal(new Set([play, ...others.map(more => ({ ...play, ...more }))].map(bare)).size, 1 + others.length);
-});
-
-test('an app from before knows it can\'t open an animation\'s draft, and never writes over it or takes it away', async t => {
-  const app = process.env.EARLIER ? await earlierApp(process.env.EARLIER, ['engine/made-file.js', 'maker/companions.js', 'maker/drafts.js']) : null;
-  if (!app) return t.skip('only with EARLIER, a commit that is here');
-  t.after(app.close);
-  const theirs = await app.load('engine/made-file.js'), { createDrafts } = await app.load('maker/drafts.js'), { createMade } = await app.load('maker/companions.js');
-  const text = playDraft({}), read = theirs.readDraft(text), asked = [], kept = createKept({ setOnScreen() {} });
-  assert.deepEqual([read.locked, read.source, read.problem], [true, null, undefined]);
-  await kept.drafts.save(MADE, text, 0);
-  const tells = name => (...args) => { asked.push([name, args[0]]); return kept.drafts[name](...args); };
-  const host = { ...kept, drafts: { ...kept.drafts, save: tells('save'), remove: tells('remove'), restore: tells('restore') } };
-  const drafts = createDrafts({ host, wait: 0, made: createMade({ runtime: pretendRuntime(), host }) });
-  await drafts.ready;
-  assert.equal((await drafts.open(MADE)).refused.code, 'locked');
-  assert.equal((await drafts.discard(MADE)).refused.code, 'locked');
-  assert.equal((await drafts.keep(MADE, bit, 'Moss')).became, 'as-new');
-  drafts.stop();
-  assert.deepEqual([asked.length, asked.filter(([, id]) => id === MADE), (await kept.drafts.list()).files.find(({ id }) => id === MADE).text], [1, [], text]);
 });
 
 test('what is no draft is damaged', () => {
