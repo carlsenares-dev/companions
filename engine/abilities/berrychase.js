@@ -22,7 +22,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { bobWalk } from './patter.js';
-import { free, sameSurface, asOne } from './company.js';
+import { free, sameSurface } from './company.js';
 import { cellPoint } from './heads.js';
 import { headTop } from './ontop.js';
 
@@ -287,7 +287,7 @@ export default {
     // says); asked to, whenever there is one.
     const due = !me.idle || clockNow() - (me.berryAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.5 : 1) ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(stopped))) { me.berryAt = clockNow(); return; }   // together from here
+    if (friend && hooks.playWith?.(me, [friend], stopped)) { me.berryAt = clockNow(); return; }   // together from here
     await alone(g);
   },
 };

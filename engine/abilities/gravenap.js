@@ -47,7 +47,7 @@ function turfPx(n, h) {
 
 const beds = new WeakMap();
 function makeBed(me) {
-  const bed = { kind: 'gravebed', owner: me, stone: 0, cover: 0, t0: null };
+  const bed = { kind: 'gravebed', redraw: () => me.sleeping && 'calm', owner: me, stone: 0, cover: 0, t0: null };
   const face = me.face || 1, feet = () => me.x + face * me.shape.bh * 0.56 * me.s;     // his feet lie this way, his head the other
   bed.draw = now => {
     if (bed.stone <= 0) return;

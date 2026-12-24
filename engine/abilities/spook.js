@@ -12,7 +12,7 @@
 // (licksurprise.js).
 
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, rand, chance, easeOut } from '../core.js';
+import { env, wait, animate, rand, chance, easeOut, readable } from '../core.js';
 import { cast, setShape, pulse, spotPoint, fits } from '../companion.js';
 import { arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -25,7 +25,7 @@ import { spoken } from '../speech.js';
 import * as fx from '../particles.js';
 import { waftTo } from './waft.js';
 import { shiver, sweat } from './scared.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 
 const AGAIN = 2 * 60000;         // on its own, a friend at most once in this long (ms), at normal activity
 const NEAR = 150;                // how far it goes for a friend (its pixels)
@@ -38,7 +38,7 @@ const near = (me, o) => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR
 // ---------- its boo ----------
 // "BOO!" rising over its head (a little toward dir), each letter wobbling, then fading.
 export function booText(me, dir = 0, text = spoken('BOO!').toUpperCase()) {
-  const s = me.s, u = Math.max(1, Math.round(s * 0.55)), t0 = clockNow();
+  const s = me.s, u = Math.max(1, Math.round(readable(s) * 0.55)), t0 = clockNow();
   const top = me.bbox ? me.bbox.t : me.y - 18 * s, x0 = me.x + dir * 8 * s - textWidth(text, u) / 2;
   const prop = { kind: 'boo', owner: me, drawFront(now) {
     const t = (now - t0) / 1100;
@@ -185,7 +185,7 @@ export default {
     const me = g.me, due = !me.idle || clockNow() - (me.spookedAt ?? -Infinity) > AGAIN * gatherings().wait;
     if (!me.anchor) return;
     const friend = due && cast.filter(o => near(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
-    if (friend && behind(me, friend) && hooks.playWith?.(me, [friend], asOne(([gG, gF]) => sneakUp(gG, gF)))) { me.spookedAt = clockNow(); return; }
+    if (friend && behind(me, friend) && hooks.playWith?.(me, [friend], ([gG, gF]) => sneakUp(gG, gF))) { me.spookedAt = clockNow(); return; }
     await practise(g);
   },
 };

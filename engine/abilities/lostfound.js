@@ -17,7 +17,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, sameSurface, asOne } from './company.js';
+import { free, sameSurface } from './company.js';
 import { roomBeside } from './roombeside.js';
 import { gather } from './dansemacabre.js';
 import { FINDS, findOf, show, thingProp, tummy, mouth, drops } from './goo.js';
@@ -187,7 +187,7 @@ export default {
     const me = g.me;
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.gaveBackAt ?? -Infinity) > AGAIN * gatherings().wait;
-    const visit = asOne(([gA, gB]) => giveBack(gA, gB));
+    const visit = ([gA, gB]) => giveBack(gA, gB);
     let gone = due && await gather(g, Object.keys(LOST), 1, visit);
     if (!gone && due && me.anchor && chance(0.6)) {            // nobody it has something for: is it anyone else's?
       const other = cast.find(o => free(me, o));

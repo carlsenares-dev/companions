@@ -44,6 +44,25 @@ export async function size(width, height = 744) {
   const { offsetWidth: w, offsetHeight: h } = one('.companion-settings');
   sure(w === width && h === height, `the menu is ${w} x ${h} px, not ${width} x ${height}`);
 }
+// Scroll bars that are always there and take room (Windows, a Mac with a mouse), or that lie over the page and take none
+// (a Mac with a trackpad). The page draws them itself, as the system's own would make a check pass on one computer and
+// fail on another. They are as wide as the widest there are: 17 px on macOS 26, and a Mac whose WebKit is older than
+// scrollbar-width has no thin ones.
+const WIDEST = 17, barRules = document.createElement('style');
+export async function bars(there) {
+  const room = there ? WIDEST : 0;
+  const rules = `* { scrollbar-width: auto !important; scrollbar-color: auto !important; } ::-webkit-scrollbar { width: ${room}px; height: ${room}px; }`;
+  // (WebKit keeps the bars it has: they have to go once.)
+  for (const text of [`* { overflow: hidden !important; } ${rules}`, rules]) {
+    barRules.textContent = text;
+    document.head.append(barRules);
+    one('.main').getBoundingClientRect();
+  }
+  await frames();
+  await frames();
+  const taken = all('.main, .list, .side').filter(pane => pane.scrollHeight > pane.clientHeight).map(pane => pane.offsetWidth - pane.clientWidth);
+  sure(taken.every(width => width === room), `the scroll bars take ${taken.join(' and ') || 0} px, not ${room}`);
+}
 export async function scroll(node, top) {
   node.scrollTop = top;
   await frames();

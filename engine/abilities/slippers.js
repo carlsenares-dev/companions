@@ -20,7 +20,7 @@ const ROW = [10, 16, 24, 30];     // where they stand, from its middle: two pair
 
 const rows = new WeakMap();
 function putOut(me, side) {
-  const row = ROW.map(at => ({ kind: 'slipper', owner: me, x: me.x, y: me.y, to: me.x + side * at * me.s, k: 0, draw(now) {
+  const row = ROW.map(at => ({ kind: 'slipper', redraw: 'still', owner: me, x: me.x, y: me.y, to: me.x + side * at * me.s, k: 0, draw(now) {
     if (this.k <= 0) return;
     blit(side > 0 ? SLIPPER : SLIPPER.map(([c, r, t]) => [-c, r, t]), this.x, this.y, me.s, now, null);
   } }));

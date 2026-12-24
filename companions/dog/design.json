@@ -266,6 +266,7 @@
     "attack": "barkoff",
     "sleep": "dreamrun",
     "idle": ["fetchball", "headtilt", "sitdown"],
+    "weather": ["snowplough"],
     "pointer": "fetchball"
   },
   "does": { "pointer": true },

@@ -2,7 +2,7 @@
   "id": "gopher",
   "name": "Gopher",
   "group": "Mascots",
-  "about": "The Go gopher (by Renee French, CC BY 3.0): light blue and round, with big googly eyes looking every which way, small ears, a beige muzzle with a dark nose and two buck teeth, stubby hands and feet. It's quick on its feet and burrows everywhere else, a mound of dirt racing along under the ground. It bursts up under pests, splits into goroutines that scurry off and come back together, pops its head up out of the ground here and there, and sleeps in its burrow. Its own skins are the official gopher colors and the classic 2009 one.",
+  "about": "The Go gopher (by Renee French, CC BY 3.0): light blue, with big eyes and two front teeth. There's never only one of it. It burrows or is thrown over by itself, passes carrots along to itself, is too polite to itself for cake, leaves everything for the last moment and bursts up under bugs. It sleeps in its burrow.",
   "body": {
     "kind": "art",
     "art": [
@@ -130,10 +130,10 @@
   "moves": {
     "walk": "profile",
     "pace": 1.35,
-    "travel": ["burrow"],
+    "travel": ["burrow", "seesaw"],
     "attack": "burrow",
     "sleep": "burrow",
-    "idle": ["goroutines", "popup"]
+    "idle": ["goroutines", "popup", "handalong", "afteryou", "lastminute"]
   },
   "skins": {
     "classic": {

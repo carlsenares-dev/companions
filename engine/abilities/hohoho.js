@@ -32,7 +32,7 @@ export default {
       await bubble.close();
       // A twinkle in his eye.
       Object.assign(p, { variant: null, eyes: 'center' });
-      const eye = pointOf(me, [13, 7]);
+      const eye = pointOf(me, [8, 5]);
       fx.star(eye.x, eye.y, 500);
       await wait(500, g);
     } finally {

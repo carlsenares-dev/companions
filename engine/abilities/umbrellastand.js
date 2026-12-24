@@ -29,7 +29,7 @@ const LEAN = 0.09;               // how far it leans on the rim (radians)
 
 // The stand under it, coming up out of the ground as grow goes from 0 to 1.
 function stand(me, x, y) {
-  const s = me.s, st = { kind: 'umbrellastand', owner: me, x, y, grow: 0, rattle: 0 };
+  const s = me.s, st = { kind: 'umbrellastand', redraw: 'still', owner: me, x, y, grow: 0, rattle: 0 };
   const part = px => now => {
     const ctx = env.ctx, X = st.x + st.rattle * s;
     ctx.save();
@@ -48,20 +48,21 @@ export default {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.leg + 13) * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
+      me.umbrellaStand = null;                                    // (from a nap that was cut short)
       setShape(me, 'normal', 'front');
       p.eyes = 'closed';
       pulse(me, 'squash');
       await wait(180, g);
       const st = stand(me, me.x, me.y);
-      me.umbrellaStand = { st, dir: Math.random() < 0.5 ? -1 : 1 };
+      st.dir = Math.random() < 0.5 ? -1 : 1;                      // the way it leans
+      me.umbrellaStand = st;
       // A hop, furled at the top of it, as the stand comes up under it, and in it goes.
       await animate(300, g, t => { me.jump = 15 * s * easeOut(t); st.grow = easeOut(Math.min(1, t * 1.3)); });
       p.variant = 'furled';
       await wait(90, g);
       await animate(200, g, t => { me.jump = lerp(15, DEEP, t * t) * s; });
       fx.burst(me.x, me.y - 8 * s, s, ['#FFFFFF', '#E4E9EE'], 5, 6, 0, 260);
-      const { dir } = me.umbrellaStand;
-      await animate(420, g, t => { st.rattle = 0.7 * Math.sin(t * Math.PI * 6) * (1 - t); me.rot = dir * LEAN * easeOut(t) + 0.05 * Math.sin(t * Math.PI * 4) * (1 - t); });
+      await animate(420, g, t => { st.rattle = 0.7 * Math.sin(t * Math.PI * 6) * (1 - t); me.rot = st.dir * LEAN * easeOut(t) + 0.05 * Math.sin(t * Math.PI * 4) * (1 - t); });
       st.rattle = 0;
     },
     // Leaning on the rim, rocking a little now and then.
@@ -73,7 +74,7 @@ export default {
       me.rot = nap.dir * (LEAN + 0.03 * wave * Math.sin(now / 240));
     },
     async wakeUp(g) {
-      const me = g.me, p = me.pose, s = me.s, st = me.umbrellaStand?.st;
+      const me = g.me, p = me.pose, s = me.s, st = me.umbrellaStand;
       me.umbrellaStand = null;
       me.rot = 0;
       // Out it springs, the stand gone in a puff under it.

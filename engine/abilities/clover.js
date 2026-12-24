@@ -12,6 +12,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { plantSpear, pullSpear } from './weapons.js';
 import { turnTo } from './jump.js';
+import { painted } from './anybody.js';
 
 const L = '#5CCB6A', G = '#2E9E4A', D = '#1F7A36';
 // A clover, held up by its stem (the stem's foot at (0, 0)): three leaves, or four.
@@ -37,7 +38,7 @@ export default {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     standHere(me);
-    const at = { x: me.x + dir * 10 * s, y: me.y }, seed = Math.floor(rand(1, 999));
+    const { bw, bh, leg } = me.shapes.normal, at = { x: me.x + dir * Math.max(8, bw / 2 + 1) * s, y: me.y }, seed = Math.floor(rand(1, 999));
     const patch = { kind: 'clover', owner: me, alpha: 0, grow: 0, held: null, drawFront(now) {
       const px = patchPx(Math.round(5 * patch.grow), seed);
       blit(px, at.x - s / 2, at.y, s, now, null);
@@ -48,12 +49,14 @@ export default {
     try {
       p.eyes = dir > 0 ? 'right' : 'left';
       await animate(500, g, t => { patch.alpha = t; patch.grow = easeOut(t); });
-      stuck = await plantSpear(g, -dir * 11);
+      const stick = !painted(me);                            // (his own, and he needs his hand)
+      if (stick) stuck = await plantSpear(g, -dir * 8);
       turnTo(me, dir);
       p.eyes = 'down';
       // He bends down over it and looks.
       me.rotAround = 'feet';
-      const bend = on => animate(260, g, t => { me.rot = dir * 0.28 * (on ? t : 1 - t); });
+      const low = 0.28 * Math.min(1, 18 / bw);                // (a wide one's nose is down there sooner)
+      const bend = on => animate(260, g, t => { me.rot = dir * low * (on ? t : 1 - t); });
       for (const leaves of [THREE, FOUR]) {
         await bend(true);
         for (const e of ['down', dir > 0 ? 'right' : 'left', 'down']) { p.eyes = e; await wait(rand(250, 400), g); }
@@ -87,18 +90,18 @@ export default {
           fx.burst(h.x, h.y - 3 * s, s, ['#FFE98A', '#FFFFFF', L], 4, 7, 0, 360);
           await wait(200, g);
         }
-        fx.heart(me.x, me.y - 26 * s, s);
+        fx.heart(me.x, me.y - (bh + leg + 2) * s, s);
         await wait(400, g);
         // Tucked away for luck.
         p.armR = 'side';
         patch.held = null;
-        fx.star(me.x + 3 * s, me.y - 9 * s, 380);
+        fx.star(me.x + 3 * s, me.y - 6 * s, 380);
         p.variant = null;
         await wait(300, g);
       }
       await animate(500, g, t => { patch.alpha = 1 - t; });
       props.delete(patch);
-      await pullSpear(g, stuck);
+      if (stick) await pullSpear(g, stuck);
       stuck = null;
     } finally {
       props.delete(patch);

@@ -10,13 +10,13 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 
 const JELLY = ['#E4F6F4', '#BFE6E6', '#FFFFFF'];
-const R = 10;                    // the egg's radius, its pixels
+const R = 8;                     // the egg's radius, its pixels
 const eggs = new WeakMap();
 
 // The egg around its middle, resting on the ground: the jelly behind it, the rim and a glint in front,
 // squashed a little by its own weight.
 function eggProp(me) {
-  const egg = { kind: 'egg', owner: me, r: 0, flat: 0 };
+  const egg = { kind: 'egg', redraw: 'still', owner: me, r: 0, flat: 0 };
   const paint = front => {
     if (egg.r < 1 || me.alpha <= 0) return;
     const ctx = env.ctx, s = me.s, rx = egg.r * (1 + egg.flat), ry = egg.r * (1 - egg.flat), n = Math.ceil(rx) + 1, a0 = ctx.globalAlpha;
@@ -41,7 +41,7 @@ function eggProp(me) {
 export default {
   label: 'Sleeps curled up in an egg',
   sleep: {
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - (2 * R + 1) * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - (2 * R + 1) * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, art = me.design.body.side.variants.curl.art;
       standHere(me);
@@ -54,7 +54,7 @@ export default {
       snapShape(me);
       me.rotAround = 'center';
       await animate(620, g, t => { egg.r = R * easeOut(t); me.jump = (R - art.length / 2) * me.s * easeInOut(t); });
-      fx.star(me.x - 5 * me.s, me.y - 17 * me.s, 420);
+      fx.star(me.x - 4 * me.s, me.y - 13 * me.s, 420);
     },
     // Weightless in there: it turns a little this way and that, and the egg breathes.
     sleeping(me, now) {

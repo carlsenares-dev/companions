@@ -11,9 +11,10 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { onSurface } from './weapons.js';
 import { waterOf, pool, column, stream, splash, drops, bezier } from './water.js';
+import { painted } from './anybody.js';
 
 const BANDS = ['#FF5A5A', '#FFB13D', '#FFE66B', '#6BE07A', '#5AB4FF', '#9A7BFF'];
-const AT = 17;                    // how far out to its side, its pixels
+const BESIDE = 10.5;              // how far its middle is from its side, its pixels (closer, partly behind it, for somebody painted)
 const JET = 12;                   // the middle jet's height, its pixels
 
 // A rainbow arc around (x, y), `r` of its pixels at its outer edge, `k` of the way shown (0..1).
@@ -37,17 +38,17 @@ function rainbow(me, x, y, r) {
 export default {
   label: 'Raises a fountain',
   async idle(g) {
-    const me = g.me, s = me.s, p = me.pose, water = waterOf(me), side = Math.random() < 0.5 ? 1 : -1;
+    const me = g.me, s = me.s, p = me.pose, water = waterOf(me), side = Math.random() < 0.5 ? 1 : -1, half = me.shapes.normal.bw / 2;
     setShape(me, 'normal', 'front');
     await wait(150, g);
-    const x = onSurface(me, me.x + side * AT * s), y = me.y;
+    const x = onSurface(me, me.x + side * (half + (painted(me) ? 7.5 : BESIDE)) * s), y = me.y;
     let basin = null, jet = null, bow = null, arcs = [];
     try {
       // A tap of the trident's butt on the ground, and a little pool wells up beside it.
       p.eyes = side > 0 ? 'right' : 'left';
       p.armR = 0.5; await wait(160, g);
       p.armR = 'side';
-      fx.burst(me.x + 7 * s, y, s, [water[0], water[1]], 5, 5, 10, 260);
+      fx.burst(me.x + (half + 0.5) * s, y, s, [water[0], water[1]], 5, 5, 10, 260);
       bow = rainbow(me, x, y - 6 * s, 10);
       basin = pool(me, x, y, water, { r: 0 });
       await animate(400, g, t => { basin.r = 6.5 * easeOut(t); });

@@ -1,0 +1,271 @@
+{
+  "id": "snake",
+  "name": "Ninety",
+  "group": "Classics",
+  "about": "The snake from the old game: a line of squares that only ever goes straight on or turns by ninety degrees. It goes round the corners of your windows, eats dots, and gets one square longer with every one of them, until it bites its own tail. Then it's short again, and would rather not talk about it.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...hhhhhhhhh...",
+      "...HHHHHHHHH...",
+      "...HHHHHHHHH...",
+      "...HHHHHHHHH...",
+      "...HHHHHHHHH...",
+      "...HHmmmmmHH...",
+      "...HHHHHHHHH...",
+      "........ggg....",
+      "........GGGgLLL",
+      "........GGGgLLL",
+      "........GGGgLLL",
+      "............ggg",
+      "LLLgGGGgLLLgGGG",
+      "LLLgGGGgLLLgGGG",
+      "LLLgGGGgLLLgGGG"
+    ],
+    "palette": {
+      "G": "#4FAE6A",
+      "L": "#7CCB6B",
+      "g": "#2F7A50",
+      "H": "#7CCB6B",
+      "h": "#A6E08A",
+      "m": "#23573E",
+      "R": "#E5484D",
+      "a": "#7CCB6B",
+      "b": "#4FAE6A",
+      "c": "#7CCB6B",
+      "d": "#4FAE6A",
+      "e": "#7CCB6B"
+    },
+    "main": "H",
+    "gap": 0.06,
+    "keep": ["R"],
+    "eyes": { "style": "bead", "at": [[4, 1], [9, 1]], "w": 2, "h": 3, "iris": "#1C2A24", "lid": "@g" },
+    "arms": { "style": "none", "row": 8 },
+    "legs": { "style": "none" },
+    "head": { "cols": [3, 11], "top": 0 },
+    "clothesRow": 8,
+    "mouths": [[7, 5]],
+    "nose": [7, 4],
+    "cycle": {
+      "variants": ["", "", "", "", "", "", "", "flick", "", "flick"],
+      "every": 230,
+      "under": ["turned"]
+    },
+    "variants": {
+      "flick": {
+        "art": [
+          "...hhhhhhhhh...",
+          "...HHHHHHHHH...",
+          "...HHHHHHHHH...",
+          "...HHHHHHHHH...",
+          "...HHHHHHHHH...",
+          "...HHmmRmmHH...",
+          "...HHHHRHHHH...",
+          ".......Rggg....",
+          "........GGGgLLL",
+          "........GGGgLLL",
+          "........GGGgLLL",
+          "............ggg",
+          "LLLgGGGgLLLgGGG",
+          "LLLgGGGgLLLgGGG",
+          "LLLgGGGgLLLgGGG"
+        ],
+        "piece": true
+      },
+      "turned": {
+        "art": [
+          "...hhhhhhhhh...",
+          "...HHHHHHHHH...",
+          "...HHHHHHHHH...",
+          "...HHHHHHHHH...",
+          "...HHHHHHHHH...",
+          "...HHmmmmmHH...",
+          "...HHHHHHHHH...",
+          "....ggg........",
+          "LLLgGGG........",
+          "LLLgGGG........",
+          "LLLgGGG........",
+          "ggg............",
+          "GGGgLLLgGGGgLLL",
+          "GGGgLLLgGGGgLLL",
+          "GGGgLLLgGGGgLLL"
+        ]
+      },
+      "curl": {
+        "art": [
+          "hhhhhhhgaaa",
+          "HHHHHHHgaaa",
+          "HHHHHHHgaaa",
+          "HHHHHHHgggg",
+          "HHHHHHHgbbb",
+          "HHmmmHHgbbb",
+          "HHHHHHHgbbb",
+          "ggggggggggg",
+          "eeegdddgccc",
+          "eeegdddgccc",
+          "eeegdddgccc"
+        ],
+        "eyes": [[1, 1], [4, 1]],
+        "head": { "cols": [0, 6], "top": 0 }
+      }
+    },
+    "side": {
+      "art": [
+        "...hhhhhhhhh...",
+        "...HHHHHHHHH...",
+        "...HHHHHHHHH...",
+        "...HHHHHHHHH...",
+        "...HHHHHHHHH...",
+        "...HHHHHmmmm...",
+        "...HHHHHHHHH...",
+        "........ggg....",
+        "........GGGgLLL",
+        "........GGGgLLL",
+        "........GGGgLLL",
+        "............ggg",
+        "LLLgGGGgLLLgGGG",
+        "LLLgGGGgLLLgGGG",
+        "LLLgGGGgLLLgGGG"
+      ],
+      "eyes": [[8, 1]],
+      "head": { "cols": [3, 11], "top": 0 },
+      "back": { "col": 3, "rows": [2, 6] },
+      "clothesRow": 8,
+      "mouths": [[11, 5]],
+      "nose": [11, 4],
+      "variants": {
+        "flick": {
+          "art": [
+            "...hhhhhhhhh...",
+            "...HHHHHHHHH...",
+            "...HHHHHHHHH...",
+            "...HHHHHHHHH...",
+            "...HHHHHHHHH...",
+            "...HHHHHmmmm...",
+            "...HHHHHHHHH...",
+            "........ggg....",
+            "........GGGgLLL",
+            "........GGGgLLL",
+            "........GGGgLLL",
+            "............ggg",
+            "LLLgGGGgLLLgGGG",
+            "LLLgGGGgLLLgGGG",
+            "LLLgGGGgLLLgGGG"
+          ]
+        },
+        "turned": {
+          "art": [
+            "...hhhhhhhhh...",
+            "...HHHHHHHHH...",
+            "...HHHHHHHHH...",
+            "...HHHHHHHHH...",
+            "...HHHHHHHHH...",
+            "...HHHHHmmmm...",
+            "...HHHHHHHHH...",
+            "........ggg....",
+            "........GGGgLLL",
+            "........GGGgLLL",
+            "........GGGgLLL",
+            "............ggg",
+            "LLLgGGGgLLLgGGG",
+            "LLLgGGGgLLLgGGG",
+            "LLLgGGGgLLLgGGG"
+          ]
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [15, 15, 0],
+    "squash": [15, 15, 0],
+    "stretch": [15, 15, 0],
+    "tall": [15, 15, 0],
+    "side": [15, 15, 0],
+    "sideSquash": [15, 15, 0],
+    "lean": [15, 15, 0],
+    "lie": [15, 15, 0],
+    "sideLie": [15, 15, 0]
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "gridwalk",
+    "hop": "squarehop",
+    "travel": [
+      "rightangles"
+    ],
+    "no": ["lean"],
+    "attack": "boxedin",
+    "sleep": "squarecurl",
+    "idle": ["tailbite", "framed"]
+  },
+  "evil": {
+    "colors": { "R": "#FFFFFF" }
+  },
+  "skins": {
+    "pocket": {
+      "label": "In your pocket",
+      "colors": {
+        "G": "#4A5638",
+        "L": "#5B6946",
+        "g": "#37422A",
+        "H": "#5B6946",
+        "h": "#6E7D56",
+        "m": "#1F2818",
+        "a": "#5B6946",
+        "b": "#4A5638",
+        "c": "#5B6946",
+        "d": "#4A5638",
+        "e": "#5B6946"
+      }
+    },
+    "coral": {
+      "label": "Coral snake",
+      "colors": {
+        "G": "#E2473F",
+        "L": "#F6E3A1",
+        "g": "#26222B",
+        "H": "#E2473F",
+        "h": "#F0705F",
+        "m": "#26222B",
+        "a": "#F6E3A1",
+        "b": "#E2473F",
+        "c": "#F6E3A1",
+        "d": "#E2473F",
+        "e": "#F6E3A1",
+        "R": "#26222B"
+      }
+    },
+    "ruler": {
+      "label": "Set square",
+      "colors": {
+        "G": "#F2C84B",
+        "L": "#F7DC83",
+        "g": "#A97B2A",
+        "H": "#F7DC83",
+        "h": "#FCEDB8",
+        "m": "#7A5520",
+        "a": "#F7DC83",
+        "b": "#F2C84B",
+        "c": "#F7DC83",
+        "d": "#F2C84B",
+        "e": "#F7DC83"
+      }
+    },
+    "checkers": {
+      "label": "Checkers",
+      "colors": {
+        "G": "#2E2C38",
+        "L": "#F3F1EC",
+        "g": "#8E8A98",
+        "H": "#F3F1EC",
+        "h": "#FFFFFF",
+        "m": "#2E2C38",
+        "a": "#F3F1EC",
+        "b": "#2E2C38",
+        "c": "#F3F1EC",
+        "d": "#2E2C38",
+        "e": "#F3F1EC"
+      }
+    }
+  }
+}

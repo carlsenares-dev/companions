@@ -8,27 +8,29 @@ import { env, wait, animate, lerp, clamp } from '../core.js';
 import { pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
+import { squareColor } from '../drawings.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 
 // The piece that pops off: the cells of its drawing that its "popped" look leaves out, as
-// [col, row, letter], and the middle of them (in cells, as pointOf takes it).
+// [col, row], and the middle of them (in cells, as pointOf takes it), and how many rows high it is.
 function pieceOf(design) {
   const art = design.body.art, gone = design.body.variants?.popped?.art;
   if (!gone) return null;
   const cells = [];
-  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.' && gone[r][c] === '.') cells.push([c, r, ch]); }));
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.' && gone[r][c] === '.') cells.push([c, r]); }));
   if (!cells.length) return null;
+  const rows = cells.map(q => q[1]), high = Math.max(...rows) - Math.min(...rows) + 1;
   const mid = [cells.reduce((a, q) => a + q[0], 0) / cells.length, cells.reduce((a, q) => a + q[1], 0) / cells.length];
-  return { cells, mid };
+  return { cells, mid, high };
 }
 
 // The piece on its own, drawn in front: its cells around (x, y), in its colors.
 function pieceProp(me, piece) {
   const prop = { kind: 'poppedPixel', owner: me, x: 0, y: 0, drawFront(now) {
     const ctx = env.ctx, s = me.s;
-    for (const [c, r, ch] of piece.cells) {
-      ctx.fillStyle = me.look.color('@' + ch, c, r, now);
+    for (const [c, r] of piece.cells) {
+      ctx.fillStyle = squareColor(me, 'front', c, r, now);
       ctx.fillRect(Math.round(prop.x + (c - piece.mid[0]) * s - s / 2), Math.round(prop.y + (r - piece.mid[1]) * s - s / 2), s, s);
     }
   } };
@@ -50,8 +52,8 @@ export default {
     setShape(me, 'normal', 'front');
     const base = me.anchor && baseOf(me.anchor), q = base?.geom();
     // It lands beside it, on the side with room (or on the ground right there).
-    const room = q ? q.x2 - (me.x + 16 * s) > 0 : true, dir = room ? 1 : -1;
-    const ground = q ? clamp(me.x + dir * 13 * s, q.x1 + 2 * s, q.x2 - 2 * s) : me.x + dir * 13 * s;
+    const half = me.shapes.normal.bw / 2, room = q ? q.x2 - (me.x + (half + 9) * s) > 0 : true, dir = room ? 1 : -1;
+    const off = me.x + dir * (half + 6) * s, ground = q ? clamp(off, q.x1 + 2 * s, q.x2 - 2 * s) : off, low = piece.high / 2 * s;
     let flying = null;
     try {
       // Pip! Off it pops.
@@ -62,18 +64,18 @@ export default {
       fx.burst(from.x, from.y, s, ['#FFFFFF', '#E9F8FF'], 6, 7, 0, 260);
       p.eyes = 'wide';
       squish(me, 1);
-      await hop(g, flying, from.x, from.y, ground, me.y - s, 7, 460);
+      await hop(g, flying, from.x, from.y, ground, me.y - low, 7, 460);
       squish(me, 0);
       p.eyes = dir > 0 ? 'right' : 'left';
-      await hop(g, flying, ground, me.y - s, ground + dir * 2 * s, me.y - s, 1.5, 200);
+      await hop(g, flying, ground, me.y - low, ground + dir * 2 * s, me.y - low, 1.5, 200);
       await wait(500, g);
       // It hops back, twice, and up into the gap: click.
       const x0 = flying.x;
-      await hop(g, flying, x0, me.y - s, lerp(x0, me.x, 0.4), me.y - s, 2, 260);
-      await hop(g, flying, flying.x, me.y - s, lerp(x0, me.x, 0.7), me.y - s, 2, 260);
+      await hop(g, flying, x0, me.y - low, lerp(x0, me.x, 0.4), me.y - low, 2, 260);
+      await hop(g, flying, flying.x, me.y - low, lerp(x0, me.x, 0.7), me.y - low, 2, 260);
       p.eyes = 'up';
       const to = pointOf(me, piece.mid);
-      await hop(g, flying, flying.x, me.y - s, to.x, to.y, 5, 380);
+      await hop(g, flying, flying.x, me.y - low, to.x, to.y, 5, 380);
       props.delete(flying); flying = null;
       p.variant = null;
       fx.star(to.x + dir * s, to.y - 2 * s, 380);

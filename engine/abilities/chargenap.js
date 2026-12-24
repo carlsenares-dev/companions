@@ -28,7 +28,7 @@ const socketAt = (me, back) => ({ x: me.x + back * (me.shapes.side.bw / 2 + 2.5)
 // The socket and the cord, drawn behind it: the cord sags from its back to the socket, `reach` of
 // the way out (0..1), with the plug on its end.
 function cordProp(me, back) {
-  const prop = { kind: 'chargeCord', owner: me, reach: 0, at: socketAt(me, back), draw(now) {
+  const prop = { kind: 'chargeCord', redraw: 'still', owner: me, reach: 0, at: socketAt(me, back), draw(now) {
     const s = me.s, a = port(me), b = { x: prop.at.x, y: prop.at.y - 2.5 * s };
     blit(SOCKET, prop.at.x - 2 * s, prop.at.y - 4 * s, s, now, null);
     if (prop.reach <= 0) return;

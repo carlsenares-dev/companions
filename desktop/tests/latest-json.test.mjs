@@ -2,57 +2,96 @@
 // would refuse.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { latestJson, signedVersion } from '../scripts/latest-json.mjs';
+import { latestJson, writeLatestJson } from '../scripts/latest-json.mjs';
+import { releaseFiles } from '../scripts/release-files.mjs';
+import { DESKTOP, currentVersion } from '../scripts/version.mjs';
+import { inFolder, makeKey, writeRelease } from './release-fixtures.mjs';
 
 const URL = 'https://github.com/carlsenares-dev/companions/releases/download/v0.2.0';
 const DATE = new Date('2026-10-27T12:00:00Z');
 
-// A .sig as `tauri build` writes it: minisign's text, in base64.
-const sig = (file, version) =>
-  Buffer.from(
-    'untrusted comment: signature from tauri secret key\nRUQSIGNATURE\n' +
-      `trusted comment: timestamp:1790000000\tfile:${file}${version ? `\tversion:${version}` : ''}\nGLOBALSIGNATURE\n`,
-  ).toString('base64');
+const key = makeKey();
+const { pubkey } = key;
+const signed = (name, version, by = key) => ({ data: Buffer.from(name), signature: by.sign(Buffer.from(name), { version, file: name }) });
 
-const release = (version = '0.2.0') => ({
-  [`Companions_${version}_x64-setup.exe`]: `${sig(`Companions_${version}_x64-setup.exe`, version)}\n`,
-  [`Companions_${version}_universal.app.tar.gz`]: sig('Companions.app.tar.gz', version),
-});
+const EXE = 'Companions_0.2.0_x64-setup.exe';
+const MAC = 'Companions_0.2.0_universal.app.tar.gz';
+const release = () => ({ [EXE]: signed(EXE, '0.2.0'), [MAC]: signed(MAC, '0.2.0') });
+const make = (files, more = {}) => latestJson({ version: '0.2.0', url: URL, pubkey, files, ...more });
 
 test('Windows gets the installer, both kinds of Mac the one universal app', () => {
-  const json = latestJson({ version: '0.2.0', url: `${URL}/`, signatures: release(), date: DATE });
+  const files = release();
+  files[EXE].signature += '\n';
+  const json = make(files, { url: `${URL}/`, date: DATE });
   assert.equal(json.version, '0.2.0');
   assert.equal(json.pub_date, '2026-10-27T12:00:00.000Z');
   assert.deepEqual(Object.keys(json.platforms), ['windows-x86_64', 'darwin-aarch64', 'darwin-x86_64']);
-  assert.deepEqual(json.platforms['windows-x86_64'], {
-    signature: sig('Companions_0.2.0_x64-setup.exe', '0.2.0'),
-    url: `${URL}/Companions_0.2.0_x64-setup.exe`,
-  });
-  const mac = { signature: sig('Companions.app.tar.gz', '0.2.0'), url: `${URL}/Companions_0.2.0_universal.app.tar.gz` };
+  assert.deepEqual(json.platforms['windows-x86_64'], { signature: files[EXE].signature.trim(), url: `${URL}/${EXE}` });
+  const mac = { signature: files[MAC].signature, url: `${URL}/${MAC}` };
   assert.deepEqual(json.platforms['darwin-aarch64'], mac);
   assert.deepEqual(json.platforms['darwin-x86_64'], mac);
 });
 
 test('a system without its signed file, or with two, is an error', () => {
-  const only = (filter) => Object.fromEntries(Object.entries(release()).filter(([name]) => filter(name)));
-  assert.throws(() => latestJson({ version: '0.2.0', url: URL, signatures: only((n) => n.endsWith('.exe')) }), /macOS: expected one/);
-  assert.throws(() => latestJson({ version: '0.2.0', url: URL, signatures: only((n) => n.endsWith('.tar.gz')) }), /Windows: expected one/);
-  const two = { ...release(), 'Companions_0.2.0-rc.1_x64-setup.exe': sig('x', '0.2.0') };
-  assert.throws(() => latestJson({ version: '0.2.0', url: URL, signatures: two }), /Windows: expected one signed \*_x64-setup.exe, found 2/);
+  const { [EXE]: exe, [MAC]: mac } = release();
+  assert.throws(() => make({ [EXE]: exe }), /macOS: expected one/);
+  assert.throws(() => make({ [MAC]: mac }), /Windows: expected one/);
+  const two = { ...release(), 'Companions_0.2.0-rc.1_x64-setup.exe': signed('x', '0.2.0') };
+  assert.throws(() => make(two), /Windows: expected one signed \*_x64-setup.exe, found 2/);
 });
 
 test('every file must be this version and signed for it', () => {
-  assert.throws(() => latestJson({ version: '0.2.1', url: URL, signatures: release('0.2.0') }), /is not version 0\.2\.1/);
-  const resigned = { ...release(), 'Companions_0.2.0_universal.app.tar.gz': sig('Companions.app.tar.gz', '0.1.9') };
-  assert.throws(() => latestJson({ version: '0.2.0', url: URL, signatures: resigned }), /macOS: .* signed for version 0\.1\.9, not 0\.2\.0/);
-  const unversioned = { ...release(), 'Companions_0.2.0_x64-setup.exe': sig('Companions_0.2.0_x64-setup.exe') };
-  assert.throws(() => latestJson({ version: '0.2.0', url: URL, signatures: unversioned }), /Windows: .* signed for version \(none\)/);
+  assert.throws(() => make(release(), { version: '0.2.1' }), /is not version 0\.2\.1/);
+  assert.throws(() => make({ ...release(), [MAC]: signed(MAC, '0.1.9') }), /macOS: .* signed for version 0\.1\.9, not 0\.2\.0/);
+  assert.throws(() => make({ ...release(), [EXE]: signed(EXE) }), /Windows: .* signed for version \(none\)/);
 });
 
-test('the signed version is read the way the updater reads it', () => {
-  assert.equal(signedVersion(sig('Companions.app.tar.gz', '1.2.3-rc.1')), '1.2.3-rc.1');
-  assert.equal(signedVersion(sig('Companions.app.tar.gz')), undefined);
-  assert.equal(signedVersion('not base64 at all'), undefined);
+test('a key that is not the one in the app, or a file that is not the signed one, stops it', () => {
+  // Everything about these looks right: names, versions, both systems.
+  const other = makeKey();
+  const all = Object.fromEntries([EXE, MAC].map((name) => [name, signed(name, '0.2.0', other)]));
+  assert.throws(() => make(all), /Windows: installed copies would refuse .*: signed with another key/);
+  const { [EXE]: exe, [MAC]: mac } = release();
+  assert.throws(() => make({ [EXE]: { ...exe, data: Buffer.from('another build') }, [MAC]: mac }), /Windows: .* doesn't fit the file/);
+  assert.throws(() => make({ [EXE]: { ...exe, signature: mac.signature }, [MAC]: mac }), /Windows: .* doesn't fit the file/);
 });
+
+test('nothing is written unless every update passes, and never over an old one', () =>
+  inFolder((folder) => {
+    const about = { version: '0.2.0', url: URL, pubkey };
+    const names = writeRelease(folder, key);
+    const manifest = join(folder, 'latest.json');
+    assert.throws(() => writeLatestJson(folder, about), /EEXIST/);
+    rmSync(manifest);
+    writeFileSync(join(folder, names.macUpdate), 'another build');
+    assert.throws(() => writeLatestJson(folder, about), /doesn't fit the file/);
+    assert.equal(existsSync(manifest), false);
+  }));
+
+test('the command line writes it into the folder, or ends with 1 and writes nothing', () =>
+  inFolder((folder) => {
+    const version = currentVersion();
+    const names = releaseFiles(version);
+    const config = join(folder, 'trial.json');
+    writeFileSync(config, JSON.stringify({ plugins: { updater: { pubkey } } }));
+    for (const name of [names.installer, names.macUpdate]) {
+      const { data, signature } = signed(name, version);
+      writeFileSync(join(folder, name), data);
+      writeFileSync(join(folder, `${name}.sig`), signature);
+    }
+    const run = (...args) => spawnSync(process.execPath, [join(DESKTOP, 'scripts/latest-json.mjs'), folder, URL, ...args], { encoding: 'utf8' });
+    // Signed with this test's key, not with the real app's.
+    const refused = run();
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /signed with another key/);
+    assert.equal(existsSync(join(folder, 'latest.json')), false);
+    const taken = run('--config', config);
+    assert.equal(taken.status, 0, taken.stderr);
+    assert.equal(taken.stdout, readFileSync(join(folder, 'latest.json'), 'utf8'));
+    assert.equal(JSON.parse(taken.stdout).version, version);
+  }));

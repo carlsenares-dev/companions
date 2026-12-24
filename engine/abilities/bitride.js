@@ -18,7 +18,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { headTop } from './ontop.js';
-import { free, beside } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 
 const AGAIN = 2.5 * 60000;       // a ride at most once in this long (ms), at normal activity
 const TRIP = 36;                 // how far they roll together, its pixels
@@ -61,7 +61,7 @@ export async function giveRide(gR, gB) {
   if (!B.anchor) return;
   // Over it rolls, beside Bit, and beeps hello.
   await travelTo(beside(B, Math.sign(R.x - B.x) || 1), gR);
-  if (!R.anchor || baseOf(R.anchor).id !== baseOf(B.anchor).id) return;
+  if (!sameSurface(R, B)) return;
   const base = baseOf(R.anchor), q = base.geom(), s = R.s;
   turnTo(B, Math.sign(R.x - B.x) || 1);
   R.pose.eyes = R.x > B.x ? 'left' : 'right';

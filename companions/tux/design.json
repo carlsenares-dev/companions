@@ -2,7 +2,7 @@
   "id": "tux",
   "name": "Tux",
   "group": "Mascots",
-  "about": "Tux, the Linux penguin: black with a white belly and face, a yellow-orange beak and big yellow feet. It waddles, rocking from side to side, and belly-slides anywhere far or down, sleeps on its belly, slaps and pecks pests, catches fish and preens.",
+  "about": "Tux, the Linux penguin, in evening dress down to its big yellow feet, which its belly hides from it. It waddles, belly-slides and drifts over on an ice floe, starts up line by line, serves dinner, hatches eggs, catches fish and preens. It slaps and pecks bugs and naps on its belly.",
   "body": {
     "kind": "art",
     "art": [
@@ -135,10 +135,11 @@
   "outfits": ["head", "body"],
   "moves": {
     "walk": "waddle",
-    "travel": ["slide"],
+    "travel": ["slide", "icefloe"],
     "attack": "peck",
     "sleep": "bellynap",
-    "idle": ["fish", "preen"]
+    "idle": ["fish", "preen", "startsup", "dinnerserved", "eggonfeet"],
+    "weather": ["snowslide"]
   },
   "does": {
     "jetpack": true,

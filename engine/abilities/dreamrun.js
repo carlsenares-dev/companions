@@ -22,7 +22,7 @@ const CLOUD = ['..WWWWW...WWW..', '.WWWWWWWWWWWWW.', 'WWWWWWWWWWWWWWW', 'WWWWWWW
 const PUFFS = [[[-1, -2, '#FFFFFF'], [0, -2, '#FFFFFF'], [-1, -1, '#DDE4EE'], [0, -1, '#DDE4EE']], [[0, -1, '#FFFFFF']]];
 
 function dreamProp(me, nap) {
-  const d = { kind: 'dream', owner: me, drawFront(now) {
+  const d = { kind: 'dream', redraw: now => (now > nap.from ? 'active' : me.sleeping && 'calm'), owner: me, drawFront(now) {
     const t = (now - nap.from) / DREAM;
     if (t < 0 || t > 1 || me.alpha <= 0) return;
     const s = me.s, k = Math.max(1, Math.round(s * 0.7)), ctx = env.ctx, a = ctx.globalAlpha;

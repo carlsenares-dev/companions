@@ -22,9 +22,19 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
+//! - `installed_apps(own) -> Vec<InstalledApp>`: the apps installed on this computer, in no order and some
+//!   maybe twice (`installed::in_order` sorts that out), without our own (`own`: this copy's identifier). It reads
+//!   the disk: not on the main thread. What can't be read is missing; nothing on a network share is looked at.
+//! - `installed_icon(place, size) -> Option<Vec<u8>>`: the icon of one of them (`InstalledApp::place`), as
+//!   `app_icon` gives it. It can take a moment too.
+//! - `open_page(address) -> Result<(), String>`: that web page in the person's browser. It can take a moment
+//!   (the browser starts), so not on the main thread.
 //! - macOS only, `trusted() -> bool`: whether the app has the Accessibility permission, which
 //!   spots inside apps need (asked at most once a second; never prompts).
 //! - `idle_ms() -> u64`: time since the last keyboard or mouse input anywhere. No key logging.
+//! - `typed_ms() -> Option<u64>`: time since the last key or turn of the wheel, never which key; and
+//!   `presses() -> Option<(u32, u64)>`: how many mouse buttons went down so far (it starts over at its end), and
+//!   the time since the last one. `None` where the system only knows of input as a whole (Windows).
 //! - `power() -> Power`: on battery, battery saver on.
 //! - `watch_session(on_event) -> SessionWatcher`: calls `on_event(SessionEvent)` on its own
 //!   thread when the session is locked or unlocked, when the computer goes to sleep or wakes
@@ -121,9 +131,9 @@ mod windows_apps;
 #[cfg(windows)]
 mod windows_session;
 #[cfg(windows)]
-pub use self::windows::{idle_ms, power, snapshot, watch, Watcher};
+pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, watch, Watcher};
 #[cfg(windows)]
-pub use self::windows_apps::{app_icon, program_file, take_stats as take_apps_stats};
+pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
@@ -131,13 +141,18 @@ pub use self::windows_session::{watch_session, SessionWatcher};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, power, program_file, snapshot, take_apps_stats, watch, watch_session, SessionWatcher, Watcher,
+    app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
+    watch, watch_session, SessionWatcher, Watcher,
 };
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
 pub use self::macos::trusted;
 
+pub mod installed;
+mod picture;
+// (The Mac reads no pages and no boxes inside a window yet. Windows uses all of it, and says so when it doesn't.)
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub mod spots;
 #[cfg(test)]
 mod tests;
@@ -184,6 +199,7 @@ pub struct AppWindow {
 #[serde(rename_all = "lowercase")]
 pub enum Edge {
     Left,
+    #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has a taskbar there
     Top,
     Right,
     Bottom,
@@ -225,6 +241,19 @@ pub struct Snapshot {
     /// (`WatchOptions::apps`; none on macOS yet).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub web: Vec<WebWindow>,
+    /// What lies above the windows and below our overlays: a palette, a small player kept in front. Presses there are
+    /// for it, though ours come first. macOS only: on Windows such a window lies above the overlays and gets its presses.
+    /// Of a change of this alone the watcher tells once in a while (`macos/watch.rs`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<Rect>,
+}
+
+impl Snapshot {
+    /// The window with the keyboard, when it fills its whole screen (`fullscreen`).
+    pub fn full_screen_in_use(&self) -> Option<u64> {
+        let front = self.windows.iter().find(|w| Some(w.id) == self.foreground)?;
+        self.monitors.iter().any(|m| self.fullscreen.contains(&m.id) && front.bounds.contains(&m.bounds)).then_some(front.id)
+    }
 }
 
 /// A window that shows web content (a browser, an app made with Electron, CEF or WebView2), told
@@ -333,6 +362,7 @@ pub enum SpotKind {
     Edge,
     /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
     /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
+    #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
     Bar,
     /// A seat right after the end of a line of text (`x1` is just after the last letter), where
     /// its body covers no other line. `line` the line's height (the companion's size there
@@ -379,6 +409,9 @@ pub struct World {
     pub floor: Floor,
     pub surfaces: Vec<Surface>,
     pub occluders: Vec<Occluder>,
+    /// `Snapshot::over` on this monitor (`overIn` in engine/world.js).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<Bounds>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -634,8 +667,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
+    let over = snapshot.over.iter().filter_map(|r| r.intersect(&m.bounds));
+    let over = over.map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) }).collect();
+
     let ceiling = y(m.work.top).clamp(0.0, height);
-    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders })
+    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, over })
 }
 
 /// Every surface made to keep companions out of the monitor's cutouts (`[left, top, right,

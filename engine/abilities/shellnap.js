@@ -28,7 +28,7 @@ const signs = new WeakMap();
 // The sign, hung on its door, swaying a little.
 function signProp(me) {
   const t0 = clockNow();
-  const o = { kind: 'sign', owner: me, drawFront(now) {
+  const o = { kind: 'sign', redraw: 'calm', owner: me, drawFront(now) {
     const q = cellPoint(me, DOOR), s = me.s, sway = Math.round(Math.sin((now - t0) / 700) * 0.6);
     blit(SIGN, q.x + sway * s - s / 2, q.y - 3 * s, s, now, null);
   } };

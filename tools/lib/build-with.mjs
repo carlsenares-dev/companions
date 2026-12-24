@@ -1,0 +1,25 @@
+// The real build of the website's script (web/build.mjs) with companions made up for a test, in a copy of the repository.
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+// The website built from the repository with these companions besides ours: { parts: its folder, files, sources(file) }.
+export function buildWith(t, more, only) {
+  const folder = mkdtempSync(path.join(tmpdir(), 'web-plays-')), tree = path.join(folder, 'tree');
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(path.join(tree, 'companions'), { recursive: true });
+  for (const part of ['engine', 'runtime', 'ui', 'web', 'tools/licenses.mjs']) cpSync(path.join(ROOT, part), path.join(tree, part), { recursive: true, filter: from => !/node_modules|web[\\/](dist|demo|test)/.test(path.relative(ROOT, from)) });
+  for (const same of ['i18n', 'LICENSE', 'NOTICE.md', 'web/node_modules']) symlinkSync(path.join(ROOT, same), path.join(tree, same));
+  const ours = readdirSync(path.join(ROOT, 'companions'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+  for (const id of ours) symlinkSync(path.join(ROOT, 'companions', id), path.join(tree, 'companions', id));
+  for (const design of more) { mkdirSync(path.join(tree, 'companions', design.id)); writeFileSync(path.join(tree, 'companions', design.id, 'design.json'), JSON.stringify(design)); }
+  writeFileSync(path.join(tree, 'companions/index.json'), JSON.stringify([...ours, ...more.map(({ id }) => id)]));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', only.join(), '--out', path.join(folder, 'c.js')], { cwd: tree, stdio: ['ignore', 'ignore', 'inherit'] });
+  const parts = path.join(folder, 'companions'), files = readdirSync(parts).filter(name => name.endsWith('.js'));
+  return { parts, files, fileOf: name => files.find(file => file.startsWith(name + '-')),
+    sources: file => JSON.parse(readFileSync(path.join(file === 'c.js' ? folder : parts, file + '.map'), 'utf8')).sources.map(source => source.replace(/^(\.\.\/)+/, '')) };
+}

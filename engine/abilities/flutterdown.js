@@ -48,7 +48,7 @@ export default {
         me.s = Math.round(lerp(s, s1, t));
         // The last bit, a few quick flaps to settle.
         if (t > 1 - FLAPS && p.variant === 'glide') { p.variant = null; wingbeat(me); p.eyes = 'center'; }
-        if (now > nextFeather && t < 0.8) { nextFeather = now + rand(900, 1500); feather(me, me.x + rand(-6, 6) * s, me.y - 12 * s); }
+        if (now > nextFeather && t < 0.8) { nextFeather = now + rand(900, 1500); feather(me, me.x + rand(-6, 6) * s, me.y - 9 * s); }
         if (t >= 1) break;
       }
       me.x = end.x; me.y = end.y; me.rot = 0;

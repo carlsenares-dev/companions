@@ -108,7 +108,7 @@ export async function shieldUp(gM, gA) {
     Object.assign(pM, { variant: 'coverpeek', armR: 'side' });
     await wait(700, gM);
     pM.variant = null; pM.armL = 'side';
-    fx.puff(M.x - side * 4 * s, M.y - 16 * s, s * 0.5);
+    fx.puff(M.x - side * 4 * s, M.y - 12 * s, s * 0.5);
     await off;
     // And off she slithers the other way, with a look back.
     const mine = M.anchor && baseOf(M.anchor);
@@ -134,7 +134,7 @@ async function handMirror(g) {
   const a0 = carryAngle(me), glass = () => along(me, fist(me), gripAngle(me), GLASS);
   try {
     // Up goes the mirror, behind her head where only her snakes can see it.
-    fx.star(me.x - dir * 4 * s, me.y - 14 * s, 380);
+    fx.star(me.x - dir * 4 * s, me.y - 10 * s, 380);
     p.grip = 'mirror';
     await animate(460, g, t => holdAt(me, lerp(0, BEHIND[0], easeOut(t)), lerp(a0, BEHIND[1], easeOut(t))));
     // Her snakes preen in it, tongues flicking, pleased with themselves.
@@ -167,7 +167,7 @@ async function handMirror(g) {
     p.variant = 'coverpeek'; p.armR = 'side';
     await wait(600, g);
     p.variant = null; p.armL = 'side';
-    fx.puff(me.x + 4 * s, me.y - 16 * s, s * 0.5);            // phew
+    fx.puff(me.x + 4 * s, me.y - 12 * s, s * 0.5);            // phew
     await wait(300, g);
   } finally {
     Object.assign(p, { grip: null, wrist: 0, variant: null, armL: 'side', armR: 'side', eyes: 'center' });

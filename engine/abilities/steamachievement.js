@@ -7,7 +7,7 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { confetti } from './confetti.js';
 import { popIn } from './badge.js';
 import { clientCard } from './steamparts.js';
@@ -61,7 +61,7 @@ export default {
     // When asked, prefer the friends in the same order as Show me's partner list. On its own,
     // Steam picks whoever is nearest. The group hook also checks their availability.
     for (const friend of friends) {
-      if (hooks.playWith?.(me, [friend], asOne(([a,b]) => earnTogether(a,b)))) { me.steamAchievementAt = clockNow(); return; }
+      if (hooks.playWith?.(me, [friend], ([a,b]) => earnTogether(a,b))) { me.steamAchievementAt = clockNow(); return; }
     }
     // Solo achievements still work when no friend is available.
     standHere(me); setShape(me, 'normal', 'front');
