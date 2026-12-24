@@ -1,4 +1,4 @@
-// Office colleagues compare heights; Clippy jumps, so its column shoots up for a moment.
+// Office colleagues compare heights; Clippy jumps, so its column briefly wins.
 import { clockNow } from '../clock.js';
 import { wait, animate } from '../core.js';
 import { setShape } from '../companion.js';

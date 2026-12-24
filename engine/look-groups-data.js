@@ -13,8 +13,6 @@ export const LOOK_GROUPS = {
   "slime": [
     ["front", "front.b1", "front.b2", "front.b3", "front.gulp", "front.happy", "front.oh", "front.puddle", "front.scope"],
     ["side", "side.b1", "side.b2", "side.b3", "side.gulp", "side.happy", "side.reach"]],
-  "cassette": [
-    ["front.edge", "front.sideb"]],
   "recycle-bin": [
     ["front", "front.open"]],
   "ziggy": [
@@ -49,17 +47,13 @@ export const LOOK_GROUPS = {
     ["side", "side.neck", "side.w1", "side.w2", "side.w3"]],
 };
 // What was measured, and of which sources:
-//   byte dca854cf11d819d3
 //   terminal ad628089f2329fad
 //   explorer e88b23ee2e155f0e
 //   bee 2ca956ee293a9ae1
 //   ghost aa9872794a3b6b27
 //   slime 2aa14716e93c529e
-//   cassette e752ee41e9259ebc
-//   krampus 6681200d0123d38c
 //   recycle-bin 75f9d9a17a7c9a02
 //   paint 6b15fb22fe8a2fb6
-//   excel d9ac34486971ec02
 //   ziggy 48bf4daf78608db8
 //   camelia 9675398a315bb67f
 //   cheshire-cat 306f166a6a780bb8
@@ -71,5 +65,4 @@ export const LOOK_GROUPS = {
 //   snake 1d42a46ac319d9c2
 //   mine 50a067ea7dca6f3e
 //   medusa 995eb129778d33a8
-//   midas da50fbc4b1fb113c
 //   nessie 9461ce2b4ab06047

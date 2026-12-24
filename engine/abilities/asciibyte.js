@@ -49,7 +49,7 @@ async function lightUp(gY, value) {
   showBits(Y, value);
 }
 
-// A place for Byte beside it, with room for Byte's width (it's wider than Glyph).
+// A place for Byte beside it, with room for Byte's width (it's twice as wide as Glyph).
 function besideFor(G, Y, side) {
   const base = baseOf(G.anchor), q = base.geom(), s = G.s;
   if (!q) return beside(G, side);

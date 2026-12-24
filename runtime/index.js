@@ -80,18 +80,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     let stopInput = null, stopWorld = null;
     useClock(scheduler);
     env.ctx = canvas.getContext('2d');
-    // The person's size (2-8) and the host's canvas pixels per size step: the drawing scale is
-    // their product in whole pixels, so every art pixel covers whole canvas pixels. A size between
-    // the whole ones (2.5) is drawn in whole pixels of the screen, `density` of them to a canvas
-    // pixel: at the next whole size where that is one.
+    // The person's size (3-8) and the host's canvas pixels per size step: the drawing scale is
+    // their product in whole pixels, so every art pixel covers whole canvas pixels.
     const pixelScale = Number(options.pixelScale) > 0 ? Number(options.pixelScale) : 1;
     let size = Number(options.size ?? 5);
     size = Number.isFinite(size) ? clamp(size, env.MIN_S, env.MAX_S) : 5;
-    let density = globalThis.devicePixelRatio ?? 1;            // (the world's, once there is one: resizeCanvas)
-    const applySize = () => {
-      env.unit = pixelScale;
-      env.S = pixelScale !== 1 ? Math.round(size * pixelScale) : Number.isInteger(size) ? size : Math.round(size * density) / density;
-    };
+    const applySize = () => { env.unit = pixelScale; env.S = pixelScale === 1 ? size : Math.round(size * pixelScale); };
     applySize();
     initWorld(world);
     // Companions the host brings later (the website loads each one when it's needed): `catalog`
@@ -1063,14 +1057,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me.anchor || me.atHome) run(me, async () => {}); else run(me, g => fallDown(g), { snap: false });
     }
 
-    function resize() {
-      applySize(); refreshWorld();
-      for (const me of Object.values(all)) me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
-    }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
       env.W = view.width; env.H = view.height;
-      if (dpr !== density) { density = dpr; if (!Number.isInteger(size)) resize(); }
       const width = Math.round(env.W * dpr), height = Math.round(env.H * dpr);
       canvas.style.width = env.W + 'px'; canvas.style.height = env.H + 'px';
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -1100,7 +1089,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function setOptions(next) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       if (next.size != null && Number.isFinite(Number(next.size))) {
-        size = clamp(Number(next.size), env.MIN_S, env.MAX_S); resize();
+        size = clamp(Number(next.size), env.MIN_S, env.MAX_S); applySize(); refreshWorld();
+        for (const me of Object.values(all)) me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
       }
       for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
         if (!Object.hasOwn(levels, next[key])) continue;

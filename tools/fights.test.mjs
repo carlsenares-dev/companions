@@ -73,7 +73,7 @@ async function play(ids, at, script, onFrame = () => {}, s = 4) {
 }
 
 test('beaten, everyone sits down and pops: short, upright and in place, and nothing of it stays', async () => {
-  const everyone = Object.keys(designs).map(id => [id, 4]), sizes = ['clawd', 'koro', 'ghost'].flatMap(id => [[id, 2], [id, 8]]);
+  const everyone = Object.keys(designs).map(id => [id, 4]), sizes = ['clawd', 'krampus', 'ghost'].flatMap(id => [[id, 2], [id, 8]]);
   for (const [id, s] of [...everyone, ...sizes]) {
     let lean = 0, x0 = null, moved = 0, sat = false;
     const ms = await play([id], [100], ([g]) => fights.goDown(g), (t, [me]) => {

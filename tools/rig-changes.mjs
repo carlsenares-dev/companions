@@ -24,8 +24,7 @@ const CELLS = [[0, 0], [3, 2.5], [7.5, 9], [-1, 20]];
 
 export async function loadEngine(root) {
   const load = file => import(pathToFileURL(path.join(root, 'engine', file)).href);
-  const [rig, companion, heads, skins, clock] = await Promise.all(['rig.js', 'companion.js', 'abilities/heads.js', 'skins.js', 'clock.js'].map(load));
-  clock.useClock({ now: () => 700 });                                // (where a mark is depends on the time, too: one that hovers, a drawing that changes by itself)
+  const [rig, companion, heads, skins] = await Promise.all(['rig.js', 'companion.js', 'abilities/heads.js', 'skins.js'].map(load));
   return { ...rig, ...companion, ...heads, ...skins };
 }
 

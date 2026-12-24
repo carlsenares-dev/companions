@@ -22,11 +22,6 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
-//! - `installed_apps(own) -> Vec<InstalledApp>`: the apps installed on this computer, in no order and some
-//!   maybe twice (`installed::in_order` sorts that out), without our own (`own`: this copy's identifier). It reads
-//!   the disk: not on the main thread. What can't be read is missing; nothing on a network share is looked at.
-//! - `installed_icon(place, size) -> Option<Vec<u8>>`: the icon of one of them (`InstalledApp::place`), as
-//!   `app_icon` gives it. It can take a moment too.
 //! - `open_page(address) -> Result<(), String>`: that web page in the person's browser. It can take a moment
 //!   (the browser starts), so not on the main thread.
 //! - macOS only, `trusted() -> bool`: whether the app has the Accessibility permission, which
@@ -130,7 +125,7 @@ mod windows_session;
 #[cfg(windows)]
 pub use self::windows::{idle_ms, open_page, power, snapshot, watch, Watcher};
 #[cfg(windows)]
-pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_file, take_stats as take_apps_stats};
+pub use self::windows_apps::{app_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
@@ -138,16 +133,14 @@ pub use self::windows_session::{watch_session, SessionWatcher};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, installed_apps, installed_icon, open_page, power, program_file, snapshot, take_apps_stats, watch,
-    watch_session, SessionWatcher, Watcher,
+    app_icon, idle_ms, open_page, power, program_file, snapshot, take_apps_stats, watch, watch_session, SessionWatcher,
+    Watcher,
 };
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
 pub use self::macos::trusted;
 
-pub mod installed;
-mod picture;
 // (The Mac reads no pages and no boxes inside a window yet. Windows uses all of it, and says so when it doesn't.)
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub mod spots;
