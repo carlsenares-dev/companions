@@ -367,11 +367,13 @@ test('a copy of one of ours opens with its name; left without a change nothing i
   assert.deepEqual(others, []);
 });
 
-test('the editor is told of a copy that it begins, so its colors get their names there, and of what goes on that it doesn’t', async t => {
+test('the editor is told of a copy and of what an app’s icon gave that it begins, so its colors get their names there, and of what goes on that it doesn’t', async t => {
   const m = start(t, OURS);
   m.menu.openCopy('clawd', 'made:copy');
   await painted();
   assert.deepEqual([m.given().source, m.begins()], ['copy of clawd-here', true]);
+  m.menu.openNew({ source: 'of an icon', name: 'Barrow' }, 'apps:change');
+  assert.deepEqual([m.given(), m.begins()], [{ source: 'of an icon', name: 'Barrow' }, true]);
   await m.open('my-2');
   assert.deepEqual([m.given().source, m.begins()], ['A', false]);
 });

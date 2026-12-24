@@ -107,7 +107,7 @@ export function createDrawingMenu(ctx) {
   }
   // A new one that is there already, { source, name } (made of an app's icon: app-icons.js). whenKept(): opens the page the way back leads
   // to once something was changed, and so is kept: one that has it among the unfinished ones.
-  const openNew = (what, from, whenKept) => { begin(newMadeId(), what, from, false, whenKept); };
+  const openNew = (what, from, whenKept) => { begin(newMadeId(), { ...what, begins: true }, from, false, whenKept); };
   // A new one from a picture somebody has (a File): the editor opens on the page for that, with the picture on it. That page
   // hears of it by an event (OPEN_PICTURE in maker/editor/start.js), as createEditor has no option for it.
   function openPicture(file, from, whenKept) {                 // (whenKept: as for openNew)
