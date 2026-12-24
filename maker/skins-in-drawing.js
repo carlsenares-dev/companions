@@ -132,7 +132,6 @@ export function theirPlace({ drafts, files, host }) {
     },
     isFree: skin => !whose().some(id => hasId(drafts.holding(id).source, skin) || find(skinsIn(id), skin)),
     isThere: () => false,
-    noMore(id) { const its = drafts.holding(id); return its && (isFull(id, its.source)?.refused ?? null); },
     all: id => { const { skins = [], locked } = drafts.holding(id) ?? {}; return skins.map(skin => ({ skin, locked, on: skin })); },
     get(id, skin) { const is = find(skinsIn(id), skin); return is ? { skin: is, locked: drafts.holding(id).locked, on: is } : null; },
     add: (id, skin) => put(id, skin, (is, source) => (hasId(source, skin.id) || went.has(keyOf(id, skin.id)) ? no('changed') : isFull(id, source))),

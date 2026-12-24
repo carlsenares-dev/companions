@@ -9,7 +9,6 @@ mod cast;
 mod drafts;
 mod geometry;
 mod identity;
-mod installed;
 mod kept;
 #[cfg(test)]
 mod deleted_tests;
@@ -48,7 +47,6 @@ use tauri::{AppHandle, Manager, RunEvent};
 
 use crate::drafts::Drafts;
 use crate::identity::Identity;
-use crate::installed::Installed;
 use crate::made::Made;
 use crate::overlay::Overlays;
 use crate::save_as::SaveAs;
@@ -156,7 +154,6 @@ pub fn run() {
         .manage(panel::Panel::default())
         .manage(places::Places::default())
         .manage(SaveAs::default())
-        .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
             overlay::attach,
             overlay::set_hit_regions,
@@ -181,8 +178,6 @@ pub fn run() {
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
-            installed::installed_apps,
-            installed::installed_app_icon,
             panel::open_source,
             panel::show_me,
             #[cfg(target_os = "macos")]

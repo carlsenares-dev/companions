@@ -82,18 +82,14 @@ await part('the line', async () => {
 await part('the pictures', async () => {
   let squares = 0, mixed = 0, faint = 0;
   const wrong = [], lost = [], nothing = [], ROLES = ['', '~', '^', '_', '+'];
-  // (What a browser draws can get lost at any moment: the menu draws it again then, and so it's waited for here, half a minute at most in all.)
-  let waits = 60;
-  const read = async (make, isThere) => { let its = make(); while (!isThere(its) && waits-- > 0) { await new Promise(done => setTimeout(done, 500)); its = make(); } return its; };
   for (const design of [...Object.values(companions).map(({ design }) => design), ...['keeper', 'courier', 'soot', 'reefling'].map(testDesign)]) {
-    const { groups } = colorGroups(design), { main } = choicesOf(design), views = await read(() => seenOn(design), its => its.some(({ squares }) => squares.some(of => of.length)));
+    const { groups } = colorGroups(design), { main } = choicesOf(design), views = seenOn(design);
     groups.forEach((g, n) => { if (!views.some(({ squares }) => squares[n].length)) lost.push(`${design.id}: ${g.letters.join('')} ${views.map(({ at }) => at.filter(its => its === n).length).join()}`); });
     for (const key of ['original', 'red']) {
       if (key !== 'original' && !skinsFor(design).includes(key)) continue;
       const look = lookFor(design, key);
-      const drawn = () => sprites(views.map(({ view }) => [design, look, undefined, undefined, view])).map(({ canvas, w, h, x, y }) => ({ w, h, x, y, px: canvas.getContext('2d').getImageData(0, 0, w, h).data }));
-      (await read(drawn, all => all.every(({ px }) => px.some(v => v)))).forEach(({ px, w, h, x, y }, i) => {
-        const its = views[i], { view } = its;
+      sprites(views.map(({ view }) => [design, look, undefined, undefined, view])).forEach(({ canvas, w, h, x, y }, i) => {
+        const its = views[i], { view } = its, px = canvas.getContext('2d').getImageData(0, 0, w, h).data;
         for (let k = 0; k < w * h; k++) {
           const alpha = px[k * 4 + 3], c = k % w + x, r = Math.floor(k / w) + y, isIn = c >= its.x && c < its.x + its.w && r >= its.y && r < its.y + its.h;
           const at = isIn ? its.at[(r - its.y) * its.w + c - its.x] : null;

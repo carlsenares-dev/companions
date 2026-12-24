@@ -145,7 +145,7 @@ export default {
       if (stop) line.stations.push({ u: 0.5, k: 1 });
       const ride = (from, to, time) => animate(time, g, t => {
         const u = lerp(from, to, easeInOut(t)), q = way().at(u), clack = Math.sin(u * long / 3.2);
-        me.s = Math.round(lerp(s, s1, clamp((u - 0.4) / 0.2, 0, 1))); car.s = me.s;
+        car.s = me.s = Math.round(lerp(s, s1, clamp((u - 0.4) / 0.2, 0, 1)));
         Object.assign(car, { x: q.x, y: q.y, bob: clack > 0.75 ? -Math.max(1, Math.round(me.s * 0.4)) : 0 });
         Object.assign(me, { x: q.x, y: q.y, jump: IN * me.s, bob: car.bob });
         line.from = u;

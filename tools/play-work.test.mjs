@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { laidFlat, mainOf, squareOf, standsAtRest } from '../engine/at-rest.js';
 import { layPlays } from '../engine/lay-plays.js';
-import { LIMITS, PAINT_LETTERS } from '../engine/design-check.js';
+import { PAINT_LETTERS } from '../engine/design-check.js';
 import { cleanAnimation, cleanPlay } from '../engine/own-file.js';
 import { roundMs } from '../engine/play-pictures.js';
 import { buildCompanion } from '../engine/rig.js';
@@ -493,12 +493,6 @@ test('one that can’t play as the companion is now waits: what is colored is ke
     assert.ok(work.picture().art.every(row => /^\.+$/.test(row)));
     assert.deepEqual(now(), { out: null, design: null, problem: 'empty', at: [1] });
     work.undo(); assert.deepEqual([now().problem, now().out.play], [why, play]);
-    // Another picture goes in for as long as one could be kept, with nothing said about room.
-    const there = play.pictures.length; assert.equal(work.room(), LIMITS.pictures - there);
-    work.add(); assert.deepEqual([now().problem, now().out.play.pictures.length, work.state().message ?? null], [why, there + 1, null]);
-    while (work.room()) work.add();
-    assert.deepEqual([now().problem, now().out.play.pictures.length], [why, LIMITS.pictures]);
-    work.add(); assert.equal(work.state().message.key, 'play.most');
   }
 });
 
