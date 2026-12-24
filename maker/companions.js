@@ -290,13 +290,13 @@ export function createMade({ runtime, host }) {
   async function withSkinsOf(now, what, own) {
     if (!now.skins && !what.source.skins && !own?.length) return what;
     const { drawnWith, joined } = await import('./plans/with-skins.js'), skins = joined(now.skins ?? [], own ?? []);
-    return skins && drawnWith(what, skins, now);
+    return skins && drawnWith(what, skins);
   }
-  // Only the skins of one that is a drawing: `make` gets its source and the body they are worn on, and gives the source with others,
-  // or an answer. (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
+  // Only the skins of one that is a drawing: `make` gets its source and gives it with others, or an answer.
+  // (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
   const changeSkins = (id, make) => again(id, async ({ design, source }) => {
     if (!isDrawn(design) || !source) return refuse('gone');
-    const { bodyIn, reskinned } = await import('./plans/with-skins.js'), next = await make(source, bodyIn(design));
+    const { reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned({ design, source }, next), source: next, sure: true };
   }, OFTEN);
   // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.

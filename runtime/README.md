@@ -261,8 +261,6 @@ Known limits:
 `{ colors, follows, on, play }`. They are fitted to the companion as it is drawn today (`effective` in `runtime/own.js`), always
 into the design as it was loaded or replaced last; the skins come after ours. Each list takes the place of the one before: `[]`
 takes them all away, and a kind that is left out stays as it was.
-Clawd, whose body is a block, gets them on the drawing there is of him (`engine/block.js`). His design stays a block, without a
-`side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
 `runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:

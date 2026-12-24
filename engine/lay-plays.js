@@ -18,7 +18,7 @@
 //   left     [{ id, why }], those that can't play with this body. Nothing of them is in the design. why:
 //              kind   a walk for one that never walks (one that floats, or Corner), flying for one that doesn't float
 //              size   its pictures are wide in odd and the main drawing of that view in even, or the other way round;
-//                     flying they aren't as large as it; or it has no drawing for that view
+//                     flying they aren't as large as it; or it has no drawing for that view, or none at all (Clawd)
 //              empty  too little to see in a picture, also with its eyes shut and in each skin of its own it plays in
 //              room   too many of them, too many looks, letters or drawings, or too many squares in one frame; or there is
 //                     one with that id. Each is asked for beside those before it in the list that are in, so a smaller one
@@ -48,7 +48,6 @@
 
 import { limbColors } from './arms.js';
 import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
-import { asBlock, asDrawing } from './block.js';
 import { airborne, walks } from './catalog.js';
 import { ALIKE, apart, farApart, lightness, opaque, toLab } from './color.js';
 import { DesignError, LIMITS, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, isColor, kindOf, spend, staysSeen, takePictures } from './design-check.js';
@@ -60,11 +59,8 @@ import { buildCompanion, headOf } from './rig.js';
 import { lookFor } from './skins.js';
 import { eyePlaces, figureOf, withEyes } from './standing.js';
 
-// (Of a block all of this goes for the drawing there is of it: block.js.)
-const isBlock = design => asDrawing(design) !== design;
-
 export function layPlays(design, plays, { each = {}, ...shared } = {}) {
-  if (isBlock(design)) { const { design: next, left } = layPlays(asDrawing(design), plays, { each, ...shared }); return { design: asBlock(design, next), left }; }
+  if (design.body.kind !== 'art') return { design, left: plays.map(({ id }) => ({ id, why: 'size' })) };
   const base = withoutPlays(design), left = [];
   if (!plays.length) return { design: base, left };
   const own = known(base), forAll = inLetters(own, shared), pictures = [], restsIn = ({ id }) => (Object.hasOwn(each, id) && each[id].notIn?.length ? { notIn: each[id].notIn } : null);
@@ -80,9 +76,7 @@ export function layPlays(design, plays, { each = {}, ...shared } = {}) {
 const laid = new WeakMap();                                    // the body of a design from here -> howLaid
 export const howLaid = ({ body }) => laid.get(body) ?? null;
 
-export function laidOver(base, design) {
-  if (isBlock(base)) { const laid = laidOver(asDrawing(base), asDrawing({ ...base, plays: design.plays, body: design.body })); return laid && asBlock(base, laid); }
-  const { plays, body } = design;
+export function laidOver(base, { plays, body }) {
   const more = Object.entries(body.palette).filter(([ch]) => !Object.hasOwn(base.body.palette, ch)), made = passes(base), own = { made, floats: floatsIn(base, made) };
   if (!more.every(([ch, color]) => ch.length === 1 && PICTURE_LETTERS.includes(ch) && isColor(color))) return null;
   const room = { ...base, body: { ...base.body, palette: { ...base.body.palette, ...Object.fromEntries(more) } } };
@@ -95,7 +89,6 @@ export function laidOver(base, design) {
 // The design without its plays: their looks go, also in its skins, the letters that only those have, and what its skins have
 // painted on them.
 export function withoutPlays(design) {
-  if (isBlock(design)) return asBlock(design, withoutPlays(asDrawing(design)));
   const [body, pictures] = takePictures(design.body);
   if (!design.plays?.length && !Object.keys({ ...pictures.front, ...pictures.side }).length) return design;
   const { plays, ...all } = design, rest = all.skins ? { ...all, skins: Object.fromEntries(Object.entries(all.skins).map(([key, skin]) => [key, unpainted(skin)])) } : all;

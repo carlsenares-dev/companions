@@ -5,8 +5,8 @@
 //
 // Where they are: in the companion's file, and as long as it never was used in its draft (holding and changeSkins in maker/drafts.js,
 // which find out which of the two it is by themselves). A change of one is one write of that file as it is by then, and nothing else in
-// it changes. When one of its letters has gone to something else in the drawing meanwhile, the skin gets another one (skinFor in
-// maker/source.js).
+// it changes, and the skin is kept as it is given. What it says of a letter that is something else in the drawing by now waits: that is
+// for whoever looks at it (counts, below, and counted in maker/source.js).
 //
 // ---------- one that is deleted ----------
 // It can come back like everything that is deleted: from the host's list, for 30 days, after a restart too. That list has only files. So
@@ -43,7 +43,7 @@ import { withoutPlays } from '../engine/lay-plays.js';
 import { isMadeId, newMadeId, readTaken, writeTaken } from '../engine/made-file.js';
 import { MOST, same } from '../engine/made-source.js';
 import { STRINGS, t } from '../ui/strings.js';
-import { addSkin, removeSkin, replaceSkin, skinFor } from './source.js';
+import { addSkin, counted, removeSkin, replaceSkin } from './source.js';
 
 const NO_ROOM = ['too-many', 'too-much', 'too-big'];
 const AGAIN = 5;                                               // times: a skin that somebody else changes at the same moment is deleted as it is then
@@ -51,10 +51,11 @@ const NOT_SHOWN = ['not-shown', 'half'];                       // (what companio
 const no = (code, text = t(Object.hasOwn(STRINGS, `made.no.${code}`) ? `made.no.${code}` : 'made.no.failed')) => ({ refused: { code, text } });
 const rejects = (code, message, more) => Object.assign(new Error(message), { code, ...more });
 
-const bare = new WeakMap();                                    // a design -> it without the skins and animations somebody made
-function bareIn(design) {
-  if (!bare.has(design)) { const { skins, ...rest } = withoutPlays(design); bare.set(design, rest); }
-  return bare.get(design);
+const bare = new WeakMap();                                    // the source of a drawing -> its design without the skins and animations somebody made
+// names: those of its colors, for a skin that is colored on it (maker/coloring.js). They're in its source, and in no design that is kept.
+function bareIn(design, source) {
+  if (!bare.has(source)) { const { skins, ...rest } = withoutPlays(design), { names } = source; bare.set(source, { ...rest, ...(names && { names }) }); }
+  return bare.get(source);
 }
 
 export function theirPlace({ drafts, files, host }) {
@@ -64,20 +65,20 @@ export function theirPlace({ drafts, files, host }) {
   const went = new Set();                                      // "companion skin": deleted here. What somebody still colors of it is a new one, as with a file that was deleted
   const skinsIn = id => drafts.holding(id)?.skins ?? [], find = (skins, id) => skins?.find(one => one.id === id);
   const keyOf = (id, skin) => `${id} ${skin}`;
-  // make(source, body) as in maker/drafts.js. Rejects with its code, as a host does.
+  // make(source) as in maker/drafts.js. Rejects with its code, as a host does.
   async function write(id, make) {
     const { refused } = await drafts.changeSkins(id, make);
     if (refused) throw rejects(refused.code, refused.text, { refused: NOT_SHOWN.includes(refused.code) ? no(refused.code, t(`made.draft.use.${refused.code}`)).refused : refused });
   }
   // Writes this skin and resolves to it as it's in there then. isIt(now, source): whether it can go in, or an answer that says why not.
-  async function put(id, skin, isIt, { colors, after } = {}) {
+  async function put(id, skin, isIt, after) {
     let its;
-    await write(id, (source, body) => {
+    await write(id, source => {
       const is = find(source.skins, skin.id), why = isIt(is, source);
       if (why) return why;
       if (is && same(is, skin)) { its = is; return source; }
-      its = skinFor(source, skin, { body, colors });
-      const next = is ? replaceSkin(source, its) : addSkin(source, its, after);
+      its = skin;
+      const next = is ? replaceSkin(source, skin) : addSkin(source, skin, after);
       return next === source ? no('failed') : next;
     });
     return its;
@@ -89,7 +90,7 @@ export function theirPlace({ drafts, files, host }) {
   const isDeleted = async file => (host.deleted ? (await host.deleted()).all.find(({ id }) => id === file) ?? null : null);
   // Step 1 and 2. Resolves to the number of the deletion and that file's id.
   async function setAside(id, skin) {
-    const { source, skins } = drafts.holding(id), at = skins.findIndex(one => one.id === skin.id), its = { for: id, skin, after: skins.slice(0, at).map(one => one.id), colors: source.colors };
+    const { skins } = drafts.holding(id), at = skins.findIndex(one => one.id === skin.id), its = { for: id, skin, after: skins.slice(0, at).map(one => one.id), colors: {} };   // (colors: writeTaken)
     let file;
     do file = newMadeId(); while (files.rev(file));
     let rev;
@@ -125,7 +126,7 @@ export function theirPlace({ drafts, files, host }) {
     canHave(id) { const its = drafts.holding(id); return !!its && (!its.isNew || !step || !!step.bareOf(its.source)); },
     nameOf: id => drafts.holding(id)?.name ?? t('made.myDrawing'),
     async prepare(id) { if (drafts.holding(id)?.isNew) step ??= await import('./plans/with-skins.js'); },
-    bare(id) { const its = drafts.holding(id); return !its ? null : its.isNew ? step?.bareOf(its.source) ?? null : bareIn(files.kept(id).design); },
+    bare(id) { const its = drafts.holding(id), design = its?.isNew ? step?.bareOf(its.source) : its && files.kept(id).design; return design ? bareIn(design, its.source) : null; },
     on(fn) {
       const heard = new Set(), tell = id => { if (files.kept(id)) heard.add(id); if (heard.has(id)) fn(id); }, stops = [host.subscribe(({ id }) => tell(id)), drafts.on(id => fn(id))];
       return () => stops.forEach(stop => stop?.());
@@ -135,8 +136,8 @@ export function theirPlace({ drafts, files, host }) {
     all: id => { const { skins = [], locked } = drafts.holding(id) ?? {}; return skins.map(skin => ({ skin, locked, on: skin })); },
     get(id, skin) { const is = find(skinsIn(id), skin); return is ? { skin: is, locked: drafts.holding(id).locked, on: is } : null; },
     add: (id, skin) => put(id, skin, (is, source) => (hasId(source, skin.id) || went.has(keyOf(id, skin.id)) ? no('changed') : isFull(id, source))),
-    // This skin as it would be in there now.
-    asKept(id, skin) { const its = drafts.holding(id); return its ? skinFor(its.source, skin, { body: this.bare(id)?.body ?? null }) : skin; },
+    // (Only for looking at it and for coloring it. Whatever is written or compared is the skin as it's kept, or what waits in it would be lost.)
+    counts(id, skin) { const its = drafts.holding(id); return its ? counted(skin, its.source) : skin; },
     change: (id, skin, on) => put(id, skin, is => (is && same(is, on) ? null : no('changed'))),
     // (Whoever deletes it at the same moment as another one has it among the deleted ones, too: the same twice is listed once.)
     async remove(id, skin) {
@@ -160,7 +161,7 @@ export function theirPlace({ drafts, files, host }) {
       if (file && !taken.has(file)) taken.set(file, readTaken((await isDeleted(file))?.text));
       const was = taken.get(file);
       if (!was) { taken.delete(file); throw rejects('not-found', `The deleted skin ${skin} isn't there any more.`); }
-      await put(id, was.skin, (is, source) => (is && same(is, was.skin) ? null : hasId(source, skin) ? no('gone') : isFull(id, source)), was);
+      await put(id, was.skin, (is, source) => (is && same(is, was.skin) ? null : hasId(source, skin) ? no('gone') : isFull(id, source)), was.after);
     },
     // The number of its last deletion here, 0 while it's there.
     revOf: (id, skin) => (find(skinsIn(id), skin) ? 0 : last.get(keyOf(id, skin))?.rev ?? 0),

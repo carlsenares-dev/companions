@@ -8,7 +8,7 @@ import { openColoring } from '../../maker/coloring.js';
 import { build } from '../../maker/plans/free.js';
 import { addSkin, PAINT_LETTERS } from '../../maker/source.js';
 import { drawing, marked } from './drawn-sources.mjs';
-import { skinId } from './made-skins.mjs';
+import { skinId, withNames } from './made-skins.mjs';
 
 export const ID = 'my-000000007777', NAME = 'Pebble', LETTERS = [...PAINT_LETTERS], [A, B, C, D] = LETTERS;
 export const COLORS = { [A]: '#3db4f5', [B]: '#1f78c2', [C]: '#ffffff', [D]: '#1b2a40' };
@@ -22,7 +22,7 @@ export const designOf = (source, name = NAME) => build(source, { name }).design;
 export const hex = n => `#${n.toString(16).padStart(6, '0')}`;
 export const shade = skin => (skin?.colors[A] ? parseInt(skin.colors[A].slice(1), 16) : null);
 export function tinted(source, n, id = skinId(1), { name = 'Sunset', does } = {}) {
-  const { skins, plays, follows, ...bare } = source, it = openColoring(designOf(bare), { id, name });
+  const { skins, plays, follows, ...bare } = source, it = openColoring(withNames(designOf(bare), source), { id, name });
   it.choose(A, hex(n));
   does?.(it);
   return it.result();

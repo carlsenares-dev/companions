@@ -1,9 +1,12 @@
 // The tab "Animations": a row for each moment (moves.js) that says what the companion does then, one of them open, with a tile for
 // each move it can have: its picture (films.js) and its name. A tile stays the same element while its row is open, so the
-// pointer and the keyboard keep their place on it whatever is picked.
-//   const list = createAnimations(el, { t, on: { moment(as), animate(as, id), needs(part) } })
-//   list.show({ rows, open, message, design, off })     rows: momentsOf(...), null while the tab is closed. design: what the pictures
-//                      are of. off: its switch for playing with the pointer is off, so it does none of that by itself
+// pointer and the keyboard keep their place on it whatever is picked. The ones somebody drew for it are in there, too, and the
+// ways to draw one: own-rows.js.
+//   const list = createAnimations(el, { t, on: { moment(as), animate(as, id), needs(part), own } })     own: see own-rows.js
+//   list.show({ rows, own, colors, why, open, message, design, off })     rows: momentsOf(...), null while nobody can see them. own,
+//                      colors, why: see own-rows.js. design: what the pictures are of. off: its switch for playing with the
+//                      pointer is off, so it does none of that by itself
+//   list.focusOwn(id)  the keyboard's focus to one somebody drew. Gives whether it's there
 //   list.wait(on)      somebody is drawing         list.destroy()
 import { ability, importMoves } from '../../engine/abilities.js';
 import { ACTIONS } from '../../engine/catalog.js';
@@ -13,6 +16,8 @@ import { t as menu } from '../../ui/strings.js';
 import { GENERAL, STAND } from '../film-moves.js';
 import { createFilms } from './films.js';
 import { h, icon } from './kit.js';
+import { UP } from './moves.js';
+import { createOwnRows } from './own-rows.js';
 
 const POINTED = 150;                                           // ms the pointer or the keyboard is on a tile until it moves
 const SWITCH = ACTIONS.find(({ id }) => id === 'pointer');     // for playing with the pointer, on the companion's page
@@ -20,6 +25,7 @@ const SWITCH = ACTIONS.find(({ id }) => id === 'pointer');     // for playing wi
 export function createAnimations(el, { t, on }) {
   let blind = false;                                           // there are no pictures in this browser
   const films = createFilms({ unable() { blind = true; el.classList.add('ed-names'); } }), rows = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const owns = createOwnRows({ t, on: on.own });
   let last = null, named = false, naming = null, gone = false;
   el.classList.add('ed-moves');
 
@@ -28,6 +34,7 @@ export function createAnimations(el, { t, on }) {
   function name(as, id) {
     if (id === GENERAL) return t('general');
     if (as === 'pointer' && id === null) return t('jumpsAtIt');
+    if (as === 'fly') return t('fliesItself');
     if (!named) return '';
     if (as === 'hop') return id === null ? walkName({ moves: { walk: 'hop' } }) : hopName({ moves: { hop: id } });
     if (as === 'walk') return walkName({ moves: { walk: id } });
@@ -38,7 +45,13 @@ export function createAnimations(el, { t, on }) {
   function loadNames() {
     naming ??= importMoves(Object.entries(MADE_MOVES).flatMap(([id, { as }]) => as.map(one => ({ moves: { [one]: ['travel', 'idle'].includes(one) ? [id] : id } })))).catch(console.error).then(() => { named = true; if (!gone && last?.rows) show(last); });
   }
-  const doesNow = ({ as, on: ids }) => (!ids.length ? t('noMoves') : ids.length === 1 ? name(as, ids[0]) : t('andMore', { move: name(as, ids[0]), n: ids.length - 1 }));
+  // (Theirs first. Those have their names already.)
+  function doesNow({ as, on: ids }, { rows: all }) {
+    const played = (all[as] ?? []).filter(one => one.plays), n = played.length + ids.length;
+    if (!n) return t('noMoves');
+    const move = played[0]?.play.name ?? (named || ids[0] === GENERAL || as === 'fly' ? name(as, ids[0]) : '');
+    return n === 1 || !move ? move : t('andMore', { move, n: n - 1 });
+  }
   // Under the head: there are too many already, its switch is off, or something was picked that doesn't fit now.
   function words(row, { open, message, off }) {
     if (open === row.as && message?.at === 'moves') return t(message.key);
@@ -135,23 +148,27 @@ export function createAnimations(el, { t, on }) {
     loadNames();
     films.drawing(next.design);
     el.classList.toggle('ed-names', blind || !next.design);
-    const held = el.getRootNode().activeElement, all = next.rows.map(({ as }) => { if (!rows.has(as)) rows.set(as, create(as)); return rows.get(as); });
-    if (all.some((mine, i) => el.children[i] !== mine.el) || el.children.length !== all.length) el.replaceChildren(...all.map(mine => mine.el));
+    const held = el.getRootNode().activeElement, all = next.rows.map(({ as }) => { if (!rows.has(as)) rows.set(as, create(as)); return rows.get(as); }), there = [owns.top, ...all.map(mine => mine.el), owns.gone];
+    if (there.some((one, i) => el.children[i] !== one) || el.children.length !== there.length) el.replaceChildren(...there);
+    owns.show(next);
     let tiles = [], opened = null;
     for (const [i, row] of next.rows.entries()) {
       const mine = all[i], open = next.open === row.as, text = words(row, next);
-      put(mine.now, named || row.on[0] === GENERAL || !row.on.length ? doesNow(row) : ''); put(mine.says, text);
+      put(mine.now, doesNow(row, next.own)); put(mine.says, text);
       mine.says.hidden = !text;
       mine.head.setAttribute('aria-expanded', String(open));
       mine.el.classList.toggle('open', open);
-      if (!open) { if (mine.tiles) { if (mine.tiles.box.contains(held)) mine.head.focus({ preventScroll: true }); mine.tiles.box.remove(); mine.tiles = null; } continue; }
-      if (!mine.tiles) { mine.tiles = createTiles(row); mine.el.append(mine.tiles.box); opened = mine; }
-      tiles = drawTiles(mine, row).map(one => { const { key, canvas } = mine.tiles.all.get(one.id); return one.needs ? { key: 'stand', move: STAND, canvas } : { key, move: { as: row.as, id: one.id }, canvas }; });
+      const its = next.own.rows[row.as] ? [owns.row(row.as)] : [];
+      if (!open) { if (mine.tiles) { const parts = [...its, mine.tiles.box]; if (parts.some(one => one.contains(held))) mine.head.focus({ preventScroll: true }); for (const one of parts) one.remove(); mine.tiles = null; } continue; }
+      if (!mine.tiles) { mine.tiles = createTiles(row); mine.el.append(...its, mine.tiles.box); opened = mine; }
+      tiles = drawTiles(mine, row).map(one => { const { key, canvas } = mine.tiles.all.get(one.id); return one.needs ? { key: 'stand', move: STAND, canvas } : { key, move: moveOf(row.as, one.id), canvas }; });
     }
     const list = tiles.map(one => one.key).join(' ');
     if (list !== shownTiles || opened || !was?.rows) { shownTiles = list; if (opened) point(null); films.tiles(tiles); }
     if (opened) reveal(opened.el);
   }
+  // (How it flies by itself is the way it goes far by itself.)
+  const moveOf = (as, id) => (as === 'fly' ? { as: 'travel', id: UP } : { as, id });
   let shownTiles = '';
   // As much of the row that was opened as there is room for, its head at the top at most.
   function reveal(row) {
@@ -161,8 +178,8 @@ export function createAnimations(el, { t, on }) {
   }
 
   return {
-    show,
+    show, focusOwn: owns.focus,
     wait: films.wait,
-    destroy() { gone = true; clearTimeout(soon); films.destroy(); },
+    destroy() { gone = true; clearTimeout(soon); films.destroy(); owns.destroy(); },
   };
 }

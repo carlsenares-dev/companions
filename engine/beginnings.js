@@ -48,7 +48,6 @@
 // Pure: nothing from the browser, and neither the design nor the figure is changed.
 
 import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
-import { asDrawing } from './block.js';
 import { walks } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
@@ -381,9 +380,12 @@ function numberOf(as, pictures, back) {
 // that never walks, flying for one that doesn't float) or "size" (they don't go with its main drawing: flying they have to be exactly
 // as large, so a hop, which needs room above it, can't fly).
 export function retimed(play, { design, floats = false, as = play.as, set = [] }) {
+  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), play.pictures[0].art, as) ? 'size' : null;
+  return why ? { play: null, less: [], why } : numbered(play, { as, set });
+}
+// The same without asking whether that companion can play it: for one that is only kept.
+export function numbered(play, { as = play.as, set = [] } = {}) {
   const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = MOST[as] ?? Infinity, less = [];
-  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), given[0].art, as) ? 'size' : null;
-  if (why) return { play: null, less, why };
   let pictures = PAIRED.includes(as) && given.length === 1 ? [given[0], given[0]] : given;
   const long = roundMs(pictures, back);
   if (long > most) {
@@ -404,7 +406,7 @@ export function retimed(play, { design, floats = false, as = play.as, set = [] }
 // The place its main drawing says, in the squares of the figure, which is wider and higher than that. Without one a hat
 // sits on the drawing's top row, as wide as that is (rig.js).
 export function headOn({ art, under }, design, view) {
-  const main = mainOf(design, view), w = main[0].length, { body } = asDrawing(design), { cols, top = 0 } = (view === 'side' ? body.side : body).head || { cols: [0, w - 1] };
+  const main = mainOf(design, view), w = main[0].length, { cols, top = 0 } = (view === 'side' ? design.body.side : design.body).head || { cols: [0, w - 1] };
   const right = Math.floor(art[0].length / 2) - Math.floor(w / 2), down = art.length - under - main.length;
   return inside({ cols: cols.map(c => c + right), top: top + down }, art);
 }

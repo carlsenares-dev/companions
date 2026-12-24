@@ -5,6 +5,7 @@ import { click, on, openPage, press, send, type, until } from './lib/pretend-pag
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setLanguage } from '../engine/i18n.js';
+import { look } from '../engine/lost.js';
 import { loadEveryone } from '../engine/designs.js';
 import { companionName, groupOf, inListOrder } from '../ui/content.js';
 import { STRINGS } from '../ui/strings.js';
@@ -124,6 +125,27 @@ test('a click shows it with its copy and what stays with it, and the button begi
   assert.equal(page.find('.tile.chosen .tile-pick').dataset.id, 'neko');
   page.to('start:back');
   assert.equal(page.focus(), 'start:from:companion');
+});
+
+// (Undo leads back to the question, and what begins then takes the place of what was there, under the same id. Its letters are other
+// things, so none may have the name of one before: a skin that was colored meanwhile would take it for that.)
+test('whatever begins has a name for each of its colors, and what begins in its place has others', async () => {
+  const page = await ours(), all = [], begins = () => { page.start.destroy(); page.start = createStart(page.body, { t, onStart: source => all.push(source) }); };
+  page.to('ours:neko');
+  await page.copied();
+  page.to('ours:start');
+  all.push(page.begun[0].source);
+  begins();
+  await until(() => page.find(key('ours:start')), 'the page again');
+  page.to('ours:start');
+  begins();
+  page.to('start:back');
+  await until(() => page.find('[data-shape]'), 'the ready shapes');
+  click(page.find('[data-shape]'));
+  const [one, other, shape] = all;
+  for (const { colors, names } of all) assert.deepEqual(Object.keys(names ?? {}).sort(), Object.keys(colors).sort());
+  assert.deepEqual(one.colors, other.colors);
+  assert.ok(Object.keys(one.names).every(ch => ![other.names[ch], shape.names[ch]].includes(one.names[ch])));
 });
 
 test('left before its copy was there, the page shows it when it’s opened again', async () => {
@@ -248,6 +270,26 @@ test('pixel art is taken as it is, and goes on with its name and the kind that w
   page.to('picture:go');
   const [{ source, name }] = page.begun;
   assert.deepEqual([name, source.kind, source.front.art.length, source], ['green frog', 'noLegs', 11, cleanSource(source)]);
+}));
+
+test('what the browser has lost is there again: the picture and its drawing, and the skin that is asked about', () => quietly(async () => {
+  const page = pictures({ files: { 'frog.png': { picture: sprite }, 'skin.png': { picture: TEST_SKINS.gardener.draw() } } });
+  const lose = () => { for (const one of page.all('canvas')) { one.width = one.width; one.pixels = null; } look(true); };
+  page.choose('frog.png');
+  await page.drawn();
+  const drawn = page.find('.ed-view canvas.spr'), squares = new Map(drawn.squares);
+  assert.ok(squares.size > 50);
+  lose();
+  assert.deepEqual([page.find('.ed-photo').pixels?.data, drawn.squares], [sprite.data, squares]);
+  page.choose(png('skin.png', 64, 64));
+  await until(() => page.find('.ed-is-skin'), 'the question');
+  const { data } = page.find('.ed-photo').pixels;
+  lose();
+  assert.equal(page.find('.ed-photo').pixels?.data, data);
+  const photo = page.find('.ed-photo');
+  page.way.destroy();
+  photo.pixels = null; look(true);
+  assert.equal(photo.pixels, null, 'and nothing once the page is gone');
 }));
 
 test('its background is left out, comes back with the switch, and goes again', () => quietly(async () => {

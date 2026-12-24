@@ -8,7 +8,9 @@
 //   shown.skins[id] = coloring.worn();                        // for the preview, a copy of the design
 //   const skin = coloring.result();                           // for the file (writeSkin in engine/own-file.js)
 //
-// design: one of ours or a made companion's, checked; it's never changed. What is colored is one of three:
+// design: one of ours or a made companion's, checked; it's never changed. A made one's brings the names of its colors ("names" of its
+// source, engine/made-source.js), and a skin notes those of the letters it knows ("of"): so it says for good which thing each of its
+// colors is for. What is colored is one of three:
 //   skin        one that is kept, as cleanOwnSkin (engine/own-file.js) gives it. Its id and its name stay.
 //   from        the key of one of the companion's skins to start from. One with only colors gives its colors, as if they
 //               had been chosen, and moving says that its effect stays behind. One with more (drawings, things, a hat,
@@ -82,12 +84,12 @@
 // What is given out belongs to the coloring: read it, don't write to it.
 
 import { limbColors } from '../engine/arms.js';
-import { asDrawing, colorsFor, colorsIn, isBlockDrawing, sidePlaces } from '../engine/block.js';
 import { carry, carryAll, matchInPlace, matchOf, nearest, sameOutline, strays } from '../engine/carry.js';
 import { lightness, ramp } from '../engine/color.js';
 import { PAINT_LETTERS, isLetter } from '../engine/design-check.js';
 import { cleanName } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
+import { namesOf } from '../engine/own-file.js';
 import { areAlike, behindOf, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { createHistory } from './source.js';
@@ -95,7 +97,7 @@ import { createHistory } from './source.js';
 const VIEWS = ['front', 'side', 'left'], EYES = ['white', 'iris', 'lid'];
 const EMPTY = '.';
 // The names of what has a color without a letter. A companion has some of them.
-export const PARTS = ['arms', 'hands', 'armsR', 'handsR', 'legs', 'feet', 'eye', ...EYES];
+export const PARTS = ['arms', 'hands', 'armsR', 'handsR', 'legs', 'feet', 'eye', ...EYES, 'body'];
 // How many states keep what was worked out for them. (An older one is worked out again when undo comes back to it.)
 const KEPT = 24;
 // How many strokes wait at most before they go on into the other painted drawings.
@@ -110,9 +112,7 @@ const mapRows = (rows, change) => rows.map((row, r) => Array.from(row, (ch, c) =
 const inRows = (signs, rows) => rows.map((row, r) => signs.slice(r * row.length, (r + 1) * row.length).join(''));
 const without = (set, keys) => new Set([...set].filter(one => !keys.includes(one)));
 
-export function openColoring(given, { skin, from, id, name } = {}) {
-  // (Of a block, Clawd's body, it's the drawing that is colored: engine/block.js.)
-  const design = asDrawing(given), isBlock = isBlockDrawing(design.body);
+export function openColoring(design, { skin, from, id, name } = {}) {
   const start = skin ? { from: skin.from } : startAt(design, from), it = figureOf(design, start.from), about = skin ? { id: skin.id } : { id };
   if (it.from !== undefined) about.from = it.from;
   const ways = new Map(), followed = new Map(), worked = new Map();
@@ -253,8 +253,7 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   function findWay(one, other) {
     const from = it.today.get(one), to = it.today.get(other), { steps, main, isMain } = it.about.get(other), isBeside = !!steps?.keys.has(one), signs = to.join('');
     const isByPlace = isBeside && steps.byPlace && (steps.turns || sameOutline(from, to)), isSame = same(from, to) || (isByPlace && sameOutline(from, to));
-    // (The squares of a block are all alike: which of its front is which from the side, only block.js can say.)
-    const match = isBlock && one === 'front' && other === 'side' ? sidePlaces(from) : isSame || isByPlace ? matchInPlace(from, to) : matchOf(from, to);
+    const match = isSame || isByPlace ? matchInPlace(from, to) : matchOf(from, to);
     const loose = [...signs].flatMap((ch, at) => (ch !== EMPTY && match[at] < 0 ? [at] : []));
     // (A step is one also for a main drawing that its idle animation never shows: Medusa's.)
     return { match, loose, isStep: !!steps && !isMain && (isBeside || one === main) && !isSame && (isByPlace || areAlike(from, to, match)) };
@@ -448,9 +447,9 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   // in it all the same, or it would be gone from the file.)
   function wornIn(state, shown, propped) {
     const grids = new Map([...shown].map(([key, { ink }]) => [key, propped.get(key) ?? ink])), { inks, lettered } = asWritten([...grids.values()], state.inks);
+    const palette = Object.fromEntries(Object.entries(it.ours).filter(([key]) => key.length > 1 || it.drawn.has(key) || Object.hasOwn(state.colors, key))), of = namesOf(design.names, key => Object.hasOwn(palette, key));
     const whole = { ...about, name: state.name,
-      palette: Object.fromEntries(Object.entries(it.ours).filter(([key]) => key.length > 1 || it.drawn.has(key) || Object.hasOwn(state.colors, key))),
-      colors: isBlock ? colorsFor(state.colors) : { ...state.colors }, inks, drawings: Object.fromEntries([...grids].map(([key, ink]) => [key, { on: it.today.get(key), ...(ink ? { ink: lettered(ink) } : { plain: true }) }])) };
+      palette, ...(of && { of }), colors: { ...state.colors }, inks, drawings: Object.fromEntries([...grids].map(([key, ink]) => [key, { on: it.today.get(key), ...(ink ? { ink: lettered(ink) } : { plain: true }) }])) };
     return { whole, worn: fitSkin(whole, design).skin, lettered };
   }
   function resultOf(state) {
@@ -471,7 +470,7 @@ export function openColoring(given, { skin, from, id, name } = {}) {
     const fit = fitSkin(skin, design), drawings = fit.stayed?.kept ?? Object.fromEntries(withNewNames(new Map(Object.entries(skin.drawings)), it.today)), has = key => Object.hasOwn(drawings, key);
     const hadPaint = Object.keys(skin.drawings).filter(key => isPainted(skin.drawings[key].ink));
     // (A choice for a letter we no longer have means nothing, and no file would take it.)
-    const colors = Object.fromEntries(Object.entries(isBlock ? colorsIn(skin) : skin.colors).filter(([key]) => key.length > 1 || Object.hasOwn(it.ours, key)));
+    const colors = Object.fromEntries(Object.entries(skin.colors).filter(([key]) => key.length > 1 || Object.hasOwn(it.ours, key)));
     if (!fit.skin) return { state: { ...bare, colors }, lost: hadPaint, another: true };
 
     // The paint of each of today's drawings. Where nothing changed it's what is kept, whatever fitSkin says: a front that
@@ -608,11 +607,11 @@ function familiesOf(body, limbs) {
 
 // By letter, and by the names of the parts it has (the eyes as drawEyes in rig.js draws them). from: in that skin.
 export function oursIn(design, body, from) {
-  const own = from && design.skins[from], look = stillLook(design, from ?? 'original'), { style, color, white, iris, lid } = { ...body.eyes, ...own?.eyes }, out = {};
+  const own = from && design.skins[from], look = stillLook(design, from ?? 'original'), { style, color, white, iris, lid } = { ...body.eyes, ...own?.eyes }, block = body.kind !== 'art', out = {};
   for (const [key, value] of Object.entries({ ...body.palette, ...own?.colors })) if (isLetter(key, { made: false })) out[key] = value;
-  const parts = { ...limbColors(body) };
+  const parts = { ...limbColors(body), ...(block && { body: design.colors.body }) };
   if (style && style !== 'none') {
-    if (style === 'pupil' || (style !== 'block' && !iris)) parts.eye = own?.eye ?? color ?? '#1A1A1A';
+    if (style === 'pupil' || (style !== 'block' && !iris)) parts.eye = own?.eye ?? (block ? design.colors.eye : color ?? '#1A1A1A');
     if (style !== 'notch') parts.white = white ?? '#FFFFFF';
     if (iris || style === 'block') parts.iris = iris ?? '#1A1A1A';
     if (lid) parts.lid = lid;

@@ -69,7 +69,7 @@ const throwing = { throws: true };
 
 // ---------- in a duel ----------
 // (Bit and the snowman have an attack of several moves, and keep those in a duel: engine/fights.js.)
-for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'bit']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(); await forSeeds((seed, what) => stand([one, other], async (live, A, B) => {
+for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(); await forSeeds((seed, what) => stand([one, other], async (live, A, B) => {
   const { runtime, step } = live, storms = [one, other].map(id => changes(live, id, seed)), random = randomFrom(seedOf(`duel ${seed}`));
   await step(seed);
   runtime.commands.startDuel(seed % 2 ? A : B, seed % 2 ? B : A);
@@ -194,7 +194,7 @@ test('another Show me goes on to its own end, whatever becomes of the animations
 
 // ---------- in the hand, asleep ----------
 test('in the hand it stays there with no picture on, follows the pointer and falls when it is let go', () => forSeeds(async (seed, what) => {
-  for (const id of ['bit', 'bee', 'snowman', 'clawd']) for (const as of [null, ...Object.keys(markedMoments(read(id)))]) await stand([id], async (live, me) => {
+  for (const id of ['bit', 'bee', 'snowman']) for (const as of [null, ...Object.keys(markedMoments(read(id)))]) await stand([id], async (live, me) => {
     const storm = changes(live, id, seed), says = `${what}, ${id}, ${as}`;
     if (as) { live.begin(id, as, { name: storm.files().idle.play.id, by: 300 }); assert.ok(await live.until(() => live.seen().length, 1500), says); await live.step(seed); }
     // Picked up in the middle of a picture.
@@ -219,7 +219,7 @@ test('in the hand it stays there with no picture on, follows the pointer and fal
 }));
 
 test('asleep its own way, it sleeps on in the same nap, whatever becomes of the animations, and wakes in its time', async () => {
-  for (const id of ['bit', 'cactus', 'bee', 'terminal', 'clawd']) {
+  for (const id of ['bit', 'cactus', 'bee', 'terminal']) {
     // How long it sleeps when nothing happens.
     const nap = storm => stand([id], async (live, me) => {
       const files = markedMoments(read(id)), it = live.begin(id, 'sleep');
@@ -341,7 +341,7 @@ test('its little ones live on beside it, whatever becomes of its animations', ()
 
 // ---------- its design ----------
 test('another design comes in the middle of a picture: the files are laid into the new one, and the old pictures are gone', async () => {
-  for (const id of ['bit', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id)))) await stand([id], async live => {
+  for (const id of ['bit', 'bee']) for (const as of Object.keys(markedMoments(read(id)))) await stand([id], async live => {
     const files = markedMoments(read(id)), second = markedMoments(read(id), 2), { runtime, all: here } = live, what = `${id}, ${as}`, next = { ...read(id), about: 'Drawn anew' };
     give(live, id, files);
     live.begin(id, as, { name: files.idle.play.id, by: 300 });
