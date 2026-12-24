@@ -58,7 +58,8 @@ const max = (a, b) => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
 // ---------- what is on screen ----------
 
 // Props that change only through their own fields (a bed's breathing blanket); every other prop
-// draws over time (a party's lights, a wormhole, a speech bubble) and keeps the active rate.
+// draws over time (a party's lights, a wormhole, a speech bubble) and keeps the active rate, or
+// that of drifting while everybody sleeps.
 const STILL_PROPS = new Set(['chair', 'bed']);
 
 // What a companion's drawing depends on, apart from where it is and its blinking.
@@ -114,15 +115,17 @@ export function createMotion({ inspect, effects = () => 0, weather = () => 'stil
       if (dt > 0 && moved / dt / (me.s || 1) > FAST_SPEED) raise(crowded && !dropped ? 'active' : 'fast', 'fast');
     }
     seen = next;
+    // What sleepers have with them (a lamp, a throne, a jar) moves slowly, if at all. (An empty screen has no sleepers.)
+    const asleep = everyone.length > 0 && everyone.every(me => me.sleeping);
     let propSig = '';
     for (const p of inspect.props || []) {
-      if (!STILL_PROPS.has(p.kind) || p.draw || p.drawFront) raise('active', 'props');
+      if (!STILL_PROPS.has(p.kind) || p.draw || p.drawFront) raise(asleep ? 'drift' : 'active', 'props');
       propSig += propLooks(p) + ';';
     }
     if (propSig !== propsSeen) { changed ??= 'props'; propsSeen = propSig; }
     // Effects (puffs, sparks, hearts) fly quickly, except the z's over sleepers: those drift.
     if (effects() > 0) {
-      if (everyone.length && everyone.every(me => me.sleeping)) raise('calm', 'z');
+      if (asleep) raise('calm', 'z');
       else raise('active', 'effects');
     }
     const sky = weather();

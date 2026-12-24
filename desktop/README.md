@@ -549,7 +549,8 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 15 for what drifts slowly all the time (falling snow), 5 while only z's drift over
+  anything moves, 15 for what drifts slowly all the time (falling snow, and what sleepers have with them: a
+  lamp, a throne), 5 while only z's drift over
   sleepers, 3 while nothing moves at all. A glance or a breath still shows at once, and the cursor
   coming close wakes it up.
 - With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
