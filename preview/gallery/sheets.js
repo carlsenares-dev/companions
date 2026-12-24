@@ -213,7 +213,6 @@ const desk = createPreviewWorld(document.createElement('div'), { viewport: () =>
 let shelf = null;
 const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER };
 initWorld(emptyDesk);
-env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
 // Every design as it runs: the animations somebody drew for it are among its idle moves (plays.js).
 async function loadDesigns(ids) {
@@ -2602,7 +2601,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
-  const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
+  const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
   for (const strip of strips) await add(async () => stripSheet(strip, strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE))), `${strip.id}.png`));
   for (const design of Object.values(designs)) {
@@ -2626,7 +2625,7 @@ const plain = designs => Object.fromEntries(Object.entries(REFERENCE).map(([id, 
 export async function buildSheets(onProgress = () => {}) {
   const designs = await loadDesigns();
   const sheets = [];
-  const add = async make => { const s = await make(); if (s) { sheets.push(s); await onProgress(s); } };
+  const add = async make => { const s = await make(); if (s) { sheets.push(s); onProgress(s); } };
   await add(() => lineupSheet(designs));
   for (const design of Object.values(designs)) {
     await add(() => companionSheet(design));

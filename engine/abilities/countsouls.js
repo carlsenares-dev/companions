@@ -7,7 +7,7 @@
 // It needs block arms and a weapon it carries (weapons.js); the souls are its fire's (souls.js).
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, easeOut, easeInOut, readable } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { BANG } from '../props.js';
@@ -32,7 +32,7 @@ export default {
     const place = i => ({ x: me.x + dir * (15 + i * 5) * s, y: me.y - (8 + (i % 2) * 2) * s });
     const swarm = soulsProp(me, N), souls = swarm.souls;
     const counted = [], numbers = { kind: 'tally', owner: me, alpha: 1, drawFront(now) {
-      const k = Math.max(1, Math.round(readable(s) * 0.5)), ctx = env.ctx;
+      const k = Math.max(1, Math.round(s * 0.5)), ctx = env.ctx;
       for (const c of counted) {
         const age = (now - c.at) / 1000, up = Math.min(1, age * 6);
         ctx.globalAlpha = c.alpha ?? 1;

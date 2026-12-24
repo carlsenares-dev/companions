@@ -98,8 +98,8 @@ export default {
       const goal = () => { end = spotPoint(me, spot) || end; return { x: end.x - dir * 7 * s1, y: end.y - TALL * s1 }; };
       let next = 0, look = 0, wobble = 0;
       await animate(ms, g, t => {
-        me.s = Math.round(lerp(s0, s1, clamp((t - 0.4) / 0.3, 0, 1)));
-        const q = goal(), k = easeInOut(t), now = clockNow(), s = floe.s = me.s;
+        const q = goal(), k = easeInOut(t), now = clockNow(), s = Math.round(lerp(s0, s1, clamp((t - 0.4) / 0.3, 0, 1)));
+        me.s = floe.s = s;
         me.x = lerp(from.x, q.x, k);
         me.y = lerp(from.y, q.y, k) - (clamp(far * 0.12, 5, 20) * Math.sin(Math.PI * k) + 1.4 * Math.sin(now / 420) * Math.sin(Math.PI * t)) * s;
         const [at, left] = CRACKS[next] || [2];

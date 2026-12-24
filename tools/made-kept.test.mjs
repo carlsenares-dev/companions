@@ -1,5 +1,5 @@
 // What a host keeps of everything a person made, sorted by kind (runtime/made.js): companions into the runtime, skins
-// and animations by the companion they are for, all of these to the runtime, and what is there now apart from what is shown. With a host that only
+// and animations by the companion they are for, all of its skins to the runtime, and what is there now apart from what is shown. With a host that only
 // says what it's told to, and a runtime that writes down what it's asked for.
 //   node --test tools/made-kept.test.mjs
 import test from 'node:test';
@@ -107,12 +107,10 @@ test('an id changes its kind: what was there goes, wherever it was', async () =>
   assert.deepEqual(asked, ['addDesign', 'removeDesign', 'addDesign'].map(what => `${what} ${idOf(1)}`));
 });
 
-test('skins and animations go to the runtime by the companion they are for: all of them at the start, and after each change', async () => {
+test('skins go to the runtime by the companion they are for: all of them at the start, and after each change', async () => {
   const { runtime, asked, hear, made } = await start({ 5: skin(5, 'bit', 'E'), 2: skin(2, 'bit', 'B'), 4: skin(4, 'ghost', 'D'), 3: animation(3), 1: companion(1) }), given = [], { setOwn } = runtime;
-  const worn = id => (runtime.own.get(id) ?? []).map(({ name }) => name), moves = id => (runtime.moves.get(id) ?? []).map(({ play }) => play.name);
-  assert.deepEqual([worn('bit'), worn('ghost'), runtime.own.size, moves('bit'), runtime.moves.size], [['B', 'E'], ['D'], 2, ['Wave'], 1]);
-  const { colors, follows, on, play } = readKept(animation(3));
-  assert.deepEqual(runtime.moves.get('bit'), [{ colors, follows, on, play }], 'what effective (runtime/own.js) takes');
+  const worn = id => (runtime.own.get(id) ?? []).map(({ name }) => name);
+  assert.deepEqual([worn('bit'), worn('ghost'), runtime.own.size], [['B', 'E'], ['D'], 2]);
   assert.deepEqual(runtime.own.get('bit')[0], readKept(skin(2, 'bit', 'B')).skin);
   runtime.setOwn = (id, set) => { given.push(id); setOwn(id, set); };
   await hear(6, skin(6, 'bit', 'F'));
@@ -123,21 +121,15 @@ test('skins and animations go to the runtime by the companion they are for: all 
   // For another companion now: both hear of it.
   await hear(6, skin(6, 'ghost', 'F'));
   assert.deepEqual([worn('bit'), worn('ghost'), given.slice(3).sort()], [['Night'], ['D', 'F'], ['bit', 'ghost']]);
-  // What can't be read changes nothing, and neither does anything that is no skin and no animation.
+  // What can't be read changes nothing, and neither does anything that is no skin.
   given.length = 0;
   for (const text of [DAMAGED, HUGE]) await hear(2, text);
   assert.deepEqual(worn('bit'), ['Night']);
   given.length = 0;
-  await hear(3, DAMAGED); await hear(1, companion(1, 'Other')); await hear(7, UNKNOWN);
-  assert.deepEqual([given, moves('bit'), asked], [[], ['Wave'], ['addDesign', 'replaceDesign'].map(what => `${what} ${idOf(1)}`)]);
-  await hear(3, animation(3, 'bit', 'Other'));
-  assert.deepEqual([given, moves('bit')], [['bit'], ['Other']], 'whoever waits for the file waits for this');
-  await hear(3, animation(3, 'ghost', 'Other'));
-  assert.deepEqual([given.slice(1).sort(), moves('bit'), moves('ghost')], [['bit', 'ghost'], [], ['Other']]);
+  await hear(3, animation(3, 'bit', 'Other')); await hear(1, companion(1, 'Other')); await hear(7, UNKNOWN);
+  assert.deepEqual([given, asked], [[], ['addDesign', 'replaceDesign'].map(what => `${what} ${idOf(1)}`)]);
   await hear(2, null);
   assert.equal(runtime.own.has('bit'), false, 'without a skin it has none');
-  await hear(3, null);
-  assert.deepEqual([runtime.moves.size, worn('ghost')], [0, ['D', 'F']], 'and without an animation it still has its skins');
   made.stop();
   await hear(8, skin(8, 'bit'));
   assert.equal(runtime.own.has('bit'), false);
@@ -151,15 +143,13 @@ test('a list with many skins is given once for each companion, before it\'s read
   assert.deepEqual(given.at(-1), ['ghost', 13]);
 });
 
-test('a runtime is never asked about own skins and animations as long as there is none, and one that can\'t take them costs nothing else', async t => {
+test('a runtime is never asked about own skins as long as there is none, and one that can\'t take them costs nothing else', async t => {
   const said = t.mock.method(console, 'error', () => {}), without = { setOwn: undefined };
-  const { asked, hear } = await start({ 1: companion(1) }, without);
-  await hear(3, UNKNOWN); await hear(1, null);
+  const { asked, hear } = await start({ 1: companion(1), 2: animation(2) }, without);
+  await hear(2, null); await hear(3, animation(3)); await hear(1, null);
   assert.deepEqual([asked, said.mock.callCount()], [['addDesign', 'removeDesign'].map(what => `${what} ${idOf(1)}`), 0]);
   const other = await start({ 1: skin(1), 2: companion(2) }, without);
   assert.deepEqual([other.names('bit')[0], other.nameOf(2), said.mock.callCount()], [['Sunset'], 'Nova', 1]);
-  await other.hear(3, animation(3));
-  assert.deepEqual([other.names('bit'), said.mock.callCount()], [[['Sunset'], ['Wave']], 2]);
 });
 
 test('of skins and animations nothing is ever one of the runtime\'s designs', async () => {

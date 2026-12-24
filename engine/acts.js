@@ -561,7 +561,7 @@ export async function spawnBabies(g) {
   for (let k = 0; k < 3; k++) fx.heart(me.x + rand(-5, 5) * s, me.y - 8 * s, s);
   await wait(400, g);
   for (let i = 0; i < n; i++) {
-    const c = makeCompanion(me.design, Math.max(env.S > 2 ? 2 : 1, Math.round(env.S / 2)));
+    const c = makeCompanion(me.design, Math.max(2, Math.round(env.S / 2)));
     c.look = me.look;
     c.x = clamp(me.x + (i % 2 ? 1 : -1) * 4 * s, lg.x1 + 4 * s, lg.x2 - 4 * s); c.y = lg.y;
     fx.puff(c.x, c.y - 2 * s, c.s);

@@ -24,8 +24,7 @@ const CELLS = [[0, 0], [3, 2.5], [7.5, 9], [-1, 20]];
 
 export async function loadEngine(root) {
   const load = file => import(pathToFileURL(path.join(root, 'engine', file)).href);
-  const [rig, companion, heads, skins, clock] = await Promise.all(['rig.js', 'companion.js', 'abilities/heads.js', 'skins.js', 'clock.js'].map(load));
-  clock.useClock({ now: () => 700 });                                // (where a mark is depends on the time, too: one that hovers, a drawing that changes by itself)
+  const [rig, companion, heads, skins] = await Promise.all(['rig.js', 'companion.js', 'abilities/heads.js', 'skins.js'].map(load));
   return { ...rig, ...companion, ...heads, ...skins };
 }
 
@@ -34,14 +33,7 @@ const outcome = make => { try { return make(); } catch (e) { return { threw: e.m
 
 // Compares two engines on these designs: { drawings, marks, changed: Map(id → what differs, each once),
 // broken: Map(id → what the second engine can't work out and why, each once) }.
-// The time stands still meanwhile: one that hovers or bobs is somewhere else a few milliseconds later, and clocks go on.
 export function compareEngines(before, after, designs) {
-  const clocks = [performance, Date], were = clocks.map(clock => clock.now);
-  performance.now = () => 1000;
-  Date.now = () => 1.7e12;
-  try { return compared(before, after, designs); } finally { clocks.forEach((clock, i) => { clock.now = were[i]; }); }
-}
-function compared(before, after, designs) {
   const changed = new Map(), broken = new Map(), count = { drawings: 0, marks: 0 };
   const note = (list, id, what) => list.set(id, (list.get(id) || new Set()).add(what));
   // (Only what the engine before gave counts: something new beside it changes no drawing by itself.)
@@ -90,6 +82,7 @@ async function main() {
   if (base === undefined) { console.error('Usage: node tools/rig-changes.mjs --base <commit>'); process.exitCode = 2; return; }
   globalThis.document = { createElement: () => new BoundsCanvas() };
   globalThis.window = { devicePixelRatio: 1 };
+  Date.now = () => 1.7e12;                                         // (clocks show the same time in both)
   const after = await loadEngine(ROOT);
   const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-rig-changes-')), folder = path.join(tmp, 'before');

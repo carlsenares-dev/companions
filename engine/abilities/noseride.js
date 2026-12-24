@@ -46,8 +46,7 @@ export default {
       const r0 = nose.root(), off = { x: r0.x - me.x, y: r0.y - me.y }, a0 = { ...r0 }, far = Math.hypot(mark().x - r0.x, mark().y - r0.y) / s0;
       p.legs = 'kick'; p.armR = -1.3;
       await animate(clamp(far * 7, 480, 1300), g, t => {
-        me.s = Math.round(lerp(s0, s1, t));
-        const m = mark(), k = t * t * (1.4 - 0.4 * t), d = Math.hypot(m.x - a0.x, m.y - a0.y) || 1, s = me.s;
+        const m = mark(), k = t * t * (1.4 - 0.4 * t), d = Math.hypot(m.x - a0.x, m.y - a0.y) || 1, s = me.s = Math.round(lerp(s0, s1, t));
         const stop = { x: m.x - (m.x - a0.x) / d * LEFT * s1, y: m.y - (m.y - a0.y) / d * LEFT * s1 };
         me.x = lerp(a0.x, stop.x, k) - off.x * s / s0; me.y = lerp(a0.y, stop.y, k) - off.y * s / s0;
         const o = nose.root(), x = dir * (m.x - o.x), y = o.y - m.y;

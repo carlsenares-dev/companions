@@ -79,7 +79,7 @@ test('effective: the skins after ours in the order given, fitted to the design a
   const base = frozen(read('bit')), before = JSON.stringify(base), a = frozen(skin(base, ONE, PINK)), b = frozen(skin(base, TWO, BLUE, { name: 'Sea' }));
   assert.equal(effective(base, { skins: [] }).design, base);
   assert.equal(effective(base).design, base);
-  assert.deepEqual(effective(base, { skins: [] }), { design: base, again: {}, gone: [], rests: [] });
+  assert.deepEqual(effective(base, { skins: [] }), { design: base, again: {}, gone: [] });
   const { design, again, gone } = effective(base, { skins: [b, a] });
   assert.deepEqual(skinsFor(design), [...skinsFor(base), TWO, ONE]);
   assert.deepEqual([again, gone], [{ [TWO]: [], [ONE]: [] }, []]);
@@ -120,7 +120,7 @@ test('laid in on screen: the same companion goes on with what it does, in the ne
   assert.ok(cast.every((me, i) => me === order[i]));
   assert.notEqual(bit.design, started);
   assert.deepEqual([bit.gen, bit.anchor === anchor, bit.target === target, bit.pose === pose, bit.s, bit.outfit === outfit, bit.x], [gen, true, true, true, s, true, x]);
-  assert.deepEqual(live.changes.slice(told), [{ type: 'own', id: 'bit', again: { [ONE]: [] }, gone: [], rests: [] }]);
+  assert.deepEqual(live.changes.slice(told), [{ type: 'own', id: 'bit', again: { [ONE]: [] }, gone: [] }]);
   assert.ok(!seen(live).has(PINK));
   await step();
   assert.ok(seen(live).has(PINK), 'from the next frame');
@@ -167,13 +167,9 @@ test('the same set again tells nothing; another order, another content or none d
   assert.deepEqual([told(), bit.design.skins[TWO].label], [3, 'Night']);
   runtime.setOwn('bit', { skins: [strange(base, THREE), a] });
   assert.deepEqual([own(live).at(-1).gone, skinsFor(bit.design).slice(-1)], [[THREE], [ONE]]);
-  // (A kind that is left out stays as it is.)
-  const { design: last } = bit;
-  for (const left of [undefined, {}, { animations: [] }]) runtime.setOwn('bit', left);
-  assert.deepEqual([told(), bit.design === last], [4, true]);
-  runtime.setOwn('bit', { skins: [] });
+  runtime.setOwn('bit', {});
   assert.deepEqual([told(), bit.design], [5, base]);
-  for (const wrong of [[null, {}], ['', {}], ['bit', null], ['bit', { skins: 'x' }], ['bit', { skins: [a], animations: {} }], ['bit', { animations: [a] }]]) assert.throws(() => runtime.setOwn(...wrong));
+  for (const wrong of [[null, {}], ['', {}], ['bit', { skins: 'x' }]]) assert.throws(() => runtime.setOwn(...wrong));
   assert.equal(told(), 5);
 }));
 
@@ -197,7 +193,7 @@ test('one that comes later has them from the start: loaded, added, replaced; an 
       assert.deepEqual(skinsFor(all.bit.design).filter(id => id.startsWith('my-')), [TWO]);
       assert.equal(designFor('bit')(), all.bit.design);
       assert.deepEqual(live.changes.map(c => c.type), ['loaded', 'own']);
-      assert.deepEqual(own(live), [{ type: 'own', id: 'bit', again: { [TWO]: [] }, gone: [], rests: [] }]);
+      assert.deepEqual(own(live), [{ type: 'own', id: 'bit', again: { [TWO]: [] }, gone: [] }]);
       const added = runtime.addDesign(cactus);
       runtime.setOwn('cactus', { skins: [skin(cactus, ONE, BLUE), skin(cactus, TWO, PINK)] });
       await added;
@@ -264,7 +260,7 @@ test('a set that is no set of skins changes nothing; one broken skin costs neith
     for (const skins of [[null], [skin(bit, ONE, PINK), null], [{}], ['x']]) assert.throws(() => runtime.setOwn('bit', { skins }));
     assert.deepEqual([all.bit.design === design, own(live), live.errors], [true, [], []]);
     runtime.setOwn('bit', { skins: [skin(bit, ONE, PINK), broken] });
-    assert.deepEqual([own(live).at(-1), live.errors.length], [{ type: 'own', id: 'bit', again: { [ONE]: [], [TWO]: [] }, gone: [TWO], rests: [] }, 1]);
+    assert.deepEqual([own(live).at(-1), live.errors.length], [{ type: 'own', id: 'bit', again: { [ONE]: [], [TWO]: [] }, gone: [TWO] }, 1]);
     assert.deepEqual(skinsFor(all.bit.design).slice(-1), [ONE]);
     runtime.setOwn('cactus', { skins: [broken, skin(cactus, ONE, PINK)] });
     assert.equal(await runtime.addDesign(cactus), true);
@@ -555,14 +551,14 @@ test('the page can name one that comes later, without a warning; an unknown one 
   assert.deepEqual(warned.map(text => text.includes('duck')), [true]);
 });
 
-test('settings saved by today\'s app read as before, and without anything of somebody\'s own the text is the same but for an empty list', () => page(['bit', 'duck'], async (live) => {
+test('settings saved by today\'s app read as before, and without a skin of somebody\'s own the text is the same to the byte', () => page(['bit', 'duck'], async (live) => {
   const { runtime, saved } = live;
   assert.equal(runtime.getCompanion('bit').skin, 'gold');
   assert.equal(runtime.getCompanion('duck').skin, 'rainbow');
   runtime.setCompanion('bit', { size: 2 });
-  assert.equal(saved.get('companion.bit'), '{"skin":"gold","paint":{},"outfit":{"body":"none","head":"crown"},"size":2,"activity":"calm","parachute":{"color":"ice","pattern":"stripes"},"plays":{},"does":{"lounge":false}}');
+  assert.equal(saved.get('companion.bit'), '{"skin":"gold","paint":{},"outfit":{"body":"none","head":"crown"},"size":2,"activity":"calm","parachute":{"color":"ice","pattern":"stripes"},"does":{"lounge":false}}');
   runtime.setCompanion('duck', { parachute: { color: 'gold' } });
-  assert.equal(saved.get('companion.duck'), '{"skin":"rainbow","paint":{},"outfit":{"body":"none","head":"none"},"size":0,"activity":null,"parachute":{"color":"gold","pattern":"plain"},"plays":{},"does":{}}');
+  assert.equal(saved.get('companion.duck'), '{"skin":"rainbow","paint":{},"outfit":{"body":"none","head":"none"},"size":0,"activity":null,"parachute":{"color":"gold","pattern":"plain"},"does":{}}');
 }, { saved: { 'companion.bit': '{"skin":"gold","outfit":{"body":"none","head":"crown"},"size":1,"activity":"calm","parachute":{"color":"ice","pattern":"stripes"},"does":{"lounge":false}}', 'duck.color': 'rainbow' } }));
 
 // (paint: which of its colors take a shared skin's and which stay, engine/paint.js.)
@@ -576,7 +572,7 @@ test('what a person wants to stay as it is stays when skins come and go, and in 
   me.look = lookIn(me, 'winter');
   const winter = lookFor(winterOf(me.design), 'red', paint);
   assert.deepEqual([...squares(me.look, winterOf(me.design))], [...squares(winter, winterOf(me.design))]);
-  runtime.setOwn('persephone', { skins: [] });
+  runtime.setOwn('persephone', {});
   assert.deepEqual([seasonOf(me), [...squares(me.look, winterOf(me.design))]], ['winter', [...squares(winter, winterOf(me.design))]]);
   // A skin of their own is as it is, whatever was chosen for the shared ones. That choice is there again afterwards.
   runtime.setOwn('persephone', { skins: [skin(base, ONE, PINK)] });

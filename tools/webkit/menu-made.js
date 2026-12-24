@@ -3,7 +3,7 @@
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, onScreen } = window.steps;
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
-const { STRINGS } = await import('/ui/strings.js'), { eyeAt, eyeAcross, eyeMoved } = await import('/ui/eyes.js');
+const { openColoring } = await import('/maker/coloring.js'), { STRINGS } = await import('/ui/strings.js'), { eyeAt, eyeAcross, eyeMoved } = await import('/ui/eyes.js');
 const { made } = window.__companion, companions = runtime.inspect.all;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -81,11 +81,11 @@ await part('a skin is dropped on the page', async () => {
   const first = one('.list .group');
   check('it is in a group of its own at the top of the list', words(first), words(first) === 'Yours' && first.contains(focusOn(`roster:${nova}`)));
   check('it is on screen beside Bit', runtime.getOptions().companions.join(), isOn(nova) && isOn('bit'));
-  const me = companions[nova], from = { x: me.x, y: me.y };
+  const me = companions[nova], from = me.x;
   focusOn('show:walk:near').scrollIntoView({ block: 'center' });
   let far = 0;
   await press(focusOn('show:walk:near'), () => focusOn('show:walk:near').classList.contains('busy'));
-  await until(() => (far = Math.max(far, Math.hypot(me.x - from.x, me.y - from.y))) > 20, 'a walk', 20000);   // (or straight up)
+  await until(() => (far = Math.max(far, Math.abs(me.x - from))) > 20, 'a walk', 20000);
   await until(() => !me.moving && me.bbox && me.alpha > 0.5, 'its arrival', 20000);   // (on some ways it can't be seen for a moment)
   check('it walks', `${Math.round(far)} pixels`, true);
   one('.main').scrollTop = 0;
@@ -401,7 +401,8 @@ await part('replaced, and back', async () => {
 await part('recently deleted', async () => {
   await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
   await press(focusOn('makeentry'), () => title() === 'Make your own');
-  await until(() => focusOn('made:bin'), 'the deleted ones');
+  const { rows } = await made.deleted();                       // (the list on the page comes a moment later)
+  await until(() => focusOn('made:bin') && words(focusOn('made:bin')) === `Recently deleted (${rows.length})`, `the ${rows.length} deleted ones`);
   const bin = () => focusOn('made:bin').closest('details'), many = bin().querySelectorAll('.draft').length;
   check('those of before are there, closed', words(focusOn('made:bin')), !bin().open && many > 0 && words(focusOn('made:bin')) === `Recently deleted (${many})` && !focusOn(`back:${nova}`));
   await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
@@ -423,6 +424,24 @@ await part('recently deleted', async () => {
   await until(isBack, 'all of it').catch(() => {});
   const same = (await made.saveFile(nova)).text === text;
   check('“Bring back”: it is there as it was, and its Undo in the list goes', `on screen ${isOn(nova)}, ${said()}, its file ${same ? 'the same' : 'another'}, ${undoOf(nova) ? 'with' : 'without'} an Undo, the keyboard at ${document.activeElement?.dataset?.focus}`, isBack() && same);
+  // A skin somebody made for one of ours (menu-skins.js has the rest of it).
+  const { skins } = window.__companion, { id, editor } = await skins.open('bit'), coloring = openColoring(editor.design, { id, name: 'Sunset' });
+  coloring.choose(['B'], '#e5484d');
+  await skins.use('bit', id, { skin: coloring.result(), name: 'Sunset' });
+  await skins.remove('bit', id);
+  await press(focusOn('makeentry'), () => title() === 'Make your own');
+  await until(() => focusOn(`back:bit:${id}`), 'the skin’s row');
+  if (!bin().open) focusOn('made:bin').click();
+  const its = () => focusOn(`back:bit:${id}`).closest('.draft');
+  await until(() => /[1-9]/.test(pixels(its().querySelector('canvas'))), 'its picture').catch(() => {});
+  check('a deleted skin of Bit’s is among them, with its picture', its().textContent, its().textContent.startsWith('SunsetA skin for Bit · today') && /[1-9]/.test(pixels(its().querySelector('canvas'))));
+  focusOn(`back:bit:${id}`).focus();
+  focusOn(`back:bit:${id}`).click();
+  await until(() => document.activeElement === focusOn(`own:${id}`), 'its tile').catch(() => {});
+  check('brought back, it’s on Bit’s page, with the keyboard on it', `${title()}, ${said()}, ${document.activeElement?.dataset?.focus}`, title() === 'Bit' && said() === 'Sunset is back' && document.activeElement === focusOn(`own:${id}`) && runtime.getCompanion('bit').skin === id);
+  await skins.removeForGood('bit', id);
+  runtime.setCompanion('bit', { skin: 'original' });
+  await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
 });
 
 await part('when it can not be seen', async () => {

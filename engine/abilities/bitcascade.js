@@ -15,7 +15,7 @@ import { upInstead, walkOn, hopTo } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
-import { CELL, cellOrigin, cellsProp } from './bitcells.js';
+import { cellOrigin, cellsProp } from './bitcells.js';
 
 const SHORT = 22;                // a drop shorter than this (its pixels) is a hop down
 const GAP = 150;                 // ms from one cell hopping off to the next
@@ -67,14 +67,14 @@ export default {
           if (t < leave(bit) + fall(bit) || landed & (1 << bit)) continue;
           landed |= 1 << bit;
           const q = where(bit, clockNow());
-          fx.burst(q.x + CELL / 2 * s1, q.y + (CELL - 1) * s1, s1, POP, 4, 4, 0, 220);
+          fx.burst(q.x + 3.5 * s1, q.y + 6 * s1, s1, POP, 4, 4, 0, 220);
         }
         if (t >= done) break;
       }
       // All there: whole again, with a click, and it wobbles into shape.
       Object.assign(me, { x: end.x, y: end.y, s: s1, alpha: 1 });
       props.delete(cells); cells = null;
-      fx.star(me.x + 8 * me.s, me.y - 10 * me.s, 420);
+      fx.star(me.x + 10 * me.s, me.y - 15 * me.s, 420);
       p.eyes = 'center';
       squish(me, 3);
       await wait(90, g);
