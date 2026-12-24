@@ -180,7 +180,7 @@ if (answer?.source) offer(answer.squares, () => history.push(answer.source));   
 
 Its limits, in pictures nobody touched:
   - A side made from the front gets what was colored, and else stays as it is. (Its body, its eyes and its limbs can move by a column with a stroke.)
-  - A ready arm or leg goes further out with a wider body or a tail, unless something is in its way there. One that lies across the body stays where it was, and so does one that is partly hidden.
+  - A ready arm or leg goes further out with a wider body or a tail, unless something is in its way there. One that lies over the body stays where it was, and so does one that is partly hidden. What was colored lies over it then.
   - Of several rows that are alike nobody can say which one is missing in a picture. A stripe can be one row higher or lower there than a beginning would have it, and what was colored on the row that is missing isn't in that picture.
   - What hangs on something that moves by itself in a picture, and touches it nowhere there, stays out of that picture.
   - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer.

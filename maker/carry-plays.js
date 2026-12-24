@@ -45,7 +45,7 @@
 // way, and nowhere when it wouldn't touch there what it touches on the companion.
 //
 // Ready arms and legs stand at the edge of its drawing, so a tail or a wider body moves them further out by itself. They go there in the pictures
-// too, with whatever has moved them, unless something is in their way: then they stay, and what is new lies over them.
+// too, with whatever has moved them, unless something is in their way or they lie over the body: then they stay, and what is new lies over them.
 //
 // When something is carried into an animation, all its pictures get the same rows and columns at the same edges, as many as it takes for the
 // companion to stand where it stood and for all that is new to have room.
@@ -269,6 +269,12 @@ function doneIn(was, is, view, front) {
   const ready = PARTS.filter(kind => isReady(is.source, view, kind)), moved = ready.filter(kind => placesIn(one, kind, way) !== placesIn(other, kind, 0));
   const isMoved = (n, { from, to, along }) => (moved.includes(to?.part) && along !== to.color) || (moved.includes(from?.part) && (!to || one.drawn(n - way) === to.color));
   const nameOf = (n, { to }) => `${rowOf(n)} ${to?.color ?? EMPTY}`, kindOf = ({ to, along }) => (!to ? 'gone' : along === to.color ? 'whole' : 'new');
+  // (What is new under one of them counts as if that weren't there: a tail is whole, also where an arm lies over it.)
+  for (const [n, change] of changes) {
+    const under = moved.includes(change.to?.part) ? other.drawn(n) : undefined;
+    const shows = under && under !== one.drawn(n - way) && [...other.squares.values()].find(({ part, color }) => part === 'body' && color === under);
+    if (shows) changes.set(n, { ...change, to: shows, isOver: moved.includes(change.from?.part) });
+  }
   for (const [n, change] of changes) if (isMoved(n, change) || (front && !front.colors.has(nameOf(n, change)))) changes.delete(n);
   // Whether a square of it is still that one: not where a ready limb was that stands further out by now.
   const stays = n => { const [from, to] = [one.squares.get(n), other.squares.get(n + way)]; return from?.color === to?.color && (from?.part === to?.part || !isReady(is.source, view, from.part)); };
@@ -288,15 +294,17 @@ function movedOut(one, other, way, things, kinds) {
     return those.length ? [{ squares: new Set(was.map(([n]) => n)), by, things: those }] : [];
   }));
 }
-// A side made from the front can be wider by now under what is new beside it. The pictures keep the one there was, so it goes as much closer.
+// A side made from the front can be wider by now under what is new beside it. The pictures keep the one there was, so it goes as much closer, each row
+// that touches the body by as much as is missing there (or each column, where it's on top).
 function closer(thing, { squares: was }, way, ready) {
   if (thing.kind !== 'new') return thing;
   const isBody = its => !!its && !ready.includes(its.part), farFrom = ([n, by]) => range(0, REACH).find(k => isBody(was.get(n - way + by * (k + 1))));
-  const [gap] = thing.touches.map(one => ({ by: one[1], far: farFrom(one) })).filter(({ far }) => far !== undefined).sort((a, b) => a.far - b.far);
-  if (!gap?.far) return thing;
-  const step = gap.by * gap.far, squares = new Map();
-  for (const [n, { to }] of thing.squares) { const from = was.get(n + step - way) ?? null; squares.set(n + step, { from, to, along: from?.color, isOver: !!from }); }
-  return [...squares.values()].some(({ from }) => isBody(from)) ? thing : { ...thing, squares, touches: thing.touches.map(([n, by]) => [n + step, by]) };
+  const gaps = thing.touches.map(one => ({ n: one[0], by: one[1], far: farFrom(one) })).filter(({ far }) => far !== undefined).sort((a, b) => a.far - b.far);
+  if (!gaps.at(-1)?.far) return thing;
+  const [{ by, far }] = gaps, lineOf = Math.abs(by) === 1 ? rowOf : colOf, steps = new Map(), squares = new Map(), movedTo = n => n + (steps.get(lineOf(n)) ?? by * far);
+  for (const gap of gaps) if (gap.by === by && !steps.has(lineOf(gap.n))) steps.set(lineOf(gap.n), by * gap.far);
+  for (const [n, { to }] of thing.squares) { const from = was.get(movedTo(n) - way) ?? null; squares.set(movedTo(n), { from, to, along: from?.color, isOver: !!from }); }
+  return [...squares.values()].some(({ from }) => isBody(from)) ? thing : { ...thing, squares, touches: thing.touches.map(([n, step]) => [movedTo(n), step]) };
 }
 // What hangs together of the changes, one kind at a time. stands: the squares of the companion now.
 function together(changes, kindOf, stands) {
@@ -410,18 +418,25 @@ function lookedAt(picture, art, change, figure, shown) {
   const { left, top, ways } = picture, now = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[at(left + c, top + r), shown(ch).is]]))));
   let best = null;
   for (const its of ways) {
-    const limbs = limbsIn(picture, art, now, change, its), out = statesIn(picture, now, change, figure, its, limbs);
+    const limbs = limbsIn(picture, art, now, change, figure, its), out = statesIn(picture, now, change, figure, its, limbs);
     const all = [...out.values()].flatMap(({ states }) => [...states.values()]), count = (...what) => all.filter(state => what.includes(state)).length;
     const there = count('has'), sure = there + count('done', 'goes') - count('theirs');
     if (!best || there > best.there || (there === best.there && sure > best.sure)) best = { limbs, out, there, sure };
   }
   return { said: new Map([...best.out].map(([thing, its]) => [thing, saidOf(thing, its)])), limbs: best.limbs };
 }
-// The limbs that stand further out, where nothing else is in their way there: they go there in the picture too, with the letters they have.
-function limbsIn({ left, top }, art, now, { limbs }, { of }) {
+// The limbs that stand further out, where nothing else is in their way there: they go there in the picture too, with the letters they have. Not when
+// one lies over the body, as nobody knows what color that would show in then.
+function limbsIn({ left, top }, art, now, { limbs }, figure, { of }) {
+  if (!limbs.length) return [];
+  // (How the body went: as most of it did.)
+  const ways = new Map();
+  for (const [n, m] of of) if (figure.squares.get(m).part === 'body') ways.set(n - m, (ways.get(n - m) ?? 0) + 1);
+  const [way] = [...ways].reduce((most, one) => (one[1] > most[1] ? one : most), [0, 0]);
   return limbs.flatMap(({ squares, by, things }) => {
     const those = [...of].filter(([n, m]) => squares.has(m) && now.has(n)).map(([n]) => n), isIt = new Set(those);
     if (!those.length || !those.every(n => isIt.has(n + by) || !now.has(n + by))) return [];
+    if (those.some(n => !isIt.has(n - by) && figure.drawn(n - way))) return [];
     return [{ things, squares: new Map([...those.map(n => [n, EMPTY]), ...those.map(n => [n + by, art[rowOf(n) - top][colOf(n) - left]])]) }];
   });
 }

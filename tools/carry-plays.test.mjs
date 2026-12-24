@@ -161,6 +161,12 @@ test('a ready arm that stands further out by now does so in the pictures too, wi
   // (A copy of ours holds its arms out when it lands, over where the tail begins, so they can't go anywhere. The tail lies over them, as it does at rest.)
   const panda = everybody().find(([name]) => name === 'a copy of panda')[1]();
   assert.deepEqual(beside(panda, strokesOn(panda, 'front').tail, 'front', 'hop').answer.plays[0].pictures.map(({ squares }) => squares), Array(6).fill(3));
+  // (Another one's arm lies over the edge of its body, and would leave a notch there. It stays, and the tail begins beside it, whole.)
+  const excel = everybody().find(([name]) => name === 'a copy of excel')[1](), beginning = begun(excel, 'hop', { view: 'side' }), { side, colors } = strokesOn(beginning, 'side').tail, long = frozen(cleanSource({ ...beginning, side, colors: { ...beginning.colors, ...colors } })), beyond = carried(beginning, long);
+  assert.deepEqual([countOf(beyond.source, RED), beyond.plays[0].left], [Array(6).fill(3), []]);
+  assert.deepEqual(seen(beyond.source).map(rows => rows.join(' ').split(' ').filter(color => color[0] === '#' && color !== RED).sort()), seen(beginning).map(rows => rows.join(' ').split(' ').filter(color => color[0] === '#').sort()), 'nothing of it is gone');
+  assert.equal(Object.values(beyond.source.colors).filter(color => color === RED).length, 1, 'one letter for it');
+  assertKept(beginning, long, beyond, 'over the edge of its body');
   // Somebody's own color on that arm stays, also where the tail lies over it.
   const { art } = playOf(its).pictures[0], low = art.findLastIndex(row => row.includes(ARM)), dotted = touched(its, 0, { [`${art[low].lastIndexOf(ARM)},${low}`]: 'H' });
   const over = carried(dotted, frozen(cleanSource({ ...tail, plays: dotted.plays })));
@@ -177,16 +183,18 @@ test('an arm in front of its body that stands elsewhere by a column by now is no
   }
 });
 
-test('on a side made from the front a tail goes up to the body, which stays as wide as it is in the pictures', () => {
-  const round = frozen(cleanSource(read('../maker/shapes.json').round)), before = begun(round, 'hop', { view: 'side' }), after = frozen(cleanSource({ ...strokesOn(round, 'front').tail, plays: before.plays, follows: before.follows, picks: before.picks, colors: { ...before.colors, ...strokesOn(round, 'front').tail.colors } })), answer = carried(before, after);
-  const bodyOf = source => [...shown(made(source).design, 'original', 'side').values()].filter(color => color !== RED).length;
-  assert.ok(bodyOf(after) > bodyOf(before), 'its side has got more than the tail');
-  for (const [i, rows] of seen(answer.source).entries()) {
-    const tail = rows.map(row => row.split(' ')).filter(row => row.includes(RED));
-    assert.equal(tail.length, 1, `picture ${i}`);
-    assert.equal(tail[0][tail[0].indexOf(RED) - 1][0], '#', `picture ${i}: ${tail[0].join(' ')}`);
+test('on a side made from the front a tail or more of the body goes up to the body, which stays as wide as it is in the pictures', () => {
+  const round = frozen(cleanSource(read('../maker/shapes.json').round)), before = begun(round, 'hop', { view: 'side' }), bodyOf = source => [...shown(made(source).design, 'original', 'side').values()].filter(color => color !== RED).length;
+  for (const [stroke, high] of [['tail', 1], ['wider', 8]]) {
+    const { front, side, colors } = strokesOn(round, 'front')[stroke], after = frozen(cleanSource({ ...before, front, side, colors: { ...before.colors, ...colors } })), answer = carried(before, after);
+    assert.ok(bodyOf(after) > bodyOf(before), 'its side has got more than what was colored');
+    for (const [i, rows] of seen(answer.source).entries()) {
+      const red = rows.map(row => row.split(' ')).filter(row => row.includes(RED));
+      assert.equal(red.length, high, `${stroke}, picture ${i}`);
+      for (const row of red) assert.equal(row[row.indexOf(RED) - 1][0], '#', `${stroke}, picture ${i}: ${row.join(' ')}`);
+    }
+    assertKept(before, after, answer, `${stroke} on a made side`);
   }
-  assertKept(before, after, answer, 'a tail on a made side');
 });
 
 test('a tail goes where the body beside it went, and nowhere when that isn\'t there', () => {
