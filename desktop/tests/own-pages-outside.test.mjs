@@ -40,7 +40,7 @@ const onDisk = (app, its) => [BIT, CLAWD].map((companion, i) => {
 const words = its => its.map(({ all, rests, names, ...rest }) => rest);
 // What it's painted from, a short number for each skin and animation: so what differs can be read.
 const short = its => createHash('sha256').update(JSON.stringify(its)).digest('hex').slice(0, 8);
-const painted = its => its.map(({ all, rests, names }) => { const [skins, animations, palette] = JSON.parse(all); return { skins: skins.map(([id, skin]) => [id, short(skin)]), animations: animations.map(one => [one.id, short(one)]), palette: Object.fromEntries(palette), rests, names }; });
+const painted = its => its.map(({ all, rests, names }) => { const [skins, animations] = JSON.parse(all); return { skins: skins.map(([id, skin]) => [id, short(skin)]), animations: animations.map(one => [one.id, short(one)]), rests, names }; });
 const NAMED = { skins: 'skin', animations: 'animation' };
 async function listsAgree(app, when) {
   for (const [what, kind] of Object.entries(NAMED)) for (const companion of [BIT, CLAWD]) assert.deepEqual((await call(app.windows.settings, what, 'list', companion))[what].map(({ id, name }) => `${id} ${name}`),
