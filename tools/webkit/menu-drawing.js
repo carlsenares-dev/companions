@@ -179,9 +179,10 @@ await part('a preview that has gone quiet', async () => {
   await me.click(`continue:${id}`); await until(() => me.one('.ed-paper'), 'the grid'); await me.canUse();
   const quiet = me.one('.ed-stage iframe'), its = quiet.contentWindow;
   // (Nothing gets to it, and nothing in it goes on: its moves are signs of life, too.)
+  const was = `${its.location.href} ${its.document.readyState}`;
   its.postMessage = () => {}; its.requestAnimationFrame = () => 0; for (let n = 0; n < 9999; n++) its.clearInterval(n);
   await me.stroke([9, 1]);
-  await until(() => me.one('.ed-stage iframe') !== quiet, 'another preview', 60000); await pause(300);
+  await until(() => me.one('.ed-stage iframe') !== quiet, 'another preview', 60000).catch(({ message }) => { throw new Error(`${message}; then ${was}, now ${its.location.href} ${its.document.readyState}, still frozen: ${its.requestAnimationFrame(() => {}) === 0}`); }); await pause(300);
   check('a preview that says nothing is loaded again, and “Use it” can still be pressed', me.one('.ed-says')?.textContent, !me.on('use').hasAttribute('aria-disabled'));
   await me.click('undo');
   await me.click('back');
