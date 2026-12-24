@@ -27,10 +27,10 @@ const seenIn = (source, color, n = 1) => { const { pictures } = source.plays.fin
 const isIn = (source, color, n = 1) => seenIn(source, color, n) === source.plays.find(({ id }) => id === playId(n)).pictures.length;
 
 // Somebody at work. rest(): there is time until all is worked out, and gives what is said then. piece(): one piece of it. asked: how often something was built for it.
-function somebody(source, { used = null, ms = 8, isFree = () => true } = {}) {
+function somebody(source, { used = null, ms = 8, isFree = () => true, builds = build } = {}) {
   const waits = [], told = { asked: 0, changed: 0, kept: [] };
   const work = createWork({ source, name: 'Bo' }, { kept(about) { told.kept.push(about); carrying.kept(about); }, carry: keep => carrying.press(keep) });
-  const carrying = createCarrying({ first: work.now(), used, ms, build: (...what) => { told.asked++; return build(...what); }, isFree: () => !work.isOpen() && isFree(), changed: () => { told.changed++; },
+  const carrying = createCarrying({ first: work.now(), used, ms, build: (...what) => { told.asked++; return builds(...what); }, isFree: () => !work.isOpen() && isFree(), changed: () => { told.changed++; },
     later(does) { waits.push(does); return () => { waits.splice(waits.indexOf(does), 1); }; } });
   const piece = () => { carrying.goOn(); waits.shift()?.(); };
   return { work, carrying, told, waits, piece, says: carrying.says, now: () => work.now().source,
@@ -268,6 +268,19 @@ test('a newer step while an older one is being worked out: each has its turn, in
   back.eyes(); back.work.end(); back.piece(); back.work.undo();
   back.color(RED, NOSE);
   assert.deepEqual(back.rest(), OFFER);
+});
+
+test('one that can\'t be built has nothing to offer, and the next step is asked against the same as before', t => {
+  const { mock } = t.mock.method(console, 'error', () => {});
+  let fails = true;
+  const me = somebody(one, { builds(...what) { if (fails) throw new Error('not this one'); return build(...what); } });
+  me.color(RED, NOSE);
+  assert.deepEqual([me.rest(), mock.callCount()], [null, 1]);
+  me.work.carry(); assert.equal(me.told.kept.length, 1);
+  fails = false; me.color(PINK, POCKET);
+  assert.deepEqual(me.rest(), OFFER);
+  me.work.carry();
+  assert.deepEqual([isIn(me.now(), RED), isIn(me.now(), PINK)], [true, true]);
 });
 
 test('closed in the middle of it nothing goes on', () => {
