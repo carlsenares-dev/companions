@@ -12,6 +12,14 @@ import { rateOf } from './processes.mjs';
 
 const HERE = import.meta.dirname, ANSWER_IN = 20000;
 
+// Reduce motion, in macOS' settings for Accessibility. A program that runs already may not hear of the change, the helper neither, so
+// one that starts now is asked whether it counts.
+function macShows(on) {
+  execFileSync('/usr/bin/defaults', ['write', 'com.apple.universalaccess', 'reduceMotion', '-bool', String(!on)], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const less = execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion"], { encoding: 'utf8' });
+  return less.trim() === String(!on) ? null : `macOS took the setting and goes on as before (less motion: ${less.trim()})`;
+}
+
 // `args`: 'per-monitor' for one that sees the screen's own pixels after Windows' scale was changed (windows.cs).
 export async function openHelper(tmp, { args = [] } = {}) {
   const program = path.join(tmp, process.platform === 'win32' ? 'live-test-windows.exe' : 'live-test-windows');
@@ -99,10 +107,11 @@ export async function openHelper(tmp, { args = [] } = {}) {
     // before, right after]; `animations`, whether the system shows them (if not, its page is told that less motion is
     // wanted); and `why` the system takes no notice of the touch, or null.
     async nudge() { const { idle, animations, why = null } = await ask({ do: 'nudge' }); return { idle, animations, why }; },
-    // Has Windows show animations, or none, until somebody logs off. It holds for all of the computer, so only for one that is
-    // lent out (unattended.mjs lentOut()). Answers null, or why nothing changed.
+    // Has the system show animations, or none: Windows until somebody logs off, macOS from then on, for each program that starts
+    // after it. It holds for all of the computer, so only for one that is lent out (unattended.mjs lentOut()). Answers null, or
+    // why nothing changed.
     async animate(on) {
-      if (process.platform !== 'win32') return 'on a Mac the test only reads it';
+      if (process.platform === 'darwin') return macShows(on);
       return (await ask({ do: 'animate', on })).why ?? null;
     },
     // Which other program's window is in front of that one at a place, so that a click there never gets to it: its name, or

@@ -1303,12 +1303,16 @@ place where another program's window is in front of the test's.
 
 The part `snow` is about the snowball, with the real pointer, too. It snows on two companions in front of one of the
 test's windows, and one of them makes a ball for the pointer beside it. A press on the ball takes it and the window
-hears nothing of it; let go standing still it falls straight down and lies there; a click right beside it, in the corner
+hears nothing of it; let go standing still it falls straight down and lies there;
+set on one that stands in the snow it stays on that one, and can be taken off again; a click right beside it, in the corner
 of the square around it, is the window's; so is a press that begins in the window and goes across the ball and a
 companion, with its release; let go over a companion or at the top of the screen it does not stay at the pointer; swung
-and let go it flies that way; thrown at a companion it shows on that one; and when the snow is switched off while the
+and let go it flies that way; thrown at a companion it shows on that one; pressed into a hill of snow on the window's edge and dragged, a ball comes out
+of it, while the title bar 12 px under that hill still gets its press; and when the snow is switched off while the
 ball is in the hand, it is gone, and the release is nobody's. After each of these the next click on the window has to
-arrive there. A check that needs a ball when nobody makes one within 40 seconds is not tested. It takes about two minutes.
+arrive there. A check that needs a ball when nobody makes one within 40 seconds is not tested, nor is the one with two
+balls where no snow lies yet. It takes about two and a half minutes: a hill
+can be pressed into once it has snowed for a good minute.
 
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
@@ -1381,6 +1385,9 @@ time):
 gh workflow run soak.yml --ref <a branch with it> -f kind=app -f minutes=120 -f commit=<40 digits> -f seed=<number>
 node tests/live/long.mjs --app <the app built for the live test> --for 120 --seed 1 --take-the-screen
 ```
+
+With `-f steps=weather`, or `--weather`, it snows again and again on such a day: whether something stays of each snowfall,
+and whether somebody gets stuck in one.
 
 **What would make the comparison lie,** and what is done about it:
 - Pages free memory late: theirs goes up for minutes and comes down at once, and a settings window that was closed
@@ -1539,7 +1546,7 @@ the snow is switched on when no shower would come by itself before it has fallen
 Two settings of the system decide how many flakes there are, so the report says what they were:
 - whether the system shows animations. Where it doesn't, the page is told that less motion is wanted and makes about a third
   of the flakes. As all of them are to be measured, the run switches the animations on before the app starts and off
-  again at the end, without writing it to the profile: only on Windows, and only on a machine GitHub lends out
+  again at the end (on Windows without writing it to the profile): only on a machine GitHub lends out
   (`lentOut()` in `tests/live/unattended.mjs`), never on somebody's own computer. Where they stay off, the report and its
   title say that what all the flakes cost is **not measured**;
 - how long ago the last input was, right before and right after the test touches the mouse. If the touch doesn't count,
@@ -1585,8 +1592,9 @@ And, as it is measured, only when it is so every time and more than once (what i
 - awake, falling costs over a quarter more of a core than the turn without weather before it, the app or the compositor. At
   rest that is told and not judged: there every frame is the snow's;
 - lying snow costs more than the turn without weather before it, by more than two such turns differ from each other;
-- the app's memory is over 10 MB higher than in the turn without weather before it, or after the third snowfall
-  than after the second.
+- the app's memory is over 10 MB higher than in the turn without weather before it, or over 35 MB higher after the third
+  snowfall than after the second. (The page's place for what it soon throws away doubles once, by up to 32 MB, at any time.
+  Whether a little stays of each snowfall, a long run with snow says.)
 A difference of less than half a percent of a core, or a twentieth of the load, counts as none.
 
 What is wrong with any number of companions is red here too. The playing is `tests/live/snow.mjs`, the numbers, limits and

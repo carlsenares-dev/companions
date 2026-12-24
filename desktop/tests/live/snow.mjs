@@ -98,7 +98,7 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
     const { animations: found } = await windows.nudge();
     motion = { found, on: found, why: null };
     if (found) return;
-    motion.why = lent ? await windows.animate(true).catch(e => e.message) : "this may be somebody's own computer, where the test changes no setting";
+    motion.why = lent ? await windows.animate(true).catch(e => e.message.trim().replace(/\s+/g, ' ')) : "this may be somebody's own computer, where the test changes no setting";
     motion.on = !motion.why;
   }
 

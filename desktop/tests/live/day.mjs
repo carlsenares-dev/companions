@@ -31,6 +31,8 @@ export function seeded(seed) {
 export const deskOf = work => ({ x: Math.round(work.x + work.width * 0.3), y: Math.round(work.y + work.height * 0.42), width: Math.round(work.width * 0.4), height: Math.round(work.height * 0.33) });
 // What the app's settings hold at the start of a run: what it asks once has been asked.
 export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
+// A day on which it snows again and again.
+export const SNOWY = { ...SETTINGS, 'weather.often': 'often', weather: 'snow' };
 
 // ---------- the text ----------
 // Every fourth line is longer than those around it, so that there is room for a companion at its end, and how long they
@@ -105,7 +107,7 @@ export function dayOf({ seed, rounds, designs, work }) {
 class Gone extends Error {}
 
 // day: dayOf(); startApp(options) → app.mjs startApp(); windows: windows.mjs openHelper(); clock { now(), sleep(ms) };
-// computer(): how busy the whole computer was since it was asked last, in percent; tell(text): what goes on.
+// settings: what the app starts with; computer(): how busy the whole computer was since it was asked last, in percent; tell(text): what goes on.
 // Returns { samples, stretches, expected, problems, entries, text, rates, broke }:
 //   samples    one before the first round, then one a minute, and two in each pause: { t, round, quiet, paused, processes (processes.mjs), frames: { drawn, still, ms }, on: { id: surface }, computer }
 //   stretches  the quiet parts: { round, from, to, ids: who had to be there }
@@ -116,11 +118,11 @@ class Gone extends Error {}
 //   rates      how fast the processor counted its cycles, before the first sample and after each round: [{ at, ... windows.mjs rate() }]
 //   broke      why the day ended early through no fault of the app's, or null
 // All times are ms since the app started.
-export async function liveDay({ day, startApp, windows, clock, computer = () => null, tell = () => {} }) {
+export async function liveDay({ day, startApp, windows, clock, settings: starts = SETTINGS, computer = () => null, tell = () => {} }) {
   const { now, sleep } = clock, { regulars } = day.cast;
   const samples = [], stretches = [], problems = [], expected = [], open = new Map(), text = { window: null, scrolled: [] }, rates = [];
   const started = now(), time = () => now() - started, minutes = (t = time()) => Math.round(t / MINUTE);
-  const app = startApp({ settings: SETTINGS, env: { COMPANIONS_DEBUG_COMPANIONS: regulars.join() } });
+  const app = startApp({ settings: starts, env: { COMPANIONS_DEBUG_COMPANIONS: regulars.join() } });
   const { until, ask, openSettings, closeSettings, byHand, quit } = driving({ clock, running: () => app });
   const { log } = app;
   let round = 0, quiet = false, paused = false, due = 0, broke = null;

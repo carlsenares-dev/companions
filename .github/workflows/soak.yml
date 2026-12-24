@@ -13,7 +13,8 @@
 #
 # app: the built desktop app over hours (desktop/tests/live/long.mjs), on macOS and on Windows: whether its memory or its
 # load grows, and whether its companions get stuck or lost. A finding makes the job red; the numbers are in the run's
-# summary. A run of 120 minutes takes about two and a half hours with the build.
+# summary. A run of 120 minutes takes about two and a half hours with the build. With `steps` weather it snows again and
+# again meanwhile.
 #
 # many: a measurement of the same app with 1, 5, 20, 50 and all companions (desktop/tests/live/many.mjs), on macOS and on
 # Windows: what it needs, whether its frames come in time, and what somebody at the computer would notice of it. The
@@ -70,7 +71,7 @@ on:
         type: string
         default: ''
       steps:
-        description: many - with how many companions, one after the other. weather = five while it snows, in turns; snowfall = only what falling snow costs, shorter. Empty = 1,5,20,50,all, and with against 5,20,50,all. press - which tries, T1 to T8 with commas between them. Empty = all.
+        description: many - with how many companions, one after the other. weather = five while it snows, in turns; snowfall = only what falling snow costs, shorter. Empty = 1,5,20,50,all, and with against 5,20,50,all. app - weather = it snows. press - which tries, T1 to T8 with commas between them. Empty = all.
         type: string
         default: ''
       files:
@@ -258,6 +259,7 @@ jobs:
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           [[ -z "$AGAINST" || ! "$STEPS" =~ ^(weather|snowfall)$ ]] || { echo "::error::The snow is not measured with two versions."; exit 2; }
           [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|snowfall|(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them, or weather or snowfall alone."; exit 2; }
+          [[ "$KIND" != app || -z "$STEPS" || "$STEPS" = weather ]] || { echo "::error::For app the only step is weather."; exit 2; }
           [[ "$KIND" != press || -z "$STEPS" || "$STEPS" =~ ^T[1-8](,T[1-8])*$ ]] || { echo "::error::The tries are T1 to T8, with commas between them."; exit 2; }
       # (With every branch: the commit can be on any.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -303,6 +305,7 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then program=Companions.app; else program=companions.exe; fi
           run=(long.mjs --for "$MINUTES" --seed "$SEED")
+          if [ "$KIND:$STEPS" = app:weather ]; then run+=(--weather); fi
           if [ "$KIND" = many ]; then
             run=(many.mjs --from "$RUNNER_TEMP/after${AGAINST:+,$RUNNER_TEMP/before}")
             if [ "$STEPS" = snowfall ]; then run+=(--steps weather --turns off,alone,off,alone,off,falling,off --runs resting); elif [ -n "$STEPS" ]; then run+=(--steps "$STEPS"); fi

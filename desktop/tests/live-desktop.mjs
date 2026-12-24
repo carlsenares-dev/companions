@@ -100,6 +100,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (mine && over !== true && !covered(pointer)) got(mine)[down ? 'down' : 'up']++;
     },
     async clicks(w) { return { ...got(w) }; },
+    async got(w) { return { down: got(w).down }; },
     async over(w, at) { return covered(at) ? 'a window of somebody' : null; },
     async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
     async clock() { return ticks(); },
@@ -119,7 +120,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return { idle: [before, time - touched], animations, why: refused ? 'made up' : null };
     },
     async animate(on) {
-      if (system === 'macOS') return 'on a Mac the test only reads it';
       if (is('the animations can not be switched')) return 'made up';
       switched.push([on, app?.exit === null ? 'while the app ran' : app ? 'after it' : 'before it']);
       animations = on;
@@ -246,7 +246,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (now.flakes && is('the weather ends') && sky.spent.falling === 100) { sky.failed = true; say({ kind: 'error', message: 'The weather ended: oops' }); }
     }
     const forSnow = () => sky.spent.falling * (is('snow costs too much') ? 0.1 : 0.02) + sky.spent.lying * (is('lying snow costs something') ? 0.02 : 0);
-    const inMemory = () => (sky.on && is('snow takes memory') ? 20 : 0) + (is('snow leaves memory behind') ? 15 * sky.falls : 0);
+    const inMemory = () => (sky.on && is('snow takes memory') ? 20 : 0) + (is('snow leaves memory behind') ? 40 * sky.falls : 0);
 
     // Its processes: the app, the web views' shared ones, the overlay's page, and one for each settings window, which
     // macOS keeps for half an hour after that is closed. Memory goes up in minutes and comes down at once, as a page's does.
@@ -339,10 +339,21 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return (is('the whole box takes clicks') ? whole : parts ?? whole).map(([l, t, r, b]) => ({ left: c.x + l, top: c.y + t, right: c.x + r, bottom: c.y + b }));
     };
     // The snowball: robot makes one for a pointer that rests beside it. It is round: three boxes one inside the other.
-    let snowOn = settings?.weather === 'snow', ball = null, trail = [], given = 0, deaf = false, ended = false;
+    let snowOn = settings?.weather === 'snow', ball = null, trail = [], given = 0, deaf = false, ended = false, inSnow = [];   // inSnow: what stands in the snow, { x, ys: its balls' middles, from the lowest up }
     // (One that is under the pointer the moment it is there came to it: it takes no click until the pointer has left.)
     const ballParts = () => (!ball?.ready || ball.under ? [] : is('a click beside a ball is taken') ? [[-R, -R, R, R]] : [[-11, -5, 11, 5], [-8, -9, 8, 9], [-4, -11, 4, 11]])
       .map(([l, t, r, b]) => ({ left: ball.x + l, top: ball.y + t, right: ball.x + r, bottom: ball.y + b }));
+    const round = (x, y) => [[-11, -5, 11, 5], [-8, -9, 8, 9], [-4, -11, 4, 11]].map(([l, t, r, b]) => ({ left: x + l, top: y + t, right: x + r, bottom: y + b }));
+    const partsOfMan = man => (is('what stands in the snow takes no clicks') || (man.ys.length > 1 && is('two on one another take no clicks')) ? [] : round(man.x, man.ys.at(-1)));
+    const manUnder = () => inSnow.find(man => partsOfMan(man).some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom));
+    // A hill on the front window's upper edge, some time after the snow began: two boxes, one on top of the other, and the edge stays free.
+    const snowsFrom = time;
+    function hillParts() {
+      const f = open.get(stack.at(-1));
+      if (!f || !snowOn || time - snowsFrom < 20000 || is('no hill takes a press')) return [];
+      return [[500, -14, 600, is('a hill takes the title bar too') ? 30 : -6], [530, -22, 570, -14]].map(([l, t, r, b]) => ({ left: l, top: f.y + t, right: r, bottom: f.y + b }));
+    }
+    const onHill = () => hillParts().some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom);
     const onBall = () => ballParts().some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom);
     function ballIs(state, more = {}) {
       const ready = state === 'lying' || state === 'offered';
@@ -351,7 +362,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       say({ kind: 'ball', state, x, y, r: R, ...(how && { let: how, vx, vy }) });
       decide();
     }
-    function ballGoes(met = [], state = 'gone') { say({ kind: 'ball', state, was: ball.state, x: ball.x, y: ball.y, met }); ball = null; decide(); }
+    function ballGoes(met = [], state = 'gone', on = null) {
+      if (on) on.ys.push(on.ys.at(-1) - 1.7 * R); else if (state === 'put') inSnow.push({ x: ball.x, ys: [ball.y] });
+      say({ kind: 'ball', state, was: ball.state, x: ball.x, y: ball.y, met }); ball = null; decide();
+    }
     function makesOne() {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
       if (!snowOn || !c?.on || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
@@ -366,6 +380,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const a = trail.find(p => p.t >= time - 80) ?? trail.at(-1), vx = (pointer.x - a.x) / 0.08, vy = (pointer.y - a.y) / 0.08, thrown = Math.hypot(vx, vy) > 120 && !is('a throw is a drop');
       say({ kind: 'capture', active: false, companion: null });
       if (thrown && is('clicks stop after a throw')) deaf = true;
+      const on = !thrown && inSnow.find(man => Math.abs(man.x - ball.x) < R && Math.abs(man.ys.at(-1) - 2 * R - ball.y) < R);
+      if (on && !is('a ball falls off the one it is set on')) { ballGoes([], 'put', on); return; }
       ballIs('flying', thrown ? { let: 'thrown', vx: is('a ball flies the wrong way') ? -vx : vx, vy } : { let: 'dropped', vx: 0, vy: 0 });
       const mine = ball, top = ball.y;
       (function falls() {
@@ -384,17 +400,17 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       })();
     }
     function snowEnds() {
-      snowOn = false;
+      snowOn = false; inSnow = [];
       if (!ball || is('a ball stays in the hand without snow')) return;
       if (ball.state === 'inHand') { say({ kind: 'capture', active: false, companion: null }); ended = !is('the window gets the end of a press on a ball'); }
       ballGoes();
     }
     const under = id => cast.find(c => (!id || c.id === id) && partsOf(c).some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom));
     function decide() {
-      const by = Object.fromEntries([...cast.map(c => [c.id, partsOf(c)]), ['snowball', ballParts()]].filter(([, parts]) => parts.length));
+      const by = Object.fromEntries([...cast.map(c => [c.id, partsOf(c)]), ['snowball', ballParts()], ...inSnow.map((man, i) => [`snowman-${i + 1}`, partsOfMan(man)]), ['snow-1', hillParts()]].filter(([, parts]) => parts.length));
       if (JSON.stringify(by) !== told) { told = JSON.stringify(by); if (!measures) say({ kind: 'regions', by_id: by }); }
       const beside = pointer.x > 700 && pointer.x < 740 && pointer.y > 700;   // (left of the ribbons)
-      const want = is('it takes clicks beside an edge and none at it') && (beside || under(RIBBONS.id)) ? beside : !paused && Boolean(inHand.id || ball?.state === 'inHand' || ended || deaf || onBall() || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
+      const want = is('it takes clicks beside an edge and none at it') && (beside || under(RIBBONS.id)) ? beside : !paused && Boolean(inHand.id || ball?.state === 'inHand' || ended || deaf || onBall() || manUnder() || onHill() || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
       if (want !== accepting) { accepting = want; say({ kind: 'accept', accepting, x: pointer.x, y: pointer.y }); }
     }
     const inBox = id => { const c = cast.find(o => o.id === id), { half, tall } = SHAPES[id]; return Boolean(c) && Math.abs(pointer.x - c.x) < half && pointer.y < c.y && pointer.y > c.y - tall; };
@@ -416,6 +432,17 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (down) {
         if (!accepting) return false;
         if (onBall()) { say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true }); takeBall(); return is('a press on a ball goes to both') ? 'both' : true; }
+        const man = manUnder();
+        if (man) {
+          ball = { x: man.x, y: man.ys.pop() };
+          inSnow = inSnow.filter(one => one.ys.length);
+          say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true }); takeBall(); return is('a press on a ball goes to both') ? 'both' : true;
+        }
+        if (onHill()) {
+          say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true });
+          if (is('nothing comes out of a hill')) say({ kind: 'capture', active: true, companion: null }); else { ball = { x: pointer.x, y: pointer.y }; takeBall(); }
+          return is('a press on a ball goes to both') ? 'both' : true;
+        }
         const c = under();
         say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: Boolean(c) });
         if (c) { Object.assign(inHand, { id: c.id, from: { ...pointer } }); say({ kind: 'capture', active: true, companion: c.id }); }

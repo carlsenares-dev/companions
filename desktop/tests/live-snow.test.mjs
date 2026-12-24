@@ -151,7 +151,7 @@ test('what costs too much is a finding when it does both times, with what it too
     ['snow costs too much', ['awake'], /^the app's share of a core: 14\.0 % without weather and 24\.\d % while it falls(, then 14\.0 % without weather and 24\.\d % while it falls){2}: over a quarter more$/],
     ['lying snow costs something', ['awake', 'resting'], /^the app's share of a core: .* % while it lies: more than turns without weather differ from each other$/],
     ['snow costs the compositor too much', ['awake'], /^the compositor's share of a core: 5\.5 % without weather and 10\.5 % while it falls, .*: over a quarter more$/],
-    ['snow leaves memory behind', ['awake', 'resting'], /^the app's memory: \d+ MB without weather after the second snowfall, \d+ MB after the third: over 10 MB stayed behind$/],
+    ['snow leaves memory behind', ['awake', 'resting'], /^the app's memory: \d+ MB without weather after the second snowfall, \d+ MB after the third: over 35 MB stayed behind$/],
   ]) {
     const ran = await run({ wrong });
     assert.deepEqual(ran.judged.findings.map(f => f.run), runs, `${wrong}: ${whats(ran).join('\n')}`);
@@ -173,20 +173,23 @@ test('what is so only once is told, and is no finding', async () => {
 
 const falling = ({ judged }) => judged.runs.flatMap(r => r.turns.filter(t => t.kind === 'falling').map(t => t.weather.flakes));
 
-test('where Windows shows no animations they are on while the app runs, on a machine that is lent out, and the report says so', { timeout: 120000 }, async () => {
-  const ran = await run({ wrong: 'the system shows no animations', system: 'Windows', lent: true });
-  assert.deepEqual(ran.switched, [[true, 'before it'], [false, 'after it']]);
-  assert.deepEqual([ran.ran.broke, whats(ran), ran.judged.unmeasured, falling(ran)], [null, [], [], Array(inBoth('falling')).fill(100)]);
-  assert.match(ran.text, /^### Made up: nothing found$/m);
-  assert.match(ran.text, /^- Windows showed no animations here, and then the page is told that less motion is wanted and makes only a few of the flakes\. They were switched on before the app started, so it made all of them, and off again at the end\.$/m);
-});
+for (const system of ['Windows', 'macOS']) {
+  test(`where ${system} shows no animations they are on while the app runs, on a machine that is lent out, and the report says so`, { timeout: 120000 }, async () => {
+    const ran = await run({ wrong: 'the system shows no animations', system, lent: true });
+    assert.deepEqual(ran.switched, [[true, 'before it'], [false, 'after it']]);
+    assert.deepEqual([ran.ran.broke, whats(ran), ran.judged.unmeasured, falling(ran)], [null, [], [], Array(inBoth('falling')).fill(100)]);
+    assert.match(ran.text, /^### Made up: nothing found$/m);
+    assert.ok(ran.text.includes(`\n- ${system} showed no animations here, and then the page is told that less motion is wanted and makes only a few of the flakes. They were switched on before the app started, so it made all of them, and off again at the end.\n`), ran.text.slice(0, 900));
+  });
+}
 
-test('they are never switched on a computer of somebody, on a Mac, or where Windows refuses it: then all the flakes are not measured', { timeout: 120000 }, async () => {
-  const off = 'the system shows no animations';
+test('they are never switched on a computer of somebody, or where the system refuses it: then all the flakes are not measured', { timeout: 120000 }, async () => {
+  const off = 'the system shows no animations', refused = [off, 'the animations can not be switched'];
   for (const [how, why] of [
     [{ wrong: off, system: 'Windows', lent: false }, "this may be somebody's own computer, where the test changes no setting"],
-    [{ wrong: off, system: 'macOS', lent: true }, 'on a Mac the test only reads it'],
-    [{ wrong: [off, 'the animations can not be switched'], system: 'Windows', lent: true }, 'made up'],
+    [{ wrong: off, system: 'macOS', lent: false }, "this may be somebody's own computer, where the test changes no setting"],
+    [{ wrong: refused, system: 'Windows', lent: true }, 'made up'],
+    [{ wrong: refused, system: 'macOS', lent: true }, 'made up'],
   ]) {
     const ran = await run(how);
     assert.deepEqual([ran.ran.broke, ran.switched, whats(ran), falling(ran)], [null, [], [], Array(inBoth('falling')).fill(37)], why);
@@ -261,7 +264,7 @@ test('an app that says nothing of its weather ends the run at once, and one that
 });
 
 test('what snow may cost at most', () => {
-  assert.deepEqual([LIMITS.falling, LIMITS.memory, LIMITS.pictures], [0.25, 1e7, 4]);
+  assert.deepEqual([LIMITS.falling, LIMITS.memory, LIMITS.left, LIMITS.pictures], [0.25, 1e7, 3.5e7, 4]);
 });
 
 // ---------- shorter series, on a computer that others need now and then ----------

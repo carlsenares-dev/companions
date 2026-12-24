@@ -8,7 +8,7 @@
 //
 // With --steps weather: five of them all the time, and what it needs while it snows and while the snow lies, in turns with
 // no weather (snow.mjs, snowcost.mjs). That takes an hour and a quarter. On a machine of GitHub's, and only there, it
-// switches Windows' animations on meanwhile and saves a picture of the screen in the first turn with falling snow.
+// switches the system's animations on meanwhile and saves a picture of the screen in the first turn with falling snow.
 //
 // With --against, another build of the app: both live with each number of companions in turns, earlier, later, later,
 // earlier, and the report says what differs by more than what two turns of the same one differ by (pairs.mjs). About a

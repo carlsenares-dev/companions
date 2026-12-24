@@ -18,6 +18,9 @@ const MB = 1e6, MINUTE = 60000, { without } = SNOW_WEATHER;
 export const LIMITS = {
   falling: 1 / 4,     // of what the turn without weather before it took, so much more of a core
   memory: 10 * MB,    // more than in that turn
+  // More after the last snowfall than after the one before it. The page's place for what it soon throws away doubles once, by up to 32 MB, and that can be at any
+  // time, with snow or without. (Whether a little stays of each one, a day with snow says: long.mjs --weather.)
+  left: 35 * MB,
   pictures: 4,        // of one heap a second, while it grows
   // Two measurements of the same thing differ by up to so much of a core (in percent): half a percent on a computer at
   // rest, and a twentieth of all on one that works. Less than that is no difference.
@@ -164,7 +167,7 @@ export function judge({ steps, waits, left, motion, picture, rates, system }) {
     // What the last whole snowfall left behind, once everything had been loaded by those before it.
     const [first, last] = turns.filter(t => t.kind === 'off' && good.has(t)).filter(t => t !== turns[0]).slice(-2);
     const after = turn => ['first', 'second', 'third'][turns.slice(0, turns.indexOf(turn)).filter(t => t.kind === 'falling').length - 1] ?? 'last';
-    if (last && last.used.memory - first.used.memory > LIMITS.memory) find(null, `the app's memory: ${mb(first.used.memory)} without weather after the ${after(first)} snowfall, ${mb(last.used.memory)} after the ${after(last)}: over ${mb(LIMITS.memory)} stayed behind`);
+    if (last && last.used.memory - first.used.memory > LIMITS.left) find(null, `the app's memory: ${mb(first.used.memory)} without weather after the ${after(first)} snowfall, ${mb(last.used.memory)} after the ${after(last)}: over ${mb(LIMITS.left)} stayed behind`);
   }
   for (const run of new Set(steps.map(s => s.run))) {
     const mine = runs.filter(r => r.run === run), empty = mine.flatMap(r => r.turns).filter(t => t.unmeasured).length;
