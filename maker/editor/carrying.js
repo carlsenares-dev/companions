@@ -22,7 +22,8 @@
 //
 // Which companion its animations are held against: every step has a base, a source, or none while there are no animations; and sometimes a
 // second, newer one. They belong to the step, so Undo and Redo find the right ones by themselves, and they are in no file.
-//   - The first step: the source it was last used with. Without that, or when that had no animations, its own source.
+//   - The first step: the source it was last used with, as long as its animations are still drawn as they were there. Otherwise its own source: a draft
+//     that is opened again doesn't say whether what is different in them is what was colored since (untouched, below).
 //   - One that brings the first animation, and one that a press made: its own source, and nothing is missing then.
 //   - Every other: those of the step before it, as they are once that one has its answer. So steps without one are asked first, in their order.
 // The older one is asked first, the newer one only when the older one says "different". Then:
@@ -33,12 +34,13 @@
 //
 // Known limits. (For all of them there is each animation's own editor, which colors a place in all of its pictures at once.)
 //   - What was colored and used without the press isn't offered later.
+//   - What was colored after a press, or after one of its animations was changed by hand, isn't offered any more once the draft was closed.
 //   - What was colored and not carried isn't offered any more once its eyes, arms or legs are marked elsewhere for good, or it has another kind of
 //     body. What is colored after that is.
 //   - In a draft whose first animation came after the companion was last used, or that was never used, what was colored before the draft was
 //     opened again isn't offered.
-//   - It's all or nothing. What was carried and then taken out of all the pictures on purpose can be offered again when that draft is opened later.
-//     Nothing is ever colored without the press.
+//   - It's all or nothing. Nothing is ever colored without the press.
+//   - Somebody very fast with the largest companion and a dozen animations is ahead of it, and a press then takes a few seconds.
 //   - What touches something that wasn't carried is one thing with it: a hat that wasn't, a second animation made with that hat, and then a feather
 //     on the hat: the feather is offered for the first animation only.
 import { openCarry } from '../carry-plays.js';
@@ -46,6 +48,13 @@ import { openCarry } from '../carry-plays.js';
 const PIECE = 8;                                               // ms it works at a time, at most
 const SAID = ['unsure', 'colors', 'size'];                     // why something stayed out that is said. (What somebody colored differently there is meant like that.)
 const hasPlays = ({ plays }) => !!plays?.length;
+// Whether each animation that both have is drawn the same in both: the same letters (a color that was changed as a whole is another one in the
+// pictures too, without a press), or the same colors (letters can be given anew).
+function untouched(source, used) {
+  const drawn = ({ art }, colors) => art.map(row => [...row].map(ch => (colors ? colors[ch] ?? ch : ch)).join()).join('/');
+  const same = (a, b) => a.length === b.length && (a.every((one, i) => drawn(one) === drawn(b[i])) || a.every((one, i) => drawn(one, source.colors) === drawn(b[i], used.colors)));
+  return source.plays.every(({ id, pictures }) => same(pictures, used.plays.find(one => one.id === id)?.pictures ?? pictures));
+}
 
 export function createCarrying({ first, used = null, build, later, ms = PIECE, isFree = () => true, changed = () => {} }) {
   // What is known of a step: { source, before, bases, at, says }. before: the same of the step it came after, until that has its answer. Only then
@@ -56,7 +65,7 @@ export function createCarrying({ first, used = null, build, later, ms = PIECE, i
   function begin(source) {
     const one = { source, before: null, bases: [], at: 0, says: undefined };
     if (!hasPlays(source)) one.says = null;
-    else if (!now) one.bases = [used && hasPlays(used) ? used : source];
+    else if (!now) one.bases = [used && hasPlays(used) && untouched(source, used) ? used : source];
     else if (pressed || !hasPlays(now.source)) Object.assign(one, { bases: [source], says: pressed && done(source, pressed) });
     else one.before = now;
     return one;
