@@ -829,8 +829,6 @@
   "menu.editor.skin.part": "A part",
   "menu.editor.skin.eraser": "Its own color again",
   "menu.editor.skin.partHow": "Click a part to color it. The pencil colors single pixels.",
-  "menu.editor.skin.wholeHow": "Click a part to color it.",
-  "menu.editor.skin.eraserHow": "Click a part to give it its own color again.",
   "menu.editor.skin.onlyPart": "Only “A part” can color that.",
   "menu.editor.skin.tipOf": {
     "one": "{n} pixel",
