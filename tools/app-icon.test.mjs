@@ -4,6 +4,7 @@
 //   node --test tools/app-icon.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { hexToRgb } from '../engine/color.js';
 import { cleanDesign } from '../engine/design-check.js';
 import { MADE_MOVES } from '../engine/made-moves.js';
 import { cleanSource } from '../engine/made-source.js';
@@ -36,12 +37,16 @@ const strokes = (lines, wide, color) => (x, y) => (lines.some(([p, q]) => fromLi
 // Numbers that look like chance and are the same each time.
 function chance(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
 
-const WHITE = [255, 255, 255], ORANGE = [217, 119, 66], BLUE = [30, 110, 240], GREEN = [40, 170, 90];
-const burst = (x, y) => { const u = x - 0.5, v = y - 0.5, far = Math.hypot(u, v), ray = Math.abs(Math.cos(Math.atan2(v, u) * 5)); return far < 0.12 + 0.24 * ray ** 3 ? ORANGE : null; };
+const WHITE = [255, 255, 255], PLUM = [150, 60, 170], BLUE = [30, 110, 240], GREEN = [40, 170, 90];
+// A burst of seven rays.
+const burst = (x, y) => { const u = x - 0.5, v = y - 0.5, far = Math.hypot(u, v), ray = Math.abs(Math.cos(Math.atan2(v, u) * 3.5)); return far < 0.12 + 0.24 * ray ** 3 ? PLUM : null; };
 const ring = (x, y) => { const far = Math.hypot(x - 0.5, y - 0.5); return far < 0.3 && far > 0.17 ? WHITE : null; };
 const thinRing = (far, wide) => (x, y) => (Math.abs(Math.hypot(x - 0.5, y - 0.5) - far) < wide / 2 ? WHITE : null);
 const bar = (x, y) => (Math.abs(x - 0.5) < 0.11 && Math.abs(y - 0.5) < 0.25 ? WHITE : null);
 const bottle = (x, y) => (Math.abs(y - 0.5) < 0.25 && Math.abs(x - 0.5) < (y < 0.4 ? 0.045 : 0.09) ? [210, 60, 60] : null);
+const sun = (x, y) => (Math.hypot(x - 0.5, y - 0.75) < 0.34 ? WHITE : null);        // (the tile's edge cuts it)
+const dial = (x, y) => { const far = Math.hypot(x - 0.5, y - 0.5); return Math.hypot(x - 0.7, y - 0.3) < 0.035 ? [220, 50, 40] : far < 0.12 ? [112, 112, 116] : far < 0.23 ? [214, 214, 218] : null; };
+const lollipop = (x, y) => (Math.hypot(x - 0.5, y - 0.33) < 0.14 || (Math.abs(x - 0.5) < 0.045 && y > 0.4 && y < 0.72) ? WHITE : null), line = (x, y) => (Math.abs(y - 0.72) < 0.025 && Math.abs(x - 0.5) < 0.28 ? WHITE : null);
 const letterT = strokes([[[0.3, 0.3], [0.7, 0.3]], [[0.5, 0.3], [0.5, 0.72]]], 0.13, WHITE);
 // A rune of this test's own: a staff with a diamond on it and a bar across its foot, in lines a twentieth of the tile wide.
 const rune = strokes([[[0.5, 0.2], [0.5, 0.8]], [[0.5, 0.22], [0.66, 0.38]], [[0.66, 0.38], [0.5, 0.54]], [[0.5, 0.54], [0.34, 0.38]], [[0.34, 0.38], [0.5, 0.22]], [[0.36, 0.7], [0.64, 0.7]]], 0.05, WHITE);
@@ -56,13 +61,16 @@ const noise = side => { const next = chance(11), data = new Uint8ClampedArray(si
 const RING = painted(256, onTile(BLUE, ring));
 const ICONS = {
   burst: painted(256, (x, y) => burst(x, y)),                                     // a shape with nothing behind it
-  'burst on a tile': painted(256, onTile([250, 240, 225], burst)),
+  'burst on a tile': painted(256, onTile([224, 236, 250], burst)),
   ring: RING,
   'half see-through': seeThrough(RING, 0.5),
   'a fine ring': painted(256, onTile(BLUE, thinRing(0.2, 0.01))),                 // (nothing of it is left in squares ...)
   'a finer ring': painted(256, onTile(BLUE, thinRing(0.32, 0.004))),              // (... and nothing in the picture it's looked at in)
   bar: painted(256, onTile(BLUE, bar)),                                           // (both so narrow that eyes have little room)
   bottle: painted(256, onTile([250, 250, 250], bottle)),
+  'a sun at the edge': painted(256, onTile(BLUE, sun)),
+  'a gray dial with a red lamp': painted(256, onTile([44, 44, 47], dial)),
+  'a lollipop on a line': painted(256, onTile(GREEN, (x, y) => lollipop(x, y) ?? line(x, y))),
   letter: painted(256, onTile(GREEN, letterT)),
   rune: painted(256, onTile(BLUE, rune)),
   photo: painted(256, photo),
@@ -72,7 +80,7 @@ const ICONS = {
   noise: noise(96),
   small: painted(16, onTile(GREEN, ring)),
   'one pixel': { width: 1, height: 1, data: new Uint8ClampedArray([200, 40, 60, 255]) },
-  large: painted(1024, onTile(ORANGE, ring)),
+  large: painted(1024, onTile(PLUM, ring)),
   wide: (() => { const p = painted(128, onTile(BLUE, ring)); return { width: 128, height: 64, data: p.data.slice(0, 128 * 64 * 4) }; })(),
   'very wide': strip(2048, 32),
   'a wide line': strip(2048, 4),
@@ -112,7 +120,7 @@ test('every made-up icon gives characters whose designs pass the check', () => {
 });
 
 test('an icon with something on it gives three, each with another build', () => {
-  for (const label of ['burst', 'burst on a tile', 'ring', 'a fine ring', 'a finer ring', 'bar', 'bottle', 'letter', 'rune', 'photo', 'gray on gray', 'white on white', 'one color', 'large']) {
+  for (const label of ['burst', 'burst on a tile', 'ring', 'a fine ring', 'a finer ring', 'bar', 'bottle', 'a sun at the edge', 'a gray dial with a red lamp', 'a lollipop on a line', 'letter', 'rune', 'photo', 'gray on gray', 'white on white', 'one color', 'large']) {
     const builds = appIconCharacters(ICONS[label], { name: label }).characters.map(c => c.build);
     assert.equal(builds.length, 3, `${label}: ${builds}`);
     assert.equal(new Set(builds).size, 3, `${label}: ${builds}`);
@@ -153,8 +161,13 @@ test('a way that fails takes nothing from the others, and a fault is not called 
     assert.deepEqual([...new Set(faults)], [part]);
   }
   // A picture that goes away after it was checked.
-  let reads = 0; const { width, height, data } = ICONS.ring;
-  assert.deepEqual(appIconCharacters({ width, height, get data() { return ++reads > 2 ? null : data; } }), { problem: 'failed', characters: [] });
+  const { width, height, data } = ICONS.ring, goes = () => { let reads = 0; return { width, height, get data() { return ++reads > 2 ? null : data; } }; }, told = [];
+  assert.deepEqual(appIconCharacters(goes()), { problem: 'failed', characters: [] });
+  assert.deepEqual(appIconCharacters(goes(), { failed: error => told.push(error) }), { problem: 'failed', characters: [] });
+  assert.equal(told.length, 1); assert.ok(told[0] instanceof Error);
+  // Nothing to tell of where nothing went wrong.
+  assert.equal(appIconCharacters(ICONS.ring, { failed: error => told.push(error) }).characters.length, 3);
+  assert.equal(told.length, 1);
 });
 
 test('the same icon gives the same three, and the name is part of it', () => {
@@ -164,6 +177,34 @@ test('the same icon gives the same three, and the name is part of it', () => {
   }
   const copy = { ...ICONS.ring, data: new Uint8Array(ICONS.ring.data) };
   assert.deepEqual(appIconCharacters(copy, { name: 'ring' }), appIconCharacters(ICONS.ring, { name: 'ring' }));
+  // Two apps with much the same icon needn't look alike: the name picks the build of the small creature with the sign.
+  const ofNames = ['Notes', 'Mail', 'Paper', 'Lamp', 'Kite'].map(name => appIconCharacters(ICONS.ring, { name }).characters.map(c => c.build).join());
+  assert.ok(new Set(ofNames).size > 1, ofNames.join(' / '));
+});
+
+test('a hint shows its way first, by the app\'s name with and without "Microsoft"', () => {
+  const first = name => appIconCharacters(ICONS.ring, { name }).characters[0];
+  assert.deepEqual(['Ring', 'Terminal'].map(name => first(name).way), ['sign', 'tile']);
+  for (const name of ['Excel', 'Word', 'PowerPoint']) {
+    assert.equal(first(name).way, 'letter', name);
+    assert.deepEqual(first(`Microsoft ${name}`), first(name), name);
+  }
+});
+
+test('a sign that runs into the edge is no body: the tile comes first', () => {
+  const [first] = appIconCharacters(ICONS['a sun at the edge'], { name: 'sun' }).characters;
+  assert.equal(first.way, 'tile');
+});
+
+test('the one strong color of a gray icon is on its creature', () => {
+  const creature = appIconCharacters(ICONS['a gray dial with a red lamp'], { name: 'dial' }).characters.find(c => c.way === 'build'), { colors } = creature.source;
+  const red = Object.values(colors).filter(color => { const [r, g, b] = hexToRgb(color); return r > 150 && Math.max(g, b) < 100; });
+  assert.ok(red.length, JSON.stringify(colors));
+});
+
+test('the line a sign stands on is not part of it', () => {
+  const wide = row => row.replaceAll('.', '').length, { art } = appIconCharacters(ICONS['a lollipop on a line'], { name: 'lollipop' }).characters.find(c => c.way === 'sign').source.front;
+  assert.ok(wide(art.at(-1)) < Math.max(...art.map(wide)) / 2, art.join('\n'));
 });
 
 test('the sign is the body where it can be: a shape, a thin rune drawn anew in lines two squares wide', () => {
@@ -209,10 +250,21 @@ test('its moves come from the category, and are all moves a made companion can h
   for (const one of appIconCharacters(ICONS.burst, { name: 'burst', category: 'games' }).characters) holds(one, 'a game');
 });
 
-test('the neighbors in a list differ: builds to avoid are not used again where there is another', () => {
-  const first = appIconCharacters(ICONS['one color'], { name: 'one' }).characters.map(c => c.build), next = appIconCharacters(ICONS['one color'], { name: 'one', avoid: first }).characters.map(c => c.build);
-  assert.equal(next.length, 3);
-  assert.notDeepEqual(next, first);
+test('builds to avoid: a creature takes another one, the sign and the tile come behind one that is about as clear', () => {
+  const builds = (label, avoid) => appIconCharacters(ICONS[label], { name: label, avoid }).characters.map(c => c.build);
+  // (a creature of the icon's colors, and one with the sign on its front)
+  for (const label of ['white on white', 'bottle']) {
+    const [first] = builds(label), next = builds(label, [first]);
+    assert.ok(!next.includes(first) && next.length === 3, `${label}: ${first}, then ${next}`);
+  }
+  // (the sign and the tile, with another about as clear)
+  for (const [label, is] of [['bar', /^sign-/], ['one color', /^tile$/]]) {
+    const [first, second] = builds(label), next = builds(label, [first]);
+    assert.match(first, is, label);
+    assert.ok(next[0] === second && next.includes(first), `${label}: ${first}, then ${next}`);
+  }
+  // (and where they are much clearer than any other)
+  for (const label of ['large', 'photo']) assert.equal(builds(label, [builds(label)[0]])[0], builds(label)[0], label);
   // (and with nothing left to choose from, the three are still three)
   for (const label of ['one color', 'white on white', 'gray on gray', 'ring']) {
     const builds = appIconCharacters(ICONS[label], { name: label, avoid: ['eared', 'spiky', 'tall', 'long', 'tile', 'head', 'four'] }).characters.map(c => c.build);

@@ -3,7 +3,7 @@
 // and deletes them, and it's the arrow again.
 
 import { clockNow } from '../clock.js';
-import { env, wait, pick } from '../core.js';
+import { env, wait, pick, readable } from '../core.js';
 import { props } from '../stage.js';
 import { spoken, saying } from '../speech.js';
 import { drawText, textWidth } from '../pixelfont.js';
@@ -17,7 +17,7 @@ const TYPE = 140;                // ms a letter
 
 // The line beside it: `shown` letters of `text`, the caret after them, and (picked) selected.
 function lineProp(me, text, dir) {
-  const k = Math.max(1, Math.round(me.s / 2)), w = textWidth(text, k), h = 5 * k;
+  const k = Math.max(1, Math.round(readable(me.s) / 2)), w = textWidth(text, k), h = 5 * k;
   const line = { kind: 'typed', owner: me, shown: 0, picked: 0, caret: true, drawFront(now) {
     const ctx = env.ctx, gap = 3 * me.s, y = Math.round(me.y - 11 * me.s);
     const x = dir > 0 ? me.x + 4 * me.s + gap : me.x - 4 * me.s - gap - w;

@@ -39,10 +39,18 @@ const all = () => { const seen = pictures(); return seen.length > 0 && seen.ever
 
 // ---------- the process that draws is gone ----------
 const real = window.webkit?.messageHandlers.drawing, engine = await import('/engine/lost.js');
+// (Whether it's really gone is told by a canvas that nobody draws again: the menu can be quicker than this looks.)
 async function lose() {
   await pause(2100);                                          // (it's looked for every two seconds at most)
-  if (real) { await real.postMessage('end'); await pause(300); return; }
+  if (real) {
+    const own = document.createElement('canvas');
+    own.getContext('2d').fillRect(0, 0, own.width, own.height);
+    const there = look(own);
+    await real.postMessage('end'); await pause(300);
+    return Boolean(there) && !look(own);
+  }
   for (const canvas of menu.querySelectorAll('canvas')) { const ctx = canvas.getContext('2d'); ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
+  return true;
 }
 const comesBack = () => { if (real) dispatchEvent(new Event('focus')); else engine.look(true); };
 
@@ -77,11 +85,9 @@ try {
   const send = (type, c, r) => paper.dispatchEvent(new PointerEvent(type, { clientX: box.left + (c + .5) * square, clientY: box.top + (r + .5) * square, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true }));
   send('pointerdown', 5, 5); send('pointermove', 8, 8); send('pointerup', 8, 8);
   await until(() => one('.ed-state')?.textContent.includes('Draft kept'), 'the stroke is kept');
-  const drawing = look(one('.ed-squares'));
-  await lose();
-  const gone = look(one('.ed-squares'));
+  const drawing = look(one('.ed-squares')), lost = await lose(), then = look(one('.ed-squares'));
   comesBack();
   await until(() => same(look(one('.ed-squares')), drawing), 'the drawing is there again', 10000).catch(() => {});
-  check('and what somebody is drawing is on its grid again', `${drawing?.size}, then ${gone ? 'still there' : 'empty'}, then ${apart(look(one('.ed-squares')), drawing).toFixed(2)} % different`, drawing && !gone && same(look(one('.ed-squares')), drawing));
+  check('and what somebody is drawing is on its grid again', `${drawing?.size}, then ${!lost ? 'not lost' : then ? 'lost and there again' : 'empty'}, then ${apart(look(one('.ed-squares')), drawing).toFixed(2)} % different`, drawing && lost && same(look(one('.ed-squares')), drawing));
 } catch (error) { check('the check goes on to its end', `${error?.stack ?? error}`, false); }
 return JSON.stringify(results);

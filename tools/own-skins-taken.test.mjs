@@ -2,38 +2,20 @@
 // have several of them at the same time, and each has a draft of its own. In the preview and in the desktop app, which keep what
 // was deleted in ways of their own. (The same of drawings: tools/drafts-taken.test.mjs.)
 //   node --test tools/own-skins-taken.test.mjs
-import { colored, inDraft, inSkin, settle, skinWindows, which } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { colored, inDraft, inSkin, settle, which } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { keptApp } from './lib/kept-app.mjs';
-import { skinWork, writeDraft } from '../engine/made-file.js';
+import { quietly, refusal, world } from './lib/skin-hosts.mjs';
+import { readKept, skinWork, writeDraft } from '../engine/made-file.js';
 import { writeSkin } from '../engine/own-file.js';
 import { STRINGS } from '../ui/strings.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });                  // (nothing is tried again by itself: `flush` does that)
 const BIT = 'bit', A = 'my-000000000001', AS_NEW = STRINGS['made.draft.backAsNew'], BESIDE = STRINGS['made.draft.backBeside'];
-const refusal = (code, now) => Object.assign(new Error(code), { code, ...(now && { now }) });
-const quietly = async run => { const { error } = console; console.error = () => {}; try { return await run(); } finally { console.error = error; } };   // (what a host refuses is said there)
 const file = (n, name = 'Sunset') => writeSkin({ for: BIT, skin: colored(n, A, name) });
 
 // ---------- the two hosts ----------
-// refuse: what the host refuses from now on, 'drafts.save' or 'made.remove'. kept(): the drafts that are there, Map id -> text.
-function world(kind) {
-  const app = kind === 'app' ? keptApp() : null, tabs = app ? null : skinWindows(), refuse = new Set(), windows = [];
-  const its = {
-    kind, app, refuse, windows, kept: () => (app ? app.drafts.files : tabs.files.drafts), skins: () => (app ? app.made.files : tabs.files.made),
-    async open() {
-      const page = await app?.open(), window = await (page ? skinWindows({ disk: page.host }) : tabs).start(), { close } = window;
-      window.hook = (go, what) => { if (refuse.has(what)) throw refusal('write-failed'); return go(); };
-      window.close = () => { close(); page?.drafts.stop(); windows.splice(windows.indexOf(window), 1); };
-      windows.push(window);
-      return window;
-    },
-    async restart() { for (const window of [...windows]) window.close(); app?.restart(); return its.open(); },
-  };
-  return its;
-}
 // The same steps in both, or in one of them. The skin is there from the start, with the color 1.
 function both(name, run, kinds = ['preview', 'app']) {
   for (const kind of kinds) test(`${name} (${kind})`, async t => {
@@ -56,7 +38,7 @@ async function color(w, window, n, { saved = true } = {}) {
   w.refuse.delete('drafts.save');
   await settle();
 }
-const colors = w => [...w.kept().values()].map(inDraft).sort((a, b) => a - b);
+const colors = w => [...w.drafts().values()].map(inDraft).sort((a, b) => a - b);
 // What is unfinished once everything is sent: "7" as the changes of the skin, "+5" as a skin of its own.
 async function there(w, window) {
   await window.skins.flush();
@@ -65,7 +47,7 @@ async function there(w, window) {
   assert.equal(its.length, skins.some(({ id, draft }) => id === A && draft) || drafts.some(({ id }) => id === A) ? 1 : 0, `${colors(w)} are kept, and the list has ${others} beside the skin`);
   return [...its, ...others.sort((a, b) => a - b).map(n => `+${n}`)].join(' ');
 }
-const isThere = w => w.skins().has(A);
+const isThere = w => w.made().has(A);
 const rows = async window => (await window.drafts.deleted()).rows.filter(({ kind }) => kind === 'companion-skin'), inRow = ({ draft }) => (draft ? which(draft.source.skin) : null);
 const itsRow = async window => (await rows(window)).find(({ rev }) => rev !== null), rowOf = async (window, n) => (await rows(window)).find(row => row.rev === null && inRow(row) === n);
 const discard = async window => assert.deepEqual(await window.skins.discard(BIT, A), { id: A });
@@ -120,7 +102,7 @@ for (const [way, back] of WAYS) {
     assert.notEqual(id, A, 'its skin is deleted, so it is one of its own');
     assert.equal((await back(window, gone)).id, A);
     assert.equal(await there(w, window), '7');
-    assert.deepEqual([...w.skins()].map(([one, text]) => [one, inSkin(text)]).sort(), [[A, 1], [id, 5]].sort());
+    assert.deepEqual([...w.made()].map(([one, text]) => [one, inSkin(text)]).sort(), [[A, 1], [id, 5]].sort());
   });
 }
 
@@ -194,7 +176,7 @@ both('once the next ones were used, the Undo of those before still brings them b
   assert.equal((await window.skins.use(BIT, A, { skin: colored(6, A), name: 'Sunset' })).became, 'kept');
   assert.deepEqual([await there(w, window), !!await rowOf(window, 5)], ['', true]);
   assert.deepEqual(await window.skins.undoDiscard(BIT, A), { id: A });
-  assert.deepEqual([await there(w, window), inSkin(w.skins().get(A))], ['5', 6]);
+  assert.deepEqual([await there(w, window), inSkin(w.made().get(A))], ['5', 6]);
   assert.equal((await window.skins.undoDiscard(BIT, A)).refused.code, 'gone', 'once');
 });
 
@@ -244,7 +226,42 @@ for (const [way, back] of WAYS) both(`changes whose place is taken are a skin of
   const { id, beside, draft, refused } = await back(window, gone);
   assert.deepEqual([id, refused, draft, beside?.from, beside?.text, beside?.id === A], [A, undefined, undefined, A, BESIDE, false]);
   assert.deepEqual([await there(w, window), window.skins.list(BIT).drafts.map(one => [one.id, which(one.skin)])], ['9 +8', [[beside.id, 8]]]);
-  assert.equal(inSkin(w.skins().get(A)), 1, 'the skin itself is back, whatever became of its changes');
+  assert.equal(inSkin(w.made().get(A)), 1, 'the skin itself is back, whatever became of its changes');
+});
+
+// Changes 5 of "Sunset" were discarded and 8 begun since, then 5 come back. (Its name isn't in the file of a draft that has the same.)
+const NAMED = [['its Undo', async (w, window) => [window, await window.skins.undoDiscard(BIT, A)]],
+  ['its row after another start', async (w, window) => { window = await w.restart(); return [window, await window.drafts.restoreDeleted(await rowOf(window, 5))]; }]];
+for (const [way, back] of NAMED) for (const name of ['Sunset', 'Rose']) both(`discarded changes that come back beside newer ones, by ${way}, are a new skin called ${name}, and Use it says that there are others`, async (w, window) => {
+  const step = async n => { await window.skins.open(BIT, { skin: A }); window.skins.keep(BIT, A, colored(n, A, name), name); await window.skins.flush(); await settle(); };
+  await step(5);
+  await discard(window);
+  await step(8);
+  let answer;
+  [window, answer] = await back(w, window);
+  const { skins } = window, { id } = answer, of = () => skins.list(BIT);
+  assert.deepEqual([answer.became, answer.from, id === A], ['as-new', A, false]);
+  for (let times = 2; times; times--) assert.deepEqual([of().drafts.map(one => [one.id, one.name]), of().skins.map(one => [one.name, one.draft])], [[[id, name]], [['Sunset', true]]]);
+  const { editor } = await skins.open(BIT, { skin: id });
+  assert.deepEqual([editor.name, editor.skin.name, editor.id, which(editor.skin)], [name, name, id, 5]);
+  assert.deepEqual(await skins.use(BIT, id, { skin: editor.skin, name: editor.name }), { id, became: 'as-new', from: A, text: STRINGS['made.skin.apart'], worn: true });
+  assert.deepEqual([readKept(w.made().get(id)).skin.name, of().skins.map(one => [one.id, one.draft]).sort(), of().drafts, colors(w)], [name, [[A, true], [id, false]].sort(), [], [8]]);
+  assert.equal((await skins.use(BIT, id, { skin: colored(6, id), name })).became, 'kept', 'that is said once');
+});
+
+both('discarded changes that came back beside newer ones, and were colored or discarded again since, keep their name', async (w, window) => {
+  await color(w, window, 5);
+  await discard(window);
+  await color(w, window, 8);
+  const { id } = await window.skins.undoDiscard(BIT, A);
+  assert.deepEqual(await window.skins.discard(BIT, id), { id });
+  assert.deepEqual((await rows(window)).map(row => [row.name, inRow(row)]), [['Sunset', 5]]);
+  assert.deepEqual([await window.skins.undoDiscard(BIT, id), window.skins.list(BIT).drafts.map(one => one.name)], [{ id }, ['Sunset']]);
+  const { editor } = await window.skins.open(BIT, { skin: id }), step = async n => { const kept = window.skins.keep(BIT, id, colored(n, id), editor.name); await window.skins.flush(); await settle(); return kept; };
+  assert.deepEqual((({ became, from, text }) => [became, from, text])(await step(6)), ['as-new', A, STRINGS['made.skin.apart']]);
+  assert.deepEqual([(await step(7)).became, await there(w, window)], ['kept', '8 +7']);
+  const next = await w.restart();
+  assert.deepEqual(next.skins.list(BIT).drafts.map(one => [one.id, one.name, which(one.skin)]), [[id, 'Sunset', 7]]);
 });
 
 // (The list tells two of one skin apart, too, and whoever hears of a change asks for it.)
@@ -294,7 +311,7 @@ both('two deletions of one skin from before the start: each row has its own chan
   w.refuse.clear();
   await remove(window);
   assert.deepEqual(await window.drafts.restoreDeleted(first), { id: A });
-  assert.deepEqual([await there(w, window), inSkin(w.skins().get(A))], ['5', 1]);
+  assert.deepEqual([await there(w, window), inSkin(w.made().get(A))], ['5', 1]);
 }, ['app']);
 
 // (Whoever looks at the deleted ones hears which skin those drafts were about, and that their ids are free.)
@@ -318,7 +335,7 @@ for (const isListed of [false, true]) both(`after another start what is colored 
 const drawing = writeDraft({ name: null, was: null, source: JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')).source });
 for (const isHeard of [true, false]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now go with their skin and come back, by ${way}${isHeard ? '' : ', when that is found only then'}`, async (w, window) => {
   await color(w, window, 5);
-  const [draft] = w.kept().keys(), late = isHeard ? window.skins.keep(BIT, A, colored(7, A), 'Sunset') : null, { hook } = window;
+  const [draft] = w.drafts().keys(), late = isHeard ? window.skins.keep(BIT, A, colored(7, A), 'Sunset') : null, { hook } = window;
   const write = async () => window.host.drafts.save(draft, drawing, (await window.host.drafts.list()).files.find(({ id }) => id === draft)?.rev);
   if (isHeard) await write(); else window.hook = async (go, what) => {
     if (what !== 'drafts.remove') return go();
@@ -331,7 +348,7 @@ for (const isHeard of [true, false]) for (const [way, back] of WAYS) both(`chang
   assert.deepEqual([id, beside?.from, isThere(w)], [A, A, true]);
   await window.skins.flush();
   await settle();
-  assert.equal(w.kept().get(draft), drawing, 'nothing is written over it');
+  assert.equal(w.drafts().get(draft), drawing, 'nothing is written over it');
   assert.deepEqual(window.skins.list(BIT).drafts.map(one => [one.id, which(one.skin)]), [[beside.id, isHeard ? 7 : 5]]);
 });
 
@@ -366,6 +383,19 @@ for (const [way, back] of WAYS) both(`all unfinished changes of a skin go with i
   const { id, beside, draft } = await back(window, gone);
   assert.deepEqual([id, draft, beside?.from, beside?.text], [A, undefined, A, BESIDE]);
   assert.deepEqual([await there(w, window), window.skins.list(BIT).drafts.map(one => [one.id, which(one.skin)])], ['5 +6', [[beside.id, 6]]]);
+});
+
+// Three windows had opened it, and each has begun a draft: 5 here, 6 and 7 there.
+for (const [way, back] of WAYS) both(`of several that are skins of their own then the answer has each, and one sentence names them all, by ${way}`, async (w, window) => {
+  const others = [await w.open(), await w.open()];
+  for (const one of [window, ...others]) await one.skins.open(BIT, { skin: A });
+  for (const [one, n, name] of [[window, 5, 'Sunset'], [others[0], 6, 'Sunset'], [others[1], 7, 'Rose']]) { one.skins.keep(BIT, A, colored(n, A, name), name); await one.skins.flush(); await settle(); }
+  const { id, beside, draft } = await back(window, await remove(window)), { drafts } = window.skins.list(BIT), of = one => drafts.find(it => it.id === one)?.name;
+  assert.deepEqual([id, draft, beside.from, beside.others?.map(({ from }) => from)], [A, undefined, A, [A]], 'each of the two');
+  const its = [beside, ...beside.others].map(one => one.id);
+  assert.deepEqual([[...its].sort(), its.map(of).sort()], [drafts.map(one => one.id).sort(), ['Rose', 'Sunset']]);
+  assert.equal(beside.text, STRINGS['made.draft.backBesideAll'].replace('{names}', its.map(of).join(', ')));
+  assert.equal(await there(w, window), '5 +6 +7');
 });
 
 both('the same after another start: the row of the skin has those that were open, and the others have a row of their own', async (w, window) => {

@@ -3,7 +3,9 @@
 //   more for where one of them can't be made
 //   way: "sign" (the sign itself is the body), "build" (a small creature in the app's colors, with the sign on its front where
 //   that is clear so small), "letter" (a letter walks: only where a hint says the sign is one), "tile" (the tile is the body).
-//   build: a word for its shape; the three have three different ones, and none of `avoid` when that can be helped.
+//   build: a word for its shape; the three have three different ones. avoid: builds a neighbor in a list has. A creature, small or
+//   not, takes another one where there is one. The sign and the tile have one each, so they're there all the same, but behind
+//   another that is about as clear.
 //   clear: 0..1, how sure the rules are. drawing: { art, palette, eyes, legs, arms } as a design's body has them.
 //   hint: words and numbers for what no rule can know (hints.js). failed: is told of the error when one of the ways fails.
 import { toLab } from '../../engine/color.js';
@@ -392,6 +394,7 @@ function tileWay(seen, subject) {
 }
 
 // ---------- all three ----------
+const ABOUT = 0.1;                                             // two that are no further apart than this are about as clear
 // Each way is tried by itself: where one fails, the others are still there.
 export function charactersFrom(seen, { name = 'Icon', hint = {}, avoid = [], failed = () => {} } = {}) {
   const tried = way => { try { return way(); } catch (error) { failed(error); return null; } };
@@ -410,6 +413,7 @@ export function charactersFrom(seen, { name = 'Icon', hint = {}, avoid = [], fai
   if (hint.letter) add(() => letterWay(seen, subject, hint));
   add(() => creatureWay(seen, subject, name, [...took], '', mine));
   for (const salt of ['2', '3']) if (found.length < 3) add(() => creatureWay(seen, subject, name, [...took], salt, mine));
-  const rank = f => (f.way === hint.first || f.build === hint.first ? 2 : 0) + f.clear;
+  // The clearest first, but what a hint shows first before all, and a build to avoid behind another that is about as clear.
+  const rank = f => (f.way === hint.first || f.build === hint.first ? 2 : 0) + f.clear - (avoid.includes(f.build) ? ABOUT : 0);
   return found.sort((a, b) => rank(b) - rank(a)).map(({ drawn, ...one }) => one);
 }
