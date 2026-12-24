@@ -1,7 +1,7 @@
 // The editor in which somebody makes a companion: a grid with its tools and colors, and beside it the companion
 // already moving. It stands in an element or a ShadowRoot, is made once and keeps itself up to date.
 //
-//   const editor = createEditor(root, { source, begins, name, check, isOn, onChange, onDone, onBack, tr, nonce })
+//   const editor = createEditor(root, { source, name, check, isOn, onChange, onDone, onBack, tr, nonce })
 //   editor.now()                    { source, name }, with everything that is on the grid (source null: nothing begun yet)
 //   editor.using()                  the "Use it" that is under way, from the press on: a promise that is over with it, or null
 //   editor.kept(value)              what a later try of the host came to, for the newest step: as onChange's promise gives it
@@ -9,8 +9,7 @@
 //   editor.destroy()                closes it for good. What was open is kept and told once more; after that nothing is
 //                                   told any more, also when it's called while onChange or onDone is being told something
 //
-// source: a drawing to go on with (maker/source.js); without one it first asks what it will be. begins: it's one to begin with,
-//     as a copy of one of ours. Its colors get their names here then, as those of what is chosen at the first question do.
+// source: a drawing to go on with (maker/source.js); without one it first asks what it will be.
 // check(design): the check the preview and "Use it" go through (maker/stage-check.js).
 // isOn(action): whether the companion's own switch for an action (engine/catalog.js) is on. Without it nothing is said about them.
 // onChange(source, name): after every step. A promise it gives says when the draft is kept ("Draft kept"). With false it
@@ -31,7 +30,7 @@
 import { seg } from '../../ui/dom.js';
 import { cleanName } from '../../engine/made-file.js';
 import { build } from '../plans/free.js';
-import { begun as withNames, partIn, viewOf } from '../source.js';
+import { partIn, viewOf } from '../source.js';
 import { createAnimations } from './animations.js';
 import { button, colorName, h, redraw, textsWith } from './kit.js';
 import { canBeFound, kindOf } from './marks.js';
@@ -49,7 +48,7 @@ import { createWork } from './work.js';
 
 const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', size: null }, TABS = { body: 'eyes-bead', moves: 'walk' };
 
-export function createEditor(root, { source = null, begins = false, name = '', check, others = () => [], isOn = () => null, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
+export function createEditor(root, { source = null, name = '', check, others = () => [], isOn = () => null, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const t = textsWith(tr);
   let work = null, parts = null, start = null, gone = false;   // work and parts: once there is a drawing
   let begun = { source: null, name: cleanName(name) }, asked = false;   // until then, and again after an Undo back to there; whether it was asked what it will be
@@ -236,7 +235,7 @@ export function createEditor(root, { source = null, begins = false, name = '', c
   }
 
   screen.showBar();
-  if (source) begin(begins ? withNames(source) : source, begun.name); else ask();
+  if (source) begin(source, begun.name); else ask();
   return {
     now() { if (visits.isOpen()) return visits.now(); work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
     using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),

@@ -19,7 +19,7 @@ import { hasRoom } from '../maker/room.js';
 import * as change from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { STRINGS } from '../ui/strings.js';
-import { anySource, anyWalker, drawing, marked, NONE, unnamed } from './lib/drawn-sources.mjs';
+import { anySource, anyWalker, drawing, marked, NONE } from './lib/drawn-sources.mjs';
 import { anySkin, coloredFor, crowded, filler, skinId } from './lib/made-skins.mjs';
 import { pretendHost, windowOn } from './lib/kept-window.mjs';
 
@@ -203,7 +203,7 @@ test('whatever is done to the drawing, its skins stay as they are, the very same
     assert.notEqual(next, source, what);
     assert.equal(next.skins, source.skins, what);
     const { skins, ...bare } = next, { skins: was, ...before } = source;
-    assert.deepEqual(unnamed(bare), unnamed(does(before)), `${what}: the drawing is as it would be without them`);
+    assert.deepEqual(bare, does(before), `${what}: the drawing is as it would be without them`);
   }
 });
 
@@ -242,22 +242,20 @@ test('two colors become one, or a letter gets another color: no skin shows somet
   assert.deepEqual(merged.skins, [{ id: skinId(1), again: ['front', 'side'], colors: ['A'] }], 'the choice has nothing to color');
   assert.ok(!seen(merged.design, skinId(1)).flat().includes(PINK));
   assert.deepEqual(change.mergeColors(chosen, 'A', 'B').skins[0].colors, { A: PINK }, 'but it is still there');
-  // The letter that became free goes to the next new color. That isn't the belly, so it has its own color in the skin.
+  // The letter that became free goes to another color last of all, or that would have the color of the belly.
   const next = change.paint(change.mergeColors(chosen, 'A', 'B'), 'front', [[0, 0]], TEAL), letter = next.front.art[0][0];
-  assert.equal(letter, 'A');
+  assert.notEqual(letter, 'A');
   assert.equal(seen(build(next).design, skinId(1))[0][0], TEAL);
   // The same when nothing is drawn in it any more, and every other letter has a color.
   const erased = change.paint(chosen, 'front', [[3, 3], [4, 3], [3, 4], [4, 4]], '#3db4f5'), rest = [...PAINT_LETTERS].filter(ch => !erased.colors[ch]);
   const full = { ...erased, colors: { ...erased.colors, ...Object.fromEntries(rest.map((ch, i) => [ch, `#0000${(i + 16).toString(16)}`])) } };
   assert.equal(Object.keys(full.colors).length, 64);
-  const got = change.paint(full, 'front', [[0, 0]], TEAL);
-  assert.equal(got.front.art[0][0], 'A', 'the first that nothing is painted in');
-  assert.equal(seen(build(got).design, skinId(1))[0][0], TEAL);
-  // The same with all the others on the body, and the front isn't the one that was colored.
+  const got = change.paint(full, 'front', [[0, 0]], TEAL).front.art[0][0];
+  assert.ok(rest.includes(got), 'a letter that no skin knows');
+  // With no other left it is that one, and the front isn't the one that was colored.
   const all = rest.reduce((s, ch, i) => change.paint(s, 'front', [[i % 8, 8 + Math.floor(i / 8)]], s.colors[ch]), change.resize(full, 'front', { bottom: 8 }));
   const last = change.paint(all, 'front', [[0, 0]], TEAL);
   assert.equal(last.front.art[0][0], 'A');
-  assert.equal(seen(build(last).design, skinId(1))[0][0], TEAL);
   assert.ok(build(last).skins[0].again.includes('front'));
 });
 

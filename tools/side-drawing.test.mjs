@@ -8,7 +8,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { anySource, atRest, drawing, marked, NONE } from './lib/drawn-sources.mjs';
-import { flat } from './lib/made-plays.mjs';
 import { added, markMoved, READY } from '../maker/editor/marks.js';
 import { build, sideToPaint } from '../maker/plans/free.js';
 import { cleanSource, setPart, setSide, viewOf } from '../maker/source.js';
@@ -102,29 +101,6 @@ for (const [what, make] of [['drawings made by chance', anySource], ['drawings w
   assert.ok(other.length <= Math.ceil(same / 100), `other from the side: ${other}`);
   assert.ok(arms <= Math.ceil(same / 20), `${arms} with their arm elsewhere`);
   assert.ok(none <= Math.ceil(same / 100), `${none} couldn't be drawn by hand`);
-});
-
-// (Eyes of one square are the engine's, so all that is known of them there is their color.)
-test('the eyes on it are what they are in front, whatever else has had their color before', () => {
-  const rows = ['BBBBBBBB', 'BKBBBBKB', 'BBBBBBBB', 'BBBBBBBB', '.G....G.', '.G....G.'], more = { kind: 'legs', eyes: marked([1, 1, 1, 1], [6, 1, 6, 1]), legs: marked([1, 4, 1, 5], [6, 4, 6, 5]) }, plain = drawing(rows, more), side = sideToPaint(plain);
-  assert.ok(side.art.some(row => row.includes('K')));
-  // Once it's only listed, and once an animation is painted in it.
-  const colors = { Z: plain.colors.K, ...plain.colors };
-  for (const plays of [undefined, [flat('sleep', [rows.map((row, r) => (r ? row : row.replaceAll('B', 'Z')))])]]) assert.deepEqual(sideToPaint(drawing(rows, { ...more, colors, ...(plays && { plays }) })), side);
-});
-
-// (Two letters can have the very same color: a color gets that of one that an animation has, too, and both stay.)
-test('something painted has the very color of its legs or its eyes, in another letter: each is on the side what it is in front', () => {
-  const EYES = {
-    'of one square': [['BBBBBBBB', 'BKBBBBKB', 'BBBBBBBB'], [[1, 1, 1, 1], [6, 1, 6, 1]]],
-    'of two squares, white and dark': [['BBBBBBBB', 'BWKBBKWB', 'BBBBBBBB'], [[1, 1, 2, 1], [5, 1, 6, 1]]],
-    'that no companion of ours has': [['BKBBBBKB', 'BWBBBBWB', 'BKBBBBKB'], [[1, 0, 1, 2], [6, 0, 6, 2]]],
-  };
-  for (const [what, [face, eyes]] of Object.entries(EYES)) for (const legs of [['.G....G.'], ['.G....G.', '.G....G.']]) {
-    const rows = [...face, 'BBBBBBBB', 'BZZZZZZB', 'BBBBBBBB', ...legs], more = { kind: 'legs', eyes: marked(...eyes), legs: marked([1, 6, 1, 5 + legs.length], [6, 6, 6, 5 + legs.length]) }, plain = drawing(rows, more), side = sideToPaint(plain), { Z, ...others } = plain.colors, painted = [...new Set([...face, ...legs].join(''))].filter(ch => ch !== '.' && ch !== 'B');
-    assert.deepEqual([...painted, 'Z'].filter(ch => !side.art.join('').includes(ch)), [], `all of it is seen from the side, eyes ${what}`);
-    for (const ch of painted) for (const colors of [{ Z: others[ch], ...others }, { ...others, Z: others[ch] }]) assert.deepEqual(sideToPaint(drawing(rows, { ...more, colors })), side, `eyes ${what}, ${legs.length} rows of legs, Z in the color of ${ch}`);
-  }
 });
 
 test('each leg keeps its own drawing and colors', () => {

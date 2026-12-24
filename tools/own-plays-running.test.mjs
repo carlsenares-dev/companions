@@ -197,6 +197,20 @@ test('one that threw gets another try when its file was gone meanwhile, and when
   }
 }, { errors: 2 }));
 
+test('what rests, and what somebody should look at, can be asked for later too: as it was told last, and nobody can change it there', () => page(['bit'], async (live, bit) => {
+  const { runtime, sets: { bit: files } } = live, nothing = { again: {}, gone: [], rests: [] }, [file] = files, skin = paintedOf(read('bit'), 50);
+  const redrawn = { ...file, on: { ...file.on, art: file.on.art.map(row => row.replace(/[^.]/g, (ch, c) => (c % 2 ? ch : '.'))) } };
+  assert.deepEqual(runtime.getOwn('bit'), nothing);
+  runtime.setOwn('bit', { animations: [redrawn], skins: [skin] });
+  const { type, id, ...told } = own(live).at(-1), asked = runtime.getOwn('bit');
+  assert.deepEqual([asked, told.rests], [told, [{ id: file.play.id, why: 'redrawn' }]]);
+  asked.rests[0].why = 'mine'; asked.gone.push('x'); asked.again.x = [];
+  assert.deepEqual(runtime.getOwn('bit'), told);
+  runtime.setOwn('bit', { animations: [], skins: [] });
+  assert.deepEqual(runtime.getOwn('bit'), nothing);
+  assert.throws(() => runtime.getOwn('nobody'), /Unknown companion/);
+}));
+
 test('a helper of the same design goes on without it too, and what somebody else shows under that id is none of this', () => page(['bit'], async (live, bit) => {
   const play = playAs(bit, 'walk'), helper = makeCompanion(bit.design, 3), foreign = { ...play }, preview = makeCompanion({ ...bit.design, plays: [foreign] }, 3), { design } = preview;
   assert.equal(playsFor(helper.design).playNow(helper, 'walk'), play);

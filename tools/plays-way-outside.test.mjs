@@ -33,7 +33,7 @@ const { createEditor } = await import('../maker/editor/editor.js'), { checkDesig
 const { addSkin, cleanSource, emptySource, keepPlay, MOST, pickedOf, pickPlay } = await import('../maker/source.js'), { hasRoom } = await import('../maker/room.js');
 const { bytesIn, LIMITS, readDraft, readMade, writeDraft, writeMade } = await import('../engine/made-file.js'), { PAINT_LETTERS } = await import('../engine/made-source.js'), { MADE_MOVES } = await import('../engine/made-moves.js');
 const { STRINGS } = await import('../ui/strings.js'), { createDrawingMenu } = await import('../ui/drawing.js'), { createUndo } = await import('../ui/undo.js');
-const { allNamed, calledOtherwise, drawing, marked } = await import('./lib/drawn-sources.mjs'), { animated, flat, given: put, lettersOf, playId } = await import('./lib/made-plays.mjs'), { coloredFor, crowded } = await import('./lib/made-skins.mjs'), { keptApp } = await import('./lib/kept-app.mjs');
+const { drawing, marked } = await import('./lib/drawn-sources.mjs'), { animated, flat, given, lettersOf, playId } = await import('./lib/made-plays.mjs'), { coloredFor, crowded } = await import('./lib/made-skins.mjs'), { keptApp } = await import('./lib/kept-app.mjs');
 const { randomFrom, seedOf } = await import('../preview/gallery/random.js');
 
 const pause = (ms = 25) => new Promise(done => setTimeout(done, ms));
@@ -41,22 +41,19 @@ const words = (name, vars = {}) => { const all = STRINGS[`editor.${name}`]; retu
 const RED = '#e5484d', YELLOW = '#ffd34e', GREEN = '#2f9e5b', VIOLET = '#8a5cd6';   // (all of them in the row of colors)
 
 // ---------- companions to begin with ----------
-// (Each of their colors has a name, as in the app.)
-const given = (source, ...answers) => allNamed(put(source, ...answers));
 const ROWS = ['..BBBBBB..', '.BBBBBBBB.', '.BKBBBBKB.', '.BBBBBBBB.', '.BBBBBBBB.', '..BBBBBB..', '..DD..DD..', '..DD..DD..'];
-const walker = (more = {}) => allNamed(drawing(ROWS, { kind: 'legs', eyes: marked([2, 2, 2, 2], [7, 2, 7, 2]), legs: marked([2, 6, 3, 7], [6, 6, 7, 7]), ...more }));
+const walker = (more = {}) => drawing(ROWS, { kind: 'legs', eyes: marked([2, 2, 2, 2], [7, 2, 7, 2]), legs: marked([2, 6, 3, 7], [6, 6, 7, 7]), ...more });
 const sided = () => walker({ side: { art: ROWS.map(row => row.replace('K', 'B')), eyes: marked([7, 2, 7, 2]), legs: marked([2, 6, 3, 7], [6, 6, 7, 7]) } });
 const floater = () => walker({ kind: 'floats', height: 3 });
 // The companion with one animation of its own for this moment, picked or not.
 const withOne = (as, { picked = true, source = as === 'fly' ? floater() : walker(), n = 1 } = {}) => { const next = { ...given(source, animated(source, as, n)), picks: source.picks }; return picked ? pickPlay(next, playId(n)) : next; };
 
 // ---------- what a source says, without a letter in it: those may change ----------
-// (Nor what a color is called: one that is new in an animation has a name by chance. That the others have theirs still: calledOtherwise.)
 const seen = (source, art) => art.map(row => [...row].map(ch => (ch === '.' ? '.' : source.colors[ch] ?? '?')).join(' '));
 const playsOf = source => (source.plays ?? []).map(({ pictures, ...play }) => ({ ...play, pictures: pictures.map(({ art, ...one }) => ({ ...one, art: seen(source, art) })) }));
 const playIn = (source, id) => playsOf(source).find(one => one.id === id) ?? null;
 const pickedIn = source => pickedOf(source).map(one => one.id ?? one);
-const bodyOf = ({ plays, picks, colors, names, follows, ...rest }) => { const view = one => (one?.art ? { ...one, art: seen({ colors }, one.art) } : one); return { ...rest, front: view(rest.front), side: view(rest.side) }; };
+const bodyOf = ({ plays, picks, colors, follows, ...rest }) => { const view = one => (one?.art ? { ...one, art: seen({ colors }, one.art) } : one); return { ...rest, front: view(rest.front), side: view(rest.side) }; };
 // What the companion does then, its own animations among it.
 const movesOf = source => { const { moves, plays = [] } = build(source, { name: 'Pebble' }).design; return { ...moves, plays: plays.map(({ id, as }) => `${as} ${id}`) }; };
 const at = (play, picture, [c, r]) => play.pictures[picture].art[r].split(' ')[c];
@@ -141,7 +138,6 @@ test('from the button at the top to pictures, and every step there is the host�
     const last = me.last();
     assert.equal(me.told.at(-1).name, 'Pebble', what);
     assert.deepEqual([bodyOf(last), last.picks, playIn(last, other.id)], [bodyOf(start), start.picks, other], `${what}: the companion around it is as it was`);
-    assert.deepEqual(calledOtherwise(start, last), [], `${what}: and so is what its colors are called`);
     assert.equal(last.plays.length, 2, what);
     assert.ok(alike(last, me.now()), `${what}: and now() says the same`);
     return playIn(last, id);
@@ -192,7 +188,7 @@ for (const [way, leave] of Object.entries(WAYS)) for (const held of way === 'the
       await leave(me);
       const last = me.last(), play = playIn(last, id);
       assert.deepEqual([at(play, 0, [0, 0]), at(play, 0, [w - 1, 0])], [VIOLET, VIOLET], what);
-      assert.deepEqual([bodyOf(last), calledOtherwise(start, last)], [bodyOf(start), []], what);
+      assert.deepEqual(bodyOf(last), bodyOf(start), what);
       assert.deepEqual(pickedIn(last), way === 'Use it' || before === 'picked' ? [id] : [], `${what}: picked`);
       assert.equal(me.used.length, 0, 'and the companion itself isn’t handed over by that');
       assert.deepEqual(me.went, [], 'nor left');
@@ -459,7 +455,7 @@ test('room to keep but not to play: it’s kept and not picked, and its row says
 const LETTERS = [...PAINT_LETTERS];
 function colorful(left) {
   const colors = Object.fromEntries(LETTERS.slice(0, MOST.colors - left).map((ch, i) => [ch, `#${(0x102030 + i * 0x020305).toString(16)}`])), all = Object.keys(colors);
-  return allNamed(drawing(Array.from({ length: 8 }, (_, r) => Array.from({ length: 8 }, (_, c) => all[(r * 8 + c) % all.length]).join('')), { colors, kind: 'noLegs' }));
+  return drawing(Array.from({ length: 8 }, (_, r) => Array.from({ length: 8 }, (_, c) => all[(r * 8 + c) % all.length]).join('')), { colors, kind: 'noLegs' });
 }
 test('no letter left for one more color: what fitted before is kept, and it’s said', async t => {
   for (const way of ['Back', 'the key Escape', 'an end without a word', 'Use it']) {
@@ -478,7 +474,7 @@ test('no letter left for one more color: what fitted before is kept, and it’s 
     assert.equal(Object.keys(me.last().colors).length, MOST.colors);
     await WAYS[way](me);
     assert.deepEqual(playIn(me.last(), id), good, way);
-    assert.deepEqual([bodyOf(me.last()), calledOtherwise(start, me.last())], [bodyOf(start), []]);
+    assert.deepEqual(bodyOf(me.last()), bodyOf(start));
     me.close();
   }
 });
@@ -487,8 +483,8 @@ test('no letter left for one more color: what fitted before is kept, and it’s 
 // each of those needs a color of its own.
 const limbed = left => {
   const base = colorful(left + 2), used = Object.keys(base.colors), [one, two] = LETTERS.filter(ch => !used.includes(ch));
-  return allNamed(cleanSource({ ...base, kind: 'legs', colors: { ...base.colors, [one]: RED, [two]: YELLOW }, plays: [flat('sleep', [Array(8).fill(one.repeat(4) + two.repeat(4))], { n: 1 }), flat('idle', [Array(8).fill(one.repeat(4) + used[3].repeat(4))], { n: 2 })],
-    front: { ...base.front, legs: { how: 'added', cols: [1, 5], color: RED }, arms: { how: 'added', row: 3, color: YELLOW }, eyes: { how: 'added', style: 'pupil', at: [[1, 2], [5, 2]], color: '#1a1a1a' } } }));
+  return cleanSource({ ...base, kind: 'legs', colors: { ...base.colors, [one]: RED, [two]: YELLOW }, plays: [flat('sleep', [Array(8).fill(one.repeat(4) + two.repeat(4))], { n: 1 }), flat('idle', [Array(8).fill(one.repeat(4) + used[3].repeat(4))], { n: 2 })],
+    front: { ...base.front, legs: { how: 'added', cols: [1, 5], color: RED }, arms: { how: 'added', row: 3, color: YELLOW }, eyes: { how: 'added', style: 'pupil', at: [[1, 2], [5, 2]], color: '#1a1a1a' } } });
 };
 // Begins one for now and then as the companion stands, up to the host having it or the bar saying why not.
 const isTight = me => me.says().includes(words('own.colors'));
@@ -632,7 +628,7 @@ test('Delete is one step, also of one that is on, and Undo has it back with all 
     assert.deepEqual([playsOf(last), pickedIn(last)], [[rest], picked && as === 'idle' ? [playId(2)] : []]);
     const needed = new Set([...lettersOf(last.plays[0]), ...ROWS.join('').replaceAll('.', '')]);
     assert.deepEqual(Object.keys(last.colors).filter(ch => !needed.has(ch)), [], 'the colors only it had are gone');
-    assert.deepEqual([bodyOf(last), calledOtherwise(start, last)], [bodyOf(start), []]);
+    assert.deepEqual(bodyOf(last), bodyOf(start));
     assert.ok(me.page.focus() && me.find(me.page.focus()), 'the keyboard is still somewhere');
     await me.step(() => me.press('undo'));
     assert.equal(me.now(), start, 'the very same');
@@ -868,7 +864,7 @@ test('a ready shape nobody has changed yet, and an animation for it: from then o
     await WAYS[way](me);
     assert.ok(me.told.length > before);
     assert.equal(at(playIn(me.last(), id), 0, [0, 0]), RED);
-    assert.deepEqual([bodyOf(me.last()), calledOtherwise(body, me.last())], [bodyOf(body), []]);
+    assert.deepEqual(bodyOf(me.last()), bodyOf(body));
     if (way === 'Back') { await me.step(() => me.press('undo')); assert.equal(me.now(), body, 'and one Undo leads back to the shape'); }
     me.close();
   }
@@ -1101,7 +1097,7 @@ test('another window uses the companion while an animation is open here: what is
 
 // ---------- anything, one after the other ----------
 // One with arms, a side of its own and a skin.
-const clothed = () => { const source = allNamed(crowded(14, 14, 'BPG')); return addSkin(source, coloredFor(source, 1)); };
+const clothed = () => { const source = crowded(14, 14, 'BPG'); return addSkin(source, coloredFor(source, 1)); };
 // What must be there after each step, kept beside it in a list of one's own: the animations, square by square, which are on, and
 // the steps of Undo, of the companion and of the visit. WAY_RUNS=200 WAY_SEED=7 node --test tools/plays-way-outside.test.mjs
 const RUNS = Number(process.env.WAY_RUNS ?? 14), SEED = Number(process.env.WAY_SEED ?? 0), STEPS = 45;
@@ -1114,7 +1110,7 @@ async function oneRun(t, run, did) {
   const random = randomFrom(seedOf(`plays ${run}`)), one = list => list[Math.floor(random() * list.length)], chance = p => random() < p;
   const floats = chance(0.25), base = floats ? floater() : chance(0.6) ? walker() : clothed(), start = chance(0.5) ? base : withOne(one(floats ? ['fly', 'sleep', 'idle'] : ['walk', 'sleep', 'idle']), { source: base, picked: chance(0.5) });
   const stateOf = source => ({ plays: playsOf(source), picked: pickedIn(source).sort(), body: bodyOf(source) });
-  // The model. steps: what Undo goes along, at: where in it. visit: the same for the pictures that are open. from: the companion before it.
+  // The model. steps: what Undo goes along, at: where in it. visit: the same for the pictures that are open.
   let steps = [stateOf(start)], now = 0, visit = null, me = await open(t, start);
   const current = () => { const { plays, ...rest } = steps[now]; if (!visit) return { plays, ...rest }; const mine = visit.steps[visit.now], others = plays.filter(play => play.id !== visit.id);
     return { ...rest, plays: mine ? (plays.some(play => play.id === visit.id) ? plays.map(play => (play.id === visit.id ? mine : play)) : [...others, mine]) : plays }; };
@@ -1127,7 +1123,6 @@ async function oneRun(t, run, did) {
     assert.deepEqual(stateIn(me.last() ?? start), wanted, `${text}: the host`);
   };
   const leave = picks => {
-    assert.deepEqual(calledOtherwise(visit.from, me.now()), [], 'what was there is called as before');
     const next = current(), was = steps[now].picked, play = next.plays.find(({ id }) => id === visit.id);
     if (play && picks !== null) {
       const rest = was.filter(id => id !== play.id && (play.as === 'idle' || steps[now].plays.find(other => other.id === id).as !== play.as)), on = picks || was.includes(play.id);
@@ -1143,13 +1138,12 @@ async function oneRun(t, run, did) {
     const what = one(ways); did.push(what);
     if (what === 'make') {
       const as = one(floats ? ['fly', 'sleep', 'attack', 'idle'] : ['walk', 'sleep', 'attack', 'idle']);
-      const from = me.now(), id = await me.make(as, chance(0.5) ? 'still' : null);
-      visit = { id, from, steps: [null, playIn(me.last(), id)], now: 1, picture: 0 };
+      const id = await me.make(as, chance(0.5) ? 'still' : null);
+      visit = { id, steps: [null, playIn(me.last(), id)], now: 1, picture: 0 };
     } else if (what === 'change') {
       const { id, as } = one(plays); did.push(as);
-      const from = me.now();
       await me.row(as); await me.change(id);
-      visit = { id, from, steps: [playIn(me.now(), id)], now: 0, picture: 0 };
+      visit = { id, steps: [playIn(me.now(), id)], now: 0, picture: 0 };
     } else if (what === 'pick') {
       const { id, as } = one(plays), next = structuredClone(steps[now]), on = !next.picked.includes(id);
       await me.row(as); if (on) await me.step(() => me.click(`own:${id}`)); else await takeOff(me, as, id);

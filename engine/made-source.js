@@ -6,9 +6,6 @@
 //     "kind": "legs" | "noLegs" | "floats",  "height": 1-12 (only floats: rows above the ground),
 //     "firm": true (or missing: it squashes and stretches),  "faces": "right" (or missing: it looks at you),
 //     "colors": { letter: "#rrggbb" },
-//     "names": { letter: name }, or missing: for letters of "colors", which thing it is (made-name.js). A letter can go to something
-//              else once nothing has it any more, and that gets a name nothing else ever had. So a letter with the same name is the
-//              same thing for good, whatever color it has by now, and one without a name is what had that letter first,
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
 //     "skins": [SKIN], or missing: those somebody made for it, in the order they came in,
@@ -24,7 +21,7 @@
 //              or null, [x, y] in half squares from the drawing's top left corner (1 is the middle of the first square)
 //        | { "how": "added", ... }                         not in the drawing: the engine's own fields (ADDED below)
 //   BOX  = [first column, first row, last column, last row], both ends included, [0, 0] top left
-//   SKIN = as in a skin's own file (own-file.js), but never with "from", and with "of" where letters have names. It holds the companion as it was when it was colored,
+//   SKIN = as in a skin's own file (own-file.js), but never with "from". It holds the companion as it was when it was colored,
 //            and stays as it is whatever becomes of the drawing: the build step fits it to that (maker/plans/skins.js).
 //            Its id counts only in here: a copy of the companion has skins with the same ids
 //   PLAY = as in an animation's own file (own-file.js), its pictures in letters of "colors". They stay as they were painted
@@ -53,7 +50,7 @@
 import { MADE_MOVES } from './made-moves.js';
 import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
 import { isMadeId } from './made-name.js';
-import { LIMBS, cleanOwnSkin, cleanPlay, followsOf, namesOf } from './own-file.js';
+import { LIMBS, cleanOwnSkin, cleanPlay, followsOf } from './own-file.js';
 
 export const FREE_BY = 1;
 export const KINDS = ['legs', 'noLegs', 'floats'];
@@ -92,12 +89,12 @@ export function cleanSource(json) {
 }
 function sourceOf(json) {
   if (!isObject(json) || json.plan !== 'free' || json.by !== FREE_BY || !KINDS.includes(json.kind)) return null;
-  const colors = colorsOf(json.colors), names = colors && namesOf(json.names, ch => Object.hasOwn(colors, ch));
+  const colors = colorsOf(json.colors);
   const front = colors && viewOf(json.front, colors);
   if (!front) return null;
   const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors), skins = Array.isArray(json.skins) ? skinsOf(json.skins) : null;
   return { plan: 'free', by: FREE_BY, kind: json.kind, ...(json.kind === 'floats' && { height: isWhole(json.height, 1, MOST.height) ? json.height : 2 }),
-    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
+    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), ...(skins && { skins }),
     ...(Array.isArray(json.plays) && { plays: playsOf(json.plays, colors, skins ?? []) }), ...(isObject(json.follows) && { follows: followsOf(json.follows, colors, { ...colors, ...Object.fromEntries(LIMBS.map(name => [name, true])) }) }), picks: picksOf(json.picks) };
 }
 
