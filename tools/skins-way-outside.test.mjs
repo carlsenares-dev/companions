@@ -285,7 +285,7 @@ async function isKept(t, me, { look, name }, what = name) {
 // A request of this window that is held: done when it's let go.
 function holds(me, what) {
   const { window } = me, before = window.hook, { promise, resolve } = Promise.withResolvers(), held = { asked: false, go() { if (window.hook === mine) window.hook = before; resolve(); } };
-  const mine = window.hook = async (go, name, ...more) => { if (name !== what) return before(go, name, ...more); held.asked = true; await promise; return before(go, name, ...more); };
+  const mine = window.hook = async (go, name, ...more) => { if (what instanceof RegExp ? !what.test(name) : name !== what) return before(go, name, ...more); held.asked = true; await promise; return before(go, name, ...more); };
   return held;
 }
 const keptIn = (me, name) => { const skin = filesOf(me.w, me.whose).find(one => one.name === name); return skin ? lookOf(baseOf(me), skin) : null; };
@@ -702,6 +702,22 @@ for (const [way, { go, stays = false, held = false }] of Object.entries(WAYS)) {
     await isKept(t, me, made);
     me.bystanders();
   }, { hosts: ['app'] });
+  each(`The last step couldn’t be saved, but it can be when somebody leaves — ${way}: it’s kept then, not only at the next try`, async (t, kind, whose) => {
+    const me = await begin(t, kind, { whose });
+    await me.make(); await me.dot(1); await me.call('Sunset'); await me.sent();
+    me.w.refuse.add('drafts.save');
+    await me.dot(2); await me.sent();
+    assert.notEqual(me.bar(), words('editor.kept'));
+    me.w.refuse.clear();
+    const made = me.now();
+    await go(me);
+    await passes(100);
+    const [draft] = draftsOf(me.w, whose);
+    same(lookOf(me.given.design, draft.source.skin), made.look, 'right after leaving');
+    assert.deepEqual(me.words(), [], 'and nothing is said any more');
+    await isKept(t, me, made);
+    me.bystanders();
+  }, { hosts: ['app'] });
 }
 
 each('The window closes while “Use it” is saving: it waits, and the skin is kept, with what was colored since beside it', async (t, kind, whose) => {
@@ -1006,6 +1022,24 @@ each('Deleted, and the ten seconds are over, also after the next start: it’s u
     assert.deepEqual((await me.bin('Sunset')).length, 0);
     me.bystanders();
   }
+});
+
+for (const isThere of [true, false]) each(isThere ? '“Bring back”, and somebody waits for it: its companion’s page opens, and the skin is there' : '“Bring back”, and somebody has gone to another page before it’s done: they stay where they are, and it’s said that it’s back', async (t, kind, whose) => {
+  const me = await begin(t, kind, { whose, on: [whose, GHOST] });
+  await has(me.window, whose, 'Sunset', STARTER[7]); await settle();
+  const look = keptIn(me, 'Sunset');
+  await me.does('delete', 'Sunset'); await passes(11000);
+  const [row] = await me.bin('Sunset'), save = holds(me, /\.(save|restore)$/);
+  await row.back();
+  assert.ok(save.asked && !keptIn(me, 'Sunset'), 'it’s under way');
+  if (!isThere) { await me.page(GHOST); me.find('skins:make').focus(); }
+  save.go(); await passes(500);
+  assert.ok(keptIn(me, 'Sunset'), 'it’s back');
+  if (isThere) assert.ok(me.names().includes('Sunset') && !me.names().includes('Mist'), JSON.stringify([me.names(), me.words()]));
+  else { assert.deepEqual([me.names(), me.focus()], [['Mist'], 'skins:make']); isSaid(me, 'Sunset'); }
+  me.whose = whose;
+  await isKept(t, me, { look, name: 'Sunset' });
+  me.bystanders();
 });
 
 each('Changed and deleted again after it was brought back: what comes back is what was deleted last', async (t, kind, whose) => {
