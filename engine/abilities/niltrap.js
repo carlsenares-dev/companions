@@ -6,7 +6,7 @@
 // the closing one, which is shaped like a boomerang and comes back like one. It works from afar, so
 // it keeps its distance ("range": "far"). (The brackets: brackets.js.)
 
-import { env, wait, animate, clamp, lerp, easeOut, easeInOut, readable } from '../core.js';
+import { env, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
 import { handPoint, setShape, pulse } from '../companion.js';
 import { miteTo, standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -25,8 +25,8 @@ const swing = (g, from, to, ms) => animate(ms, g, t => { g.me.pose.armR = lerp(f
 // What's left between them: "nil", rising off where it was.
 function nilProp(me, x, y) {
   const word = { kind: 'nil', owner: me, up: 0, alpha: 1, drawFront() {
-    const r = readable(me.s), u = Math.max(1, Math.round(r * 0.9));
-    drawText(env.ctx, 'NIL', x - textWidth('NIL', u) / 2, y - (7 + word.up) * me.s - 4.5 * (r - me.s), u, me.look.color('@F', 0, 0, 0));
+    const u = Math.max(1, Math.round(me.s * 0.9));
+    drawText(env.ctx, 'NIL', x - textWidth('NIL', u) / 2, y - (7 + word.up) * me.s, u, me.look.color('@F', 0, 0, 0));
   } };
   props.add(word);
   return word;

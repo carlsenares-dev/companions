@@ -81,11 +81,11 @@ await part('a skin is dropped on the page', async () => {
   const first = one('.list .group');
   check('it is in a group of its own at the top of the list', words(first), words(first) === 'Yours' && first.contains(focusOn(`roster:${nova}`)));
   check('it is on screen beside Bit', runtime.getOptions().companions.join(), isOn(nova) && isOn('bit'));
-  const me = companions[nova], from = { x: me.x, y: me.y };
+  const me = companions[nova], from = me.x;
   focusOn('show:walk:near').scrollIntoView({ block: 'center' });
   let far = 0;
   await press(focusOn('show:walk:near'), () => focusOn('show:walk:near').classList.contains('busy'));
-  await until(() => (far = Math.max(far, Math.hypot(me.x - from.x, me.y - from.y))) > 20, 'a walk', 20000);   // (or straight up)
+  await until(() => (far = Math.max(far, Math.abs(me.x - from))) > 20, 'a walk', 20000);
   await until(() => !me.moving && me.bbox && me.alpha > 0.5, 'its arrival', 20000);   // (on some ways it can't be seen for a moment)
   check('it walks', `${Math.round(far)} pixels`, true);
   one('.main').scrollTop = 0;

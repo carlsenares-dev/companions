@@ -3,7 +3,7 @@
 // remotecontrol). Its cursor goes up into the line for as long as that is there, so its own place on the body
 // is empty meanwhile. Also the letters the font hasn't got (| and the like). Not an ability itself.
 
-import { env, clamp, wait, animate, clockNow, isCurrent, readable } from '../core.js';
+import { env, clamp, wait, animate, clockNow, isCurrent } from '../core.js';
 import { pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { drawText, textWidth, reach, glyph } from '../pixelfont.js';
@@ -13,7 +13,7 @@ const PROMPT = [[0, 1], [1, 2], [0, 3]], PROMPT_W = 4;    // as on its own drawi
 const BLINK = 530;                                     // on and off, like its cursor
 
 // One font pixel on screen: like its speech bubble's, never smaller than half of its own.
-export const unitOf = () => Math.max(1, Math.round(readable() * 0.45));
+export const unitOf = () => Math.max(1, Math.round(env.S * 0.45));
 
 // The letters its font hasn't got ('#' where one is drawn; ~ is a small arch).
 const MORE = {

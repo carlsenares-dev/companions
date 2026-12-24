@@ -39,7 +39,7 @@ export default {
       if (nap) nap.value = breath > -0.3 ? 1 : 0;
       squish(me, breath > 0.2 ? FLAT - 1 : FLAT);
     },
-    zeds: me => ({ x: me.x + 6 * me.s, y: (me.bbox ? me.bbox.t : me.y - 8 * me.s) + me.s }),
+    zeds: me => ({ x: me.x + 6 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + me.s }),
     async wakeUp(g) {
       const me = g.me, nap = naps.get(me);
       naps.delete(me);
@@ -47,7 +47,7 @@ export default {
       if (nap) for (let bit = 0; bit < 8; bit++) { nap.value = (2 << bit) - 1; await wait(70, g); }
       props.delete(nap);
       showBits(me, ALL);
-      fx.star(me.x + 8 * me.s, (me.bbox ? me.bbox.t : me.y - 8 * me.s) + me.s, 400);
+      fx.star(me.x + 10 * me.s, (me.bbox ? me.bbox.t : me.y - 12 * me.s) + me.s, 400);
       await wobble(g, FLAT);
     },
   },

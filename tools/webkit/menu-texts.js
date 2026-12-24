@@ -459,12 +459,6 @@ async function tour([nova, zuzu]) {
   await until(() => !focusOn('made:name'), 'a page that can’t be changed');
   await visit('Nova, from a newer version', page);
   made.get = get;
-  const { canSave, isFromIcon } = made;
-  Object.assign(made, { canSave: () => false, isFromIcon: () => true });
-  panel.refresh();
-  await until(() => page().textContent.includes(t('made.saveIcon')), 'one that was made from an app’s icon');
-  await visit('Nova, made from an app’s icon', page);
-  Object.assign(made, { canSave, isFromIcon });
   panel.refresh();
   const { saveFile } = made;
   for (const key of Object.keys(STRINGS).filter(key => key.startsWith('made.save.no.'))) {

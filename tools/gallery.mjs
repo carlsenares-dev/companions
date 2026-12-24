@@ -25,7 +25,7 @@ const OUT = path.join(ROOT, 'gallery');
 const CHECK = process.argv.includes('--check');
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only'), PREVIEW_OUT = arg('--out');
-const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 600) * 1000, STILL = 180000;
+const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 600) * 1000;
 
 // ---------- a small web server for the repository ----------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
@@ -57,13 +57,8 @@ async function takePictures(cdp, pageUrl) {
   let failPage;
   const pageFailed = new Promise((_, reject) => { failPage = reject; });
   pageFailed.catch(() => {});
-  // A page that crashed or stands still never answers: that is said soon, with the last thing it did.
-  let last = 'none', heardAt = Date.now();
-  const watch = setInterval(() => { if (Date.now() - heardAt > STILL) failPage(new Error(`The gallery page has stood still for ${STILL / 1000} s (the last picture: ${last})`)); }, 1000);
-  watch.unref();
   cdp.on(msg => {
     if (msg.sessionId !== sessionId) return;
-    if (msg.method === 'Inspector.targetCrashed') failPage(new Error(`The gallery page crashed, most likely for want of memory (the last picture: ${last})`));
     if (msg.method === 'Runtime.exceptionThrown') {
       const d = msg.params.exceptionDetails;
       failPage(new Error(`The gallery page failed: ${d.exception?.description || d.text}`));
@@ -71,10 +66,7 @@ async function takePictures(cdp, pageUrl) {
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'log') {
       const text = msg.params.args.map(a => a.value ?? '').join(' ');
       // GALLERY_PROGRESS=1 lists each picture as it's drawn, with the seconds since the start.
-      if (text.startsWith('gallery: ')) {
-        last = text.slice(9); heardAt = Date.now();
-        if (process.env.GALLERY_PROGRESS) process.stderr.write(`${((heardAt - started) / 1000).toFixed(1)}s  ${last}\n`);
-      }
+      if (text.startsWith('gallery: ') && process.env.GALLERY_PROGRESS) process.stderr.write(`${((Date.now() - started) / 1000).toFixed(1)}s  ${text.slice(9)}\n`);
     }
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       failPage(new Error(`The gallery page reported: ${msg.params.args.map(a => a.value ?? a.description).join(' ')}`));
@@ -84,15 +76,13 @@ async function takePictures(cdp, pageUrl) {
   const load = new Promise(resolve => { loaded = resolve; });
   cdp.on(msg => { if (msg.sessionId === sessionId && msg.method === 'Page.loadEventFired') loaded(); });
   await send('Runtime.enable');
-  await send('Inspector.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: pageUrl });
   await Promise.race([load, pageFailed]);
-  const run = send('Runtime.evaluate', { expression: 'window.galleryReady.then(g => g.list())', awaitPromise: true, returnByValue: true });
+  const run = send('Runtime.evaluate', { expression: 'window.galleryReady.then(g => g.export())', awaitPromise: true, returnByValue: true });
   const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`The gallery took longer than ${TIMEOUT / 1000} s`)), TIMEOUT).unref());
   const result = await Promise.race([run, pageFailed, timeout]);
-  clearInterval(watch);
   if (result.exceptionDetails) {
     const d = result.exceptionDetails;
     throw new Error(`The gallery page failed: ${d.exception?.description || d.text}`);
@@ -138,10 +128,10 @@ async function main() {
     const started = Date.now();
     browser = await launchBrowser({ more: ['--force-device-scale-factor=1'] });
     const { cdp } = browser;
-    const page = `http://127.0.0.1:${server.address().port}/preview/gallery.html?save`;
+    const page = `http://127.0.0.1:${server.address().port}/preview/gallery.html`;
     if (ONLY) {
       if (!PREVIEW_OUT) throw new Error('--only needs --out <folder> for the pictures');
-      const sheets = await takePictures(cdp, `${page}&only=${encodeURIComponent(ONLY)}`);
+      const sheets = await takePictures(cdp, `${page}?only=${encodeURIComponent(ONLY)}`);
       for (const s of sheets) {
         const file = path.resolve(PREVIEW_OUT, s.file);
         await fsp.mkdir(path.dirname(file), { recursive: true });

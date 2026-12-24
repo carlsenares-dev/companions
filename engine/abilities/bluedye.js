@@ -3,7 +3,7 @@
 // jackalpack, crowncurl). Not an ability itself.
 
 import { clockNow } from '../clock.js';
-import { env, animate, wait, rand, hash, readable } from '../core.js';
+import { env, animate, wait, rand, hash } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { aboveHead } from '../companion.js';
 import { evilLook } from '../skins.js';
@@ -94,7 +94,7 @@ export function howlRings(me, x, y, dir, color = '#8A93C8') {
 export async function farHowl(g, side, ms = 1300) {
   const me = g.me, text = spoken('Awoooo...').toUpperCase(), t0 = clockNow();
   const far = { kind: 'farHowl', owner: me, drawFront(now) {
-    const t = Math.min(1, (now - t0) / ms), u = Math.max(1, Math.floor(readable() * 0.4)), w = textWidth(text) * u;
+    const t = Math.min(1, (now - t0) / ms), u = Math.max(1, Math.floor(env.S * 0.4)), w = textWidth(text) * u;
     const x = Math.max(4, Math.min(env.W - w - 4, me.x + side * 26 * me.s - w / 2)), y = Math.max(4, me.y - (31 + 3 * t) * me.s);
     env.ctx.globalAlpha = Math.sin(Math.PI * t) * 0.9;
     [...text].forEach((ch, i) => { const k = textWidth(text.slice(0, i)) + (i ? 1 : 0); drawText(env.ctx, ch, x + k * u, y + Math.round(Math.sin(t * 9 - i * 0.9)) * u, u, '#6C74A8'); });

@@ -58,18 +58,18 @@ export function pretendClock() {
 // the runtime's `change` events, `errors` what it reported to the console. `saved` is what the storage
 // holds at the start ({ key: string }), and afterwards the storage itself. input(event) is a person's. `screen` is what the
 // world says there is: put new lists in it to move or close a window.
-export async function startLive({ designs, surfaces = [], occluders = [], home = null, dpr = 1, saved: before = {}, ...rest }) {
+export async function startLive({ designs, surfaces = [], occluders = [], home = null, saved: before = {}, ...rest }) {
   const { clock, step, until } = pretendClock();
   const changes = [], errors = [], saved = new Map(Object.entries(before)), consoleError = console.error;
   const random = Math.random, putBack = () => { console.error = consoleError; Math.random = random; };
   console.error = e => { errors.push(e); };
   Math.random = randomFrom(seedOf(Object.keys(designs).join()));
-  const canvas = new PaintedCanvas(), screen = { viewport: { width: 1200, height: 800, dpr }, surfaces, occluders };
+  const canvas = new PaintedCanvas(), screen = { surfaces, occluders };
   let input = null;
   const runtime = await createRuntime({ canvas, designs, ...rest, clock,
     input: { subscribe: listener => { input = listener; return () => { input = null; }; } },
     storage: { get: key => saved.get(key) ?? null, set: (key, value) => saved.set(key, value) },
-    world: { snapshot: () => ({ home, ...screen }) } }).catch(e => { putBack(); throw e; });
+    world: { snapshot: () => ({ viewport: { width: 1200, height: 800, dpr: 1 }, home, ...screen }) } }).catch(e => { putBack(); throw e; });
   runtime.on('change', change => changes.push(change));
   runtime.start();
   const stop = async () => {

@@ -95,7 +95,7 @@ async function lookBack(gK, gS, dir) {
   pK.eyes = 'up';
   for (let k = 0; k < 3; k++) {
     pS.armR = k % 2 ? 'reach' : 'up';
-    if (k < 2) fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, '#FFFFFF']), x: K.x + dir * 6 * s, y: K.y - 9 * s,
+    if (k < 2) fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, '#FFFFFF']), x: K.x + dir * 6 * s, y: K.y - 16 * s,
       vx: dir * rand(1, 4) * s, vy: -rand(4, 7) * s, life: 800, scale: Math.max(1, Math.round(s * 0.55)) });
     await wait(300, gS);
   }
