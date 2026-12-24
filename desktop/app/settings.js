@@ -127,12 +127,9 @@ const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (makin
 // The same for skins, by the name of the skin. (`keep` is no more tracked than that of a drawing.)
 const itsSkins = createSkins({ runtime, made: making, drafts: drawing, host }), skins = { ...itsSkins };
 for (const what of ['use', 'wear', 'rename', 'remove', 'removeForGood', 'restore', 'discard', 'undoDiscard']) skins[what] = (id, skin, ...how) => closing.track(skinName(id, skin), itsSkins[what](id, skin, ...how));
-const skinNames = new Map();               // "companion skin" -> its name, also of one that isn't in the list while it's brought back
 function skinName(id, skin) {
-  const { skins: kept, drafts: begun, missing } = itsSkins.list(id), key = `${id} ${skin}`;
-  const name = ([...kept, ...begun].find(one => one.id === skin) ?? (missing?.id === skin ? missing : null))?.name;
-  if (name) skinNames.set(key, name);
-  return skinNames.get(key) ?? t('made.mySkin');
+  const { skins: kept, drafts: begun, missing } = itsSkins.list(id);
+  return ([...kept, ...begun].find(one => one.id === skin) ?? (missing?.id === skin ? missing : null))?.name ?? t('made.mySkin');
 }
 
 await making.ready;
@@ -308,7 +305,7 @@ const closing = createClosing({ menu: panel,
   async settled() {
     const [unsent, notKept] = await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]);
     return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.filter(({ kind }) => !kind).map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`),
-      ...itsSkins.unsent().map(({ for: whose, id, name, text }) => `${name ?? skinName(whose, id)}: ${text ?? t('closing.notYet')}`)];
+      ...itsSkins.unsent().map(({ name, text }) => `${name ?? t('made.mySkin')}: ${text ?? t('closing.notYet')}`)];
   },
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
