@@ -42,7 +42,6 @@
 // Pure: nothing from the browser, and nothing it reads is changed.
 
 import { squareOf, standsAtRest } from './at-rest.js';
-import { isBlockDrawing, underEyes } from './block.js';
 import { PAINT_LETTERS } from './design-check.js';
 import { limbDrawings } from './drawings.js';
 import { howLaid } from './lay-plays.js';
@@ -58,9 +57,8 @@ export function paintPictures(design, key, ready = () => []) {
   if (!how) return skin;
   const look = lookFor(design, key), worn = look.design || design, { colors = {}, plain = {}, drawings = {} } = skin.ink ?? {}, inks = { ...colors }, letterOf = lettersFor(inks), { pictures, kinds } = picturesIn(how, design, ready);
   if (!pictures.every(({ name, view }) => (view === 'side' ? worn.body.side : worn.body).variants?.[name])) return skin;   // (it has drawings of its own, without these pictures)
-  // The paint of each square at rest: a letter, EMPTY where its drawing has a grid, or undefined. (Of a block with what is under its eyes.)
-  const grids = isBlockDrawing(design.body) ? Object.fromEntries(Object.entries(drawings).map(([key, grid]) => [key, underEyes(grid, key === 'side')])) : drawings;
-  const paints = new Map(), paintOf = rest => { if (!paints.has(rest)) paints.set(rest, rest.map(({ place }) => place && grids[place.key]?.[place.r][place.c])); return paints.get(rest); };
+  // The paint of each square at rest: a letter, EMPTY where its drawing has a grid, or undefined.
+  const paints = new Map(), paintOf = rest => { if (!paints.has(rest)) paints.set(rest, rest.map(({ place }) => place && drawings[place.key]?.[place.r][place.c])); return paints.get(rest); };
   // What a square that isn't painted has in a picture, by its kind: { sign: for the grid, is: whether it looks another way than without
   // a grid }. In a drawing with a grid a letter doesn't have its plain color by itself (skins.js), so that is painted.
   const colorIn = (tag, ink) => colorOf(tag, 0, 0, 0, look, ink).toLowerCase(), known = { [EMPTY]: [], none: [] };

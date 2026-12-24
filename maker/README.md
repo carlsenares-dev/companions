@@ -163,6 +163,7 @@ else if (next !== source && hasRoom(next, name, source)) history.push(next);    
 `copyOf(design)` in `copy.js` gives `{ source, lost }`: one of our companions as a source like any other, or null where that can't be done.
 
 - The source has the companion's own drawing. Its eyes, arms and legs are ready parts wherever a source can have them like that, else they are painted and marked. What else is seen of it at rest is painted in: its tail, a cape, what it holds. Its mouth is marked if the design says where it is (`mouths`).
+- The same companion always gives the same copy. Its colors have no names in it (`names` in the source): whatever begins from it gets new ones for all of them, each time (`begun` in `source.js`), at the first question as well as in an editor that was told that its source `begins`.
 - At rest the copy looks like the companion in front and from both sides; at most 3 % of its squares may differ. It walks, hops or floats like it, and blinks where it does. Otherwise it isn't given.
 - `lost` says what stays with the companion, in codes for one line on the screen: its own moves, further drawings, skins, what was see-through, what moved, what it held, its own way to blink.
 - Clawd has no drawing, so that copy was drawn by hand. No other companion is named in the code.
@@ -175,6 +176,7 @@ import { createEditor } from './maker/editor/editor.js';
 import { checkDesign } from './maker/stage-check.js';
 
 const editor = createEditor(root, { source, name, check: checkDesign,   // root: an element or a ShadowRoot; no source: it asks what it will be
+  begins: false,                                                        // true for a source that is something new, as a copy of one of ours: its colors get their names then
   others: () => [{ name: 'Bit', colors: ['#3db4f5'] }],                 // whose colors are at hand in the chooser, asked for each time it opens; the menu gives the companions on screen
   isOn: action => can(companion, action),                               // whether its own switch for an action (engine/catalog.js) is on; left out, the editor says nothing about it
   clipboard: { piece: null },                                           // what is copied; the same object for every editor it's to hold for, as in the menu
@@ -287,14 +289,8 @@ const editor = createSkinEditor(root, { design, skin, from, id, name, check: che
 | `glow.js`, `pose-strip.js` | what lights up under the pointer; the row of poses under the grid |
 
 - A click with "A part" means a thing in all its shades (`ui/colorgroups.js`), with everything of it on a limb or in another pose. Where somebody has painted, it means that paint, as far as it lies together.
-- A limb in one color and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
-- Clawd's body is a block, no drawing: `engine/block.js` has him as one, with one letter, and the editors and the skins work on that (`asDrawing`). "A part" on his body means his arms and legs with it; on an arm it's the two arms, on a leg his legs. What an editor gives back is the block, with the paint laid in (`asBlock`), so his eyes, arms and legs stay where the block puts them in every size. He has no other poses to look through: the block shows its paint in all of them. The square an eye covers can't be painted, and it's seen when he looks aside: then it's drawn as most of the four squares next to it are, a painted one before his own color where as many have that (`underEyes`), and an eye that is shut is a darker shade of that. The file and the grid stay without it.
-  Known limits, as he is four rows high and drawn in few squares:
-  - Squashed and lying he has three rows, and the third one of the paint (a mouth) isn't seen for that moment. As a long noodle he has two: the top two rows.
-  - Between his eyes there are six columns in front as he stands and four as he stretches, and from the side one instead of three as he leans. What is painted there gets narrower, and columns go.
-  - His arms have one color, both alike, and so have his legs: no single squares on them.
-  - A skin begun from a moving one (Rainbow, Galaxy) stands still, as for everybody.
-  - The side has nine columns for the front's twelve, so what is a single column in front (the 4th, 6th, 8th and 11th) can be missing there until somebody paints the side.
+- A limb in one color, a body that is no drawing and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
+- A companion without any drawing (Clawd) has "A part", "Its own color again" and picking a color up, and nothing about pixels or poses.
 - During a stroke only the grid changes. What the skin is with it, for the poses, the preview and the host, is worked out after the next frame, once for strokes that follow one another quickly; `now()`, "Use it" and `destroy()` never leave one out.
 - "Plain colors" isn't offered for a pose that is shown in turn with how it stands (a bee's wings): it would take the front's paint away, too.
 - Undo leads to the side or the pose where the step was made.
@@ -327,9 +323,7 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 - "Do this in all pictures" is offered after a stroke, a fill or an eraser's stroke, for as long as somebody goes on coloring that picture. Strokes one after the other are one thing. Where a square is in another picture goes by the letters around it, close and further away, and a little by the whole picture; only the same letter counts, both have to find each other, and a picture with room for less than half of it stays as it is.
 - Beginning again shows the page over the pictures; they go only with a click on a beginning, and Undo has them again.
 - The preview does the animation over and over (`preview.loop`, [`STAGE.md`](STAGE.md)); with less motion set in the system both it and the beginnings stand still until they're asked.
-- Clawd's body is a block, no drawing, and a picture is one: the pictures are made of the drawing there is of him (`asDrawing` in `engine/block.js`), which looks the same as he stands. He can have one for each moment but flying (hop, breathe, wave, and step from the side). While a picture shows he is that drawing, and however it ends he is the block again in the next frame, with his eyes, arms and legs where a block of that size has them. In the design that comes out he is still the block, with the pictures from the side in `body.sideVariants`. Known limits:
-  - From the side the arm behind him is a darker shade of his color, and in some of our skins (White, Gold) it's a little lighter in a picture than as he stands.
-- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playClawd playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
+- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
 
 ## Keeping it
 
@@ -432,7 +426,7 @@ A skin is named by its companion and its id in every call. `canHave(id)` says wh
 - What is worn is what was chosen last: `use` counts from when it was pressed. A choice that couldn't be saved is taken back. Whether it was saved, the runtime says (`isSaved`), as far as its storage knows.
 - `unfinished()`: all drafts of both kinds, for a person who has to choose which can go when there are 50. A refusal with `too-many` has them, too. `unsent()`, `flush()`, `on(fn)` and `ready` are as in `drafts.js`.
 
-Where the skins are: for one of ours each is a file. For a companion somebody drew they are in its drawing (`source.skins`), and [`skins-in-drawing.js`](skins-in-drawing.js) changes them there: in the companion's file, and in the draft's as long as it was never used, whatever is open in the editor meanwhile. A drawing that is saved or used gets the skins that are in that file by then (`drafts.js`), and when one of the letters both use has gone to something else, whoever comes in gets another one (`source.js`). A deleted one becomes a file of its own for a moment, so it's among the host's deleted ones; `drafts.deleted()` has a row for it (`kind: 'companion-skin'`, `for`, `id`, `isInDrawing: true`), and `drafts.restoreDeleted(row)` brings it back.
+Where the skins are: for one of ours each is a file. For a companion somebody drew they are in its drawing (`source.skins`), and [`skins-in-drawing.js`](skins-in-drawing.js) changes them there: in the companion's file, and in the draft's as long as it was never used, whatever is open in the editor meanwhile. A drawing that is saved or used gets the skins that are in that file by then (`drafts.js`), and is otherwise saved just as the editor has it. When one of the letters both use has gone to something else, what the skin says of it waits until the first thing is back: each color of a drawing has a name that no other one gets (`names` in its source), and a skin notes the names of what it was colored on (`of`; `counted` in `source.js`). A deleted one becomes a file of its own for a moment, so it's among the host's deleted ones; `drafts.deleted()` has a row for it (`kind: 'companion-skin'`, `for`, `id`, `isInDrawing: true`), and `drafts.restoreDeleted(row)` brings it back.
 
 Known limits: two windows that begin to change the same skin have a draft each, and the one that is used second becomes a skin of its own. When the app can't save a choice in one window at the moment another one chooses, that one is put back too. When a skin has more than 64 colors, its draft stays as it last was.
 

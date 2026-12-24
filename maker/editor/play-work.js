@@ -11,7 +11,7 @@
 //   colors, follows   as layPlays takes them. For one of ours those of the animation's file, and nothing for a new one. For a
 //              companion that somebody made always all colors of its source, and the one `follows` its animations share
 //   reserved   only for one that somebody made, and always then: the letters of `colors` that something else uses (its drawing, its
-//              skins, its other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
+//              other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
 //   on         only with the file of one of ours: its "on". It comes back as it was, until somebody begins again
 //   others     { plays, colors, follows }: the companion's other animations, just as layPlays is given them. One for the same
 //              moment is left out by itself (only for now and then there are several). They never decide whether this one can be kept,
@@ -59,7 +59,7 @@
 //                        keep their places. The usual one is chosen at first (state().view). While somebody chooses only those there
 //                        is a beginning from
 //   ways()               [{ id, play, colors }], the beginnings there are for the moment and view that are chosen, the last one "still"
-//                        ("As it stands"). play has the pictures. []: none can be made of this companion (there is no drawing of it)
+//                        ("As it stands"). play has the pictures. []: none can be made of this companion (its body is no drawing)
 //   begin(id)            its pictures are made, and the first is on the grid. Pictures that were there are gone, till Undo.
 //                        "still" has room around it, to move all of it: empty rows on top and a few columns at both sides (not
 //                        for flying: those have a size)
@@ -110,6 +110,10 @@
 //   as it was     its own: what has that color already and is colored in it again, and what is moved, turned over, or copied here
 //   recolored     (one color changed in all pictures) its own, which follows nothing from then on. A reserved letter stays as it
 //                 is, and its squares get another one: one of the source's that has the new color all the while, else a new one
+//   begun with    (the companion as it stands) the source's that has that color: standingFigure
+// What nothing is painted in any more, here or on the companion, is only listed in the source. Somebody who paints in that color has that very
+// thing again, with its letter. But what is there already never becomes it, whether it's recolored, begun with or made one with another: it
+// would have its name, and what a skin says of it (mergeColors in ../source.js). Only with all 64 in use a beginning takes it all the same.
 // A new letter is one that no step Undo knows has, as long as there are some, and one that nothing has any more is left out in the end
 // (out.colors).
 // There can be 32 letters in a file, 64 with those of a source. When all are in use and one more is needed, two that show in one
@@ -127,7 +131,6 @@
 import { airborne, ownTravel } from '../../engine/catalog.js';
 import { limbColors } from '../../engine/arms.js';
 import { mainOf } from '../../engine/at-rest.js';
-import { asBlock, asDrawing } from '../../engine/block.js';
 import { COLOR_LETTERS, LIMITS, PAINT_LETTERS, drawnAs, kindOf } from '../../engine/design-check.js';
 import { layPlays } from '../../engine/lay-plays.js';
 import { cleanName, isMadeId, newMadeId } from '../../engine/made-name.js';
@@ -201,10 +204,9 @@ function edgesOf(pictures) {
 const lonely = art => art.reduce((n, row) => n + [...row].filter((ch, c) => ch !== '.' && row[mirrorColumn(c, row.length)] === '.').length, 0);
 const haveHalves = (pictures, figure) => pictures.every(({ art }) => lonely(art) <= Math.min(figure ? lonely(figure.art) : Infinity, art.join('').replaceAll('.', '').length * ALONE));
 
-export function createPlayWork({ design: ours, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
+export function createPlayWork({ design, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
   { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null } } = {}) {
-  // (Of a block, Clawd's body, it's the drawing that pictures are made of: engine/block.js.)
-  const design = asDrawing(ours), inFile = !reserved, mine = play?.id ?? id, { body } = design;
+  const inFile = !reserved, mine = play?.id ?? id, { body } = design;
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
 
   // Its own letters and limbs with their colors, and all a letter is drawn as.
@@ -214,11 +216,11 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const VIEWS = ['front', 'side'].filter(view => mainOf(design, view)), stands = {};
   // The colors of a source, to make it of. An animation can have added a letter that always shows in the color of its eyes (see
   // Colors). What is made of it gets one letter for a color: the added one only where the companion shows that color all the while,
-  // too, else the one that shuts. The other is passed over.
+  // too, else the one that shuts. The other is passed over, and so is one that is only listed.
   const sourceColors = () => {
     const played = new Set((others?.plays ?? []).flatMap(({ pictures }) => pictures.flatMap(({ art }) => [...art.join('')]))), always = new Set(Object.keys(named).filter(to => changes(to).length === 1).map(to => solid(named[to])));
     const rank = ch => { const stays = !follows[ch] || changes(follows[ch]).length === 1; return always.has(solid(colors[ch])) ? +stays : !stays ? 2 : played.has(ch) ? 0 : 1; };
-    const isPassed = ch => Object.keys(colors).some(one => solid(colors[one]) === solid(colors[ch]) && rank(one) > rank(ch));
+    const isPassed = ch => unpainted.has(ch) || Object.keys(colors).some(one => solid(colors[one]) === solid(colors[ch]) && rank(one) > rank(ch));
     return Object.fromEntries(Object.entries(colors).map(([ch, color]) => [ch, isPassed(ch) ? `${solid(color)}ff` : color]));
   };
   // From a view: { figure, head, alike, plain }: the figure all is made of, where its hat sits, its letters -> the first one with the
@@ -255,6 +257,8 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const givenColors = colors ?? {}, usedAtFirst = new Set(play?.pictures.flatMap(({ art }) => [...art.join('')]) ?? []);
   // The letters that aren't this animation's alone.
   const shared = new Set([...(reserved ?? []), ...Object.keys(givenColors).filter(ch => !usedAtFirst.has(ch))]);
+  // Of those the ones that are only listed: neither its drawing nor any animation has them.
+  const unpainted = new Set(inFile ? [] : [...shared].filter(ch => !reserved.includes(ch) && !Object.hasOwn(named, ch)));
   const history = createHistory(opened()), now = () => history.now(), places = new WeakMap();   // places: a step -> { before, after }: the picture it was made on, and the one that was shown then
   const taken = new Set([...Object.keys(givenColors), ...(reserved ?? [])]);   // the letters any step has
   let open = 0, anew = false;                                  // the picture on the grid; whether somebody chooses once more how to begin
@@ -330,13 +334,13 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     return busy.size >= MOST ? null : [...PAINT_LETTERS].find(ch => !taken.has(ch) && !Object.hasOwn(about.colors, ch)) ?? [...PAINT_LETTERS].find(ch => !busy.has(ch));
   }
   // When all are in use: [the letter that goes, the one it becomes], or null when none can. They do the same, and one that something
-  // else has never goes. Best are two that follow the same, or nothing; else the one with the fewest squares goes, and becomes the
-  // one that fewest skins show in another color, of several the one with the most squares. (One that a file has and no picture goes
-  // first, and becomes nothing.)
+  // else has never goes, nor does one become what is only listed. Best are two that follow the same, or nothing; else the one with the
+  // fewest squares goes, and becomes the one that fewest skins show in another color, of several the one with the most squares. (One that a
+  // file has and no picture goes first, and becomes nothing.)
   function pairIn(about, used) {
     const busy = [...inUse(about, used)], idle = inFile && busy.find(ch => !used.has(ch)), count = squaresOf(about), n = ch => count.get(ch) ?? 0;
     if (idle) return [idle, null];
-    const pairs = busy.filter(ch => !shared.has(ch)).flatMap(ch => busy.filter(one => one !== ch && doing(about, one) === doing(about, ch)).map(one => [ch, one])), differ = ([a, b]) => followed(about, a) !== followed(about, b);
+    const pairs = busy.filter(ch => !shared.has(ch)).flatMap(ch => busy.filter(one => one !== ch && (used.has(one) || !unpainted.has(one)) && doing(about, one) === doing(about, ch)).map(one => [ch, one])), differ = ([a, b]) => followed(about, a) !== followed(about, b);
     return pairs.sort((p, q) => differ(p) - differ(q) || n(p[0]) - n(q[0]) || apart(about, p) - apart(about, q) || n(q[1]) - n(p[1]))[0] ?? null;
   }
   // The state with room for one more letter: { next }, or { next, goes, stays } when two had to become one for that. null: there is
@@ -362,7 +366,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   // Every square that shows in one color gets another, each letter by itself: the state after it, or null when there is none left.
   function recolored(about, from, to) {
     // (A source has one letter for a color: what is reserved there and has it already takes it in, but for one that changes with the eyes.)
-    const intoOf = (about, ch) => { const shown = shades(about); return Object.keys(shown).find(one => one !== ch && shown[one] === to && steady(about, one) && (shared.has(one) || (shared.has(ch) && lettersIn(about).has(one)))); };
+    const intoOf = (about, ch) => { const shown = shades(about), its = lettersIn(about); return Object.keys(shown).find(one => one !== ch && shown[one] === to && steady(about, one) && (its.has(one) ? shared.has(one) || shared.has(ch) : shared.has(one) && !unpainted.has(one))); };
     const itsOf = about => [...lettersIn(about)].filter(ch => shades(about)[ch] === from), room = itsOf(about).some(ch => shared.has(ch) && !intoOf(about, ch)) ? withRoom(about) : { next: about };
     if (!room) return null;
     const { next: start } = room, before = wasIn(start), swap = {};
@@ -507,7 +511,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: 'wrong' };
     if (waits) return { ...notes, out, problem: left };
-    return { ...notes, out, design: asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
+    return { ...notes, out, design: next, problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });
   const secondsOf = numbers => { const s = roundMs(numbers) / 1000; return s > LONG && numbers.as !== 'walk' ? s : null; };   // (a walk goes by how far it gets)

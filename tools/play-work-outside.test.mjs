@@ -283,8 +283,8 @@ test('Marigold shows the same side animation mirrored when it faces left.', () =
   drawPictures(result.design, result.out.play, work.row(), { face: -1 });
 });
 
-test('A block that does not say how large it stands explains why there is no animation to keep.', () => {
-  const { shapes, ...clawd } = shipped('clawd'), work = workFor(clawd);
+test('A companion without pixel drawings explains why there is no animation to keep.', () => {
+  const work = workFor(shipped('clawd'));
   assert.deepEqual(work.ways(), []);
   assert.equal(work.result().out, null);
   assert.ok(reasons.includes(work.result().problem));

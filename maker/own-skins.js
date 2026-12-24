@@ -57,6 +57,7 @@ import { bindMade, MOST_OF } from '../runtime/made.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
 import { theirPlace } from './skins-in-drawing.js';
+import { uncounted } from './source.js';
 
 const SKIN = 'companion-skin', ORIGINAL = 'original';
 const codeOf = error => error?.code;
@@ -75,10 +76,11 @@ const isOfBody = key => /^(front|side|left)([.@]|$)/.test(key);
 //                               it isn't known yet: prepare(companion) resolves when it is
 //   all(companion), get(companion, id)      { skin, locked, on }: on says which change it is, for change and remove. locked: a
 //                               newer version wrote it, so it's only shown
-//   asKept(companion, skin)     that skin as `change` would keep it now, when that can be another (maker/skins-in-drawing.js)
+//   counts(companion, skin)     that skin as it counts on the companion now, when that can be another (maker/skins-in-drawing.js). It's for
+//                               looking at and for coloring. all, get and everything that is written go by the skin that is kept
 //   isFree(id)                  nothing has this id and nothing had it
 //   isThere(id)                 something is kept with this id, also when this version can't read it
-//   add, change                 promises for the skin as it's kept then; its letters can be others (nothing: just as it was given)
+//   add, change                 promises for the skin as it's kept then (nothing: just as it was given)
 //   remove, restore             promises; the first is for the number of the deletion, for the second one. removeForGood: when a
 //                               place can be without room for what it deletes. All of these reject as a host does (the codes:
 //                               runtime/README.md); with `refused` the error has words of its own
@@ -188,10 +190,11 @@ export function createSkins({ runtime, made, drafts, host }) {
   });
 
   // ---------- how a skin fits today ----------
+  const countsIn = (id, skin) => placeOf(id).counts?.(id, skin) ?? skin;
   // What fitSkin says of it, kept as long as it's the same skin and the same drawing. (Skins that come and go don't change that one.)
   const fits = new WeakMap();                                  // a design's body -> a skin -> what fitSkin gave
-  function fitOf(id, skin) {
-    const design = placeOf(id).bare(id), body = design?.body;
+  function fitOf(id, kept) {
+    const skin = countsIn(id, kept), design = placeOf(id).bare(id), body = design?.body;
     if (!body) return { skin, again: [] };                     // (nobody can say yet)
     if (!fits.has(body)) fits.set(body, new WeakMap());
     const its = fits.get(body);
@@ -306,14 +309,9 @@ export function createSkins({ runtime, made, drafts, host }) {
       return putOn(draft, id, skin, pressed, its);
     }, pressed),
     changeDrawn: (draft, { source, name, pressed }, isIt) => inFile(draft, async (place, id, skin) => {
-      const { refused, its } = await change(place, id, skin, now => (isIt(workOf(id, now), side.asKept(draft, source)) ? { ...source.skin, id: skin, name: cleanName(name ?? '') || now.name } : null));
+      const { refused, its } = await change(place, id, skin, now => (isIt(workOf(id, now)) ? { ...source.skin, id: skin, name: cleanName(name ?? '') || now.name } : null));
       return refused ? { refused } : putOn(draft, id, skin, pressed, its);
     }, pressed),
-    // What it would be as a kept skin now: a place can give it other letters.
-    asKept(draft, source) {
-      const { for: id, id: skin } = targets.get(draft), its = placeOf(id).asKept?.(id, source.skin) ?? source.skin;
-      return its === source.skin ? source : skinWork({ for: id, skin: { ...its, id: skin } });
-    },
     remove: draft => inFile(draft, async (place, id, skin, key) => {
       const now = place.get(id, skin);
       if (!now) return refuse('gone');
@@ -427,8 +425,10 @@ export function createSkins({ runtime, made, drafts, host }) {
     const draft = draftOf(id, skin) ?? begin(id, skin), found = await work.open(draft);
     if (found.refused) return found;
     opened.set(keyOf(id, skin), draft);
-    const { id: its } = targets.get(draft), { name } = found;
-    return { id: its, from: found.from === 'draft' ? 'draft' : 'kept', editor: { design, skin: { ...found.source.skin, id: its, ...(name && { name }) }, id: its, name: name ?? '' } };
+    // (The drawing can have been saved while the draft was waited for. What it's colored on and what counts of it are of the same moment.)
+    const { id: its } = targets.get(draft), { name } = found, today = placeOf(id).bare(id);
+    if (!today) return refuse('gone');
+    return { id: its, from: found.from === 'draft' ? 'draft' : 'kept', editor: { design: today, skin: { ...countsIn(id, found.source.skin), id: its, ...(name && { name }) }, id: its, name: name ?? '' } };
   });
 
   // The draft that is worked on under this name, with what an editor gave as the skin: { draft, source, name }, or null when
@@ -457,8 +457,8 @@ export function createSkins({ runtime, made, drafts, host }) {
     opened.set(keyOf(id, skin), draft);
     const one = targets.get(draft);
     if (one.of && !one.isTold) { freed.set(draft, { from: one.of, text: t('made.skin.apart') }); one.isTold = true; }
-    // (A skin without a name can't be read again as it was: engine/own-file.js.)
-    return { draft, source: skinWork({ for: id, skin: { ...value, id: its, name: cleanName(value.name) || t('made.mySkin') } }), name: name ?? value.name ?? null };
+    // (As it was, when nothing was changed in what `open` gave. A skin without a name can't be read again as it was: engine/own-file.js.)
+    return { draft, source: skinWork({ for: id, skin: { ...uncounted(value), id: its, name: cleanName(value.name) || t('made.mySkin') } }), name: name ?? value.name ?? null };
   }
   // colored: the skin as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
   // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again. "gone" is another
@@ -654,7 +654,7 @@ export function createSkins({ runtime, made, drafts, host }) {
       its.delete(skin.id);
       return { id: skin.id, name: skin.name, worn: chosen === skin.id && look?.what !== 'another', look, draft: !!draft, locked: locked || !!draft?.locked };
     });
-    const isThere = skins.find(one => one.id === chosen), unused = [...its].map(([skin, { name, locked, source }]) => ({ id: skin, name, locked, skin: source?.skin ?? null }));
+    const isThere = skins.find(one => one.id === chosen), unused = [...its].map(([skin, { name, locked, source }]) => ({ id: skin, name, locked, skin: source ? countsIn(id, source.skin) : null }));
     return { skins, drafts: unused.sort((a, b) => (a.id < b.id ? -1 : 1)),
       missing: !isOwnSkin(chosen) || isThere?.worn || (!isThere && all[id].design.skins?.[chosen]) ? null : { id: chosen, name: isThere?.name ?? its.get(chosen)?.name ?? nameOf(id, chosen), why: isThere ? 'another' : 'gone' } };
   }
