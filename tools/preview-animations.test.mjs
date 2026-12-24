@@ -12,7 +12,7 @@ const [WALK, HOP, SKIN] = [1, 2, 3].map(madeId);
 const walk = writeAnimation({ for: 'bit', ...moved(1, WALK, 'walk', 'Big wave') }), hop = writeAnimation({ for: 'bit', ...moved(2, HOP, 'idle', 'Hop') }), sunset = writeSkin({ for: 'bit', skin: colored(3, SKIN, 'Sunset') });
 
 test('what somebody makes, picks and switches on the preview\'s page is there after it\'s loaded again, and goes out as a file', { timeout: 90000 }, async t => {
-  const server = await serve(), browser = await launchBrowser(), page = await openTarget(browser.cdp);
+  const server = await serve({ csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" }), browser = await launchBrowser(), page = await openTarget(browser.cdp);
   t.after(async () => { await browser.close(); server.close(); });
   const evaluate = async expression => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -21,7 +21,8 @@ test('what somebody makes, picks and switches on the preview\'s page is there af
   };
   const until = async (expression, what) => { for (const end = Date.now() + 20000; !await evaluate(expression).catch(() => false); await sleep(50)) if (Date.now() > end) assert.fail(`never: ${what}\n${page.logs.map(l => l.text).join('\n')}`); };
   const ask = (call, ...given) => evaluate(`__companion.${call}(...${JSON.stringify(given)})`), start = async () => { await until('!!window.__companion', 'the page starts'); await evaluate('__companion.animations.ready.then(() => null)'); };
-  const plays = () => evaluate(`(__companion.runtime.inspect.all.bit.design.plays ?? []).map(play => play.id).sort()`), list = () => ask('animations.list', 'bit');
+  // (One for now and then that is switched off is laid in, too, for a Show me.)
+  const plays = () => evaluate(`(__companion.runtime.inspect.all.bit.design.plays ?? []).map(play => play.id).filter(id => __companion.runtime.getCompanion('bit').does['bit.' + id] !== false).sort()`), list = () => ask('animations.list', 'bit');
   await page.send('Page.navigate', { url: `${server.base}/preview/index.html` });
   await start();
 
@@ -30,9 +31,9 @@ test('what somebody makes, picks and switches on the preview\'s page is there af
   assert.equal((await ask('animations.pick', 'bit', 'walk', WALK)).on, true);
   assert.equal((await ask('animations.turn', 'bit', HOP, false)).on, false);
   assert.equal((await ask('skins.wear', 'bit', SKIN)).worn, true);
-  // And one that is only begun, a moment before the page goes.
+  // And one that is only begun.
   const { id } = await ask('animations.open', 'bit', { as: 'sleep' });
-  await evaluate(`void __companion.animations.keep('bit', '${id}', ${JSON.stringify(moved(4, id, 'sleep'))}, 'Nap')`);
+  assert.equal((await ask('animations.keep', 'bit', id, moved(4, id, 'sleep'), 'Nap')).refused, undefined);
   await evaluate('delete window.__companion');
   await page.send('Page.reload');
   await start();

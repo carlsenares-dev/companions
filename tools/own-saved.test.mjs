@@ -17,6 +17,7 @@ import { STRINGS } from '../ui/strings.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
 const pass = async ms => { mock.timers.tick(ms); await settle(); };
+const ready = async window => { await window.animations.ready; return window; };   // (they are only there once somebody asks for them)
 const words = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 const A = madeId(1), B = madeId(2), NOBODY = madeId(9);
 const FORMATS = { skins: 'companion-skin', animations: 'companion-animation' }, UNFINISHED = { skins: 'made.skin.no.unfinished', animations: 'made.play.no.unfinished' };
@@ -32,10 +33,10 @@ function each(name, run, { kinds = ['skins', 'animations'], hosts = ['preview', 
     const w = worldOf(host), isApp = host === 'app', out = [];
     t.after(() => { for (const window of [...w.windows]) window.close(); });
     if (isApp) w.app.answers.save_as_file = ({ id }) => { out.push(w.made().get(id)); return 'saved'; };
-    const window = await w.open(), its = window[kind], files = bindMade(window.runtime, window.host);
+    const window = await ready(await w.open()), its = window[kind], files = bindMade(window.runtime, window.host);
     await quietly(() => run({ w, window, kind, its, isApp,
       async write(id, text) { await window.host.save(id, text, files.rev(id)); await settle(); },
-      async step(id, n, title) { const kept = its.keep('bit', id, kind === 'skins' ? colored(n, id, title) : moved(n, id, 'walk', title), title); await pass(800); return kept; },
+      async step(id, n, title) { const kept = its.keep('bit', id, kind === 'skins' ? colored(n, id, title || 'X') : moved(n, id, 'walk', title || 'X'), title); await pass(800); return kept; },
       async save(of, id) {
         const { refused, ...answer } = await its.saveFile(of, id);
         if (refused) return { refused };
@@ -148,7 +149,7 @@ function onScreen({ runtime }, id = 'bit') {
 
 each('saved here and taken in there: the same to the letter, and there it can be chosen, and is seen', async ({ w, its, kind, isApp, write, step, save }) => {
   await write(A, textOf(kind, 1, A, 'Dance'));
-  const { text } = await save('bit', A), there = worldOf(isApp ? 'app' : 'preview'), other = await there.open();
+  const { text } = await save('bit', A), there = worldOf(isApp ? 'app' : 'preview'), other = await ready(await there.open());
   assert.deepEqual(await other.made.takeIn(text), { id: A, kind: FORMATS[kind] });
   assert.deepEqual([[...there.made()], other[kind].whose(), other[kind].list('bit')[kind].map(one => one.name)], [[[A, text]], ['bit'], ['Dance']]);
   const isOn = () => onScreen(other)[kind === 'skins' ? 'skins' : 'plays'].includes(A);
@@ -173,7 +174,7 @@ each('saved here and taken in there: the same to the letter, and there it can be
 });
 
 test('an animation for now and then plays as soon as it\'s taken in, besides the companion\'s own, and can be switched off', async () => {
-  const window = await skinWindows().start(), { animations } = window;
+  const window = await ready(await skinWindows().start()), { animations } = window;
   await window.made.takeIn(textOf('animations', 1, A, 'Hop', { as: 'idle' }));
   await settle();
   assert.deepEqual([animations.list('bit').animations.map(({ on, rests }) => [on, rests]), onScreen(window).plays], [[[true, null]], [A]]);
@@ -182,19 +183,19 @@ test('an animation for now and then plays as soon as it\'s taken in, besides the
 });
 
 for (const kind of ['skins', 'animations']) test(`one of a companion that isn't there is kept, takes a place, and is there with that one (${kind})`, async () => {
-  const designs = { bit: design('bit') }, world = skinWindows({ designs }), window = await world.start(), text = textOf(kind, 1, A, 'Dance', { of: 'ghost' });
+  const designs = { bit: design('bit') }, world = skinWindows({ designs }), window = await ready(await world.start()), text = textOf(kind, 1, A, 'Dance', { of: 'ghost' });
   assert.deepEqual(await window.made.takeIn(text), { id: A, kind: FORMATS[kind] });
   assert.deepEqual([world.files.made.get(A), window[kind].whose(), window[kind].canSave('ghost', A), Object.values(window[kind].list('ghost')).flat().filter(Boolean)], [text, [], false, []]);
   for (let n = 100; n < 99 + MOST_OF[FORMATS[kind]]; n++) await world.disk.save(madeId(n), textOf(kind, n, madeId(n), `One ${n}`), 0);
   await settle();
   assert.equal((await window.made.takeIn(textOf(kind, 1, B, 'Hop'))).refused.code, 'too-many');
   designs.ghost = design('ghost');
-  const next = await world.start();
+  const next = await ready(await world.start());
   assert.deepEqual([next[kind].whose().sort(), next[kind].list('ghost')[kind].map(one => one.name), next[kind].canSave('ghost', A)], [['bit', 'ghost'], ['Dance'], true]);
 });
 
 for (const kind of ['skins', 'animations']) test(`from a newer version: refused where this one can't read it, and else kept with everything in it, chosen and handed on (${kind})`, async () => {
-  const world = skinWindows(), window = await world.start(), its = window[kind], text = textOf(kind, 1, A, 'Dance'), more = text.replace(/\}$/, ',"later":true}');
+  const world = skinWindows(), window = await ready(await world.start()), its = window[kind], text = textOf(kind, 1, A, 'Dance'), more = text.replace(/\}$/, ',"later":true}');
   assert.deepEqual(await window.made.takeIn(text.replace('"version":1', '"version":2')), { refused: { code: 'newer', text: words('made.problemNewer') } });
   assert.equal(world.files.made.size, 0);
   assert.equal((await window.made.takeIn(more)).id, A);

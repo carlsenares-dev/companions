@@ -26,10 +26,12 @@ async function start(kind, files) {
 const skin = (n, id, name) => [id, writeSkin({ for: 'bit', skin: colored(n, id, name) })], play = (n, id, as, name) => [id, writeAnimation({ for: 'bit', ...moved(n, id, as, name) })];
 
 for (const kind of ['skins', 'animations']) test(`every call that changes something is waited for, and no other one (${kind})`, async () => {
-  const { things, calls } = await start(kind, []), heard = [], every = tracked(Object.fromEntries(Object.entries(things).map(([name, does]) => [name, name === 'list' || typeof does !== 'function' ? does : () => Promise.resolve({})])), KINDS[kind],
-    { text: t, track: (about, promise) => { heard.push(true); return promise; } }).calls;
+  const { things, calls } = await start(kind, []), heard = [];
   assert.deepEqual(Object.keys(calls).sort(), Object.keys(things).sort());
-  for (const [name, does] of Object.entries(every)) if (typeof does === 'function') {
+  // The same calls, none of which does anything.
+  const none = Object.fromEntries(Object.entries(things).map(([name, does]) => [name, name === 'list' || typeof does !== 'function' ? does : () => Promise.resolve({})]));
+  const { calls: quiet } = tracked(none, KINDS[kind], { text: t, track: (about, promise) => { heard.push(about); return promise; } });
+  for (const [name, does] of Object.entries(quiet)) if (typeof does === 'function') {
     heard.length = 0;
     does('bit', 'walk', null);
     assert.equal(heard.length, NOT.includes(name) ? 0 : 1, name);

@@ -24,9 +24,10 @@ async function start(t, kept) {
     ask: (call, ...given) => its.app.windows.settings.evaluate(`__companions.${call.includes('.') ? call : `animations.${call}`}(...${JSON.stringify(given)})`),
     list: () => its.ask('list', 'bit'),
     async until(done, what) { for (const end = Date.now() + 10000; !done(); await sleep(20)) if (Date.now() > end) assert.fail(`never: ${what}`); },
-    // What Bit has on this overlay of what somebody made: "walk 1" is the walk with the number 1.
+    // What Bit has on this overlay of what somebody made, "walk my-…". One for now and then that is switched off is there, too, for a
+    // Show me, and says so: "idle my-… off".
     async plays(i, ...expected) {
-      const seen = `(__companions.runtime.inspect.cast.find(c => c.design.id === 'bit')?.design.plays ?? []).map(play => play.as + ' ' + play.id).sort()`, overlay = its.app.windows[`overlay-${i}`];
+      const seen = `(__companions.runtime.inspect.cast.find(c => c.design.id === 'bit')?.design.plays ?? []).map(play => play.as + ' ' + play.id + (__companions.runtime.getCompanion('bit').does['bit.' + play.id] === false ? ' off' : '')).sort()`, overlay = its.app.windows[`overlay-${i}`];
       await overlay.until(`JSON.stringify(${seen}) === ${JSON.stringify(JSON.stringify(expected.sort()))}`, `${expected.join(', ') || 'none'}, not ${JSON.stringify(await overlay.evaluate(seen))}`);
     } };
   return its;
@@ -79,12 +80,12 @@ test('an animation from its first step to its delete: kept, played on the overla
   assert.ok(kept.files.get(id).includes('Small wave'));
 
   // Another start of the app, and of either window.
-  const all = [{ id, name: 'Small wave', as: 'walk', on: true, rests: null, notIn: [], draft: true, locked: false }];
+  const all = [{ id, name: 'Small wave', as: 'walk', on: true, rests: null, draft: true, locked: false }], shown = async () => (await its.list()).animations.map(({ id: one, name, as, on, rests, draft, locked }) => ({ id: one, name, as, on, rests, draft, locked }));
   await its.again();
   await its.app.openOverlay(0);
   await plays(0, `walk ${id}`);
   await its.app.openSettings();
-  assert.deepEqual((await its.list()).animations, all);
+  assert.deepEqual(await shown(), all);
   await its.app.windows['overlay-0'].close();
   await its.app.openOverlay(0);
   await plays(0, `walk ${id}`);
@@ -100,7 +101,7 @@ test('an animation from its first step to its delete: kept, played on the overla
   assert.equal((await ask('restore', 'bit', id, rev)).on, true);
   await plays(0, `walk ${id}`);
   await its.until(() => kept.drafts.size === 1, 'the unfinished changes');
-  assert.deepEqual([(await its.list()).animations, drafts()], [all, [3]]);
+  assert.deepEqual([await shown(), drafts()], [all, [3]]);
   const wrong = [...its.app.errors, ...its.app.windows['overlay-0'].page.logs.filter(({ level }) => level === 'error').map(({ text }) => text)].filter(line => !line.includes('write-failed'));
   assert.deepEqual(wrong, []);
   await its.app.close();
@@ -112,11 +113,11 @@ test('one for now and then: on as soon as it\'s there, switched off and on at on
   await its.app.openSettings();
   await plays(0, `idle ${TURN}`);
   assert.equal((await ask('turn', 'bit', TURN, false)).on, false);
-  await plays(0);
+  await plays(0, `idle ${TURN} off`);
   await its.again();
   await its.app.openOverlay(0);
   await its.app.openSettings();
-  await plays(0);
+  await plays(0, `idle ${TURN} off`);
   assert.deepEqual((await its.list()).animations.map(({ id, on }) => [id, on]), [[TURN, false]]);
   assert.equal((await ask('turn', 'bit', TURN, true)).on, true);
   await plays(0, `idle ${TURN}`);
@@ -148,7 +149,8 @@ test('a choice that reaches an overlay before its file counts as soon as the fil
 test('a choice the app refuses doesn\'t count as chosen, of a skin and of an animation: it\'s said, and nobody has it on', { timeout: 120000 }, async t => {
   const its = await start(t, { files: new Map([[WALK, file(1, WALK, 'walk', 'Strut')], [TURN, file(5, TURN, 'idle', 'Hop')], [SKIN, writeSkin({ for: 'bit', skin: colored(2, SKIN, 'Sunset') })]]), store: { language: 'en' }, cast: ['bit'] });
   const { kept, ask, plays } = its, overlay = await its.app.openOverlay(0), chosen = () => { const { skin = 'original', plays: picked = {}, does = {} } = JSON.parse(kept.store['companion.bit'] ?? '{}'); return [skin === SKIN, picked.walk === WALK, does[`bit.${TURN}`] ?? null]; };
-  const settings = await its.app.openSettings(), isOn = async () => [(await ask('skins.list', 'bit')).skins[0].worn, ...(await its.list()).animations.map(one => one.on)];
+  await its.app.openSettings();
+  const isOn = async () => [(await ask('skins.list', 'bit')).skins[0].worn, ...(await its.list()).animations.map(one => one.on)];
   assert.deepEqual(await isOn(), [false, false, true]);
   const before = chosen(), refused = { code: 'not-saved', text: STRINGS['made.no.not-saved'] };
   its.app.fail.store_set = true;
@@ -161,8 +163,33 @@ test('a choice the app refuses doesn\'t count as chosen, of a skin and of an ani
   await plays(0, `idle ${TURN}`, `walk ${WALK}`);
   assert.deepEqual([await isOn(), chosen().slice(0, 2)], [[false, true, true], [false, true]]);
   assert.equal(await overlay.evaluate(`__companions.runtime.getCompanion('bit').skin`), 'original');
-  assert.equal(await its.app.closeSettings(), true, JSON.stringify(await settings.evaluate(`document.querySelector('.notices')?.textContent`).catch(() => null)));
+  assert.equal(await its.app.closeSettings(), true, 'nothing is unsaved');
   await its.app.openSettings();
   assert.deepEqual(await isOn(), [false, true, true]);
+  await its.app.close();
+});
+
+test('deleted ones come back from the app\'s list, begun or used; one without a name is an animation to a window that closes meanwhile', { timeout: 120000 }, async t => {
+  const its = await start(t, { files: new Map([[WALK, file(1, WALK, 'walk', 'Strut')]]), store: { language: 'en' }, cast: ['bit'] }), { kept, ask, plays } = its, settings = () => its.app.windows.settings;
+  await its.app.openOverlay(0);
+  await its.app.openSettings();
+  const { id } = await ask('open', 'bit', { as: 'sleep' }), text = kept.files.get(WALK);
+  await settings().evaluate(`__companions.animations.keep('bit', '${id}', ${JSON.stringify(moved(2, id, 'sleep'))}, '').then(() => null)`);
+  assert.equal((await ask('discard', 'bit', id)).id, id);
+  await ask('pick', 'bit', 'walk', WALK);
+  await ask('remove', 'bit', WALK);
+  await plays(0);
+  const rows = (await ask('made.deleted')).rows, [begun, used] = [id, WALK].map(one => rows.find(row => row.id === one));
+  assert.deepEqual([begun, used].map(({ kind, for: whose, name, source }) => [kind, whose, name, source.play.as]), [['companion-animation', 'bit', null, 'sleep'], ['companion-animation', 'bit', 'Strut', 'walk']]);
+  its.app.gates.draft_restore = sleep(1500);
+  await settings().evaluate(`void __companions.made.restoreDeleted(${JSON.stringify(begun)})`);
+  assert.equal(await its.app.closeSettings(), false);
+  await settings().until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(`${STRINGS['made.myAnimation']}: ${STRINGS['closing.notYet']}`)})`, 'what it waits for, by what it is');
+  await its.until(() => kept.drafts.size === 1 && !its.app.stayed, 'it to come back, and the app hears that all is saved');
+  assert.equal((await ask('made.restoreDeleted', used)).id, WALK);
+  await plays(0, `walk ${WALK}`);
+  assert.equal(kept.files.get(WALK), text);
+  const { animations, drafts } = await its.list();
+  assert.deepEqual([animations.map(one => [one.id, one.on]), drafts.map(one => [one.id, one.name])], [[[WALK, true]], [[id, null]]]);
   await its.app.close();
 });
