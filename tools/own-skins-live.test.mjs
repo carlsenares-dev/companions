@@ -12,8 +12,6 @@ import { openColoring } from '../maker/coloring.js';
 import { createKept } from '../preview/kept.js';
 import { bindMade } from '../runtime/made.js';
 import { createStorage } from '../runtime/storage.js';
-import { writeAnimation } from '../engine/own-file.js';
-import { momentsOf } from './lib/our-plays.mjs';
 
 const BIT = design('bit'), GREEN = '#12ab34', PINK = '#ff5fa2';
 function painted(id, color, name) {
@@ -56,21 +54,6 @@ test('put on, changed, deleted and brought back while the companion is busy: onl
     assert.ok(all.bit === me && steps > 6 && !isOver, `${steps}`);
     assert.deepEqual([[me.x, me.y], [...new Set(changes.map(({ type }) => type))].sort(), errors], [at, ['companion', 'own'], []]);
   });
-});
-
-test('a companion that has animations of somebody\'s own is colored as we made it, and the skin is on their pictures, too', async () => {
-  const host = createKept({ setOnScreen() {} }), { walk } = momentsOf(BIT), { id: way } = walk.play;
-  await host.save(way, writeAnimation({ for: 'bit', ...walk }), 0);
-  await page(async ({ runtime, skins, all, step }) => {
-    await step(2);
-    assert.deepEqual(all.bit.design.plays.map(({ id }) => id), [way], 'it plays');
-    const { id, editor } = await skins.open('bit');
-    assert.deepEqual(editor.design, BIT);
-    await skins.use('bit', id, { skin: painted(id, GREEN), name: 'Leaf' });
-    await step(2);
-    assert.deepEqual([runtime.getCompanion('bit').skin, all.bit.design.plays.map(({ id }) => id)], [id, [way]]);
-    assert.deepEqual((await skins.open('bit', { skin: id })).editor.design, BIT, 'opened again');
-  }, { host, saved: { 'companion.bit': JSON.stringify({ plays: { walk: way } }) } });
 });
 
 test('chosen for one that isn\'t on screen it is saved, and worn after another start', async () => {

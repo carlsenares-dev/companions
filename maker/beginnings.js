@@ -15,7 +15,7 @@
 //                                                    is which in an animation that began with one (engine/play-paint.js)
 //   hasMoment(as, design, floats)                  → whether the companion ever does that at all
 //
-//   figure   the companion as it stands (standingFigure in standing.js), from that view. null: no beginnings
+//   figure   the companion as it stands (standingFigure in engine/standing.js), from that view. null: no beginnings
 //   design   the one the figure was made of, and `view` the one it was made for: which square lies over which is asked of
 //            the rig. From the side it faces right, and what is made from it is mirrored for the other way
 //   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
@@ -47,15 +47,15 @@
 //
 // Pure: nothing from the browser, and neither the design nor the figure is changed.
 
-import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
-import { walks } from './catalog.js';
-import { toLab } from './color.js';
-import { LARGEST } from './made-source.js';
-import { roundMs as roundOfSteps } from './play-pictures.js';
-import { withPlaces } from './play-paint.js';
-import { buildCompanion } from './rig.js';
-import { lookFor } from './skins.js';
-import { figureOf, standingFigure } from './standing.js';
+import { laidFlat, mainOf, squareOf, underLimb } from '../engine/at-rest.js';
+import { walks } from '../engine/catalog.js';
+import { toLab } from '../engine/color.js';
+import { LARGEST } from '../engine/made-source.js';
+import { roundMs as roundOfSteps } from '../engine/play-pictures.js';
+import { withPlaces } from '../engine/play-paint.js';
+import { buildCompanion } from '../engine/rig.js';
+import { lookFor } from '../engine/skins.js';
+import { figureOf, standingFigure } from '../engine/standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
 const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
@@ -120,11 +120,10 @@ export function* readyPictures(design, view, { colors } = {}) {
 function laidOut(figure, design, view) {
   const rest = figureOf(design, view);
   if (!rest) return null;
-  // (unmoved: the design in its own look, with nothing in it that moves by itself. No skin comes into a beginning, as said above.)
-  const { art } = figure, { lowest, squares, pose, design: unmoved } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
+  const { art } = figure, { lowest, squares, pose } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
   const letterOf = lettersOf(figure, squares, q => art[q.r - top][q.c - left]);
   const show = layers => { const shown = laidFlat({ layers }, look); for (const q of shown.values()) { const { px } = layers[q.layer]; q.ch = letterOf(q, px); q.place = px[q.at][3]; } return shown; };
-  const drawn = more => buildCompanion(unmoved, { ...pose, ...more }, 0).layers.map(flat);
+  const drawn = more => buildCompanion(rest.design, { ...pose, ...more }, 0).layers.map(flat);
   // It with an arm in another pose. without: the same with that arm gone, and then what this pose adds lies over it all.
   const turned = (more, without) => {
     const all = drawn(more), [first, last] = without ? added(all, drawn(without)) : [0, 0];
@@ -380,12 +379,9 @@ function numberOf(as, pictures, back) {
 // that never walks, flying for one that doesn't float) or "size" (they don't go with its main drawing: flying they have to be exactly
 // as large, so a hop, which needs room above it, can't fly).
 export function retimed(play, { design, floats = false, as = play.as, set = [] }) {
-  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), play.pictures[0].art, as) ? 'size' : null;
-  return why ? { play: null, less: [], why } : numbered(play, { as, set });
-}
-// The same without asking whether that companion can play it: for one that is only kept.
-export function numbered(play, { as = play.as, set = [] } = {}) {
   const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = MOST[as] ?? Infinity, less = [];
+  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), given[0].art, as) ? 'size' : null;
+  if (why) return { play: null, less, why };
   let pictures = PAIRED.includes(as) && given.length === 1 ? [given[0], given[0]] : given;
   const long = roundMs(pictures, back);
   if (long > most) {

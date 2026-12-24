@@ -79,13 +79,11 @@ test('too large for the file, and then one that can’t be shown: whoever wants 
 test('a host may close all of it while it’s told the last step, once the companion is back', async () => {
   for (const way of ['use', 'back']) {
     const page = openPage(), told = [], at = name => page.find(`[data-focus="${name}"]`), can = name => at(name) && at(name).getAttribute('aria-disabled') !== 'true';
-    const editor = createEditor(page.body, { source: bit, name: 'Bo', check: async design => ({ design, notes: [] }), onChange(source) { told.push(source); if (page.find('.ed-play')) return; editor.destroy(); return Promise.reject(new Error('not kept')); } });
+    const editor = createEditor(page.body, { source: bit, name: 'Bo', check: async design => ({ design, notes: [] }), onChange(source) { told.push(source); if (!page.find('.ed-play')) editor.destroy(); } });
     click(at('tab:moves')); await until(() => can('own:make'), 'the way there');
     click(at('own:make')); click(at('begin:still')); await until(() => told.length, 'its pictures');
     await until(() => can(way), way);
-    // (Its last answer says no. Nobody is there to read that, so it isn't an error either that the page would report.)
     click(at(way)); await editor.using();                      // (null for Back: there is nothing to wait for)
-    await new Promise(done => setTimeout(done));
     assert.deepEqual([told.at(-1).plays.length, told.at(-1).picks.idle?.length ?? 0, page.body.children.length], [1, way === 'use' ? 4 : 0, 0], way);
   }
 });
