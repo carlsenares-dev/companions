@@ -42,7 +42,7 @@ export default {
       me.pose.eyes = 'closed';
       // The nap: how dim it is and its comment, drawn in front. It's dimmed only while the nap is
       // on stage, so a nap cut short (its things cleared away) leaves it bright again.
-      const nap = { kind: 'sleepmode', owner: me, level: 0, comment: false, drawFront(now) {
+      const nap = { kind: 'sleepmode', redraw: 'still', owner: me, level: 0, comment: false, drawFront(now) {
         if (!nap.comment) return;
         const z = zeds(me), k = Math.max(1, Math.round(me.s * 0.55));
         blit(SLASHES, z.x - 7 * k, z.y, k, now, null);

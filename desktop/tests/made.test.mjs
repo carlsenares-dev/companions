@@ -444,6 +444,25 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   assert.equal(app.timeWasUp, undefined, 'the page answered in time, each time');
   assert.equal(await app.closeSettings(), true);
   delete app.gates.made_save;
+  // Quit: one that is only slow is waited for. One that isn't through by then holds it, and the page says how to quit all the same.
+  settings = await page();
+  app.gates.made_save = sleep(1100);
+  await type(settings, 'Finn');
+  assert.equal(await app.closeSettings({ quits: true }), true);
+  assert.equal(nameKept(), 'Finn');
+  let saves;
+  settings = await page();
+  app.gates.made_save = new Promise(done => { saves = done; });
+  await type(settings, 'Gwen');
+  assert.equal(await app.closeSettings({ quits: true }), false);
+  const quitting = what => settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(what)})`, what);
+  await quitting(`${STRINGS['closing.notYet']} ${STRINGS['closing.quitAgain']}`);
+  saves();
+  await quitting(STRINGS['closing.saved']);
+  assert.deepEqual([nameKept(), app.stayed], ['Gwen', false]);
+  assert.equal(await app.closeSettings({ quits: true }), true);
+  delete app.gates.made_save;
+  assert.equal(app.timeWasUp, undefined, 'the page answered in time, each time');
   // A page that never answers.
   await page();
   app.gates.settings_sent = new Promise(() => {});

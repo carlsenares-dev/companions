@@ -23,7 +23,7 @@ const BLOOMING = [...PLAIN, ...sprite(FLOWER.join('\n'), COLORS, 2, -3)];
 // A lily pad in the air, its middle at (x, y): grown (0..1) how far it has opened, dip how deep it's
 // pushed down (its pixels).
 function padProp(me, x, y, s) {
-  const pad = { kind: 'lilypad', owner: me, x, y, s, art: chance(0.4) ? BLOOMING : PLAIN, grown: 0, dip: 0, alpha: 1 };
+  const pad = { kind: 'lilypad', redraw: 'still', owner: me, x, y, s, art: chance(0.4) ? BLOOMING : PLAIN, grown: 0, dip: 0, alpha: 1 };
   pad.draw = now => {
     const half = 8 * pad.grown;
     blit(pad.art.filter(([c]) => Math.abs(c + 0.5) <= half), Math.round(pad.x), Math.round(pad.y + pad.dip * s), s, now, null);

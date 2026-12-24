@@ -667,6 +667,15 @@ impl Overlay {
         !self.paused && hand.takes(&self.label).unwrap_or_else(|| pointer.is_some_and(|p| self.over(p)))
     }
 
+    /// It takes the mouse from now on, or not any more. While it does, its page sees the cursor itself, but maybe not where
+    /// that is by now: from one look to the next it can be anywhere, and stay there. So the page is told that in any case.
+    fn accepts(&mut self, want: bool) {
+        self.accepting = want;
+        if !want {
+            self.feed_seen = None;
+        }
+    }
+
     /// Full screen on its monitor hides and pauses it, unless the overlays stay over full-screen
     /// apps (`over`, the setting `OVER_FULL_SCREEN`).
     fn hidden(&self, over: bool) -> bool {
@@ -1405,13 +1414,9 @@ impl Shared {
             let want = o.takes(pointer, hand);
             let Some(native) = &o.native else { continue };
             if want != o.accepting {
-                o.accepting = want;
                 platform::want_click_through(native, !want);
                 switches.push(native.clone());
-                if !want {
-                    // The page saw the cursor up to here itself.
-                    o.feed_seen = pointer.map(|p| (p.x, p.y, p.pressed()));
-                }
+                o.accepts(want);
                 if self.logging() {
                     let (x, y) = pointer.map_or((0, 0), |p| (p.x, p.y));
                     self.log(json!({ "kind": "accept", "overlay": o.label, "accepting": want, "x": x, "y": y }));
@@ -2129,6 +2134,29 @@ mod tests {
             assert_eq!(self.told(page), [json!({ "type": "release", "grab": grab, "x": 110.0, "y": 110.0 })], "{how}: its release");
             assert!(self.hand().is_none());
         }
+    }
+
+    #[test]
+    fn a_page_hears_where_the_mouse_went_that_left_a_companion_at_one_go() {
+        at_a_desk("left", |d| {
+            let accepts = |want| d.shared.lock().overlays[0].accepts(want);
+            let hears = || {
+                std::thread::sleep(FEED_EVERY);
+                d.shared.tick();
+                let heard = only(&d.heard[0], &["pointer"]);
+                d.heard[0].lock().unwrap().clear();
+                heard
+            };
+            d.mouse(ON_IT, 0);
+            hears();
+            // While its window takes the mouse the page sees that itself.
+            accepts(true);
+            d.mouse((600, 300), 0);
+            assert!(hears().is_empty());
+            accepts(false);
+            assert_eq!(hears(), [json!({ "type": "pointer", "x": 600.0, "y": 300.0, "pressed": false })]);
+            assert!(hears().is_empty(), "once");
+        });
     }
 
     #[test]

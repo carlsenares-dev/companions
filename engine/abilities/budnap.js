@@ -46,7 +46,7 @@ const LOOKS = { open: cells(OPEN), shut: cells(SHUT) };
 // The flower in front of her at (x, y), `look` open or shut, `up` (0..1) of it out of the ground.
 function budProp(me, x, y) {
   const colors = bloomOf(me);
-  const b = { kind: 'bud', owner: me, alpha: 1, x, y, up: 0, look: 'open', rock: 0, drawFront(now) {
+  const b = { kind: 'bud', redraw: 'still', owner: me, alpha: 1, x, y, up: 0, look: 'open', rock: 0, drawFront(now) {
     const ctx = env.ctx, s = me.s, px = LOOKS[b.look], h = b.look === 'open' ? OPEN.length : SHUT.length;
     ctx.save();
     ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, b.y + 1e5); ctx.clip();          // it comes up out of the ground

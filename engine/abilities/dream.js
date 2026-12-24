@@ -21,7 +21,7 @@ export default {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
       // The brush goes down beside it.
-      const x = me.x + 10 * s, y = me.y, brush = { kind: 'brush', owner: me };
+      const x = me.x + 10 * s, y = me.y, brush = { kind: 'brush', redraw: 'still', owner: me };
       brush.draw = now => blit(LYING, x, y, me.s, now, null);
       p.variant = 'nobrush'; p.armR = 'down';
       props.add(brush);
@@ -38,7 +38,7 @@ export default {
       nap.next = now + 700 + 500 * Math.random();
       const s = me.s, color = COLORS[nap.k++ % COLORS.length];
       fx.emit({ kind: 'square', x: b.l + (0.3 + 0.4 * Math.random()) * (b.r - b.l), y: b.t + s, vx: (Math.random() - 0.5) * 3 * s, vy: -5 * s,
-        life: 1600, size: 0.8, color, wobble: true, fade: 0.9 });
+        life: 1600, size: 0.8, color, wobble: true, fade: 0.9, redraw: 'drift' });
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose, nap = naps.get(me);

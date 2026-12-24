@@ -14,6 +14,7 @@ const app = window.app = {
   plays: false,                              // whether a Show me finds room
   given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
   apps: APPS.slice(0, 60),                   // the apps installed on this computer
+  held: 'closing',                           // what a window that stays open to say something held: closing it, or 'quit'
   errors: [],                                // what went wrong in the page
   tell: event => events.onmessage(event),
   // Another window has kept a draft (or it's gone: null).
@@ -39,6 +40,7 @@ const commands = {
   draft_restore: ({ id }) => { drafts.set(id, discarded.get(id).text); return { id, rev: ++rev, text: drafts.get(id) }; },
   draft_deleted: () => gone(discarded, drafts),
   accessibility_state: () => app.given,
+  settings_sent: ({ stay }) => (stay ? app.held : null),
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
   installed_apps: () => app.apps,
   installed_app_icon: ({ id, size }) => { if (!hasIcon(id)) throw { code: 'gone', message: ASKED }; return iconOf(id, size); },

@@ -11,6 +11,7 @@ import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
 import { appOf, CORNERS, RIBBONS } from './live/cast.mjs';
 import { Log } from './live/log.mjs';
+import { NOTHING_OF_IT } from './live/windows.mjs';
 
 const W = 1200, H = 800, TALL = 39, HZ = 2e9;   // (HZ: cycles the processor counts in a second)
 export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
@@ -101,7 +102,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     },
     async clicks(w) { return { ...got(w) }; },
     async got(w) { return { down: got(w).down }; },
-    async over(w, at) { return covered(at) ? 'a window of somebody' : null; },
+    async over(w, at) { return covered(at) ? 'a window of somebody' : inside(open.get(w.key), at) ? null : NOTHING_OF_IT; },
     async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
     async clock() { return ticks(); },
     async write(w, lines) { texts.set(w.key, { lines, top: 0, scrolls: 0 }); changed(); },
@@ -375,7 +376,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const mine = ball;
       at(8000, () => { if (ball === mine && ball.state === 'offered') ballIs('lying', { y: FLOOR.y - R }); });
     }
-    function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; say({ kind: 'capture', active: true, companion: null }); ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
+    function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
+    // Pressed into what stands or lies in the snow: a ball comes out of it once the pointer moves.
+    let pulls = null;
     function letGoOfBall() {
       const a = trail.find(p => p.t >= time - 80) ?? trail.at(-1), vx = (pointer.x - a.x) / 0.08, vy = (pointer.y - a.y) / 0.08, thrown = Math.hypot(vx, vy) > 120 && !is('a throw is a drop');
       say({ kind: 'capture', active: false, companion: null });
@@ -410,7 +413,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const by = Object.fromEntries([...cast.map(c => [c.id, partsOf(c)]), ['snowball', ballParts()], ...inSnow.map((man, i) => [`snowman-${i + 1}`, partsOfMan(man)]), ['snow-1', hillParts()]].filter(([, parts]) => parts.length));
       if (JSON.stringify(by) !== told) { told = JSON.stringify(by); if (!measures) say({ kind: 'regions', by_id: by }); }
       const beside = pointer.x > 700 && pointer.x < 740 && pointer.y > 700;   // (left of the ribbons)
-      const want = is('it takes clicks beside an edge and none at it') && (beside || under(RIBBONS.id)) ? beside : !paused && Boolean(inHand.id || ball?.state === 'inHand' || ended || deaf || onBall() || manUnder() || onHill() || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
+      const want = is('it takes clicks beside an edge and none at it') && (beside || under(RIBBONS.id)) ? beside : !paused && Boolean(inHand.id || pulls || ball?.state === 'inHand' || ended || deaf || onBall() || manUnder() || onHill() || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
       if (want !== accepting) { accepting = want; say({ kind: 'accept', accepting, x: pointer.x, y: pointer.y }); }
     }
     const inBox = id => { const c = cast.find(o => o.id === id), { half, tall } = SHAPES[id]; return Boolean(c) && Math.abs(pointer.x - c.x) < half && pointer.y < c.y && pointer.y > c.y - tall; };
@@ -418,7 +421,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const { x, y } = pointer;
       at(2000, () => { if (pointer.x === x && pointer.y === y) makesOne(); });
       if (ball?.ready) ball.under = Math.hypot(x - ball.x, y - ball.y) < R && (ball.under || time - ball.since < 100);
-      if (pointer.down && onBall() && is('a ball takes a press that began elsewhere')) takeBall();
+      if (pointer.down && onBall() && is('a ball takes a press that began elsewhere')) { say({ kind: 'capture', active: true, companion: null }); takeBall(); }
+      if (pulls && Math.hypot(x - pulls.from.x, y - pulls.from.y) >= 3 && !(is('nothing comes out of a hill') && !pulls.man)) {
+        const { man } = pulls;
+        pulls = null;
+        ball = man ? { x: man.x, y: man.ys.pop() } : { x, y };
+        inSnow = inSnow.filter(one => one.ys.length);
+        takeBall();
+      }
       if (ball?.state === 'inHand') { trail.push({ t: time, x, y }); ballIs('inHand', { x, y }); }
       if (!(is('some moves are not heard') && pointer.x % 3 === 0)) heard('pointer', [pointer.x, pointer.y]);
       const c = cast.find(o => o.id === inHand.id);
@@ -431,16 +441,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('a click at an edge is lost half way') && under(RIBBONS.id)) return !down;
       if (down) {
         if (!accepting) return false;
-        if (onBall()) { say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true }); takeBall(); return is('a press on a ball goes to both') ? 'both' : true; }
-        const man = manUnder();
-        if (man) {
-          ball = { x: man.x, y: man.ys.pop() };
-          inSnow = inSnow.filter(one => one.ys.length);
-          say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true }); takeBall(); return is('a press on a ball goes to both') ? 'both' : true;
-        }
-        if (onHill()) {
+        const man = !onBall() && manUnder();
+        if (onBall() || man || onHill()) {
           say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true });
-          if (is('nothing comes out of a hill')) say({ kind: 'capture', active: true, companion: null }); else { ball = { x: pointer.x, y: pointer.y }; takeBall(); }
+          say({ kind: 'capture', active: true, companion: null });
+          if (onBall()) takeBall(); else pulls = { man, from: { ...pointer } };
           return is('a press on a ball goes to both') ? 'both' : true;
         }
         const c = under();
@@ -448,6 +453,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (c) { Object.assign(inHand, { id: c.id, from: { ...pointer } }); say({ kind: 'capture', active: true, companion: c.id }); }
       } else {
         if (ball?.state === 'inHand') { if (!(is('a ball sticks to the pointer at the top') && pointer.y < 30)) letGoOfBall(); return is('a press on a ball goes to both') ? 'both' : true; }
+        if (pulls) { pulls = null; say({ kind: 'capture', active: false, companion: null }); decide(); return true; }
         if (ended) { ended = false; decide(); return true; }
         const c = cast.find(o => o.id === inHand.id);
         if (!c) return accepting;
@@ -515,7 +521,43 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', row: null, bin: false, idle: null, built: 0, kept: false };   // idle: what is on in the editor, now and then
+    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', row: null, bin: false, idle: null, built: 0, kept: false, held: null };   // idle: what is on in the editor, now and then; held: when a Quit was
+    // While the app keeps nothing (`stall`): what waits for the end of that, the skins somebody changed, by their names.
+    let stalls = false;
+    const waiting = new Map();
+    function keepSkin() {
+      const { file, id, name, text } = shown.skin, keep = () => disk.drafts.set(file, JSON.stringify({ name, source: { id, colored: text } }));
+      if (stalls) waiting.set(name, keep); else keep();
+      shown.skin = null;
+    }
+    function stall(ms) {
+      stalls = !is('the app keeps things all the while');
+      at(ms, () => {
+        stalls = false;
+        if (!is('what waited is lost')) for (const keep of waiting.values()) keep();
+        if (waiting.size && shown.held !== null) Object.assign(shown, { held: null, says: [] });
+        waiting.clear();
+        say({ kind: 'stall', over: true });
+      });
+    }
+    // Whether the window stays, since something isn't saved, once.
+    function isHeld(quits) {
+      const again = shown.held !== null && !(quits && is('each Quit is held'));
+      if (shown.skin && stalls) keepSkin();
+      if (is(quits ? 'quits though something is not saved' : 'closes though something is not saved') || again || !(waiting.size || (quits && is('Quit is held for nothing')))) return false;
+      shown.held = time;
+      const all = [...waiting.keys()].slice(is('names only the last') ? -1 : 0).map(name => `${name}: ${STRINGS['closing.notYet']}`);
+      shown.says = [[...all, STRINGS[quits && !is('after Quit it says how to close') ? 'closing.quitAgain' : 'closing.again']].join(' ')];
+      say({ kind: 'panel', says_first: 1, held: quits ? 'quit' : 'closing', raised: true });
+      if (quits && is('a held Quit goes on')) at(3800, end);
+      return true;
+    }
+    function end() {
+      if (the.exit) return;
+      say({ kind: 'quit' });
+      silent = true;
+      the.exit = is('crashes on quit') ? { code: 3, why: 'exit code 3' } : { code: 0, why: 'exit code 0' };
+    }
     const keep = (id, companion, ms = 60) => at(ms, () => {
       disk.made.set(id, companion);
       say({ kind: 'made', event: 'saved', id });
@@ -602,15 +644,16 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
-        if (on === 'back') shown.row = null;
-        // A skin somebody colors (the one there is), with what is colored of it and not kept yet.
-        if (what === 'skins') shown.skin = { color: 'red', text: '' };
+        if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
+        // A skin somebody colors, with what is colored of it and not kept yet.
+        if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
         if (what === 'color') shown.skin.color = on.split(':')[1];
         if (on === 'grid') shown.skin.text += ` ${shown.skin.color}`;
         if (what === 'skin') {
           const [file, text] = [...disk.drafts].find(([, kept]) => JSON.parse(kept).source.id === on.split(':')[3]) ?? [];
           if (!file || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
-          if (which === 'discard') disk.drafts.delete(file); else shown.skin = { color: 'red', text: JSON.parse(text).source.colored };
+          const { name, source: { id, colored } } = JSON.parse(text);
+          if (which === 'discard') disk.drafts.delete(file); else shown.skin = { file, id, name, color: 'red', text: colored };
         }
         if (on === 'use') {
           if (time < shown.built) throw new Error('use is switched off: not built yet');
@@ -656,16 +699,17 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ size: Number(which) }); });
         }
       },
-      type({ text }) { shown.typed = text; },
+      type({ into, text }) { if (into === 'name') shown.skin.name = text; else shown.typed = text; },
       look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, notes: shown.notes, said: shown.said, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
+      if (isHeld(false)) return;
       if (shown.skin) {
         if (refusesDrafts && !is('closes though it can not save the skin')) {
           if (!is('does not say that the skin is not saved')) shown.says = [`${STRINGS['made.mySkin']}: ${STRINGS['made.draft.no.write-failed']} ${STRINGS['closing.again']}`];
           return;
         }
-        if (!is('an unfinished skin is lost')) disk.drafts.set('my-1', is('the last color is lost') && disk.drafts.has('my-1') ? disk.drafts.get('my-1') : JSON.stringify({ source: { id: 'my-2', colored: shown.skin.text } }));
+        if (!is('an unfinished skin is lost') && !(is('the last color is lost') && disk.drafts.has(shown.skin.file))) keepSkin();
         Object.assign(shown, { skin: null, says: [] });
       }
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
@@ -681,7 +725,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         const late = is('a typed name comes late') || (!drawn() && is('a name typed before nobody saw it comes late'));
         if (!lost) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, late ? 2700 : 60);
       }
-      Object.assign(shown, { typed: null, kept: false });
+      Object.assign(shown, { typed: null, kept: false, held: null, says: shown.held === null ? shown.says : [] });
       if (is('settings stay open') || (savers.length && is('the settings window hangs while it is open'))) return;
       // (The system's window goes with the one it is above.)
       if (savers.length && !is('the window for saving stays')) {
@@ -734,14 +778,15 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       }
       if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit' && savers.length && is('Quit waits for the window for saving') && !what.late) at(6000, () => the.command({ do: 'quit', late: true }));
-      else if (what.do === 'quit') {
+      else if (what.do === 'quit' && shown.held !== null && time - shown.held < 1000) say({ kind: 'made up', note: 'still the same Quit' });
+      else if (what.do === 'quit' && !((own || is('Quit is held for nothing')) && isHeld(true))) {
         savers.length = 0;
         if (shown.typed && !is('a name typed at Quit is lost')) disk.made.set(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
         for (const save of the.last ?? []) save();
-        say({ kind: 'quit' });
-        silent = true;
-        the.exit = is('crashes on quit') ? { code: 3, why: 'exit code 3' } : { code: 0, why: 'exit code 0' };
+        if (shown.skin) keepSkin();
+        end();
       }
+      if (what.do === 'stall') stall(what.ms);
       say({ kind: 'command', line: JSON.stringify(what), error: null });
     }));
 

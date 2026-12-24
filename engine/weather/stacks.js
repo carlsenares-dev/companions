@@ -20,6 +20,7 @@ import { boxesOn, drawnRadius } from './balllook.js';
 import { faceAhead } from './gaze.js';
 import { createStackLook } from './stacklook.js';
 import { createGifts } from './gift.js';
+import { awayFrom, isFree } from './room.js';
 
 const FLOOR = 'floor', ROUND = 6.5;                       // ROUND: how many of its pixels the lowest ball of a companions' snowman is from its middle to its rim
 
@@ -37,11 +38,11 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   const newBall = (r, angle, more) => ({ r, angle, off: 0, snow: { units: balls.holds * r * r * kind.lumps.leaves, got: field.fell }, comes: null, ...more });
 
   // ---------- one more on it ----------
-  // Where the middle of a ball of r units belongs on that one, or null: there are as many as may be, it would get too high, or something is in front there.
+  // Where the middle of a ball of r units belongs on that one, or null: there are as many as may be, it would get too high, or a window in front reaches into its place.
   function placeOn(man, r) {
     if (!isThere(man) || man.stack.length >= own.high || man.stage >= own.bare) return null;
-    const place = placeFor(man, r), sky = world.ceiling() ?? 0;
-    return man.y - place.high >= sky && place.high <= own.page * field.H && world.showsAt(ledgeOf(man), place.x, Math.max(sky + 1, place.y)) ? place : null;
+    const place = placeFor(man, r), sky = world.ceiling() ?? 0, R = drawnRadius(r), ledge = ledgeOf(man);
+    return man.y - place.high >= sky && place.high <= own.page * field.H && world.showsAt(ledge, place.x, Math.max(sky + 1, place.y)) && isFree(ledge, { l: place.x - R, t: man.y - place.high, r: place.x + R, b: place.y + R }) ? place : null;
   }
   const topOf = man => { const i = man.balls.length - 1; return { ...men.middleOf(man, i), R: man.balls[i].across / 2 * man.s }; };
   // For a ball of r units in the hand, with its middle at (x, y): the one it is near enough to that it belongs there, let go, and how far it is drawn to its place already: { man, x, y }; or null.
@@ -66,6 +67,13 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
     men.changes(man);
     const at = men.middleOf(man, man.stack.length - 1);
     if (idleIsHeld()) man.set = last; else { man.stack.at(-1).comes = { x: x - at.x, y: y - at.y, vy: Math.max(0, vy), from: x - at.x, at: last }; man.set = Infinity; }
+  }
+  // One that is stuck between them (ball.js) goes onto the nearest that it touches and that has room for it. Whether there is one.
+  function takesIn(ball) {
+    const reach = drawnRadius(ball.r) + 2 * field.S, near = mine.map(man => { const { x, y, R } = topOf(man); return { man, far: Math.hypot(ball.x - x, ball.y - y) - R }; }).filter(({ man, far }) => far <= reach && placeOn(man, ball.r));
+    if (!near.length) return false;
+    sets(near.reduce((a, b) => (b.far < a.far ? b : a)).man, { ...ball, vy: 0, left: null });
+    return true;
   }
   // One that comes down there is a new one, if there may be more: for that the oldest that is only one ball goes.
   function lays({ heap, x, r, angle, units, left }) {
@@ -134,22 +142,25 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
 
   // ---------- taken off again ----------
   const slots = Array.from({ length: own.most }, (_, i) => {
-    const slot = { man: null, x: 0, y: 0, r: 0, still: false, boxes: null };
+    const slot = { man: null, x: 0, y: 0, r: 0, top: 0, mark: 0, boxes: null };
     return Object.assign(slot, { thing: { id: `snowman-${i + 1}`, get front() { return !!slot.man && men.isAhead(slot.man); }, box: () => slot.boxes, down: pt => down(slot, pt),
       // (The person let go of it there, and may take it right up again.)
       placed: () => slot.man?.left != null && Math.abs(slot.x - slot.man.left) < drawnRadius(slot.r) } });
   });
-  // The uppermost ball of each takes a press where it is drawn. While its window moves none does.
+  // The middle of the uppermost ball where it is drawn, also while it still comes to its place.
+  function shownTop(man) { const i = man.stack.length - 1, { comes: way } = man.stack[i], { x, y } = men.middleOf(man, i); return { x: x + (way?.x ?? 0), y: y + (way?.y ?? 0) }; }
+  const isHome = ({ comes: way }) => !way || Math.hypot(way.x, way.y) <= field.S;
+  // The uppermost ball of each takes a press where it is drawn (as long as it gives, not where its upper rim goes down to). While its window moves, or it does, none.
   function boxes() {
     for (const slot of slots) if (slot.man && !mine.includes(slot.man)) Object.assign(slot, { man: null, boxes: null });
     for (const man of mine) if (!slots.some(slot => slot.man === man)) { const free = slots.find(slot => !slot.man); if (free) Object.assign(free, { man, r: 0 }); }
     for (const slot of slots) {
       const { man } = slot;
       if (!man) continue;
-      const i = man.stack.length - 1, r = sizeOf(man, man.stack[i]), { x, y } = men.middleOf(man, i), still = slot.r !== r || (Math.abs(x - slot.x) <= 0.5 && Math.abs(y - slot.y) <= field.S);
+      const r = sizeOf(man, man.stack.at(-1)), { x, y } = shownTop(man), { mark } = field, R = drawnRadius(r), top = Math.max(world.ceiling() ?? 0, y - R + 2 * R * Math.max(0, man.gives?.by ?? 0)), still = slot.r === r ? Math.abs(x - slot.x) <= 0.5 && Math.abs(y - slot.y) <= field.S : isHome(man.stack.at(-1));
       if (!isThere(man) || !still || man.wobble) slot.boxes = null;
-      else if (!slot.boxes || slot.x !== x || slot.y !== y || slot.r !== r) slot.boxes = boxesOn(r, x, y, world.ceiling() ?? 0);
-      Object.assign(slot, { x, y, r });
+      else if (!slot.boxes || slot.x !== x || slot.y !== y || slot.r !== r || slot.top !== top || slot.mark !== mark) slot.boxes = awayFrom(ledgeOf(man), boxesOn(r, x, y, top), kind.press.beside * env.unit, field.S);
+      Object.assign(slot, { x, y, r, top, mark });
     }
   }
   function down({ man }, pt) {
@@ -164,7 +175,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   }
   function takes(man, pt) {
     if (!mine.includes(man) || !isThere(man)) return null;
-    const i = man.stack.length - 1, top = man.stack[i], { x, y } = men.middleOf(man, i), hand = lifts(pt, { x, y, r: sizeOf(man, top), angle: top.angle });
+    const i = man.stack.length - 1, top = man.stack[i], { x, y } = shownTop(man), hand = lifts(pt, { x, y, r: sizeOf(man, top), angle: top.angle });
     if (!hand) return null;
     men.specks(x, y + drawnRadius(sizeOf(man, top)) * 0.9, field.S, 3, undefined, 0.5);
     men.dressFlies(man, ['face', 'buttons', 'arms'], 0, 14);
@@ -226,7 +237,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   }
 
   return {
-    step, draws, sets, lays, meets, pushes, isHard, notice: gifts.notice,
+    step, draws, sets, lays, meets, pushes, takesIn, isHard, notice: gifts.notice,
     // What it needs of the next frame.
     level: () => (mine.some(man => man.shown && (man.gives || man.leant || man.leaves !== null || man.stack.some(({ comes: way }) => way) || (man.stack.length > 1 && last - (man.woke ?? last) < own.wakes.lasts))) ? 'active' : 'still'),
     clear() { mine.length = 0; field = null; for (const slot of slots) Object.assign(slot, { man: null, boxes: null }); },

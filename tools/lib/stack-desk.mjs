@@ -43,9 +43,10 @@ export async function stackDesk({ who = null, lies = 5, ...more } = {}) {
       desk.mouse.to({ x: 5, y: 5 });
       try { await desk.until(() => desk.hills().length, 1200); } catch { await desk.lie(); await desk.until(() => desk.hills().length, 5000); }
       await desk.play(150);
-      // (Far from everything that stands there.)
+      // (Far from everything that stands there, and not where a companion is: that one would be in the hand.)
       const near = x => Math.min(9e9, ...own_().map(man => Math.abs(man.x - x))), spots = desk.hills().flatMap(({ parts }) => parts.flatMap(box => Array.from({ length: Math.ceil(box.width / 60) }, (_, k) => ({ x: Math.min(box.x + 20 + 60 * k, box.x + box.width / 2 + 30 * k), y: box.y + box.height / 2 }))));
-      const hill = spots.filter(({ x: at }) => at > 120 && at < 1480).reduce((a, b) => (near(b.x) > near(a.x) ? b : a));
+      const theirs = ({ x, y }) => Object.values(desk.runtime.inspect.all).some(({ bbox }) => bbox && x > bbox.l - 12 && x < bbox.r + 12 && y > bbox.t - 12 && y < bbox.b + 12);
+      const hill = spots.filter(at => at.x > 120 && at.x < 1480 && !theirs(at)).reduce((a, b) => (near(b.x) > near(a.x) ? b : a));
       desk.mouse.press(hill);
       await desk.mouse.moves([{ x: hill.x + 6 * S, y: hill.y - 2 * S, ms: 80 }]);
       if (desk.ball()?.state !== 'inHand') throw new Error('nothing is in the hand');

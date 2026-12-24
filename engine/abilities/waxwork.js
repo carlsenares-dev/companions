@@ -31,10 +31,15 @@ export function takeWax(g, set = {}) {
   q.swap = () => (isCurrent(g) ? drawn(q) : null);
   me.pose.variant = 'live';
   me.pose.swap = q.swap;
+  // (A host that draws only when something changes would see the wax set off late, after each moment it lay still: with this
+  // thing of its own on stage it goes on.)
+  q.flows = { kind: 'wax', owner: me, draw() {} };
+  props.add(q.flows);
   return q;
 }
 export function giveBack(q) {
   const p = q.me.pose;
+  props.delete(q.flows);
   if (p.swap === q.swap) { p.swap = null; if (p.variant === 'live') p.variant = null; }
 }
 // It drifts by itself again, and once it's back where it would be, the move lets go of it.
@@ -86,7 +91,7 @@ const NIGHT = '#3F3B86', LEAST = 0.7;
 export const unlit = (color, level) => (level > 0 && /^#[0-9a-f]{6}$/i.test(color) ? blendHex(color, NIGHT, LEAST * level) : color);
 // ...and all of it, for as long as this thing of its own is on stage (a move cut short leaves it lit again).
 export function lightDown(me) {
-  const dark = { kind: 'lightdown', owner: me, level: 0, draw() {} };
+  const dark = { kind: 'lightdown', redraw: 'still', owner: me, level: 0, draw() {} };
   props.add(dark);
   me.tint = c => (props.has(dark) ? unlit(c, dark.level) : c);
   return dark;

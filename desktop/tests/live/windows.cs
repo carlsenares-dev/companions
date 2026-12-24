@@ -162,6 +162,7 @@ public static class LiveWindows {
 
     // Which other window is in front of that one at a point, for the mouse, or null: one that lets clicks through or that
     // nobody sees is none. (`apart`: the app's process, whose windows are passed over.)
+    static bool IsDesktop(string name) { return name == "Progman" || name == "WorkerW"; }
     static string Over(Form f, int x, int y, uint apart) {
         const uint GW_HWNDNEXT = 2;
         const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, DWMWA_CLOAKED = 14;
@@ -174,6 +175,7 @@ public static class LiveWindows {
             RECT r = Visible(h);
             if (x < r.Left || x >= r.Right || y < r.Top || y >= r.Bottom) continue;
             if (h == f.Handle) return null;
+            if (IsDesktop(ClassOf(h))) break;          // (the last one of all, and Explorer's)
             try { return "a window of " + Process.GetProcessById((int)process).ProcessName; } catch (Exception) { return "a window of process " + process; }
         }
         return "nothing of it is there";

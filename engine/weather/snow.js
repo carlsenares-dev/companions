@@ -212,7 +212,8 @@ export const SNOW_WEATHER = {
   // short are the pieces of its way (ms), `spin` how much slower it turns in the air than it would rolling. Under a radius of `small` it bursts where it comes
   // down; a larger one keeps `keeps` of its speed, rolls on and loses `slows` units a second every second, till it lies there at `stops`. After a
   // fall of more than `breaks` units that one bursts, too. The snow of it is so much as in `holds` times the square of its radius, and it bursts into at most
-  // `bursts` pieces.
+  // `bursts` pieces. Not all of it comes back: where it bursts on snow it leaves as large a share of it there as a lump does (`lumps.leaves`), two fifths of what it took (`holds` * `lumps.leaves` * `gains`), and the rest flies
+  // apart. In the air, on a snowman or on somebody it leaves none.
   //
   // Left lying it is gone after `lies.other`, from a radius of `lies.from` on after `lies.big`, sinking for `sinks`; `rights`: how fast it turns until it lies
   // straight (radians a second). `forms`: how long one takes that rolls together by itself, over `along` units. One that is held out for the person
@@ -281,7 +282,8 @@ export const SNOW_WEATHER = {
   // One of the person's own snowballs (stacks.js, stacklook.js), lengths in units where nothing else is said. `most` of them on the page, a single ball counts, of so many balls (`high`), all together no higher than that
   // share of the page (`page`); each `sits` so deep in the one below, as a share of how large the smaller one is. A ball `holds` when its middle is at most that share of the lower radius beside that one's, and it is slower than
   // `slow` (units a second) along; further out it slides off: moved `out` of what it touches so fast, pushed `off` to one side (units a second every second), with a little `bounce`, and on the ground it rolls `along`. They
-  // touch when they are nearer than that share of both radii (`touches`).
+  // touch when they are nearer than that share of both radii (`touches`). Touched for `lasts` ms in all (it is free after so many without), or by less than a unit from where it was within `stands` ms, it is stuck: it goes onto one that has room, or bursts.
+  // Where a window in front leaves too little room for it, it rolls to where there is some within so many units (`aside`).
   // In the hand it is drawn to its place (`pulls`) when that is within so much of the lower radius and its own to the side (`wide`), and of both together up or down (`high`): by `most` of the way at the most, within about `eases` ms. It
   // comes to the middle within `settles`; so much of what it came down beside that stays (`rests`), up to that share of the lower radius.
   // Where one comes down fastest (`fast`, units a second) both give by `press` of how high they are, the one below by that part (`under`) of it, up and down again `every` so often, `stills` ms until it is a third, for `lasts`; `pressed`
@@ -292,7 +294,7 @@ export const SNOW_WEATHER = {
   // Its arms: how `long` and `thick`, as shares of the radius of the ball that has them; how far each points `up` (radians) and how high up they are (`at`), how much they droop (`droops`) with each stage of melting; `twigs`: [where, turned by, how long].
   // Melting, stage by stage: how large its balls still are, how much flatter, how much deeper they sit. From `bare` on it has no arms and nothing can be set on it.
   stack: {
-    most: 3, high: 3, page: 1 / 3, sits: 0.16, holds: 0.6, slow: 90, touches: 0.96, slides: { out: 90, off: 70, bounce: 0.12, along: 38 },
+    most: 3, high: 3, page: 1 / 3, sits: 0.16, holds: 0.6, slow: 90, touches: 0.96, slides: { out: 90, off: 70, bounce: 0.12, along: 38, lasts: 900, stands: 240, free: 150, aside: 24 },
     pulls: { wide: [0.9, 0.35], high: 0.55, most: 0.8, eases: 45 }, settles: 150, rests: [0.3, 0.1],
     gives: { press: 0.3, fast: 70, under: 0.55, every: 280, stills: 110, lasts: 450, pressed: 0.08, freed: -0.1, up: 40 },
     wakes: { after: 500, pop: 170, face: [0, 140, 310], buttons: [470, 560, 650], arms: [780, 910], lasts: 1100 }, blinks: [2.5 * SECOND, 7 * SECOND],

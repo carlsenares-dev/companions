@@ -30,6 +30,7 @@ import { columnAt, heapOn, take, press, put, shareOf } from './field.js';
 import { columnsUnder, seatOf } from './ground.js';
 import { createBallLook, drawnRadius, onPixels, boxesOn } from './balllook.js';
 import { drawFeetRow } from './heaps.js';
+import { awayFrom, freeNear, isFree } from './room.js';
 
 const FLOOR = 'floor', QUARTER = Math.PI / 2;
 
@@ -41,7 +42,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   let field = null, ball = null;
   let fresh = false;                                     // the field is at this moment already
   let edges = null;                                      // what it can come down on, in this step
-  const boxes = { of: null, x: 0, y: 0, r: 0, top: 0, list: [] }, drawn = { x: 0, y: 0, R: 0, angle: 0, sky: 0, ground: Infinity, twinkles: false, gold: false, shadow: 0 };      // (kept: nothing is made in a frame while it lies)
+  const boxes = { of: null, x: 0, y: 0, r: 0, top: 0, mark: 0, list: [] }, drawn = { x: 0, y: 0, R: 0, angle: 0, sky: 0, ground: Infinity, twinkles: false, gold: false, shadow: 0 };      // (kept: nothing is made in a frame while it lies)
 
   // (placed: the person let go of it there, and may take it right up again.)
   const thing = { id: 'snowball', front: true, box, down, placed: () => ball?.state === 'lying' && ball.left !== null && Math.abs(ball.x - ball.left) < radius() };
@@ -53,6 +54,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     ball = { state, x, y, r, angle: 0, vx: 0, vy: 0, at: clockNow(), rest: 0, offer: null, going: null, hand: null, mine: false, aside: 0,
       on: null, lies: 0, sunk: 0,                        // lying: what on (rests), since when, how far it has sunk away
       let: null, top: y, met: null, left: null,          // on its way: how it was let go ('gently', 'dropped', 'thrown'), its highest point since, whom it met, and where the person let go of it
+      pushed: null, to: null,                            // how it gets on with what pushes it (isStuck), and where it rolls to from a place without room for it (lie)
       ...EMPTY, still: false, shown: { x, y }, ...more };
     ball.seat = seatIn(ball);
     things.add(thing);
@@ -134,13 +136,23 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     }
     return null;
   }
+  const surfaceOf = ({ heap, ledge }) => (ledge === world.FLOOR ? ledge : { ownerId: heap?.owner ?? ledge.ownerId });
+  // How much of the page it takes, lying there on an edge, with the row under that: from t to b. And whether no window in front reaches into that.
+  const takesUp = edge => { const low = edge.y - seat(edge.heap, ball.x) * field.S; return { t: low - 2 * drawnRadius(ball.r), b: edge.y + 1 }; }, half = () => drawnRadius(ball.r) - field.S / 2;
+  const hasRoom = edge => isFree(surfaceOf(edge), { l: ball.x - half(), r: ball.x + half(), ...takesUp(edge) });
   function lie(edge, at) {
-    const { x, y } = ball, { heap, ledge } = edge, R = radius();
+    const { x, y } = ball, { heap, ledge } = edge, R = radius(), room = !ball.mine || hasRoom(edge);
+    // One of the person's that has no room under or beside a window in front rolls out of there, if that isn't far, else it bursts. (At the bottom of the screen all windows are in front of it: there it lies before them, as a companion stands there.)
+    if (!room && ledge !== world.FLOOR) {
+      const to = ball.to === null ? freeNear(surfaceOf(edge), x, half() + field.S / 2, takesUp(edge), kind.stack.slides.aside * field.S) : null;
+      if (to === null) bursts(edge); else Object.assign(ball, { state: 'rolling', vy: 0, to });
+      return;
+    }
     const on = { units: Math.max(0, (edge.y - y - R) / field.S) };
     if (heap?.n) Object.assign(on, { heap, at: within(heap, x) - heap.x0 + heap.first * field.S, snowy: snowUnder(heap, within(heap, x)) });
     else { on.ledge = ledge === world.FLOOR ? ledge : world.discoverLedges().find(l => l.id === ledge.id); on.at = x - edge.x1; }
     // (On snow one of the person's is a snowman of one ball from now on, if there may be more of those.)
-    if (ball.mine && on.snowy && stacks()?.lays({ heap, x, r: ball.r, angle: ball.angle, units: on.units, left: ball.left })) { setDown(); return; }
+    if (ball.mine && room && on.snowy && stacks()?.lays({ heap, x, r: ball.r, angle: ball.angle, units: on.units, left: ball.left })) { setDown(); return; }
     Object.assign(ball, { state: 'lying', on, lies: at, vx: 0, vy: 0, let: null, met: null, going: null, ...EMPTY });
   }
   // It goes along with what it lies on. False when it isn't on it any more.
@@ -311,6 +323,18 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     const R = radius();
     return { x: clamp(x, R, field.W - R), y: Math.max(sky(), Math.min(y, world.floorY() - R)) };
   }
+  // Let go with its middle above an edge and its underside below that, as one that was brought there from the side: it was meant to lie there, and would fall
+  // into the window, onto its title bar. It hops up onto the edge. (Not where only a piece of it would be on the screen then.)
+  function hopsUp() {
+    lookAround();
+    const { x, y } = ball, { S } = field, R = radius(), edge = edgeUnder(x, y);
+    if (!edge || y + R <= edge.y + S) return false;
+    const lies = edge.y - seat(edge.heap, x) * S;
+    if (lies - R < sky()) return false;
+    falls('gently', 0, -Math.sqrt(2 * own.gravity * S * (y + R - lies + 2 * S)));
+    ball.left = x;
+    return true;
+  }
   // How fast the hand was over the last moment.
   function speedOf({ trail }) {
     const last = trail.at(-1), then = clockNow() - own.throws.over;
@@ -325,6 +349,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     const { hand } = ball, { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
     // Let go near its place on a stack, and not thrown, it is on it.
     if (hand.near && speed < kind.stack.slow) { stacks().sets(hand.near.man, { ...ball, vy: 0, left: ball.x }); setDown(); return; }
+    if (speed < least && hopsUp()) return;
     // (One that was only clicked stays where it is: it would fall on whoever holds it out.)
     if (speed < least) { falls(hand.went < own.throws.clicks * field.S ? 'gently' : 'dropped'); ball.left = ball.x; return; }
     // Rolled along and let go, it rolls on.
@@ -338,7 +363,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   // Let go from where it is: 'gently' (an offer that ended, only clicked, taken out of the hand, thrown back) it hits nobody and lies wherever it comes down; 'dropped' by
   // the person, or 'thrown'.
   function falls(how, vx = 0, vy = 0) {
-    Object.assign(ball, { state: 'flying', let: how, vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), left: null, offer: null, going: null, hand: null, on: null });
+    Object.assign(ball, { state: 'flying', let: how, vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), left: null, pushed: null, to: null, offer: null, going: null, hand: null, on: null });
   }
   function moves(at, dt) {
     lookAround();
@@ -367,6 +392,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     // One of the person's stays on a stack, or slides off whatever snowman it comes down on.
     const slides = ball.mine && !taken() ? stacks()?.meets(ball, { x, y, vx, vy }, s) : null;
     if (slides === 'stays') { setDown(); return; }
+    if (isStuck(!!slides, s)) return;
     if (slides) {
       if (turns()) ball.angle += (slides.x - x0) / R;
       const low = edgeBetween(x0, ball.y + R, slides.x, slides.y + R);
@@ -430,24 +456,44 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   }
   // How fast one of the person's rolls out of the way of a snowman that stands there, or 0. (One that is too fast for that hits it.)
   const makesWay = () => (ball.mine && !taken() && !stacks()?.isHard(ball) ? (stacks()?.pushes(ball) ?? 0) * kind.stack.slides.along * field.S : 0);
+  // One of the person's that others push, in this piece of its way or not (`pushed`). Between two of them, or one and a wall, it would hang and tremble, or roll to and fro, for good: when it has hardly moved for a moment, or hasn't
+  // got away from them for longer than that takes, it goes onto the nearest that has room for it, or bursts. Whether it did.
+  function isStuck(pushed, s) {
+    const { lasts, stands, free } = kind.stack.slides, { x, y } = ball, ms = s * SECOND;
+    if (pushed) ball.pushed ??= { x, y, ms: 0, stood: 0, free: 0 };
+    const it = ball.pushed;
+    if (!it) return false;
+    it.free = pushed ? 0 : it.free + ms;
+    if (it.free < free) { it.ms += ms; it.stood += ms; }
+    if (Math.hypot(x - it.x, y - it.y) > field.S) Object.assign(it, { x, y, stood: 0 });
+    if (it.ms < lasts && it.stood < stands) return false;
+    gives();
+    return true;
+  }
+  const gives = () => { if (stacks().takesIn(ball)) setDown(); else bursts(edgeUnder(ball.x, ball.y)); };
   function roll(s) {
-    const aside = makesWay();
-    if (aside) ball.vx = aside;
-    const { x: x0, y: y0 } = ball, { S, W } = field, to = Math.sign(ball.vx);
+    const { x: x0, y: y0 } = ball, here = edgeUnder(x0, y0), aside = makesWay();
+    const { S, W } = field, { along } = kind.stack.slides, far = ball.to === null ? 0 : ball.to - x0;
+    if (isStuck(!!aside, s)) return;
+    // (Where it goes to it comes to lie, ever slower.)
+    if (aside) ball.vx = aside; else if (ball.to !== null) ball.vx = Math.sign(far) * Math.min(along * S, Math.sqrt((own.stops * S) ** 2 + 2 * own.slows * S * Math.abs(far)));
+    const to = Math.sign(ball.vx);
     ball.vx = to * Math.max(0, Math.abs(ball.vx) - (taken() ? riding : own).slows * S * s);
     const R = radius(), x1 = x0 + ball.vx * s, side = to < 0 && x1 - R <= 0 ? 0 : to > 0 && x1 + R >= W ? W : wallBetween(x0, x1, y0);
     if (met()) return;
-    const here = edgeUnder(x0, y0), blocked = side !== null || (here?.ledge === world.FLOOR && world.home() && x1 > here.x2);
+    const blocked = side !== null || (here?.ledge === world.FLOOR && world.home() && x1 > here.x2);
     if (blocked && (taken() || Math.abs(ball.vx) >= own.throws.least * S)) { bursts(here); return; }
+    if (blocked && aside) { gives(); return; }
     if (here && !taken() && (blocked || Math.abs(ball.vx) <= own.stops * S)) { settles(here); return; }
     const edge = edgeUnder(x1, y0), lies = edge && edge.y - seat(edge.heap, x1) * S;
     if (turns()) ball.angle += (x1 - x0) / R;
     ball.x = x1;
-    if (!edge || lies - y0 - R > (own.sits + 1) * S) { Object.assign(ball, { state: 'flying', vy: 0, top: y0 }); return; }
+    if (!edge || lies - y0 - R > (own.sits + 1) * S) { Object.assign(ball, { state: 'flying', vy: 0, top: y0, to: null }); return; }
     ball.y += clamp(lies - y0 - R, -own.follows * S * s, own.follows * S * s);
     // (With somebody in it, it never comes to lie there.)
     if (taken() && Math.abs(ball.vx) <= own.stops * S) { ball.vx = 0; ball.trembles += s * SECOND; if (ball.trembles >= riding.trembles) bursts(edge); return; }
-    const got = gather(x0, y0, x1, ball.y, 0);
+    // (On its way to where it has room it stays as large as it is.)
+    const got = ball.to === null ? gather(x0, y0, x1, ball.y, 0) : 0;
     if (got) { const was = radius(); grow(got); ball.y -= radius() - was; ball.x = clamp(ball.x, radius(), W - radius()); if (Math.random() < 0.25) specks(1, ball.x, ball.y + radius(), ball.vx); }
   }
   function settles(edge) {
@@ -572,9 +618,10 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   // A round one, as boxes (balllook.js). A click beside it is somebody else's. The same ones as long as it stays where it is.
   function box() {
     if (!ball || ball.going || !ball.still || ball.on?.hangs || !(ball.state === 'lying' || (ball.state === 'offered' && ball.offer.ready))) return null;
-    const { x, y, r } = ball, top = sky();
-    if (boxes.of !== ball || boxes.x !== x || boxes.y !== y || boxes.r !== r || boxes.top !== top) {
-      Object.assign(boxes, { of: ball, x, y, r, top, list: boxesOn(r, x, y, top) });
+    const { x, y, r, on } = ball, top = sky(), { mark } = field;
+    if (boxes.of !== ball || boxes.x !== x || boxes.y !== y || boxes.r !== r || boxes.top !== top || boxes.mark !== mark) {
+      const list = boxesOn(r, x, y, top), free = on && on.ledge !== world.FLOOR && on.heap?.owner !== FLOOR;
+      Object.assign(boxes, { of: ball, x, y, r, top, mark, list: free ? awayFrom(surfaceOf(on), list, kind.press.beside * env.unit, field.S) : list });
     }
     return boxes.list;
   }

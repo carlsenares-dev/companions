@@ -1065,6 +1065,23 @@ test('it reads the world once a frame at most: what the runtime has just read is
   assert.equal(asked, 60);
 });
 
+test('switched off and melted, it keeps no pictures of its heaps, whoever still holds on to it', async () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc'), page = open(APART, { cast: [someone('bit')] });
+  page.snow(); page.pass(5 * MINUTE); page.play(SECOND);
+  const pictures = page.heaps().map(([, , , , , , , , , , strip]) => new WeakRef(strip)), { weather } = page;
+  assert.ok(pictures.length >= 3 && weather.lies(page.cast[0]), 'on both windows and at the bottom');
+  page.off(); page.pass(MINUTE); page.play(SECOND);
+  assert.ok(weather.over());
+  weather.destroy();
+  canvases.length = 0; page.layers = {}; page.ctx.log = [];  // (what this page wrote down isn't the weather's)
+  await new Promise(done => setTimeout(done));
+  gc();
+  // (A companion that naps still has what it chose last, a trip into the snow, and with that the whole weather.)
+  assert.equal(typeof weather.step, 'function');
+  assert.equal(pictures.filter(picture => picture.deref()).length, 0);
+});
+
 test('a window that is gone is forgotten: nothing of the hundreds that come and go stays in memory', async () => {
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc'), page = open(), parts = [];

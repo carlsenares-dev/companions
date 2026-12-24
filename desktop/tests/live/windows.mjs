@@ -11,6 +11,8 @@ import readline from 'node:readline';
 import { rateOf } from './processes.mjs';
 
 const HERE = import.meta.dirname, ANSWER_IN = 20000;
+// What over() says of a place where the window isn't, and no other one either (as both helpers write it).
+export const NOTHING_OF_IT = 'nothing of it is there';
 
 // Reduce motion, in macOS' settings for Accessibility. A program that runs already may not hear of the change, the helper neither, so
 // one that starts now is asked whether it counts.
@@ -115,7 +117,8 @@ export async function openHelper(tmp, { args = [] } = {}) {
       return (await ask({ do: 'animate', on })).why ?? null;
     },
     // Which other program's window is in front of that one at a place, so that a click there never gets to it: its name, or
-    // null. Those of the process `apart` (the app's) don't count, and none that lets clicks through there.
+    // null; NOTHING_OF_IT where there is only the desktop, since that window isn't there. Those of the process `apart` (the
+    // app's) don't count, and none that lets clicks through there.
     async over(window, { x, y }, apart) { return (await ask({ do: 'over', id: window.id, x, y, apart })).over ?? null; },
     // How often the left button went down and up on that window: { down, up }.
     async clicks(window) { const { down, up } = await ask({ do: 'clicks', id: window.id }); return { down, up }; },

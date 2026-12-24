@@ -40,7 +40,7 @@ const NONE = [];
 export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false }) {
   const { snowman: own, hits: { middle, large }, ball: { leaves }, lumps: { gravity }, clearing, steps } = kind;
   const men = [], air = [], counts = { claimed: 0, finished: 0, pictures: 0 };
-  let field = null, ground = null, last = null, snows = true;   // the field, its snow (ground.js: all that is taken, put down and stood in goes through it), the clock of the last step, whether the weather is on
+  let field = null, ground = null, last = null, snows = true, changed = 0;   // the field, its snow (ground.js: all that is taken, put down and stood in goes through it), the clock of the last step, whether the weather is on; and how often one of them became another, came or went
 
   // ---------- where it is ----------
   const xOf = ({ heap, at }) => heap.x0 - heap.first * field.S + at;
@@ -95,7 +95,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     },
     draw: drawBuilt,
   };
-  function changes(man) { man.balls = man.form.balls(man); }
+  function changes(man) { man.balls = man.form.balls(man); changed++; }
   const wholeAt = look => ballsOf(look).length;
   const middleOf = ({ x, y, s, balls }, i) => ({ x: x + balls[i].dc * s, y: y + (balls[i].top + balls[i].tall / 2) * s });
   // That comes down at x on a heap, over as many columns as it is wide, most of it in the middle. What they can't hold is gone.
@@ -277,7 +277,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   function goes(man) {
     const i = men.indexOf(man);
     if (i >= 0) men.splice(i, 1);
-    man.site = null;
+    man.site = null; changed++;
     const left = man.heap.stands?.filter(one => one !== man.on) ?? [];
     man.heap.stands = left.length ? left : null;
   }
@@ -576,6 +576,8 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     // For those of one's own (stacks.js): one begins, has other balls, is gone; its hat and what else it wears fly off it.
     begins, changes, goes, hatFlies, dressFlies, middleOf, heapStays, tiltOf, hopOf, specks, looksAt, inHand, letsGo,
     ground: () => ground, has: man => men.includes(man),
+    // (Another number whenever what stands there is another.)
+    changed: () => changed,
     // Those a ball can touch now.
     touchable: () => men.filter(man => man.shown),
     // One of those who build something was hit: that is the end of it.

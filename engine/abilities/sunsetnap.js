@@ -20,7 +20,7 @@ const SUN = { r: 7, high: -15, low: 8 };   // the evening sun: its size, and its
 
 // The sunset glow along the edge he sits on: a wide, flat band of warm light, `k` (0..1) bright.
 function afterglowProp(me, color) {
-  const prop = { kind: 'sunsetGlow', owner: me, alpha: 1, k: 0, draw() {
+  const prop = { kind: 'sunsetGlow', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1, k: 0, draw() {
     if (prop.k <= 0) return;
     const ctx = env.ctx, s = me.s, R = 30 * s, x = me.x, y = me.y;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, R);

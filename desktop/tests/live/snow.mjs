@@ -8,7 +8,7 @@ import { nextSnow } from '../../../engine/weather/showers.js';
 import { SNOW_WEATHER } from '../../../engine/weather/snow.js';
 import { mix } from './cast.mjs';
 import { SETTINGS } from './day.mjs';
-import { measuring, TIMES as STEPS } from './steps.mjs';
+import { AT_REST, measuring, TIMES as STEPS } from './steps.mjs';
 
 const SECOND = 1000, MINUTE = 60 * SECOND;
 export const MANY = 5;
@@ -16,7 +16,7 @@ export const MANY = 5;
 export const TURNS = ['off', 'falling', 'lying', 'off', 'falling', 'lying', 'off', 'falling', 'off'];
 // awake: as many.mjs has it, somebody is always moving and the frames come anyway. resting: nobody at the computer, so all
 // of them nap, and the snow alone keeps the frames up.
-export const RUNS = { awake: { flags: 'log,awake,measure' }, resting: { flags: 'log,measure', settings: { activity: 'background' } } };
+export const RUNS = { awake: { flags: 'log,awake,measure' }, resting: { flags: AT_REST.flags, settings: AT_REST.settings } };
 // Other turns and other starts of the app than those, each a list of names: throws what is wrong with it.
 // (`alone`: it falls as well, but begins when nobody has touched anything for a while. Right after a touch companions at rest
 // stay up to play in it for whoever watches, and that costs more than the flakes do.)
@@ -36,7 +36,7 @@ export function runsOf(list) {
 export const startName = ({ run, start = 1 }) => (start > 1 ? `${run}-${start}` : run);
 export const TIMES = {
   arrive: STEPS.arrive, settle: STEPS.settle,
-  rest: 75 * SECOND,     // from the switch until a turn counts: a nap begins 45 s after the last input. (Heaps grow evenly for about three minutes, so a turn has the most there is to draw.)
+  rest: AT_REST.after,   // from the switch until a turn counts: a nap begins 45 s after the last input. (Heaps grow evenly for about three minutes, so a turn has the most there is to draw.)
   settles: 5 * MINUTE,   // so long after the last flake snow still settles into its hills: "it lies" begins after that
   alone: 3 * MINUTE,     // so long before nobody has touched anything where it falls `alone`. (The app makes no flakes from ten minutes on.)
   life: 3,               // so many times a minute with nobody at the computer, with a sample before and after each

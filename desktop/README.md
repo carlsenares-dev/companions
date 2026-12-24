@@ -139,15 +139,15 @@ Known limits of what is kept:
 - A window for saving that couldn't be opened looks like one that was closed: the system doesn't say so.
 - An answer means that the file is in place, not that the disk has written its folder down: a power cut
   right after it can undo a change. The file is whole either way, the new one or the old one.
-- While the settings window closes (less than a second, on a slow computer up to three), nothing in it can be changed, and a file dropped
-  on it then is not taken.
+- While the settings window closes (less than a second, after Quit up to one and a half, on a slow computer up to three), nothing in
+  it can be changed, and a file dropped on it then is not taken.
 - Closed twice in a row, before its page has answered, the settings window counts that as once: if something
   can't be saved then, it takes a third time to close it.
 - Only closing the settings window and Quit save what is still being typed there, and a stroke that is still held in
   the editor (every finished one is sent after 0.8 seconds at the latest, and when the window is hidden). The end of a Windows session,
-  logging out of macOS and installing an update from the tray don't ask the page.
-- On a disk that stalls, Quit loses what isn't written when its time is over (Closing the settings window,
-  below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
+  logging out of macOS and installing an update from the tray don't ask the page, and nothing holds them.
+- On a disk that stalls, a Quit that isn't held (no settings window is open, or it's the second one) loses what isn't written
+  when its time is over (Closing the settings window, below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
   "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
   then, and the companion is either the old one or the new one.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
@@ -156,8 +156,9 @@ Known limits of what is kept:
   many colors): the bar in the editor says that. Something without a name that still isn't through, as a file that is being
   read, isn't mentioned beside things with one.
 - What is changed after the window stayed open isn't named when it closes the next time, while something else still isn't saved: it
-  goes then. The menu says of each skin and drawing that couldn't be kept that it wasn't, also in between.
-- Closing the settings window again in the very moment its page answers can take the whole second.
+  goes then. The same with a second Quit within a minute. The menu says of each skin and drawing that couldn't be kept that it wasn't, also in between.
+- "Everything is saved now", said after a held Quit, stays there until the message or the window is closed, also when something
+  is changed after that.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
 - Two copies of the app that use the same folder and save in the same instant share one temporary file:
@@ -192,11 +193,11 @@ Known limits of what is kept:
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
-  1. The app sends `closing { ticket }` and waits for three seconds at most.
+  1. The app sends `closing { ticket, wait }` and waits for three seconds at most.
   2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
      still held), sends every drawing that isn't kept yet, takes no more changes, and waits for every request on
      its way: settings, companions, drawings, files still opening. With "Use it" under way it sends what was colored
-     since once more after that. It gives all this 0.7 seconds.
+     since once more after that. It gives all this 0.7 seconds, and 1.5 when the app is to quit (`wait`).
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
@@ -214,11 +215,25 @@ Known limits of what is kept:
   stays, or opens again once it is gone if it was too late for that. (Then the old one is taken down at once. On macOS that
   is what now and then crashed inside WebKit, about once in a thousand times, before windows were emptied first: a known limit.)
 
-  Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
-  then, so nobody hears what couldn't be saved. After that Quit waits for a made companion and a drawing that are still being saved, deleted or
-  brought back, and for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
-  (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
+  Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way, also while it closes already. With `stay: true`
+  the app doesn't quit but runs on as if nobody had asked: nothing was saved for the end, and no update looked up or
+  installed. The window comes up as with the tray's Settings…, with the keyboard, and says what isn't saved. The answer to
+  `settings_sent` tells the page what was held, `"closing"` or `"quit"`, so its last sentence says how to do that anyway. Then:
+  - The next Quit ends the app, whatever the page answers. Only a minute after the words, or once everything was saved in
+    between, a Quit can be held again, for what isn't saved then. (Once everything is saved after a held Quit, the window says
+    so, and that quitting works now.)
+  - A held key or a double press is one Quit: another one counts from a second after the first one, and from a second after the words
+    came, also when everything is saved by then. While the page still hasn't answered, it ends the app at once.
+  - Closed after a held Quit, only the window goes, without being held again. Quit after a window that stayed open when it was
+    closed isn't held for the same again either, from a second until a minute after its words.
+  - Without a settings window, or when its page doesn't answer in time, nothing holds Quit.
+
+  A Quit that ends the app waits after that for a made companion and a drawing that are still being saved, deleted or
+  brought back, and for the settings. All of this together takes 4 seconds at most, counted from when that Quit was asked for
+  (`QUIT_WAIT` in `panel.rs`). Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
+
+  Logging out, the end of a Windows session and an update from the tray are never held, and don't ask the page.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
   back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on, which }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
@@ -465,7 +480,8 @@ Known limits of what is kept:
   dragging a companion, never takes the keyboard from the app you are in: each overlay is a
   panel that never activates the app (`overlay/macos.rs`). The settings window does activate it
   while open (Cmd+W closes it, Cmd+Q quits); closing it gives the keyboard back to the app that
-  had it. The shortcuts come from a menu of the app's own (`macos/menu.rs`), which macOS doesn't show for an app
+  had it. Only Cmd+Q and the menu's Quit can be held by what isn't saved (Closing the settings window, above):
+  when macOS ends the app (logging out), or another program asks it to end, it does, without asking the page. The shortcuts come from a menu of the app's own (`macos/menu.rs`), which macOS doesn't show for an app
   without a Dock icon.
 - **Where the overlays are.** One above the Dock's level, so companions are drawn over the Dock;
   Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
@@ -560,15 +576,20 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 15 for what drifts slowly all the time (falling snow, and what sleepers have with them: a
-  lamp, a throne), 5 while only z's drift over
-  sleepers, 3 while nothing moves at all. A glance or a breath still shows at once, and the cursor
-  coming close wakes it up.
+  anything moves, 15 for what goes slowly all the time (falling snow, rising embers, a sleeper that sways),
+  5 for what hardly moves (z's over sleepers, a sleeper's breath), 3 while nothing moves at all. A glance
+  still shows at once, and the cursor coming close wakes it up.
+- What companions have with them (a lamp, a bed, a nest) can say how often it has to be drawn: `redraw` on the
+  prop, a level or a function of the time (`app/pacing.js`), and so can an effect (`engine/particles.js`). One
+  that says nothing gets 30, 15 beside its sleeping owner. `node tools/rest-pace.mjs` shows, for everybody asleep
+  and awake at rest, how many frames are drawn, why, and how many of them show anything new; with `--check`
+  it fails where something changes more often than it says.
 - With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
   so many one is nearly always moving fast, and would have all of them drawn twice as often.
 - What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
   `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
-  them. All but the last wait for the next beat, 30 a second, so that several share their frames.
+  them. All but the last wait for the next beat, 30 a second, so that several share their frames. An animation
+  that somebody drew says when its next picture comes (`engine/plays.js`), so each comes at its time.
 - On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
   saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
   companions are decides most of the cost (the activity level in the settings).
@@ -1168,7 +1189,10 @@ Environment variables, all off by default:
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
   the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
-  and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say.
+  and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say. `quit` is the tray's, so it can be held:
+  then the log says `{"kind":"panel","says_first":…,"held":"quit"}`. `{"do":"stall","ms":15000}` keeps nothing for that long: what
+  is asked for meanwhile about companions, skins, animations and drawings somebody made is done and answered after it, as with
+  a disk that takes its time. It holds once the command is logged, and `{"kind":"stall","over":true}` is its end.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
   `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
@@ -1258,6 +1282,13 @@ the tray it has to come to the front; a name typed before has to be saved when i
 saved then has to be named there, in front, but without taking the keyboard or pulling anyone out of full
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
 never got out of sight.
+
+The part `unsaved` is about what isn't saved when the settings window closes or the app quits. The app keeps nothing for a
+while (`stall`, above). In that time one unfinished skin gets another name and a second one another color. Then the window is
+closed: it has to stay, to name both with how to close it anyway, and to go when it is closed again; both changes have to be there
+once the app keeps things again. The same with Quit: the app has to be there still, also after the time that Quit takes at most,
+its window has to name both with how to quit anyway, and a second Quit has to end it. Neither is tested when both changes were kept
+before the window could say anything. In every part a Quit that is held is asked for again, and the report says so.
 
 The part `files` is about "Save as a file" (`src-tauri/src/save_as.rs`) with the system's own window for saving, which no other
 test sees. The test opens it from the page of a companion somebody made, types a place into it and presses its buttons:
@@ -1512,6 +1543,10 @@ pointer, about a quarter of an hour for each number:
 gh workflow run soak.yml --ref <a branch with it> -f kind=many -f against=<the earlier commit, 40 digits> -f commit=<the later one> [-f steps=5,20,50,all]
 node tests/live/many.mjs --app <the later app> --against <the earlier one> --take-the-screen
 ```
+
+In these runs everybody is kept awake, so somebody is always moving and the frames come anyway: what a version saves while
+they rest doesn't show. For that there is `--at-rest` (`-f steps=rest:5,20`): nobody is at the computer and the behavior is
+Background, so all of them nap until the pointer moves. It works without `against`, too.
 
 The summary has a table for each number of companions: both turns of each version, the difference of the turns beside each
 other, how far two turns of the same version lie apart, and the difference. One that isn't more than that "can't be told".

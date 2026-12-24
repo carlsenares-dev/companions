@@ -26,7 +26,7 @@ export default {
       for (let k = 1; k <= FLAT; k++) { squish(me, k); await wait(140, g); }
       // Its cells show the nap's value while the nap is on stage, so a nap cut short (its things
       // cleared away) leaves them all lit again.
-      const nap = { kind: 'dimBits', owner: me, value: ALL };
+      const nap = { kind: 'dimBits', redraw: 'still', owner: me, value: ALL };
       naps.set(me, nap);
       props.add(nap);
       me.pose.swap = () => (props.has(nap) ? bitLetters(nap.value) : null);

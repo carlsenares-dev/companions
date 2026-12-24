@@ -26,6 +26,7 @@
 # With `against`, an earlier commit: both are built, and on the same machine they live in turns with 5, 20, 50 and all
 # (desktop/tests/live/pairs.mjs). The summary says what differs by more than two turns of the same one do. That is the way
 # to compare two versions: the machines of two runs differ by up to a quarter. Under two hours.
+# With rest: before the numbers in `steps` (rest:5,20) all of them nap until the pointer moves; otherwise they are kept awake.
 #
 # press: a measurement as well (desktop/tests/live/pressing.mjs), on macOS and on Windows: what becomes of a press, the wheel or
 # a right click over something of the app's that isn't a companion, and whether somebody who types in another window notices.
@@ -71,7 +72,7 @@ on:
         type: string
         default: ''
       steps:
-        description: many - with how many companions, one after the other. weather = five while it snows, in turns; snowfall = only what falling snow costs, shorter. Empty = 1,5,20,50,all, and with against 5,20,50,all. app - weather = it snows. press - which tries, T1 to T8 with commas between them. Empty = all.
+        description: many - with how many companions, one after the other. weather = five while it snows, in turns; snowfall = only what falling snow costs, shorter. Empty = 1,5,20,50,all, and with against 5,20,50,all. rest:5,20 = everybody at rest. app - weather = it snows. press - which tries, T1 to T8 with commas between them. Empty = all.
         type: string
         default: ''
       files:
@@ -258,7 +259,7 @@ jobs:
           done
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           [[ -z "$AGAINST" || ! "$STEPS" =~ ^(weather|snowfall)$ ]] || { echo "::error::The snow is not measured with two versions."; exit 2; }
-          [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|snowfall|(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them, or weather or snowfall alone."; exit 2; }
+          [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|snowfall|(rest:)?(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them and rest: before them or not, or weather or snowfall alone."; exit 2; }
           [[ "$KIND" != app || -z "$STEPS" || "$STEPS" = weather ]] || { echo "::error::For app the only step is weather."; exit 2; }
           [[ "$KIND" != press || -z "$STEPS" || "$STEPS" =~ ^T[1-8](,T[1-8])*$ ]] || { echo "::error::The tries are T1 to T8, with commas between them."; exit 2; }
       # (With every branch: the commit can be on any.)
@@ -308,7 +309,8 @@ jobs:
           if [ "$KIND:$STEPS" = app:weather ]; then run+=(--weather); fi
           if [ "$KIND" = many ]; then
             run=(many.mjs --from "$RUNNER_TEMP/after${AGAINST:+,$RUNNER_TEMP/before}")
-            if [ "$STEPS" = snowfall ]; then run+=(--steps weather --turns off,alone,off,alone,off,falling,off --runs resting); elif [ -n "$STEPS" ]; then run+=(--steps "$STEPS"); fi
+            if [ "$STEPS" = snowfall ]; then run+=(--steps weather --turns off,alone,off,alone,off,falling,off --runs resting); elif [ -n "$STEPS" ]; then run+=(--steps "${STEPS#rest:}"); fi
+            if [[ "$STEPS" == rest:* ]]; then run+=(--at-rest); fi
             if [ -n "$AGAINST" ]; then run+=(--against "$RUNNER_TEMP/apps/before/$program" --note "Before: $AGAINST, after: $COMMIT"); fi
           fi
           if [ "$KIND" = press ]; then

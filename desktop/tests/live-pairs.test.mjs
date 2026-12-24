@@ -7,17 +7,17 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { knownIn } from './live/cast.mjs';
 import { difference, judge, report } from './live/pairs.mjs';
-import { IN_TURNS, liveSteps, TIMES, TURNS } from './live/steps.mjs';
+import { AT_REST, IN_TURNS, liveSteps, TIMES, TURNS } from './live/steps.mjs';
 import { desktop } from './live-desktop.mjs';
 
 const about = (value, expected, by, what) => assert.ok(Math.abs(value - expected) <= by, `${what}: ${value}, not about ${expected}`);
 const EVERYBODY = ['bit', 'robot', 'byte', 'qubit', 'corner', 'slime', ...Array.from({ length: 44 }, (_, i) => `extra-${i}`)];
-async function run({ wrong = [], versions = {}, system = 'Windows', counts = [5, 10, 20, 50] } = {}) {
-  const made = desktop({ wrong: [].concat(wrong), versions, system }), starts = [];
-  const ran = await liveSteps({ ids: EVERYBODY, counts, turns: TURNS, windows: made.windows, work: made.screen.work, clock: made.clock, computer: () => 25, compositor: made.compositor,
-    startApp: ({ step, ...how }) => { starts.push([step, how.version, how.env.COMPANIONS_DEBUG_COMPANIONS]); return made.startApp(step, how); } });
+async function run({ wrong = [], versions = {}, system = 'Windows', counts = [5, 10, 20, 50], resting = false } = {}) {
+  const made = desktop({ wrong: [].concat(wrong), versions, system }), starts = [], hows = [];
+  const ran = await liveSteps({ ids: EVERYBODY, counts, turns: TURNS, resting, windows: made.windows, work: made.screen.work, clock: made.clock, computer: () => 25, compositor: made.compositor,
+    startApp: ({ step, ...how }) => { starts.push([step, how.version, how.env.COMPANIONS_DEBUG_COMPANIONS]); hows.push(how); return made.startApp(step, how); } });
   const judged = judge({ ...ran, system });
-  return { ran, judged, starts, took: made.clock.now(), text: report({ title: 'Made up', about: ['a made-up computer'], ...judged, broke: ran.broke }) };
+  return { ran, judged, starts, hows, took: made.clock.now(), text: report({ title: 'Made up', about: ['a made-up computer'], ...judged, broke: ran.broke }) };
 }
 const rowOf = ({ judged }, count, part, name) => judged.counts.find(c => c.count === count).parts[part].find(r => r.name === name);
 const ID = 'extra-4';   // the second one of five
@@ -47,6 +47,18 @@ test('both versions live in turns, with the same companions, from a first start 
   assert.doesNotMatch(text, /NaN|undefined|null|−0\.0/);
   for (const line of text.split('\n').filter(l => l.startsWith('| '))) assert.equal(line.split(' | ').length, 6, line);
   assert.ok(!/ \(× /.test(text), 'nothing differs');
+});
+
+test('at rest nobody is awake until the pointer moves, each start counts equally long after the last input, and what differs shows as well', { timeout: 120000 }, async () => {
+  const awake = await run({ counts: [5] }), at = await run({ counts: [5], resting: true, versions: { after: { work: 1.5 } } });
+  assert.deepEqual([at.ran.broke, at.judged.findings, at.judged.notes], [null, [], []]);
+  for (const [{ hows }, flags, activity] of [[awake, 'log,awake,measure', undefined], [at, AT_REST.flags, 'background']]) {
+    assert.deepEqual(hows.slice(2).map(h => [h.flags, h.settings?.activity]), Array(4).fill([flags, activity]));
+  }
+  const asleep = r => r.ran.steps.map(s => s.entries.filter(e => e.kind === 'where').every(e => e.companions.every(c => c.asleep)));
+  assert.deepEqual([asleep(awake), asleep(at)], [Array(4).fill(false), Array(4).fill(true)]);
+  for (const step of at.ran.steps) about(step.samples.life[0].t - awake.ran.steps[step.turn - 1].samples.life[0].t, AT_REST.after, 1000, 'later than awake');
+  assert.ok(rowOf(at, 5, 'life', CPU).told);
 });
 
 test('what a version takes more of is found with every number of companions, and nothing else is', { timeout: 120000 }, async () => {

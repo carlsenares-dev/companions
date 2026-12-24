@@ -84,6 +84,39 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
 
 // What the part `files` of the live test presses and reads (live/saving.mjs, live/checks.mjs). The system's window is open here
 // for as long as the app's answer waits.
+test('two unfinished skins, one with a new name and one with a new color, are both named when the app keeps nothing, for closing and for Quit', { timeout: 60000 }, async () => {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), NAMES = ['Sunset', 'Waves'];
+  const press = async (...list) => { for (const on of list) { const did = await byHand(app, { does: 'press', on }); assert.equal(did.done, true, did.why); } };
+  const type = async text => assert.equal((await byHand(app, { does: 'type', into: 'name', text })).done, true);
+  const drafts = () => [...app.kept.drafts.values()].map(text => ({ text, name: JSON.parse(text).name, id: JSON.parse(text).source.id }));
+  const until = async (ok, what) => { for (const end = Date.now() + 8000; !ok(); await sleep(20)) if (Date.now() > end) assert.fail(`${what}: ${JSON.stringify(drafts().map(d => d.name))}`); };
+  await app.openSettings();
+  await press('roster:bit');
+  for (const name of NAMES) {
+    await press('skins:make', 'grid');
+    await type(name);
+    await press('back');
+    await until(() => drafts().some(d => d.name === name), `${name} is kept`);
+  }
+  const [named, colored] = NAMES.map(name => drafts().find(d => d.name === name).id);
+  for (const [quits, name, color, last] of [[false, 'Sunrise', '#ffd34e', 'closing.again'], [true, 'Sundown', '#e5484d', 'closing.quitAgain']]) {
+    let keeps;
+    app.gates.draft_save = new Promise(done => { keeps = done; });
+    if (quits) { await app.openSettings(); await press('roster:bit'); }
+    await press(`skin:continue:bit:${named}`);
+    await type(name);
+    await press('back', `skin:continue:bit:${colored}`, `color:${color}`, 'grid');
+    assert.equal(await app.closeSettings({ quits }), false);
+    assert.deepEqual((await byHand(app, { does: 'look' })).notices, [`${name}: ${STRINGS['closing.notYet']} Waves: ${STRINGS['closing.notYet']} ${STRINGS[last]}`]);
+    assert.equal(await app.closeSettings({ quits }), true);
+    keeps();
+    delete app.gates.draft_save;
+    await until(() => drafts().find(d => d.id === named).name === name && drafts().find(d => d.id === colored).text.includes(color), 'both are kept');
+  }
+  assert.equal(app.timeWasUp, undefined);
+  await app.close();
+});
+
 test('"Save as a file": one press at a time counts, the page says what came of it, and a deleted one is brought back from the list', { timeout: 60000 }, async t => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'by-hand-'));
   t.after(() => fs.rmSync(folder, { recursive: true }));

@@ -85,7 +85,7 @@ export function createWeather(host) {
   const stacks = ball && createStacks({ kind, men, gaze, things: host.things, lifts: ball.lifts, building, resting });
   const offers = ball && createOffers({ kind, ball, cast, idle, resting, hint: () => !!host.hintDue?.(), inTheWay: men.inTheWay, goingUp, throws: (...its) => back.gives(...its) });
   const back = ball && createThrowBack({ kind, ball, offers, resting });
-  const press = ball && createPress({ kind, things: host.things, ball, inTheWay: men.inTheWay, covered, calm: () => !!calm?.matches });
+  const press = ball && createPress({ kind, things: host.things, ball, inTheWay: men.inTheWay, standing: men.changed, covered, calm: () => !!calm?.matches });
   const rub = ball && createRub({ kind, ball, cast, upToNow, inTheWay: men.inTheWay, isHill: press.isHill, calm: () => !!calm?.matches });
   const teasing = ball && createTeasing({ kind, cast, resting, typed, less: () => !!calm?.matches, free: () => offers.nobodyHas() && !rub.busy() });
 
@@ -302,6 +302,7 @@ export function createWeather(host) {
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;
+    for (const heap of field?.heaps.values() ?? []) heap.strip = null;   // (a companion that naps may hold on to all this for hours, with what it chose last: not to the pictures)
     field = flakes = shower = null; left = false;
     endClumps(clumps); more.end(); above.end(); ball?.clear(); rub?.clear(); press?.clear(); men.clear(); stacks?.clear();
   }

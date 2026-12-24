@@ -36,7 +36,7 @@ const shiny = c => (isHex(c) ? blendHex(c.slice(0, 7), '#FFFFFF', 0.6) + c.slice
 // How dry it is, drawn over it: dry from `from` down to `to` (parts of its height, 0 its top), and wet and
 // shiny along the edge between them while `edge` is set. It goes by itself when it's interrupted.
 export function dryness(me) {
-  const o = { kind: 'dryness', owner: me, from: 0, to: 0, edge: null, drawFront(now) {
+  const o = { kind: 'dryness', redraw: 'still', owner: me, from: 0, to: 0, edge: null, drawFront(now) {
     const b = me.bbox;
     if (!b || o.to <= o.from && o.edge === null) return;
     const h = b.b - b.t, keep = { ...b }, ctx = env.ctx, tint = me.tint;

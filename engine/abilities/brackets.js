@@ -40,7 +40,7 @@ export function drawBracket(me, side, x, y, h, s = me.s, alpha = 1) {
 // The pair on stage. Each has its own place, `left` and `right`: { x, y (the inner edge of its
 // foot, on screen), h (its pixels, tall) }; change them as it goes, or both with around().
 export function bracketsProp(me, { front = true } = {}) {
-  const pair = { kind: 'brackets', owner: me, alpha: 1, left: { x: me.x, y: me.y, h: 0 }, right: { x: me.x, y: me.y, h: 0 } };
+  const pair = { kind: 'brackets', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1, left: { x: me.x, y: me.y, h: 0 }, right: { x: me.x, y: me.y, h: 0 } };
   pair[front ? 'drawFront' : 'draw'] = () => {
     drawBracket(me, -1, pair.left.x, pair.left.y, pair.left.h, me.s, pair.alpha);
     drawBracket(me, 1, pair.right.x, pair.right.y, pair.right.h, me.s, pair.alpha);

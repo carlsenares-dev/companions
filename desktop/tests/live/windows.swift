@@ -141,10 +141,11 @@ final class Windows: NSObject, NSWindowDelegate {
         return NSRect(x: v("x"), y: screen.frame.height - v("y") - v("height"), width: v("width"), height: v("height"))
     }
 
-    func owner(of window: Int) -> (pid: Int, name: String)? {
+    // (`desktop`: it lies under every ordinary one: the desktop with its files, which is Finder's, or the picture behind it.)
+    func owner(of window: Int) -> (pid: Int, name: String, desktop: Bool)? {
         guard let told = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window)) as? [[String: Any]])?.first,
               let pid = (told[kCGWindowOwnerPID as String] as? NSNumber)?.intValue else { return nil }
-        return (pid, told[kCGWindowOwnerName as String] as? String ?? "process \(pid)")
+        return (pid, told[kCGWindowOwnerName as String] as? String ?? "process \(pid)", ((told[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0) < 0)
     }
 
     func onScreen() -> [[String: Any]] { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] }
@@ -224,12 +225,13 @@ final class Windows: NSObject, NSWindowDelegate {
         case "over":
             guard let w = window else { return answer(["error": "no such window"]) }
             let at = NSPoint(x: (c["x"] as? NSNumber)?.doubleValue ?? 0, y: screen.frame.height - ((c["y"] as? NSNumber)?.doubleValue ?? 0))
-            var front = 0, owner: (pid: Int, name: String)?
+            var front = 0, owner: (pid: Int, name: String, desktop: Bool)?
             repeat {
                 front = NSWindow.windowNumber(at: at, belowWindowWithWindowNumber: front)
                 owner = front > 0 ? self.owner(of: front) : nil
             } while front > 0 && owner != nil && owner?.pid == (c["apart"] as? NSNumber)?.intValue
-            answer(front == w.windowNumber ? [:] : ["over": owner.map { "a window of \($0.name)" } ?? "nothing of it is there"])
+            let stranger = owner.flatMap { $0.desktop ? nil : "a window of \($0.name)" }
+            answer(front == w.windowNumber ? [:] : ["over": stranger ?? "nothing of it is there"])
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)

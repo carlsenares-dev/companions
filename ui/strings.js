@@ -420,6 +420,8 @@ export const STRINGS = {
   startOn: 'Companions starts when you sign in: click to switch it off',
   startOff: 'Click to start Companions when you sign in',
   'closing.again': 'Close the window again to close it anyway.',
+  'closing.quitAgain': 'Quit again to quit anyway, or close only this window.',
+  'closing.saved': 'Everything is saved now. Quit again to close the app.',
   'closing.notYet': 'This isn’t saved yet.',
   'closing.settings': 'Your last changes aren’t saved yet.',
   'closing.setting': 'A setting couldn’t be saved.',

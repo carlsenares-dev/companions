@@ -14,7 +14,7 @@ const GLASS = 'rgba(196, 224, 238, 0.26)', RIM = 'rgba(158, 190, 208, 0.85)', SH
 // The case at (x, y), the middle of its foot: `up` 0..1 how far it has come up, `lid` from -1 (open
 // flat to the left) over 0 (edge-on) to 1 (shut).
 function caseProp(me) {
-  const box = { kind: 'tapecase', owner: me, x: me.x, y: me.y, up: 0, lid: -1 };
+  const box = { kind: 'tapecase', redraw: 'still', owner: me, x: me.x, y: me.y, up: 0, lid: -1 };
   const rect = (c, r, w, h, color) => { const s = me.s; env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(box.x) + c * s, Math.round(box.y) + r * s, w * s, h * s); };
   const pane = (c, w, h, fill) => {
     rect(c, -h, w, h, fill);

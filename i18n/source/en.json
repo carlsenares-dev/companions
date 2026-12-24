@@ -396,6 +396,8 @@
   "menu.startOn": "Companions starts when you sign in: click to switch it off",
   "menu.startOff": "Click to start Companions when you sign in",
   "menu.closing.again": "Close the window again to close it anyway.",
+  "menu.closing.quitAgain": "Quit again to quit anyway, or close only this window.",
+  "menu.closing.saved": "Everything is saved now. Quit again to close the app.",
   "menu.closing.notYet": "This isn’t saved yet.",
   "menu.closing.settings": "Your last changes aren’t saved yet.",
   "menu.closing.setting": "A setting couldn’t be saved.",

@@ -31,7 +31,7 @@ const PINK = '#FF7FA0';
 // (less than none: cheek to cheek).
 function byHerFace(C, A, side, gap) {
   const top = A.bbox ? A.bbox.t : A.y - (A.shape.bh + A.shape.leg) * A.s, face = top + 6 * A.s;
-  return { x: A.x + side * ((A.shape.bw / 2) * A.s + (C.shape.bw / 2 + gap) * C.s), y: face + (C.shapes.normal.leg + C.shapes.normal.bh - 6) * C.s };
+  return { x: A.x + side * ((A.shape.bw / 2) * A.s + (C.shape.bw / 2 + gap) * C.s), y: face + (C.shapes.normal.leg + C.shapes.normal.bh - 5) * C.s };
 }
 
 // The hug, with his run token and hers.
@@ -61,7 +61,7 @@ export async function hug(gC, gA) {
     await animate(1100, gC, t => { Object.assign(beat, over()); if (Math.random() < 0.05) floatHeart(C, over().x + rand(-6, 6) * s, over().y + 4 * s, { size: 0 }); });
     props.delete(beat); beat = null;
     // She kisses his curls: a little heart there, and he goes pink.
-    const curls = pointOf(C, [6, 1]);
+    const curls = pointOf(C, [5, 1]);
     floatHeart(C, curls.x, curls.y, { size: 1 });
     const blush = c => (c[0] === '#' ? blendHex(c.slice(0, 7), PINK, 0.3) : c);
     C.tint = blush;
@@ -74,7 +74,7 @@ export async function hug(gC, gA) {
     await animate(800, gC, t => {
       const a = Math.PI / 2 + t * Math.PI * 2;
       C.x = c0.x + side * Math.cos(a) * 6 * s; C.y = c0.y + Math.sin(a) * 5 * s;
-      if (Math.random() < 0.3) floatHeart(C, C.x, C.y - 10 * s, { size: 0, vy: -2, life: 600 });
+      if (Math.random() < 0.3) floatHeart(C, C.x, C.y - 8 * s, { size: 0, vy: -2, life: 600 });
     });
     if (C.tint === blush) C.tint = null;
     // ...and an arrow high up, that bursts into her rose petals and hearts over them both.
@@ -110,7 +110,7 @@ async function blowKiss(g) {
   try {
     p.eyes = 'closed';
     await animate(260, g, t => { p.armR = lerp(0, -2.5, easeOut(t)); });
-    const lips = () => pointOf(me, [7, 9]);
+    const lips = () => pointOf(me, [5, 7]);
     kiss = heartProp(me, { ...lips(), size: 0 });
     await wait(400, g);
     // He blows: his hand opens out, and the heart floats off, growing, up and away.

@@ -36,7 +36,7 @@ export default {
       const nap = me.napGear;
       if (!nap) return;
       me.jump = (HANG + 0.5 * Math.sin(now / 1100)) * me.s;
-      if (nap.last) me.rot += (Math.min(60, now - nap.last) / TURN) * 2 * Math.PI;
+      if (nap.last) me.rot += (Math.min(250, now - nap.last) / TURN) * 2 * Math.PI;
       nap.last = now;
     },
     async wakeUp(g) {

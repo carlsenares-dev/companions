@@ -1,6 +1,7 @@
 // When a companion's drawing next changes by itself: what changes in steps (coffee's steam, wings that flap, a floater's
 // bob on whole pixels) needs a frame at each step, not one after another. All of it follows the runtime's clock, so the
 // time of a step is known before it comes, for a host that draws only when something changes (desktop/app/pacing.js).
+// An animation somebody drew says itself when its next picture comes (nextPicture: engine/plays.js).
 // What draws them: engine/rig.js (artBody: "cycle", "flicker", "blink"), engine/companion.js (hoverBob) and
 // engine/props.js (thinkPixels). desktop/tests/pacing.test.mjs holds this against every design's drawing.
 import { hash } from '../engine/core.js';
@@ -50,5 +51,5 @@ const nextOf = (ms, now) => (Math.floor(now / ms) + 1) * ms;
 export function nextStep(me, now, quick = 0) {
   const pose = me.pose || {}, own = me.design?.body || {}, body = me.look?.design?.body || own;   // (a skin can have drawings of its own)
   return Math.min(cycleStep(body, pose, now, quick), flickerStep(body, now), body.blink ? nextOf(body.blink.period, now) : Infinity,
-    own.bob && floats(me) ? bobStep(own.bob, now) : Infinity, me.think ? nextOf(THINK_MS, now) : Infinity);
+    own.bob && floats(me) ? bobStep(own.bob, now) : Infinity, me.nextPicture ?? Infinity, me.think ? nextOf(THINK_MS, now) : Infinity);
 }

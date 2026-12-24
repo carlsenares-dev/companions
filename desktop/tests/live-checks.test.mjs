@@ -110,6 +110,62 @@ test("a Show me from the settings window counts only when the window's page got 
   assert.match(deaf.failed[0].detail, /never got an answer/);
 });
 
+// ---------- what isn't saved when the window closes or the app quits ----------
+const unsaved = wrong => run([].concat(wrong), { only: ['unsaved'] });
+const CLOSED = 'closed while the app can not keep it', QUIT = 'Quit while the app can not keep it';
+test('what the app can not keep is named when the window closes and when the app quits, in less than a minute', async () => {
+  const r = await unsaved([]);
+  only(r.failed); only(r.open);
+  assert.match(r.one(QUIT).detail, /^the second one took \d+ ms$/);
+  assert.ok(r.results.reduce((sum, { seconds }) => sum + seconds, 0) < 60);
+  assert.ok(!r.notes.some(n => n.includes('held')));
+});
+
+test('a window that closes and an app that quits without a word fail, each for itself', async () => {
+  const closes = await unsaved('closes though something is not saved');
+  only(closes.failed, CLOSED);
+  assert.equal(closes.failed[0].detail, 'the settings window closed and said nothing');
+  const quits = await unsaved('quits though something is not saved');
+  only(quits.failed, QUIT);
+  assert.match(quits.failed[0].detail, /the app is gone \(exit code 0\)/);
+});
+
+test('both have to be named, with how to go on', async () => {
+  const one = await unsaved('names only the last');
+  only(one.failed, CLOSED, QUIT);
+  assert.match(one.failed[0].detail, /but \["Waves: This isn’t saved yet\. Close the window again/);
+  const how = await unsaved('after Quit it says how to close');
+  only(how.failed, QUIT);
+  assert.match(how.failed[0].detail, /and "Quit again to quit anyway, /);
+});
+
+test('a held Quit that ends the app all the same later, and one that can not be asked for again, fail', async () => {
+  const later = await unsaved('a held Quit goes on');
+  only(later.failed, QUIT);
+  assert.match(later.failed[0].detail, /the app ended by itself/);
+  const never = await unsaved('each Quit is held');
+  only(never.failed, QUIT);
+  assert.match(never.failed[0].detail, /it still ran 15 s after Quit/);
+});
+
+test('what was asked for meanwhile has to be there later', async () => {
+  const lost = await unsaved('what waited is lost');
+  only(lost.failed, CLOSED);
+  assert.match(lost.failed[0].detail, /^both are kept: after 20 s there is Sunset, Waves$/);
+});
+
+test('an app that keeps everything all the while had nothing to say', async () => {
+  const r = await unsaved('the app keeps things all the while');
+  only(r.failed);
+  only(r.open, CLOSED, QUIT);
+});
+
+test('a Quit that is held for nothing is asked for again, and the report says so', async () => {
+  const r = await run(['Quit is held for nothing'], { only: ['start'] });
+  only(r.failed);
+  assert.deepEqual(r.notes.filter(n => n.includes('held')), ["start: Quit was held, since something wasn't saved, and asked for a second time"]);
+});
+
 // ---------- a companion somebody makes ----------
 const making = wrong => run([].concat(wrong), { only: ['made'] });
 test('a made companion: four starts, and each check says what it saw', async () => {

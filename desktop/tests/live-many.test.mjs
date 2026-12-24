@@ -308,8 +308,8 @@ test('what is asked for reaches the run as it is, and nothing else does', { skip
   const step = name => jobs.app.steps.find(s => s.name === name).run;
   const bash = (script, env) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], { encoding: 'utf8', env: { PATH: process.env.PATH, COMMIT: 'a'.repeat(40), AGAINST: '', SEED: '1', MINUTES: '120', RUNNER_TEMP: '/tmp/x y', ...env } });
   const ask = env => bash(step('What to run'), env).status;
-  for (const STEPS of ['', '1,5,20,50,all', 'all', '7', 'weather', 'snowfall']) assert.equal(ask({ KIND: 'many', STEPS }), 0, STEPS);
-  for (const STEPS of ['0', '1,', ',1', '1 5', 'all;ls', '$(ls)', '1,5\n6', '5,weather', 'weather,5', 'weather;ls', 'snowfall,weather']) assert.equal(ask({ KIND: 'many', STEPS }), 2, STEPS);
+  for (const STEPS of ['', '1,5,20,50,all', 'all', '7', 'rest:5,20', 'weather', 'snowfall']) assert.equal(ask({ KIND: 'many', STEPS }), 0, STEPS);
+  for (const STEPS of ['0', '1,', ',1', '1 5', 'all;ls', '$(ls)', '1,5\n6', '5,weather', 'weather,5', 'weather;ls', 'snowfall,weather', 'rest:', 'rest:weather', 'rest:snowfall', '5,rest:20']) assert.equal(ask({ KIND: 'many', STEPS }), 2, STEPS);
   assert.equal(ask({ KIND: 'app', STEPS: '' }), 0, 'the other kind has none');
   for (const STEPS of ['', 'T1', 'T1,T6,T8']) assert.equal(ask({ KIND: 'press', STEPS }), 0, STEPS);
   for (const STEPS of ['T9', 'T1,', 'T1 T2', 'all', 'T1;ls', 'T1\nls']) assert.equal(ask({ KIND: 'press', STEPS }), 2, STEPS);
@@ -321,6 +321,7 @@ test('what is asked for reaches the run as it is, and nothing else does', { skip
   const called = env => bash(`node() { printf '%s|' "$@"; }\n${step('Live through it')}`, env).stdout;
   assert.equal(called({ KIND: 'many', STEPS: '1,all', RUNNER_OS: 'macOS' }), 'desktop/tests/live/many.mjs|--from|/tmp/x y/after|--steps|1,all|--app|/tmp/x y/apps/after/Companions.app|--out|/tmp/x y/numbers|');
   assert.equal(called({ KIND: 'many', STEPS: 'snowfall', RUNNER_OS: 'Windows' }), 'desktop/tests/live/many.mjs|--from|/tmp/x y/after|--steps|weather|--turns|off,alone,off,alone,off,falling,off|--runs|resting|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|');
+  assert.equal(called({ KIND: 'many', STEPS: 'rest:5,20', RUNNER_OS: 'macOS' }), 'desktop/tests/live/many.mjs|--from|/tmp/x y/after|--steps|5,20|--at-rest|--app|/tmp/x y/apps/after/Companions.app|--out|/tmp/x y/numbers|');
   assert.equal(called({ KIND: 'many', STEPS: '', AGAINST, RUNNER_OS: 'Windows' }), `desktop/tests/live/many.mjs|--from|/tmp/x y/after,/tmp/x y/before|--against|/tmp/x y/apps/before/companions.exe|--note|Before: ${AGAINST}, after: ${'a'.repeat(40)}|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|`);
   assert.match(called({ KIND: 'app', STEPS: 'weather', RUNNER_OS: 'Windows' }), /\/long\.mjs\|--for\|120\|--seed\|1\|--weather\|--app\|/);
   assert.equal(called({ KIND: 'app', STEPS: '1,all', RUNNER_OS: 'Windows' }), 'desktop/tests/live/long.mjs|--for|120|--seed|1|--app|/tmp/x y/apps/after/companions.exe|--out|/tmp/x y/numbers|');

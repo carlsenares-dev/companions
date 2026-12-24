@@ -504,12 +504,19 @@ async function tour([nova, zuzu]) {
   runtime.setOptions({ alive: true });
   await until(() => !one('.notice'), 'the end of the pause');
 
-  // closing while something isn't saved: each of the reasons
-  const closing = async (what, over) => {
-    app.tell({ type: 'closing', ticket: 1 });
-    await until(() => one('.notice')?.textContent.includes(t('closing.again')), what);
-    await visit(`closing, ${what}`);
+  // closing while something isn't saved: each of the reasons, and the same for Quit, which says afterwards that all is saved
+  const says = key => one('.notice')?.textContent.includes(t(key));
+  const closing = async (what, over, { quits = false } = {}) => {
+    app.held = quits ? 'quit' : 'closing';
+    app.tell({ type: 'closing', ticket: 1, wait: 700 });
+    await until(() => says(quits ? 'closing.quitAgain' : 'closing.again'), what);
+    await visit(`${quits ? 'quitting' : 'closing'}, ${what}`);
     over();
+    if (quits) {
+      await until(() => says('closing.saved'), 'that all is saved');
+      await visit('quitting, all is saved by now');
+      focusOn('notice:0').click();
+    }
     await until(() => !one('.notice'), 'the end of that message');
   };
   app.fail.store_set = 'write-failed';
@@ -522,6 +529,9 @@ async function tour([nova, zuzu]) {
   const itComes = late('made_save');
   focusOn('made:arms:wide').click();
   await closing('a companion on its way', itComes);
+  const itComesLater = late('made_save');
+  focusOn('made:arms:auto').click();
+  await closing('a companion on its way', itComesLater, { quits: true });
   await made.change(nova, { arms: 'auto' });
 
   // a file held over the window

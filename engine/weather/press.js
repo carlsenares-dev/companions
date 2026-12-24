@@ -18,11 +18,11 @@ import { tallAt } from './field.js';
 const FLOOR = 'floor';
 const overlap = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
-// `things`: the runtime's. `ball`: ball.js. inTheWay(heap, x1, x2): whether a snowman stands there. covered(): whether a window covers the page. calm(): whether there is to be less motion.
-export function createPress({ kind, things, ball, inTheWay = () => false, covered = () => false, calm = () => false }) {
+// `things`: the runtime's. `ball`: ball.js. inTheWay(heap, x1, x2): whether a snowman stands there; standing(): another number whenever that may have changed. covered(): whether a window covers the page. calm(): whether there is to be less motion.
+export function createPress({ kind, things, ball, inTheWay = () => false, standing = () => 0, covered = () => false, calm = () => false }) {
   const own = kind.press;
   let field = null, added = false;
-  let mark = null, moved = 0, due = 0;                   // the world as the snow saw it last (field.js), since when it has been like that, and when the boxes are worked out again
+  let mark = null, moved = 0, due = 0, stood = 0;        // the world as the snow saw it last (field.js), since when it has been like that, when the boxes are worked out again, and what stood there the last time
   // heap: whose snow it is, or null: this one has no hill now; from, to: its first column and the one after its last, in the numbers of the heap's pattern. boxes: [{ x, y, width, height }] or null; fits: those of
   // them that are within what is drawn, looked for when so many pictures of heaps had been made (`drawn`).
   const hills = Array.from({ length: own.hills }, (_, i) => {
@@ -189,8 +189,9 @@ export function createPress({ kind, things, ball, inTheWay = () => false, covere
       if (field.mark !== mark) { mark = field.mark; moved = at; }
       if (at - moved < kind.windows.still) { for (const hill of hills) hill.boxes = null; due = at; return; }
       if (ball.now()?.state === 'inHand') { due = at; return; }
-      if (at < due) return;
-      due = at + own.every;
+      // (Where a ball has just been set down it takes the press, and no hill does any more.)
+      if (at < due && stood === standing()) return;
+      due = at + own.every; stood = standing();
       workOut();
     },
     // Whether there is a hill at x that can be pressed into, whether it gave way just now or not: nobody rubs there (rub.js).
