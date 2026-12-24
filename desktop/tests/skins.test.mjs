@@ -130,3 +130,40 @@ test('more than 64 colors: the window stays once and says what isn’t kept, and
   assert.equal(await app.closeSettings(), true);
   await app.close();
 });
+
+test('the window closes while a discarded skin comes back, or can’t: the words have its name', { timeout: 60000 }, async t => {
+  const server = await servePages(), browser = await launchBrowser();
+  t.after(async () => { await browser.close(); server.close(); });
+  const kept = { files: new Map(), store: { language: 'en' }, cast: ['bit'] }, app = await startApp({ browser, server, kept }), settings = await app.openSettings();
+  await settings.evaluate(HANDS);
+  const does = code => settings.evaluate(`(() => { ${code} })()`), notMine = words => !words.includes(STRINGS['made.mySkin']);
+  const until = async (done, what) => { for (const end = Date.now() + 10000; !done(); await sleep(20)) if (Date.now() > end) assert.fail(`never: ${what}`); };
+  await does(`__companions.panel.choose('bit')`);
+  await settings.until(`hands.on('skins:make')`, 'the button');
+  await does(`hands.click('skins:make')`);
+  await settings.until(`hands.one('.ed-paper')`, 'the grid');
+  await does(`const name = hands.one('.ed-name'); name.focus(); name.value = 'Sunset'; name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    hands.color('${RED}'); hands.stroke(${JSON.stringify(JACKET[0])}); hands.click('back');`);
+  await until(() => kept.drafts?.size === 1, 'the unfinished skin');
+  const key = `bit:${readDraft([...kept.drafts.values()][0]).source.id}`, discard = async () => {
+    await settings.until(`hands.on('skin:discard:${key}')`, 'Discard');
+    await does(`hands.click('skin:discard:${key}')`);
+    await settings.until(`hands.on('skin:undo:${key}')`, 'an Undo');
+    await until(() => !kept.drafts.size, 'it to go');
+  };
+  const closes = async () => { assert.equal(await app.closeSettings(), false); await settings.until(`hands.words().length`, 'why'); return (await does(`return hands.words()`)).join(' '); };
+  await discard();
+  app.gates.draft_restore = sleep(1500);
+  await does(`hands.click('skin:undo:${key}')`);
+  let words = await closes();
+  assert.ok(words.includes(`Sunset: ${STRINGS['closing.notYet']}`) && notMine(words), words);
+  await until(() => kept.drafts.size === 1, 'it to come back');
+  await until(() => !app.stayed, 'the app hears that all is saved');
+  await discard();
+  app.gates.draft_restore = sleep(300);
+  app.fail.draft_restore = true;
+  await does(`hands.click('skin:undo:${key}')`);
+  words = await closes();
+  assert.ok(words.includes('Sunset: ') && notMine(words), words);
+  await app.close();
+});

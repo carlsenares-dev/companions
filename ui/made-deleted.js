@@ -15,7 +15,9 @@ const PICTURE = { w: 48, h: 44 };
 const midnight = time => new Date(time).setHours(0, 0, 0, 0);
 
 // ctx: { made, runtime, skins() gives skins-menu.js or null, redraw(), during(job) counts what is under way, focus(key, …), say(text) for screen readers,
-//   isBack(row, answer): one is back; true when that led to another page }.
+//   tell(text) says it above the menu, sees(page) as in made.js,
+//   isBack(row, answer, isHere): one is back; true when that led to its page, or was said. isHere: whether somebody still sees the
+//   page where they asked. If not, no page is opened and the keyboard stays where it is }.
 export function createDeleted(ctx) {
   const { made, runtime, redraw, during } = ctx, SKIN = 'companion-skin';
   // rows: as made.deleted gives them. In one that something was said of: failed (that), and over (it isn't in the list
@@ -51,7 +53,7 @@ export function createDeleted(ctx) {
     if (row.isBusy) return;                    // pressed twice
     Object.assign(row, { isBusy: true, failed: null });
     redraw();
-    const back = await made.restoreDeleted(row), at = list.rows.indexOf(row);
+    const back = await made.restoreDeleted(row), at = list.rows.indexOf(row), isHere = ctx.sees('make');
     row.isBusy = false;
     if (back.refused) {
       const { code, text } = back.refused;
@@ -63,10 +65,10 @@ export function createDeleted(ctx) {
     }
     list.rows = list.rows.filter(one => one !== row);
     load();
-    if (ctx.isBack(row, back)) return;
-    ctx.say(back.became === 'as-new' ? `${nameOf(row)}: ${back.text}` : t('made.isBack', { name: nameOf(row) }));
+    if (ctx.isBack(row, back, isHere)) return;
+    (isHere ? ctx.say : ctx.tell)(back.became === 'as-new' ? `${nameOf(row)}: ${back.text}` : t('made.isBack', { name: nameOf(row) }));
     redraw();
-    ctx.focus(`continue:${back.id}`, 'made:bin');
+    if (isHere) ctx.focus(`continue:${back.id}`, 'made:bin');
   });
 
   function when(at) {
