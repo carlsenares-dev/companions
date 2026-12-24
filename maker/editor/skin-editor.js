@@ -46,7 +46,7 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
 
   // What the host is told of a step: what the skin is with it.
   const telling = createTelling(about => {
-    const { skin: made, problem = null } = work.workedOut(about), answer = onChange(made, about.name, problem && 'unchanged');
+    const { skin: made, problem = null } = work.workedOut(about), answer = onChange(made, about.name, problem);
     return problem === 'colors' ? Promise.resolve(answer).then(() => false) : answer;
   });
 
