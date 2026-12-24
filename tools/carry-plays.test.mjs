@@ -1,5 +1,5 @@
 // What somebody colors on a companion that has animations goes into their pictures too (maker/carry-plays.js).
-//   node --test tools/carry-plays.test.mjs        RUNS=500 for more companions by chance, SEED=1000 for others. EVERY=1 holds every stroke and
+//   node --test tools/carry-plays.test.mjs        RUNS=500 for more companions by chance, SEED=1000 for others (or node tools/carry-plays.test.mjs 500 1000). EVERY=1 holds every stroke and
 //                                                 every beginning on every companion there is against what a beginning would give (a minute or two)
 import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
@@ -14,14 +14,15 @@ import { lookFor } from '../engine/skins.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
 import { openCarry } from '../maker/carry-plays.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
+import { foundAgain } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
-import { PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
+import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
 import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
 import { animated, flat, given, lettersOf, playId } from './lib/made-plays.mjs';
 import { coloredFor, skinId } from './lib/made-skins.mjs';
 import { SECOND, STROKE, anyStroke, everybody, strokesOn } from './lib/strokes.mjs';
 
-const RUNS = Number(process.env.RUNS) || 120, SEED = Number(process.env.SEED) || 0;
+const [runs, seed] = process.argv.slice(2).map(Number), RUNS = Number(process.env.RUNS) || runs || 120, SEED = Number(process.env.SEED) || seed || 0;
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const RED = STROKE, PINK = SECOND, ANEW = '#0badf0';
@@ -101,11 +102,36 @@ test('on a side made from the front only what has a color of the stroke is carri
   assert.ok(answer.squares > 0);
 });
 
+// (As the editor does it: what the other kind has is looked for then, and on the way back too.)
+const asKind = (source, kind) => ['front', 'side'].reduce((of, view) => foundAgain(of, view), setKind(source, kind));
+
+test('another kind of body and back again is the same companion', () => {
+  const kinds = new Set();
+  let trips = 0;
+  everybody().forEach(([name, make], n) => {
+    const plain = !name.startsWith('a copy') || n % 6 === 0 || process.env.EVERY ? make() : null;
+    if (!plain) return;
+    const before = begun(plain, 'hop'), { nose } = strokesOn(before, 'front'), straight = nose && carried(before, nose);
+    if (!straight?.source) return;
+    for (const kind of KINDS.filter(kind => kind !== before.kind)) {
+      const away = asKind(nose, kind);
+      assert.deepEqual(carried(before, away), { none: 'different' }, `${name} as ${kind}`);
+      const answer = carried(before, asKind(away, before.kind));
+      assert.deepEqual([answer.none, answer.squares, answer.plays], [undefined, straight.squares, straight.plays], `${name} as ${kind} and as it was again`);
+      kinds.add(`${before.kind} ${kind}`);
+      trips++;
+    }
+  });
+  assert.ok(trips > 50 && kinds.size === 6, `${trips} of them, ${[...kinds]}`);
+});
+
 test('another body, another side and parts somewhere else are too much to say which square is which', () => {
   const before = begun(begun(person, 'hop'), 'step', { view: 'side', n: 2 }), different = { none: 'different' };
   assert.deepEqual(carried(before, withNose(setKind(before, 'noLegs'))), different);
   assert.deepEqual(carried(before, withNose(setSide(before, { from: 'drawn', ...before.front }))), different);
   assert.deepEqual(carried(before, withNose(setPart(before, 'front', 'legs', marked([3, 10, 4, 13], [7, 10, 8, 13])))), different);
+  // (Something hanging counts for one that walks as well.)
+  assert.deepEqual(carried(before, withNose(setPart(before, 'front', 'hanging', marked([5, 7, 6, 9])))), different);
   const eyes = { how: 'added', style: 'bead', at: [[4, 3], [7, 3]], w: 1, h: 2, color: '#1b2a40' }, ready = begun(frozen(setPart(person, 'front', 'eyes', eyes)), 'hop');
   assert.deepEqual(carried(ready, withNose(setPart(ready, 'front', 'eyes', { ...eyes, at: [[4, 2], [7, 2]] }))), different);
   const motley = [RED, PINK, ANEW, '#00ff00'].reduce((source, color, i) => paint(source, 'front', PERSON.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && (c + r) % 4 === i ? [[c, r]] : []))), color), before);
@@ -552,6 +578,8 @@ test('every companion there is, as a copy, with strokes: its pictures are as a b
       const strokes = Object.entries(strokesOn(source, painted)), some = process.env.EVERY ? strokes : [0, 3].map(k => strokes[(n + k + (painted === 'side' ? 1 : 0)) % strokes.length]).filter(Boolean);
       some.forEach(([stroke, after], k) => {
         for (const view of painted === 'front' && !viewOf(source, 'side') && !source.faces ? ['front', 'side'] : [painted]) for (const way of process.env.EVERY ? ways : [ways[(n + k) % ways.length]]) {
+          // (What is colored beside an eye moves the eyes of such a side. A test of its own holds that against the eyes: see below.)
+          if (view !== painted && /blush|glasses/.test(stroke)) continue;
           const got = beside(source, after, view, way, /gone|hole/.test(stroke)), its = view === painted ? count.drawn : count.made;
           for (const state of got?.states ?? []) its[state]++;
           if (got?.answer.source) { asked++; if (!carried(source, got.answer.source).none) names.again.push(`${name} ${stroke} ${painted}→${view} ${way}`); }
@@ -565,8 +593,49 @@ test('every companion there is, as a copy, with strokes: its pictures are as a b
   assert.ok(n > 140, `${n} companions`);
   assert.ok(share(count.drawn, 'exact') > 0.9 && share(count.drawn, 'exact', 'stroke') > 0.95, `on a drawing: ${JSON.stringify(count.drawn)}`);
   assert.ok(share(count.made, 'exact', 'stroke') > 0.8, `on a side made from the front: ${JSON.stringify(count.made)}`);
-  for (const its of Object.values(count)) assert.ok(share(its, 'odd') < 0.02, `odd ones: ${names.odd.join(', ')}`);
+  // (A beginning has the body of a side made from the front wider, or its eyes elsewhere, and the pictures have it as it was: so more of those differ.)
+  for (const [its, most] of [[count.drawn, 0.02], [count.made, 0.1]]) assert.ok(share(its, 'odd') < most, `odd ones: ${names.odd.join(', ')}`);
   assert.ok(names.again.length <= 1 + asked * 0.002, `asked again something is left: ${names.again.join(', ')}`);
+});
+
+// (What the build step makes room for: it moves the eyes of such a side, and the pictures keep theirs.)
+test('on a side made from the front what was colored near an eye stays as near to it, and no eye is painted over', () => {
+  const block = everybody().find(([name]) => name === 'the shape block')[1](), round = everybody().find(([name]) => name === 'the shape round')[1](), beginning = source => begun(source, 'hop', { view: 'side' });
+  // R: the stroke, e: an eye.
+  const rowsOf = source => { const { colors } = playToOpen(source, made(source).design), { art } = playOf(source).pictures[0], eye = new Set(eyesOf(source)); return art.map(row => [...row].map(ch => { const color = ch === '.' ? ch : colors[ch].slice(0, 7).toLowerCase(); return color === RED ? 'R' : color === '.' ? '.' : eye.has(color) ? 'e' : '-'; }).join('')); };
+  const all = (source, ...strokes) => { const before = beginning(source), after = strokes.reduce((of, stroke) => strokesOn(of, 'front')[stroke], before); return rowsOf(carried(before, after).source); };
+  assert.ok(rowsOf(beginning(block)).includes('-----ee--ee-'));
+  assert.equal(all(block, 'blush').filter(row => row === '----ReeRReeR').length, 3);
+  // The body got wider as well: what is beside it goes up to it, and not as far as an eye went.
+  const both = all(round, 'glasses', 'wider');
+  assert.equal(both.filter(row => row === '----ReeR-eeRR.').length + both.filter(row => row === '----ReeR-ee-R.').length, 3, both.join('\n'));
+  let asked = 0;
+  for (const [name, make] of everybody()) for (const isReady of [false, true]) {
+    let plain = make();
+    if (!plain || plain.faces || viewOf(plain, 'side') || (isReady && !plain.front.eyes.boxes?.length)) continue;
+    if (isReady) plain = setPart(plain, 'front', 'eyes', { how: 'added', style: 'bead', color: '#101040', at: plain.front.eyes.boxes.slice(0, 2).map(([c, r]) => [c, r]) });
+    const before = beginning(plain), carry = openCarry(before, { build }), eye = eyesOf(before), count = source => { const { colors } = playToOpen(source, made(source).design); return playOf(source).pictures.map(({ art }) => [...art.join('')].filter(ch => ch !== '.' && eye.includes(colors[ch].slice(0, 7).toLowerCase())).length); };
+    for (const strokes of [['blush'], ['glasses'], ['blush', 'wider'], ['glasses', 'wider'], ['blush', 'tail'], ['glasses', 'tail']]) {
+      const after = strokes.reduce((of, stroke) => strokesOn(of, 'front')[stroke] ?? of, before), { source } = carry.look(after);
+      if (!source) continue;
+      asked++;
+      assert.deepEqual(count(source), count(before), `${name}${isReady ? ' with ready eyes' : ''}, ${strokes.join(' and ')}: squares of its eyes`);
+    }
+  }
+  assert.ok(asked > 150, `${asked} of them`);
+});
+// The colors that only its eyes have, from the side.
+function eyesOf(source) {
+  const { art, parts, colors } = standingFigure(made({ ...source, plays: undefined, picks: {} }).design, 'side', { colors: source.colors }), isEye = new Set(parts.eyes.flat().map(String)), its = [new Set(), new Set()];
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') its[isEye.has(String([c, r])) ? 1 : 0].add(colors[ch].slice(0, 7).toLowerCase()); }));
+  return [...its[1]].filter(color => !its[0].has(color));
+}
+
+test('a ready eye is no gap beside the body: a foot that stands alone beside one is colored, and the eye stays', () => {
+  const eye = { how: 'added', style: 'bead', at: [[2, 4]], color: '#42c7c5' }, plain = drawing(['CCCC', 'CCCC', 'CCCC', '....', 'C..C', '....', '....'], { kind: 'noLegs', colors: { C: '#b32981' }, eyes: eye });
+  const before = begun(plain, 'hop', { view: 'side' }), { source } = carried(before, paint(before, 'front', [[0, 4]], RED)), [was, now] = [before, source].map(of => seen(of)[0].at(-3).split(' '));
+  assert.equal(was[0], was[3]);
+  assert.deepEqual(now, [RED, ...was.slice(1)]);
 });
 
 // ---------- by chance ----------
@@ -600,7 +669,9 @@ test('companions, animations and strokes by chance: nothing of anybody\'s is los
 
 // Every square in a color that somebody only gave a picture is there after as before, as many in each picture.
 function assertTheirs(plain, after, answer, about) {
-  const own = new Set(Object.keys(after.colors).filter(ch => !Object.hasOwn(plain.colors, ch) && !lettersOf({ pictures: [after.front, after.side].filter(one => one?.art) }).has(ch))), theirs = ({ art }) => art.map((row, r) => [...row].flatMap((ch, c) => (own.has(ch) ? [`${ch}${c - Math.floor(row.length / 2)},${r - art.length}`] : []))).flat();
+  // (Ready eyes and arms have colors that no drawing has. They are the companion's all the same.)
+  const design = made(plain).design, its = new Set(['front', 'side'].flatMap(view => { const figure = standingFigure(design, view, { colors: plain.colors }); return [...new Set((figure?.art ?? []).join('').replaceAll('.', ''))].map(ch => figure.colors[ch].slice(0, 7).toLowerCase()); }));
+  const own = new Set(Object.keys(after.colors).filter(ch => !Object.hasOwn(plain.colors, ch) && !its.has(after.colors[ch].slice(0, 7).toLowerCase()) && !lettersOf({ pictures: [after.front, after.side].filter(one => one?.art) }).has(ch))), theirs = ({ art }) => art.map((row, r) => [...row].flatMap((ch, c) => (own.has(ch) ? [`${ch}${c - Math.floor(row.length / 2)},${r - art.length}`] : []))).flat();
   after.plays.forEach((play, k) => play.pictures.forEach((one, i) => {
     const [was, now] = [one, answer.source.plays[k].pictures[i]].map(theirs), into = answer.plays.find(({ id }) => id === play.id)?.pictures.find(its => its.i === i);
     assert.ok(now.length >= was.length, `${about}: ${play.name}, picture ${i}: ${was} and then ${now}`);
@@ -620,11 +691,13 @@ function assertSkins(before, after, answer, about) {
       for (const { i, art } of pictures) {
         const old = source.pictures[i].art, drawn = shown(is, key, play.view, play, i);
         if (play.as === 'fly') continue;
-        const odd = ways(old, art).map(([dc, dr]) => art.flatMap((row, r) => [...row].flatMap((ch, c) => {
-          if (ch === '.' || old[r - dr]?.[c - dc] === ch) return [];
+        // (A letter there are as many of as before is none that came.)
+        const countIn = (rows, ch) => rows.join('').split(ch).length, stays = new Set([...new Set(old.join(''))].filter(ch => countIn(old, ch) === countIn(art, ch)));
+        const least = all => all.map(([dc, dr]) => art.flatMap((row, r) => [...row].flatMap((ch, c) => {
+          if (ch === '.' || stays.has(ch) || old[r - dr]?.[c - dc] === ch) return [];
           const at = `${c - Math.floor(row.length / 2)},${r - art.length + 1}`, color = drawn.get(at);
           return color === undefined || should.has(color) ? [] : [`${at} is ${color}`];
-        }))).reduce((a, b) => (b.length < a.length ? b : a));
+        }))).reduce((a, b) => (b.length < a.length ? b : a)), usual = least(ways(old, art)), odd = usual.length ? least(ways(old, art, 4)) : usual;
         if (key === 'original') assert.deepEqual(odd, [], `${about}: ${source.name}, picture ${i}, not one of ${[...should]}`);
         others.push(...odd.map(one => `${about}: ${source.name}, picture ${i} in ${key}: ${one}, not one of ${[...should]}`));
       }
@@ -633,8 +706,9 @@ function assertSkins(before, after, answer, about) {
   return others;
 }
 // How many columns and rows a picture can have got at the left and on top: any of those it has more of, or less.
-function ways(old, art) {
-  const upTo = n => Array.from({ length: Math.abs(n) + 1 }, (_, i) => Math.sign(n) * i);
+// more: also so many further on. (With a row more under its body all of it stands a row higher.)
+function ways(old, art, more = 0) {
+  const upTo = n => Array.from({ length: Math.abs(n) + 1 + 2 * more }, (_, i) => Math.min(0, n) - more + i);
   return upTo(art.length - old.length).flatMap(dr => upTo(art[0].length - old[0].length).map(dc => [dc, dr]));
 }
 // What the engine draws of it in a skin, squares counted from the middle and the ground: when it stands, or in a picture of an animation.

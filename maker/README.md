@@ -178,15 +178,13 @@ if (answer?.source) offer(answer.squares, () => history.push(answer.source));   
 - What somebody did in a picture is never changed, and an animation in which a stroke is already, in at least one picture, doesn't get it again: so what was moved or erased there stays like that.
 - `node --test tools/carry-plays.test.mjs` holds it against a beginning: a companion that is colored first and gets its animation then should have the same pictures as one that got it before.
 
-In the editor (`editor/carrying.js`) that is a quiet line under the preview, "Your 2 animations don't have your changes yet.", with a button that is one step. Nobody has to answer it, and "Use it" doesn't ask. `node tools/check-editor.mjs ownCarry`.
-
 Its limits:
-  - A side made from the front gets what was colored, and else stays as it is. (Its body, its eyes and its limbs can move by a column with a stroke.)
+  - A side made from the front gets what was colored, and else stays as it is. (Its body, its eyes and its limbs can move by a column or two with a stroke.) What was colored beside an eye is beside it there too, so between two eyes there can be less of it.
   - A ready arm or leg goes further out with a wider body or a tail, unless something is in its way there. One that lies over the body stays where it was, and so does one that is partly hidden. What was colored lies over it then.
   - Of several rows that are alike nobody can say which one is missing in a picture. A stripe can be one row higher or lower there than a beginning would have it, and what was colored on the row that is missing isn't in that picture.
   - What was colored on an arm goes along with that arm: where it's raised, it isn't beside the body.
   - What hangs on something that moves by itself in a picture, and touches it nowhere there, stays out of that picture.
-  - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer.
+  - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer. (Once the companion is as it was again, there is.)
   - Where somebody moved half of a picture by a pixel, a stroke in rows of one color can be a pixel further on there.
   - Asked again with the old `before`, a few companions of one color get something offered once more. With the new source as `before` that can't be.
 
@@ -208,7 +206,6 @@ import { createEditor } from './maker/editor/editor.js';
 import { checkDesign } from './maker/stage-check.js';
 
 const editor = createEditor(root, { source, name, check: checkDesign,   // root: an element or a ShadowRoot; no source: it asks what it will be
-  used: made.drawing(id)?.source ?? null,                               // what the companion was last used with, also when a draft of it is opened: what was colored since is offered to its own animations
   begins: false,                                                        // true for a source that is something new, as a copy of one of ours: its colors get their names then
   others: () => [{ name: 'Bit', colors: ['#3db4f5'] }],                 // whose colors are at hand in the chooser, asked for each time it opens; the menu gives the companions on screen
   isOn: action => can(companion, action),                               // whether its own switch for an action (engine/catalog.js) is on; left out, the editor says nothing about it
@@ -248,7 +245,6 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 | `films.js` | the small pictures on the tiles: asks the worker below for them, one at a time |
 | `own-moves.js` | which animations somebody drew stand in which row, which are on, and why one that is on isn't played; pure, for tests in Node |
 | `own-rows.js` | how those look: the button for a new one over the rows, a line for each with its picture, its name, Change and Delete, and the ones for a moment the companion doesn't have any more |
-| `carrying.js` | what was colored on the companion and isn't in those yet: found out after each step, offered in the line under the preview, and put in with one press. What it goes by is at its top; without a page, `node --test tools/editor-carrying.test.mjs` |
 | `play-visit.js` | drawing one: its editor in the place of the companion's until somebody is through with it |
 | `play-draft.js` | what the host has meanwhile, and what is kept at the end; pure, for tests in Node |
 | `kit.js`, `icons.js`, `styles.js` | what they share |
@@ -299,7 +295,7 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - When there's no room for it the bar says so, and Back and "Use it" wait until it's smaller. The host is told all the same, so whoever closes everything then loses nothing the host can hold. With no letter left for one more color the last state that could go in is what stays. As long as one of these keeps somebody there the bar says which, also once a picture can't be shown on top of it. And "Draft kept" is only said of what is on the screen: not of an older state the host managed to keep later (`isNewest` in `play-draft.js`, `waits` in `telling.js`).
 - One the companion can't play now, because it looks different or is another character, is colored and kept like any other. It waits: the words say so, "Use it" is off, and once it has another moment, or the companion is as before, it plays.
 - Known limits: a companion with two ways to travel that are seen from different sides mostly takes the first one when its animation is picked, so the one trip after the click may show little of it. The animation's own screen shows all of it. And while an animation still fits beside the others, "Add picture" goes by the room there is beside them: with nearly as many pictures in the others as there may be, it can say that there's no room although this one alone could have more. Taking one of the others off gives it. And with all 64 colors taken, one that would do with colors the others have can still be said to be too many; Undo leads out.
-- `node --test --test-concurrency=1 tools/editor-moves.test.mjs tools/editor-own-moves.test.mjs tools/editor-own-rows.test.mjs tools/editor-visit.test.mjs tools/plays-way-outside.test.mjs` (the last one also does steps by chance: `WAY_RUNS=200 WAY_SEED=0` for more of them), and on the page `node tools/check-editor.mjs moves ownMoves ownDrafts ownKeys ownSizes ownCarry ownClose`.
+- `node --test --test-concurrency=1 tools/editor-moves.test.mjs tools/editor-own-moves.test.mjs tools/editor-own-rows.test.mjs tools/editor-visit.test.mjs tools/plays-way-outside.test.mjs` (the last one also does steps by chance: `WAY_RUNS=200 WAY_SEED=0` for more of them), and on the page `node tools/check-editor.mjs moves ownMoves ownDrafts ownKeys ownSizes ownClose`.
 
 ## The editor of a skin
 
