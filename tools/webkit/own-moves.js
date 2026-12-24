@@ -5,6 +5,8 @@
 //   ownDrafts    what the host has while one is drawn, whichever way somebody leaves, and what the bar says
 //   ownKeys      all of it with the keyboard alone, and where it is afterwards
 //   ownSizes     every size of the window, light and dark, left to right and the other way
+//   ownCarry     what is colored on the companion once it has some: the line that offers to put it into them, its button, "See them", Undo,
+//                with the mouse and with the keyboard alone, and in every size, without anything moving when it comes and goes
 //   ownClose     the companion's editor rests meanwhile and is as it was, a host closes all of it while it's told the last step, and
 //                nothing is left when both are closed
 // kit: what editor.js has for all of them (see its open()).
@@ -273,6 +275,78 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
       applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
       check('their animations: in every size the way to one and the first of the open row are seen, nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 25) });
+    },
+
+    async ownCarry() {
+      const RIGHT = '’', plain = { does() {} };
+      let two = figure(); for (const [n, as] of [[1, 'sleep'], [2, 'idle']]) two = given(two, animated(two, as, n, plain));
+      const NOSE = [[7, 7]], CHEEK = [[5, 8]], offer = '.ed-preview .ed-carry button', see = at('carry:see'), OFFER = `Your 2 animations don${RIGHT}t have your changes yet.`, DONE = 'Your 2 animations have them now.';
+      const says = me => (me.one('.ed-preview .ed-words').hidden ? '' : me.one('.ed-preview .ed-carries, .ed-preview .ed-carried')?.textContent ?? me.one('.ed-preview .ed-words').textContent), offered = me => until(() => me.one(offer), 'the offer');
+      // Where what is under a pointer stands: the tabs with what is in them, the grid, and the buttons over it.
+      const spots = me => ['.ed-tabbed', '.ed-paper', '.ed-stage-place', '.ed-top', at('use')].map(what => { const { left, top, width, height } = me.one(what).getBoundingClientRect(); return [left, top, width, height].map(Math.round).join(' '); }).join(', ');
+      const all = (me, hex) => [0, 1].every(n => { const { source } = me.now(); return source.plays[n].pictures.every(({ art }) => [...art.join('')].some(ch => source.colors[ch]?.slice(0, 7).toLowerCase() === hex)); });
+
+      // With the mouse.
+      const me = open(two, { size: [1280, 800], used: two }); await ready(me); await pause(300);
+      check('nothing is said about its animations as long as they have everything', !says(me) && !me.one(offer) && !me.told.length, { says: says(me) });
+      await me.color(RED); const at1 = spots(me); await me.stroke(NOSE); me.send('pointerdown', CHEEK[0]); await pause(700);
+      check('while somebody holds a pointer on the grid nothing comes', !me.one(offer)); me.send('pointerup', CHEEK[0]);
+      await offered(me); const told = me.told.length;
+      check('a stroke later it says that they don’t have it, and one button puts it in', says(me) === OFFER && me.one(`${offer} .ed-full`).textContent === 'Change them, too' && !has(me, 0, RED) && told === 2, { says: says(me), told });
+      check('nothing moved when that came', spots(me) === at1, { before: at1, now: spots(me) });
+      await me.click(offer);
+      check('pressed, every picture of both has it, in one step, and it says so', me.told.length === told + 1 && all(me, RED) && says(me) === DONE && me.focus() === 'carry:see', { told: me.told.length - told, says: says(me), on: me.focus() });
+      check('nothing moved then either', spots(me) === at1, { before: at1, now: spots(me) });
+      await me.click(see);
+      check('“See them”: the tab “Animations”, the row of the first one open, the keyboard on it', me.focus() === `own:${playId(1)}` && me.one(at('moment:sleep')).getAttribute('aria-expanded') === 'true' && !me.one('.ed-moves').hidden && !me.one(see) && says(me) === DONE, { on: me.focus(), says: says(me) });
+      check('and the preview still plays', await until(() => me.can(at('use')), 'the preview'));
+      await me.key('z', undo); const back = [has(me, 0, RED), says(me)]; await me.key('z', redo);
+      check('Undo takes all of it back and offers it again, Redo brings it', !back[0] && back[1] === OFFER && all(me, RED) && says(me) === DONE, { back, says: says(me) });
+      await me.color(LIME); await me.stroke([[7, 8]]); await offered(me);
+      check('colored on, it is offered again', says(me) === OFFER && !has(me, 1, LIME));
+      await until(() => me.can(at('use')), '“Use it”'); await me.click(at('use')); await until(() => me.done.length, 'the companion');
+      check('“Use it” asks nothing: the companion has it, its animations don’t', me.done.length === 1 && !has(me, 0, LIME) && me.done[0].source.plays.length === 2, { done: me.done.length });
+      me.close();
+      const none = open(figure(), { size: [1280, 800] }); await ready(none); await none.color(RED); await none.stroke(NOSE); await pause(500);
+      check('for a companion without animations there is no such line and no place for one', !none.one(offer) && none.one('.ed-preview .ed-words').getBoundingClientRect().height === 0); none.close();
+
+      // With the keyboard alone.
+      const keys = open(two, { size: [1280, 800], used: two }); await ready(keys); await keys.color(RED); keys.paper().focus();
+      const reach = async (square, key = ' ') => { const { c, r } = square; for (let i = 0; i < 48; i++) { await keys.key('ArrowLeft'); await keys.key('ArrowUp'); } for (let i = 0; i < c; i++) await keys.key('ArrowRight'); for (let i = 0; i < r; i++) await keys.key('ArrowDown'); await keys.key(key); };
+      await reach({ c: 7, r: 7 }); await offered(keys);
+      const button = keys.one(offer); check('the Tab key gets to the button', button.tabIndex >= 0 && !button.hasAttribute('aria-disabled')); button.focus(); button.click(); await frame();
+      check('pressed with a key the keyboard is on “See them”', keys.focus() === 'carry:see' && all(keys, RED), { on: keys.focus() });
+      keys.on().click(); await frame(); check('and from there on the first of them', keys.focus() === `own:${playId(1)}`, { on: keys.focus() });
+      await keys.key('z', undo); await offered(keys); keys.one(offer).focus(); keys.one(offer).click(); await frame();
+      check('with that row open there is nothing to go to: the keyboard is on the grid', !keys.one(see) && keys.on() === keys.paper(), { on: keys.focus() }); keys.close();
+
+      // In every size, light and dark, left to right and the other way, and with wide letters: nothing moves, and nothing is cut off.
+      const bad = [], sizes = [[1280, 800], [1040, 686], [760, 520], [760, 462], [700, 520], [760, 380], [520, 760], [390, 760], [360, 700]], wider = new CSSStyleSheet(); wider.replaceSync(WIDER);
+      let part = figure(); for (const [n, as] of [[1, 'sleep'], [2, 'idle'], [3, 'idle']]) part = given(part, animated(part, as, n, plain));
+      for (const [theme, dir, letters] of [['light', 'ltr'], ['dark', 'rtl'], ['light', 'ltr', 'wide letters']]) for (const size of sizes) {
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
+        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        const name = `${size.join('x')} ${letters ?? theme}`, small = size[0] < 700; let me = null;
+        try {
+          me = open(part, { size, used: part }); await ready(me); await me.color(RED);
+          const seen = el => { const b = el?.getBoundingClientRect(); return !!b?.width && getComputedStyle(el).clipPath !== 'inset(50%)'; }, first = spots(me), words = () => me.one('.ed-preview .ed-words').getBoundingClientRect();
+          const looks = when => {
+            if (spots(me) !== first) bad.push(`${name}: ${when} something moved: ${first} -> ${spots(me)}`);
+            for (const el of me.all('.ed-preview .ed-words, .ed-preview .ed-words *')) if (seen(el) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(`${name}: ${when} ${el.className} is cut off`);
+            if (small && words().height > 46) bad.push(`${name}: ${when} the line is ${words().height} px high`);
+            const line = words(), room = me.one('.ed-preview').getBoundingClientRect(); if (line.left < room.left - .5 || line.right > room.right + .5 || line.bottom > room.bottom + .5) bad.push(`${name}: ${when} the line is outside of its card`);
+            bad.push(...look(me, { size, name: `${name}, ${when}` }));
+          };
+          await me.stroke(NOSE); await offered(me); looks('offered');
+          if (seen(me.one('.ed-carries')) === small || seen(me.one(`${offer} .ed-brief`)) !== small) bad.push(`${name}: ${small ? 'the sentence is there beside the button' : 'the sentence is missing'}`);
+          await me.click(offer); looks('pressed');
+          if (!seen(me.one('.ed-carried')) || seen(me.one(see)) === small) bad.push(`${name}: pressed, ${small ? '“See them” lies over the preview' : 'there is no “See them”'}`);
+          if (small && me.on() !== me.paper()) bad.push(`${name}: pressed, the keyboard is on ${me.focus()}`);
+          await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
+        } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
+      }
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      check('in every size the line comes and goes without moving anything, all of it can be read, and where the preview is small it is one row', !bad.length, { n: bad.length, bad: [...new Set(bad)].slice(0, 12) });
     },
 
     async ownClose() {
