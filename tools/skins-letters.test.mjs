@@ -8,13 +8,14 @@ import assert from 'node:assert/strict';
 import { squareColor } from '../engine/drawings.js';
 import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
+import { createPlayWork } from '../maker/editor/play-work.js';
 import { emptied, laid, pieceAt, pieceOf } from '../maker/editor/selection.js';
 import { build, sideToPaint } from '../maker/plans/free.js';
-import { addSkin, begun, changeColor, cleanSource, counted, fill, keepPlay, lay, mergeColors, paint, PAINT_LETTERS, removeSkin, setSide, uncounted, waitingIn, withSkins } from '../maker/source.js';
+import { addSkin, begun, changeColor, cleanSource, counted, fill, keepPlay, lay, mergeColors, paint, PAINT_LETTERS, playToOpen, removeSkin, setSide, uncounted, waitingIn, withSkins } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { coloredFor, skinId, withNames } from './lib/made-skins.mjs';
-import { animated, everyMoment, flat, given, lettersOf } from './lib/made-plays.mjs';
+import { animated, everyMoment, flat, given, lettersOf, playId } from './lib/made-plays.mjs';
 
 const RUNS = Number(process.env.RUNS) || 150, SEED = Number(process.env.SEED) || 0;
 const [A, B, C, D, E] = PAINT_LETTERS, BLUE = '#3db4f5', DARK = '#1f78c2', WHITE = '#ffffff', INK = '#1b2a40', PINK = '#ff5fa2', TEAL = '#1fa3a0', GOLD = '#ffe08a', DARK_TEAL = '#0c5a58';
@@ -53,10 +54,16 @@ for (const [what, source] of [['a file of today', old], ['one with names', named
     const { colors, again } = noteOf(now, skin.id);
     assert.deepEqual([colors, again.includes('front')], [[C], true], 'and it is said');
   });
-  test(`the editor has the skin, too (${what}): something new gets the first letter that is free all the same`, () => {
+  test(`the editor has the skin, too (${what}): something new gets a letter that no skin says anything about, as long as there is one`, () => {
     const now = patched(addSkin(source, skin));
-    assert.deepEqual([now.front, now.colors, now.skins], [without.front, without.colors, [skin]]);
-    assert.deepEqual([top(now, skin.id), noteOf(now, skin.id).colors], [[PINK, PINK, PINK], [C]]);
+    assert.deepEqual([now.front.art[0].slice(0, 3), Object.keys(now.colors), now.skins], [E.repeat(3), [A, B, D, E], [skin]]);
+    assert.deepEqual([top(now, skin.id), waitingIn(skin, now)], [[PINK, PINK, PINK], []]);
+    // All others are in use: then it gets that one, and the skin's color waits.
+    const rest = [...PAINT_LETTERS].slice(4), more = Array.from({ length: 8 }, (_, r) => rest.slice(r * 8, r * 8 + 8).join('').padEnd(8, A)), names = source.names && { names: { ...source.names, ...Object.fromEntries(rest.map((ch, i) => [ch, `all${String(i).padStart(3, '0')}`])) } };
+    const full = frozen(cleanSource({ ...small([...more, ...ROWS], { colors: { ...source.colors, ...Object.fromEntries(rest.map((ch, i) => [ch, `#1020${(16 + i).toString(16)}`])) }, legs: marked([1, 14, 2, 15], [5, 14, 6, 15]), eyes: marked([1, 10, 1, 10], [6, 10, 6, 10]) }), ...names }));
+    assert.equal(Object.keys(full.colors).length, 64);
+    const last = patched(addSkin(full, goldBelly(full)));
+    assert.deepEqual([last.front.art[0].slice(0, 3), waitingIn(last.skins[0], last).includes(C)], [C.repeat(3), true]);
   });
   test(`the belly is back with Undo (${what}), also in another color: it has the skin's color again`, () => {
     for (const back of [source, changeColor(source, C, DARK_TEAL)]) {
@@ -141,11 +148,27 @@ test('a hat that is cut or copied and pasted somewhere else is that hat: it has 
     const skin = colored(hat, it => it.choose(E, GOLD)), piece = frozen(pieceOf(hat, 'front', [0, 0, 2, 0])), gone = frozen(emptied(hat, 'front', [0, 0, 2, 0])), at = [4, 0];
     const lies = now => seen(addSkin(now, skin), skin.id)[0].slice(4, 7), other = paint(gone, 'front', [[0, 1]], TEAL);
     assert.ok(!Object.values(gone.names ?? {}).includes(hat.names[E]));
-    // (Where something else was painted in between, that has its letter now, unless an animation has it. Then it's a new hat.)
+    // (Something else was painted in between while the drawing had no such skin, it was colored in another window: that has the hat's letter
+    // now, unless an animation has it. Then it's a new hat.)
     for (const [bare, its] of [[gone, GOLD], [hat, GOLD], [other, isShown ? GOLD : PINK]]) assert.deepEqual(lies(laid(bare, 'front', pieceAt(piece, at, [8, 8]), at)), [its, its, its]);
     assert.deepEqual(laid(gone, 'front', piece, piece.at), hat);
     // Something else has that very color meanwhile: what is pasted is more of that.
     assert.deepEqual(lies(laid(changeColor(gone, C, PINK), 'front', pieceAt(piece, at, [8, 8]), at)), [PINK, PINK, PINK]);
+  }
+});
+
+test('a hat in two colors is cut, something else gets a new color, and the hat is pasted: it is in the skin’s colors, but for one that something else has the letter of', () => {
+  const GREEN = '#2e8b57', LILAC = '#b388ff', NEW = '#102030', F = PAINT_LETTERS[5], box = [0, 0, 2, 1];
+  const napping = now => { const work = createPlayWork({ ...playToOpen(now, designOf(now)), name: 'Nap', id: playId(1), as: 'sleep' }); work.begin('still'); work.choose(NEW); work.press([4, 4]); return keepPlay(now, work.result().out).source; };
+  for (const source of [old, named]) for (const button of [[], [[5, 5]]]) {
+    const drawn = paint(paint(source, 'front', [...TOP, ...button], PINK), 'front', TOP.map(([c]) => [c, 1]), GREEN), skin = colored(drawn, it => { it.choose(E, GOLD); it.choose(F, LILAC); });
+    const hat = frozen(addSkin(drawn, skin)), piece = frozen(pieceOf(hat, 'front', box)), gone = frozen(emptied(hat, 'front', box));
+    const between = { nothing: gone, painted: paint(gone, 'front', [[7, 5]], NEW), 'an animation': napping(gone), ...(button.length && { 'the button in another color': changeColor(gone, E, NEW) }) };
+    for (const [what, bare] of Object.entries(between)) {
+      assert.ok(what === 'nothing' || Object.values(bare.colors).includes(NEW), what);
+      const its = seen(laid(bare, 'front', piece, piece.at), skin.id), lost = what === 'the button in another color';
+      assert.deepEqual([its[0].slice(0, 3), its[1].slice(0, 3)], [Array(3).fill(lost ? PINK : GOLD), Array(3).fill(LILAC)], what);
+    }
   }
 });
 

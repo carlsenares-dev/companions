@@ -857,6 +857,8 @@ export const STRINGS = {
   'editor.skin.part': 'A part',
   'editor.skin.eraser': 'Its own color again',
   'editor.skin.partHow': 'Click a part to color it. The pencil colors single pixels.',
+  'editor.skin.wholeHow': 'Click a part to color it.',
+  'editor.skin.eraserHow': 'Click a part to give it its own color again.',
   'editor.skin.onlyPart': 'Only “A part” can color that.',
   'editor.skin.tipOf': { one: '{n} pixel', other: '{n} pixels' },
   'editor.skin.changeHow': 'All its pixels change.',

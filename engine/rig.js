@@ -23,7 +23,6 @@ import { behindShown, inked, keyShown } from './ink.js';
 import { drawOutfit } from './outfits.js';
 import { ITEMS } from './props.js';
 import { armsInView, differ, liftOf, nearColumn, rowOfArm, rowsOut, soleArm } from './arms.js';
-import { painted, placesOn } from './block-shape.js';
 import { carefulFit, carefulSquare, hangingLimbs, widestTurn } from './careful.js';
 import { pictureFor } from './plays-here.js';
 
@@ -93,7 +92,7 @@ export function buildCompanion(design, p, now) {
   // ("lenses" in its eyes: where each eye would start, in the front drawing).
   const worn = p.glasses && body.lenses ? body.lenses.map(([c, r]) => [L0 + c, top + r]) : eyes;
   // (Resized with care an eye keeps to the drawing; glasses may stick out.)
-  drawEyes(body.eyeStyle, worn, p, { put, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, lids: body.eyelids, inks: body.shutOn, ...(!p.glasses && body.fit?.eyesInside(put, L0, R0)) });
+  drawEyes(body.eyeStyle, worn, p, { put, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, lids: body.eyelids, ...(!p.glasses && body.fit?.eyesInside(put, L0, R0)) });
   // Arms attach at the body's edges, or `at` columns further in (so ears or a wide drawing can
   // stick out past them). Whose arm each one is: armsInView in arms.js.
   const { shoulders } = body, AL = L0 + shoulders.L.inset[0], AR = R0 - shoulders.R.inset[1];
@@ -240,14 +239,8 @@ export function buildCompanion(design, p, now) {
 // Its body now, a block's or a drawing's, with its size in whole pixels (never less than 4 by 2).
 function bodyNow(design, p, now) {
   const bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
-  if (design.body.kind !== 'art') {
-    // (A picture of an animation is a drawing, whatever its body is.)
-    const picture = pictureFor(p.variant || p.fly?.(now, p.view));
-    if (!picture) return blockBody(p, bw, bh, design.body.ink?.drawings[p.view === 'side' ? 'side' : 'front']);
-    design = picture.asDrawing(design);
-  }
+  if (design.body.kind !== 'art') return blockBody(p, bw, bh);
   const drawn = artBody(design, p, bw, bh, now);
-  if (design.body.edged) painted.asOnBlock(drawn);
   if (drawn.px.length) return drawn;
   // A drawing of a few pixels can lose them all in the rows and columns a smaller size (or a breath)
   // leaves out. For that moment it's drawn whole, so there is always something to see.
@@ -262,16 +255,19 @@ function placeOf(p, { bw, bh }) {
 const isMirrored = (body, p) => (p.view === 'side' || body.faces === 'right') && p.face < 0;
 
 // A block (Clawd): rows of equal width. Top and bottom rows carry their own tags so skins can
-// shade them. paint: what a person painted on it (a grid, ink.js), which goes along with its size as
-// its eyes do. Where all of that goes on one of any size: block-shape.js.
-function blockBody(p, bw, bh, paint) {
-  const px = [], side = p.view === 'side', { eyes, legs, arms } = placesOn(bw, bh, side), from = paint && painted.paintOn(paint, bw, bh, side);
+// shade them.
+function blockBody(p, bw, bh) {
+  const px = [], side = p.view === 'side';
   for (let r = 0; r < bh; r++) {
-    const inset = p.breath && r === 0 ? 1 : 0, inks = from?.paint[from.rows[r]];         // a breath narrows the top row a little
-    for (let c = inset; c < bw - inset; c++) px.push(square(c, r, r === 0 ? '@^body' : r === bh - 1 ? '@_body' : '@body', inks?.[from.cols[c]]));
+    const inset = p.breath && r === 0 ? 1 : 0;           // a breath narrows the top row a little
+    for (let c = inset; c < bw - inset; c++) px.push([c, r, r === 0 ? '@^body' : r === bh - 1 ? '@_body' : '@body']);
   }
-  const arm = { row: arms, inset: [0, 0], tag: '@arms' };
-  return { px, bw, bh, eyes, shutOn: from?.shutOn, eyeStyle: 'notch', clothesRow: arms, legCols: legs, arms: { style: 'stick' }, shoulders: { L: arm, R: arm }, legTag: '@legs' };
+  const eyeRow = bh >= 6 ? 2 : 1;
+  const eyes = side ? [[3, eyeRow], [bw - 2, eyeRow]] : [[2, eyeRow], [bw - 3, eyeRow]];
+  const legCols = bw >= 10 ? [1, 3, bw - 4, bw - 2] : [0, 2, bw - 3, bw - 1];
+  const armRow = Math.round((bh - 1) / 2);
+  const arm = { row: armRow, inset: [0, 0], tag: '@body' };
+  return { px, bw, bh, eyes, eyeStyle: 'notch', clothesRow: armRow, legCols, arms: { style: 'stick' }, shoulders: { L: arm, R: arm }, legTag: '@body' };
 }
 
 // Each letter's opposite number in its row: the first for the last, and so on.
@@ -544,8 +540,8 @@ function inkUnder(body, profile, look, frame) {
 // corner: the whole eye moves a pixel to look around, wide it's a row taller, shut it's a line (in
 // the "lid" color, if it has one: on dark fur a dark line wouldn't show). aside(c, w, dx): how far an eye
 // (or its iris) `w` wide at column c goes aside when it's to go dx. lids: what each eye shuts with where the look says
-// so, "" for one that shuts as usual. inks: the paint each eye of a block lies on (block.js).
-function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, def = {}, lids = [], inks = [] }) {
+// so, "" for one that shuts as usual.
+function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, def = {}, lids = [] }) {
   const closed = p.blink || p.eyes === 'closed' || p.eyes === 'sleep';
   if (!eyes.length || (style === 'none' && !p.glasses)) return;
   const bw = def.w || 2;
@@ -588,7 +584,7 @@ function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, 
   const look = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[p.eyes] || [0, 0];
   const notch = def.iris || 'E';
   for (const [i, [ec, er]] of eyes.entries()) {
-    if (closed) put(ec, er, lids[i] || 'C', inks[i]);
+    if (closed) put(ec, er, lids[i] || 'C');
     else if (p.eyes === 'wide') { put(ec, er, notch); if (er - 1 >= top) put(ec, er - 1, def.glow || notch); }
     else {
       const c = ec + aside(ec, 1, look[0]), r = clamp(er + look[1], top, bottom);

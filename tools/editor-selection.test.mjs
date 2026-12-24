@@ -14,8 +14,9 @@ import * as M from '../maker/editor/marks.js';
 import { emptied, flipped, laid, moved, pieceOf } from '../maker/editor/selection.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
-import { cleanSource, emptySource, move, partIn, PARTS, setPart, setSide, viewOf } from '../maker/source.js';
+import { addSkin, begun, cleanSource, emptySource, move, PAINT_LETTERS, partIn, PARTS, setPart, setSide, viewOf } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
+import { coloredFor } from './lib/made-skins.mjs';
 
 const MANY = Math.max(500, Number(process.env.DRAWINGS) || 0), RED = '#e5484d', GREEN = '#4caf50';
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); } return value; };
@@ -399,6 +400,22 @@ test('what went from the side with the front’s last ones comes back with them,
   const plain = ready({ eyes: 'round' }, { aside: true }), one = open(plain);
   one.cut(boxesOf(plain, 'eyes')[0]); one.work.look('side'); one.work.none('eyes'); one.work.look('front');
   assert.deepEqual([one.pasted().front.eyes.at.length, one.source().side.eyes], [2, NONE]);
+});
+test('all of the front is cut, something is colored in a new color, and the front is pasted: the side has its ready parts again, in their colors', () => {
+  // (The first letter is the one that is free once the side's legs are gone, so the new color has it where no skin says anything about it.)
+  const [A] = PAINT_LETTERS, bare = ready({ legs: 'block2' }, { aside: true, colors: { B: '#3db4f5' } }), { width, length } = bare.side.legs;
+  const legs = freeze(tidy(begun(cleanSource({ ...bare, colors: { ...bare.colors, [A]: '#2e8b57' }, side: { ...bare.side, legs: { ...bare.side.legs, art: Array(length).fill(A.repeat(width)) } } }))));
+  const worn = freeze(addSkin(legs, coloredFor(legs, 1))), seen = source => viewOf(source, 'side').legs.art?.map(row => [...row].map(ch => source.colors[ch]));
+  assert.deepEqual([seen(legs), worn.skins?.length], [Array(length).fill(Array(width).fill('#2e8b57')), 1]);
+  for (const source of [legs, worn]) {
+    const me = open(source), left = me.cut(allOf(source));
+    assert.deepEqual([left.side.legs, Object.hasOwn(left.colors, A)], [NONE, false]);
+    me.work.tool('pencil'); me.work.choose('#aa1111'); me.work.press([6, 4]);
+    assert.equal(Object.hasOwn(me.source().colors, A), source === legs);
+    const back = me.pasted();
+    assert.deepEqual([{ ...back.side.legs, art: null }, seen(back)], [{ ...source.side.legs, art: null }, seen(source)]);
+    if (source === worn) assert.deepEqual([back.side.legs.art, back.names[A]], [source.side.legs.art, source.names[A]], 'and a skin’s color for them is on them');
+  }
 });
 test('what somebody says of colored parts on the side between a cut and a paste in front stays said', () => {
   const eyes = marked([5, 3, 5, 4], [10, 3, 10, 4]), legs = marked([5, 9, 5, 10], [10, 9, 10, 10]);

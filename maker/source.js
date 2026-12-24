@@ -28,7 +28,9 @@
 // Known limits:
 //   - What is gone and then painted again is something new, also in the same color and place: a hat that is erased and painted anew, or filled
 //     red and then pink again, eyes that are drawn one square further. A skin's color for it waits, and has to be chosen again. (Not with Undo,
-//     nor when it was cut or copied and is pasted: thingsIn. Unless something that was painted in between has its letter or its very color.)
+//     nor when it was cut or copied and is pasted: thingsIn. Unless something else has its very color by then, or its letter: the rest of that
+//     same color, changed meanwhile, or something new when no letter was left that no skin speaks of, or when the skin came later, from another
+//     window or from the deleted ones.)
 //   - So is a color that was changed in the editor of an animation (keepPlay): what a skin says of the one it was waits.
 //   - A file written by hand can have two colors that are the very same (no step here leaves two such in the drawing). What a skin says of one
 //     of them can be on the other then, where the build step has only the color to go by (letterOf and body.main in plans/free.js).
@@ -39,7 +41,8 @@
 //     skin says about one of them is said about the other.
 //   - A companion and an unfinished drawing of it that are both from before colors had names can have one letter for two things. When a skin
 //     is colored on the companion and that drawing is used after it, the skin's color is on the other thing. It's seen at once and can be
-//     colored again, and it happens once: from then on what is new has a name. (So can what is copied from one of them into the other.)
+//     colored again, and it happens once: from then on what is new has a name. (So can what is copied from one of them into the
+//     other, or from one companion from before into another one: there it can have the skin's color of something that is gone.)
 //
 // The pictures of its animations stay as they were painted, too, wherever the drawing goes (plans/plays.js says what is seen of
 // them then). But they are painted in the same colors, so what is done to a color is done to it in them as well: changeColor and
@@ -126,8 +129,10 @@ function playedOnly(source, drawn = lettersUsed(source)) {
   return ch => all.has(ch) && !drawn.has(ch);
 }
 // The first letter no color has yet, else one whose color goes in this very step: none of those in `taken` (a test). undefined when all are.
+// Those that a skin of this drawing says something about come last: what had one of them can still be put back, and has it again then.
+const inSkins = ({ skins = [] }) => new Set(skins.flatMap(skin => [...lettersSaid(skin)]));
 function freeLetter(source, taken) {
-  const letters = [...PAINT_LETTERS].filter(ch => !taken(ch));
+  const all = [...PAINT_LETTERS].filter(ch => !taken(ch)), later = inSkins(source), first = all.filter(ch => !later.has(ch)), letters = first.length ? first : all;
   return letters.find(ch => !Object.hasOwn(source.colors, ch)) ?? letters[0];
 }
 // This source with these colors and names. (A letter can have no name: null, or none at all.)
@@ -573,7 +578,7 @@ export function playToOpen(source, whole, id = null) {
   const { colors } = tidy(source), { plays = [] } = source, play = id === null ? null : plays.find(one => one.id === id);
   if (play === undefined || !whole) return null;
   const design = withoutPlays(whole), follows = followsNow(source, design.body), used = new Set([...lettersUsed(source), ...lettersPlayed(plays.filter(one => one !== play), source.follows)]);
-  return { design, play, colors, follows, reserved: Object.keys(colors).filter(ch => used.has(ch)), others: { plays: pickedOf(source).filter(one => one !== play), colors, follows } };
+  return { design, play, colors, follows, reserved: Object.keys(colors).filter(ch => used.has(ch)), later: [...inSkins(source)], others: { plays: pickedOf(source).filter(one => one !== play), colors, follows } };
 }
 
 // Takes in what that editor answers ({ play, colors, follows }), all of it in one step: a new one, as the last, or in the place of

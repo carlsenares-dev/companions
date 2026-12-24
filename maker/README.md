@@ -292,14 +292,8 @@ const editor = createSkinEditor(root, { design, skin, from, id, name, check: che
 | `glow.js`, `pose-strip.js` | what lights up under the pointer; the row of poses under the grid |
 
 - A click with "A part" means a thing in all its shades (`ui/colorgroups.js`), with everything of it on a limb or in another pose. Where somebody has painted, it means that paint, as far as it lies together.
-- A limb in one color and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
-- Clawd's body is a block, no drawing: `engine/block.js` has him as one, with one letter, and the editors and the skins work on that (`asDrawing`). "A part" on his body means his arms and legs with it; on an arm it's the two arms, on a leg his legs. What an editor gives back is the block, with the paint laid in (`asBlock`), so his eyes, arms and legs stay where the block puts them in every size. He has no other poses to look through: the block shows its paint in all of them. The square an eye covers can't be painted, and it's seen when he looks aside: then it's drawn as most of the four squares next to it are, a painted one before his own color where as many have that (`underEyes`), and an eye that is shut is a darker shade of that. The file and the grid stay without it.
-  Known limits, as he is four rows high and drawn in few squares:
-  - Squashed and lying he has three rows, and the third one of the paint (a mouth) isn't seen for that moment. As a long noodle he has two: the top two rows.
-  - Between his eyes there are six columns in front as he stands and four as he stretches, and from the side one instead of three as he leans. What is painted there gets narrower, and columns go.
-  - His arms have one color, both alike, and so have his legs: no single squares on them.
-  - A skin begun from a moving one (Rainbow, Galaxy) stands still, as for everybody.
-  - The side has nine columns for the front's twelve, so what is a single column in front (the 4th, 6th, 8th and 11th) can be missing there until somebody paints the side.
+- A limb in one color, a body that is no drawing and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
+- A companion without any drawing (Clawd) has "A part", "Its own color again" and picking a color up, and nothing about pixels or poses.
 - During a stroke only the grid changes. What the skin is with it, for the poses, the preview and the host, is worked out after the next frame, once for strokes that follow one another quickly; `now()`, "Use it" and `destroy()` never leave one out.
 - "Plain colors" isn't offered for a pose that is shown in turn with how it stands (a bee's wings): it would take the front's paint away, too.
 - Undo leads to the side or the pose where the step was made.
@@ -332,10 +326,7 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 - "Do this in all pictures" is offered after a stroke, a fill or an eraser's stroke, for as long as somebody goes on coloring that picture. Strokes one after the other are one thing. Where a square is in another picture goes by the letters around it, close and further away, and a little by the whole picture; only the same letter counts, both have to find each other, and a picture with room for less than half of it stays as it is.
 - Beginning again shows the page over the pictures; they go only with a click on a beginning, and Undo has them again.
 - The preview does the animation over and over (`preview.loop`, [`STAGE.md`](STAGE.md)); with less motion set in the system both it and the beginnings stand still until they're asked.
-- Clawd's body is a block, no drawing, and a picture is one: the pictures are made of the drawing there is of him (`asDrawing` in `engine/block.js`), which looks the same as he stands. He can have one for each moment but flying (hop, breathe, wave, and step from the side). While a picture shows he is that drawing, and however it ends he is the block again in the next frame, with his eyes, arms and legs where a block of that size has them. In the design that comes out he is still the block, with the pictures from the side in `body.sideVariants`. Known limits:
-  - From the side the arm behind him, one square, is a darker shade of his color. In a picture that shade is another one than as he stands in each of our skins but his own: lighter in most, in Black darker.
-  - An app from before he could be painted shows a painted one in his body's color alone. Opened and kept there it's the same file, but another color for his eyes or body, chosen there and kept, takes the paint out of it.
-- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playClawd playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
+- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
 
 ## Keeping it
 

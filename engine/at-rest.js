@@ -8,27 +8,21 @@
 // (Small on purpose: play-pictures.js asks it how high a picture stands, and brings it along on a website, with the file of
 // a companion that has animations of its own.)
 
-import { asDrawing } from './block.js';
 import { opaque } from './color.js';
 import { colorOf } from './pixels.js';
 import { buildCompanion, shapesOf } from './rig.js';
 import { lookFor } from './skins.js';
 
-// Its drawing of a view, or undefined. (A side view can be without one of its own: then it has none here. Of a block it's the one
-// that block.js has.)
-export function mainOf(design, view) {
-  const { body } = asDrawing(design);
-  return (view === 'side' ? body.side : body)?.art;
-}
+// Its drawing of a view, or undefined. (A side view can be without one of its own: then it has none here.)
+export const mainOf = ({ body }, view) => (body.kind === 'art' ? (view === 'side' ? body.side : body)?.art : undefined);
 
 // The design with nothing in it that changes by itself, and the pose it stands in: { design, pose }, or null without a
 // drawing for that view.
-// (Nor with the light and dark edges some skins give a block: each square has just its letter.)
-export function standsAtRest(given, view) {
-  const design = asDrawing(given), art = mainOf(design, view);
+export function standsAtRest(design, view) {
+  const art = mainOf(design, view);
   if (!art) return null;
   const { body } = design, side = body.side && { ...body.side, sized: undefined };
-  return { design: { ...design, body: { ...body, side, sized: undefined, cycle: undefined, flicker: undefined, blink: undefined, hands: undefined, edged: undefined } },
+  return { design: { ...design, body: { ...body, side, sized: undefined, cycle: undefined, flicker: undefined, blink: undefined, hands: undefined } },
     pose: { view, face: 1, bw: art[0].length, bh: art.length, leg: shapesOf(design)[view === 'side' ? 'side' : 'normal'].leg, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', pace: 0 } };
 }
 

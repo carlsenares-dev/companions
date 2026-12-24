@@ -77,10 +77,12 @@ async function byChance(seed, seen) {
     for (const color of new Set((all.leg ?? []).join(' ').split(' '))) if (color && color !== '.') pixel(source.front.art[6][1], color, 'its legs');
     // (A pixel of an animation can go along with something on the companion: what the file says, or what has the very same color. Where it
     // goes along with an eye, the companion's own eye is there, and under it the body.)
-    const isLikeEye = letter => Object.keys(source.colors).some(ch => isEye(ch) && sameColor(source.colors[ch], source.colors[letter]));
+    // Any color can have become that of the eyes, and the eyes can be painted in it by now: then it's the square that says so.
+    const wide = hasHalves ? 2 : 1, eyeColors = EYES.map(at => { const [c, r] = at.split(','); return source.colors[source.front.art[r][c]]; });
+    const isUnderEye = (letter, c, r, eyes = []) => eyes.some(([x, y]) => c >= x && c < x + wide && r >= y && r < y + wide) && eyeColors.some(its => sameColor(its, source.colors[letter]));
     for (const { id: play, view, pictures } of plays) pictures.forEach(({ art }, i) => (all[`${view}.${play}-${i}`] ?? []).forEach((row, r) => row.split(' ').forEach((color, c) => {
       const letter = art[r]?.[c], whose = chosenFor.get(color);
-      if (!whose || !letter || letter === '.' || isEye(letter) || isEye(follows[letter]) || (whose === thing(A) && isLikeEye(letter)) || whose === thing(letter) || (follows[letter]?.length === 1 && source.colors[follows[letter]] && whose === thing(follows[letter]))) return;
+      if (!whose || !letter || letter === '.' || isEye(letter) || isEye(follows[letter]) || (whose === thing(A) && isUnderEye(letter, c, r, (view === 'side' ? design.body.side : design.body)?.variants?.[`${play}-${i}`]?.eyes)) || whose === thing(letter) || (follows[letter]?.length === 1 && source.colors[follows[letter]] && whose === thing(follows[letter]))) return;
       if (!Object.keys(source.colors).some(ch => thing(ch) === whose && sameColor(source.colors[ch], source.colors[letter]))) strays(letter, color, `${c},${r} in ${play}`);
     })));
     const drawn = new Set([...source.front.art.join('')].filter(ch => ch !== '.').map(thing));

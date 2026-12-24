@@ -38,12 +38,8 @@
 //
 // Nothing given to it is changed, and the same base and set always give the same. What came out for a skin, and what is laid in,
 // is kept with the base: when one of twelve skins changes, the others aren't fitted again.
-//
-// One whose body is a block (Clawd) gets all of it on the drawing there is of that (engine/block.js), and it's the block again
-// that comes out. The drawing of a base and the block of a drawn body are always the same ones, so all of the above holds.
 
 import { readyPictures } from '../engine/beginnings.js';
-import { asBlock, asDrawing } from '../engine/block.js';
 import { fitPlay, layOwn } from '../engine/own-play.js';
 import { fitSkin } from '../engine/own-skin.js';
 import { paintPictures } from '../engine/play-paint.js';
@@ -56,11 +52,7 @@ const MOMENTS = ['walk', 'fly', 'sleep', 'attack'];
 // text -> why it rests }
 const kept = new WeakMap();
 
-export function effective(base, set, failed) {
-  const { design, ...rest } = laidInto(asDrawing(base), set, failed);
-  return { design: asBlock(base, design), ...rest };
-}
-function laidInto(base, { skins = [], animations = [], plays = {}, does = {} } = {}, failed = () => {}) {
+export function effective(base, { skins = [], animations = [], plays = {}, does = {} } = {}, failed = () => {}) {
   const before = kept.get(base), fits = new Map(), fitted = {}, again = {}, gone = [];
   const files = base.plays?.length ? [] : animations, laid = playsOn(base, { animations: files, plays, does }, before?.laid, failed);
   for (const one of skins) {
@@ -79,7 +71,7 @@ export function pushedOut(base, { animations = [], plays = {}, does = {} }, anim
   const now = leftOf(base, { animations, plays, does }), next = leftOf(base, { animations: all, plays: MOMENTS.includes(as) ? { ...plays, [as]: id } : plays, does });
   return { why: next.get(id) ?? null, out: [...next].filter(([one, why]) => one !== id && why === 'room' && !now.has(one)).map(([one]) => one) };
 }
-const leftOf = (base, set) => new Map(laidIn(asDrawing(base), toPlay(base, set), () => {}).left.map(({ id, why }) => [id, why]));
+const leftOf = (base, set) => new Map(laidIn(base, toPlay(base, set), () => {}).left.map(({ id, why }) => [id, why]));
 
 // What `make` gives, or `other` when it throws: what goes wrong with one of them stays with that one.
 function tried(make, other, failed) {

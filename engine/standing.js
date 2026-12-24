@@ -25,13 +25,12 @@
 //            as its legs are long; 0 for one without, or more where an arm or what it holds reaches further down. What hangs
 //            from the body never does (hangingLimbs in careful.js). Below 0 when the last rows of its drawing are empty
 //
-// null: it has no drawing for that view (of a block it's the one block.js has), there is nothing to see, or the grid would be larger than 48.
+// null: its body is no drawing, it has none for that view, there is nothing to see, or the grid would be larger than 48.
 // It is what the rig draws (at-rest.js), and nothing is worked out here a second time. Pure: nothing from the browser, and
 // the design isn't changed.
 
 import { limbColors } from './arms.js';
 import { atRest, mainOf, squareOf, underLimb } from './at-rest.js';
-import { asDrawing } from './block.js';
 import { toLab } from './color.js';
 import { LIMITS, PAINT_LETTERS, drawnAs } from './design-check.js';
 import { buildCompanion } from './rig.js';
@@ -43,7 +42,7 @@ export function standingFigure(design, view, { colors } = {}) {
   const figure = figureOf(design, view), frame = figure && frameOf(figure);
   if (!frame) return null;
   const { left, top, w, h } = frame, cells = Array.from({ length: h }, () => Array(w).fill('.')), place = ({ c, r }) => [c - left, r - top];
-  const squares = [...figure.squares.values()].sort(inOrder), { letters, ...named } = lettersFor(squares, asDrawing(design).body, colors);
+  const squares = [...figure.squares.values()].sort(inOrder), { letters, ...named } = lettersFor(squares, design.body, colors);
   squares.forEach((q, i) => { const [c, r] = place(q); cells[r][c] = letters[i]; });
   const parts = Object.fromEntries(Object.entries(figure.parts).map(([kind, list]) => [kind, list.map(part => [...part].sort(inOrder).map(place))]));
   return { art: cells.map(row => row.join('')), ...named, parts, under: figure.lowest - figure.rig.bottom };

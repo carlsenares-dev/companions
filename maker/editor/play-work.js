@@ -12,6 +12,7 @@
 //              companion that somebody made always all colors of its source, and the one `follows` its animations share
 //   reserved   only for one that somebody made, and always then: the letters of `colors` that something else uses (its drawing, its
 //              other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
+//   later      letters that a new color gets only when there is no other: a skin says something about them (freeLetter in ../source.js)
 //   on         only with the file of one of ours: its "on". It comes back as it was, until somebody begins again
 //   others     { plays, colors, follows }: the companion's other animations, just as layPlays is given them. One for the same
 //              moment is left out by itself (only for now and then there are several). They never decide whether this one can be kept,
@@ -59,7 +60,7 @@
 //                        keep their places. The usual one is chosen at first (state().view). While somebody chooses only those there
 //                        is a beginning from
 //   ways()               [{ id, play, colors }], the beginnings there are for the moment and view that are chosen, the last one "still"
-//                        ("As it stands"). play has the pictures. []: none can be made of this companion (there is no drawing of it)
+//                        ("As it stands"). play has the pictures. []: none can be made of this companion (its body is no drawing)
 //   begin(id)            its pictures are made, and the first is on the grid. Pictures that were there are gone, till Undo.
 //                        "still" has room around it, to move all of it: empty rows on top and a few columns at both sides (not
 //                        for flying: those have a size)
@@ -128,7 +129,6 @@
 import { airborne, ownTravel } from '../../engine/catalog.js';
 import { limbColors } from '../../engine/arms.js';
 import { mainOf } from '../../engine/at-rest.js';
-import { asBlock, asDrawing } from '../../engine/block.js';
 import { COLOR_LETTERS, LIMITS, PAINT_LETTERS, drawnAs, kindOf } from '../../engine/design-check.js';
 import { layPlays } from '../../engine/lay-plays.js';
 import { cleanName, isMadeId, newMadeId } from '../../engine/made-name.js';
@@ -202,10 +202,9 @@ function edgesOf(pictures) {
 const lonely = art => art.reduce((n, row) => n + [...row].filter((ch, c) => ch !== '.' && row[mirrorColumn(c, row.length)] === '.').length, 0);
 const haveHalves = (pictures, figure) => pictures.every(({ art }) => lonely(art) <= Math.min(figure ? lonely(figure.art) : Infinity, art.join('').replaceAll('.', '').length * ALONE));
 
-export function createPlayWork({ design: ours, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
+export function createPlayWork({ design, play = null, colors, follows = {}, reserved, later = [], on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
   { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null } } = {}) {
-  // (Of a block, Clawd's body, it's the drawing that pictures are made of: engine/block.js.)
-  const design = asDrawing(ours), inFile = !reserved, mine = play?.id ?? id, { body } = design;
+  const inFile = !reserved, mine = play?.id ?? id, { body } = design;
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
 
   // Its own letters and limbs with their colors, and all a letter is drawn as.
@@ -257,7 +256,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   // The letters that aren't this animation's alone.
   const shared = new Set([...(reserved ?? []), ...Object.keys(givenColors).filter(ch => !usedAtFirst.has(ch))]);
   const history = createHistory(opened()), now = () => history.now(), places = new WeakMap();   // places: a step -> { before, after }: the picture it was made on, and the one that was shown then
-  const taken = new Set([...Object.keys(givenColors), ...(reserved ?? [])]);   // the letters any step has
+  const taken = new Set([...Object.keys(givenColors), ...(reserved ?? []), ...later]);   // the letters any step has, and those that come last
   let open = 0, anew = false;                                  // the picture on the grid; whether somebody chooses once more how to begin
   let asked = { as: !play && has(wanted) && startsOf(wanted).length ? wanted : 'idle', view: null };   // what is chosen for beginning (view null: the usual one)
 
@@ -508,7 +507,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: 'wrong' };
     if (waits) return { ...notes, out, problem: left };
-    return { ...notes, out, design: asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
+    return { ...notes, out, design: next, problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });
   const secondsOf = numbers => { const s = roundMs(numbers) / 1000; return s > LONG && numbers.as !== 'walk' ? s : null; };   // (a walk goes by how far it gets)

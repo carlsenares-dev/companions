@@ -22,8 +22,6 @@
 //   "eraser"          its own color again: what is painted there; where nothing is, all of the thing, if a color was chosen for it
 //   "picker"          that color goes into the hand
 // Where there is nothing, or something in its hand that only "part" can color, a stroke leaves nothing.
-import { limbColors } from '../../engine/arms.js';
-import { asDrawing, isBlockDrawing } from '../../engine/block.js';
 import { cleanName, isMadeId, newMadeId } from '../../engine/made-file.js';
 import { openColoring } from '../coloring.js';
 import { colorWord } from './colors.js';
@@ -36,10 +34,9 @@ const VIEWS = ['front', 'side', 'left'], UNNAMED = 'My skin';
 const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const alike = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 
-export function createSkinWork({ design: ours, skin, from, id = newMadeId(), name = '' }, { kept, changed, release }) {
-  // (Of a block, Clawd's body, it's the drawing that is on the grid: engine/block.js.)
-  const design = asDrawing(ours), mine = skin?.id ?? id, coloring = openColoring(design, { skin, from, id: mine, name: name || UNNAMED }), figures = createFigures(design, mine);
-  const all = posesOf(design, coloring.drawings()), first = coloring.worn(), things = colorThings(design, first, mine);
+export function createSkinWork({ design, skin, from, id = newMadeId(), name = '' }, { kept, changed, release }) {
+  const mine = skin?.id ?? id, coloring = openColoring(design, { skin, from, id: mine, name: name || UNNAMED }), figures = createFigures(design, mine);
+  const isDrawn = design.body.kind === 'art', all = posesOf(design, coloring.drawings()), first = coloring.worn(), things = colorThings(design, first, mine);
   const views = VIEWS.filter(view => (view === 'front' || coloring.drawings().some(({ key }) => key === view)) && figures.at(view, first));
   let view = 'front', open = null, mirror = true;              // open: the other pose on the grid, { id, i }: which of its pictures
   let fresh = null;                                            // the id of the new skin, when this can't be the kept one any more
@@ -105,18 +102,13 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
     return tool === 'picker' || !part ? null : { letters: [part], part, paint: false, squares: squares.flatMap((one, n) => (one.part === part ? [n] : [])) };
   }
 
-  // Whether somebody chose a color for that letter or part. (What a skin says of a block's arms and legs can be just the color they
-  // have anyway: engine/own-skin.js.)
-  const limbs = isBlockDrawing(design.body) ? limbColors(design.body) : {};
-  const isChosen = ({ colors, eyes }, letter) => !!eyes?.[letter] || (!!colors?.[letter] && !alike(colors[letter], limbs[letter]));
-
   // What is seen to be meant by it before the press. (The eraser takes a whole thing back where nothing is painted.)
   function meantAt(square) {
     const i = square && indexAt(square), { worn } = now();
     if (i === undefined || i === null || !worn) return null;
     if (hand.tool !== 'eraser' || !isOwn(i) || paintedAt(i)) return aimAt(square);
     const thing = aimAt(square, 'part');
-    return thing.letters.some(letter => isChosen(worn, letter)) ? thing : null;
+    return thing.letters.some(letter => worn.colors?.[letter] || worn.eyes?.[letter]) ? thing : null;
   }
 
   // ---------- what a step does ----------
@@ -211,7 +203,7 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
 
   // ---------- the hand ----------
   // paints: the last one used comes first, for after a color was picked up.
-  const paints = ['part', 'pencil', 'fill'], mirrored = () => mirror && !!figure()?.axis;
+  const paints = isDrawn ? ['part', 'pencil', 'fill'] : ['part'], mirrored = () => mirror && isDrawn && !!figure()?.axis;
   let pressed = null;                                          // the square a stroke began on
   // A strong color is in the hand from the start, another one than most of the companion has.
   const counted = new Map();
@@ -283,7 +275,7 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
   });
 
   return {
-    ...work, id: mine, views, poses: all, now, trial, workedOut,
+    ...work, id: mine, views, poses: all, isDrawn, now, trial, workedOut,
     down: (...press) => given(work.down(...press)), move: places => given(work.move(places)),
     can: () => ({ undo: canGo(-1) || trial() !== null, redo: canGo(1) }),
     state: () => ({ ...hand.state(), mirror, view, pose: entry(), picture: open?.i ?? 0 }),
@@ -292,7 +284,7 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
     picture() {
       const { w, h, squares, axis } = figure(), colors = colorsOf(trial() ?? now()), rows = Array.from({ length: h }, () => Array(w).fill(null));
       squares.forEach(({ c, r }, i) => { rows[r][c] = colors[i]; });
-      return { key: place(), w, h, axis, colors: rows, held: shownOf(hand.held()) };
+      return { key: place(), w, h, axis: isDrawn && axis, colors: rows, held: shownOf(hand.held()) };
     },
     // The squares that a press on this one would color as a whole, or null. While one is held it's what letting go would color.
     aim(square) { const held = work.open('part'), aim = held ? held.aim : hand.open ? null : meantAt(square); return aim ? aim.squares.map(i => { const { c, r } = figure().squares[i]; return [c, r]; }) : null; },
@@ -305,6 +297,6 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
     // What there is to say about how it was opened: moving, lost (drawings, by their keys) and another as in coloring.js.
     moving: coloring.moving, lost: coloring.lost, another: coloring.another,
     // The companion with this skin on, for the preview: its own skins and this one.
-    dressed: about => ({ ...ours, skins: { ...Object.fromEntries(Object.entries(design.skins ?? {}).filter(([key]) => !isMadeId(key))), [mine]: about.worn } }),
+    dressed: about => ({ ...design, skins: { ...Object.fromEntries(Object.entries(design.skins ?? {}).filter(([key]) => !isMadeId(key))), [mine]: about.worn } }),
   };
 }

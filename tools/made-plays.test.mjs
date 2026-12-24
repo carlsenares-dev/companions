@@ -484,7 +484,7 @@ test('what a screen opens one with: all colors that something has, what pictures
   const fresh = playToOpen(source, design);
   assert.deepEqual([fresh.play, sorted(fresh.reserved), fresh.others.plays], [null, sorted('BDKWXYZT'), [plays[0], plays[2], plays[1]]]);
   assert.equal(playToOpen(source, design, playId(9)), null);
-  assert.deepEqual(playToOpen(small(), build(small()).design), { design: build(small()).design, play: null, colors: small().colors, follows: {}, reserved: Object.keys(small().colors), others: { plays: [], colors: small().colors, follows: {} } });
+  assert.deepEqual(playToOpen(small(), build(small()).design), { design: build(small()).design, play: null, colors: small().colors, follows: {}, reserved: Object.keys(small().colors), later: [], others: { plays: [], colors: small().colors, follows: {} } });
 });
 
 test('an eye is painted anew, an animation is made, and the eye is changed again: its colors stay, and it still blinks', () => {

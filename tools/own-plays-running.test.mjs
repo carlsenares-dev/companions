@@ -8,7 +8,6 @@ import { setImmediate } from 'node:timers/promises';
 import { sleep } from '../engine/acts.js';
 import { ability, registerAbilities } from '../engine/abilities.js';
 import { attackStyle, can } from '../engine/catalog.js';
-import { asDrawing } from '../engine/block.js';
 import { makeCompanion, reachOf } from '../engine/companion.js';
 import { duelOn } from '../engine/duel.js';
 import { idleFitsRoom } from '../engine/idle-room.js';
@@ -86,11 +85,11 @@ function breaks(play, is) {
 }
 // The picture with that look can't be drawn.
 function tears(design, look) {
-  const { body } = asDrawing(design), part = [body, body.side].find(({ variants } = {}) => variants?.[look]).variants[look], row = part.art[2];
+  const part = [design.body, design.body.side].find(({ variants } = {}) => variants?.[look]).variants[look], row = part.art[2];
   part.art = [...part.art];
   Object.defineProperty(part.art, 2, { get() { if (new Error().stack.includes('rig.js')) throw new Error('a torn picture'); return row; } });
 }
-const COMPANIONS = { walk: ['bit', 'zeus', 'spider', 'clawd'], sleep: ['bit', 'cat', 'clawd'], attack: ['bit', 'zeus', 'clawd'], fly: ['bee', 'jellyfish'], idle: ['bit', 'bee', 'clawd'] };
+const COMPANIONS = { walk: ['bit', 'zeus', 'spider'], sleep: ['bit', 'cat'], attack: ['bit', 'zeus'], fly: ['bee', 'jellyfish'], idle: ['bit', 'bee'] };
 
 for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`${as}, ${id}: one that throws in the middle of its pictures rests from then on, and the companion goes on`, () => page([id], async (live, me) => {
   const play = playAs(me, as), file = live.sets[id].find(one => one.play.id === play.id), told = own(live).length, others = me.design.plays.filter(one => one !== play);
@@ -117,7 +116,7 @@ for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`
   await stands(live, me);
 }, { errors: 1 }));
 
-for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit']]) test(`${as}, ${id}: one with a picture that can't be drawn rests too`, () => page([id], async (live, me) => {
+for (const [as, id] of [['walk', 'bit'], ['sleep', 'cat'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit']]) test(`${as}, ${id}: one with a picture that can't be drawn rests too`, () => page([id], async (live, me) => {
   const play = playAs(me, as), looks = [...new Set(play.steps.map(([look]) => look))];
   const ends = MOMENTS[as].start(live, me);
   assert.ok(await seen(live, me, 1), 'it plays');
@@ -222,15 +221,13 @@ test('a helper of the same design goes on without it too, and what somebody else
   assert.deepEqual([helper.design === bit.design, playAs(bit, 'walk'), live.errors.length], [true, undefined, 1]);
 }, { errors: 1 }));
 
-for (const id of ['bit', 'zeus', 'clawd']) for (const how of ['throws', 'goes', 'is changed']) test(`attack, ${id}: one that ${how} before its blow, and the bug is fought all the same`, () => page([id], async (live, me) => {
+for (const id of ['bit', 'zeus']) for (const how of ['throws', 'goes', 'is changed']) test(`attack, ${id}: one that ${how} before its blow, and the bug is fought all the same`, () => page([id], async (live, me) => {
   const { runtime, until, sets } = live, play = playAs(me, 'attack'), style = attackStyle(me.design), its = ability(style), fought = [];
-  const pest = () => [...runtime.inspect.props].find(({ kind }) => kind === 'pest');
-  if (its) registerAbilities({ [style]: { ...its, attack: (g, mite) => { fought.push([mite, mite.alive]); return its.attack(g, mite); } } });
-  else { let has = null; runtime.on('drawn', () => { if (me.pose.hold && !has) fought.push([pest(), pest().alive]); has = me.pose.hold; }); }   // (the sword is no ability: it's seen in the hand)
+  registerAbilities({ [style]: { ...its, attack: (g, mite) => { fought.push([mite, mite.alive]); return its.attack(g, mite); } } });
   try {
     const ends = MOMENTS.attack.start(live, me);
     assert.ok(await seen(live, me, 1));
-    const mite = pest();
+    const [mite] = [...runtime.inspect.props].filter(({ kind }) => kind === 'pest');
     assert.deepEqual([mite.alive, pictureOf(me)], [true, play.steps[0][0]], 'nothing has hit it yet');
     if (how === 'throws') breaks(play, () => true);
     else runtime.setOwn(id, { animations: sets[id].flatMap(one => (one.play.id !== play.id ? [one] : how === 'goes' ? [] : [recolored(one)])) });
@@ -239,7 +236,7 @@ for (const id of ['bit', 'zeus', 'clawd']) for (const how of ['throws', 'goes', 
     assert.deepEqual([fought.length, fought[0]?.[0] === mite], how === 'is changed' ? [0, false] : [1, true]);
     await ends();
     await stands(live, me);
-  } finally { if (its) registerAbilities({ [style]: its }); }
+  } finally { registerAbilities({ [style]: its }); }
 }, { errors: how === 'throws' ? 1 : 0 }));
 
 test('an error that is not one of theirs still takes the companion off the screen', () => page(['bit'], async (live, bit) => {
@@ -278,7 +275,7 @@ for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`
   await again();
 }));
 
-for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['sleep', 'clawd'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit']]) test(`${as}, ${id}: it goes on in the middle whatever comes, goes or is changed beside it, and is cut only when it is itself`, () => page([id], async (live, me) => {
+for (const [as, id] of [['walk', 'bit'], ['sleep', 'cat'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit']]) test(`${as}, ${id}: it goes on in the middle whatever comes, goes or is changed beside it, and is cut only when it is itself`, () => page([id], async (live, me) => {
   const { runtime, sets } = live, all = sets[id], play = playAs(me, as), file = all.find(one => one.play.id === play.id), beside = all.filter(one => one !== file), order = [];
   const steps = play.steps.map(([look]) => look), told = own(live).length;
   const ends = MOMENTS[as].start(live, me);
@@ -363,7 +360,7 @@ test('in the hand, asleep, in a duel, in a group and in a Show me it stays what 
 
 // Their own life for a while, with somebody at the files and the settings all the time. (SEED=7 FRAMES=20000: others, and longer.)
 test('whatever comes, goes, is picked, changed or throws while they live, nobody goes off the screen and nothing stays on', () => {
-  const { SEED = 'a day', FRAMES = 6000 } = process.env, random = randomFrom(seedOf(SEED)), one = list => list[Math.floor(random() * list.length)], ids = ['bit', 'zeus', 'bee', 'clawd'];
+  const { SEED = 'a day', FRAMES = 6000 } = process.env, random = randomFrom(seedOf(SEED)), one = list => list[Math.floor(random() * list.length)], ids = ['bit', 'zeus', 'bee'];
   return page(ids, async live => {
     const { runtime, step, all, cast, sets, errors, saved } = live, now = Object.fromEntries(ids.map(id => [id, sets[id]])), broken = new Set(), seen = new Set();
     const give = (id, animations) => { now[id] = animations; runtime.setOwn(id, { animations }); };
