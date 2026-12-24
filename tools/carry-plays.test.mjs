@@ -638,6 +638,52 @@ test('a ready eye is no gap beside the body: a foot that stands alone beside one
   assert.deepEqual(now, [RED, ...was.slice(1)]);
 });
 
+// (Written out as they have to look: B the body, W and K its eyes, U a white that became violet, x what was colored.)
+test('on a side made from the front an eye keeps its squares and what is around it, whatever else was done with it in one step', () => {
+  const body = ['BBBBBBBBBBBBBB', 'BBBWKBBBBWKBBB', 'BBBKKBBBBKKBBB', 'BBBBBBBBBBBBBB', 'BBBBBBBBBBBBBB'], arms = ['..BBBBBBBBBBBB..', '..BBKBBBBBBKBB..', 'BBBBBBBBBBBBBBBB', '..BBBBBBBBBBBB..'];
+  const red = (...squares) => source => foundAgain(paint(source, 'front', squares, RED), 'front', source), addTo = (right, squares) => source => paint(resize(source, 'front', { right }), 'front', squares, RED);
+  const wider = addTo(2, [[14, 1], [15, 1], [14, 2], [15, 2]]), violet = source => changeColor(source, source.front.art[1][3], '#7711aa'), stroke = name => source => strokesOn(source, 'front')[name];
+  const frames = [4, 11].flatMap(c => [[-1, 0], [0, 0], [1, 0], [-1, 1], [1, 1], [-1, 2], [0, 2], [1, 2]].map(([by, r]) => [c + by, r]));
+  const cases = {
+    'a color of the eyes changed, and a wider body': [body, [violet, wider], ['BBBBBBBBBBBB..', 'BBBBBUKBBUKBxx', 'BBBBBKKBBKKBxx', 'BBBBBBBBBBBB..', 'BBBBBBBBBBBB..']],
+    'half the top of one eye painted over': [body, [red([2, 1], [3, 1])], ['BBBBBBBBBBBB', 'BBBBxxKBBWKB', 'BBBBBKKBBKKB', 'BBBBBBBBBBBB', 'BBBBBBBBBBBB']],
+    'a nose under the eyes, and a wider body': [body, [red([6, 3], [7, 3]), wider], ['BBBBBBBBBBBB..', 'BBBBBWKBBWKBxx', 'BBBBBKKBBKKBxx', 'BBBBBBBBxxBB..', 'BBBBBBBBBBBB..']],
+    'glasses, and a tail': [arms, [red(...frames), addTo(3, [[14, 1], [15, 1], [16, 1]])], ['..BBxxxBBxxx..', '..BBxKxBBxKBx.', 'BBBBxxxBBxxBBB', '..BBBBBBBBBB..']],
+    'blush, and a wider body': [null, [stroke('blush'), stroke('wider')], ['..BBBBBBBBBB......', '..BBxKxBBxKx......', '.BBBBBBBBBBBxxxxBB', '..BBBBBBBBBBxx....', '...B.B...B.B......']],
+  };
+  for (const [name, [art, steps, looks]] of Object.entries(cases)) {
+    const eyes = { how: 'painted', boxes: art === body ? [[3, 1, 4, 2], [9, 1, 10, 2]] : [[4, 1, 4, 1], [11, 1, 11, 1]] };
+    const plain = art ? cleanSource(drawing(art, { kind: 'legs', colors: { B: '#3388ff', K: '#111111', W: '#eeeeee' }, eyes })) : everybody().find(([one]) => one === 'the drawing clawd')[1]();
+    const before = begun(plain, 'hop', { view: 'side' }), after = steps.reduce((source, step) => step(source), before), { source } = carried(before, after);
+    const letters = { [RED]: 'x', '#111111': 'K', '#211a16': 'K', '#eeeeee': 'W', '#7711aa': 'U' };
+    const rows = source.plays[0].pictures[0].art.map(row => [...row].map(ch => (ch === '.' ? ch : letters[source.colors[ch].slice(0, 7).toLowerCase()] ?? 'B')).join('')).filter(row => /[^.]/.test(row));
+    assert.deepEqual(rows, looks, name);
+  }
+});
+
+// (Legs begin under the body, so they are lower with something colored below it, and higher where its last row is erased.)
+test('ready legs go down with what is colored under the body and up with what is erased there, and its feet are as high as before', t => {
+  const count = { exact: 0, stroke: 0, lacking: 0, odd: 0 }, names = [];
+  for (const [name, make] of everybody()) {
+    const plain = make();
+    if (!plain || plain.kind === 'legs' || viewOf(plain, 'side') || plain.front.hanging.boxes?.length) continue;
+    for (const [style, width, length] of [['block', 2, 3], ['thin', 1, 3], ['block', 2, 7]]) {     // (Of longer ones the build step puts the upper part into the body.)
+      const drawn = plain.front.art, low = drawn.findLastIndex(row => /[^.]/.test(row)), cols = [...drawn[low]].flatMap((ch, c) => (ch === '.' ? [] : [c])), [c0, c1] = [cols[0], cols.at(-1)];
+      if (c1 - c0 < 4) continue;
+      const source = frozen(setPart(resize(setKind(plain, 'legs'), 'front', { bottom: Math.max(0, low + 3 - drawn.length) }), 'front', 'legs', { how: 'added', style, cols: [c0, c1 - width + 1], width, length, color: '#884400' })), middle = Math.floor((c0 + c1) / 2);
+      if (source.front.legs.how !== 'added' || !made(source).design) continue;
+      const strokes = { skirt: cols.map(c => [c, low + 1]), 'one square': [[middle, low + 1]], 'two rows': [low + 1, low + 2].flatMap(r => [[middle, r], [middle + 1, r]]), 'a row less': null };
+      for (const [stroke, squares] of Object.entries(strokes)) {
+        const after = frozen(paint(source, 'front', squares ?? cols.map(c => [c, low]), squares ? RED : null));
+        if (!squares && !made(after).design) continue;
+        for (const view of ['front', 'side']) for (const way of ['hop', 'step', 'wave', 'breathe']) for (const state of beside(source, after, view, way, !squares)?.states ?? []) { count[state]++; if (state !== 'exact') names.push(`${name} ${style} ${length} ${stroke} ${view} ${way}: ${state}`); }
+      }
+    }
+  }
+  t.diagnostic(`${JSON.stringify(count)}; ${[...new Set(names)].join(', ')}`);
+  assert.ok(count.exact > 1000 && (count.exact + count.stroke) / Object.values(count).reduce((a, b) => a + b, 0) > 0.93, JSON.stringify(count));
+});
+
 // ---------- by chance ----------
 test('companions, animations and strokes by chance: nothing of anybody\'s is lost, and what went in is as its square is, in each skin', t => {
   const again = [], skinned = [], count = { something: 0, squares: 0, same: 0, nowhere: 0, different: 0 };
@@ -693,8 +739,10 @@ function assertSkins(before, after, answer, about) {
         if (play.as === 'fly') continue;
         // (A letter there are as many of as before is none that came.)
         const countIn = (rows, ch) => rows.join('').split(ch).length, stays = new Set([...new Set(old.join(''))].filter(ch => countIn(old, ch) === countIn(art, ch)));
+        // (Ready legs can go down or up alone.)
+        const isIt = (ch, r, c) => old[r]?.[c] === ch || (after.front.legs.how === 'added' && [1, 2, 3, 4].some(by => old[r - by]?.[c] === ch || old[r + by]?.[c] === ch));
         const least = all => all.map(([dc, dr]) => art.flatMap((row, r) => [...row].flatMap((ch, c) => {
-          if (ch === '.' || stays.has(ch) || old[r - dr]?.[c - dc] === ch) return [];
+          if (ch === '.' || stays.has(ch) || isIt(ch, r - dr, c - dc)) return [];
           const at = `${c - Math.floor(row.length / 2)},${r - art.length + 1}`, color = drawn.get(at);
           return color === undefined || should.has(color) ? [] : [`${at} is ${color}`];
         }))).reduce((a, b) => (b.length < a.length ? b : a)), usual = least(ways(old, art)), odd = usual.length ? least(ways(old, art, 4)) : usual;
