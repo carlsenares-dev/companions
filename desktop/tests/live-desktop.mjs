@@ -249,8 +249,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const forSnow = () => sky.spent.falling * (is('snow costs too much') ? 0.1 : 0.02) + sky.spent.lying * (is('lying snow costs something') ? 0.02 : 0);
     const inMemory = () => (sky.on && is('snow takes memory') ? 20 : 0) + (is('snow leaves memory behind') ? 40 * sky.falls : 0);
 
-    // Its processes: the app, the web views' shared ones, the overlay's page, and one for each settings window, which
-    // macOS keeps for half an hour after that is closed. Memory goes up in minutes and comes down at once, as a page's does.
+    // Its processes: the app, the web views' shared ones, the overlay's page, and one for each settings window. On macOS that
+    // one goes a moment after the window is closed, and in the measurements only half an hour later: they have to allow for
+    // one that stays. Memory goes up in minutes and comes down at once, as a page's does.
     const pages = [], MB = 1e6, HOUR = 3600000;
     function processes() {
       const t = time - t0, hour = t / HOUR, used = share => (t - (is('works on while paused') ? 0 : rested + (halted ? time - haltedAt : 0))) / 1000 * share;
@@ -261,7 +262,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const crashed = is('its page crashes') && hour > 1;
       return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
         of('page', 130 + saw + more + (measures ? cast.length : 0) + inMemory(), crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : measures ? slow * (rests ? 0.004 : 0.02) * cast.length : 0.1) + forSnow() + 2, crashed ? 'page again' : 'page'),
-        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < HOUR / 2)).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
+        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < (hours || measures ? HOUR / 2 : 1500))).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
     }
     const the = { log, exit: null, pid: 1, processes, async end() { savers.length = 0; }, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
@@ -745,7 +746,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('settings stay in the world')) ghost = own;
       own = null;
       minimized = false;
-      if (hours || measures) pages.at(-1).closed = time;
+      if (pages.length) pages.at(-1).closed = time;
       shown.view = 'one';
       say({ kind: 'panel', closed: true });
       the.changed();
@@ -779,7 +780,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
         own = keyboard = OWN.key;
-        if (hours || measures) pages.push({ closed: null });
+        if (!is('its page has no process of its own')) pages.push({ closed: null });
         front(own);
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment

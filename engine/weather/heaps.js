@@ -55,11 +55,11 @@ function bands(ctx, wide, first, rows, y, color) {
 // evened out a little. `fine` is the same without what is beside the edge, for whoever asks how high it is there (field.js).
 let line = new Float32Array(0), even = new Float32Array(0), down = new Float32Array(0);
 function measure(heap, { mounds: { evens, least, light, front: before, corner, over, toe, tips, shows } }, S, wide) {
-  const { strip, n, h, show, limit, trod } = heap, { m, lips: [left, right] } = strip;
+  const { strip, n, h, show, limit, veiled, trod } = heap, { m, lips: [left, right] } = strip;
   if (strip.tall?.length !== wide) for (const key of ['tall', 'white', 'front', 'low', 'print']) strip[key] = new Uint8Array(wide);
   if (strip.fine.length !== m * n) strip.fine = new Uint8Array(m * n);
   if (line.length < n) { line = new Float32Array(n + 64); even = new Float32Array(n + 64); down = new Float32Array(n + 64); }
-  const { tall, white, front, low, print, fine } = strip, there = c => c >= 0 && c < n && show[c] && limit[c] > 0;
+  const { tall, white, front, low, print, fine } = strip, there = c => c >= 0 && c < n && show[c] && limit[c] > 0 && !veiled[c];
   strip.bare = true;
   // (Prints: their hollow has soft slopes, and a row of them is one furrow.)
   let pressed = false;

@@ -23,6 +23,7 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 // the log says which one played. It is done on the spot, wherever there is a floor, and takes 5.4 s, always the same.
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
+const PAGE_ENDS = 30000;   // the longest the page process of a settings window that is closed may stay (ms)
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -70,7 +71,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   const page = () => ({ bounds: overlay().bounds, unit: app.log.last('page', e => e.overlay === label() && e.config)?.config.unit ?? 1 });
 
   // (Only what the log says after an answer counts from then on.)
-  const { until, ask, openSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
+  const { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
   const quit = async () => {
     askedToQuit ||= !app.exit;
     const held = await ends();
@@ -1087,6 +1088,24 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!onSettings || !on.length) throw new NotTested('it closes, but nobody stood on it');
       await fall(on, own);
       return on.join(', ');
+    });
+    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
+    // (On Windows all pages of the app share one.)
+    if (system === 'macOS') await check('when the settings window is closed, the process of its page ends, and gives its memory back', async () => {
+      if (isOpen()) throw new NotTested('the one before is still open');
+      const pages = options => app.processes(options).filter(p => p.kind === 'page'), mb = list => `${u(list.reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6)} MB`;
+      const others = pages().map(p => p.key), its = list => list.filter(p => !others.includes(p.key));
+      await openSettings();
+      await sleep(3000);                     // (its page has drawn everything)
+      const had = its(pages({ closely: true }));
+      if (!had.length) throw new NotTested('the system names no process of its own for its page');
+      await closeSettings();
+      const from = now(), took = () => `${u((now() - from) / 1000)} s after it closed`;
+      while (its(pages()).length) {
+        if (now() - from > PAGE_ENDS) throw new Error(`the process of its page is still there ${took()}, with ${mb(its(pages({ closely: true })))}`);
+        await sleep(1000);
+      }
+      return `${mb(had)}, gone ${took()}`;
     });
   });
 

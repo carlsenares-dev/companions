@@ -94,6 +94,41 @@ test('weather saved from the last time begins by itself, on a page with somebody
   assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
 });
 
+// Snow lies on one window and behind another. A frame that comes late, at the pace of a page where all rest, shows it in front of that one.
+test('while windows move, the frames come at the fast rate if snow can be seen, and as before if none can', { timeout: 120000 }, async t => {
+  const { app, overlays: [win] } = await start(t, standIn, { weather: 'snow' });
+  const world = l => ({ viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [{ id: 'win:1f', z: 1, l, t: 300, r: l + 400, b: 600 }] });
+  const quick = () => win.evaluate('__companions.pacer.stats.levels.fast'), seen = () => win.evaluate('__companions.runtime.inspect.weatherLevel()');
+  await plan(win, `plan.level = () => 'still';`);
+  win.send({ type: 'world', world: world(300) });
+  // (Bit comes down to that floor first.)
+  await sleep(300);
+  await win.until(`__companions.runtime.inspect.cast.every(me => !me.moving)`, 'Bit stands');
+  await sleep(300);
+  await level(win, 'still');
+  for (const [heaps, more] of [[0, false], [1, true]]) {
+    await plan(win, `plan.counts = () => ({ heaps: ${heaps} });`);
+    const before = await quick();
+    for (let i = 1; i <= 12; i++) { win.send({ type: 'world', world: world(300 + 10 * i + 200 * heaps) }); await sleep(16); }
+    await sleep(250);
+    const came = await quick() - before;
+    assert.ok(more ? came >= 5 : came === 0, `${came} at the fast rate with ${heaps} to be seen`);
+    // One that is told again as it is, with a line of text in it say, is no move.
+    const then = await quick();
+    win.send({ type: 'world', world: world(300 + 120 + 200 * heaps) });
+    await sleep(200);
+    assert.equal(await quick() - then, 0);
+  }
+  await level(win, 'still');
+  assert.equal(await seen(), 'still');
+  // Where it will be in a moment goes along while it moves, and is gone when it stands still, though the app tells nothing more.
+  await win.evaluate(`import('/engine/world.js').then(w => { globalThis.were = []; __companions.runtime.on('frame', () => were.push(w.windowList()[0]?.ahead?.r ?? null)); })`);
+  for (const l of [600, 620, 640]) { win.send({ type: 'world', world: world(l) }); await sleep(20); }
+  await win.until(`import('/engine/world.js').then(w => { w.refreshWorld(); return w.windowList()[0].l === 640 && !w.windowList()[0].ahead; })`, 'it stands still');
+  assert.ok((await win.evaluate('were')).some(r => r > 1040), 'further on for a while');
+  assert.deepEqual(app.errors, []);
+});
+
 // Asks the page's weather host.
 const ask = (win, what) => plan(win, `return calls.find(([name]) => name === 'createWeather')[1].${what}();`);
 const saves = (app, key) => app.asked.filter(a => a.command === 'store_set' && a.args.key === key).map(({ from, args }) => [from, args.value]);
