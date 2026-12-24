@@ -219,6 +219,7 @@ const desk = createPreviewWorld(document.createElement('div'), { viewport: () =>
 let shelf = null;
 const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER };
 initWorld(emptyDesk);
+env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
 // Every design as it runs: the animations somebody drew for it are among its idle moves (plays.js).
 async function loadDesigns(ids) {

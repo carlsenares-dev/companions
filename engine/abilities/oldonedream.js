@@ -3,7 +3,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, lerp, clamp, easeInOut } from '../core.js';
-import { cast, setShape, snapShape } from '../companion.js';
+import { cast, setShape, snapShape, standOnly } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { FLOOR } from '../world.js';
 import { props } from '../stage.js';
@@ -64,8 +64,8 @@ export default {
       await sinkTo(g, BEARD * 0.6, 900);
       p.eyes = 'closed'; await wait(300, g); p.eyes = 'center'; await wait(260, g); p.eyes = 'closed';
       await sinkTo(g, BEARD, 800);
-      // One feeler flops over the edge (on the floor it only lies there).
-      const flat = base === FLOOR, side = me.x < env.W / 2 ? 1 : -1;
+      // One feeler flops over the edge (on the floor it only lies there, and on a line of text, whose letters it would hang over).
+      const flat = base === FLOOR || standOnly(me.anchor), side = me.x < env.W / 2 ? 1 : -1;
       const arm = tentacleProp(me, { front: true, bend: -side * (flat ? 0.08 : 0.3), curl: flat ? 0.5 : 0.25, from: () => ({ x: me.x + side * 6 * s, y: me.y - (flat ? 0.5 : -1) * s }),
         to: () => ({ x: me.x + side * (flat ? 14 : 8.5) * s, y: me.y + (flat ? -0.5 : 6 + arm.sway) * s }) });
       arm.sway = 0;

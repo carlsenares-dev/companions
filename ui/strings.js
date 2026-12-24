@@ -244,8 +244,13 @@ export const STRINGS = {
   'made.draft.keptAsNew': 'It was changed or deleted in another window meanwhile. What you colored goes on as one of its own.',
   'made.draft.backAsNew': 'Another one has its place by now, so this one is back as one of its own.',
   'made.draft.backBeside': 'Its unfinished changes are back as one of their own, because others have their place by now.',   // of a companion that is back
+  'made.draft.backBesideAll': 'Its unfinished changes are back as ones of their own ({names}), because others have their place by now.',   // the same of several
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
+  // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
+  'made.draft.only.skin': { one: '{name} has a skin that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.' },
+  'made.draft.only.play': { one: '{name} has an animation that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.' },
+  'made.draft.only.both': '{name} has skins and animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.',
   'made.draft.no.locked': 'This one can’t be opened with this version of the app. Update the app to go on with it.',
   'made.draft.no.no-drawing': 'This one wasn’t colored here, so it can’t be changed here.',
   'made.draft.no.too-big': 'This one is too big to be saved. Make it smaller, or take away some of what you added last.',
@@ -258,8 +263,15 @@ export const STRINGS = {
   // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
   'made.skin.anew': '{name} looks different now, so what you color is a new skin. The old one stays as it is.',   // name: of the companion
   'made.skin.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a skin of its own now.',
+  'made.skin.apart': 'There are other unfinished changes to the same skin, so what you colored is a skin of its own now.',
   'made.skin.no.not-worn': 'It’s kept, but it couldn’t be put on. Try again.',
   'made.skin.no.another': 'We’ve drawn {name} anew since this skin was made, and it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',   // name: of the companion
+  // … in a companion somebody made themselves (name: of the companion, in the others of the skin).
+  'made.skin.no.anotherOfTheirs': '{name} has changed so much since this skin was made that it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',
+  'made.skin.no.too-many': '{name} has {n} skins, and that’s the most. Delete one, then try again.',
+  'made.skin.no.no-undo': 'There’s no room to keep {name} under “Recently deleted”, so it wasn’t deleted.',
+  'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
+  'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
 
   // its actions
@@ -669,6 +681,7 @@ export const STRINGS = {
   'editor.when.pointer': 'With the mouse pointer',
   'editor.general': 'Jetpack, hook and more',
   'editor.jumpsAtIt': 'Jumps up at it',
+  'editor.fliesItself': 'As it does by itself',
   'editor.noMoves': 'Nothing',
   'editor.andMore': { one: '{move} and {n} more', other: '{move} and {n} more' },
   'editor.moreMoves': 'More',
@@ -688,6 +701,26 @@ export const STRINGS = {
   'editor.untilThen': 'Until then: {move}.',
   'editor.twelve': 'Twelve is the most. Take one off first.',
   'editor.pointerOff': '“{action}” is off. You can switch it on under “{group}” on its page.',
+  // the animations somebody drew for it: the ways to a new one, and what can be done with each
+  'editor.own.make': 'Make your own animation',
+  'editor.own.makeHere': 'Make your own',
+  'editor.own.name': 'My animation {n}',
+  'editor.own.list': 'Your animations: {when}',
+  'editor.own.gone': 'Animations it doesn’t play any more',
+  'editor.own.change': 'Change',
+  'editor.own.changeOne': 'Change “{name}”',
+  'editor.own.delete': 'Delete',
+  'editor.own.deleteOne': 'Delete “{name}”',
+  'editor.own.most': 'You have {n} animations, and that’s the most. Delete one to make another.',
+  // why it doesn't play one that is on, or can't
+  'editor.own.no.walk': 'It floats now, so it doesn’t walk.',
+  'editor.own.no.fly': 'It doesn’t float now, so it doesn’t fly.',
+  'editor.own.no.size': 'It looks different now, so the pictures don’t fit.',
+  'editor.own.no.empty': 'There’s hardly anything to see in a picture.',
+  'editor.own.no.room': 'It doesn’t fit beside the others. Take one off.',
+  // while one is drawn: why the companion can't have it as it is
+  'editor.own.colors': 'That’s more colors than fit. Use fewer.',
+  'editor.own.file': 'There’s no room left for that. Delete a few pictures, or make them smaller.',
 
   // what is the matter with it, one at a time
   'editor.no.none': 'Color a few squares first.',
@@ -768,7 +801,7 @@ export const STRINGS = {
   'editor.went.side': 'The ones you added are gone from the side too.',
   'editor.went.front': 'The ones you added are gone in front too.',
   'editor.readyHolds': 'What you added wouldn’t fit any more.',
-  'editor.fileFull': 'There’s no room left for that. Take out one of its skins first.',
+  'editor.fileFull': 'There’s no room left for that. Take out a skin or an animation first.',
   'editor.cuts.eyes': 'This cuts off an eye.',
   'editor.cuts.mouth': 'This cuts off its mouth.',
   'editor.cuts.arms': 'This cuts off an arm.',
@@ -926,8 +959,8 @@ export const STRINGS = {
   'editor.play.no.none': 'Choose what it does first.',
   'editor.play.no.empty': { one: 'There’s hardly anything to see in picture {at}. Color it, or delete it.', other: 'There’s hardly anything to see in pictures {at}. Color them, or delete them.' },
   'editor.play.no.room': 'That’s more pictures or colors than fit. Delete a picture, or undo.',
-  'editor.play.no.size': '{name} looks different now, so these pictures don’t fit it. Begin again.',
-  'editor.play.no.kind': '{name} is another character now, so this doesn’t fit it. Begin again.',
+  'editor.play.no.size': '{name} looks different now, so this can’t play. What you color is kept.',
+  'editor.play.no.kind': '{name} is another character now, so this can’t play. Choose another moment for it. What you color is kept.',
   'editor.play.fault': 'Something about this animation doesn’t work. Undo the last change.',
   // what its other poses are called
   'editor.pose.n': 'Pose {n}',

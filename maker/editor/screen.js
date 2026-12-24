@@ -98,7 +98,8 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     clearTimeout(slow);
     let answer;
     try { answer = its.onStep(about); } catch (error) { answer = Promise.reject(error); }
-    if (gone) return;
+    // (Closed while it was told: nobody is left to say what becomes of that step. That is the host's, which has its answer.)
+    if (gone) { if (typeof answer?.then === 'function') answer.then(null, () => {}); return; }
     answered = answer;
     says(null);                                                // (what was said was about the step before)
     if (typeof answer?.then !== 'function') return;
@@ -153,7 +154,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     if (gone || reason()) return;
     const over = () => { using = null; if (!gone) { barAll(); words(); } };
     using = handOver(its.now()).then(over, error => { over(); throw error; });
-    barAll();
+    barAll(); words();
   }
   async function handOver(about) {
     const { design, error } = await checked(its.design(about));

@@ -3,6 +3,7 @@
 // a skin somebody colored has paint on all of those or on none (engine/own-skin.js).
 //   node tools/look-groups.mjs                  every companion, one on each processor (long: for a machine nobody works at)
 //   node tools/look-groups.mjs --only ghost     just this one (or ghost,medusa), one after the other, into the table there is
+//   node tools/look-groups.mjs --print          every companion, and the table is printed, too (for a machine far away)
 //   node tools/look-groups.mjs --check          whether the table follows the sources: only compares, plays nothing
 //
 // Each move Show me knows is played in the real runtime (lib/live.mjs) with a skin that has another color for each
@@ -130,7 +131,8 @@ export const LOOK_GROUPS = `;
 const write = (table, stamped) => `${HEAD}{${Object.entries(table).map(([id, groups]) => `\n  ${JSON.stringify(id)}: [${groups.map(group => `\n    ${JSON.stringify(group).replaceAll('","', '", "')}`).join(',')}],`).join('')}${Object.keys(table).length ? '\n' : ''}};
 // What was measured, and of which sources:\n${Object.entries(stamped).map(([id, stamp]) => `//   ${id} ${stamp}\n`).join('')}`;
 
-async function main(args) {
+async function main(given) {
+  const print = given.at(-1) === '--print', args = print ? given.slice(0, -1) : given;
   const ids = JSON.parse(readFileSync(new URL('companions/index.json', root), 'utf8')), now = stamps(ids);
   const before = readFileSync(output, 'utf8'), measured = Object.fromEntries([...before.matchAll(/^\/\/ {3}(\S+) ([\da-f]{16})$/gm)].map(([, id, stamp]) => [id, stamp]));
   if (args[0] === '--check' && args.length === 1) {
@@ -142,7 +144,7 @@ async function main(args) {
     return;
   }
   const only = args[0] === '--only' && args.length === 2 ? args[1].split(',') : null;
-  if (!only && args.length) throw new Error('Usage: node tools/look-groups.mjs [--check | --only id,id]');
+  if (!only && args.length) throw new Error('Usage: node tools/look-groups.mjs [--check | --only id,id] [--print]');
   for (const id of only ?? []) if (!ids.includes(id)) throw new Error(`There is no companion "${id}".`);
 
   const { LOOK_GROUPS } = only ? await import(output) : { LOOK_GROUPS: {} }, found = new Map(), waiting = [...(only ?? ids)];
@@ -170,6 +172,7 @@ async function main(args) {
   }
   writeFileSync(output, write(table, stamped));
   console.log(`Wrote ${fileURLToPath(output)}`);
+  if (print) console.log(readFileSync(output, 'utf8'));
 }
 
 if (!isMainThread && workerData?.lookGroupsOf) parentPort.postMessage(await measure(workerData.lookGroupsOf));

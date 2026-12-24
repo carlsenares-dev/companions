@@ -87,18 +87,28 @@ const SHORT = 5, PAD = 2, TALL = 5;      // how long it is as it's drawn, the ro
 // Its words, in the language in use. What stands in (brackets) can come off, and the rest is still a sentence.
 const wordsNow = () => spoken("I'm (not) a robot").toUpperCase().split(/[()]/).map((t, k) => ({ t, loose: k % 2 === 1 }));
 
-// The label, over the one in its drawing. long: how far it reaches (its pixels). off: where the loose word is by now, from its
-// place ({ x, y } in its pixels, rot), gap: how much of its place is still kept open (1 to 0).
-export function label(me) {
-  const s = me.s, u = Math.max(1, Math.round(s * 0.6)), parts = wordsNow(), all = parts.map(q => q.t).join(''), up = reach(all).up;
+// Where each of them is on it at u pixels a dot (x, w and takes in dots), and from its left end, in its pixels: full (how long it is with
+// all of them), lost (how much shorter without the loose ones), away (how far these roll, until the first lies just beyond what's left)
+// and ends (where the last of them does then: some languages have two).
+function layOut(me) {
+  const s = me.s, u = Math.max(1, Math.round(s * 0.6)), parts = wordsNow();
   let at = 0;
   for (const q of parts) { q.x = at; q.w = textWidth(q.t) + 1; at += q.w; }
   // (Without it the others move up, and of the two spaces beside it one goes.)
   parts.forEach((q, k) => { q.takes = q.w + (/\s$/.test(parts[k - 1]?.t) && /^\s/.test(parts[k + 1]?.t) ? textWidth(' ') + 1 : 0); });
-  const o = { kind: 'notalabel', owner: me, alpha: 1, long: SHORT, full: Math.ceil(((at - 1) * u) / s) + 2 * PAD, step: 0, gap: 1, off: { x: 0, y: 0, rot: 0 } };
-  o.lost = Math.round((parts.filter(q => q.loose).reduce((sum, q) => sum + q.takes, 0) * u) / s);
-  // Where the loose word's middle is when it's in its place.
-  o.slot = () => { const q = corner(me, 12, 6), w = parts.find(part => part.loose); return { left: q.x, x: q.x + PAD * s + (w ? w.x + w.w / 2 : at / 2) * u, y: q.y + (TALL / 2) * s }; };
+  const loose = parts.filter(q => q.loose), first = loose[0], last = loose.at(-1), full = Math.ceil(((at - 1) * u) / s) + 2 * PAD;
+  const lost = Math.round((loose.reduce((sum, q) => sum + q.takes, 0) * u) / s);
+  const away = full - lost + 1 + lost / 2 - PAD - ((first ? first.x + first.w / 2 : at / 2) * u) / s;
+  return { u, parts, full, lost, away, ends: last ? PAD + ((last.x + last.w - 1) * u) / s + away : full };
+}
+
+// The label, over the one in its drawing. long: how far it reaches (its pixels). off: where the loose words are by now, from their
+// places ({ x, y } in its pixels, rot), gap: how much of these is still kept open (1 to 0).
+export function label(me) {
+  const s = me.s, { u, parts, full, lost, away } = layOut(me), up = reach(parts.map(q => q.t).join('')).up;
+  const o = { kind: 'notalabel', owner: me, alpha: 1, long: SHORT, full, lost, away, step: 0, gap: 1, off: { x: 0, y: 0, rot: 0 } };
+  // The height of the words' middle when they're in their places.
+  o.middle = () => corner(me, 12, 6).y + (TALL / 2) * s;
   o.drawFront = now => {
     const ctx = env.ctx, q = corner(me, 12, 6), w = Math.round(o.long * s), over = Math.max(0, up * u - 2 * s), ink = inkOf(me, 'T'), y = q.y + Math.floor((TALL * s - 5 * u) / 2);
     const legs = me.look.color('@legs', 0, 0, now), foot = me.y - me.jump, front = corner(me, 0, 0).x;
@@ -132,10 +142,10 @@ export const unroll = (g, o) => pull(g, o, o.full);
 export async function rollUp(g, o, ms = 420) { await pull(g, o, SHORT, ms); putAway(g.me, o); }
 export function putAway(me, o) { if (!o) return; props.delete(o); me.pose.legs = 'stand'; }
 
-// How far its right side reaches with all of the label out, from its middle (its pixels).
+// How far to the right it needs room from its middle, with all of the label out and its loose words beyond it (its pixels).
 export function outTo(me) {
-  const u = Math.max(1, Math.round(me.s * 0.6));
-  return 4 + Math.ceil(((textWidth(wordsNow().map(q => q.t).join(''))) * u) / me.s) + 2 * PAD + 2;
+  const { full, ends } = layOut(me);
+  return 4 + Math.ceil(Math.max(full, ends)) + 2;
 }
 
 // ---------- room ----------

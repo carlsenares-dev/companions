@@ -8,6 +8,7 @@ import { addStyles } from './styles.js';
 import { css } from './css.js';
 import { t } from './strings.js';
 import { levelName, SCREEN_LEVELS, inListOrder } from './content.js';
+import { nextSize } from './size.js';
 import { h, icon, note, seg, balance } from './dom.js';
 import { readLook, saveLook, applyTheme } from './theme.js';
 import { whenLost } from './lost.js';
@@ -130,12 +131,12 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     const opts = runtime.getOptions();
     // At its end a button is grey and does nothing (it keeps the keyboard's focus, so not `disabled`).
     const step = (key, sign, by, end) => h('button', { type: 'button', 'aria-label': t(key), 'aria-disabled': end ? 'true' : null, 'data-focus': `${where}:${key}`,
-      onclick: end ? null : () => runtime.setOptions({ size: opts.size + by }) }, sign);
+      onclick: end ? null : () => runtime.setOptions({ size: nextSize(opts.size, by, globalThis.devicePixelRatio) }) }, sign);
     return [
       h('div', { class: 'field' }, h('span', { class: 'flabel' }, t('size')),
         h('div', { class: 'stepper', title: t('sizeHint') },
           step('smaller', '−', -1, opts.size <= env.MIN_S),
-          h('span', { class: 'num', 'aria-live': 'polite' }, String(opts.size)),
+          h('span', { class: 'num', 'aria-live': 'polite' }, opts.size.toLocaleString(language())),
           step('bigger', '+', 1, opts.size >= env.MAX_S))),
       h('div', { class: 'field grow' }, h('span', { class: 'flabel', title: t('behaviorHint') }, t('behavior')),
         seg({ options: SCREEN_LEVELS.map(k => [k, levelName(k)]), value: opts.activity, label: t('behavior'), focus: `${where}:level`,

@@ -90,6 +90,8 @@ export async function steal([g, gF]) {
     while (off) await animate(120, g, t => { loot.turn = turn + 0.06 * Math.sin(F.x / (2 * s) + t); });
     await goes;
     if (!sameSurface(me, F)) return;
+    // Which side of her place it is on now: the other one, where there was no room on the side it came from (hideout).
+    const there = Math.sign(F.x - me.x) || at, back = there > 0 ? 'left' : 'right', after = there > 0 ? 'right' : 'left';
     // Here nobody finds her. It shuts its eyes, quite pleased.
     setShape(F, 'normal', 'front');
     await both(F, gF, ['left', 'right'], 300);
@@ -98,7 +100,7 @@ export async function steal([g, gF]) {
     loot.her = { variant: 'smile' };
     await wait(420, g);
     // Down she slides, on her own two feet.
-    const drop = placeOn(base, F.x - at * (F.shape.bw / 2 * F.s + 9 * s), F.y);
+    const drop = placeOn(base, F.x - there * (F.shape.bw / 2 * F.s + 9 * s), F.y);
     loot.at = () => { const a = over(), b = drop(); return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y - UNDER * s, k), s }; };
     await animate(380, g, t => { k = easeInOut(t); loot.turn = turn * (1 - k); });
     const q = base.geom();
@@ -108,8 +110,8 @@ export async function steal([g, gF]) {
     me.x = q.x1 + me.anchor.dx; me.y = q.y;
     props.delete(loot); loot = null; me.alpha = 1;
     pulse(me, 'stretch'); fx.puff(me.x, me.y, s);
-    p.eyes = at > 0 ? 'right' : 'left'; await wait(260, g);
-    p.eyes = to;
+    p.eyes = after; await wait(260, g);
+    p.eyes = back;
     await travelTo(home, g, 'walk');
     props.delete(nail); nail = null;
     wall = await hangUp(g);
@@ -118,8 +120,8 @@ export async function steal([g, gF]) {
     F.pose.eyes = 'up'; await wait(600, gF);
     F.pose.eyes = 'wide'; await wait(500, gF);
     await both(F, gF, ['left', 'right', 'up'], 260);
-    F.pose.eyes = to; await say(gF, '?', 800);
-    p.variant = 'grin'; p.eyes = at > 0 ? 'right' : 'left';
+    F.pose.eyes = back; await say(gF, '?', 800);
+    p.variant = 'grin'; p.eyes = after;
     await wait(900, g);
     await comeDown(g, wall); wall = null;
   } finally {

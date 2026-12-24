@@ -147,7 +147,7 @@ function drawOne(me, who, p, now, seen) {
 export async function findRobots(g) {
   const me = g.me, p = me.pose, s = me.s;
   if (me.y - heightOf(me) - (TALL + 7) * s < 0) return false;
-  const all = choose(me), own = all.findIndex(one => one.who === me), robots = all.map((one, k) => (isRobot(one.id) ? k : -1)).filter(k => k >= 0).slice(0, 3);
+  const all = choose(me), own = all.findIndex(one => one.who === me), robots = all.map((one, k) => (isRobot(one.id) ? k : -1)).filter(k => k >= 0);
   // The one it gets wrong: somebody who is about, else the toaster.
   const wrong = [all.findIndex((one, k) => one.who && k !== own && !isRobot(one.id)), all.findIndex(one => one.id === 'toaster')].find(k => k >= 0);
   let o = null, fly = null;

@@ -997,6 +997,31 @@ try {
     await page.close();
   }
 
+  // ---------- the sky windows: a file of their own, for whoever goes that way ----------
+  {
+    const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/sky-[A-Z0-9]+\.js$/.test(u)).length;
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    const before = files(page);
+    await page.eval("window.__sky = null; Companions.showMe('clawd', 'skywindows').then(shown => { window.__sky = shown; });");
+    const open = await page.waitFor(`return ${windows};`, 15000), done = await page.waitFor('return window.__sky !== null;', 30000);
+    const shown = done && await page.eval('return window.__sky;');
+    check(before === 0 && open && shown === true && files(page) >= 1, 'sky windows: a Show me of them loads them and plays', JSON.stringify({ before, open: !!open, shown, loaded: files(page) }));
+    reportLogs(page, 'sky windows');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] }, blocked: ['*/web/dist/companions/sky-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 1;');
+    const played = await without.eval("return await Companions.showMe('clawd', 'skywindows');"), other = await without.eval("return await Companions.showMe('clawd', 'jetpack');");
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
+      JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
   // The script's tag a second time on the page: a duel after it is the first copy's like everything else, so both fight on the page.
   {
     const page = await openPage('/web/test/bundle.html');

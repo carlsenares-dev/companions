@@ -1792,7 +1792,7 @@
   "ability.notaask": "Asks whether you are a robot",
   "ability.notagrid": "Finds all the robots but one",
   "ability.notaword": "Loses a word",
-  "ability.notahop": "Ticks itself off as it lands",
+  "ability.notahop": "Ticks its box as it lands",
   "ability.notawalk": "Ticks off every step",
   "ability.notawatch": "Finds out whether the pointer is a person",
   "companion.ares.name": "Ares",

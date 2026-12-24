@@ -4,12 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeStage, ability, loadAbilities, props, FLOOR } from './lib/pretend-stage.mjs';
+import { makeStage, ability, loadAbilities, hooks, props, FLOOR } from './lib/pretend-stage.mjs';
 
 const { pointerInput, resetPointer } = await import('../engine/pointer.js');
 const { buildCompanion } = await import('../engine/rig.js');
 const { travelTo } = await import('../engine/travel.js');
 const { LAND, pictureProp } = await import('../engine/abilities/monaparts.js');
+const { steal } = await import('../engine/abilities/monastolen.js');
 const { cleanDesign } = await import('../engine/design-check.js');
 const mona = JSON.parse(readFileSync(new URL('../companions/mona-lisa/design.json', import.meta.url), 'utf8'));
 await loadAbilities({ 'mona-lisa': mona });
@@ -61,6 +62,24 @@ test('she smiles as long as nobody looks', async () => {
   } finally { stage.done(); }
 });
 
+test('alone, she makes faces only until somebody looks, and then stops at once', async () => {
+  const { stage, me, look } = stand(), faces = () => ['tongue', 'ooh'].includes(me.pose.variant);
+  try {
+    stage.run(me, g => ability('monastill').idle(g));
+    assert.ok(await stage.play(6000, faces), 'nobody looks: a face');
+    await stage.play(150);
+    assert.ok(faces() && me.rot, 'she wobbles, too');
+    look(60, -30);
+    await stage.play(40);
+    assert.deepEqual([faces(), me.rot, me.pose.eyes], [false, 0, 'center'], 'somebody looks');
+    // Nor does one come later, and she gets down as ever.
+    const again = await stage.play(9000, () => { look(60 + stage.now() % 5, -30); return faces(); });
+    assert.equal(again, false);
+    assert.deepEqual([me.busy, me.jump, me.pose.legs, me.pose.variant], [false, 0, 'stand', null]);
+    assert.deepEqual(stage.errors, []);
+  } finally { stage.done(); }
+});
+
 test('what she leaves free of the landscape is the same as in the picture without her', () => {
   const { art } = mona.body;
   let seen = 0;
@@ -94,6 +113,26 @@ test('cut short anywhere, she has her frame round her, and nothing hangs there',
       assert.deepEqual([...props].map(p => p.kind), [], what);
       assert.deepEqual([me.alpha, me.jump, me.rot, me.moving, me.pose.legs, me.pose.variant], [1, 0, 0, false, 'stand', null], what);
       assert.deepEqual(stage.errors, [], what);
+    } finally { stage.done(); }
+  }
+});
+
+test('stolen to the other side, for want of room, she gets out of her frame on the way home', async () => {
+  const duck = JSON.parse(readFileSync(new URL('../companions/duck/design.json', import.meta.url), 'utf8'));
+  await loadAbilities([mona, duck]);
+  // The friend comes from the right: there is room there (60 to 200), or only on the left (60 to 130).
+  for (const [x2, side] of [[200, 1], [130, -1]]) {
+    const stage = makeStage({ s: 3, w: 400, h: 200, seed: 'stolen', windows: [{ id: 'win', x1: 60, x2, rise: 60 }] }), what = `a window from 60 to ${x2}`;
+    try {
+      const me = stage.add(mona, 'win', 100), F = stage.add(duck, 'win', 118), home = me.x;
+      assert.ok(hooks.playWith(me, [F], steal));
+      assert.ok(await stage.play(20000, () => me.alpha === 0), `${what}: it takes her`);
+      assert.ok(await stage.play(20000, () => me.alpha === 1), `${what}: she gets out`);
+      assert.equal(Math.sign(F.x - home), side, `${what}: where it took her`);
+      assert.ok((me.x - home) * side > 0 && (F.x - me.x) * side > 0, `${what}: she is between it (${F.x / 3}) and her place (${home / 3}): ${me.x / 3}`);
+      assert.equal(me.pose.eyes, side > 0 ? 'right' : 'left', `${what}: she looks at it`);
+      assert.ok(await stage.play(30000, () => me.idle && F.idle), `${what}: over`);
+      assert.deepEqual([me.x, stage.errors], [home, []], what);
     } finally { stage.done(); }
   }
 });

@@ -10,7 +10,8 @@
 //   made     menu-made.js, on the preview: a player skin's file becomes a companion, which is changed, deleted and
 //            brought back, and goes out and in again as a file
 //   drawing  menu-drawing.js, on the preview: a companion is colored, left, gone on with, used and changed, the list
-//            always shows the unfinished ones as they are, and Bit and Clawd are made from an empty grid
+//            always shows the unfinished ones as they are, Bit and Clawd are made from an empty grid, and one gets an
+//            animation of its own
 //   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it, also
 //            where a companion is colored
 //   node tools/check-menu.mjs [scroll] [nav] [steps] [work] [colors] [made] [drawing] [texts] [--engine webkit|chrome]
@@ -42,7 +43,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
   lost: { file: '/tools/webkit/menu-lost.js', checks: 5, page: `${PREVIEW}?lang=en` },
   made: { file: '/tools/webkit/menu-made.js', checks: 72, page: `${PREVIEW}?lang=en` },
-  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 70, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 80, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
@@ -119,7 +120,7 @@ const ENGINES = {
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
   Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
-    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
+    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
       `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));

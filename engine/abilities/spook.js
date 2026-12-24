@@ -12,7 +12,7 @@
 // (licksurprise.js).
 
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, rand, chance, easeOut } from '../core.js';
+import { env, wait, animate, rand, chance, easeOut, readable } from '../core.js';
 import { cast, setShape, pulse, spotPoint, fits } from '../companion.js';
 import { arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -38,7 +38,7 @@ const near = (me, o) => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR
 // ---------- its boo ----------
 // "BOO!" rising over its head (a little toward dir), each letter wobbling, then fading.
 export function booText(me, dir = 0, text = spoken('BOO!').toUpperCase()) {
-  const s = me.s, u = Math.max(1, Math.round(s * 0.55)), t0 = clockNow();
+  const s = me.s, u = Math.max(1, Math.round(readable(s) * 0.55)), t0 = clockNow();
   const top = me.bbox ? me.bbox.t : me.y - 18 * s, x0 = me.x + dir * 8 * s - textWidth(text, u) / 2;
   const prop = { kind: 'boo', owner: me, drawFront(now) {
     const t = (now - t0) / 1100;

@@ -7,7 +7,7 @@
 // scene with every run token, its own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, easeOut, easeInOut, isCurrent } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeOut, easeInOut, isCurrent, readable } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -104,8 +104,8 @@ export async function startled([g, fF]) {
 function noteProp(me, side) {
   const text = spoken('No new messages'), o = { kind: 'note', owner: me, show: 0, rot: 0, dx: 0, dy: 0, alpha: 1 };
   o.drawFront = () => {
-    const s = me.s, u = Math.max(1, Math.round(s * 0.5)), w = (textWidth(text) + 17) * u, h = 15 * u, ctx = env.ctx;
-    const x = clamp(me.x + side * (w / 2 - 12 * s), w / 2 + 2, env.W - w / 2 - 2) + o.dx * s, y = me.y - 26 * s - (1 - o.show) * 6 * s + o.dy * s;
+    const s = me.s, r = readable(s), u = Math.max(1, Math.round(r * 0.5)), w = (textWidth(text) + 17) * u, h = 15 * u, ctx = env.ctx;
+    const x = clamp(me.x + side * (w / 2 - 12 * s), w / 2 + 2, env.W - w / 2 - 2) + o.dx * s, y = me.y - 26 * s - 3.75 * (r - s) - (1 - o.show) * 6 * s + o.dy * s;
     ctx.save(); ctx.globalAlpha *= o.show;
     ctx.translate(x, y); ctx.rotate(o.rot);
     ctx.fillStyle = '#2A3142'; ctx.fillRect(-w / 2 + u, -h / 2, w - 2 * u, h); ctx.fillRect(-w / 2, -h / 2 + u, w, h - 2 * u);

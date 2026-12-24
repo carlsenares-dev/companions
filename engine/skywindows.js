@@ -270,6 +270,12 @@ async function pullCord(win, g, pulled, times = 1) {
 }
 
 // ---------- the trip ----------
+// Whether they're here (if not, that sends for them), and what brings them: true once they are. Here with everything else,
+// from the start; the website's script has web/sky-later.js in the place of this module, and gets it when somebody would go
+// this way.
+export const skyReady = () => true;
+export const bringSky = async () => true;
+
 // Whether someone else is on such a trip just now (one row of windows at a time is plenty: travel.js).
 export const skyBusy = me => [...props].some(p => p.kind === 'skywindows' && p.owner !== me);
 

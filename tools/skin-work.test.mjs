@@ -35,7 +35,7 @@ test('it begins with "A part", a strong color, and the front. Red isn’t offere
 });
 
 test('a click on the jacket makes it red, with its sleeves and its shades, as one step', () => {
-  const one = open('medusa'), jacket = one.find({ key: 'front', letter: 'D' }), dark = one.find({ key: 'front', letter: 'd' }), sleeve = one.find({ key: 'arm', letter: 'D' }), face = one.find({ key: 'front', letter: 'S' }), was = one.all();
+  const one = open('medusa'), jacket = one.find({ key: 'front', letter: 'D' }), dark = one.find({ key: 'arm', letter: 'd' }), sleeve = one.find({ key: 'arm', letter: 'D' }), face = one.find({ key: 'front', letter: 'S' }), was = one.all();
   one.work.choose(RED);
   assert.ok(one.work.aim(jacket).some(([c, r]) => c === sleeve[0] && r === sleeve[1]), 'the sleeve lights up with it');
   one.press(jacket);
@@ -109,7 +109,7 @@ test('what it holds can only be colored by “A part”: the pencil says so and 
 });
 
 test('its own color again: single squares where somebody painted, and a whole thing where nothing is painted', () => {
-  const one = open('medusa'), jacket = one.find({ key: 'front', letter: 'D' }, 3), other = one.find({ key: 'front', letter: 'D' }, 9), own = one.colorAt(jacket);
+  const one = open('medusa'), jacket = one.find({ key: 'front', letter: 'D' }, 1), other = one.find({ key: 'front', letter: 'D' }, 4), own = one.colorAt(jacket);
   one.work.mirror(); one.work.choose(BLUE); one.press(jacket);
   one.work.tool('pencil'); one.work.choose(RED); one.press(jacket);
   one.work.tool('eraser');
@@ -122,7 +122,7 @@ test('its own color again: single squares where somebody painted, and a whole th
   one.work.up();
   assert.deepEqual([one.colorAt(jacket), one.colorAt(other)], [BLUE, BLUE], 'a stroke that met something painted takes only that back');
   one.work.workedOut();
-  assert.ok(one.work.aim(other).length > 9, 'now all of the jacket lights up');
+  assert.equal(one.work.aim(other).length, 9, 'now all of the jacket lights up, with both sleeves');
   one.press(other);
   assert.deepEqual([one.colorAt(jacket), one.work.workedOut().problem], [own, 'unchanged']);
   assert.equal(one.work.aim(other), null, 'and has nothing to be taken back');
@@ -176,7 +176,7 @@ test('the side opens with what followed from the front, and what is colored ther
   const one = open('medusa'), jacket = one.find({ key: 'front', letter: 'D' });
   one.work.choose(RED); one.press(jacket);
   one.work.look('side');
-  const side = one.find({ key: 'side', letter: 'D' }), other = one.find({ key: 'side', letter: 'D' }, 4);
+  const side = one.find({ key: 'side', letter: 'D' }), other = one.find({ key: 'side', letter: 'D' }, 1);
   assert.equal(one.colorAt(side), RED);
   one.work.tool('pencil'); one.work.choose(BLUE); one.press(side);
   one.work.look('front'); one.work.tool('part'); one.work.choose(LIME); one.press(jacket);
@@ -248,7 +248,7 @@ test('where too little of the paint found its place, one press brings what there
 
 test('a side with too little of the paint says so until it’s looked after, wherever the grid is', () => {
   const { work, press } = open('medusa');
-  press([7, 14]); work.tool('pencil'); work.choose(BLUE); press([4, 7], [7, 7]);
+  press([6, 11]); work.tool('pencil'); work.choose(BLUE); press([4, 5], [7, 5]);
   assert.deepEqual([work.unsureSides(), work.here()], [['side'], 'colored']);
   work.look('side');
   assert.equal(work.here(), 'unsure');

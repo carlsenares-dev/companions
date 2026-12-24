@@ -8,11 +8,12 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has (its eyes, a hop). visit() is the
 // scene with both run tokens, her own first.
 
-import { wait, animate, isCurrent, still } from '../core.js';
+import { wait, animate, isCurrent, still, Cancelled } from '../core.js';
 import { setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
 import { say } from '../speech.js';
+import { stoppable } from '../pointer.js';
 import * as fx from '../particles.js';
 import { beside, sameSurface } from './company.js';
 import { hangUp, comeDown, takeDown, withFriend } from './monaparts.js';
@@ -24,7 +25,7 @@ export async function visit([g, gF]) {
   if (!me.anchor) return;
   let wall = null;
   // She makes a face, and wobbles on her nail.
-  const face = async (variant, ms) => { p.variant = variant; await animate(ms, g, t => { me.rot = wall.tilt = 0.1 * Math.sin(t * ms / 45) * (1 - t); }); me.rot = wall.tilt = 0; };
+  const face = async (variant, ms, run = g) => { p.variant = variant; await animate(ms, run, t => { me.rot = wall.tilt = 0.1 * Math.sin(t * ms / 45) * (1 - t); }); me.rot = wall.tilt = 0; };
   const quiet = () => { p.variant = 'straight'; me.rot = wall.tilt = 0; };
   try {
     p.eyes = 'center'; p.variant = null;
@@ -32,11 +33,17 @@ export async function visit([g, gF]) {
     quiet();
     if (!F) {
       await wait(1300, g);
-      for (const [variant, ms] of [['tongue', 900], ['ooh', 700], ['tongue', 1100]]) {
-        if (watched(me)) break;                                // (you're looking)
-        p.eyes = 'left'; await wait(260, g); p.eyes = 'right'; await wait(260, g); p.eyes = 'center';
-        await face(variant, ms);
-        quiet(); await wait(1000, g);
+      const unseen = stoppable(g, () => watched(me));          // (over at the next frame once you're looking)
+      try {
+        still(unseen);
+        for (const [variant, ms] of [['tongue', 900], ['ooh', 700], ['tongue', 1100]]) {
+          p.eyes = 'left'; await wait(260, unseen); p.eyes = 'right'; await wait(260, unseen); p.eyes = 'center';
+          await face(variant, ms, unseen);
+          quiet(); await wait(1000, unseen);
+        }
+      } catch (e) {
+        if (!(e instanceof Cancelled) || !isCurrent(g)) throw e;
+        quiet(); p.eyes = 'center';
       }
       p.variant = null;
       await wait(900, g);

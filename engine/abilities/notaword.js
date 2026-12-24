@@ -37,7 +37,7 @@ export default {
       p.eyes = 'center'; await wait(500, g);
       p.eyes = 'closed'; await wait(700, g);
       // One end of it comes loose, it hangs there for a moment, and down it goes.
-      const off = o.off, low = (me.y - o.slot().y) / s - 1.6;
+      const off = o.off, low = (me.y - o.middle()) / s - 1.6;
       await animate(160, g, t => { off.rot = 0.34 * t; off.y = 0.7 * t; });
       await animate(620, g, t => { off.rot = 0.34 + 0.1 * Math.sin(t * 16) * (1 - t); });
       p.eyes = 'center';
@@ -47,7 +47,7 @@ export default {
       await wait(420, g);
       // What was that? It rolls away along the ground, and the others move up.
       p.eyes = 'right';
-      const full = o.full, away = full - o.lost + 1 + o.lost / 2 - (o.slot().x - o.slot().left) / s;
+      const { full, away } = o;
       await animate(720, g, t => { off.x = away * easeOut(t); off.rot = -0.06 + 2 * Math.PI * easeOut(t); off.y = low - 1.4 * Math.abs(Math.sin(easeOut(t) * Math.PI * 2)); });
       off.rot = -0.06; off.y = low;
       await wait(300, g);

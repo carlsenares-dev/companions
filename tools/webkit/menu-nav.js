@@ -426,7 +426,7 @@ await part('size buttons', async () => {
   };
   const smaller = () => focusOn('top:smaller'), bigger = () => focusOn('top:bigger'), ends = b => b.getAttribute('aria-disabled') === 'true' || b.disabled;
   const said = () => `size ${runtime.getOptions().size}: smaller ${ends(smaller()) ? 'ends' : 'works'}, bigger ${ends(bigger()) ? 'ends' : 'works'}, focus on ${document.activeElement.dataset.focus}`;
-  runtime.setOptions({ size: 4 });
+  runtime.setOptions({ size: 2.5 });                           // (one step from the smallest, whole or half)
   await frames();
   const middle = !ends(smaller()) && !ends(bigger());
   await press(smaller(), () => ends(smaller()));
