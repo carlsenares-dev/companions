@@ -15,7 +15,6 @@
 // with the squares they hang from, and are gone only with the last ones over them.
 //
 //   piece: { at: [column, row] of its corner, size: [columns, rows], cells: [[column, row, "#rrggbb"], ...] counted from there,
-//            things: { "#rrggbb": [letter, name] },          which thing each of its colors is: put back, it is that again (letterFor in ../source.js)
 //            marks: { eyes, legs, arms, hanging, mouth, head },                  (only those there are; none, no `marks`)
 //            from: { view, at, was, left } }     where it comes from: that view and place, the source, and what is left of it without
 //            the piece. Only when that takes more than squares. By that, what is put back is as it was (asItWas)
@@ -24,7 +23,7 @@
 //            that name colors by their letters have those beside it: colors: { letter: "#rrggbb" }
 import { alone, asideOf, paired, turnedOver } from '../arms.js';
 import { boxOf, same } from '../../engine/made-source.js';
-import { flip, lay, move, partColors, partIn, PARTS, setPart, thingsIn, viewOf, withLegs, withMoreLegs, withPartColors } from '../source.js';
+import { flip, lay, move, partColors, partIn, PARTS, setPart, viewOf, withLegs, withMoreLegs, withPartColors } from '../source.js';
 import { endsOf, markGone, marksOf, mostOf, otherOf, READY, readyOn, readyPlaced, settled, touch, withArms } from './marks.js';
 import { again, boxBetween, painted } from './tools.js';
 
@@ -153,17 +152,16 @@ export function pieceOf(source, name, area) {
   if (!box) return null;
   const [c0, r0, c1, r1] = box, cells = range(r0, r1).flatMap(r => range(c0, c1).filter(c => art[r][c] !== '.').map(c => [c - c0, r - r0, source.colors[art[r][c]].toLowerCase()])), marks = marksIn(source, name, box);
   if (!cells.length && !marks.marks) return null;
-  const things = thingsIn(source, { art: art.slice(r0, r1 + 1).map(row => row.slice(c0, c1 + 1)), ...marks });
   const left = settled(emptied(source, name, box)), isMore = VIEWS.some(one => viewOf(source, one) && ALL.some(part => !same(viewOf(source, one)[part], viewOf(left, one)[part])));
-  return { at: [c0, r0], size: [c1 - c0 + 1, r1 - r0 + 1], cells, things, ...marks, ...(isMore && { from: { view: name, at: [c0, r0], was: source, left } }) };
+  return { at: [c0, r0], size: [c1 - c0 + 1, r1 - r0 + 1], cells, ...marks, ...(isMore && { from: { view: name, at: [c0, r0], was: source, left } }) };
 }
-export function pieceAt({ size: [w, h], cells, things, marks = {}, from }, [c0, r0], size) {
+export function pieceAt({ size: [w, h], cells, marks = {}, from }, [c0, r0], size) {
   const box = boxBetween([c0, r0], [c0 + w - 1, r0 + h - 1], size);
   if (!box) return null;
   const by = [c0 - box[0], r0 - box[1]], [wide, high] = [box[2] - box[0] + 1, box[3] - box[1] + 1], seen = [-by[0], -by[1], wide - 1 - by[0], high - 1 - by[1]];
   const left = cells.map(([c, r, color]) => [c + by[0], r + by[1], color]).filter(([c, r]) => c >= 0 && r >= 0 && c < wide && r < high);
   const stays = Object.entries(marks).flatMap(([part, mark]) => { const kept = mark.boxes.flatMap((one, k) => (isIn(one, seen, [w, h]) ? [k] : [])); return kept.length ? [[part, counted(only(part, mark, kept), by)]] : []; });
-  return left.length || stays.length ? { at: box.slice(0, 2), size: [wide, high], cells: left, things, ...(stays.length && { marks: Object.fromEntries(stays) }), ...(from && { from: same([c0, r0], from.at) ? from : { ...from, at: null } }) } : null;
+  return left.length || stays.length ? { at: box.slice(0, 2), size: [wide, high], cells: left, ...(stays.length && { marks: Object.fromEntries(stays) }), ...(from && { from: same([c0, r0], from.at) ? from : { ...from, at: null } }) } : null;
 }
 export const placeFor = ({ at, size }, room) => (at.every((v, i) => v + size[i] <= room[i]) ? at : at.map((_, i) => Math.floor((room[i] - size[i]) / 2)));
 
@@ -171,10 +169,10 @@ export const placeFor = ({ at, size }, room) => (at.every((v, i) => v + size[i] 
 // Its squares, and what belongs to them: a part this view has none of, or some of a part beside the others of it that are still
 // there. (One that has its own eyes keeps them: a copied eye makes no third one.) They take the place of what is found there by itself
 // in the same step.
-export function laid(source, name, { size, cells, things, marks = {}, from }, place) {
-  const squares = lay(source, name, { cells, things }, place), had = viewOf(source, name);
+export function laid(source, name, { size, cells, marks = {}, from }, place) {
+  const squares = lay(source, name, { cells }, place), had = viewOf(source, name);
   if (!squares || !had) return squares;
-  const next = ALL.filter(part => marks[part]).reduce((next, part) => put(next, had, name, part, marks[part], place, size, from, things), again(source, squares, name));
+  const next = ALL.filter(part => marks[part]).reduce((next, part) => put(next, had, name, part, marks[part], place, size, from), again(source, squares, name));
   return from ? asItWas(source, next, name, place, from) : next;
 }
 // What was taken out and is put back. In the same place, and with the squares there were around it, each part of this view that is just as
@@ -184,12 +182,9 @@ function asItWas(source, next, name, place, { view, at, was, left }) {
   if (view !== name || source.kind !== was.kind) return next;
   return VIEWS.filter(one => one !== name || same(place, at)).reduce((next, one) => {
     const [now, then, bare, is] = [source, was, left, next].map(of => viewOf(of, one));
-    if (!now || !then || !same(picture(next, one), picture(was, one))) return next;
+    if (!now || !then || !same(picture(next, one), picture(was, one)) || !same(partColors(next, then), partColors(was, then))) return next;
     const isBack = part => same(now[part], bare[part]) || (one !== name && then[part]?.how === 'added' && source.front[part]?.how !== 'added'), goes = part => one === name || (READY[part] && !same(source.front[part], next.front[part]));
-    return ALL.filter(part => !same(is[part], then[part]) && isBack(part) && goes(part)).reduce((of, part) => {
-      const its = then[part] ?? null, got = withPartColors(of, its, partColors(was, its), thingsIn(was, its));
-      return got ? setPart(got.source, one, part, got.part) : of;
-    }, next);
+    return ALL.filter(part => !same(is[part], then[part]) && isBack(part) && goes(part)).reduce((of, part) => setPart(of, one, part, then[part] ?? null), next);
   }, next);
 }
 // Whether a view has none of a part. (A mouth somebody said isn't there is something that was said.)
@@ -220,7 +215,7 @@ function goesBeside(source, name, part, mark, boxes, most) {
 }
 // One part of a piece in a view, its corner at a place: all of it or nothing. Not when it's more than there can be, sticks out over
 // the edge, is nothing this kind of body has, or when nothing stands up that ready arms could hang on. had: this view before its squares came.
-function put(source, had, name, part, mark, [c0, r0], size, from, things) {
+function put(source, had, name, part, mark, [c0, r0], size, from) {
   const view = viewOf(source, name), [w, h] = sizeOf(view), kind = { legs: 'legs', hanging: 'floats' }[part] ?? source.kind;
   // (From the side one arm is seen, the left one of two.)
   const near = part === 'arms' && name === 'side' && mark.boxes.length > 1 ? only(part, mark, [mark.how !== 'added' && middle([mark.boxes[1][0], mark.boxes[1][2]]) < middle([mark.boxes[0][0], mark.boxes[0][2]]) ? 1 : 0]) : mark;
@@ -239,7 +234,7 @@ function put(source, had, name, part, mark, [c0, r0], size, from, things) {
   const theirs = name === 'side' && !has && (part === 'arms' || from?.view !== 'side') ? source.front[part] : null, row = ([, r]) => clamp(r, 0, h - 1), places = part === 'eyes' ? { at: value.at } : { cols: value.cols };
   const own = part === 'arms' ? (theirs ? asideOf(theirs, { row: row(boxes[0]) }) : { ...value, row: row(boxes[0]), ...(value.right && { right: { ...value.right, row: row(boxes[1]) } }) })
     : has ? { ...places, ...(value.art && { art: value.art }), ...(value.sideArt && { sideArt: value.sideArt }) } : { ...(theirs ?? value), ...places };
-  const got = theirs ? { source, part: own } : withPartColors(source, own, colors, things), all = got && (has ? withMore(part, has, got.part) : got.part);
+  const got = theirs ? { source, part: own } : withPartColors(source, own, colors), all = got && (has ? withMore(part, has, got.part) : got.part);
   if (!all) return source;
   // (The row a side says is that of the first one in front, which can be another one now: as markGone has it.)
   const { row: low = 0, at: far } = viewOf(source, 'side')?.arms ?? {}, next = has && part === 'arms' ? withArms(got.source, all, { row: Math.max(0, low + all.row - has.row), ...(far !== undefined && { at: far }) }) : setPart(got.source, name, part, all), is = viewOf(next, name)[part];
