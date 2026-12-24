@@ -53,12 +53,16 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
   // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other.
   const sending = new Set(), waiting = new Map(), whenSent = [];
-  const unsent = new Set();                          // keys whose last change the app didn't take
+  const unsent = new Set();                          // keys whose last change the app didn't take: this page has it, the app another
   function push(key, value) {
+    unsent.delete(key);                              // (what becomes of this one counts now)
     const keys = WEATHER.includes(key) ? WEATHER : [key], lane = keys[0];
     if (sending.has(lane)) { waiting.set(key, value); return; }
     sending.add(lane);
-    Promise.resolve().then(() => send(key, value)).then(() => unsent.delete(key), e => { unsent.add(key); report(e); }).finally(() => {
+    Promise.resolve().then(() => send(key, value)).catch(e => {
+      if (cache.get(key) === value) unsent.add(key);   // (else something came after it, from here or from another page)
+      report(e);
+    }).finally(() => {
       sending.delete(lane);
       const next = keys.find(k => waiting.has(k));
       if (!next) {
@@ -74,8 +78,9 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   // too, to the keys whose last change failed. A page that goes away sends nothing more.
   const allSent = () => (sending.size ? new Promise(done => whenSent.push(done)) : Promise.resolve([...unsent]));
 
-  // The runtime's storage contract: synchronous string get/set.
+  // The runtime's storage contract: synchronous string get/set, and which keys aren't saved (its isSaved asks that).
   const storage = {
+    unsaved: () => allSent(),
     get(key, fallback = null) {
       if (key === MEMBERSHIP) return fallback;
       return cache.has(key) ? cache.get(key) : fallback;
@@ -83,7 +88,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     set(key, value) {
       if (key === MEMBERSHIP) return;
       value = String(value);
-      if (cache.get(key) === value) return;
+      if (cache.get(key) === value && !unsent.has(key)) return;   // (the same once more, after the app didn't take it: another try)
       cache.set(key, value);
       if (!applying) push(key, value);
     },
@@ -110,7 +115,9 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   // A change from another page: kept, and applied to the runtime without being sent again.
   function apply(key, value) {
-    if (key === MEMBERSHIP || cache.get(key) === value) return;
+    if (key === MEMBERSHIP) return;
+    unsent.delete(key);                              // (what this page has is what the app has again)
+    if (cache.get(key) === value) return;
     applying++;
     try {
       cache.set(key, value);

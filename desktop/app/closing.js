@@ -9,7 +9,8 @@
 const LIMIT = 700;   // ms: the page's answer has to be there well before the app stops waiting, also when it was busy first
 const EVERY = 250;   // ms: how often it looks whether anything is still unsaved, after the window stayed open
 
-// menu: { finish(), unsaved(), lock(on) } (ui/panel.js); sendNow(): sends what would be sent a moment later, so it
+// menu: { finish(), unsaved(), lock(on) } (ui/panel.js), finish() a promise of words for what somebody colored and would lose
+// with the window, or of nothing; sendNow(): sends what would be sent a moment later, so it
 // doesn't wait for anything else; settled(): resolves once every other request was answered,
 // to what is wrong with them, in words; answer({ ticket, stay }): a promise; say(words): the words above the menu,
 // null for none; text(key): the menu's words (ui/strings.js).
@@ -33,9 +34,10 @@ export function createClosing({ menu, sendNow = () => {}, settled, answer, say, 
   async function everything() {
     const finished = menu.finish();
     sendNow();
-    await finished;
+    const lost = await finished, notKept = lost ? [lost] : [];
+    unsaved = notKept;                       // (said also when something else takes too long)
     while (open.size) await Promise.all(open.keys());
-    unsaved = await settled();
+    unsaved = [...notKept, ...await settled()];
   }
   // The window stayed open. Once nothing is unsaved any more, the app hears that: what isn't saved later is said again.
   const allSaved = async () => !(await settled()).length && !running && !open.size && !menu.unsaved();

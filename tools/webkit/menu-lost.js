@@ -2,6 +2,7 @@
 // ui/lost.js). In WebKit it really does: page.swift ends it, and every canvas is empty. In Chrome the menu's canvases are only
 // emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that).
 // Returns a JSON list of { what, saw, ok }.
+const { openColoring } = await import('/maker/coloring.js');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -39,31 +40,55 @@ const all = () => { const seen = pictures(); return seen.length > 0 && seen.ever
 
 // ---------- the process that draws is gone ----------
 const real = window.webkit?.messageHandlers.drawing, engine = await import('/engine/lost.js');
+// (Whether it's really gone is told by a canvas that nobody draws again: the menu can be quicker than this looks.)
 async function lose() {
   await pause(2100);                                          // (it's looked for every two seconds at most)
-  if (real) { await real.postMessage('end'); await pause(300); return; }
+  if (real) {
+    const own = document.createElement('canvas');
+    own.getContext('2d').fillRect(0, 0, own.width, own.height);
+    const there = look(own);
+    await real.postMessage('end'); await pause(300);
+    return Boolean(there) && !look(own);
+  }
   for (const canvas of menu.querySelectorAll('canvas')) { const ctx = canvas.getContext('2d'); ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
+  return true;
 }
 const comesBack = () => { if (real) dispatchEvent(new Event('focus')); else engine.look(true); };
 
 try {
   window.__companion.runtime.setOptions({ companions: ['bit'] });
-  await click('roster:gingerbread');
-  await until(all, 'the pictures of the menu');
-  // (All of them of one moment, or a candle flickers and a rainbow has moved on.)
+  window.__companion.runtime.setCompanion('bit', { activity: 'still' });   // (on its own it tries on other colors now and then: another picture)
+  // Bit's page, with two skins of one's own in it: a tile, and the line of one that isn't finished. (All of it at once: WebKit
+  // ends the page itself when that process ends a third time soon after.)
+  const { skins, panel } = window.__companion, used = await skins.open('bit'), begun = await skins.open('bit'), unfinished = `skin:continue:bit:${begun.id}`;
+  const red = ({ id, editor }, name) => { const work = openColoring(editor.design, { id, name }); work.choose(['B'], '#e5484d'); return work.result(); };
+  await skins.use('bit', used.id, { skin: red(used, 'Sunset'), name: 'Sunset' });
+  await skins.keep('bit', begun.id, red(begun, 'Half done'), 'Half done');
+  panel.choose('bit');
+  await until(() => on(unfinished), 'the line of the unfinished one');
+  await until(all, 'the page');
+  // (All of it of one moment, or a candle flickers and a rainbow has moved on.)
   window.__companion.runtime.pause();
   engine.look(true);
   await pause(500);
   await until(all, 'the pictures of that moment');
-  const before = pictures(), entry = on('roster:gingerbread').querySelector('canvas');
+  const page = look(one('.portrait canvas')), its = () => [on(`own:${used.id}`), on(unfinished).closest('.draft')].map(el => look(el.querySelector('canvas')));
+  on(unfinished).scrollIntoView({ block: 'center' });
+  on('roster:gingerbread').scrollIntoView({ block: 'center' });   // (Qubit, close to Bit in the list, shimmers)
+  await until(() => all() && its().every(Boolean), 'the pictures of the menu');
+  const before = pictures(), worn = its(), entry = on('roster:gingerbread').querySelector('canvas');
   await lose();
-  const empty = pictures();
+  const empty = pictures(), none = its();
   check('it ends, and every picture in the menu is empty', `${empty.filter(one => !one).length} of ${empty.length}`, before.length > 10 && empty.length === before.length && !empty.some(Boolean));
   comesBack();
   await until(all, 'the pictures are there again');
   const after = pictures();
   check('somebody comes back: the menu has all of them again, the same ones', `${after.filter((one, i) => same(one, before[i])).length} of ${before.length}, at most ${Math.max(...after.map((one, i) => apart(one, before[i]))).toFixed(2)} % of one is different`, after.length === before.length && after.every((one, i) => same(one, before[i])));
   check('its list still has the entries it had', String(entry.isConnected), entry.isConnected && !!look(entry));
+  await until(() => its().every(Boolean), 'the pictures of the skins again', 10000).catch(() => {});
+  check('it has one’s own skins again, too', `${none.filter(one => !one).length} of 2 empty, then at most ${Math.max(...its().map((one, i) => apart(one, worn[i]))).toFixed(2)} % of one is different`, !none.some(Boolean) && its().every((one, i) => same(one, worn[i])));
+  one('.main').scrollTop = 0;
+  await until(() => same(look(one('.portrait canvas')), page), 'the big picture of the page');
   const list = one('.list');
   list.scrollTop = list.scrollHeight;
   await pause(100);
@@ -77,11 +102,9 @@ try {
   const send = (type, c, r) => paper.dispatchEvent(new PointerEvent(type, { clientX: box.left + (c + .5) * square, clientY: box.top + (r + .5) * square, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true }));
   send('pointerdown', 5, 5); send('pointermove', 8, 8); send('pointerup', 8, 8);
   await until(() => one('.ed-state')?.textContent.includes('Draft kept'), 'the stroke is kept');
-  const drawing = look(one('.ed-squares'));
-  await lose();
-  const gone = look(one('.ed-squares'));
+  const drawing = look(one('.ed-squares')), lost = await lose(), then = look(one('.ed-squares'));
   comesBack();
   await until(() => same(look(one('.ed-squares')), drawing), 'the drawing is there again', 10000).catch(() => {});
-  check('and what somebody is drawing is on its grid again', `${drawing?.size}, then ${gone ? 'still there' : 'empty'}, then ${apart(look(one('.ed-squares')), drawing).toFixed(2)} % different`, drawing && !gone && same(look(one('.ed-squares')), drawing));
+  check('and what somebody is drawing is on its grid again', `${drawing?.size}, then ${!lost ? 'not lost' : then ? 'lost and there again' : 'empty'}, then ${apart(look(one('.ed-squares')), drawing).toFixed(2)} % different`, drawing && lost && same(look(one('.ed-squares')), drawing));
 } catch (error) { check('the check goes on to its end', `${error?.stack ?? error}`, false); }
 return JSON.stringify(results);

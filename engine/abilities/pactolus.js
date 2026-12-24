@@ -5,18 +5,19 @@
 // to gold around him, golden flecks swirling up. He holds up his clean hands and looks at them,
 // relieved: "Ahh!" Then he hops out, shakes the golden drops off and the river sinks away.
 
-import { wait, animate, lerp, rand, pick, clamp } from '../core.js';
+import { wait, animate, lerp, rand, pick, clamp, easeOut } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { pond, pondRoom, walkOver, rise, sink, waterLine, waterOf, shakeDry, LOOKS } from './pond.js';
+import { pond, pondRoom, walkOver, rise, sink, inWater, waterLine, waterOf, shakeDry, LOOKS } from './pond.js';
 import { splash, drops } from './water.js';
 import { blendHex } from '../color.js';
 import { glints, SPARKS } from './gilded.js';
 
-const R = 14;                    // the pool, his pixels either side of its middle
+const R = 10;                    // the pool, his pixels either side of its middle
+const UNDER = 3;                 // rows of his drawing under water: up to his belly
 const GOLDEN = ['#FFFBEA', '#FFE98A', '#F7CF4E', '#D9A21E', '#A8741A'];   // the river turned gold (as a pond's water)
 const CLEAR = LOOKS.pond.water;
 
@@ -37,7 +38,9 @@ export default {
       // The river wells up around him.
       p.eyes = 'down';
       await rise(g, pool);
-      await wait(300, g);
+      const high = inWater(me, pool, UNDER);              // (onto a stone in it)
+      await animate(300, g, t => { me.jump = lerp(0, high, easeOut(t)); });
+      await wait(200, g);
       // He scoops water over his hands: splash, splash, and it turns to gold.
       for (let k = 1; k <= 3; k++) {
         Object.assign(p, { armL: 'down', armR: 'down' });
@@ -64,11 +67,11 @@ export default {
       Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
       // Out he hops, shakes off the golden drops, and the river sinks away.
       const base = baseOf(me.anchor), q = base.geom(), dir = me.x - q.x1 > q.x2 - me.x ? -1 : 1;
-      const x0 = me.x, x1 = clamp(pool.x + dir * (R + 12) * s, q.x1 + 6 * s, q.x2 - 6 * s);
+      const x0 = me.x, x1 = clamp(pool.x + dir * (R + 11) * s, q.x1 + 6 * s, q.x2 - 6 * s);
       splash(me, me.x, waterLine(pool), GOLDEN, 0.5);
       me.moving = true;
       try {
-        await animate(420, g, t => { me.x = lerp(x0, x1, t); me.jump = Math.sin(Math.PI * t) * 9 * s; });
+        await animate(420, g, t => { me.x = lerp(x0, x1, t); me.jump = lerp(high, 0, t) + Math.sin(Math.PI * t) * 8 * s; });
       } finally {
         me.moving = false; me.jump = 0;
         if (me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };

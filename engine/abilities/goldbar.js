@@ -10,6 +10,7 @@ import { sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { drawTurned, groundOf } from './weapons.js';
+import { headTop } from './ontop.js';
 import { glints, SPARKS } from './gilded.js';
 
 // The bar, its middle at (0, 0): a light top face, a gold front, darker underneath.
@@ -51,7 +52,8 @@ export default {
       // Up over his head...
       Object.assign(p, { armL: 'up', armR: 'up', armsFront: false, eyes: dir > 0 ? 'right' : 'left' });
       pulse(me, 'stretch');
-      await animate(260, g, hold);
+      const low = { x: bar.x, y: bar.y };
+      await animate(260, g, t => { const top = headTop(me); bar.x = lerp(low.x, top.x, t); bar.y = lerp(low.y, top.y - 2 * s, t); });
       await wait(120, g);
       // ...and off it goes in a high arc, tumbling.
       Object.assign(p, { armL: 'reach', armR: 'reach' });
