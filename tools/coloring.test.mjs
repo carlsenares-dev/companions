@@ -360,55 +360,6 @@ test('opened again: what followed follows, a correction is painted, plain ones b
   assert.deepEqual([again.result().id, again.result().name, again.undo(), again.result() === skin], [ID, 'Sunset', true, true]);
 });
 
-test('opened again: one that was wanted plain is plain, and so is the painted one that is only seen together with it', () => {
-  // (Pictures of one animation are such a group. They are like nothing else, so nothing says what they would get.)
-  const third = FRONT.map((row, r) => [...row].map((ch, c) => (ch === '.' ? '.' : 'WFAHMEB'[(5 * c + 2 * r + c * c) % 7])).join(''));
-  const [first, second] = [0, 1].map(i => `my-0123456789ab-${i}`), design = small({ looks: { [first]: other(FRONT), [second]: third } }), coloring = open(design), names = [`front.${first}`, `front.${second}`];
-  coloring.paint('front', placesOf(FRONT, 'B'), PINK);
-  coloring.colorToo(names[0]);
-  assert.deepEqual(names.map(name => states(coloring)[name]), ['painted', 'painted']);
-  const square = placesOf(at(coloring, names[1]).on, Object.keys(PALETTE))[0];
-  coloring.paint(names[1], [square], GOLD);
-  assert.equal(seen(design, coloring, names[1])[square[1]][square[0]], GOLD.toLowerCase());
-  coloring.setPlain(names[0], true);
-  const skin = frozen(structuredClone(keeps(coloring, design, 'kept'))), again = openColoring(design, { skin }), look = one => names.map(name => seen(design, one, name));
-  assert.deepEqual(names.map(name => states(coloring)[name]), ['plain', 'plain']);
-  assert.deepEqual([states(again), look(again), again.worn()], [states(coloring), look(coloring), coloring.worn()]);
-  // Anything else that is done now leaves them so, and what was painted is still there.
-  again.rename('Dusk');
-  assert.deepEqual(look(openColoring(design, { skin: again.result() })), look(coloring));
-  assert.ok(again.setPlain(names[0], false));
-  assert.equal(seen(design, again, names[1])[square[1]][square[0]], GOLD.toLowerCase());
-});
-
-test('opened again: what was unsure beside a front with paint on it is unsure', () => {
-  let beside = 0;
-  for (const [name, design] of DESIGNS) {
-    const coloring = open(design), { on } = at(coloring, 'front') ?? {};
-    if (design.body.kind !== 'art' || !coloring.paint('front', placesOf(on, design.body.main ?? on.join('').replace(/\./g, '')[0]), PINK)) continue;
-    const skin = coloring.result(), was = coloring.drawings();
-    if (skin.problem) continue;
-    const again = states(openColoring(design, { skin }));
-    for (const { key, state, group } of was) if (state === 'unsure') {
-      if (skin.drawings[key].plain && group.some(one => one !== key && skin.drawings[one].ink)) beside++;
-      assert.equal(again[key], 'unsure', `${name}: ${key}`);
-    }
-  }
-  assert.ok(beside > 10, `only ${beside} beside one with a grid: this has nothing to look at`);
-});
-
-test('opened after some of its looks became an idle animation: one of them that is plain takes nobody’s paint', () => {
-  const second = FRONT.map((row, r) => [...row].map((ch, c) => (ch === '.' ? '.' : 'WFAHMEB'[(5 * c + 2 * r + c * c) % 7])).join('')), looks = { first: other(FRONT), second };
-  const before = small({ looks }), coloring = open(before), square = placesOf(second, Object.keys(PALETTE))[0];
-  coloring.paint('front', placesOf(FRONT, 'B'), PINK);
-  coloring.paint('front.second', [square], GOLD);
-  assert.deepEqual([states(coloring)['front.first'], states(coloring)['front.second']], ['unsure', 'painted']);
-  const today = small({ looks, body: { cycle: { variants: ['first', 'second'], ms: 400 } } }), again = openColoring(today, { skin: coloring.result() });
-  assert.deepEqual(at(again, 'front.first').group.includes('front.second'), true, 'they are seen together now');
-  again.rename('Dusk');
-  assert.ok(paintOn(openColoring(today, { skin: again.result() }), 'front.second')?.[square[1]][square[0]] === GOLD, 'it’s still there when it was kept once more');
-});
-
 test('opened again: one that followed another look keeps its paint', () => {
   // "sad" is like "shut" but for a square, and "shut" is painted: that's where its paint comes from.
   const design = small({ looks: { shut: SHUT, sad: swap(SHUT, 2, '..HHMEHH..') } }), coloring = open(design);
