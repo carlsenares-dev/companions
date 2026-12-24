@@ -73,7 +73,8 @@ function keepDrafts(files) {
   };
 }
 
-// kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list }: what is on the disk.
+// kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
+// gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
 // saves: false for a run that couldn't read the settings, and so saves none.
 export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true }) {
@@ -183,6 +184,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
     draft_deleted: () => drafts.deleted(),
     made_deleted: () => deletedIn(deleted, kept.files, now),
+    installed_apps: () => (kept.apps ?? []).map(({ icon, ...one }) => one),
+    installed_app_icon({ id, size }) {
+      const { icon } = kept.apps.find(one => one.id === id) ?? {};
+      if (!icon) throw refused('not-found');
+      return icon(size);
+    },
     // (What is kept when it's asked for. The system's window is open for as long as app.gates.save_as_file waits.)
     save_as_file({ id }) {
       if (!kept.files.has(id)) throw refused('not-found', now(id));
