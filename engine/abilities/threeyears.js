@@ -2,7 +2,7 @@
 // after him. Three years later an old bookseller with a white beard stands somewhere else altogether. He throws off the
 // beard, and it's him.
 
-import { env, wait, animate, lerp, rand, pick, clamp, easeOut, easeInOut, isCurrent } from '../core.js';
+import { env, wait, animate, lerp, rand, pick, clamp, easeOut, easeInOut, isCurrent, readable } from '../core.js';
 
 import { setShape, snapShape, spotPoint, spotScale, pulse } from '../companion.js';
 import { goalOrShow } from '../travel.js';
@@ -68,7 +68,7 @@ function hatProp(me) {
 }
 // The card between two scenes of a silent film.
 function card(me, at) {
-  const u = Math.max(1, Math.round(me.s * 0.5)), lines = wrap(spoken('Three years later'), 1, 46), o = { kind: 'titlecard', owner: me, alpha: 0 };
+  const u = Math.max(1, Math.round(readable(me.s) * 0.5)), lines = wrap(spoken('Three years later'), 1, 46), o = { kind: 'titlecard', owner: me, alpha: 0 };
   o.drawFront = () => {
     const wide = Math.max(...lines.map(l => textWidth(l))), w = (wide + 14) * u, h = (12 + 9 * lines.length) * u, q = at(), ctx = env.ctx;
     const x = Math.round(clamp(q.x - w / 2, 2, Math.max(2, env.W - w - 2))), y = Math.round(clamp(q.y - 14 * me.s - h, 2, env.H));

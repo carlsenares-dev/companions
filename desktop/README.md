@@ -1545,6 +1545,30 @@ What is wrong with any number of companions is red here too. The playing is `tes
 the table `tests/live/snowcost.mjs`; `tests/live-snow.test.mjs` tests both on the made-up desktop, with an app that breaks each
 of these once.
 
+### A press over something of ours
+
+A measurement as well: what the overlay does to the windows below where it takes presses and no companion is, as with a
+snowball. A plain box on the overlay stands for that. Two programs of the test's own have a window each, and it is tried
+what becomes of what a person does over the box:
+
+- **T1** Somebody types in the window in front while the box is pressed and dragged for three seconds: does every letter
+  arrive, and does the same window stay in front? The same press without the box has to change something, or the table says
+  that nobody can tell.
+- **T2, T3** The wheel and a second right click after the box gave way at the first: how much of it reaches the window behind.
+- **T5** From how far outside a window its size can be changed, by really dragging there (on Windows also at 150 %).
+- **T6, T7** How long the old place still takes presses after the pointer left the box, and after its window moved.
+- **T4, T8** The pointer's shape over the box, and a floating window and an open menu at the same place.
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=press [-f commit=<all 40 digits>] [-f steps=T1,T6]
+```
+
+It takes under twelve minutes after the build, on macOS and on Windows, and writes a table into the run's summary. What a system
+doesn't allow is in it with the reason. Red is only an app or a script that broke. `tests/live/pressing.mjs` runs it and says how
+to do so on a computer of your own, `tests/live/presses.mjs` says what is done, `tests/live/pressed.mjs` what the numbers mean, and
+`tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
+`tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,

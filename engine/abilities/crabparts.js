@@ -1,7 +1,7 @@
 // Clawd's parts for its moves (noodling, headfull, littlehelpers, todosteps): its body is a plain
 // block, so it can be any size at all, and there are tiny ones of it that run errands. Not an ability itself.
 
-import { env } from '../core.js';
+import { env, readable } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { blit } from '../pixels.js';
 
@@ -14,7 +14,7 @@ export function sized(me, bw, bh, leg = 1, { view = 'front', face = me.face, at 
 
 // How big the pixels of what floats over a companion are: words, pictures, lists. They're measured
 // by the screen's companions, so they can be read over a small one too.
-export const inkUnit = () => Math.max(1, Math.floor(env.S * 0.45));
+export const inkUnit = () => Math.max(1, Math.floor(readable() * 0.45));
 
 // ---------- the tiny ones ----------
 // One as big as a third of it, in its skin, its feet at (x, y). legs, arms and eyes as in a pose.

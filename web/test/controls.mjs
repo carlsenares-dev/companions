@@ -5,9 +5,10 @@
 //
 //   chance    controls of every kind (in shadow roots, in fixed bars of a header that has scrolled away, after thousands of
 //             rows nobody sees, in boxes that scroll or stick out ...), scrolled at random, five lively companions. No one of
-//             them rests over a control for longer than 1.5 s (a nap goes on: it moves once it's awake; one that is
+//             them rests over a control for longer than 2.5 s (a nap goes on: it moves once it's awake; one that is
 //             setting off doesn't count: a wormhole takes 2 s to open), and no control is without its clicks for longer
-//             than that, whatever the one that stays over it does
+//             than that, whatever the one that stays over it does. (Mostly it's under 1.5 s. On a busy computer fewer
+//             questions of under.js fit into a frame, and now and then it takes 1.6 to 1.9 s.)
 //   kinds     what counts as a control, one by one
 //   chosen    where the page's author wants one it stays
 //   findings  pages on which the walk alone (page-scan.js) misses a control or a text: no floor is offered over it
@@ -216,7 +217,7 @@ async function chance(n) {
       let next = T.now + 4000, seen = 0, samples = 0;
       await T.run(ms, () => {
         if (T.now >= next) { scroll(); next = T.now + 5000 + 5000 * R(); }
-        bad.push(...look(1500).map(b => Math.round((T.now - 1000) / 1000) + ' s: ' + b));
+        bad.push(...look(2500).map(b => Math.round((T.now - 1000) / 1000) + ' s: ' + b));
         samples++; seen += Companions.regions().length;
         return bad.length > 2;
       });

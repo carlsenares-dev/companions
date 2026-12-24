@@ -22,7 +22,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
-import { ABILITIES, ROOT, WITHOUT_CARE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
+import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const BUDGET = 120 * 1000;                       // bytes of gzip for the script, however many companions
@@ -71,10 +71,8 @@ export const WEATHER_GONE = {};`,
   'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, any: () => false });',
   'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', strike: () => false, putBack() {} });`,
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
-  // Skins somebody made for a companion come from the files a host keeps, and no website keeps any. (Once one does, this goes. Fitting
-  // them to a design takes 5 kB.)
-  'runtime/own-skins': `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
-  set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`,
+  // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
+  'runtime/follow-own': WITHOUT_OWN,
 };
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and
 // along with the menu, where they are chosen. The script has PAINT_LATER in its place.

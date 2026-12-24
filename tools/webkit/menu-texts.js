@@ -562,9 +562,10 @@ async function coloring() {
   await press(focusOn('list:list'), () => !one('.tile-pick'));
   drafts.problems = problems;
 
-  // what is said above the menu about one of them
-  for (const key of Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key))) {
-    drafts.open = refusing(t(key));
+  // what is said above the menu about one of them (a counted text for one and for several, and every name as long as it can be)
+  const about = Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key)).flatMap(key => (typeof STRINGS[key] === 'object' ? [1, 2] : [1]).map(n => [key, n]));
+  for (const [key, n] of about) {
+    drafts.open = refusing(t(key, { n, name: longest(), which: `${longest()}, …`, names: `${longest()}, ${longest()}` }));
     await pressed(`roster:${unnamed}`, () => one('.notice'), 'the message');
     await visit(`about an unfinished one: ${key}`, () => one('.notices'));
     await pressed('notice:0', () => !one('.notice'), 'the end of the message');

@@ -3,7 +3,7 @@
 // request, moves the real pointer, and notes how late such a window comes to its turn. Frames are { x, y, width,
 // height } in desktop units (points on macOS, physical pixels on Windows) from the main screen's
 // top-left corner, and so are the pointer's places. The helper also reads and uses the system's own window for saving a
-// file that the app opens.
+// file that the app opens. Each helper is a program of its own: who needs another program's window opens a second one.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,10 +12,11 @@ import { rateOf } from './processes.mjs';
 
 const HERE = import.meta.dirname, ANSWER_IN = 20000;
 
-export async function openHelper(tmp) {
+// `args`: 'per-monitor' for one that sees the screen's own pixels after Windows' scale was changed (windows.cs).
+export async function openHelper(tmp, { args = [] } = {}) {
   const program = path.join(tmp, process.platform === 'win32' ? 'live-test-windows.exe' : 'live-test-windows');
   const shown = { stdio: ['ignore', 'inherit', 'inherit'] };
-  if (process.platform === 'darwin') {
+  if (fs.existsSync(program)) { /* compiled for the one before */ } else if (process.platform === 'darwin') {
     execFileSync('xcrun', ['swiftc', '-O', '-o', program, path.join(HERE, 'windows.swift')], shown);
   } else if (process.platform === 'win32') {
     const compiler = ['FrameworkArm64', 'Framework64', 'Framework'].map(f => path.join(process.env.SystemRoot, 'Microsoft.NET', f, 'v4.0.30319', 'csc.exe')).find(f => fs.existsSync(f));
@@ -23,7 +24,7 @@ export async function openHelper(tmp) {
     execFileSync(compiler, ['/nologo', '/target:exe', `/out:${program}`, ...['System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions'].map(r => `/reference:${r}.dll`),
       path.join(HERE, 'windows.cs')], shown);
   } else throw new Error(`The live test has no windows for ${process.platform} yet.`);
-  const child = spawn(program, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+  const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
   const waiting = new Map();
   let next = 0, gone = null;
   readline.createInterface({ input: child.stdout }).on('line', line => {
@@ -33,6 +34,10 @@ export async function openHelper(tmp) {
     waiting.delete(answer.n);
   });
   child.on('error', e => { gone = e.message; });
+  // (It ends by itself when this process does, unless something holds it up: an open menu, a hang.)
+  const along = () => child.kill('SIGKILL');
+  process.once('exit', along);
+  child.on('exit', () => process.off('exit', along));
   child.on('exit', code => { gone ??= `exit code ${code}`; for (const done of waiting.values()) done({ error: `the helper is gone (${gone})` }); waiting.clear(); });
   child.stdin.on('error', () => {});
 
@@ -49,14 +54,15 @@ export async function openHelper(tmp) {
   }
   // A window as the test holds it: `key` is its name in the app's world, `frame` where it is.
   const held = new Set();
+  function hold(w) {
+    const window = { id: w.id, key: `win:${w.id.toString(16)}`, frame: w.frame };
+    held.add(window);
+    return window;
+  }
   return {
+    pid: child.pid,
     screen: () => ask({ do: 'screen' }),
-    async open(frame) {
-      const w = await ask({ do: 'open', ...frame });
-      const window = { id: w.id, key: `win:${w.id.toString(16)}`, frame: w.frame };
-      held.add(window);
-      return window;
-    },
+    open: async frame => hold(await ask({ do: 'open', ...frame })),
     async place(window, frame) { window.frame = (await ask({ do: 'place', id: window.id, ...frame })).frame; return window; },
     // As by hand: there, at the size it has. Answers when, on the clock the app's log has with each line (`qpc`), and
     // `clock` what it says now.
@@ -104,6 +110,41 @@ export async function openHelper(tmp) {
     async over(window, { x, y }, apart) { return (await ask({ do: 'over', id: window.id, x, y, apart })).over ?? null; },
     // How often the left button went down and up on that window: { down, up }.
     async clicks(window) { const { down, up } = await ask({ do: 'clicks', id: window.id }); return { down, up }; },
+
+    // ---------- what becomes of a press (presses.mjs) ----------
+    // A small window that floats over all ordinary ones, whichever program is in front.
+    palette: async frame => hold(await ask({ do: 'palette', ...frame })),
+    // Where it is by now, whoever moved it or changed its size, and on Windows for how many `dpi` it is drawn.
+    async frame(window) { const { frame, dpi = null } = await ask({ do: 'frame', id: window.id }); window.frame = frame; return { ...frame, dpi }; },
+    // What the mouse brought to that window or to anything in it, its title bar and edges too: presses of the left button (`down`),
+    // of the right one, and turns of the wheel.
+    async got(window) { const { down, anywhere = down, right, rightUp, wheel } = await ask({ do: 'clicks', id: window.id }); return { down: anywhere, right, rightUp, wheel }; },
+    // The window has an empty text with the cursor in it, and `typed` says what is in that by now: { text, lost: how often the
+    // window (or its program) stopped being the one that gets the keys, keyboard: whether they go into that text now }.
+    async field(window) { await ask({ do: 'field', id: window.id }); },
+    async typed(window) { const { text, lost, keyboard } = await ask({ do: 'typed', id: window.id }); return { text, lost, keyboard }; },
+    // The program in front ({ front: its process, name }) and the windows on the screen, the one in front first: { id, pid, layer }.
+    async who() { const { front, name, order } = await ask({ do: 'who' }); return { front, name, order }; },
+    // The shape the pointer has now, whoever gave it, in a word.
+    async shape() { return (await ask({ do: 'shape' })).shape; },
+    // These take the helper for as long as they last, so what is watched meanwhile needs one of its own. `from` and `to` are on the
+    // clock of the app's log. A text with the real keyboard, a letter every so many ms, or `why` the system doesn't let it; so many
+    // notches of the wheel; two presses of the right button, `gap` ms apart.
+    type: (text, every) => ask({ do: 'type', text, every }),
+    wheel: (times, every) => ask({ do: 'wheel', times, every }),
+    async rightTwice(gap) { await ask({ do: 'rightTwice', gap }); },
+    // The pointer rests at `from` for so many ms, is at `to` at once, and `wait` ms later the button is pressed there. Answers how long
+    // that really was.
+    async leap(from, to, { rest, wait }) { return (await ask({ do: 'leap', x: from.x, y: from.y, toX: to.x, toY: to.y, rest, wait })).waited; },
+    // A press at `from` that is dragged to `to`.
+    async haul(from, to) { await ask({ do: 'haul', x: from.x, y: from.y, toX: to.x, toY: to.y }); },
+    // A menu of that window drops down with its corner there; and it closes again. Both answer how many items were picked so far.
+    async menu(window, { x, y }) { return (await ask({ do: 'menu', id: window.id, x, y })).chosen; },
+    async menuOver() { return (await ask({ do: 'menuOver' })).chosen; },
+    // Has Windows show everything so many steps larger than it recommends for this screen (100, 125, 150 %), for all of the
+    // computer. Answers null, or why not.
+    async scale(steps) { return (await ask({ do: 'scale', steps })).why ?? null; },
+
     // The system's windows for saving a file that belong to the process `app`: { open, saw }. Each of `open` has the `name`
     // it proposes, the folder it is `at` as it says it itself, whether it is `above` the window `own` (its key) and `how` that
     // was seen, and what the system asks in front of it, `asks`: { text, buttons, replaces } or null; `replaces`: whether a

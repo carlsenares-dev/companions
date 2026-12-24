@@ -1,4 +1,4 @@
-# Runs started by hand (Actions > Long random runs > Run workflow). Five kinds:
+# Runs started by hand (Actions > Long random runs > Run workflow). Six kinds:
 #
 # random (without any choice): trips by sky window, moves cut short at any moment, web pages that scroll and change
 # under whoever is on the way (tools/soak/), people's own companions, changed by several pages at once that hear of it in
@@ -25,18 +25,23 @@
 # (desktop/tests/live/pairs.mjs). The summary says what differs by more than two turns of the same one do. That is the way
 # to compare two versions: the machines of two runs differ by up to a quarter. Under two hours.
 #
+# press: a measurement as well (desktop/tests/live/pressing.mjs), on macOS and on Windows: what becomes of a press, the wheel or
+# a right click over something of the app's that isn't a companion, and whether somebody who types in another window notices.
+# A plain box stands for that thing: it is put into the checkout before the build, so no other build has it. `steps` says
+# which tries (T1,T6). Twelve minutes, and the build.
+#
 # tests: only some test files, and one script of ours with its arguments, on Linux, Windows or macOS; or only some of the desktop
 # app's own tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
 name: Long random runs
-run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || 'Long random runs' }}
+run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || (inputs.kind == 'press' && 'What becomes of a press over something of ours') || 'Long random runs' }}
 
 on:
   workflow_dispatch:
     inputs:
       kind:
-        description: What to run (settings = how fast the settings window answers, app = the built app over hours, many = the built app with more and more companions, tests = only some test files).
+        description: What to run (settings = how fast the settings window answers, app = the built app over hours, many = the built app with more and more companions, press = what becomes of a press over something of ours, tests = only some test files).
         type: choice
-        options: [random, settings, app, many, tests]
+        options: [random, settings, app, many, press, tests]
         default: random
       seed:
         description: random, app - a whole number. Empty = the number of this run.
@@ -51,7 +56,7 @@ on:
         type: string
         default: ''
       commit:
-        description: tests, app, many - the commit to test, all 40 digits. Empty = the one this runs at.
+        description: tests, app, many, press - the commit to test, all 40 digits. Empty = the one this runs at.
         type: string
         default: ''
       minutes:
@@ -64,7 +69,7 @@ on:
         type: string
         default: ''
       steps:
-        description: many - with how many companions, one after the other. weather = five while it snows, in turns. Empty = 1,5,20,50,all, and with against 5,20,50,all.
+        description: many - with how many companions, one after the other. weather = five while it snows, in turns. Empty = 1,5,20,50,all, and with against 5,20,50,all. press - which tries, T1 to T8 with commas between them. Empty = all.
         type: string
         default: ''
       files:
@@ -222,8 +227,8 @@ jobs:
           retention-days: 7
 
   app:
-    name: ${{ inputs.kind == 'many' && 'The app with many companions' || 'The app over hours' }} (${{ matrix.name }})
-    if: (inputs.kind == 'app' || inputs.kind == 'many') && toJSON(github.event.repository.private) == 'false'
+    name: ${{ inputs.kind == 'many' && 'The app with many companions' || inputs.kind == 'press' && 'What becomes of a press over something of ours' || 'The app over hours' }} (${{ matrix.name }})
+    if: (inputs.kind == 'app' || inputs.kind == 'many' || inputs.kind == 'press') && toJSON(github.event.repository.private) == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -233,8 +238,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine. Each number of
     # companions takes five or six minutes, with two versions a quarter of an hour, the snow 75, and up to 20 more when a
-    # shower would come by itself.)
-    timeout-minutes: ${{ inputs.kind == 'many' && 150 || fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
+    # shower would come by itself. The tries with a press end by themselves after twelve.)
+    timeout-minutes: ${{ inputs.kind == 'many' && 150 || inputs.kind == 'press' && 75 || fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
     defaults:
       run:
         shell: bash
@@ -254,6 +259,7 @@ jobs:
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           [[ -z "$AGAINST" || "$STEPS" != weather ]] || { echo "::error::The snow is not measured with two versions."; exit 2; }
           [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them, or weather alone."; exit 2; }
+          [[ "$KIND" != press || -z "$STEPS" || "$STEPS" =~ ^T[1-8](,T[1-8])*$ ]] || { echo "::error::The tries are T1 to T8, with commas between them."; exit 2; }
       # (With every branch: the commit can be on any.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -275,6 +281,7 @@ jobs:
           export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
           build() {
             git worktree add --detach "$RUNNER_TEMP/$1" "$2"
+            if [ "$KIND" = press ]; then node desktop/tests/live/pressing.mjs --into "$RUNNER_TEMP/$1"; fi
             mkdir -p "$RUNNER_TEMP/apps/$1"
             pushd "$RUNNER_TEMP/$1/desktop"
             npm ci
@@ -302,12 +309,16 @@ jobs:
             if [ -n "$STEPS" ]; then run+=(--steps "$STEPS"); fi
             if [ -n "$AGAINST" ]; then run+=(--against "$RUNNER_TEMP/apps/before/$program" --note "Before: $AGAINST, after: $COMMIT"); fi
           fi
+          if [ "$KIND" = press ]; then
+            run=(pressing.mjs --note "The commit $COMMIT")
+            if [ -n "$STEPS" ]; then run+=(--only "$STEPS"); fi
+          fi
           node "desktop/tests/live/${run[0]}" "${run[@]:1}" --app "$RUNNER_TEMP/apps/after/$program" --out "$RUNNER_TEMP/numbers"
       - name: Keep the numbers and the log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.kind == 'many' && 'app-with-many' || 'app-over-hours' }}-${{ matrix.name }}
+          name: ${{ inputs.kind == 'many' && 'app-with-many' || inputs.kind == 'press' && 'pressing' || 'app-over-hours' }}-${{ matrix.name }}
           path: ${{ runner.temp }}/numbers
           if-no-files-found: ignore
           retention-days: 7
