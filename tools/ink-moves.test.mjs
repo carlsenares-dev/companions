@@ -84,6 +84,8 @@ const middle = ({ art, main }) => {
 };
 for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a painted square${cell?.[2] ? ` of ${cell[2]}` : ''} through its moves`, async () => {
   const d = load(id);
+  // (Resized evenly here: with care, the lines left out go by the letters, and one square has a letter of its own below.)
+  delete d.body.fit;
   await loadAbilities({ [id]: d });
   const { inked, lettered } = both(d, skin, cell || middle(d.body));
   for (const move of some || ALL(d)) {
@@ -95,6 +97,29 @@ for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a paint
     assert.equal(painted.findIndex(differs), -1, `${move}: the first frame that shows it differently`);
     assert.ok(painted.some(f => f.some(is)), `${move} never shows it`);
     if (ALWAYS.has(move) && cell[2] === 'armR') assert.equal(painted.findIndex(f => !f.some(is)), -1, `${move}: the first frame without it`);
+  }
+});
+
+// Byte as it is, resized with care: each square is where it is without paint, and only the painted one has another color.
+test('byte, resized with care, shows its painted square in place and changes no other', async () => {
+  const d = load('byte'), cell = [2, 0];
+  assert.equal(d.body.fit, 'careful');
+  await loadAbilities({ byte: d });
+  const { inked } = both(d, 'original', cell), { ink, ...plain } = inked, place = q => q.slice(q.indexOf(' '));
+  for (const move of ['walk', 'poppixel', 'sleep']) {
+    start += 1e7;
+    const painted = await played(d, inked, move, 'byte'), other = await played(d, plain, move, 'byte');
+    assert.equal(painted.length, other.length, `${move} takes another time`);
+    let shown = 0;
+    painted.forEach((f, i) => {
+      assert.equal(f.length, other[i].length, `${move}, frame ${i}`);
+      f.forEach((q, k) => {
+        if (q === other[i][k]) return;
+        shown++;
+        assert.ok(q.startsWith(PAINT) && place(q) === place(other[i][k]), `${move}, frame ${i}: ${q} for ${other[i][k]}`);
+      });
+    });
+    assert.ok(shown, `${move} never shows it`);
   }
 });
 

@@ -17,9 +17,9 @@ import { props } from '../stage.js';
 import { glyph } from '../pixelfont.js';
 import * as fx from '../particles.js';
 import { squish, wobble, turn, arcHeight } from './bounce.js';
-import { ALL, showBits, cellOrigin, cellsProp } from './bitcells.js';
+import { ALL, CELL, showBits, cellOrigin, cellsProp } from './bitcells.js';
 
-const FAR = 24;                  // a pest further off than this (its pixels) is far
+const FAR = 20;                  // a pest further off than this (its pixels) is far
 const AFAR = 64;                 // how far apart its stream still lands in a duel (screen-size pixels)
 const SPARK = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
 const DUST = ['#E9E2D8', '#D8CFC2'];
@@ -35,11 +35,11 @@ function stayHere(me, base) {
 const blockDrop = {
   label: 'Drops on it like a block',
   async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, half = me.shapes.normal.bw / 2;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 20 * s, 500);
+    await miteTo(g, mite, me.x + dir * (half + 6) * s, 500);
     me.moving = true;
     try {
       squish(me, 2);
@@ -56,8 +56,8 @@ const blockDrop = {
       await animate(130, g, t => { me.jump = lerp(high, on.h, t * t); });
       squish(me, 3);
       showBits(me, ALL, { white: ALL });
-      fx.burst(me.x - 12 * s, me.y - on.h, s, DUST, 6, 8, 0, 360);
-      fx.burst(me.x + 12 * s, me.y - on.h, s, DUST, 6, 8, 0, 360);
+      fx.burst(me.x - (half - 2) * s, me.y - on.h, s, DUST, 6, 8, 0, 360);
+      fx.burst(me.x + (half - 2) * s, me.y - on.h, s, DUST, 6, 8, 0, 360);
       fx.burst(me.x, me.y - on.h, s, [...SPARK, ...mite.colors.slice(0, 2)], 10, 10, 0, 320);
       mite.hit = 1;
       await wait(110, g);
@@ -66,8 +66,8 @@ const blockDrop = {
       mite.hit = 0;
       if (!mite.foe) killMite(mite);
       // Off it hops, back the way it came.
-      const lo = geo ? geo.x1 + 15 * s : -Infinity, hi = geo ? geo.x2 - 15 * s : Infinity;
-      const x1 = clamp(on.x - dir * 20 * s, lo, hi), down = arcHeight(on.h, 5 * s);
+      const lo = geo ? geo.x1 + (half + 1) * s : -Infinity, hi = geo ? geo.x2 - (half + 1) * s : Infinity;
+      const x1 = clamp(on.x - dir * (half + 6) * s, lo, hi), down = arcHeight(on.h, 5 * s);
       p.eyes = 'center';
       squish(me, 0);
       await animate(400, g, t => { me.x = lerp(on.x, x1, t); me.jump = lerp(on.h, 0, t) + 4 * down * t * (1 - t); });
@@ -102,7 +102,7 @@ const bitShift = {
       // Out it shoots, over onto the pest, and lands on it like a little block.
       showBits(me, ALL);
       p.variant = dir > 0 ? 'popped' : 'popleft';
-      const from = cellOrigin(me, bit), on = topOf(mite), to = { x: on.x - 3.5 * s, y: me.y - on.h - 7 * s }, k = { x: from.x, y: from.y, eyes: 'wide' };
+      const from = cellOrigin(me, bit), on = topOf(mite), to = { x: on.x - CELL / 2 * s, y: me.y - on.h - CELL * s }, k = { x: from.x, y: from.y, eyes: 'wide' };
       cell = cellsProp(me, b => (b === bit ? { ...k, s } : null));
       await animate(380, g, t => { k.x = lerp(from.x, to.x, t); k.y = lerp(from.y, to.y, t) - 4 * 6 * s * t * (1 - t); });
       fx.burst(on.x, me.y - on.h, s, [...SPARK, ...mite.colors.slice(0, 2)], 10, 9, 0, 300);
@@ -117,7 +117,7 @@ const bitShift = {
       await animate(360, g, t => { const back = cellOrigin(me, bit); k.x = lerp(x1, back.x, t); k.y = lerp(y1, back.y, t) - 4 * 7 * s * t * (1 - t); });
       props.delete(cell); cell = null;
       p.variant = null;
-      fx.star(cellOrigin(me, bit).x + 3.5 * s, me.y - 15 * s, 360);
+      fx.star(cellOrigin(me, bit).x + CELL / 2 * s, me.y - 10 * s, 360);
       squish(me, 2);
       await wobble(g, 2);
     } finally {
@@ -151,7 +151,7 @@ const dataStream = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, W = me.design.body.art[0].length;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 34 * s, 500);
+    await miteTo(g, mite, me.x + dir * 30 * s, 500);
     const stream = digitsProp(me), n = 8;
     try {
       // Its cells flicker as it works it out...
@@ -160,7 +160,7 @@ const dataStream = {
       // ...and out they stream, one after another, in a little arc.
       const flights = [];
       for (let i = 0; i < n; i++) {
-        const from = pointOf(me, [dir > 0 ? W - 1 : 0, 5]), d = { x: from.x, y: from.y, ch: Math.random() < 0.5 ? '1' : '0', color: DIGITS[i % 3], flying: true };
+        const from = pointOf(me, [dir > 0 ? W - 1 : 0, 3]), d = { x: from.x, y: from.y, ch: Math.random() < 0.5 ? '1' : '0', color: DIGITS[i % 3], flying: true };
         stream.digits.push(d);
         squish(me, i % 2 ? 0 : 1);
         const to = { x: mite.x, y: mite.y - 2 * mite.s }, dist = Math.abs(to.x - from.x) / s;

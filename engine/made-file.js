@@ -138,6 +138,26 @@ export function withId(text, id) {
   return text.slice(0, from) + text.slice(from, to).replace(/".*"/, () => JSON.stringify(id)) + text.slice(to);
 }
 
+// ---------- a deleted skin of a companion somebody made ----------
+//
+//   { "format": "companion-skin", "version": 1, "for": id of that companion, "skin": SKIN, "after": [ids], "colors": { letter: "#rrggbb" } }
+//
+// Its skins have no files, they lie in its source. One that is deleted gets this one, which is deleted at once, so that it's among
+// what can be brought back (maker/skins-in-drawing.js). It has an id of its own, not the skin's. after: the skins that stood before it.
+// colors: those the companion had. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
+export const writeTaken = ({ for: whose, skin, after, colors }) => JSON.stringify({ format: 'companion-skin', version: 1, for: whose, skin: inOrder(skin), after, colors: inOrder(colors) });
+// Whether a text says that it's one, whatever else is in it.
+export function isTaken(text) {
+  const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null;
+  return file?.format === 'companion-skin' && isMadeId(file.for) && Array.isArray(file.after);
+}
+// { for, skin, after, colors }, or null when it isn't one that can come back whole.
+export function readTaken(text) {
+  if (!isTaken(text)) return null;
+  const { version, for: whose, skin, after, colors } = fileIn(text), read = cleanOwnSkin(skin, { inFile: false });
+  return version === 1 && read && !read.left && after.every(isMadeId) && isObject(colors) ? { for: whose, skin: read.skin, after, colors: solidsOf(colors, isPaint, PAINT_LETTERS.length) } : null;
+}
+
 // Only a companion's file, for whoever has nothing to do with the other kinds, or knows that it is one.
 // text: the file's. Never throws, whatever it holds. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion

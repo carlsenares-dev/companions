@@ -238,8 +238,8 @@ test('Byte from a file that says nothing about the front: it gets no paint made 
 });
 
 // ---------- the eraser ----------
-test('Byte: a square of the front is two of the side. Erased, the one that was painted there by hand stays, in any color', () => {
-  const design = load('byte'), coloring = open(design), front = at(coloring, 'front').on, side = at(coloring, 'side').on, w = front[0].length, places = new Map();
+test('Bit: a square of the front is two of the side. Erased, the one that was painted there by hand stays, in any color', () => {
+  const design = load('bit'), coloring = open(design), front = at(coloring, 'front').on, side = at(coloring, 'side').on, w = front[0].length, places = new Map();
   matchOf(front, side).forEach((place, i) => { if (place >= 0) places.set(place, [...(places.get(place) ?? []), [i % side[0].length, Math.floor(i / side[0].length)]]); });
   const twice = [...places].filter(([, those]) => those.length > 1);
   assert.ok(twice.length > 1);

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { startLive } from './live-runtime.mjs';
+import './lib/without-own.mjs';                               // (first: as on a website, nothing here brings the player by itself)
+import { startLive, design } from './live-runtime.mjs';
 import { art } from './lib/hostile-designs.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { registerAbilities, registerDesigns } from '../engine/abilities.js';
@@ -75,4 +76,22 @@ test('a companion with animations of its own brings what plays them, the script 
       assert.deepEqual([live.errors, live.failed()], [[], []]);
     } finally { await live.stop(); }
   }
+});
+
+test('a website, which has no files somebody made, keeps which of them were picked and switched off, and does by itself what it always did', async () => {
+  const plays = { walk: HOP, sleep: STROLL }, does = { [`bit.${HOP}`]: false, lounge: false }, bit = design('bit');
+  const live = await startLive({ designs: { bit }, options: { alive: false, gatherings: 'never', companions: ['bit'] }, saved: { 'companion.bit': JSON.stringify({ plays, does }) } });
+  try {
+    const { runtime, all, saved } = live;
+    runtime.setCompanion('bit', { size: 1 });
+    const kept = JSON.parse(saved.get('companion.bit'));
+    assert.deepEqual([kept.plays, kept.does, kept.size], [plays, does, 1]);
+    assert.ok(all.bit.design === runtime.baseOf('bit') && !('plays' in all.bit.design));
+    assert.equal(runtime.baseOf('nobody'), null);
+    assert.throws(() => runtime.setOwn('bit', { animations: [] }), /isn't in the website's script/);
+    let answer = null;
+    runtime.showMe.play('bit', 'near').then(a => { answer = a; });
+    assert.ok(await live.until(() => answer));
+    assert.deepEqual([answer.played, live.failed(), live.errors], [true, [], []]);
+  } finally { await live.stop(); }
 });

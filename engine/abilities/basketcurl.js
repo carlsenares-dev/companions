@@ -17,20 +17,17 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // His basket set down, its bottom middle at (0, 0), in his skin's wicker colors (L, l, d): the far
 // rim, behind him, and the front wall, over him. Wider at the top, woven.
-const TALL = 10;
+const TALL = 7;
 const rows = list => list.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [[c - line.length / 2, r - TALL, '@' + ch]])));
-const BACK = rows(['.dddddddddddddddddddd.']);
+const BACK = rows(['.dddddddddddddd.']);
 const FRONT = rows([
-  '......................',
-  'LlLlLlLlLlLlLlLlLlLlLl',
-  'dddddddddddddddddddddd',
-  '.LLLlLLLlLLLlLLLlLLLl.',
-  '.lLLLlLLLlLLLlLLLlLLL.',
-  '.LLLlLLLlLLLlLLLlLLLl.',
-  '..lLLLlLLLlLLLlLLLlL..',
-  '..LLLlLLLlLLLlLLLlLL..',
-  '..lLLLlLLLlLLLlLLLlL..',
-  '..dddddddddddddddddd..',
+  '................',
+  'LlLlLlLlLlLlLlLl',
+  'dddddddddddddddd',
+  '.LLLlLLLlLLLlLL.',
+  '.lLLLlLLLlLLLlL.',
+  '.LLLlLLLlLLLlLL.',
+  '.dddddddddddddd.',
 ]);
 const RIM = 1;                   // the row of the front drawing that's its rim (from the top)
 
