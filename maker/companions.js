@@ -166,11 +166,11 @@ export function createMade({ runtime, host }) {
     if (all[like]) setLike(id, like);
     return all[like] && !belongsOnScreen(like) ? { id } : { id, ...await tryOnScreen(id) };
   }
-  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have, and for which of their own
-  // animations plays when: those are for the first one only. (The runtime leaves out the clothes and the actions it doesn't have.)
+  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have. (The runtime leaves out
+  // the clothes and the actions it doesn't have.)
   function setLike(id, like) {
     try {
-      const { worn, skin, parachute, plays, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
+      const { worn, skin, parachute, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
       runtime.setCompanion(id, { ...rest, ...(has(skin) && { skin }), parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
     } catch (error) { console.error(error); }
   }

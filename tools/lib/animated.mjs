@@ -2,13 +2,13 @@
 // editor offers, and laid in as the editor does it.
 //   animated(design('bit'), 'walk')                     with the first beginning for that moment
 //   animated(design('bit'), ['walk', { way, view, id, change }], ['idle', { id: MY_OTHER }])
-//     way: that beginning (engine/beginnings.js); change(play): the play to lay in, when it is to be another
+//     way: that beginning (maker/beginnings.js); change(play): the play to lay in, when it is to be another
 //   dotted(play, n)   the same after a click on one more square: the n-th that is colored in its first picture
 import assert from 'node:assert/strict';
 import { airborne } from '../../engine/catalog.js';
 import { layPlays } from '../../engine/lay-plays.js';
 import { standingFigure } from '../../engine/standing.js';
-import { begin, beginnings } from '../../engine/beginnings.js';
+import { begin, beginnings } from '../../maker/beginnings.js';
 
 export const MY = 'my-000000000001', MY_OTHER = 'my-000000000002';
 const VIEWS = { walk: 'side', attack: 'side' };

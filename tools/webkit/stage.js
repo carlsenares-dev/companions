@@ -120,7 +120,7 @@ const PARTS = {
 
   // One animation that somebody made, over and over: three previews at once, each through the check that ships.
   async loop() {
-    const [{ checkDesign }, { layPlays }, { standingFigure }, { begin }] = await Promise.all(['/maker/stage-check.shipped.js', '/engine/lay-plays.js', '/engine/standing.js', '/engine/beginnings.js'].map(path => import(path)));
+    const [{ checkDesign }, { layPlays }, { standingFigure }, { begin }] = await Promise.all(['/maker/stage-check.shipped.js', '/engine/lay-plays.js', '/engine/standing.js', '/maker/beginnings.js'].map(path => import(path)));
     const MY = 'my-000000000001', having = (design, as, view, way, change = play => play) => {
       const figure = standingFigure(design, view), { design: laid, left } = layPlays(design, [change({ ...begin(way, figure, { design, view, as }), id: MY, name: 'Mine' })], { colors: figure.colors, follows: figure.follows });
       if (left.length) throw new Error(`not laid in: ${left[0].why}`);
