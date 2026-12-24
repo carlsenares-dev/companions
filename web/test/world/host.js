@@ -7,10 +7,12 @@
 //   ?debug                     draw the snapshot       ?noruntime   only the world (timing checks)
 //   ?repeat=4                  the article four more times
 //   ?still                     they stay where they are put (alive: false)
+//   ?ride                      they wait on a spot that scrolls out (the embed's scroll: 'ride')
 import { createPageWorld } from '../../page-world.js';
 import { createRuntime } from '../../../runtime/index.js';
 import { createBrowserInput } from '../../../runtime/input.js';
 import { loadDesigns } from '../../../engine/designs.js';
+import { baseOf } from '../../../engine/travel.js';
 
 const params = new URLSearchParams(location.search);
 const phone = matchMedia('(max-width: 600px)').matches;
@@ -38,7 +40,9 @@ const debug = layer(2147483646), canvas = layer(2147483647);
 overlay.append(debug, canvas);
 document.body.append(overlay);
 
-const world = createPageWorld({ root: document, exclude: [overlay] });
+const ride = params.has('ride');
+const riders = () => (state.runtime?.inspect.cast ?? []).flatMap(me => [me.anchor, me.dest].filter(Boolean).flatMap(spot => [spot.ledge.id, baseOf(spot).id]));
+const world = createPageWorld({ root: document, exclude: [overlay], riders: ride ? riders : null });
 state.world = world;
 
 if (!params.has('noruntime')) {
@@ -50,7 +54,7 @@ if (!params.has('noruntime')) {
     storage: { get: k => data.get(k), set: (k, v) => data.set(k, v) },
     // As the embed does: they start on the page's own spots.
     options: { companions: ids, size: Number(params.get('size') || (phone ? 3 : 4)), activity: params.get('activity') || 'normal', startOn: 'surfaces',
-      alive: !params.has('still') },
+      alive: !params.has('still'), ride },
   });
   runtime.start();
   state.runtime = runtime;

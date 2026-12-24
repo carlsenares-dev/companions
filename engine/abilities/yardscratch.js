@@ -14,7 +14,7 @@ import { legsTo, puff } from './hutparts.js';
 const DIRT = ['#8A6A4A', '#A98A66', '#6B4F36', '#C4A77F'];
 const CORN = [[0, 0, '#F7C53B'], [1, 0, '#D9941E'], [0, -1, '#FFE48A'], [1, -1, '#F7C53B']];
 const TIP = 0.6;                 // how far it tips forward to peck (radians)
-const BEAK = 11;               // how far in front of its middle its porch comes down (its pixels)
+const BEAK = 9;                // how far in front of its middle its porch comes down (its pixels)
 
 // Tipped forward by k (0..1), its knees bent and its toes kept on the ground.
 function tip(me, dir, k) {

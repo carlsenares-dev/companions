@@ -1,0 +1,397 @@
+// A person's own companions in the menu (panel.js, with the host's `made`): what happens to the files they
+// choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
+// work (maker/companions.js), made-page.js and made-card.js draw it; those that were deleted: made-deleted.js.
+import { t } from './strings.js';
+import { companionName, groupOf } from './content.js';
+import { h, icon, note } from './dom.js';
+import { makePage, question } from './made-page.js';
+import { madeCard } from './made-card.js';
+import { createDeleted } from './made-deleted.js';
+
+const MOST_FILES = 10;                       // at once
+const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
+const ADDRESS = 40000;                       // ms a file that is being downloaded keeps its address (Safari may ask first)
+const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG file begins
+
+// ctx: { made, runtime, container, undo (undo.js), redraw(), show(id) opens a companion's page, showMake() the
+//   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
+//   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
+//   menu's, hold(on) keeps the page from being drawn }.
+export function createMadeMenu(ctx) {
+  const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
+  const state = {
+    answers: [],                             // what came of the last files, a row each while there is something to say (made-page.js: answer)
+    tooMany: false, opening: false, where: false,
+    notes: new Map(),                        // id -> what didn't work, said in its card
+    offScreen: new Map(),                    // id -> { text, on }: the same about putting it on screen, under its switch until it goes on (or off)
+    eyesOpen: new Map(),                     // id -> whether its eyes' part is open
+    draft: null,                             // { id, box }: its eyes, changed but not kept yet
+    asked: null,                             // { id, bytes, on }: another file for it, which may not be a skin
+    name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
+    deleted: new Map(),                      // id -> { id, rev, name, wasOn, failed, over }: for its row, while it has an Undo, or says that there is none (over)
+    halfBack: new Set(),                     // ids: here without their unfinished drawing, which couldn't be brought back, said in their card until it's there too
+  };
+  const nameOf = id => companionName(all[id].design), isOn = id => runtime.getOptions().companions.includes(id);
+
+  // Whatever takes a while and changes something, until it's done (finish).
+  const underWay = new Set();
+  const during = job => (...args) => {
+    const work = job(...args), done = work.then(() => {}, () => {});
+    underWay.add(done);
+    done.then(() => underWay.delete(done));
+    return work;
+  };
+  // Takes over what is typed or picked but not sent yet, at once, before it returns; what is typed after that is a
+  // change of its own. Resolves once nothing is under way any more, files that are still opening too. What didn't work
+  // was said where it belongs; this never rejects.
+  async function finish() {
+    sendTyped();
+    while (underWay.size) await Promise.all(underWay);
+  }
+
+  // Resolves to whether all of it is kept then.
+  const sendTyped = () => Promise.all([state.name?.keep(), typed ? sendEyes() : true]).then(all => !all.includes(false));
+
+  // Whether something is typed, picked or under way that isn't kept yet. One that was refused only is as long as it's
+  // still there for another try (a name in its field).
+  const unsaved = () => underWay.size > 0 || !!typed || !!state.name?.typed;
+
+  // ---------- files ----------
+  // Only as much of a file as is of use: someone may drop a film. Null for one that can't be read (a folder, a
+  // file that is gone): `made` refuses that like any other, so whoever waits for its answers hears of it too.
+  const bytesOf = (file, most) => file.slice(0, most + 1).arrayBuffer().then(all => new Uint8Array(all), () => null);
+  const isPng = bytes => PNG.every((byte, i) => bytes[i] === byte);
+  // Its first bytes say what a file is, whatever it's called: a picture is a skin's, and anything else is one that this
+  // app made, or no good.
+  async function add(file) {
+    const row = { key: `answer:${++rows}`, file: file.name }, bytes = await bytesOf(file, made.maxFile);
+    if (bytes && !isPng(bytes)) return takeIn({ ...row, text: textOf(bytes) });
+    return addSkin({ ...row, bytes: bytes && await bytesOf(file, made.maxBytes) });
+  }
+  // Null when it isn't UTF-8. One that is too long was cut, maybe within a letter: that is said of it, and nothing else.
+  function textOf(bytes) {
+    const isWhole = bytes.length <= made.maxFile;
+    try { return new TextDecoder('utf-8', { fatal: isWhole, ignoreBOM: !isWhole }).decode(bytes); } catch { return null; }
+  }
+  // What it says about the screen is noted as it comes: the person may have settled it before the other files are open.
+  function came(row, answer) {
+    if (answer.id && !answer.ask && 'onScreen' in answer) tellScreen(answer.id, answer);
+    return { ...row, ...answer };
+  }
+  const addSkin = async ({ key, file, bytes }, options) => came({ key, file, bytes }, await made.addSkin(bytes, file, options));
+  async function takeIn({ key, file, text }, how) {
+    const answer = await made.takeIn(text, { ...how, file });
+    // (It's in its folder, but it couldn't be brought on screen: there is no page of it to go to.)
+    if (answer.same && isCompanion(answer) && !all[answer.id]) return { key, file, refused: { code: 'not-shown', text: t('made.take.no.not-shown') } };
+    return came({ key, file, text }, answer);
+  }
+  let rows = 0;                              // counts them, for their keys
+  const isCompanion = a => !a.kind || a.kind === 'companion';   // (a skin or an animation has no page of its own yet)
+  const asks = a => !!(a.unsure || a.ask), isOpen = a => asks(a) || !!a.refused;
+  let batch = Promise.resolve();             // files dropped while others are still opening come after them
+  const takeFiles = during(files => {
+    const list = [...files];
+    if (!list.length) return batch;
+    return (batch = batch.then(async () => {
+      Object.assign(state, { answers: state.answers.filter(asks), tooMany: list.length > MOST_FILES, opening: true });   // (a question stays until it's answered)
+      redraw();
+      const answers = [];
+      for (const file of list.slice(0, MOST_FILES)) answers.push(await add(file));
+      Object.assign(state, { answers: [...state.answers, ...answers], opening: false });
+      settle(answers);
+    }).catch(e => { state.opening = false; console.error(e); redraw(); }));
+  });
+  // Says what came of them. When nothing is open any more, on to the page of the last new companion. (One that came can
+  // be deleted again while the others are still opening.)
+  const isHere = a => isOpen(a) || (isCompanion(a) ? !!all[a.id] : made.nameOf(a.id) !== null);
+  function settle(answers) {
+    state.answers = state.answers.filter(isHere);
+    const news = answers.filter(isHere), last = news.findLast(a => isCompanion(a) && !isOpen(a));
+    undo.say(sentence(news));
+    if (last && !state.answers.some(isOpen) && !state.tooMany) {
+      // (What came of a skin or an animation is said nowhere else: it's still there when this page is opened next.)
+      state.answers = state.answers.filter(a => !isCompanion(a) && Object.assign(a, { waits: true }));
+      ctx.show(last.id);
+      if (last.same) { state.notes.set(last.id, cameTo(last)); redraw(); }
+      ctx.focus('hero:onScreen');
+    } else if (news.length || state.tooMany) {
+      ctx.showMake();
+      focusRows();
+    } else redraw();
+  }
+  // To the question, when there is one; to the row of the first, when there are more.
+  function focusRows() {
+    const [first, ...more] = state.answers.filter(asks);
+    if (first) ctx.goTo(more.length ? first.key : `${first.key}:first`); else ctx.focus('made:choose');
+  }
+  function sentence(news) {
+    const came = news.filter(a => !isOpen(a)), on = came.filter(a => !a.same && isCompanion(a) && isOn(a.id) && !state.offScreen.has(a.id));
+    const parts = [...on.length > 1 ? [t('made.addedMany', { names: on.map(a => nameOf(a.id)).join(', ') })] : on.map(cameTo),
+      ...came.filter(a => !on.includes(a)).map(cameTo),
+      ...news.filter(a => a.refused).map(a => `${a.file}: ${a.refused.text}`),
+      ...news.filter(asks).map(a => `${a.file}: ${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
+    return parts.map((part, i) => (i === parts.length - 1 || /[.?!]$/.test(part) ? part : `${part}.`)).join(' ');
+  }
+  // What became of one that came, as it is now.
+  function cameTo(a) {
+    if (a.replaced) {
+      const { id, rev, name, stays } = a.replaced;
+      return [t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) ? t('made.take.inBin') : null)].filter(Boolean).join(' ');
+    }
+    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : a.kind === 'companion-skin' ? 'made.take.keptSkin' : 'made.take.keptAnimation', { name: made.nameOf(a.id) });
+    if (a.same) return t('made.take.here', { name: nameOf(a.id) });
+    return t(!isOn(a.id) ? 'made.addedOff' : state.offScreen.has(a.id) ? 'made.addedUnsaved' : 'made.added', { name: nameOf(a.id) });
+  }
+  // The person has answered: `work` is what is done then, and gives the row that comes in the place of the question.
+  const answered = work => during(async (answer, ...how) => {
+    if (answer.busy) return;                 // pressed twice
+    answer.busy = true;
+    redraw();
+    const row = await work(answer, ...how).catch(error => { console.error(error); return { key: answer.key, file: answer.file, refused: { code: 'failed', text: t('made.no.failed') } }; });
+    state.answers = state.answers.map(a => (a === answer ? row : a));
+    if (!row.replaced) { settle([row]); return; }
+    undo.say(cameTo(row));                   // (the page stays: it's the one with "Recently deleted")
+    ctx.showMake();
+    ctx.focus(row.key);
+  });
+  const confirm = answered(answer => addSkin(answer, { confirmed: true }));
+  // how: "both" or "replace". Nothing is written over: the file comes in beside the one that is there (maker/companions.js:
+  // takeIn), and only then that one is deleted, as with the button on its page. Whatever stops in between, both are there.
+  const decide = answered(async (answer, how) => {
+    if (how !== 'replace') return takeIn(answer, { how });
+    const { id, was: { name } } = answer, row = await takeIn(answer, { how: 'both', like: id });
+    if (row.refused) return row;
+    const { rev, refused } = await takeAway(id, name);
+    return refused?.code === 'gone' ? row : { ...row, replaced: { id, rev, name, stays: refused?.text } };   // (gone: somebody else was faster)
+  });
+  function dismiss(answer) {
+    state.answers = state.answers.filter(a => a !== answer);
+    redraw();
+    focusRows();
+  }
+
+  // The browser's own way to choose a file, opened by our buttons. One of each for as long as the menu is there.
+  function chooser(key, multiple, accept, take) {
+    const input = h('input', { type: 'file', accept, multiple, hidden: true, tabindex: '-1', 'aria-hidden': 'true', 'data-files': key,
+      onchange: () => { const files = [...input.files]; input.value = ''; if (files.length) take(files); } });   // (emptied: the same file can be chosen again)
+    ctx.container.append(input);
+    return () => input.click();
+  }
+  let otherFor = null;                       // { id, on }: whose other file is being chosen, and which one it had when they set out to (made.useFile)
+  const chooseNew = chooser('new', true, 'image/png,.png,application/json,.json', takeFiles);
+  const openOther = chooser('other', false, 'image/png,.png', during(async ([file]) => {
+    const { id, on } = otherFor;
+    await useFile(id, await bytesOf(file, made.maxBytes), false, await on);
+  }));
+  // The file takes the place of what they see now, and what they changed until now belongs to that.
+  function chooseOther(id) {
+    sendTyped();
+    const seen = () => { const now = made.get(id); return now && { source: now.source, rev: now.rev }; };
+    otherFor = { id, on: underWay.size ? Promise.all(underWay).then(seen) : seen() };
+    openOther();
+  }
+
+  // ---------- one of them ----------
+  // What came of a change: kept, or why not, on its page.
+  function changed(id, answer, words = t('made.changed')) {
+    if (answer.refused) state.notes.set(id, answer.refused.text); else state.notes.delete(id);
+    undo.say(answer.refused ? answer.refused.text : words);
+    redraw();
+  }
+  const change = during(async (id, what) => {
+    const answer = await made.change(id, what);
+    changed(id, answer);
+    return answer;
+  });
+  const useFile = during(async (id, bytes, confirmed, on) => {
+    state.asked = null;
+    const answer = await made.useFile(id, bytes, { confirmed, on });
+    if (!answer.unsure) {
+      if (answer.id) state.eyesOpen.delete(id);   // (it's another face)
+      changed(id, answer);
+      ctx.focus('made:other');
+      return;
+    }
+    state.asked = { id, bytes, on };
+    undo.say(t('made.ask'));
+    redraw();
+    ctx.focus('made:yes');
+  });
+  let typed = 0;                             // the timer of a choice that waits for more keys
+  function pickEyes(id, eyes, { typed: more = false } = {}) {
+    if (state.draft && state.draft.id !== id) sendEyes();
+    clearTimeout(typed);
+    state.draft = { id, box: eyes };
+    if (more) typed = setTimeout(sendEyes, TYPING); else sendEyes();
+  }
+  const sendEyes = during(async () => {
+    clearTimeout(typed);
+    typed = 0;
+    const { draft } = state, { id, box } = draft, answer = await made.change(id, { eyes: box });
+    if (state.draft === draft) state.draft = null;
+    changed(id, answer, typeof box === 'string' ? undefined : t('made.eyesAt', { ...box, c: box.c + 1, r: box.r + 1 }));
+    return !answer.refused;
+  });
+
+  // ---------- as a file ----------
+  // What the host has of it, with a name that is typed: when that can't be kept, that is said, and there is no file with
+  // the old one. The host saves it, or it's a download of this page. (Its window can stay open for as long as the person
+  // likes, so nothing waits for this.)
+  const saving = new Set(), addresses = new Map();             // ids; a file's address -> its timer
+  async function saveFile(id) {
+    if (saving.has(id)) return;
+    saving.add(id);
+    try {
+      if (!await sendTyped()) return;
+      const { refused, saved, text, file } = await made.saveFile(id);
+      if (!refused && saved === false) return;                 // (the window was closed)
+      if (text !== undefined) download(text, file);
+      changed(id, { refused }, t(saved ? 'made.fileSaved' : 'made.fileSent'));
+    } catch (error) { console.error(error); changed(id, { refused: { text: t('made.save.no.not-saved') } }); } finally { saving.delete(id); }
+  }
+  function download(text, file) {
+    const address = URL.createObjectURL(new Blob([text], { type: 'application/json' })), link = h('a', { href: address, download: file, hidden: true });
+    ctx.container.append(link);
+    link.click();
+    link.remove();
+    addresses.set(address, setTimeout(letGo, ADDRESS, address));
+  }
+  function letGo(address) {
+    clearTimeout(addresses.get(address));
+    addresses.delete(address);
+    URL.revokeObjectURL(address);
+  }
+
+  // ---------- deleting, and what was deleted ----------
+  const bin = createDeleted({ made, redraw, during, focus: ctx.focus, say: undo.say,
+    isBack({ id, rev, name }, back) {
+      if (rev === null && !all[back.id]) return false;         // (an unfinished one of its own: it's further up on this page)
+      if (rev !== null) {
+        const last = state.deleted.get(id);
+        undo.drop(`deleted:${id}`);
+        state.deleted.delete(id);
+        if ((last?.rev === rev && last.wasOn) || back.unsaved) tellScreen(id, back);
+      }
+      const isSaid = rev !== null && tellDraft(id, back);
+      ctx.show(id);
+      if (!isSaid) undo.say(t('made.isBack', { name: nameOf(id) }));
+      ctx.focus(rev === null ? `continue:${id}` : placeOf(id));
+      return true;
+    } });
+  // Deleted at once, with an Undo where it stood in the list. Each has its own, whatever becomes of the others.
+  const removing = new Set();                // ids: being deleted here
+  async function takeAway(id, name) {
+    const wasOn = isOn(id);
+    removing.add(id);
+    const answer = await made.remove(id);
+    removing.delete(id);
+    if (!answer.refused) {
+      offerBack({ id, rev: answer.rev, name, wasOn, failed: null });
+      bin.load();
+    } else if (answer.draft) tellDraft(id, answer);
+    return answer;
+  }
+  const remove = during(async (id, byKey) => {
+    const answer = await takeAway(id, nameOf(id));
+    if (answer.refused) { changed(id, answer); return; }
+    ctx.leavePage(id);                       // (to the row with Undo)
+    if (byKey) ctx.focus(`undo:${id}`);
+  });
+  function offerBack(gone) {
+    const { id, rev, name, wasOn, failed, over } = gone;
+    state.deleted.set(id, gone);
+    undo.offer(`deleted:${id}`, failed ?? t('made.deleted', { name }), over ? null : during(async () => {
+      const back = await made.restore(id, rev);
+      if (back.refused) {                    // its row says so, and Undo can be tried again unless there is nothing to bring back
+        const over = back.refused.code === 'gone';
+        offerBack({ ...gone, failed: back.refused.text, over });
+        ctx.focus(over ? 'roster:' : `undo:${id}`);
+        return false;
+      }
+      state.deleted.delete(id);
+      bin.load();
+      if (wasOn || back.unsaved) tellScreen(id, back);
+      const isSaid = tellDraft(id, back);
+      ctx.show(id);
+      ctx.focus(placeOf(id));
+      return !isSaid;
+    }), { key: `undo:${id}` });
+    if (failed) undo.say(failed);
+  }
+  // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted (asked for again, only that is
+  // brought back), or go on as one of its own. Gives whether there was something of that to say.
+  function tellDraft(id, { draft, beside }) {
+    if (draft) state.halfBack.add(id); else state.halfBack.delete(id);
+    const words = draft ? t('made.draft.notBack') : beside?.text;
+    if (words) undo.say(words);
+    return !!words;
+  }
+  const placeOf = id => (state.halfBack.has(id) ? 'made:draftBack' : 'hero:onScreen');
+  const draftBack = during(async id => {
+    const back = await made.restore(id);
+    if (back.refused) undo.say(back.refused.text); else if (!tellDraft(id, back)) undo.say(t('undone'));
+    redraw();
+    ctx.focus(placeOf(id));
+  });
+  // The rows in the places of the deleted ones, in order: [{ name, button, before(me), failed: what to say when it
+  // couldn't be brought back }]. None for one that somebody else brought back.
+  function deletedRows() {
+    return [...state.deleted.values()].filter(({ id }) => !all[id])
+      .map(gone => ({ ...gone, button: undo.beside(`deleted:${gone.id}`), before: me => places.get(gone.id) < places.get(me.design.id) }))
+      .filter(({ button }) => button).sort((a, b) => places.get(a.id) - places.get(b.id));
+  }
+
+  // A person's own ones in the order they came, also one that was deleted and brought back.
+  const places = new Map(), isMine = me => groupOf(me.design) === 'Yours';
+  function inOrder(companions) {
+    const own = companions.filter(isMine);
+    for (const { design } of own) if (!places.has(design.id)) places.set(design.id, places.size);
+    own.sort((a, b) => places.get(a.design.id) - places.get(b.design.id));
+    return companions.map(me => (isMine(me) ? own.shift() : me));
+  }
+
+  // ---------- on and off the screen ----------
+  const putOnScreen = during(async (id, on) => {
+    const answer = await made.setOnScreen(id, on);
+    if (answer.refused) { state.offScreen.set(id, { text: answer.refused.text, on: isOn(id) }); undo.say(answer.refused.text); } else state.offScreen.delete(id);
+    redraw();
+  });
+  // Says it under its switch when one that came or came back should be on screen and isn't, or isn't for good. (Its page
+  // can be open by then.)
+  function tellScreen(id, { onScreen, unsaved }) {
+    if (isOn(id) !== onScreen || (onScreen && !unsaved)) return;
+    state.offScreen.set(id, { text: t(onScreen ? 'made.no.on-not-saved' : 'made.no.not-on-screen'), on: onScreen });
+    redraw();
+  }
+  // What stands under its switch: it couldn't be put there, or everyone is paused.
+  function underSwitch(me) {
+    const { id } = me.design;
+    if (!made.isMade(id)) return null;
+    if (state.offScreen.has(id)) return note(state.offScreen.get(id).text);
+    return runtime.getOptions().alive ? null : note(t('made.paused'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:resume',
+      onclick: () => { runtime.setOptions({ alive: true }); ctx.focus('hero:onScreen'); } }, icon('play'), t('resume')));
+  }
+
+  const offNotes = made.on(redraw);          // what its picture says is known now
+  const offChanges = runtime.on('change', ({ type, id, on }) => {
+    if (type === 'onScreen' && state.offScreen.get(id)?.on !== on) state.offScreen.delete(id);
+    if (type === 'designs') state.answers = state.answers.filter(isHere);
+  });
+  return {
+    isMade: made.isMade, inOrder, takeFiles, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
+    removes: id => removing.has(id),         // it goes because it's being deleted here
+    page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, open: ctx.show, cameTo, asks,
+      deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
+    card: (me, coloring) => madeCard({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther }, me),
+    // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
+    startOver() {
+      if (state.opening) return;
+      Object.assign(state, { answers: state.answers.filter(a => a.waits || a.busy), tooMany: false });
+      for (const a of state.answers) a.waits = false;
+    },
+    loadDeleted: bin.load,                   // that page is open now, or something was deleted or brought back elsewhere
+    // Another page is open now: what was said on the last one is over.
+    left() { state.notes.clear(); state.asked = null; state.name?.keep(); state.name = null; },
+    destroy() { offNotes(); offChanges(); clearTimeout(typed); for (const address of [...addresses.keys()]) letGo(address); },
+  };
+}

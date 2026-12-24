@@ -174,7 +174,7 @@ export default {
     const due = !me.idle || clockNow() - (me.logAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o) && Math.abs(o.y - me.y) < 60 * me.s)
       .sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], nothingThere)) { me.logAt = clockNow(); return; }   // together from here
+    if (friend && hooks.playWith?.(me, [friend], nothingThere, { alone: true })) { me.logAt = clockNow(); return; }   // together from here
     await alone(g);
   },
 };

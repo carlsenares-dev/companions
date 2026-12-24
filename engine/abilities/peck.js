@@ -60,7 +60,7 @@ export default {
     } finally {
       me.moving = false; me.rot = 0; me.jump = 0; me.rotAround = 'feet'; p.armR = 'side';
       const q = base?.geom();
-      if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it fought
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it fought
     }
     p.eyes = 'center';
     setShape(me, 'normal', 'front');

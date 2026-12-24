@@ -3,7 +3,8 @@
 // circle its head while it follows it with its eyes, catches it again and pinches it into a tiny
 // grinning skull of fire, chuckles, and blows it out. Then it takes its bident back.
 //
-// It needs its own weapon to drive into the ground (weapons.js); the wisp is its fire (fire.js).
+// It drives its own weapon into the ground (weapons.js); the wisp is its fire (fire.js). Somebody painted has neither a
+// weapon nor a taste for skulls: its flame is blown out as it is.
 
 import { env, wait, animate, lerp, rand, pick, easeOut } from '../core.js';
 import { setShape, pulse, handPoint, pointOf } from '../companion.js';
@@ -13,6 +14,7 @@ import * as fx from '../particles.js';
 import { plantSpear, pullSpear } from './weapons.js';
 import { fireOf, flame } from './fire.js';
 import { smoke } from './souls.js';
+import { fitted, painted } from './anybody.js';
 
 // The wisp: a flame with two eyes, or a little skull of fire (its jaw open or shut), (0, 0) its
 // bottom middle. Rows from the top: f flame (its shade from the top down), e an eye.
@@ -20,13 +22,13 @@ const WISP = ['.f.', '.ff.', 'fffff', 'fefef', 'fffff', '.fff.'];
 const SKULL = { shut: ['.fff.', 'fffff', 'fefef', 'ffeff', '.fff.', '.f.f.'], open: ['.fff.', 'fffff', 'fefef', 'ffeff', '.fff.', '.....', '.f.f.'] };
 
 export default {
-  label: 'Plays with a wisp of fire',
+  label: 'Plays with a flame',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me);
     if (!me.anchor || me.anchor.rest === 'lean') return;
     setShape(me, 'normal', 'front');
     await wait(150, g);
-    const stuck = await plantSpear(g, 10);
+    const own = !painted(me), stuck = own ? await plantSpear(g, 10) : null, { bw, bh, leg } = me.shapes.normal, high = fitted(1, bh + leg, 19, 23);
     const k = Math.max(1, Math.round(s * 0.6));
     const w = { kind: 'wisp', owner: me, alpha: 1, x: 0, y: 0, size: 0, look: 'wisp', drawFront(now) {
       if (w.size <= 0) return;
@@ -49,11 +51,11 @@ export default {
     } };
     props.add(w);
     const on = arm => { const h = handPoint(me, arm); return { x: h.x, y: h.y - s }; };
-    const toss = async (from, to, ms, high) => {
+    const toss = async (from, to, ms, up) => {
       const a = on(from);
       p['arm' + from] = 'reach';
       await animate(ms, g, t => {
-        const b = on(to), m = { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) - Math.sin(Math.PI * t) * high * s };
+        const b = on(to), m = { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) - Math.sin(Math.PI * t) * up * s };
         Object.assign(w, m);
         p.eyes = t < 0.35 ? (from === 'R' ? 'right' : 'left') : t < 0.65 ? 'up' : (to === 'R' ? 'right' : 'left');
         if (t > 0.3) p['arm' + from] = 'hold';
@@ -70,25 +72,26 @@ export default {
       await wait(300, g);
       // Hand to hand over its head, faster and faster.
       const times = [560, 480, 400, 340];
-      for (let i = 0; i < times.length; i++) await toss(i % 2 ? 'L' : 'R', i % 2 ? 'R' : 'L', times[i], 16 - i * 2);
+      for (let i = 0; i < times.length; i++) await toss(i % 2 ? 'L' : 'R', i % 2 ? 'R' : 'L', times[i], (16 - i * 2) * high);
       // It lets it circle its head, and follows it with its eyes.
-      const head = () => pointOf(me, [6, 7]);
+      const head = () => pointOf(me, own ? [6, 7] : [(bw - 1) / 2, bh * 0.4]);
       await animate(1800, g, t => {
         const c = head(), a = t * Math.PI * 4 + Math.PI / 2;
-        w.x = c.x + Math.cos(a) * 11 * s; w.y = c.y + Math.sin(a) * 4 * s;
+        w.x = c.x + Math.cos(a) * (bw / 2 + 4.5) * s; w.y = c.y + Math.sin(a) * 4 * s;
         p.eyes = Math.cos(a) < -0.4 ? 'left' : Math.cos(a) > 0.4 ? 'right' : 'up';
       });
       const from = { x: w.x, y: w.y };
       await animate(260, g, t => { const b = on('R'); w.x = lerp(from.x, b.x, t); w.y = lerp(from.y, b.y, t); });
-      // Pinched into a little grinning skull.
       p.eyes = 'right';
-      p.armL = 'reach';
-      await wait(220, g);
-      fx.burst(w.x, w.y - 3 * k, s, fire.slice(0, 3), 6, 4, 0, 260);
-      w.look = 'shut';
-      p.armL = 'hold';
-      for (let i = 0; i < 4; i++) { w.look = i % 2 ? 'shut' : 'open'; if (i % 2 === 0) pulse(me, 'squash'); await wait(170, g); }
-      w.look = 'shut';
+      if (own) {                                             // pinched into a little grinning skull
+        p.armL = 'reach';
+        await wait(220, g);
+        fx.burst(w.x, w.y - 3 * k, s, fire.slice(0, 3), 6, 4, 0, 260);
+        w.look = 'shut';
+        p.armL = 'hold';
+        for (let i = 0; i < 4; i++) { w.look = i % 2 ? 'shut' : 'open'; if (i % 2 === 0) pulse(me, 'squash'); await wait(170, g); }
+        w.look = 'shut';
+      }
       await wait(300, g);
       // Blown out.
       p.eyes = 'closed';
@@ -101,6 +104,6 @@ export default {
       props.delete(w);
       Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
     }
-    await pullSpear(g, stuck);
+    if (own) await pullSpear(g, stuck);
   },
 };

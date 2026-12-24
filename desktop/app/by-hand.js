@@ -1,0 +1,58 @@
+// Tests only (src-tauri/src/test_commands.rs, tests/live/): what a person does in the settings window, done in its
+// page. Each is the event the browser sends for the mouse or the keyboard, to what is really there: a control that
+// is missing, covered, locked or switched off can't be used here either. So it goes the way a person's own click
+// goes, and can do no more.
+
+// The control the menu calls `key` (data-focus), brought into sight. Throws when the mouse wouldn't reach it.
+function reach(key) {
+  const node = document.querySelector(`[data-focus="${CSS.escape(key)}"]`);
+  if (!node) throw new Error(`there is no ${key}`);
+  node.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const { left, top, width, height } = node.getBoundingClientRect(), hit = document.elementFromPoint(left + width / 2, top + height / 2);
+  if (!node.contains(hit)) throw new Error(`${key} is out of reach${hit ? `, behind ${hit.localName}.${hit.className}` : ''}`);
+  // (One of the editor's that can't be used yet says why in its tooltip.)
+  if (node.disabled || node.getAttribute('aria-disabled') === 'true') throw new Error(`${key} is switched off${node.title ? `: ${node.title}` : ''}`);
+  return node;
+}
+
+const HANDS = {
+  // Drops a file in the middle of the window. The page has to take each of these events, or the browser would open
+  // the file in its place.
+  drop({ name, bytes }) {
+    const x = innerWidth / 2, y = innerHeight / 2, dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([new Uint8Array(bytes)], name, { type: 'image/png' }));
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX: x, clientY: y });
+      (document.elementFromPoint(x, y) ?? document.documentElement).dispatchEvent(event);
+      if (!event.defaultPrevented) throw new Error(`the page left the ${type} to the browser`);
+    }
+  },
+  press({ on }) { reach(on).click(); },
+  // In place of what is in the field, which isn't left: the menu doesn't know yet that the person is done. After
+  // that the page does nothing else for `busy` ms, as on a slow computer.
+  type({ into, text, busy = 0 }) {
+    const field = reach(into);
+    field.focus();
+    field.value = text;
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    // (once the answer is on its way)
+    if (busy) setTimeout(() => { for (const end = performance.now() + busy; performance.now() < end;); }, 50);
+  },
+  // notes: what the cards on this page say, such as why something didn't work. said: what a screen reader was told last.
+  // hidden: the system tells the page that nobody can see its window. With a row of animations open in the editor also how
+  // many there are, and how many have their picture (its worker makes those).
+  look() {
+    const tiles = document.querySelectorAll('.ed-tile').length, texts = where => [...document.querySelectorAll(where)].map(p => p.textContent);
+    return { title: document.querySelector('.main h1')?.textContent ?? null, notices: texts('.notices p'), notes: texts('.main .note p'), said: document.querySelector('.said')?.textContent ?? '', hidden: document.hidden,
+      ...(tiles && { tiles, pictures: document.querySelectorAll('.ed-tile .ed-drawn').length }) };
+  },
+};
+
+// Does it, and gives `log` the debug log's line about it: whether it could, else why not, and what it saw. With `drawn`
+// only when the page draws its next picture. A window that is covered or minimized may not be drawn at all: then that is
+// as soon as it can be seen again, and the line says what it shows first.
+export function byHand({ does, on, into, name, drawn = false, ...more }, log) {
+  const line = { kind: 'settings_did', does, on: on ?? into ?? name, ...(drawn && { drawn }) };
+  const act = () => { try { return { ...line, done: true, ...HANDS[does]({ on, into, name, ...more }) }; } catch (e) { return { ...line, done: false, why: e.message }; } };
+  if (drawn) requestAnimationFrame(() => log(act())); else log(act());
+}

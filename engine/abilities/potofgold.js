@@ -16,36 +16,33 @@ const IRON = { K: '#2B2A31', k: '#4A4952', i: '#6A6973', x: '#1A191F' };
 const COLORS = { ...GOLD, ...IRON };
 const COINS = [GOLD.Y, GOLD.J, GOLD.j];
 
-// Rows from the top down, 19 wide; each part's last row sits on the row above the next part. Its
+// Rows from the top down, 15 wide; each part's last row sits on the row above the next part. Its
 // shadow fills the ground between its feet (so nothing sitting in it shows through there).
 const HEAP_BACK = [
-  '......jYJYjYJ......',
-  '...jYJYjYJYjYJYj...',
+  '.....jYJYj.....',
+  '..jYJYjYJYjYj..',
 ];
 const HEAP_FRONT = [
-  '.jYJYjYJYJYjYJYjYj.',
+  '.jYJYjYJYJYjYj.',
 ];
 const POT = [
-  'iiiiiiiiiiiiiiiiiii',
-  '.KkKKKKKKKKKKKKKKK.',
-  'KkkKKKKKKKKKKKKKKKx',
-  'KkKKKKKKKKKKKKKKKKx',
-  'KkKKKKKKKKKKKKKKKxx',
-  '.KKKKKKKKKKKKKKKxx.',
-  '..xKKKKKKKKKKKKKx..',
-  '..KKxxxxKKKxxxxKK..',
+  'iiiiiiiiiiiiiii',
+  'KkkKKKKKKKKKKKx',
+  'KkKKKKKKKKKKKKx',
+  '.KKKKKKKKKKKxx.',
+  '..xKKKKKKKKKx..',
+  '..KKxxxKxxxKK..',
 ];
 const LID = [
-  '........iK.........',
-  '......KKKKKK.......',
-  '...KkKKKKKKKKKK....',
-  '..iiiiiiiiiiiiiii..',
+  '......iK.......',
+  '...KkKKKKKKK...',
+  '..iiiiiiiiiii..',
 ];
 // Its sizes, in its own pixels: how high its rim is, the top of its heap and of its lid.
-export const POT_W = 19, RIM = POT.length, HEAP = RIM + HEAP_FRONT.length + HEAP_BACK.length, LIDDED = RIM + LID.length - 1;
+export const POT_W = 15, RIM = POT.length, HEAP = RIM + HEAP_FRONT.length + HEAP_BACK.length, LIDDED = RIM + LID.length - 1;
 
 // Pixels with their bottom-middle at (0, 0), the bottom row `up` rows above the ground.
-const cells = (rows, up) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 9, r - rows.length - up, COLORS[ch]]])));
+const cells = (rows, up) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 7, r - rows.length - up, COLORS[ch]]])));
 const BACK = cells(HEAP_BACK, RIM + HEAP_FRONT.length), FRONT_HEAP = cells(HEAP_FRONT, RIM), BODY = cells(POT, 0), LID_PX = cells(LID, RIM - 1);
 
 // The pot on `ledge` at x (screen), in pixels of size s. Its fields: alpha, lid (0: off, 1: on;
@@ -94,13 +91,13 @@ export function popOut(pot) {
 // A few golden glints over its heap.
 export function glitter(pot, n = 4) {
   const s = pot.s;
-  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: pot.x + rand(-7, 7) * s, y: pot.y - rand(RIM, HEAP + 2) * s, vx: rand(-2, 2) * s, vy: -rand(3, 7) * s,
+  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: pot.x + rand(-5, 5) * s, y: pot.y - rand(RIM, HEAP + 2) * s, vx: rand(-2, 2) * s, vy: -rand(3, 7) * s,
     life: rand(320, 520), size: rand(0.4, 0.7), color: pick([GOLD.J, GOLD.W, GOLD.Y]), shrink: true, fade: 0.95 });
 }
 
 // Coins splashing up out of it (something landed in it), falling back down.
 export function splash(pot, n = 10) {
   const s = pot.s;
-  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: pot.x + rand(-5, 5) * s, y: pot.y - (HEAP - 1) * s, vx: rand(-9, 9) * s, vy: -rand(14, 26) * s, g: 70 * s,
+  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: pot.x + rand(-4, 4) * s, y: pot.y - (HEAP - 1) * s, vx: rand(-9, 9) * s, vy: -rand(14, 26) * s, g: 70 * s,
     life: rand(380, 560), size: rand(0.6, 0.9), color: pick(COINS), fade: 1 });
 }

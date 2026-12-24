@@ -3,7 +3,7 @@
 // up and down behind her as they please, and the last thing to come up is a row of ducks.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, lerp, easeOut } from '../core.js';
+import { env, wait, animate, clamp, lerp, easeOut, readable } from '../core.js';
 import { setShape } from '../companion.js';
 import { say, spoken } from '../speech.js';
 import { drawText, textWidth } from '../pixelfont.js';
@@ -15,13 +15,13 @@ const TALL = { hump: 8, humplet: 6, ducks: 10 };   // how high they are, water a
 // Little words over what's in the water ("1", "2", "Quack!"), popping up and gone after a moment.
 function tagsProp(me) {
   const tags = [], prop = { kind: 'humpTags', owner: me, drawFront(now) {
-    const u = Math.max(1, Math.round(me.s * 0.5));
+    const r = readable(me.s), u = Math.max(1, Math.round(r * 0.5));
     for (const t of tags) {
       const k = (now - t.at) / t.ms;
       if (k < 0 || k > 1) continue;
       const hop = 2 * Math.sin(Math.PI * clamp(k * 4, 0, 1)), a = env.ctx.globalAlpha;
       env.ctx.globalAlpha = a * clamp((1 - k) * 4, 0, 1);
-      const top = me.y - (TALL[t.thing.item] + 7 + hop) * me.s;
+      const top = me.y - (TALL[t.thing.item] + 7 + hop) * me.s - 2.5 * (r - me.s);
       drawText(env.ctx, t.text, Math.round(me.x + me.face * t.thing.at * me.s - textWidth(t.text, u) / 2), Math.round(top), u, me.look.color('@h', 0, 0, now));
       env.ctx.globalAlpha = a;
     }

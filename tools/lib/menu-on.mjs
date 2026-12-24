@@ -1,0 +1,44 @@
+// The menu's part for a person's own companions (ui/made.js), on a page that is only remembered (remembered-page.mjs), with
+// a real `made`: for tests that press its buttons and read its rows.
+//   const m = menuOn(t, { made, runtime });
+//   await m.take(file('nova.json', text));    m.rows()    // what came of the files, [{ file, text, buttons, … }]
+//   await m.press(m.rows()[0], 'Replace Nova');
+import { Node, control, nodesIn } from './remembered-page.mjs';
+const { createMadeMenu } = await import('../../ui/made.js'), { createUndo } = await import('../../ui/undo.js'), { STRINGS } = await import('../../ui/strings.js');
+
+export const words = (name, vars = {}) => (typeof STRINGS[name] === 'object' ? STRINGS[name][vars.n === 1 ? 'one' : 'other'] : STRINGS[name]).replace(/\{(\w+)\}/g, (_, at) => vars[at]);
+export const file = (name, ...parts) => new File(parts, name);
+const isClass = (node, name) => (node.className ?? '').split(' ').includes(name);
+const all = (root, name) => [...nodesIn(root)].filter(node => isClass(node, name));
+const buttonsIn = root => [...nodesIn(root)].filter(node => node.tag === 'button');
+
+// coloring: ui/drawing.js, or what of it a test needs.
+export function menuOn(t, { made, runtime }, coloring = null) {
+  const container = new Node('div'), went = [], shown = [];
+  const undo = createUndo({ container, redraw() {} });
+  const menu = createMadeMenu({ made, runtime, container, undo, redraw() {}, focus: (...keys) => went.push(keys[0]), goTo: at => went.push(at), leavePage() {}, hold() {},
+    show: id => shown.push(id), showMake: () => shown.push('make') });
+  t.after(() => { menu.destroy(); undo.destroy(); });
+  const parts = () => menu.page(coloring), bin = () => parts().find(node => control(node, 'made:bin')) ?? null;
+  const seen = node => ({ node, text: node.textContent, buttons: buttonsIn(node).map(button => button.textContent) });
+  return {
+    menu, undo, went, shown, container, bin,
+    said: () => container.children[0].textContent,
+    page: () => parts().map(node => node.textContent).join('\n'),
+    rows: () => parts().flatMap(node => (control(node, 'made:choose') ? all(node, 'answer') : [])).map(node => ({ ...seen(node), file: all(node, 'answer-file')[0]?.textContent, says: node.children.find(({ tag }) => tag === 'p')?.textContent ?? node.textContent })),
+    card: id => menu.card(runtime.inspect.all[id], coloring),
+    take: (...files) => menu.takeFiles(files),
+    // Presses a button by its words, also one that is off, and waits for what comes of it.
+    async press(row, text) {
+      const button = buttonsIn(row.node ?? row).find(one => one.textContent === text);
+      if (!button) throw new Error(`There is no "${text}" in: ${(row.node ?? row).textContent}`);
+      button.click();
+      await menu.finish();
+    },
+    // The deleted ones in the list: [{ name, about, buttons }], with what else stands there.
+    deleted: () => all(bin(), 'draft').map(node => { const [name, ...about] = all(node, 'draft-name')[0].children.map(one => one.textContent); return { ...seen(node), name, about: about.join(' | ') }; }),
+    title: () => bin()?.children[0].textContent ?? null,
+    lines: () => bin()?.children.filter(({ tag }) => tag === 'p').map(node => node.textContent) ?? [],
+    async load() { await menu.loadDeleted(); },
+  };
+}

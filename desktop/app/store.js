@@ -12,6 +12,9 @@ export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'des
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
 const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
+// Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
+// before the time its shower began.
+const WEATHER = ['weather.started', 'weather.often', 'weather'];
 // Whether a click on a companion opens the settings window: one key per companion,
 // `desktop.clickOpens.<id>`, 'true' or 'false'. Until it is switched, it is on for the companions
 // of the first start (the app's default cast) and off for everyone else.
@@ -48,19 +51,28 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   let runtime = null, options = null, applying = 0;
 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
-  // next waits for the one before (only the latest of those waiting is sent).
-  const sending = new Set(), waiting = new Map();
+  // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other.
+  const sending = new Set(), waiting = new Map(), whenSent = [];
+  const unsent = new Set();                          // keys whose last change the app didn't take
   function push(key, value) {
-    if (sending.has(key)) { waiting.set(key, value); return; }
-    sending.add(key);
-    Promise.resolve().then(() => send(key, value)).catch(report).finally(() => {
-      sending.delete(key);
-      if (!waiting.has(key)) return;
-      const next = waiting.get(key);
-      waiting.delete(key);
-      push(key, next);
+    const keys = WEATHER.includes(key) ? WEATHER : [key], lane = keys[0];
+    if (sending.has(lane)) { waiting.set(key, value); return; }
+    sending.add(lane);
+    Promise.resolve().then(() => send(key, value)).then(() => unsent.delete(key), e => { unsent.add(key); report(e); }).finally(() => {
+      sending.delete(lane);
+      const next = keys.find(k => waiting.has(k));
+      if (!next) {
+        if (!sending.size) for (const done of whenSent.splice(0)) done([...unsent]);
+        return;
+      }
+      const latest = waiting.get(next);
+      waiting.delete(next);
+      push(next, latest);
     });
   }
+  // Resolves once every change made here has gone to the app, those that wait for one before them
+  // too, to the keys whose last change failed. A page that goes away sends nothing more.
+  const allSent = () => (sending.size ? new Promise(done => whenSent.push(done)) : Promise.resolve([...unsent]));
 
   // The runtime's storage contract: synchronous string get/set.
   const storage = {
@@ -110,6 +122,10 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         if (runtime.getCompanions().includes(id) && runtime.isReady(id, { moves: false })) {
           runtime.setCompanion(id, JSON.parse(value));
         }
+      } else if (WEATHER.includes(key)) {
+        // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
+        const [started, often, kind] = WEATHER.map(k => cache.get(k));
+        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0 } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
@@ -197,7 +213,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
+    storage, saved, bind, apply, allSent, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
     overFullScreen, setOverFullScreen, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

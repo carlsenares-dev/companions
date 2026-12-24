@@ -10,9 +10,23 @@ const round = v => Math.round(v * 10) / 10;
 // How far a body reaches off the screen, on the side where it's most (0: it is wholly on it).
 export const outside = (body, { width, height }) => Math.max(0, -body.l, -body.t, body.r - width, body.b - height);
 
+// How a design is drawn, in a few letters: the same for the same drawing and colors, whatever its id and name are.
+// `write` gives its text with everything in a fixed order (writeMade in engine/made-file.js; the test, which has no
+// page, finds that file elsewhere). Worked out once for each design: a changed one is a new object.
+const known = new WeakMap();
+export function looksOf(design, write) {
+  if (!known.has(design)) {
+    let sum = 0x811C9DC5;   // (FNV-1a)
+    for (const ch of write({ design: { ...design, id: null, name: null } })) sum = Math.imul(sum ^ ch.codePointAt(0), 0x01000193) >>> 0;
+    known.set(design, sum.toString(16).padStart(8, '0'));
+  }
+  return known.get(design);
+}
+
 // One companion's line. `on` is the surface it rests on and `owner` what that belongs to (a window
 // `win:1f`), with `edge` where that surface is now; none of them while it's on its way or in the air.
-export function whereabouts(me, view) {
+// `about`: what else there is to say about one ({ name, looks } of one a person made, whose id says nothing).
+export function whereabouts(me, view, about = null) {
   const base = me.anchor && (me.anchor.base || me.anchor.ledge.base || me.anchor.ledge), edge = base?.geom?.();
   const goal = me.dest && (me.dest.base || me.dest.ledge.base || me.dest.ledge);
   const body = me.bbox && { l: round(me.bbox.l), t: round(me.bbox.t), r: round(me.bbox.r), b: round(me.bbox.b) };
@@ -23,17 +37,18 @@ export function whereabouts(me, view) {
     edge: edge ? { x1: round(edge.x1), x2: round(edge.x2), y: round(edge.y) } : null,
     moving: Boolean(me.moving), to: goal?.id ?? null, idle: Boolean(me.idle), held: Boolean(me.held),
     asleep: Boolean(me.sleeping), shown: me.alpha > 0 && Boolean(me.bbox),
+    ...about,
   };
 }
 
-// `cast()` who is on this screen, `view()` its size and whether it is paused, `send(line)`. Call
-// frame(now) after each frame, and beat(now) about once a second for when none are drawn.
-export function createReporter({ cast, view, send }) {
+// `cast()` who is on this screen, `view()` its size and whether it is paused, `send(line)`, `about(me)`
+// what else to say about one. Call frame(now) after each frame, and beat(now) about once a second for when none are drawn.
+export function createReporter({ cast, view, send, about = () => null }) {
   let last = -Infinity, sent = '';
   function report(now, atLeast) {
-    const { width, height, paused } = view(), companions = cast().map(me => whereabouts(me, { width, height }));
+    const { width, height, paused } = view(), companions = cast().map(me => whereabouts(me, { width, height }, about(me)));
     const state = JSON.stringify([width, height, paused, companions.map(c =>
-      [c.id, c.on, c.rest, c.moving, c.to, c.held, c.asleep, c.shown, c.outside > 1])]);
+      [c.id, c.on, c.rest, c.moving, c.to, c.held, c.asleep, c.shown, c.outside > 1, c.name, c.looks])]);
     if (state === sent && now - last < atLeast) return;
     last = now; sent = state;
     send({ kind: 'where', width, height, paused, companions });

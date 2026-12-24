@@ -18,10 +18,10 @@ export async function callFriend([own, visitor]) {
   const me = own.me, friend = visitor.me;
   standHere(me); standHere(friend);
   if (!me.anchor || !friend.anchor) return;
-  // Either participant being picked up, removed or losing its surface ends the call at once.
+  // Either of them losing its surface ends the call at once, too.
   const gone = () => !me.anchor || !friend.anchor;
-  const g = stoppable(own, () => !isCurrent(visitor) || gone());
-  const other = stoppable(visitor, () => !isCurrent(own) || gone());
+  const g = stoppable(own, gone);
+  const other = stoppable(visitor, gone);
   const controls = [callControl(me), callControl(friend)], dots = [status(me, 'busy')];
   // Useful to a host's diagnostics too: an accepted call really includes this companion.
   me.teamsCalling = friend.design.id; friend.teamsCalling = me.design.id;

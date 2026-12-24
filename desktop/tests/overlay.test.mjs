@@ -15,8 +15,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   const browser = await launchBrowser();
   t.after(() => browser.close());
 
-  // `lost`: their design files can't be had, until the test clears bridge.lost.
-  async function overlay(companions = ['bit'], early = [], lost = []) {
+  // `lost`: their design files can't be had, until the test clears bridge.lost. `debug`: more of its debug switches.
+  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -52,13 +52,14 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
           if (command === 'attach') {
             bridge.send = event => args.events.onmessage(event);
             for (const event of ${JSON.stringify(early)}) bridge.send(event);
-            return { companions: ${JSON.stringify(companions)}, width: 1200, height: 800,
-              debug: { log: true, freeze: true }, store: { language: 'en' }, power: 'mains', paused: false };
+            return { companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
+              debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
         }
       } };
     ` });
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });   // (the monitor's, as `attach` says)
     await page.send('Page.navigate', { url: server.base + '/desktop/dist/app/overlay.html' });
     await until('!!window.__companions');
     await evaluate(`window.rt = __companions.runtime; window.shows = []; rt.on('showMe', e => shows.push(e));`);
@@ -70,7 +71,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       assert.deepEqual(others(page.logs.filter(l => l.level === 'error')), []);
       await page.close();
     };
-    return { evaluate, until, send, clean };
+    const mouse = (type, { x, y }, buttons = 0) => page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 });
+    return { evaluate, until, send, clean, mouse };
   }
 
   await t.test('startup loads only the local cast; an early monitor arrival waits for its moves', async () => {
@@ -99,6 +101,43 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.ok((await p.evaluate('bridge.requests')).includes('cerberus'));
     assert.equal(await p.evaluate(`rt.isReady('cerberus')`), false, 'a drawn helper has no runtime membership or moves');
     assert.deepEqual(await p.evaluate('rt.getOptions().companions'), ['hades']);
+    await p.clean();
+  });
+
+  await t.test('the host gets the parts that take clicks, when they change, and who is grabbed', async () => {
+    const p = await overlay(['lisp-alien', 'bit']), sent = `bridge.calls.filter(c => c.command === 'set_hit_regions').map(c => c.args)`;
+    await p.evaluate(`rt.on('hitRegions', list => { if (JSON.stringify(list) !== JSON.stringify(window.now)) window.since = performance.now(); window.now = list; }); rt.setOptions({ alive: false })`);
+    // Nobody walks off before the click, and the little hop of a newcomer is over (their parts have been the same for a while).
+    await p.until(`rt.inspect.cast.length === 2 && rt.inspect.cast.every(c => c.bbox && c.alpha === 1 && !c.moving && c.anchor) && window.now?.length === 2 && performance.now() - since > 500`);
+    // One flat list of whole pixels, each with whose it is, around the runtime's parts.
+    const { regions, now } = await p.evaluate(`({ regions: ${sent}.at(-1).regions, now })`);
+    assert.equal(regions.length, now.reduce((sum, r) => sum + r.parts.length, 0));
+    assert.deepEqual([...new Set(regions.map(r => r.id))].sort(), ['bit', 'lisp-alien']);
+    for (const r of regions) assert.ok(Object.keys(r).join() === 'id,x,y,width,height' && [r.x, r.y, r.width, r.height].every(Number.isInteger), JSON.stringify(r));
+    // Nothing is sent twice in a row.
+    const all = (await p.evaluate(sent)).map(a => JSON.stringify(a.regions));
+    assert.ok(all.every((text, i) => text !== all[i - 1]));
+    // In the box around the Lisp alien, between its parts: nobody is grabbed. On it: it is, by its name.
+    const { on, beside } = await p.evaluate(`(() => {
+      const { x, y, width, height, parts } = now.find(r => r.id === 'lisp-alien'), others = now.filter(r => r.id !== 'lisp-alien');
+      const over = (q, px, py) => px >= q.x && px <= q.x + q.width && py >= q.y && py <= q.y + q.height;
+      let beside = null;
+      for (let py = y + 1; py < y + height; py += 2) for (let px = x + 1; px < x + width; px += 2) {
+        const inside = Math.min(px - x, x + width - px, py - y, y + height - py);
+        if (!parts.some(q => over(q, px, py)) && !others.some(q => over(q, px, py)) && !(beside?.inside >= inside)) beside = { x: px, y: py, inside };
+      }
+      const large = [...parts].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      return { on: { x: large.x + large.width / 2, y: large.y + large.height / 2 }, beside };
+    })()`);
+    assert.ok(beside?.inside > 6, JSON.stringify(beside));
+    const captures = `bridge.calls.filter(c => c.command === 'set_capture').map(c => c.args)`;
+    await p.mouse('mouseMoved', beside); await p.mouse('mousePressed', beside, 1); await p.mouse('mouseReleased', beside);
+    assert.deepEqual(await p.evaluate(captures), []);
+    await p.mouse('mouseMoved', on); await p.mouse('mousePressed', on, 1);
+    await p.until(`${captures}.length === 1`);
+    await p.mouse('mouseReleased', on);
+    await p.until(`${captures}.length === 2`);
+    assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'lisp-alien' }, { active: false, companion: null }]);
     await p.clean();
   });
 
@@ -238,6 +277,34 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.equal(notShown(result, { rise: 15 }), null);
     assert.ok(result.rise > 350, `${result.rise} px up`);
     await p.clean();
+  });
+
+  await t.test('measured, every frame is told with what its parts took, and nothing as often as a frame comes', async () => {
+    const lines = kind => `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === '${kind}').map(c => c.args.entry)`;
+    const world = { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [] };
+    const p = await overlay(['bit', 'chrome'], [{ type: 'world', world }], [], { measure: true });
+    await p.until(`${lines('everyone')}.length === 1 && rt.inspect.all.chrome.bbox`);
+    // What comes between the drawing and the click areas, 3 ms in every frame from here on, isn't drawing.
+    await p.evaluate(`rt.on('drawn', () => { const end = performance.now() + 3; while (performance.now() < end); }); 0`);
+    await p.send({ type: 'pointer', x: 300, y: 200, pressed: false });
+    await p.evaluate(`document.getElementById('stage').dispatchEvent(new PointerEvent('pointermove', { clientX: 310, clientY: 210, bubbles: true }))`);
+    await p.until(`${lines('timing')}.some(e => e.pointer.length) && ${lines('timing')}.some(e => e.at.length > 5)`);
+    const told = await p.evaluate(lines('timing')), all = told.flatMap(e => e.at), sum = part => told.flatMap(e => e.ms[part]).reduce((a, b) => a + b, 0);
+    for (const e of told) for (const list of Object.values(e.ms)) assert.equal(list.length, e.at.length);
+    assert.equal(told.map(e => e.levels).join('').length, all.length);
+    assert.equal(told.map(e => e.modes).join(''), 'm'.repeat(all.length));
+    assert.ok(all.every((at, i) => !i || at > all[i - 1]) && all.at(-1) <= told.at(-1).now, 'in order, on one clock');
+    for (const part of ['moving', 'drawing', 'pacing']) assert.ok(sum(part) > 0, part);
+    assert.ok(sum('areas') > 10, `${sum('areas')} ms for the click areas`);
+    assert.deepEqual(told.flatMap(e => e.worlds.map(([n]) => n)), [1], 'the first one it was told, as it began with none');
+    assert.deepEqual(told.flatMap(e => e.pointer.map(([, x, y]) => [x, y])), [[300, 200], [310, 210]], "the app's and the browser's own");
+    assert.deepEqual(await p.evaluate(lines('pointer')), []);
+    assert.equal(await p.evaluate(`${lines('everyone')}.length`), 1);
+    await p.clean();
+    const other = await overlay();
+    await other.until(`${lines('frames')}.length > 0`);
+    assert.equal(await other.evaluate(`${lines('timing')}.length + ${lines('everyone')}.length`), 0, 'without the switch nothing is timed');
+    await other.clean();
   });
 
   await t.test('failed Show me loads answer false and do not block subsequent events', async () => {

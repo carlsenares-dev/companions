@@ -6,6 +6,8 @@
 //     label: 'Burrows through the ground',
 //     travel: async (spot, g, from) => { ... },             // a way to get somewhere far
 //     down: true,                                           // ... that only goes down (the baby dragon fluttering)
+//     up: true,                                             // ... that only goes up (a tower tipping over onto a window)
+//     often: 1,                                             // ... that comes only now and then (6: as often as any other)
 //     goes: (me, spot, from) => true,                       // ... that turns into another way for some trips (no wall to climb): whether it goes to this one itself
 //     attack: async (g, mite) => { ... },                   // how it fights a pest (a bug or a glitch: pests.js)
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
@@ -18,20 +20,22 @@
 //     fall: async (g, from) => { ... },                     // its own way of going down when it's beaten ("fall" in its "fight")
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
 //                reach: 'screen', again: [lo, hi] },        // ... from anywhere on screen (else only when it lingers close), seconds between plays
+//     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
 //   };
 //
 // A design names the ones it uses in "moves" ("travel": ["burrow"], "attack": "burrow",
-// "sleep": "curlup", "idle": ["graze"], "hop": "bounce", "walk": "waddle") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
+// "sleep": "curlup", "idle": ["graze"], "hop": "bounce", "walk": "waddle", "always": "monaeyes") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
 // plus its name in the designs that use it. The engine's own styles (BUILT_IN, WALKS) need no file.
 
 export const BUILT_IN = new Set(['sword', 'bed', 'sit']);
 const WALKS = new Set(['walk', 'profile', 'hop', 'fly', 'roll', 'none']);   // the engine's own walk styles
 const loaded = new Map();
 
-// The abilities a design names that aren't built into the engine.
+// The abilities a design names that aren't built into the engine. (A name with a dot is an animation of its own, registered
+// from its design: withPlays in plays.js. There is no file for it.)
 export function abilityNames(design) {
   const m = design.moves || {};
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
 }
 
 export async function loadAbilities(designs) {
@@ -52,10 +56,12 @@ export async function importMoves(designs) {
 // The other designs the loaded abilities asked for (designFor), unless they're here already.
 export async function loadWanted() {
   await Promise.all([...wanted].filter(id => !known.has(id)).map(async id => {
+    let design = null;
     try {
       const res = await fetch(new URL(`../companions/${id}/design.json`, import.meta.url));
-      known.set(id, res.ok ? await res.json() : null);
-    } catch { known.set(id, null); }
+      if (res.ok) design = await res.json();
+    } catch { /* (it stays null) */ }
+    if (!known.has(id)) known.set(id, design);               // (the runtime brought it meanwhile: its own counts)
   }));
 }
 

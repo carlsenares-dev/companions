@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Each monitor's overlay page: its setup, its hit regions, pointer capture, answers about wandering, the answer to a Show me, opening the settings when a companion is clicked, whether a companion may offer the Accessibility permission (macOS), changing a setting and the debug log. Nothing else.",
+  "description": "Each monitor's overlay page: its setup, its hit regions, pointer capture, answers about wandering, saying that a companion stopped with an error, the answer to a Show me, opening the settings when a companion is clicked, whether a companion may offer the Accessibility permission (macOS), changing a setting and the debug log. Nothing else.",
   "windows": ["overlay-*"],
-  "permissions": ["allow-attach", "allow-set-hit-regions", "allow-set-capture", "allow-wandered", "allow-shown", "allow-open-settings", "allow-offer-accessibility", "allow-store-set", "allow-debug-log"]
+  "permissions": ["allow-attach", "allow-set-hit-regions", "allow-set-capture", "allow-wandered", "allow-failed", "allow-shown", "allow-open-settings", "allow-offer-accessibility", "allow-store-set", "allow-debug-log"]
 }

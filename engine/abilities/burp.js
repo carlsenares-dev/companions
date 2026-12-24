@@ -1,4 +1,4 @@
-// Burping up paper, like an overfull Recycle Bin: now and then it hiccups, its top opens wide and up
+// Burping up paper, like an overfull waste-paper basket: now and then it hiccups, its top opens wide and up
 // comes a crumpled paper ball. The ball bounces onto the ground beside it, rolls a little, lies
 // there a moment and crumples away. With no room beside it, the ball drops right back in.
 //

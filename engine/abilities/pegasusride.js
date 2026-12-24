@@ -43,10 +43,6 @@ async function riderFor(g) {
 
 export async function ride(gP, gR) {
   const P = gP.me, R = gR.me;
-  // Stop both sides of the ride as soon as either is interrupted.
-  const rawP = gP, rawR = gR;
-  const linked = g => ({ ...g, get n() { return rawP.n === P.gen && rawR.n === R.gen ? g.n : -1; } });
-  gP = linked(rawP); gR = linked(rawR);
   standHere(P); standHere(R);
   let mounted = false, w = null;
   const keepAlpha = R.alpha;

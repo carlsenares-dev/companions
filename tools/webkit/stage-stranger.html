@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Another page that sends messages</title>
+<script>
+  // Says to the page around it, or to a frame in it, whatever it's told to: from another origin, or from ours but another window.
+  addEventListener('message', ({ data }) => { (data.to === 'page' ? parent : parent.frames[data.to]).postMessage(data.message, '*'); });   // (braces: see tell in maker/stage.js)
+  parent.postMessage('stranger ready', '*');
+</script>

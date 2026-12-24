@@ -17,11 +17,14 @@
 // Each move is first played whole (does it end, does it leave anything?), then cut short:
 //   picked     it's picked up by the pointer, carried a bit and let go
 //   window     the window it's on goes away
+//   startwindow  the window it was on when the move began goes away, also when it's on its way elsewhere
+//   walking    what it's on or going to goes away at a random moment while it is under way
 //   removed    it's taken off screen
 //   partner    a friend that takes part is taken off screen
 //   friend     a friend that takes part is picked up
 //   friendwin  a friend that takes part loses its window (everyone else's stays)
 //   clicked    it's clicked: a new move of its own
+//   friendclicked  a friend that takes part is clicked
 // Afterwards everyone rests for a while. Reported: things in the world that weren't there before (props),
 // effects that never end, a pose, look, size, opacity, hat, skin or turn that differs from before the move,
 // anything else on the companion that changed for good, a friend that never gets free again, someone
@@ -30,6 +33,10 @@
 // A run counts as a test only when the move could be shown, and a cut only when it happened while the move
 // was still going; the last lines say how many did, and why the others didn't. Exit code 1 with a finding, or
 // when no move was cut short at all; 2 for an option it doesn't know.
+//
+// What stays on purpose isn't a finding: what says until when it does (until: a painted egg left lying, a hat from
+// a friend, a coat of paint) gets that long, and is one only if it's there even then; what a companion wears on its
+// drawing for good (KEPT below), and the season it's in.
 //
 // "remembers" lists fields of its own a whole move changes (what it said last), "note" a field that still
 // points to a prop that's gone: neither counts as a finding, look only whether a later move reads it.
@@ -44,10 +51,11 @@ import { fileURLToPath } from 'node:url';
 import { readOptions, refuse } from './options.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
-const KINDS = ['picked', 'window', 'removed', 'partner', 'friend', 'friendwin', 'clicked'];
+const KINDS = ['picked', 'window', 'startwindow', 'walking', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked'];
 const FRAME = 25;                        // ms a frame
 const LONGEST = 150000;                  // ms after which a move counts as never ending
 const REST = 9000, SAMPLES = 6;          // ms everyone rests before the first look, and looks 700 ms apart
+const AFTER = 6000;                      // ms something that stays for a while may take to go when its time is over (a chick hatches)
 const VIEW = { width: 1600, height: 1000 }, FLOOR_Y = 960;
 
 // ---------- a page without a page ----------
@@ -64,7 +72,7 @@ function fakeCanvas() {
     },
     set(o, k, v) { o[k] = v; return true; },
   });
-  return { width: 300, height: 150, style: {}, getContext: () => ctx };
+  return { width: 300, height: 150, style: {}, getContext: () => ctx, addEventListener() {} };
 }
 
 // Time only moves in step(): timers first, then one frame, then everything that waited for it.
@@ -95,17 +103,17 @@ export async function open() {
   installPage();
   const at = p => import(new URL(p, ROOT));
   const read = async p => JSON.parse(await readFile(new URL(p, ROOT), 'utf8'));
-  const [{ createRuntime }, { loadAbilities, ability, abilityNames }, companion, catalog, { props }, fx, travel, world, { seedOf, randomFrom }] = await Promise.all([
+  const [{ createRuntime }, { loadAbilities, ability, abilityNames }, companion, catalog, { props }, fx, travel, world, seasons, { seedOf, randomFrom }] = await Promise.all([
     at('runtime/index.js'), at('engine/abilities.js'), at('engine/companion.js'), at('engine/catalog.js'), at('engine/stage.js'),
-    at('engine/particles.js'), at('engine/travel.js'), at('engine/world.js'), at('preview/gallery/random.js')]);
+    at('engine/particles.js'), at('engine/travel.js'), at('engine/world.js'), at('engine/abilities/seasons.js'), at('preview/gallery/random.js')]);
   const ids = await read('companions/index.json'), designs = {};
   const bring = async id => { designs[id] ??= await read(`companions/${id}/design.json`); };
   await Promise.all(ids.map(bring));
-  return { createRuntime, loadAbilities, ability, abilityNames, companion, catalog, props, fx, travel, world, seedOf, randomFrom, designs, bring, ids };
+  return { createRuntime, loadAbilities, ability, abilityNames, companion, catalog, props, fx, travel, world, seasons, seedOf, randomFrom, designs, bring, ids };
 }
 
 // A runtime with these companions standing on the middle window, the first one in its middle.
-async function stage(E, list, seed) {
+export async function stage(E, list, seed, first, lost = () => {}, options = {}) {
   Math.random = E.randomFrom(E.seedOf(seed));
   pretend.frames = []; pretend.timers = [];
   let windows = [
@@ -122,13 +130,24 @@ async function stage(E, list, seed) {
   const rt = await E.createRuntime({ canvas: fakeCanvas(), designs: Object.fromEntries(list.map(id => [id, E.designs[id]])), world,
     input: { subscribe(fn) { feed = fn; return () => { feed = null; }; } },
     clock: { now: () => pretend.t, requestFrame: cb => { pretend.frames.push(cb); return cb; }, cancelFrame: cb => { pretend.frames = pretend.frames.filter(f => f !== cb); } },
-    options: { companions: list, alive: false, size: 5, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: at(i) }])) } });
+    options: { companions: list, alive: false, size: 5, place: (me, why, spot) => { if (why === 'lost') lost(me, spot); return false; }, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: i ? at(i) : first }])), ...options } });
   rt.start();
   return { rt, input: e => feed?.(e), removeWindow: id => { windows = windows.filter(w => w.id !== id); }, windows: () => windows };
 }
-const run = async (ms, until = () => false) => { for (const end = pretend.t + ms; pretend.t < end;) { if (until()) return true; await step(); } return until(); };
+export const run = async (ms, until = () => false) => { for (const end = pretend.t + ms; pretend.t < end;) { if (until()) return true; await step(); } return until(); };
 
 // ---------- what a companion is like when it rests ----------
+// What one keeps on its drawing on purpose, through everything it does. (A form is a look kept that way too; a move
+// may change it only now and then, so a cut one can be the first that does.)
+const KEPT = {
+  hedgehog: /^pose\.form: \w+ -> (0|leaf|apple)$/,        // what sticks to its spines
+  // (Letters it wears for good, all of them at once: one or two others are what a move left.)
+  unread: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,           // its number, on the 35 cells of its belly
+  slime: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,            // what's in its tummy, 35 cells too
+  robot: /^pose\.swap: \S+ -> \{([1-4Vv](,[1-4Vv])*)?\}$/,  // its battery (none while it's full) and its wheel
+  'hermit-crab': /^pose\.swap: \S+ -> \{[1-7](,[1-7])*\}$/,  // the number its dice shows, when it lives in one
+  clock: /^alarmDue: 0 -> true$/,                         // an alarm it was woken before: its next nap forgets it
+};
 // Changes all the time, or is the runtime's own bookkeeping.
 const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'bbox', 'rig', 'lastX', 'lastDir', 'babyCache', 'running', 'anchor', 'dest', 'gaze', 'idle', 'lost', 'bob',
   'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view']);
@@ -136,6 +155,7 @@ const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'b
 const plain = v => (v === undefined || v === null || v === false || v === 0 ? 0 : typeof v === 'object' ? (Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v)}}`) : typeof v === 'function' ? 'a function' : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 const isTime = v => typeof v === 'number' && v >= START;       // (when it last did something, to wait with the next one)
 const BLINKS = new Set(['eyes', 'blink', 'breath', 'stride']);
+const UNKNOWN = "can't be shown: unknown";
 const OLD = 'a prop that is gone';           // a field that still points to one: a note, it matters only if a later move reads it
 function lookAt(E, me) {
   const s = {}, put = (k, v) => { s[k] = plain(v); };
@@ -143,7 +163,8 @@ function lookAt(E, me) {
   if (typeof me.tint === 'function' && me.tint('#808080') === '#808080') put('tint', null);   // (a flash that's over)
   for (const [k, v] of Object.entries(me.pose)) if (!BLINKS.has(k)) put('pose.' + k, k === 'swap' && typeof v === 'function' ? v() : v);
   Object.defineProperty(s, 'swapOf', { value: typeof me.pose.swap === 'function' ? me.pose.swap : null });      // (not compared itself)
-  put('look', me.look?.name ?? me.look?.key ?? 'a look'); s.look = me.look; s.design = me.design;
+  const turned = !!me.design.winter && me.look?.season === 'winter' && me.look === E.seasons.lookIn(me, 'winter');   // (the same skin in another season)
+  put('season', turned ? me.look.season : null); s.look = turned ? me.look.spring : me.look; s.design = me.design;
   for (const [k, v] of Object.entries(me.outfit)) put('outfit.' + k, v);
   put('shape', `${me.shape.bw}x${me.shape.bh}+${me.shape.leg}`); put('view', me.view);
   return s;
@@ -152,19 +173,53 @@ function lookAt(E, me) {
 function place(E, me) {
   if (me.atHome) return null;
   if (!me.anchor) return 'has no spot';
+  if (me.anchor.ledge?.kind === 'top') return 'still sits on somebody';     // (only during a meeting: ontop.js)
   const pt = E.companion.spotPoint(me, me.anchor);
   if (!pt) return 'its spot is gone';
   return Math.hypot(pt.x - me.x, pt.y - me.y) > 2 ? `is ${Math.round(me.x - pt.x)},${Math.round(me.y - pt.y)} from its spot` : null;
 }
 
-// What differs from `before` in every one of some looks over a few seconds (so a glance or a blink doesn't count).
+// What is left behind. A thing that says how long it stays (`until`: a painted egg, a coat of paint) has that long,
+// and is looked at once that's over; everything else right away.
 async function leftBehind(E, S, before) {
-  const { rt } = S, found = new Map();
+  const { cast } = S.rt.inspect;
   await run(REST);
-  await run(60000, () => S.rt.inspect.cast.every(o => o.idle));
+  await run(60000, () => cast.every(o => o.idle));
+  const due = new Map(), found = new Set();      // thing -> when it has to be gone
+  const stays = thing => {
+    const end = Number.isFinite(thing?.until) ? thing.until + AFTER : 0;
+    if (end > pretend.t) due.set(thing, end);
+    return end > pretend.t;
+  };
+  const overdue = thing => {                   // (what differences() says of it)
+    if (Number.isFinite(thing.until) && thing.until + AFTER > pretend.t) return;                  // (it got more time)
+    if (S.rt.inspect.props.has(thing)) found.add(left(thing));
+    for (const o of cast) if (o.look?.coat === thing) found.add(`${o.design.id}: another look`);
+  };
+  // (One can leave another in its place, a chick out of its egg, which has its own time. A few times, not for ever.)
+  for (let round = 1; ; round++) {
+    due.clear();
+    for (const f of await differences(E, S, before, round < 4 ? stays : () => false)) found.add(f);
+    if (!due.size) return [...found];
+    while (due.size) {
+      await step(4 * FRAME);
+      for (const [thing, end] of due) if (pretend.t >= end) {
+        due.delete(thing);
+        overdue(thing);
+      }
+    }
+  }
+}
+
+const left = p => `a prop stays: ${p.kind || 'unnamed'}${p.owner?.design ? ` of ${p.owner.design.id}` : ''}`;
+
+// What differs from `before` in every one of some looks over a few seconds (so a glance or a blink doesn't count),
+// without what `stays` for now.
+async function differences(E, S, before, stays) {
+  const { rt } = S, found = new Map();
   for (let k = 0; k < SAMPLES; k++) {
     const now = new Set();
-    for (const p of rt.inspect.props) if (!before.props.has(p)) now.add(`a prop stays: ${p.kind || 'unnamed'}${p.owner?.design ? ` of ${p.owner.design.id}` : ''}`);
+    for (const p of rt.inspect.props) if (!before.props.has(p) && !stays(p)) now.add(left(p));
     if (E.fx.count() && !before.effects) now.add(`${E.fx.count() > 6 ? 'many' : 'some'} effects`);
     for (const me of rt.inspect.cast) {
       const id = me.design.id, was = before.who.get(me), is = lookAt(E, me);
@@ -178,8 +233,10 @@ async function leftBehind(E, S, before) {
         if ((was[k2] ?? 0) === (is[k2] ?? 0) || isTime(was[k2]) || isTime(is[k2])) continue;
         // (One that wore a swap of letters before wears it on purpose, like the colors of the last edge it hit.)
         if (k2 === 'pose.swap' && was.swapOf && was.swapOf === is.swapOf) continue;
+        if (k2 === 'look' && stays(me.look?.coat)) continue;
         if (!same && /^(pose\.(sit|legs|arm|glasses)|shape|view|rot)/.test(k2)) continue;
-        now.add(k2 === 'look' || k2 === 'design' ? `${id}: another ${k2}` : `${id}.${k2}: ${was[k2] ?? 0} -> ${is[k2] ?? 0}`);
+        const what = `${k2}: ${was[k2] ?? 0} -> ${is[k2] ?? 0}`;
+        if (!KEPT[id]?.test(what)) now.add(k2 === 'look' ? `${id}: another look (${was.look?.key} -> ${is.look?.key}${me.look?.coat ? ', a coat' : ''})` : k2 === 'design' ? `${id}: another design` : `${id}.${what}`);
       }
     }
     for (const f of now) found.set(f, (found.get(f) || 0) + 1);
@@ -192,14 +249,17 @@ async function leftBehind(E, S, before) {
 // Gives { left, errors, took, helpers, tested, note }: what stays behind, what went wrong, how long the move took,
 // who took part, whether it tested anything (see above), and what to say about it, mostly why it didn't.
 const spotId = me => (me.dest || me.anchor) && (me.dest || me.anchor).ledge?.id;
-export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed }) {
+// `at`: where on its window it starts, 0 to 1.
+export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5 }) {
   const errors = [], say = console.error, warn = console.warn;
   console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n').slice(0, 3).join(' | ') || String(x)).join(' '));
   const rejected = e => errors.push('unhandled: ' + (e?.stack?.split('\n').slice(0, 3).join(' | ') || e));
   process.on('unhandledRejection', rejected);
   let S = null, note = null, tested = true, left = [], took = 0, helpers = new Set();
+  const fell = new Set();                // who lost its ground under way
+  const walks = [];                      // from when to when it was under way, ms into the move
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`);
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };
@@ -207,19 +267,27 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     await run(4000, settled);
     if (key === 'pointer') S.input({ type: 'move', x: me.x + 160, y: me.y - 60, pointerId: 9, pointerType: 'mouse', pressed: false });
     const before = { props: new Set(rt.inspect.props), who: new Map(cast.map(o => [o, lookAt(E, o)])), rest: new Map(cast.map(o => [o, o.anchor?.rest])), effects };
-    const t0 = pretend.t;
+    const t0 = pretend.t, began = spotId(me);
     let over = null;                     // how the Show me went, once it is over: { played, reason }
     const shown = rt.showMe.play(id, key).then(how => { over = how; });
     const unplayed = () => (over.reason === 'failed' ? 'it failed' : `can't be shown: ${over.reason}`);
-    const busy = () => { for (const o of cast) if (o !== me && !o.idle) helpers.add(o); };
+    let under = false;
+    const busy = () => {
+      for (const o of cast) if (o !== me && !o.idle) helpers.add(o);
+      if (me.moving && !under) walks.push([pretend.t - t0, Infinity]);
+      if (!me.moving && under) walks.at(-1)[1] = pretend.t - t0;
+      under = me.moving;
+    };
     if (!kind) {
       await run(LONGEST, () => { busy(); return over; });
       took = pretend.t - t0;
+      for (const who of fell) left.push(`loses its ground under way, and nothing closed: ${who}`);
       if (!over) left.push(`still going after ${LONGEST / 1000} s`);
       else if (!over.played) { tested = false; note = unplayed(); }
     } else {
       await run(Math.max(FRAME, when * length), () => { busy(); return over; });
-      const friend = () => [...helpers].filter(o => cast.includes(o)).sort((a, b) => a.idle - b.idle)[0] || cast.find(o => o !== me);
+      const friend = () => [...helpers].filter(o => cast.includes(o)).sort((a, b) => a.idle - b.idle)[0];
+      const alone = () => { tested = false; note = 'nobody else in it then'; };
       const grab = async o => {
         const b = o?.bbox, x = b ? (b.l + b.r) / 2 : 0, y = b ? (b.t + b.b) / 2 : 0;
         let held = false;
@@ -230,19 +298,23 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
         if (!held) { tested = false; note = "couldn't be picked up then"; return; }      // (not in sight, or behind someone else)
         if (cast.includes(o) && o.dest === null && !o.anchor && !o.held && !o.moving) note = 'odd';
       };
-      const lose = o => {
-        const spot = o && spotId(o), w = S.windows().find(q => spot?.startsWith(q.id + ':'));
+      const lose = (o, spot = o && spotId(o)) => {
+        const w = S.windows().find(q => spot?.startsWith(q.id + ':'));
         if (w) S.removeWindow(w.id); else { tested = false; note = 'on the floor then, or in the air'; }
       };
-      if (over) { tested = false; note = over.played ? 'over already' : unplayed(); }
+      // (Free again, it's over, and the Show me says so with the next frame. An evil one is free before it hunts.)
+      if (over || (me.idle && !(key === 'fight.evil' && me.evil))) { tested = false; note = over && !over.played ? unplayed() : 'over already'; }
       else switch (kind) {
         case 'picked': await grab(me); break;
         case 'window': lose(me); break;
+        case 'walking': if (me.moving) lose(me, spotId(me) ?? me.along?.id); else { tested = false; note = 'not under way then'; } break;
+        case 'startwindow': lose(me, began); break;
         case 'removed': rt.setOnScreen(id, false); break;
-        case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else { tested = false; note = 'nobody else there'; } break; }
-        case 'friend': await grab(friend()); break;
-        case 'friendwin': lose(friend()); break;
+        case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else alone(); break; }
+        case 'friend': { const o = friend(); if (o) await grab(o); else alone(); break; }
+        case 'friendwin': { const o = friend(); if (o) lose(o); else alone(); break; }
         case 'clicked': rt.commands.run(me, async () => {}); break;
+        case 'friendclicked': { const o = friend(); if (o) rt.commands.run(o, async () => {}); else alone(); break; }
         default: throw new Error('Unknown kind: ' + kind);
       }
     }
@@ -256,7 +328,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     await breathe();
     process.off('unhandledRejection', rejected); console.error = say; console.warn = warn;
   }
-  return { left, errors: [...new Set(errors)], took, note, tested, helpers: [...helpers].map(o => o.design.id) };
+  return { left, errors: [...new Set(errors)], took, note, tested, walks, helpers: [...helpers].map(o => o.design.id) };
 }
 
 // ---------- the report ----------
@@ -274,6 +346,7 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
   const got = { runs: 0, wholes: 0, cuts: 0, bad: 0, wasted: {}, unreached: [] };
   const until = performance.now() + 1000 * seconds, late = () => performance.now() > until;
   const finding = text => { say(`      ${text}`); got.bad++; };
+  const known = new Set(), unasked = new Set();   // which of the moves asked for somebody has, and which a sample left out
   const waste = r => { got.wasted[r.note] = (got.wasted[r.note] || 0) + 1; };
   for (const id of who) {
     if (late()) { got.unreached.push(id); continue; }
@@ -287,13 +360,17 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
     if (sample) {
       const draw = E.randomFrom(E.seedOf(`${id}:sample:${seed}`));
       planned = planned.map(c => [draw(), c]).sort((a, b) => a[0] - b[0]).slice(0, sample).map(([, c]) => c);
-      keys = keys.filter(key => planned.some(c => c.key === key));
+      const drawn = keys.filter(key => planned.some(c => c.key === key));
+      for (const key of keys) if (!drawn.includes(key)) unasked.add(key);
+      keys = drawn;
     }
     say(`\n${id} (with ${company.join(', ')})`);
     const told = new Set();              // what a whole move leaves is said once: something it keeps after every move, such as Unread's number
     for (const key of keys) {
       if (late()) { got.unreached.push(`${id} ${key}`); continue; }
-      const whole = await trial(E, id, key, { company, seed });
+      const random = E.randomFrom(E.seedOf(`${id}:${key}:when:${seed}`));
+      const at = [0.5, 0.5, 0.04, 0.96][Math.floor(E.randomFrom(E.seedOf(`${id}:${key}:at:${seed}`))() * 4)];   // (often near an end: many moves first make room)
+      const whole = await trial(E, id, key, { company, seed, at });
       got.runs++;
       say(`  ${key}: ${(whole.took / 1000).toFixed(1)} s${whole.helpers.length ? `, with ${whole.helpers.join(', ')}` : ''}${whole.note ? ` (${whole.note})` : ''}`);
       for (const e of whole.errors) finding(`whole: ${e}`);
@@ -301,18 +378,23 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
       // (what it said last, how many dreams it had), which a cut one may change as well.
       // A form it changes into is kept on purpose.
       const usual = new Set([...COUNTS, ...whole.left.filter(f => !memory(f)).map(plainly)]), keeps = [...new Set(whole.left.filter(memory).map(plainly))];
+      if (whole.note !== UNKNOWN) known.add(key);
       if (keeps.length) say(`      remembers ${keeps.join(', ')}`);
       for (const f of whole.left) if (!memory(f) && !told.has(f)) { told.add(f); finding(`whole: ${f}`); }
       if (!whole.tested) { waste(whole); continue; }          // (it failed, or it's another companion's move, named with --moves)
       got.wholes++;
-      const random = E.randomFrom(E.seedOf(`${id}:${key}:when:${seed}`));
       for (const kind of kinds) {
         const found = new Map(); let tried = 0, skipped = 0;
         for (let k = 0; k < times; k++) {
-          const when = (k + random()) / times;                // spread over the move, at a random moment of each part
+          let when = (k + random()) / times;                  // spread over the move, at a random moment of each part
+          if (kind === 'walking') {                           // (the first walks more often than the later ones)
+            const walks = whole.walks.filter(([, to]) => to < Infinity), [from, to] = walks[Math.floor(walks.length * random() ** 2)] || [];
+            if (!walks.length) continue;
+            when = (from + (to - from) * random()) / whole.took;
+          }
           if (!planned.some(c => c.key === key && c.kind === kind && c.k === k)) continue;
           if (late()) { got.unreached.push(`${id} ${key} ${kind}`); continue; }
-          const r = await trial(E, id, key, { kind, when, length: whole.took, company, seed });
+          const r = await trial(E, id, key, { kind, when, length: whole.took, company, seed, at });
           got.runs++; tried++;
           if (r.tested) got.cuts++; else { waste(r); skipped++; }
           // (An error the whole move has too, word for word, was said already.)
@@ -325,6 +407,7 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
       }
     }
   }
+  if (!got.unreached.length) for (const key of moves || []) if (!known.has(key)) (unasked.has(key) ? say(`  ${key}: not in the sample`) : finding(`--moves ${key}: none of them has it`));
   return got;
 }
 

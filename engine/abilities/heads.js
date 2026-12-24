@@ -7,9 +7,8 @@
 // top-left "at", for the side view and each side look ("sit", "curl") the same, from the far head to
 // the near one; see companions/cerberus).
 
-import { clockNow } from '../clock.js';
 import { env } from '../core.js';
-import { hoverBob } from '../companion.js';
+import { pointIn } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 
@@ -63,14 +62,10 @@ export function headsOf(me) {
 
 // Where a pixel of the drawing it's drawn with now is on screen, at its middle: as pointOf in
 // companion.js, but in the look it has on (sitting, curled up: drawings of their own sizes).
-export function cellPoint(me, [col, row]) {
+export function cellPoint(me, cell) {
   const body = me.design.body, side = me.view === 'side' && !!body.side, v = me.pose.variant;
-  const art = side ? body.side.variants?.[v]?.art || body.side.art : body.variants?.[v]?.art || body.art;
-  const sh = me.shape, W = art[0].length, H = art.length;
-  const bottom = me.pose.sit ? -1 : -(sh.leg + 1), top = bottom - sh.bh + 1;
-  const c = -Math.floor(sh.bw / 2) + (col + 0.5) * sh.bw / W;
-  const flip = me.face < 0 && (side || body.faces === 'right');
-  return { x: me.x + (flip ? -c : c) * me.s, y: me.y - me.jump + me.bob + hoverBob(me, clockNow()) + (top + (row + 0.5) * sh.bh / H) * me.s };
+  if (body.fit === 'careful') return pointIn(me, cell);                       // (the rig knows which look that is, a form too)
+  return pointIn(me, cell, (side && ((v && body.side.variants?.[v]?.art) || body.side.art)) || (v && body.variants?.[v]?.art) || body.art);
 }
 
 // Where each head's top-left is in the drawing it's drawn with now (its look's, if it has its own).

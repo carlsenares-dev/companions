@@ -32,6 +32,7 @@
 mod apps;
 mod display;
 mod icon;
+mod installed;
 mod list;
 mod observers;
 mod session;
@@ -42,11 +43,20 @@ mod tests;
 
 pub use self::apps::{take_stats as take_apps_stats, trusted};
 pub use self::icon::{app_icon, program_file};
+pub use self::installed::{installed_apps, installed_icon};
 pub use self::session::{idle_ms, power, watch_session, SessionWatcher};
 pub use self::watch::{watch, Watcher};
 
+pub fn open_page(address: &str) -> Result<(), String> {
+    let url = NSURL::URLWithString(&NSString::from_str(address)).ok_or("not an address")?;
+    NSWorkspace::sharedWorkspace().openURL(&url).then_some(()).ok_or_else(|| "macOS didn't open it".into())
+}
+
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
+
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{NSString, NSURL};
 
 use super::{AppWindow, Edge, Monitor, Rect, Snapshot, Taskbar};
 use display::{Display, DockPrefs};

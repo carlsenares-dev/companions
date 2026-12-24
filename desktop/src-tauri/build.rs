@@ -1,4 +1,41 @@
+use std::path::Path;
+
+use serde_json::{Map, Value};
+
+#[path = "src/texts/keys.rs"]
+mod keys;
+
+/// What the app writes itself (`src/texts.rs`), out of the languages' tables in i18n/: `texts.json`, by language
+/// and key. An entry a language lacks, or a damaged one, stays as it is: the app says it in English then, and
+/// `tools/strings.mjs --check` reports it. The English has to be whole.
+fn write_texts() {
+    let i18n = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../i18n");
+    println!("cargo:rerun-if-changed={}", i18n.display());
+    let read = |file: &Path| -> Map<String, Value> {
+        let text = std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let mut table: Map<String, Value> = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        table.retain(|key, _| keys::ALL.iter().any(|text| text.0 == key));
+        table
+    };
+    let english = read(&i18n.join("source/en.json"));
+    for text in keys::ALL {
+        let said = english.get(text.0).and_then(Value::as_str).unwrap_or_default();
+        assert!(!said.trim().is_empty(), "i18n/source/en.json lacks {}: run node tools/strings.mjs", text.0);
+    }
+    let mut tables = Map::from_iter([("en".to_string(), Value::Object(english))]);
+    for entry in std::fs::read_dir(&i18n).expect("i18n/") {
+        let file = entry.expect("i18n/").path();
+        if file.extension().is_some_and(|extension| extension == "json") {
+            let code = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            tables.insert(code, Value::Object(read(&file)));
+        }
+    }
+    let out = std::env::var("OUT_DIR").expect("OUT_DIR");
+    std::fs::write(Path::new(&out).join("texts.json"), Value::Object(tables).to_string()).expect("texts.json");
+}
+
 fn main() {
+    write_texts();
     // Listing the app's commands makes each one a permission (allow-attach, ...), so each page's
     // capability grants exactly the commands it needs and nothing else.
     let commands = tauri_build::AppManifest::new().commands(&[
@@ -7,14 +44,28 @@ fn main() {
         "set_hit_regions",
         "set_capture",
         "wandered",
+        "failed",
         "shown",
         "open_settings",
         "offer_accessibility", // macOS only (the Accessibility permission)
         // the settings window
         "settings_attach",
+        "settings_sent",
+        "made_save",
+        "made_delete",
+        "made_restore",
+        "made_deleted",
+        "draft_save",
+        "draft_delete",
+        "draft_restore",
+        "draft_deleted",
+        "save_as_file",
         "set_on_screen",
         "set_start_with_windows",
         "app_icon",
+        "installed_apps",
+        "installed_app_icon",
+        "open_source",
         "show_me",
         "accessibility_state", // macOS only
         "ask_accessibility",   // macOS only

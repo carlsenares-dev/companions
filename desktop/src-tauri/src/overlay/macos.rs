@@ -74,7 +74,7 @@ define_class!(
 
 /// An overlay's window, whether it should currently ignore the mouse, and whether it should be
 /// shown (full screen in front hides it). The AppKit window is only touched on the main thread,
-/// looked up through Tauri each time (a window that is gone is skipped).
+/// looked up through Tauri each time (a window that is gone is skipped; one on its way out stays hidden).
 #[derive(Clone)]
 pub struct Native {
     window: WebviewWindow,
@@ -100,6 +100,25 @@ pub fn window_id(window: &WebviewWindow) -> Option<u64> {
 pub fn show_behind(window: &WebviewWindow) {
     if let Some(ns) = ns_window(window) {
         ns.orderBack(None);
+    }
+}
+
+/// Brings an ordinary window of ours in front of every app's, also while ours isn't the active one (then without
+/// the keyboard). Main thread only.
+pub fn show_in_front(window: &WebviewWindow) {
+    if let Some(ns) = ns_window(window) {
+        ns.orderFrontRegardless();
+    }
+}
+
+/// The same for one that may be minimized. macOS shows it on its own Space and leaves everyone on theirs, so what
+/// is in front there (`_behind`) doesn't matter. Main thread only.
+pub fn raise_quietly(window: &WebviewWindow, _behind: Option<u64>) {
+    if let Some(ns) = ns_window(window) {
+        if ns.isMiniaturized() {
+            ns.deminiaturize(None);
+        }
+        ns.orderFrontRegardless();
     }
 }
 

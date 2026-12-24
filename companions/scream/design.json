@@ -1,0 +1,525 @@
+{
+ "id": "scream",
+ "name": "Skrik",
+ "group": "Classics",
+ "about": "From the painting by Edvard Munch, where it has been standing on the same bridge since 1893. Everything startles it: a friend who says hi, a note that there is no news, itself. Then it screams, but without a sound, and the sky runs in waves and blows everybody askew. It is very sorry about it.",
+ "body": {
+  "kind": "art",
+  "art": [
+   "...yyyyy...",
+   "..yYYYYYy..",
+   ".yYYYYYYYy.",
+   ".YYYYYYYYY.",
+   ".YYYYYYYYY.",
+   ".YYYYYYYYY.",
+   ".YddYYYddY.",
+   "HhHYYnYYHhH",
+   "HhHYMMMYHhH",
+   "HHHoMMMoHHH",
+   ".SHoMMMoHS.",
+   ".SSoYYYoSS.",
+   "..SSSoSSS..",
+   "..sSSSSS...",
+   "..sSSSSSs..",
+   "...sSSSSs..",
+   "...SSSSSS.."
+  ],
+  "palette": {
+   "Y": "#F3E3AE",
+   "y": "#FBF0C8",
+   "o": "#CDB273",
+   "d": "#C2A667",
+   "w": "#FFFFFF",
+   "n": "#A5854A",
+   "M": "#4B2A22",
+   "H": "#F0C48C",
+   "h": "#C9935A",
+   "S": "#33405E",
+   "s": "#4F6288",
+   "m": "#7C5136"
+  },
+  "main": "S",
+  "eyes": {
+   "style": "pupil",
+   "at": [
+    [
+     2,
+     4
+    ],
+    [
+     7,
+     4
+    ]
+   ],
+   "white": "#FFFFFF",
+   "iris": "#2A1E1A",
+   "color": "#7C5136"
+  },
+  "arms": {
+   "style": "none",
+   "row": 11
+  },
+  "legs": {
+   "style": "none",
+   "length": 0
+  },
+  "head": {
+   "cols": [
+    1,
+    9
+   ],
+   "top": 0
+  },
+  "clothesRow": 12,
+  "side": {
+   "art": [
+    "..yyyyy...",
+    ".yYYYYYy..",
+    "yYYYYYYYy.",
+    "YYYYYYYYY.",
+    "YYYYYYYYY.",
+    "YYYYYYYYY.",
+    "oYYYYYddY.",
+    ".oYHhHYYnn",
+    ".oYHhHYMM.",
+    "..YHHHYMM.",
+    "..oYHHoMM.",
+    "...SSSoY..",
+    "..SSSSS...",
+    "..SSSSSs..",
+    ".sSSSSS...",
+    ".sSSSSs...",
+    "..SSSSSS.."
+   ],
+   "eyes": [
+    [
+     6,
+     4
+    ]
+   ],
+   "head": {
+    "cols": [
+     0,
+     8
+    ],
+    "top": 0
+   },
+   "back": {
+    "col": 1,
+    "rows": [
+     11,
+     16
+    ]
+   },
+   "variants": {
+    "w1": {
+     "art": [
+      "..yyyyy...",
+      ".yYYYYYy..",
+      "yYYYYYYYy.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "oYYYYYddY.",
+      ".oYHhHYYnn",
+      ".oYHhHYMM.",
+      "..YHHHYMM.",
+      "..oYHHoMM.",
+      "...SSSoY..",
+      "..SSSSS...",
+      ".sSSSSs...",
+      ".sSSSSS...",
+      "..SSSSSs..",
+      "..sSSSSS.."
+     ]
+    },
+    "w2": {
+     "art": [
+      "..yyyyy...",
+      ".yYYYYYy..",
+      "yYYYYYYYy.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "oYYYYYddY.",
+      ".oYHhHYYnn",
+      ".oYHhHYMM.",
+      "..YHHHYMM.",
+      "..oYHHoMM.",
+      "...SSSoY..",
+      "..SSSSS...",
+      ".sSSSSs...",
+      "..SSSSSs..",
+      "..sSSSSs..",
+      ".SSSSSS..."
+     ]
+    },
+    "w3": {
+     "art": [
+      "..yyyyy...",
+      ".yYYYYYy..",
+      "yYYYYYYYy.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "oYYYYYddY.",
+      ".oYHhHYYnn",
+      ".oYHhHYMM.",
+      "..YHHHYMM.",
+      "..oYHHoMM.",
+      "...SSSoY..",
+      "..SSSSS...",
+      "..SSSSSs..",
+      "..sSSSSs..",
+      ".sSSSSS...",
+      ".SSSSSSS.."
+     ]
+    },
+    "loud": {
+     "art": [
+      "..yyyyy...",
+      ".yYYYYYy..",
+      "yYYYYYYYy.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "oYYYYYddY.",
+      ".oYHhHYYnn",
+      ".oYHhHMMM.",
+      "..YHHHMMM.",
+      "..oYHHMMM.",
+      "...SSSoMM.",
+      "..SSSSS...",
+      "..SSSSSs..",
+      ".sSSSSS...",
+      ".sSSSSs...",
+      "..SSSSSS.."
+     ]
+    },
+    "calm": {
+     "art": [
+      "..yyyyy...",
+      ".yYYYYYy..",
+      "yYYYYYYYy.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "YYYYYYYYY.",
+      "oYYYYYddY.",
+      ".oYHhHYYnn",
+      ".oYHhHYYY.",
+      "..YHHHYMM.",
+      "..oYHHoYY.",
+      "...SSSoY..",
+      "..SSSSS...",
+      "..SSSSSs..",
+      ".sSSSSS...",
+      ".sSSSSs...",
+      "..SSSSSS.."
+     ]
+    }
+   }
+  },
+  "variants": {
+   "w1": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     "HhHYYnYYHhH",
+     "HhHYMMMYHhH",
+     "HHHoMMMoHHH",
+     ".SHoMMMoHS.",
+     ".SSoYYYoSS.",
+     "..SSSoSSS..",
+     "...SSSSSs..",
+     "..sSSSSSs..",
+     "..sSSSSS...",
+     "...SSSSSS.."
+    ]
+   },
+   "w2": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     "HhHYYnYYHhH",
+     "HhHYMMMYHhH",
+     "HHHoMMMoHHH",
+     ".SHoMMMoHS.",
+     ".SSoYYYoSS.",
+     "..SSSoSSS..",
+     "...SSSSSs..",
+     "...sSSSSs..",
+     "..sSSSSSs..",
+     "..SSSSSS..."
+    ]
+   },
+   "w3": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     "HhHYYnYYHhH",
+     "HhHYMMMYHhH",
+     "HHHoMMMoHHH",
+     ".SHoMMMoHS.",
+     ".SSoYYYoSS.",
+     "..SSSoSSS..",
+     "..sSSSSS...",
+     "...sSSSSs..",
+     "..sSSSSSs..",
+     "..SSSSSSS.."
+    ]
+   },
+   "loud": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     "HhHYMMMYHhH",
+     "HhHMMMMMHhH",
+     "HHHMMMMMHHH",
+     ".SHMMMMMHS.",
+     ".SSoMMMoSS.",
+     "..SSSoSSS..",
+     "..sSSSSS...",
+     "..sSSSSSs..",
+     "...sSSSSs..",
+     "...SSSSSS.."
+    ]
+   },
+   "calm": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     ".YYYYnYYYY.",
+     "HhHYYYYYHhH",
+     "HhHoMMMoHhH",
+     "HHHoYYYoHHH",
+     ".SSoYYYoSS.",
+     "..SSSoSSS..",
+     "..sSSSSS...",
+     "..sSSSSSs..",
+     "...sSSSSs..",
+     "...SSSSSS.."
+    ]
+   },
+   "mute": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     ".YYYYnYYYY.",
+     ".oYHhHhHYo.",
+     "..oHhHhHo..",
+     ".SSHHHHHSS.",
+     ".SSSYYYSSS.",
+     "..SSSoSSS..",
+     "..sSSSSS...",
+     "..sSSSSSs..",
+     "...sSSSSs..",
+     "...SSSSSS.."
+    ]
+   },
+   "hi": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYYH",
+     ".YYYYYYYYHH",
+     ".YddYYYddHH",
+     "HhHYYnYYYSS",
+     "HhHYYYYYYSS",
+     "HHHoMMMoYSS",
+     ".SHoYYYoSSS",
+     ".SSoYYYoSS.",
+     "..SSSoSSS..",
+     "..sSSSSS...",
+     "..sSSSSSs..",
+     "...sSSSSs..",
+     "...SSSSSS.."
+    ]
+   },
+   "asleep": {
+    "art": [
+     "...yyyyy...",
+     "..yYYYYYy..",
+     ".yYYYYYYYy.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YYYYYYYYY.",
+     ".YddYYYddY.",
+     ".YYYYnYYYY.",
+     ".YYYYYYYYYH",
+     "..oYmmmYHhH",
+     "...oYYYHhHH",
+     "..SSooSHHS.",
+     "..SSSoSSS..",
+     "..sSSSSS...",
+     "..sSSSSSs..",
+     "...sSSSSs..",
+     "...SSSSSS.."
+    ]
+   }
+  },
+  "cycle": {
+   "variants": [
+    "",
+    "w1",
+    "w2",
+    "w3"
+   ],
+   "every": 260,
+   "under": [
+    "loud",
+    "calm",
+    "mute",
+    "hi",
+    "asleep"
+   ]
+  },
+  "paint": [
+   "S",
+   "s"
+  ]
+ },
+ "moves": {
+  "walk": "wavywalk",
+  "travel": [
+   "recoil"
+  ],
+  "attack": "blownaway",
+  "sleep": "hushednight",
+  "idle": [
+   "silentscream",
+   "inthepainting",
+   "jarscream"
+  ],
+  "no": [
+   "lean"
+  ],
+  "pace": 0.9
+ },
+ "outfits": [
+  "head"
+ ],
+ "skins": {
+  "pastel": {
+   "label": "Pastel",
+   "colors": {
+    "Y": "#F7D9C4",
+    "y": "#FFEDE0",
+    "o": "#D9A58E",
+    "d": "#C98F7E",
+    "n": "#B0705C",
+    "M": "#7A2F3A",
+    "H": "#F2B79C",
+    "h": "#CF8468",
+    "S": "#3E7F78",
+    "s": "#6BB0A2"
+   }
+  },
+  "print": {
+   "label": "Black and white print",
+   "colors": {
+    "Y": "#F4F1E8",
+    "y": "#FFFFFF",
+    "o": "#8E8B84",
+    "d": "#6B6964",
+    "n": "#3A3937",
+    "M": "#161515",
+    "H": "#F4F1E8",
+    "h": "#6B6964",
+    "S": "#1F1E1E",
+    "s": "#8E8B84",
+    "m": "#3A3937"
+   }
+  },
+  "candle": {
+   "label": "Night on the fjord",
+   "colors": {
+    "Y": "#A9C3E8",
+    "y": "#D3E4FA",
+    "o": "#6C8AB8",
+    "d": "#5B78A6",
+    "n": "#41588A",
+    "M": "#1A2244",
+    "H": "#8FB0DE",
+    "h": "#5B78A6",
+    "S": "#1D2B55",
+    "s": "#F2C14E",
+    "m": "#41588A"
+   }
+  },
+  "sunset": {
+   "label": "Blood red sky",
+   "colors": {
+    "Y": "#FFD98A",
+    "y": "#FFF0B8",
+    "o": "#E98F3C",
+    "d": "#D9702F",
+    "n": "#B24A20",
+    "M": "#5A1420",
+    "H": "#FFB65C",
+    "h": "#DB7430",
+    "S": "#C8372D",
+    "s": "#F6A83C",
+    "m": "#8E3420"
+   },
+   "body": {
+    "aura": [
+     {
+      "area": [
+       -0.2,
+       -0.1,
+       1.2,
+       0.8
+      ],
+      "every": 360,
+      "colors": [
+       "#F6A83C",
+       "#E2582C",
+       "#FBD265",
+       "#4B76B0"
+      ],
+      "size": [
+       0.4,
+       0.7
+      ],
+      "life": 1000,
+      "rise": 2,
+      "drift": 3,
+      "fade": 0.8
+     }
+    ]
+   }
+  }
+ }
+}
