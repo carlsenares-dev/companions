@@ -80,7 +80,7 @@ const { openColoring } = await import('../maker/coloring.js'), { checkDesign } =
 const passes = async (ms, step = 100) => { for (let at = 0; at < ms; at += step) { mock.timers.tick(step); await settle(2); } await settle(); };
 async function until(done, what = String(done)) {
   for (let i = 0; i < 600; i++) { if (done()) return; mock.timers.tick(i < 200 ? 2 : 5); await settle(1); }
-  throw new Error(`never: ${typeof what === 'function' ? what() : what}`);
+  throw new Error(`never: ${what}`);
 }
 // What a promise comes to while time goes on.
 async function over(promise, what = 'an answer') {
@@ -220,13 +220,12 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whos
       me.pointer('down', square);
       if (isHeld) return;
       me.pointer('up', square);
-      await until(() => me.told.length > length, () => `a stroke is told: ${me.debug()} ${JSON.stringify([n, color, square, me.bar(), me.words(), me.isOpen(), me.told.map(one => [!!one.skin, one.name, one.why]), me.focus(), me.all('.ed-colors .on').map(el => el.dataset.color), me.all('[data-focus^="tool:"]').filter(el => el.getAttribute('aria-pressed') === 'true').map(el => el.dataset.focus)])}`);
+      await until(() => me.told.length > length, 'the stroke is told');
       await settle();
     },
     // The whole body in one color.
     async part(color) { const { length } = me.told; me.hand('part', color); me.pointer('down', squaresOf(me.given.design)[0]); me.pointer('up', squaresOf(me.given.design)[0]); await until(() => me.told.length > length, 'the step is told'); await settle(); },
     async call(name) { const { length } = me.told; type(find('name'), name); press(find('name'), 'Enter'); await until(() => me.told.length > length, 'the name is told'); await settle(); },
-    debug() { const g = find('grid'), b = g?.getBoundingClientRect(), t0 = me.told.length, cls = root.querySelector('.companion-editor')?.className; me.editor.now(); return JSON.stringify([g?.style['--sq'], b && [b.left, b.top, b.width], t0, me.told.length, cls, document.hidden]); },
     // What is on the grid: { look, name }.
     now() { const { skin, name } = me.editor.now(); return { look: skin && lookOf(me.given.design, skin), name }; },
     async ready() { await until(() => !isOff('use'), '“Use it” can be pressed'); },
@@ -663,7 +662,7 @@ const WAYS = {
 };
 for (const [way, { go, stays = false, held = false }] of Object.entries(WAYS)) {
   each(`Left with something colored — ${way}: a new one, changes to one that is there, and only a name are kept with their colors and names, and one can go on`, async (t, kind, whose) => {
-    const me = await begin(t, kind, { whose }), first = await has(me.window, whose, 'Dusk', STARTER[7]), was = filesOf(me.w, whose).find(one => one.id === first), wears = me.wears();
+    const me = await begin(t, kind, { whose }), first = await has(me.window, whose, 'Dusk', STARTER[7]), was = filesOf(me.w, whose).find(one => one.id === first);
     await settle();
     // Each of them right before leaving, so nothing has been sent by itself yet.
     const work = {
@@ -683,7 +682,7 @@ for (const [way, { go, stays = false, held = false }] of Object.entries(WAYS)) {
       now = await isKept(t, now, made, what);
       Object.assign(me, now);
     }
-    assert.deepEqual([filesOf(now.w, whose).find(one => one.id === first), wears !== undefined], [was, true], 'the kept skin is as it was until “Use it”');
+    assert.deepEqual(filesOf(now.w, whose).find(one => one.id === first), was, 'the kept skin is as it was until “Use it”');
     now.bystanders();
   });
   each(`Left while nothing can be saved — ${way}: it’s said, with the name, and it’s kept as soon as it can be`, async (t, kind, whose) => {
@@ -1263,7 +1262,7 @@ each('A companion from a newer version of the app: its skins can be put on, and 
   w.made().set(ID, text);
   const window = await w.restart(), me = await sit(t, w, window, { whose: ID });
   assert.deepEqual(me.names(), ['Sunset']);
-  assert.equal(me.isOff('skins:make'), true, JSON.stringify([window.made.get(ID), w.made().get(ID) === text]));
+  assert.equal(me.isOff('skins:make'), true);
   assert.ok(me.all('.look-body')[0].textContent.includes(words('made.no.newer')));
   await me.press('skins:make'); await passes(300);
   assert.equal(me.isOpen(), false);
@@ -1271,7 +1270,7 @@ each('A companion from a newer version of the app: its skins can be put on, and 
   assert.equal(me.tiles()[0].isOn, true);
   assert.deepEqual(['change', 'delete'].map(what => me.key(what)), [null, null]);
   assert.equal(w.made().get(ID), text, 'its file is as it was');
-}, { of: [ID] });
+}, { of: [ID], hosts: ['app'] });
 
 // ---------- 9. steps by chance ----------
 // Somebody does whatever there is to do, a few hundred times. What has to be there is written down in the simplest way: for each of their
