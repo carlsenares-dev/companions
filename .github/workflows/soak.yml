@@ -24,6 +24,7 @@
 # With `against`, an earlier commit: both are built, and on the same machine they live in turns with 5, 20, 50 and all
 # (desktop/tests/live/pairs.mjs). The summary says what differs by more than two turns of the same one do. That is the way
 # to compare two versions: the machines of two runs differ by up to a quarter. Under two hours.
+# With rest: before the numbers in `steps` (rest:5,20) all of them nap until the pointer moves; otherwise they are kept awake.
 #
 # tests: only some test files, and one script of ours with its arguments, on Linux, Windows or macOS; or only some of the desktop
 # app's own tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
@@ -64,7 +65,7 @@ on:
         type: string
         default: ''
       steps:
-        description: many - with how many companions, one after the other. weather = five while it snows, in turns. Empty = 1,5,20,50,all, and with against 5,20,50,all.
+        description: many - with how many companions, one after the other. weather = five while it snows, in turns. Empty = 1,5,20,50,all, and with against 5,20,50,all. rest:5,20 = everybody at rest.
         type: string
         default: ''
       files:
@@ -253,7 +254,7 @@ jobs:
           done
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           [[ -z "$AGAINST" || "$STEPS" != weather ]] || { echo "::error::The snow is not measured with two versions."; exit 2; }
-          [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them, or weather alone."; exit 2; }
+          [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|(rest:)?(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them and rest: before them or not, or weather alone."; exit 2; }
       # (With every branch: the commit can be on any.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -299,7 +300,8 @@ jobs:
           run=(long.mjs --for "$MINUTES" --seed "$SEED")
           if [ "$KIND" = many ]; then
             run=(many.mjs --from "$RUNNER_TEMP/after${AGAINST:+,$RUNNER_TEMP/before}")
-            if [ -n "$STEPS" ]; then run+=(--steps "$STEPS"); fi
+            if [ -n "$STEPS" ]; then run+=(--steps "${STEPS#rest:}"); fi
+            if [[ "$STEPS" == rest:* ]]; then run+=(--at-rest); fi
             if [ -n "$AGAINST" ]; then run+=(--against "$RUNNER_TEMP/apps/before/$program" --note "Before: $AGAINST, after: $COMMIT"); fi
           fi
           node "desktop/tests/live/${run[0]}" "${run[@]:1}" --app "$RUNNER_TEMP/apps/after/$program" --out "$RUNNER_TEMP/numbers"

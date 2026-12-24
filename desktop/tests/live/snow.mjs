@@ -8,14 +8,14 @@ import { nextSnow } from '../../../engine/weather/showers.js';
 import { SNOW_WEATHER } from '../../../engine/weather/snow.js';
 import { mix } from './cast.mjs';
 import { SETTINGS } from './day.mjs';
-import { measuring, TIMES as STEPS } from './steps.mjs';
+import { AT_REST, measuring, TIMES as STEPS } from './steps.mjs';
 
 const SECOND = 1000, MINUTE = 60 * SECOND;
 export const MANY = 5;
 export const TURNS = ['off', 'falling', 'lying', 'off', 'falling', 'lying', 'off'];
 // awake: as many.mjs has it, somebody is always moving and the frames come anyway. resting: nobody at the computer, so all
 // of them nap, and the snow alone keeps the frames up.
-export const RUNS = { awake: { flags: 'log,awake,measure' }, resting: { flags: 'log,measure', settings: { activity: 'background' } } };
+export const RUNS = { awake: { flags: 'log,awake,measure' }, resting: { flags: AT_REST.flags, settings: AT_REST.settings } };
 // Other turns and other starts of the app than those, each a list of names: throws what is wrong with it.
 export function turnsOf(list) {
   if (!/^(off,(falling,(lying,)*)?)+$/.test(`${list.join()},`) || !list.includes('falling')) throw new Error(`--turns ${list.join()}: they are off, falling and lying. The first is off, falling comes right after off, and lying after falling.`);
@@ -29,7 +29,7 @@ export function runsOf(list) {
 export const startName = ({ run, start = 1 }) => (start > 1 ? `${run}-${start}` : run);
 export const TIMES = {
   arrive: STEPS.arrive, settle: STEPS.settle,
-  rest: 75 * SECOND,     // from the switch until a turn counts: a nap begins 45 s after the last input, and heaps grow fast at first
+  rest: AT_REST.after,   // from the switch until a turn counts, awake, too: heaps grow fast at first
   life: 3,               // so many times a minute with nobody at the computer, with a sample before and after each
   look: 20 * SECOND,     // while it gives way: from one look whether it may go on to the next
   most: 240 * MINUTE,    // after so long no turn begins any more

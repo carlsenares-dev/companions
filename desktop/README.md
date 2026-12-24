@@ -1468,6 +1468,10 @@ gh workflow run soak.yml --ref <a branch with it> -f kind=many -f against=<the e
 node tests/live/many.mjs --app <the later app> --against <the earlier one> --take-the-screen
 ```
 
+In these runs everybody is kept awake, so somebody is always moving and the frames come anyway: what a version saves while
+they rest doesn't show. For that there is `--at-rest` (`-f steps=rest:5,20`): nobody is at the computer and the behavior is
+Background, so all of them nap until the pointer moves. It works without `against`, too.
+
 The summary has a table for each number of companions: both turns of each version, the difference of the turns beside each
 other, how far two turns of the same version lie apart, and the difference. One that isn't more than that "can't be told".
 Of those that are, about one in five is still chance (four numbers aren't many), so what differs with at least three

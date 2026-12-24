@@ -15,6 +15,9 @@
 // quarter of an hour for each number. --from: the folders of the checkouts the apps were built from, with a comma
 // between them, so that only companions take part that both know (without it, those of this checkout).
 //
+// With --at-rest, for numbers of companions: nobody is at the computer and all of them nap until the pointer moves. Without it
+// they stay awake, and as somebody always moves then, what is saved while everybody rests doesn't show.
+//
 // With --steps weather only, for a computer that others need now and then:
 //   --turns off,falling,lying,off   the turns of a series, one start of the app; the first is always off
 //   --runs awake,awake,resting      the series, one after the other: with everybody awake, or at rest
@@ -49,13 +52,14 @@ import { countsOf, inWords, liveSteps, stepName, TURNS } from './steps.mjs';
 import { begin, computer, end, lentOut, system, takenIn } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
 
-const usage = 'node desktop/tests/live/many.mjs --app <the built app> [--against <an earlier one>] [--from <checkouts>] [--steps 1,5,20,50,all | weather [--turns off,falling,lying,off] [--runs awake,resting] [--free <folder>]] [--note <text>] [--out <folder>] --take-the-screen';
-const run = begin({ name: 'companions-many', usage, takes: { steps: 'list', against: 'path', from: 'list', note: 'text', turns: 'list', runs: 'list', free: 'path' },
+const usage = 'node desktop/tests/live/many.mjs --app <the built app> [--against <an earlier one>] [--from <checkouts>] [--steps 1,5,20,50,all [--at-rest] | weather [--turns off,falling,lying,off] [--runs awake,resting] [--free <folder>]] [--note <text>] [--out <folder>] --take-the-screen';
+const run = begin({ name: 'companions-many', usage, takes: { steps: 'list', against: 'path', from: 'list', note: 'text', turns: 'list', runs: 'list', free: 'path', 'at-rest': 'flag' },
   does: ({ steps, against, turns = WEATHER, runs = Object.keys(RUNS), free }) => (steps?.[0] === 'weather' ? `opens windows and takes the focus, for about ${(5 * turns.length + 3) * runs.length} minutes${free ? ', and up to four hours when it has to give way' : ''}` : `moves the pointer and a window of its own and takes the focus, for about ${against ? 'a quarter of an hour' : 'five minutes'} for each number of companions`) });
-const { steps: asked, against, from, note, turns, runs, free } = run.options, { program, tmp } = run, about = [...run.about, ...(note ? [note] : [])];
+const { steps: asked, against, from, note, turns, runs, free, 'at-rest': resting = false } = run.options, { program, tmp } = run, about = [...run.about, ...(note ? [note] : [])];
 const snows = asked?.join() === 'weather';
 if (snows && against) refuse('The snow is not measured with two versions: --against goes with numbers of companions.', usage);
 if (!snows && (turns || runs || free)) refuse('--turns, --runs and --free go with --steps weather.', usage);
+if (snows && resting) refuse('--at-rest goes with numbers of companions; with --steps weather it is --runs resting.', usage);
 let counts = [MANY], earlier = null, taken = null, ids;
 try {
   if (against) earlier = programOf(against);
@@ -66,12 +70,12 @@ try {
   if (!snows) counts = countsOf(asked ?? [...(against ? [] : ['1']), '5', '20', '50', 'all'], ids.length);
 } catch (e) { refuse(e.message, usage); }
 // How it is played, judged and told, what each start of the app is called in what is written, and in words.
-const listed = counts.join(', ').replace(/, (\d+)$/, ' and $1');
+const listed = counts.join(', ').replace(/, (\d+)$/, ' and $1'), rest = resting ? ' at rest' : '';
 const { live, judge, report, nameOf, says, title } = snows
   ? { live: liveSnow, ...snowcost, nameOf: startName, says: startName, title: `The app with ${MANY} companions while it snows, on ${system}` }
   : against
-    ? { live: given => liveSteps({ ...given, turns: TURNS }), ...pairs, nameOf: stepName, says: inWords, title: `Two versions of the app in turns, with ${listed} companions on ${system}` }
-    : { live: liveSteps, ...lag, nameOf: stepName, says: inWords, title: `The app with ${listed} companions on ${system}` };
+    ? { live: given => liveSteps({ ...given, resting, turns: TURNS }), ...pairs, nameOf: stepName, says: inWords, title: `Two versions of the app in turns, with ${listed} companions${rest} on ${system}` }
+    : { live: given => liveSteps({ ...given, resting }), ...lag, nameOf: stepName, says: inWords, title: `The app with ${listed} companions${rest} on ${system}` };
 
 const folder = step => path.join(tmp, `with-${step}`), PICTURE = 'falling-snow.png';
 let windows, ran = { desk: null, zero: null, steps: [], motion: null, picture: null, rates: [], broke: 'it never started' };

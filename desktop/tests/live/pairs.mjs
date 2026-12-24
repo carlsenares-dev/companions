@@ -61,11 +61,11 @@ function asOneKnows(numbers) {
 //   rate      processes.mjs aboutRates()
 //   findings  what the version `after` did wrong, [{ count, version, turn, t, what }]. That of `before` is in the notes: it
 //             is what the other one is compared with, and no longer to be mended.
-export function judge({ desk, steps, rates, system }) {
+export function judge({ desk, steps, resting = false, rates, system }) {
   const findings = [], notes = [], known = asOneKnows(steps.map(s => ({ version: s.version, turn: s.turn, ...stepNumbers(s, desk) })));
   for (const [i, step] of steps.entries()) {
     const which = inWords(step), head = which[0].toUpperCase() + which.slice(1), { samples, count, version, turn } = step;
-    const wrong = wrongIn(step, [...samples.life, ...samples.busy.slice(1)], system);
+    const wrong = wrongIn(step, [...samples.life, ...samples.busy.slice(1)], system, { sleeps: resting });
     if (version === 'after') findings.push(...wrong.findings.map(f => ({ count, version, turn, ...f }))); else notes.push(...wrong.findings.map(f => `${head}: ${f.what}`));
     notes.push(...wrong.notes.map(n => `${head}: ${n}`), ...known[i].stalls.map(s => `${head}, ${aboutStall(s)}`));
   }
