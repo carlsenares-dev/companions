@@ -115,18 +115,27 @@ const draftsOf = (w, whose) => [...w.drafts().values()].map(readDraft).filter(({
 let last = null;
 async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [BIT] } = {}) {
   last?.();
-  const page = openPage(), root = document.createElement('div'), { runtime } = window, looks = new Map();
+  const page = openPage(), root = document.createElement('div'), { runtime } = window, people = new Map(), heard = new Set(), { all: here } = runtime.inspect;
   page.body.append(root);
-  for (const id of on) if (runtime.inspect.all[id]) runtime.setOnScreen(id, true);
-  const all = new Proxy(runtime.inspect.all, { get(from, id) {
-    if (!from[id]) return undefined;
-    const own = runtime.own?.get(id) ?? [], base = from[id].design, had = looks.get(id);
-    const me = had?.base === base && had.own === own ? had.me : makeCompanion(own.length ? effective(base, { skins: own }).design : base, 1);
-    looks.set(id, { base, own, me });
+  for (const id of on) if (here[id]) runtime.setOnScreen(id, true);
+  // Who is there, as the real runtime has it: a companion stays the same one when the skins somebody made for it are others, and it says so.
+  function person(id) {
+    if (!here[id]) { people.delete(id); return undefined; }
+    const own = runtime.own.get(id) ?? [], base = here[id].design, had = people.get(id), its = () => makeCompanion(own.length ? effective(base, { skins: own }).design : base, 1);
+    const me = had?.base !== base ? its() : had.own !== own ? Object.assign(had.me, its()) : had.me;
+    people.set(id, { base, own, me });
     applySettings(me, runtime.getCompanion(id));
     return me;
-  } });
-  const seen = { ...runtime, setPreference() {}, setOptions() {}, isReady: () => true, ready: async () => {}, hasWeather: () => false, inspect: { all, get cast() { return runtime.getOptions().companions.map(id => all[id]).filter(Boolean); } }, getOptions: () => ({ ...runtime.getOptions(), size: 5, activity: 'normal', alive: true }) };
+  }
+  const tell = change => { for (const id of people.keys()) person(id); for (const fn of [...heard]) fn(change); };
+  for (const [name, change] of [['setOwn', { type: 'own' }], ['addDesign', { type: 'designs', how: 'added' }], ['replaceDesign', { type: 'designs', how: 'replaced' }], ['removeDesign', { type: 'designs', how: 'removed' }]]) {
+    const does = runtime[name];
+    runtime[name] = (id, ...more) => { const answer = does(id, ...more), done = () => tell({ ...change, id: id.id ?? id }); if (answer?.then) return answer.then(value => { done(); return value; }); done(); return answer; };
+  }
+  runtime.on('change', tell);
+  const all = new Proxy(here, { get: (_, id) => person(id) });
+  const seen = { ...runtime, setPreference() {}, setOptions() {}, isReady: () => true, ready: async () => {}, hasWeather: () => false, on: (type, fn) => { if (type !== 'change') return runtime.on(type, fn); heard.add(fn); return () => heard.delete(fn); },
+    inspect: { all, get cast() { return runtime.getOptions().companions.map(person).filter(Boolean); } }, getOptions: () => ({ ...runtime.getOptions(), size: 5, activity: 'normal', alive: true }) };
   const { remove, restore, deleted, restoreDeleted } = window.drafts, me = { w, window, whose, root, editor: null, given: null, told: [] };
   me.panel = mountSettings({ root, runtime: seen, made: { ...window.made, remove, restore, deleted, restoreDeleted }, drawing: { menu: createDrawingMenu, drafts: window.drafts, open: createEditor, check: checkDesign, build, skins: { menu: createSkinsMenu, skins,
     open(el, given) {
@@ -162,7 +171,7 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [BIT]
     },
     // The button in the line of that skin: "change", "delete", "continue", "discard", "undo" …
     key(what, name) { const line = me.lines().find(one => (!name || one.text.includes(name)) && one.keys.some(key => key.startsWith(`skin:${what}:`))); return line?.keys.find(key => key.startsWith(`skin:${what}:`)) ?? null; },
-    async does(what, name, how) { const key = me.key(what, name); assert.ok(key, `there is “${what}” for ${name ?? 'one'} among: ${JSON.stringify([me.lines(), me.tiles(), me.whose, me.wears(), window.skins.list(me.whose), inRow('[data-focus]').map(el => el.dataset.focus).slice(-14)])}`); await me.press(key, how); },
+    async does(what, name, how) { const key = me.key(what, name); assert.ok(key, `there is “${what}” for ${name ?? 'one'} among: ${JSON.stringify([me.lines(), me.tiles()])}`); await me.press(key, how); },
     async wear(name) { const tile = me.tiles().find(one => one.name === name); assert.ok(tile, `there is ${name} among: ${me.names()}`); await me.press(`own:${tile.id}`); },
     async page(id) { me.whose = id; me.panel.choose(id); await settle(); },
 
