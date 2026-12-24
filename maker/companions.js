@@ -29,6 +29,7 @@ import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, reopenSkin } from './skin/index.js';
+import { begun } from './source.js';
 
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
@@ -261,9 +262,11 @@ export function createMade({ runtime, host }) {
   }
 
   // ---------- drawings (engine/made-source.js, with the design maker/plans/free.js built of it) ----------
-  // As a new companion with this id. Refused with "changed" when there is one with it by now.
-  const addDrawn = (id, { design, source, name = null }) => inTurn(id, () => (files.kept(id) ? refuse('changed')
-    : add(id, cleanName(name ?? '') || freeName(t('made.myDrawing')), { design, source, notes: null })));
+  // As a new companion with this id. Refused with "changed" when there is one with it by now. begins: it was never in the editor (an
+  // app's icon gave it), so its colors get their names here. Without them, a piece that is put into it later could be taken for something
+  // its skins colored once.
+  const addDrawn = (id, { design, source, name = null, begins = false }) => inTurn(id, () => (files.kept(id) ? refuse('changed')
+    : add(id, cleanName(name ?? '') || freeName(t('made.myDrawing')), { design, source: begins ? begun(source) : source, notes: null })));
   // For one that is a drawing already, if what is kept `fits`, a function of the source that is there and the one that would take its
   // place; else refused with "changed". name null: the one it has. A drawing never brings skins: it gets those that are in the file at
   // that moment (maker/skins-in-drawing.js), and only when it says so its own besides (own: a list of them). `source` in the answer is

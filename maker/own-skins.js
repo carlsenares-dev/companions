@@ -150,6 +150,8 @@ export function createSkins({ runtime, made, drafts, host }) {
     // Why "Use it" would have no room for one more skin of this companion, { code, text }, or null: for a menu, before somebody colors one.
     // (Another window can take the last place meanwhile. Then that is what `use` answers.)
     noMore: id => (canHave(id) ? placeOf(id).noMore(id) : null),
+    // (skin as it counts on that companion's drawing of today, to be looked at: maker/source.js, counted. Never to be kept.)
+    counts: countsIn,
     list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on,
   };
   known.set(runtime, { host, skins });

@@ -217,7 +217,7 @@ export function createMadeMenu(ctx) {
   // { id }, or to { refused }. isHere(): whether they are still where they pressed "Use it". If not, no page opens and no focus
   // moves: they hear what became of it, and what didn't work stands above the menu.
   const addMade = during(async (what, isHere) => {
-    const id = newMadeId(), answer = await made.addDrawn(id, what).catch(error => { console.error(error); return { refused: { code: 'failed', text: t('made.no.failed') } }; });
+    const id = newMadeId(), answer = await made.addDrawn(id, { ...what, begins: true }).catch(error => { console.error(error); return { refused: { code: 'failed', text: t('made.no.failed') } }; });
     if (answer.refused) {
       const { code } = answer.refused, text = code === 'not-shown' ? t('apps.no.not-shown') : answer.refused.text;   // (the words for that one speak of a skin's file)
       if (!isHere()) { state.said.push({ text: `${what.name}: ${text}` }); redraw(); }
