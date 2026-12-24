@@ -520,7 +520,9 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     const { figure } = standing(view), art = figure && framed(figure.art, size, as === 'fly' ? figure.under : 0), [colors, follows] = art ? [figure.colors, figure.follows] : [about.colors, about.follows];
     const spots = [];
     for (let top = 0; top < size[1]; top++) for (let a = 0; a < size[0]; a++) for (let b = a; b < size[0] && spots.length < LIMITS.pictures; b++) spots.push({ cols: [a, b], top });
-    const goes = n => !how({ id: mine, name: UNNAMED, as, view, ...{ idle: { times: 1 }, walk: { stride: 2 }, attack: { hit: 0 } }[as], pictures: spots.slice(0, n).map(head => ({ art: art ?? about.pictures[0].art, ms: LEAST_MS, head })) }, colors, follows).why;
+    const left = n => how({ id: mine, name: UNNAMED, as, view, ...{ idle: { times: 1 }, walk: { stride: 2 }, attack: { hit: 0 } }[as], pictures: spots.slice(0, n).map(head => ({ art: art ?? about.pictures[0].art, ms: LEAST_MS, head })) }, colors, follows).why, goes = n => !left(n);
+    // (One that waits is refused with any number of them: only the limit counts, as when it's kept.)
+    if (WAITS.includes(left(1))) { known.set(key, Infinity); return Infinity; }
     let lo = 0, hi = spots.length;                             // (so many go, and more than hi don't)
     for (let n = hi; lo < hi; n = Math.ceil((lo + hi) / 2)) if (goes(n)) lo = n; else hi = n - 1;
     known.set(key, lo);

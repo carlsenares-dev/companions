@@ -12,12 +12,12 @@ const isClass = (node, name) => (node.className ?? '').split(' ').includes(name)
 const all = (root, name) => [...nodesIn(root)].filter(node => isClass(node, name));
 const buttonsIn = root => [...nodesIn(root)].filter(node => node.tag === 'button');
 
-// coloring: ui/drawing.js, or what of it a test needs. named: with it the menu knows the apps (ui/panel.js: apps).
-export function menuOn(t, { made, runtime, named = null }, coloring = null) {
+// coloring: ui/drawing.js, or what of it a test needs. skins: ui/skins-menu.js, or what "Recently deleted" needs of it.
+export function menuOn(t, { made, runtime }, coloring = null, skins = null) {
   const container = new Node('div'), went = [], shown = [];
   const undo = createUndo({ container, redraw() {} });
   const menu = createMadeMenu({ made, runtime, container, undo, redraw() {}, focus: (...keys) => went.push(keys[0]), goTo: at => went.push(at), leavePage() {}, hold() {},
-    show: id => shown.push(id), showMake: () => shown.push('make'), named, openApps: named && (app => shown.push(app ? `apps: ${app.name}` : 'apps')) });
+    show: id => shown.push(id), showMake: () => shown.push('make'), skins: () => skins });
   t.after(() => { menu.destroy(); undo.destroy(); });
   const parts = () => menu.page(coloring), bin = () => parts().find(node => control(node, 'made:bin')) ?? null;
   const seen = node => ({ node, text: node.textContent, buttons: buttonsIn(node).map(button => button.textContent) });
