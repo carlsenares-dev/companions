@@ -717,7 +717,7 @@ for (const [way, { go, stays = false, held = false }] of Object.entries(WAYS)) {
     assert.deepEqual(me.words(), [], 'and nothing is said any more');
     await isKept(t, me, made);
     me.bystanders();
-  }, { hosts: ['app'] });
+  });
 }
 
 each('The window closes while “Use it” is saving: it waits, and the skin is kept, with what was colored since beside it', async (t, kind, whose) => {
@@ -803,22 +803,25 @@ for (const [way, { go, stays = false }] of Object.entries(WAYS).filter(([way]) =
 // ---------- 5. the companion goes ----------
 const goes = async (me, other) => { const answer = await over(other.drafts.remove(ID)); assert.equal(answer.refused, undefined, JSON.stringify(answer.refused)); await settle(); return answer; };
 each('The companion is deleted in another window while somebody colors a skin for it: it’s said that this isn’t kept, and what was kept before comes back with the companion', async (t, kind, whose) => {
-  const me = await begin(t, kind, { whose }), other = await me.w.open();
-  await me.make(); await me.dot(1); await me.call('Sunset'); await me.sent();
-  const kept = me.now(), gone = await goes(me, other);
-  assert.ok(me.isOpen(), 'the editor stays');
-  await me.dot(2); await me.sent();
-  assert.notEqual(me.bar(), words('editor.kept'));
-  await me.press('back');
-  isSaid(me, words('made.skin.lost', { name: 'Pebble', skin: 'Sunset' }));
-  assert.equal((await over(other.drafts.restore(ID, gone.rev))).refused, undefined);
-  await settle();
-  await isKept(t, me, kept);
-  me.bystanders();
+  const lost = words('made.skin.lost', { name: 'Pebble', skin: 'Sunset' });
+  for (const [way, { go }] of Object.entries(WAYS).filter(([way]) => !way.startsWith('the page is hidden'))) {
+    const me = await begin(t, kind, { whose }), other = await me.w.open();
+    await me.make(); await me.dot(1); await me.call('Sunset'); await me.sent();
+    const kept = me.now(), gone = await goes(me, other);
+    assert.ok(me.isOpen(), 'the editor stays');
+    await me.dot(2); await me.sent();
+    assert.notEqual(me.bar(), words('editor.kept'));
+    if (way === 'the window closes') assert.equal(await me.finish(), lost);
+    else { await go(me); await passes(300); isSaid(me, lost, way); }
+    assert.equal((await over(other.drafts.restore(ID, gone.rev))).refused, undefined);
+    await settle();
+    await isKept(t, me, kept, way);
+    me.bystanders();
+  }
 }, { of: [ID] });
 
 each('The companion is deleted in another window and is back before somebody leaves: all of it is kept, and nothing is said', async (t, kind, whose) => {
-  for (const [way, { go }] of [['Back', WAYS.Back], ['the window closes', WAYS['the window closes']]]) {
+  for (const [way, { go }] of Object.entries(WAYS)) {
     const me = await begin(t, kind, { whose }), other = await me.w.open();
     await me.make(); await me.dot(1); await me.call('Sunset'); await me.sent();
     const gone = await goes(me, other);
@@ -1309,7 +1312,7 @@ each('A companion from a newer version of the app: its skins can be put on, and 
 // ---------- 9. steps by chance ----------
 // Somebody does whatever there is to do, a few hundred times. What has to be there is written down in the simplest way: for each of their
 // skins its colors and its name, kept, unfinished or thrown away. After every step all of it has to be found, with these colors.
-const RUNS = Number(process.env.WAY_RUNS) || 6, SEED = Number(process.env.WAY_SEED) || 0, STEPS = 40;
+const RUNS = Number(process.env.WAY_RUNS) || 250, SEED = Number(process.env.WAY_SEED) || 2000, STEPS = 40;
 async function byChance(t, seed) {
   const random = randomFrom(seedOf(`skins way ${seed}`)), one = list => list[Math.floor(random() * list.length)], chance = p => random() < p;
   const kind = HOSTS[seed % 2], whose = [BIT, ID][Math.floor(seed / 2) % 2], trail = [];
@@ -1318,6 +1321,7 @@ async function byChance(t, seed) {
   const fails = (what, error) => { throw new Error(`run ${seed} (${kind}, ${whose === ID ? 'one somebody made' : 'one of ours'}): ${what}\n  ${trail.join('\n  ')}${error ? `\n${error.stack}` : ''}`); };
   // (Changes discarded less than a minute before their skin was deleted can come back with it: maker/README.md, known limits. No minute goes by here.)
   const alsoBack = name => { const half = looks().halves.get(name); if (!halves.has(name) && dropped.get(name)?.includes(half)) halves.set(name, half); };
+  const nameOf = n => `Skin ${String(n).padStart(2, '0')}`;     // (none is in another one's)
   const looks = () => { const base = baseOf(me), of = skin => lookOf(base, skin); return { kept: new Map(filesOf(me.w, whose).filter(one => !['Fern'].includes(one.name)).map(one => [one.name, of(one)])), halves: new Map(draftsOf(me.w, whose).map(({ name, source }) => [name ?? source.skin.name, of(source.skin)])) }; };
   // All that must be there now. open: the one that is being colored.
   async function holdsTrue() {
@@ -1361,7 +1365,7 @@ async function byChance(t, seed) {
   }
   async function start_again() { me = await again(t, me); }
   const steps = {
-    new: () => visit(`Skin ${++names}`, true),
+    new: () => visit(nameOf(++names), true),
     on: async () => { const all = [...new Set([...kept.keys(), ...halves.keys()])]; if (all.length) await visit(one(all), false); },
     wear: async () => { const all = [...kept.keys()]; if (all.length) { worn = one(all); trail.push(`${worn} is put on`); await me.wear(worn); } },
     delete: async () => {
@@ -1397,7 +1401,7 @@ async function byChance(t, seed) {
     // Another window, where somebody begins one or makes one.
     other: async () => {
       if (kept.size + halves.size > 7) return;
-      const name = `Skin ${++names}`, window = await me.w.open(), isUsed = chance(0.5);
+      const name = nameOf(++names), window = await me.w.open(), isUsed = chance(0.5);
       trail.push(`${name} is ${isUsed ? 'made' : 'begun'} in another window`);
       if (isUsed) await has(window, whose, name, one(STARTER)); else await begun(window, whose, name, one(STARTER));
       await settle(); window.close(); await passes(100);
