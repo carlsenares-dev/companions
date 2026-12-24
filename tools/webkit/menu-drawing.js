@@ -178,7 +178,7 @@ await part('a preview that has gone quiet', async () => {
   me.panel.choose(id); await pause(60);
   await me.click(`continue:${id}`); await until(() => me.one('.ed-paper'), 'the grid'); await me.canUse();
   // (Stopped while it loads, it would come to life after that.)
-  await until(() => me.all('.ed-plays .btn').some(el => !el.hasAttribute('aria-disabled')), 'the preview shows it', 60000);
+  await until(() => me.on('play:sleep') && !me.on('play:sleep').hasAttribute('aria-disabled'), 'the preview shows it', 60000);
   const quiet = me.one('.ed-stage iframe'), its = quiet.contentWindow;
   // (Nothing gets to it, and nothing in it goes on: its moves are signs of life, too.)
   its.postMessage = () => {}; its.requestAnimationFrame = () => 0; for (let n = 0; n < 9999; n++) its.clearInterval(n);
