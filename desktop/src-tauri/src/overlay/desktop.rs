@@ -525,6 +525,7 @@ mod tests {
             fullscreen: vec!["L".into()],
             spots: Vec::new(),
             web: Vec::new(),
+            over: Vec::new(),
         }
     }
 

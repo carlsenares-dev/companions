@@ -540,6 +540,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: floor: { x1: 0, x2: 1000, y: 694, weight: 1.2, z: 20 } (z: what the floor lies on,
   // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
+  // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
 ```
@@ -567,6 +568,12 @@ its hat are below the ceiling (`clearsTop` in `engine/companion.js`, part of `fi
 counts). When a surface rises too close to it (a window zoomed or gone full screen), whoever is on it,
 walks along it or is on the way to it falls from where they are. Open air ends there too. A host
 whose screen starts at its top row gives `ceiling: 0`; without it nothing changes.
+
+`over` is what is no window to stand on or hide behind, but is meant by a press there: a palette or a small player that an app keeps in
+front of all windows. We are drawn over it, so its presses come to us. `overIn({ x, y, width, height })` in `engine/world.js` is true when one of
+them overlaps that box, and a thing that can be grabbed asks it to leave them their place. Only the desktop app on a Mac gives any (`desktop/README.md`,
+On macOS): on Windows such windows lie above our overlay and get their presses themselves, and in the preview and on a website there is nothing
+between the page and us.
 
 Companions that float (`airborne` in `engine/catalog.js`) fly around in open air now and then
 (`engine/wander.js`): wherever their whole body is on screen, between the floor's ends, above the
@@ -690,10 +697,11 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 ## Input, clocks and host extensions
 
 `input.subscribe(handler)` returns an unsubscribe function. Signals are `move`, `down`, `up`,
-`cancel` (with `x`, `y`, `pointerId`), `key`, `activity` (the wheel, or a press anywhere, right before its `down`), `idle` (with `ms`) and `out` (the
+`cancel` (with `x`, `y`, `pointerId`), `key`, `activity` (the wheel, then with `{ wheel: true, x, y }`, or a press anywhere, right before its `down`), `idle` (with `ms`) and `out` (the
 pointer left this page or screen: none here until it moves again). A host that knows the whole computer's input can give `worked` with `idle`: ms since the last
 input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. A `move` also says what pointer
-it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
+it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A `down` can say which `button` it is, as the browser counts them (0: the
+left one, or a touch); only a thing that gives way (below) treats another one differently. A
 `down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below; with `over: true` the press is
 used up and nothing is in the hand), else false; a
 browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a
@@ -810,6 +818,22 @@ box that was given out takes one, and the host's is never larger than the page's
 - **One that comes to rest under the pointer** takes no press there until the pointer has left it and come back: the click is
   meant for what was there before. The runtime sees to that, for `box()` can answer as ever.
 - Removed, switched off, after an error and while paused it has no box at once, before the next frame.
+
+**One that gives way.** A thing that lies long where people work is in the way of whoever wants what is behind it. With `lets: true` it lets them:
+
+- `things.lets(thing)` has it give way now. Its boxes are gone at once, so what lies behind gets the next press, and it takes none again until 10
+  seconds have gone and the pointer has been off it. It stays drawn, and the others of its owner stay as they are. Its owner calls that from
+  the `up` of a press that didn't move. (Told so while it is in the hand, it gives way when it is let go.)
+- The runtime does the same by itself for a turn of the wheel over it, when it would be the first to be asked for a press there, and for a press of another
+  button than the left: that one is used up, and its `down` isn't asked.
+- A press or a turn of the wheel that it gave way to was meant for what lies behind, so it counts as work (`resting()`, below).
+- Its part in `hitRegions` has `lets: true`, for a host that wants to be quicker while there is one (the desktop app is).
+- Take it away and add it again, and it has forgotten that it gave way.
+
+`placed()`, which any thing can have, is true while the person has just set it down where the pointer is. Then it doesn't wait for the pointer to leave, and
+can be taken again at once. (Not after it gave way.)
+
+What is lost even so: the first notch of the wheel and the first press of the other button, which made it give way.
 
 **One gesture at a time:** a press on a companion, on a thing, or a companion the host puts there (`hold`). A second press is refused before
 anybody is asked. It ends one way: first nothing is in the hand any more, then exactly one `up` or one `cancel`, then the pointer is let go. It's
@@ -943,9 +967,9 @@ what another page saved, with the `started` that is stored, and every page has t
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
 now), `idle()` (ms since the last input, the whole computer's if the host knows it), `resting()` (ms since the person last
-worked: a key, the wheel, a drag, or a press that wasn't on a thing of ours; moving the pointer isn't work: `runtime/work.js`), `saving()` (whether the computer
-saves power now), `wallNow()` (the computer's time), `report(error)` (puts an error in the console) and `things`: `add`, `remove` and
-`open` for what a person can grab (Things that can be grabbed, above), `hittable(me)` and `strike(me, reaction)` for what
+worked: a key, the wheel, a drag, or a press that wasn't on a thing of ours or that one gave way to; moving the pointer isn't work: `runtime/work.js`), `saving()` (whether the computer
+saves power now), `wallNow()` (the computer's time), `report(error)` (puts an error in the console) and `things`: `add`, `remove`,
+`open` and `lets` for what a person can grab (Things that can be grabbed, above), `hittable(me)` and `strike(me, reaction)` for what
 hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 

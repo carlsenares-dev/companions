@@ -97,16 +97,21 @@ const ROWS = {
   },
   T6: ({ leaps = [] }) => each(leaps, l => l.wait).flatMap(([wait, all]) => pair(all, () => `The press comes ${wait} ms after leaving`, list => `the title bar got ${of(list, l => l.window > 0)}`,
     list => `, the page ${list.filter(l => l.page > 0).length}, the window behind ${list.filter(l => l.behind > 0).length}, nobody ${list.filter(l => !l.window && !l.page && !l.behind).length}; pressed after ${range(list.map(l => l.waited), ' ms')} by the clock${list.every(l => l.taken) ? '' : `; in ${list.filter(l => !l.taken).length} the app hadn't taken the pointer before`}`)),
-  T7: ({ moves = [] }) => each(moves, m => m.boost).flatMap(([boost, all]) => {
-    const early = all.filter(m => m.early), late = all.filter(m => !m.early), how = boost ? 'as when the page looks again soon after a window moved' : 'as the page is today', who = list => `the window behind got ${of(list, m => m.behind > 0)}, the page ${list.filter(m => m.page > 0).length}`;
+  T7: ({ moves = [] }) => each(moves, m => m.lets).flatMap(([lets, all]) => {
+    const early = all.filter(m => m.early), late = all.filter(m => !m.early), how = lets ? 'with a box that gives way, whose page has its next frame soon then' : 'with one that does not, to compare';
+    const who = list => [`the window behind got ${of(list, m => m.behind > 0)}, the page ${list.filter(m => m.page > 0).length}, the window that moved ${list.filter(m => m.moved > 0).length}`,
+      ...each(list.filter(m => m.stranger), m => m.stranger).map(([name, theirs]) => `${name} ${theirs.length}`)].join(', ');
     return [...(late.length ? [[`How long the old place still takes presses, ${how}`, `${range(late.map(m => m.ms), ' ms')}, ${late.length} times; of the presses after that ${who(late)}`]] : []),
       ...(early.length ? [[`A press at the old place about 60 ms after the move, ${how}`, who(early)]] : [])];
   }),
   T4: ({ shapes = [] }) => shapes.filter(s => s.over).map(s => [s.cursor ? `The box wants the shape "${s.cursor}", another program is in front` : 'The box wants no shape of its own',
     `over the text ${s.before}; over the box after 0.1, 0.4 and 1 s ${s.over.join(', ')}; over the text again ${s.after ? s.after.join(', ') : 'not tried'}`]),
   T8: ({ floats = [] }) => floats.map(f => [f.what === 'menu' ? 'A menu that is open there' : 'A small window that floats over all others',
-    `it is ${f.above === null ? 'not to be told whether over or under the overlay' : `${f.above ? 'over' : 'under'} the overlay`}; the press went to ${[...(f.own ? [f.what === 'menu' ? 'the menu' : 'that window'] : []), ...(f.page ? ['the page'] : [])].join(' and ') || 'neither'}`]),
+    `it is ${f.above === null ? 'not to be told whether over or under the overlay' : `${f.above ? 'over' : 'under'} the overlay`}${f.box === undefined ? '' : `, and the box ${f.box ? 'was still there' : 'was gone by then'}`}; the press went to ${[...(f.own ? [f.what === 'menu' ? 'the menu, which had an item picked' : 'that window'] : []), ...(f.page ? ['the page'] : [])].join(' and ') || (f.what === 'menu' ? unpicked(f) : 'neither')}`]),
 };
+// A press that neither the page heard nor picked an item of the menu.
+const unpicked = ({ closed }) => (closed ? 'the menu, which closed on it with no item picked'
+  : `neither the page nor an item; ${closed === null ? "whether the menu had it can't be told here" : 'the menu was still open afterwards'}`);
 // By what sets them apart, in the order they came.
 const each = (list, by) => [...new Set(list.map(by))].map(key => [key, list.filter(one => by(one) === key)]);
 // With the box, and without it to compare.

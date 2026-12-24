@@ -198,7 +198,7 @@ export async function tryPresses({ startApp, helpers: { front, behind, hand, key
     await leave();
     const at = middle(boxes.over);
     await isClear(behind, B, at);
-    if (box) { await put({ at: boxes.over, gives: true }); await enter(boxes.over); } else await point(at, away);
+    if (box) { await put({ at: boxes.over }); await enter(boxes.over); } else await point(at, away);
     await sleep(300);
     return { had: await got(), from: app.log.read() };
   }
@@ -282,18 +282,20 @@ export async function tryPresses({ startApp, helpers: { front, behind, hand, key
   }
 
   // ---------- T7: a window with the box on its edge is moved by its program ----------
+  // With a box that gives way, whose page has its next frame soon then, and with one that doesn't, to compare.
   async function t7(noted) {
     noted.moves = [];
     await begin();
     const home = { ...A.frame }, right = boxes.edge.x - home.x, old = middle(boxes.edge), down = { x: home.x, y: home.y + 90 };
     const goHome = async () => { await leave(); await front.place(A, home); };
     try {
-      for (const boost of [false, true]) {
+      for (const lets of [false, true]) {
         await leave();
-        await put({ on: { window: A, right }, boost });
+        await put({ on: { window: A, right }, lets });
         for (let nth = 0; nth < TIMES.moves; nth++) {
           await goHome();
           await has(boxes.edge);
+          await isClear(behind, B, old);
           await enter(boxes.edge);
           await sleep(1500 + 37 * nth);                          // (whoever looks only now and then is at another point of its turn each time)
           const early = nth >= TIMES.moves - 3, had = await got(), from = app.log.read(), at = await front.drag(A, down);
@@ -305,7 +307,10 @@ export async function tryPresses({ startApp, helpers: { front, behind, hand, key
           }
           await click();
           await sleep(200);
-          noted.moves.push({ boost, early, ms, page: heardOf(since(from), 'pointerdown').length, behind: more(had, await got()).behind.down });
+          const page = heardOf(since(from), 'pointerdown').length, { front: own, behind: other } = more(had, await got());
+          // (None of these had it: who is in front there now.)
+          const stranger = page || own.down || other.down ? null : await behind.over(B, old, app.pid) ?? 'nobody';
+          noted.moves.push({ lets, early, ms, page, behind: other.down, moved: own.down, stranger });
         }
       }
     } finally { await goHome(); }
@@ -343,8 +348,9 @@ export async function tryPresses({ startApp, helpers: { front, behind, hand, key
     const palette = await front.palette({ x: box.x - 60, y: box.y - 60, width: 250, height: 150 });
     try {
       await sleep(1500);
-      const above = await inFront(w => w.id === palette.id), had = await front.got(palette), page = await press();
-      noted.floats.push({ what: 'palette', above, page, own: (await front.got(palette)).down - had.down });
+      app.log.read();
+      const above = await inFront(w => w.id === palette.id), box = Boolean(boxNow()), had = await front.got(palette), page = await press();
+      noted.floats.push({ what: 'palette', above, box, page, own: (await front.got(palette)).down - had.down });
     } finally { await leave(); await front.close(palette); }
     await begin();
     // (Its second item is where the box is.)
@@ -354,7 +360,10 @@ export async function tryPresses({ startApp, helpers: { front, behind, hand, key
       await sleep(800);
       above = await inFront(w => w.pid === front.pid && w.id !== A.id);
       page = await press();
-    } finally { noted.floats.push({ what: 'menu', above, page, own: await front.menuOver() - chosen }); }
+    } finally {
+      const { chosen: now, closed } = await front.menuOver();
+      noted.floats.push({ what: 'menu', above, page, own: now - chosen, closed });
+    }
   }
 
   // ---------- one after the other ----------

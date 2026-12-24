@@ -224,7 +224,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // What is in the person's hand (gesture.js), and what they can grab besides companions (things.js).
     const gesture = createGesture();
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
-      changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); } });
+      changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); }, gaveWay: () => { gaveWay = true; } });
+    let gaveWay = false;                                       // ... for the input that is being answered
     const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, things: things.group,
       hittable: me => strikes.hittable(me), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
@@ -805,20 +806,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Who takes a press, asked in the reverse of the order they're drawn in: the things in front, the companions, the
     // other things. Answers with the companion's id or { thing: id }: only a companion can go to another screen. With `over`
     // the press is used up and nothing is in the hand (things.js).
-    function press(pointerId, pt) {
+    function press(pointerId, pt, button) {
       if (gesture.busy()) return false;                        // one at a time: nobody is asked
-      const inFront = things.press(pointerId, pt, true);
+      const inFront = things.press(pointerId, pt, true, button);
       if (inFront) return inFront;
       const me = hit(pt);
       if (me) { pickUp(me, pointerId, pt); return me.design.id; }
-      return things.press(pointerId, pt, false) ?? false;
+      return things.press(pointerId, pt, false, button) ?? false;
     }
     function inputEvent(e) {
       if (destroyed || !started) return false;
       const now = clockNow();
       pointerInput(e, now);                                    // where the pointer is and what the person does with it (pointer.js)
+      gaveWay = false;
       const took = answer(e, now);
-      work.heard(e, now, took);
+      work.heard(e, now, took, gaveWay);
       return took;
     }
     function answer(e, now) {
@@ -829,7 +831,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // (A move without a button down, and something is still in that pointer's hand: its release never got here.)
       if (e.type === 'move') { things.pointerAt(pt); if (e.pressed === false) gesture.finish(e.pointerId, 'cancel'); else gesture.move(e.pointerId, pt); }
       lastInput = now;
-      if (e.type === 'down') return press(e.pointerId, pt);
+      if (e.wheel) things.wheel(pt, hit);
+      if (e.type === 'down') return press(e.pointerId, pt, e.button);
       if (e.type === 'up' || e.type === 'cancel') gesture.finish(e.pointerId, e.type, pt);
     }
     // Let go: the host places it, or it goes to what is nearest to its feet (fallDown).

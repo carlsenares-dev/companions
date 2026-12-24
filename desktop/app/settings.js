@@ -17,7 +17,8 @@
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
 // One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
-// kept beside the companions (maker/drafts.js); no overlay ever hears of those.
+// kept beside the companions (maker/drafts.js); no overlay ever hears of those. For a companion made of an app's icon the
+// menu gets the apps installed on this computer (installed.js).
 import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
@@ -39,6 +40,7 @@ import { weatherSection } from '../ui/weather-card.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
+import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
@@ -277,7 +279,7 @@ const sections = [
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
   openSource: () => { invoke('open_source').catch(report); },
-  made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
+  made, apps: createInstalled({ invoke }), drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, panel, made, drafts };

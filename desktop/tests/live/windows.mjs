@@ -138,9 +138,10 @@ export async function openHelper(tmp, { args = [] } = {}) {
     async leap(from, to, { rest, wait }) { return (await ask({ do: 'leap', x: from.x, y: from.y, toX: to.x, toY: to.y, rest, wait })).waited; },
     // A press at `from` that is dragged to `to`.
     async haul(from, to) { await ask({ do: 'haul', x: from.x, y: from.y, toX: to.x, toY: to.y }); },
-    // A menu of that window drops down with its corner there; and it closes again. Both answer how many items were picked so far.
+    // A menu of that window drops down with its corner there; and it closes again. Both answer how many items were `chosen` so far, the
+    // second also whether the menu had `closed` by itself before (null: the system doesn't say).
     async menu(window, { x, y }) { return (await ask({ do: 'menu', id: window.id, x, y })).chosen; },
-    async menuOver() { return (await ask({ do: 'menuOver' })).chosen; },
+    async menuOver() { const { chosen, closed = null } = await ask({ do: 'menuOver' }); return { chosen, closed }; },
     // Has Windows show everything so many steps larger than it recommends for this screen (100, 125, 150 %), for all of the
     // computer. Answers null, or why not.
     async scale(steps) { return (await ask({ do: 'scale', steps })).why ?? null; },

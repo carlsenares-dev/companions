@@ -39,6 +39,16 @@ test('it hears the pointer, the keys and the wheel, and nothing after it has end
   again();
 });
 
+test('a press says which button it was, and a turn of the wheel where', () => {
+  const s = stage(), end = s.start();
+  for (const button of [0, 2]) s.tell(s.canvas, 'pointerdown', { button });
+  assert.deepEqual(s.heard.splice(0), [0, 2].map(button => ({ type: 'down', x: 20, y: 30, pointerId: 1, button })));
+  s.tell(s.page, 'wheel', { clientX: 50, clientY: 70 });
+  s.tell(s.page, 'pointerdown', { button: 2 });
+  assert.deepEqual(s.heard, [{ type: 'activity', wheel: true, x: 40, y: 50 }, { type: 'activity' }]);
+  end();
+});
+
 test('a press that is on nobody stays the page\'s', () => {
   const s = stage(), end = s.start(() => false), down = s.tell(s.canvas, 'pointerdown');
   assert.ok(!down.defaultPrevented && !s.canvas.captured.size);

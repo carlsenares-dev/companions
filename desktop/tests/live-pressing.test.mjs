@@ -18,10 +18,10 @@ const WORK = { x: 0, y: 30, width: 1000, height: 700 };
 
 // ---------- a made-up desktop ----------
 // Four programs of the test and the app, on a clock that only goes on when all of them wait. `wrong` names what is different from how
-// it should be. Numbers it has that the tries have to find: an edge can be grabbed from 4 px outside, a corner from 6 and for 14
-// px along the edge; the app looks at the pointer every 8 ms; its page notices after 200 ms that a window moved, or 20 when it hurries.
+// it should be; `mac`: what floats over the windows lies under the overlay, and the page is told of it. Numbers it has that the tries have to find: an edge can be grabbed from 4 px outside, a corner from 6 and for 14
+// px along the edge; the app looks at the pointer every 8 ms; its page notices after 200 ms that a window moved, or 20 when it has a box that gives way.
 const EDGE = 4, CORNER = 6, ALONG = 14, LOOKS = 8;
-function desktop({ wrong = [], dpi = null } = {}) {
+function desktop({ wrong = [], dpi = null, mac = false } = {}) {
   const is = what => wrong.includes(what);
   let time = 0, busy = false;
   const due = [];
@@ -46,12 +46,15 @@ function desktop({ wrong = [], dpi = null } = {}) {
   app.log.read = () => app.log.entries.length;
   const say = e => app.log.entries.push({ t: Math.round(time), qpc: ticks(), overlay: 'o1', ...e });
   let asked = {}, box = null, accepting = false, grab = null, moves = 0;
-  const place = () => (asked.on ? (w => w && { ...asked.on, x: w.frame.x + asked.on.right, y: w.frame.y - asked.on.up - asked.on.height })(stack.find(w => `win:${w.id}` === asked.on.window)) : asked.at) ?? null;
+  const soon = () => (asked.lets === false ? 200 : 20), meets = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const floats = b => mac && !is('the page is told of nothing that floats') && stack.some(w => w.floats && meets(w.frame, b));
+  const place = () => { const b = spot(); return b && !floats(b) ? b : null; };
+  const spot = () => (asked.on ? (w => w && { ...asked.on, x: w.frame.x + asked.on.right, y: w.frame.y - asked.on.up - asked.on.height })(stack.find(w => `win:${w.id}` === asked.on.window)) : asked.at) ?? null;
   const looks = () => { const want = Boolean(grab || (box && inside(box, pointer))); if (want !== accepting) { accepting = want; say({ kind: 'accept', accepting }); } };
   const regions = b => { box = b; say({ kind: 'regions', by_id: b ? { box: [{ left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }] } : {} }); looks(); };
   const hears = (type, button = 0) => {
     say({ kind: 'pressing', heard: type, button });
-    if (asked.gives && box && (type === 'wheel' || (type === 'pointerdown' && button))) { asked = {}; at(5, () => regions(null)); say({ kind: 'pressing', gave: type }); }
+    if (asked.lets !== false && box && (type === 'wheel' || (type === 'pointerdown' && button))) { asked = {}; at(5, () => regions(null)); say({ kind: 'pressing', gave: type }); }
     if (type === 'pointerdown' && !button && box && inside(box, pointer)) { grab = true; moves = 0; say({ kind: 'pressing', hand: 'down' }); }
     if (type === 'pointerup' && grab) { grab = null; say({ kind: 'pressing', hand: 'up', moves }); at(LOOKS, looks); }
   };
@@ -78,10 +81,15 @@ function desktop({ wrong = [], dpi = null } = {}) {
 
   // ---------- what a person does ----------
   const moved = to => { Object.assign(pointer, to); if (grab) moves++; at(LOOKS, looks); };
-  const over = () => (menu && inside(menu, pointer) ? 'menu' : stack[0]?.floats && inside(stack[0].frame, pointer) ? 'window' : accepting ? 'page' : 'window');
+  const over = () => (menu && inside(menu, pointer) ? 'menu' : !mac && stack[0]?.floats && inside(stack[0].frame, pointer) ? 'window' : accepting ? 'page' : 'window');
   function presses(which, down) {
     const what = over(), w = under();
-    if (what === 'menu') { if (!down) { menu.chosen(); menu = null; } return; }
+    if (what === 'menu') {
+      if (down || is('the menu takes no press')) return;
+      if (!is('the menu closes and picks nothing')) menu.chosen();
+      menu = null;
+      return;
+    }
     if (what === 'page') {
       if (down && is('the app comes to the front')) activate(PID.app);
       return hears(down ? 'pointerdown' : 'pointerup', which === 'right' ? 2 : 0);
@@ -95,18 +103,18 @@ function desktop({ wrong = [], dpi = null } = {}) {
     const pid = PID[name], own = w => { const it = stack.find(o => o.id === w.id); if (!it) throw new Error('no such window'); return it; };
     const open = async (frame, more = {}) => { const w = { id: ++ids, pid, frame: { ...frame }, got: { down: 0, up: 0, right: 0, rightUp: 0, wheel: 0 }, lost: 0, text: null, ...more }; stack.unshift(w); if (!w.floats) raise(w); return { id: w.id, key: `win:${w.id}`, frame: { ...frame } }; };
     return {
-      pid, open: frame => open(frame), palette: frame => open(frame, { floats: true }),
+      pid, open: frame => open(frame), palette: async frame => { const w = await open(frame, { floats: true }); at(20, () => regions(place())); return w; },
       async close(w) { stack = stack.filter(o => o.id !== w.id); },
       async screen() { return { width: 1000, height: 730, scale: 1, work: WORK }; },
       async place(w, frame) { own(w).frame = { ...frame }; w.frame = { ...frame }; at(20, () => regions(place())); return w; },
-      async drag(w, { x, y }) { Object.assign(own(w).frame, { x, y }); w.frame = { ...own(w).frame }; const from = ticks(); at(asked.boost ? 20 : 200, () => regions(place())); return from; },
+      async drag(w, { x, y }) { Object.assign(own(w).frame, { x, y }); w.frame = { ...own(w).frame }; const from = ticks(); at(soon(), () => regions(place())); return from; },
       async frame(w) { w.frame = { ...own(w).frame }; return { ...w.frame, dpi: dpi && dpi + 24 * scale }; },
       async restore(w) { raise(own(w)); return w; },
       async over() { return is('another window is in front') ? 'a window of somebody' : null; },
       async got(w) { return { ...own(w).got }; },
       async field(w) { own(w).text = ''; },
       async typed(w) { const { text, lost } = own(w); return { text, lost, keyboard: front === pid }; },
-      async who() { return { front, name: 'somebody', order: [...stack.filter(w => w.floats), { id: 1, pid: PID.app }, ...stack.filter(w => !w.floats)].flatMap((w, i) => [...(menu && !i ? [{ id: 2, pid: PID.front, layer: 101 }] : []), { id: w.id, pid: w.pid, layer: 0 }]) }; },
+      async who() { return { front, name: 'somebody', order: [...stack.filter(w => w.floats && !mac), { id: 1, pid: PID.app }, ...stack.filter(w => w.floats && mac), ...stack.filter(w => !w.floats)].flatMap((w, i) => [...(menu && !i ? [{ id: 2, pid: PID.front, layer: 101 }] : []), { id: w.id, pid: w.pid, layer: 0 }]) }; },
       async shape() { return accepting && asked.cursor ? 'hand' : 'text'; },
       async pointer() { return { ...pointer, ...(is('the pointer can not be moved') && { why: 'macOS does not let this program move it' }) }; },
       async point(to) { moved(to); },
@@ -137,7 +145,7 @@ function desktop({ wrong = [], dpi = null } = {}) {
         await sleep(200);
       },
       async menu(w, { x, y }) { menu = { x, y, width: 200, height: 220, chosen: () => { picked++; } }; return picked; },
-      async menuOver() { menu = null; return picked; },
+      async menuOver() { const closed = !menu; menu = null; return { chosen: picked, closed: dpi ? null : closed }; },
       async quit() {}, async scale(steps) { scale = steps; return null; },
     };
   };
@@ -171,13 +179,36 @@ test('all of it, where whoever types notices nothing', { timeout: 60000 }, async
   assert.match(rowOf(text, 'comes 0 ms after leaving, without'), /got 2 of 2/);
   for (const wait of WAITS.slice(1)) assert.match(rowOf(text, `comes ${wait} ms after leaving |`), /got 20 of 20/);
 
-  assert.match(rowOf(text, 'still takes presses, as the page is'), /\| 200 ms, 7 times; .* got 7 of 7, the page 0 \|/);
-  assert.match(rowOf(text, 'still takes presses, as when'), /\| 20 ms, 7 times/);
-  assert.match(rowOf(text, '60 ms after the move, as the page is'), /got 0 of 3, the page 3/);
-  assert.match(rowOf(text, '60 ms after the move, as when'), /got 3 of 3, the page 0/);
+  assert.match(rowOf(text, 'still takes presses, with one that does not'), /\| 200 ms, 7 times; .* got 7 of 7, the page 0, the window that moved 0 \|/);
+  assert.match(rowOf(text, 'still takes presses, with a box that gives way'), /\| 20 ms, 7 times/);
+  assert.match(rowOf(text, '60 ms after the move, with one that does not'), /got 0 of 3, the page 3/);
+  assert.match(rowOf(text, '60 ms after the move, with a box that gives way'), /got 3 of 3, the page 0/);
   assert.match(rowOf(text, 'wants the shape "pointer"'), /over the text text; .* hand, hand, hand; over the text again text, text, text/);
-  assert.match(rowOf(text, 'A small window that floats'), /it is over the overlay; the press went to that window \|/);
-  assert.match(rowOf(text, 'A menu that is open'), /it is over the overlay; the press went to the menu \|/);
+  assert.match(rowOf(text, 'A small window that floats'), /it is over the overlay, and the box was still there; the press went to that window \|/);
+  assert.match(rowOf(text, 'A menu that is open'), /it is over the overlay; the press went to the menu, which had an item picked \|/);
+});
+
+test('what floats under the overlay gets its press when the box leaves it to it', { timeout: 60000 }, async () => {
+  const told = async given => { const { text, broke } = await play({ mac: true, ...given }, { only: ['T8'] }); assert.equal(broke, null); return rowOf(text, 'A small window that floats'); };
+  assert.match(await told({}), /it is under the overlay, and the box was gone by then; the press went to that window \|/);
+  assert.match(await told({ wrong: ['the page is told of nothing that floats'] }), /it is under the overlay, and the box was still there; the press went to the page \|/);
+});
+
+test('a press at an item of the menu that picks none says what is known of it', { timeout: 60000 }, async () => {
+  const told = async (wrong, more) => { const { text, broke } = await play({ wrong: [wrong], ...more }, { only: ['T8'] }); assert.equal(broke, null); return rowOf(text, 'A menu that is open'); };
+  assert.match(await told('the menu closes and picks nothing'), /the press went to the menu, which closed on it with no item picked \|/);
+  assert.match(await told('the menu takes no press'), /the press went to neither the page nor an item; the menu was still open afterwards \|/);
+  assert.match(await told('the menu takes no press', { dpi: 96 }), /the press went to neither the page nor an item; whether the menu had it can't be told here \|/);
+});
+
+test('where a window moved away, somebody else in front is said before anything is counted, or named', { timeout: 60000 }, async () => {
+  const { of, broke } = await play({ wrong: ['another window is in front'] }, { only: ['T7'] });
+  assert.equal(broke, null);
+  assert.match(of('T7').why, /^at \d+,\d+ something is in front of the test's window: a window of somebody$/);
+  assert.deepEqual(of('T7').moves, []);
+  const move = more => ({ lets: true, early: false, ms: 20, page: 0, behind: 0, moved: 0, stranger: null, ...more });
+  const text = report({ title: 'x', about: [], broke: null, tries: [{ id: 'T7', why: null, moves: [move({ behind: 1 }), move({ moved: 1 }), move({ stranger: 'a window of somebody' }), move({ stranger: 'a window of somebody' }), move({ stranger: 'nobody' })] }] });
+  assert.match(text, /the window behind got 1 of 5, the page 0, the window that moved 1, a window of somebody 2, nobody 1 \|/);
 });
 
 test('it says no when the app comes to the front, and that nobody can tell when the try would not notice', { timeout: 60000 }, async () => {
@@ -299,7 +330,7 @@ test('the box takes the left button, gives way to the wheel and the right one, a
   const fresh = async more => { await mouse('mouseMoved', AWAY); await does({ at: HERE, ...more }, HERE); await win.evaluate('new Promise(done => setTimeout(done, 150))'); await mouse('mouseMoved', IN); };
 
   await wait(() => said().some(e => e.ready), 'the page has it');
-  await fresh({ gives: true });
+  await fresh();
   await mouse('mousePressed', IN, 'left');
   await mouse('mouseMoved', { x: 420, y: 260 }, 'left');
   await mouse('mouseReleased', { x: 420, y: 260 }, 'left');
@@ -310,30 +341,35 @@ test('the box takes the left button, gives way to the wheel and the right one, a
 
   await mouse('mouseWheel', IN, 'none', { deltaX: 0, deltaY: 100 });
   await wait(() => said().some(e => e.gave === 'wheel') && !box(), 'it gives way to the wheel');
-  await fresh({ gives: true });
+  await fresh();
   await mouse('mousePressed', IN, 'right');
   await mouse('mouseReleased', IN, 'right');
   await wait(() => said().some(e => e.gave === 'pointerdown') && !box(), 'it gives way to the right button');
   assert.equal(said().filter(e => e.heard === 'pointerdown').at(-1).button, 2);
   assert.equal(said().filter(e => e.hand).length, 2, 'nobody has it in the hand then');
-  await fresh({ cursor: 'pointer' });
+  await fresh({ cursor: 'pointer', lets: false });
   assert.equal(await win.evaluate('getComputedStyle(document.body).cursor'), 'pointer');
   await mouse('mousePressed', IN, 'right');
   await mouse('mouseReleased', IN, 'right');
   await win.evaluate('new Promise(done => setTimeout(done, 200))');
-  assert.ok(box(), 'without `gives` it stays');
+  assert.ok(box(), 'one that gives no way stays');
 
   // On a window's edge, and with it when the window moves; one that isn't there has none.
-  const world = y => win.send({ type: 'world', world: { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [{ id: 'win:1f', z: 1, l: 300, t: y, r: 900, b: y + 300 }] } });
+  const world = (y, more = {}) => win.send({ type: 'world', world: { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [{ id: 'win:1f', z: 1, l: 300, t: y, r: 900, b: y + 300 }], ...more } });
   await mouse('mouseMoved', AWAY);
   world(400);
-  for (const boost of [false, true]) {
-    await does({ on: { window: 'win:1f', right: 80, up: 5, width: 120, height: 10 }, boost }, { x: 380, y: 385 });
+  for (const lets of [false, true]) {
+    await does({ on: { window: 'win:1f', right: 80, up: 5, width: 120, height: 10 }, lets }, { x: 380, y: 385 });
     world(450);
     await wait(() => at({ x: 380, y: 435 }), 'it goes with the window');
     world(400);
     await wait(() => at({ x: 380, y: 385 }), 'and back');
   }
+  // Something small over the windows: it is there no more, and comes back when that has gone.
+  world(400, { over: [{ l: 480, t: 300, r: 700, b: 390 }] });
+  await wait(() => at(null), 'it leaves that place to it');
+  world(400, { over: [{ l: 501, t: 300, r: 700, b: 390 }] });
+  await wait(() => at({ x: 380, y: 385 }), 'beside it it may be');
   await does({ on: { window: 'win:2f', right: 80, up: 5, width: 120, height: 10 } }, null);
   assert.deepEqual(app.errors, []);
 });

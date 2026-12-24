@@ -22,6 +22,11 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
+//! - `installed_apps(own) -> Vec<InstalledApp>`: the apps installed on this computer, in no order and some
+//!   maybe twice (`installed::in_order` sorts that out), without our own (`own`: this copy's identifier). It reads
+//!   the disk: not on the main thread. What can't be read is missing; nothing on a network share is looked at.
+//! - `installed_icon(place, size) -> Option<Vec<u8>>`: the icon of one of them (`InstalledApp::place`), as
+//!   `app_icon` gives it. It can take a moment too.
 //! - `open_page(address) -> Result<(), String>`: that web page in the person's browser. It can take a moment
 //!   (the browser starts), so not on the main thread.
 //! - macOS only, `trusted() -> bool`: whether the app has the Accessibility permission, which
@@ -128,7 +133,7 @@ mod windows_session;
 #[cfg(windows)]
 pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, watch, Watcher};
 #[cfg(windows)]
-pub use self::windows_apps::{app_icon, program_file, take_stats as take_apps_stats};
+pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
@@ -136,14 +141,16 @@ pub use self::windows_session::{watch_session, SessionWatcher};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms, watch, watch_session,
-    SessionWatcher, Watcher,
+    app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
+    watch, watch_session, SessionWatcher, Watcher,
 };
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
 pub use self::macos::trusted;
 
+pub mod installed;
+mod picture;
 // (The Mac reads no pages and no boxes inside a window yet. Windows uses all of it, and says so when it doesn't.)
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub mod spots;
@@ -234,6 +241,11 @@ pub struct Snapshot {
     /// (`WatchOptions::apps`; none on macOS yet).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub web: Vec<WebWindow>,
+    /// What lies above the windows and below our overlays: a palette, a small player kept in front. Presses there are
+    /// for it, though ours come first. macOS only: on Windows such a window lies above the overlays and gets its presses.
+    /// Of a change of this alone the watcher tells once in a while (`macos/watch.rs`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<Rect>,
 }
 
 impl Snapshot {
@@ -397,6 +409,9 @@ pub struct World {
     pub floor: Floor,
     pub surfaces: Vec<Surface>,
     pub occluders: Vec<Occluder>,
+    /// `Snapshot::over` on this monitor (`overIn` in engine/world.js).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<Bounds>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -652,8 +667,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
+    let over = snapshot.over.iter().filter_map(|r| r.intersect(&m.bounds));
+    let over = over.map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) }).collect();
+
     let ceiling = y(m.work.top).clamp(0.0, height);
-    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders })
+    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, over })
 }
 
 /// Every surface made to keep companions out of the monitor's cutouts (`[left, top, right,

@@ -122,3 +122,35 @@ test('its box goes to the app inside its own, a grab names nobody, and every end
   assert.ok(await resting() < 400, 'that was work');
   assert.deepEqual([await ends(), app.errors], [[3, 2], []]);
 });
+
+test('a window that moved brings the next frames soon while a thing that gives way has a box, and only then', { timeout: 120000 }, async t => {
+  const server = await servePages({ instead: { [MODULE]: `${BALL}\nplan.level = () => 'still';` } });
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', weather: 'snow' }, cast: ['bit'] } });
+  t.after(async () => { await app.close(); server.close(); });
+  const win = await app.openOverlay(0);
+  const ball = script => win.evaluate(`import('/${MODULE}').then(({ ball, calls }) => { const things = calls.find(([name]) => name === 'createWeather')?.[1].things; return ${script}; })`);
+  const quick = () => win.evaluate('__companions.pacer.stats.levels.active + __companions.pacer.stats.levels.fast');
+  const pause = ms => win.evaluate(`new Promise(done => setTimeout(done, ${ms}))`);
+  // At rest nothing asks for quick frames: a few a second come, and those are slow ones.
+  const rests = async () => { for (let before = await quick(), end = Date.now() + 20000; ;) { await pause(700); const now = await quick(); if (now === before) return; assert.ok(Date.now() < end, 'it comes to rest'); before = now; } };
+  let y = 300;
+  const moved = async () => {
+    await rests();
+    const before = await quick();
+    win.send({ type: 'world', world: { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [{ id: 'win:1f', z: 1, l: 300, t: y += 10, r: 900, b: y + 300 }] } });
+    await pause(500);
+    return await quick() - before;
+  };
+  const boxes = () => app.asked.filter(a => a.command === 'set_hit_regions').at(-1).args.regions.filter(r => r.id === 'ball');
+  await win.until(`import('/${MODULE}').then(({ ball, calls }) => calls.find(([name]) => name === 'createWeather')?.[1].things.open(ball))`, 'the ball has its box');
+  await moved();                                              // (everyone finds their place on this floor)
+  assert.equal(await moved(), 0, 'one that gives no way');
+  await ball('(ball.lets = true)');
+  const frames = await moved();
+  assert.ok(frames >= 2 && frames <= 9, `${frames} frames for one that does, and then it rests again`);
+  assert.deepEqual(boxes(), [{ id: 'ball', x: 301, y: 201, width: 39, height: 19, exact: true }], 'the app is told no more than of any other');
+  await ball('things.lets(ball)');
+  assert.deepEqual(boxes(), []);
+  assert.equal(await moved(), 0, 'it gave way, and has none now');
+  assert.deepEqual(app.errors, []);
+});

@@ -129,6 +129,9 @@ const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: ()
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
+// ... and at the active rate for this long after windows moved, while a thing that gives way (runtime/things.js) has a box.
+const WORLD_BOOST = 150;
+let givesWay = false;
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
@@ -371,7 +374,11 @@ async function hostEvent(event) {
       update();
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
-    case 'world': timing?.worldCame(); setWorld(event.world); break;
+    case 'world':
+      timing?.worldCame(); setWorld(event.world);
+      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now.
+      if (givesWay) pacer.boost(WORLD_BOOST, 'active');
+      break;
     case 'idle':
       idleMs = event.ms;
       feed({ type: 'idle', ms: event.ms, worked: event.worked });
@@ -401,7 +408,7 @@ async function hostEvent(event) {
 }
 
 if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
-runtime.on('hitRegions', list => lease.give(toRegions(list)));
+runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list)); });
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the

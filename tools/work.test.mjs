@@ -65,6 +65,19 @@ test("the host's own count is taken when it is newer, and only then", () => {
   assert.equal(after({ type: 'key' }, { type: 'idle', ms: 0 }), 1000, 'a host that has none');
 });
 
+test('a press or a wheel that a thing gave way to is work: it was meant for what lies behind', () => {
+  const work = createWork(0);
+  work.heard(PRESS[0], 1000);
+  work.heard(PRESS[1], 1000, { thing: 'ball', over: true }, true);
+  assert.equal(work.at(), 1000);
+  work.heard({ type: 'up', pointerId: 1 }, 2000);
+  assert.equal(work.at(), 1000, 'its release is part of it');
+  for (const e of PRESS) work.heard(e, 3000, BALL);
+  assert.equal(work.at(), 1000);
+  work.heard({ type: 'up', pointerId: 1 }, 4000, undefined, true);
+  assert.equal(work.at(), 4000, 'when it gave way at the release');
+});
+
 let live = null;
 afterEach(async () => {
   await live?.stop(); live = null;
@@ -96,4 +109,33 @@ test('the weather can ask for it, and a throw does not count', async () => {
   assert.equal(host.resting(), 99);
   live.input({ type: 'idle', ms: 10, worked: 40 });
   assert.equal(host.resting(), 40);
+});
+
+test('the weather hears that what it gave way to was work, and so does whoever asks right then', async () => {
+  let host;
+  weather.plan.createWeather = given => { host = given; };
+  live = await startLive({ designs: { bit: design('bit') }, weather: async () => weather, options: { companions: ['bit'], alive: false } });
+  live.runtime.setOptions({ weather: { kind: 'snow' } });
+  await live.step(30);
+  const thing = standInThing('thing', { at: square(100, 100), plan: { up: () => host.things.lets(thing) } }), HERE = { x: 110, y: 110, pointerId: 1 };
+  thing.lets = true;
+  const press = button => { live.input({ type: 'activity' }); return live.input({ type: 'down', ...HERE, button }); };
+  const again = async () => { live.input({ type: 'move', x: 5, y: 5, pointerId: 1 }); host.things.remove(thing); await live.step(); host.things.add(thing); await live.step(6); live.input({ type: 'move', ...HERE }); };
+  await again();
+  assert.deepEqual(press(2), { thing: 'thing', over: true });
+  assert.equal(host.resting(), 0, 'another button');
+  live.input({ type: 'up', ...HERE });
+  await again();
+  assert.deepEqual(press(0), { thing: 'thing' });
+  const rested = host.resting();
+  assert.ok(rested > 200, String(rested));
+  live.input({ type: 'up', ...HERE });
+  assert.equal(host.resting(), 0, 'a click');
+  await again();
+  live.input({ type: 'activity', wheel: true, ...HERE });
+  assert.equal(host.resting(), 0, 'the wheel');
+  await live.step(3);
+  host.things.lets(thing);
+  live.input({ type: 'move', ...HERE });
+  assert.equal(host.resting(), 99, 'one that gave way by itself is nobody at work');
 });

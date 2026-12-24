@@ -269,6 +269,9 @@ Known limits of what is kept:
   it stays on its monitor. Taken out of the hand while the button is down, it is let go at once, but the overlay keeps the
   mouse until the release: the app underneath would else get a release without a press. Only a pause (the tray, a locked
   screen, the display off, full screen) and the loss of its page end that.
+  One that gives way (`lets`) has no part any more from the moment it does, so the next notch or press is the app's underneath. While such a thing
+  has a part, a world that changed brings the page's next frames at the active rate for 0.15 seconds (`app/overlay.js`), so that its part goes
+  along with a window that moved by itself. Without one a changed world costs no frame more.
 - **Where clicks are taken holds for three seconds** (`app/lease.js`, `overlay/lease.rs`). The page sends the whole list
   (`set_hit_regions { page, stretch, seq, regions }`) at once when it changes, also the last, empty one, and again every
   0.7 s while there is any, from a timer that draws nothing; without any it sends nothing. Three seconds after the last
@@ -287,6 +290,9 @@ Known limits of what is kept:
 - **Known limits** of all this:
   - The app looks at the mouse every 8 ms. A press that begins and crosses a companion's edge between two looks is judged where the second one finds it.
   - The wheel over a companion or a snowball is ours: the app underneath doesn't scroll there.
+  - The first notch of the wheel and the first right click over a thing that gives way are lost: they make it give way.
+  - On a Mac a press up to 36 ms after the pointer left a thing can still be ours.
+  - For up to about a third of a second after a window moved by itself, a thing that lay on it still takes presses at its old place.
   - That the person works again can reach a page up to a second late (`idle` comes once a second).
   - Two windows that change the same switch in the same instant can show different things until it is switched again.
   - A hint that was said can come back after a restart when the disk refused to write that.
@@ -305,6 +311,13 @@ Known limits of what is kept:
   key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
   once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
   how long ago there was any (asked every 8 ms, so only while there are snowballs to throw). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
+- **The installed apps** (`src-tauri/src/installed.rs`, `app/installed.js`), for a companion made of an app's icon: `installed_apps`
+  gives the settings window every app once, by name (`[{ id, name, category, files }]`), and `installed_app_icon { id, size }` one's
+  icon, up to 256 pixels. On a Mac these are the bundles in the folders for apps, with the category they say; on Windows what the
+  Start menu lists (`shell:AppsFolder`), so also the apps from the Store, without uninstallers, documents and web pages. The page never hears
+  where an app is, an app on a network share or with its icon there is left out, no permission is asked for, and the list is forgotten
+  with the window. On a Mac an app is also left out when its Info.plist can't be read, is larger than 1 MB or unfolds into more than
+  100,000 entries: macOS itself gets stuck on such a one when it's asked for the app's name.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -478,6 +491,12 @@ Known limits of what is kept:
   is no floor; the screen's bottom is), full screen, idle time, power, lock and sleep: companions
   stand on window tops and the Dock. Desktop icons, the Dock's icons and spots inside apps need the
   Accessibility permission (Icons and text, above; What companions stand on, below).
+- **What lies between the windows and our overlay** (`over` in the page's world, `runtime/README.md`, World provider): what an app keeps in
+  front of all windows, a palette or a small player. Our overlay is above it and gets its presses, so a thing leaves it its place. The Dock's, the
+  menu bar's and our own windows don't count, nor what is wholly see-through, nor what covers a whole monitor (another program's overlay, which lets clicks
+  through; whether a smaller one does, macOS doesn't tell, so that counts). One that moves or changes its size all the time and is all that changes
+  is told once a second (`system/macos/watch.rs`), so that it wakes no resting page each time: until then a thing goes by where it was. On Windows there is no such
+  list: small floating windows lie above our overlay there.
 
 ## What it costs
 
@@ -1554,10 +1573,13 @@ what becomes of what a person does over the box:
 - **T1** Somebody types in the window in front while the box is pressed and dragged for three seconds: does every letter
   arrive, and does the same window stay in front? The same press without the box has to change something, or the table says
   that nobody can tell.
-- **T2, T3** The wheel and a second right click after the box gave way at the first: how much of it reaches the window behind.
+- **T2, T3** The wheel and a second right click, to the first of which the box gives way (`lets`, `runtime/README.md`): how much of it reaches the
+  window behind.
 - **T5** From how far outside a window its size can be changed, by really dragging there (on Windows also at 150 %).
-- **T6, T7** How long the old place still takes presses after the pointer left the box, and after its window moved.
-- **T4, T8** The pointer's shape over the box, and a floating window and an open menu at the same place.
+- **T6, T7** How long the old place still takes presses after the pointer left the box, and after its window moved: with a box that
+  gives way and, to compare, with one that doesn't. Who got the press is said, also when it was neither of the test's windows.
+- **T4, T8** The pointer's shape over the box, and a floating window (which the box leaves its place, where the page is told of it) and an open menu at the
+  same place.
 
 ```sh
 gh workflow run soak.yml --ref <a branch with it> -f kind=press [-f commit=<all 40 digits>] [-f steps=T1,T6]

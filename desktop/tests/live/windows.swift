@@ -88,7 +88,7 @@ final class Windows: NSObject, NSWindowDelegate {
     var got: [Int: Got] = [:]                            // for each window
     var lost: [Int: Int] = [:]                           // how often each had the keyboard and lost it
     var resigned = 0, chosen = 0                         // how often this program was the one in front and then wasn't; items picked in its menu
-    var menu: NSMenu?
+    var menu: NSMenu?, menuClosed: (() -> Void)?         // the one that is open; who waits for its end
     var pointer = CGPoint.zero, holding = false          // where the test put the pointer, and whether it holds the button
 
     // (Seen on its way into the app, so the click that makes a window the active one counts too. One of the right button ends
@@ -145,6 +145,21 @@ final class Windows: NSObject, NSWindowDelegate {
         guard let told = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window)) as? [[String: Any]])?.first,
               let pid = (told[kCGWindowOwnerPID as String] as? NSNumber)?.intValue else { return nil }
         return (pid, told[kCGWindowOwnerName as String] as? String ?? "process \(pid)")
+    }
+
+    func onScreen() -> [[String: Any]] { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] }
+
+    // Takes a window off the screen for certain: until the window server says so, too. (After `close` alone one was still there, minutes
+    // later, whose edge had been dragged just before.) Answers whether it's gone, after five seconds at most.
+    func close(_ w: NSWindow, _ number: Int, tries: Int = 100, then done: @escaping (Bool) -> Void) {
+        w.animationBehavior = .none                      // (no picture of it that fades away)
+        if !w.styleMask.contains(.fullScreen) { w.orderOut(nil) }   // (one in full screen has a Space to leave first: `close` does that)
+        w.close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [unowned self] in
+            let gone = !onScreen().contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }
+            if gone { open[number] = nil }
+            if gone || tries == 0 { done(gone) } else { close(w, number, tries: tries - 1, then: done) }
+        }
     }
 
     func frame(_ w: NSWindow) -> [String: Any] {
@@ -275,8 +290,7 @@ final class Windows: NSObject, NSWindowDelegate {
         // Which program is in front, and all windows on the screen, the one in front first.
         case "who":
             let front = NSWorkspace.shared.frontmostApplication
-            let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-            answer(["front": Int(front?.processIdentifier ?? 0), "name": front?.localizedName ?? "nobody", "order": shown.map { told -> [String: Any] in
+            answer(["front": Int(front?.processIdentifier ?? 0), "name": front?.localizedName ?? "nobody", "order": onScreen().map { told -> [String: Any] in
                 ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0]
             }])
         case "shape":
@@ -363,12 +377,25 @@ final class Windows: NSObject, NSWindowDelegate {
                 list.addItem(item)
             }
             menu = list
-            RunLoop.main.perform { list.popUp(positioning: nil, at: at, in: nil) }
+            RunLoop.main.perform { [unowned self] in
+                list.popUp(positioning: nil, at: at, in: nil)
+                menu = nil
+                DispatchQueue.main.async { [unowned self] in menuClosed?(); menuClosed = nil }
+            }
             answer(["chosen": chosen])
+        // (An item that was picked is told once the menu has closed, which takes a moment: it blinks before. So one that is still open
+        // gets a second to close by itself, and is closed then. One more, and the answer comes in any case.)
         case "menuOver":
-            menu?.cancelTracking()
-            menu = nil
-            answer(["chosen": chosen])
+            var closed = true, told = false
+            let tell = { [unowned self] in
+                guard !told else { return }
+                told = true
+                answer(["chosen": chosen, "closed": closed])
+            }
+            guard let list = menu else { return tell() }
+            menuClosed = tell
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if !told { closed = false; list.cancelTracking() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: tell)
         case "minimize":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.miniaturize(nil)
@@ -381,9 +408,7 @@ final class Windows: NSObject, NSWindowDelegate {
             answer(["id": w.windowNumber, "frame": frame(w)])
         case "close":
             guard let w = window else { return answer(["error": "no such window"]) }
-            open[w.windowNumber] = nil
-            w.close()
-            answer([:])
+            close(w, w.windowNumber) { gone in answer(gone ? [:] : ["error": "it is still on the screen"]) }
         case "fullScreen":
             guard let w = window else { return answer(["error": "no such window"]) }
             NSApp.activate(ignoringOtherApps: true)

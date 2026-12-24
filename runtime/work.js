@@ -7,10 +7,11 @@ export function createWork(now) {
   let grab = null;                           // the pointer whose press a thing took: until its button is up, it isn't work
   let over = null;                           // the pointer whose button is known to be up: what is said of that once more isn't work
 
-  // Every input signal, once it was answered. `took`: what a `down` was answered with.
+  // Every input signal, once it was answered. `took`: what a `down` was answered with. `gaveWay`: a thing gave way to it, so it
+  // was meant for what lies behind.
   return {
     at: () => at,
-    heard(e, now, took) {
+    heard(e, now, took, gaveWay = false) {
       const earlier = before;
       before = null;
       switch (e.type) {
@@ -31,6 +32,7 @@ export function createWork(now) {
           break;
         default: break;
       }
+      if (gaveWay) at = now;
     },
   };
 }

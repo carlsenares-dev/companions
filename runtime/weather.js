@@ -86,7 +86,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     const mine = grabs = things(oops);
     wentOff = null;
     return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone,
-      things: { add: thing => { if (on() && balls()) mine.add(thing); }, remove: mine.remove, open: mine.open },
+      things: { add: thing => { if (on() && balls()) mine.add(thing); }, remove: mine.remove, open: mine.open, lets: mine.lets },
       hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
   }
   // It snows from now on, until what this gives back is called; with weather on only when none lies yet where this one is.

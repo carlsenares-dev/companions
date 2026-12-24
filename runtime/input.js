@@ -34,9 +34,10 @@ export function createBrowserInput({ target, activityTarget = target.ownerDocume
       // The pointer left the page (out of the window, or a finger lifted): no pointer here until it moves again.
       on(activityTarget, 'pointerout', e => { if (!e.relatedTarget) handle({ type: 'out', pointerId: e.pointerId }); }, { passive: true });
       on(activityTarget, 'keydown', () => handle({ type: 'key' }), { capture: true });
-      for (const type of ['wheel', 'pointerdown']) on(activityTarget, type, () => handle({ type: 'activity' }), { passive: true, capture: true });
+      on(activityTarget, 'pointerdown', () => handle({ type: 'activity' }), { passive: true, capture: true });
+      on(activityTarget, 'wheel', e => handle({ type: 'activity', wheel: true, ...toPoint(e) }), { passive: true, capture: true });
       on(target, 'pointerdown', e => {
-        if (!handle({ type: 'down', ...toPoint(e), pointerId: e.pointerId })) return;
+        if (!handle({ type: 'down', ...toPoint(e), pointerId: e.pointerId, button: e.button })) return;
         e.preventDefault(); e.stopPropagation();
         target.setPointerCapture(e.pointerId); captured.set(e.pointerId, null);
       }, { capture: true });

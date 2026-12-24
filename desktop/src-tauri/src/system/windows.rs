@@ -121,6 +121,7 @@ pub fn snapshot() -> Snapshot {
             fullscreen,
             spots: Vec::new(),
             web: Vec::new(),
+            over: Vec::new(), // (such windows lie above our overlays here)
         }
     }
 }

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { startLive, design } from './live-runtime.mjs';
 import * as weather from './lib/stand-in-weather.mjs';
 import { standInThing, square } from './lib/stand-in-thing.mjs';
+import { overIn } from '../engine/world.js';
 
 const { calls, plan } = weather;
 let live = null, host = null, sent = [];                       // sent: every list of boxes the host got
@@ -33,7 +34,7 @@ const NOWHERE = { x: 5, y: 5 };
 const around = ({ x, y }, side = 20) => square(x - side / 2, y - side / 2, side);
 let pointerId = 0;                                             // of the latest press
 // The pointer comes to a point and presses there; who takes it.
-function press(pt) { live.input({ type: 'move', ...pt, pointerId: ++pointerId }); return live.input({ type: 'down', ...pt, pointerId }); }
+function press(pt, button) { live.input({ type: 'move', ...pt, pointerId: ++pointerId }); return live.input({ type: 'down', ...pt, pointerId, button }); }
 const release = (pt, id = pointerId) => live.input({ type: 'up', ...pt, pointerId: id });
 // Things with a box, known to the host for a while.
 async function put(...things) { for (const thing of things) host.things.add(thing); await live.step(5); }
@@ -401,6 +402,265 @@ test('when it hears of the end, nothing is in the hand any more', async () => {
     assert.deepEqual(ball.ends(), how === 'up' ? [1, 0] : [0, 1]);
   }
   assert.deepEqual(taken, ['bit', 'bit']);
+});
+
+// ---------- one that gives way ----------
+
+// One that gives way, when its press didn't move too.
+function giving(id, options = {}) {
+  const thing = standInThing(id, options);
+  thing.lets = true;
+  thing.plan.up = pt => { if (!thing.heard.slice(thing.heard.lastIndexOf('down')).includes('move')) host.things.lets(thing); return pt; };
+  return thing;
+}
+const HERE = { x: 110, y: 110 };
+const click = (at, button) => { const took = press(at, button); release(at); return took; };
+const LONG = 303;                                              // frames: 10 s and no more
+
+test('clicked, it gives way: its boxes are gone at once, only its own, and the next press goes to what lies behind', async () => {
+  await screen();
+  const at = onBit(), thing = giving('thing', { front: true, at: around(at) }), other = giving('other', { at: square(300, 100) });
+  await put(thing, other);
+  assert.deepEqual([boxOf('thing').lets, boxOf('bit').lets], [true, undefined], 'the host can tell which one does');
+  const { length } = sent;
+  assert.deepEqual(click(at), { thing: 'thing' });
+  assert.ok(sent.length > length, 'the host hears before the next frame');
+  assert.deepEqual(last().map(r => r.id), ['bit', 'other']);
+  assert.equal(host.things.open(thing), false);
+  await bitTakesTheNext('at once');
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step(100);
+  assert.deepEqual(click({ x: 310, y: 110 }), { thing: 'other' }, 'the others stay as they were');
+  assert.equal(click(at), 'bit');
+});
+
+test('a drag is no click: it stays', async () => {
+  await screen();
+  const thing = giving('thing', { at: square(100, 100) });
+  await put(thing);
+  press(HERE);
+  live.input({ type: 'move', x: 118, y: 110, pointerId });
+  release({ x: 118, y: 110 });
+  await live.step();
+  assert.ok(boxOf('thing'));
+});
+
+test('it takes presses again once 10 seconds have gone and the pointer is off it, and not before', async () => {
+  await screen();
+  const thing = giving('thing', { at: square(100, 100) });
+  await put(thing);
+  click(HERE);
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step(LONG);
+  assert.equal(boxOf('thing'), null, 'the pointer left long ago, and it is still too early');
+  assert.equal(press(HERE), false);
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step(5);
+  assert.ok(boxOf('thing'));
+  assert.deepEqual(press(HERE), { thing: 'thing' });
+  release(HERE);
+
+  // The pointer rests on it all the while.
+  await live.step(LONG + 60);
+  assert.equal(boxOf('thing'), null, 'the time is over, and the pointer never left');
+  assert.equal(press(HERE), false);
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step();
+  assert.ok(boxOf('thing'));
+
+  // It left, and came back before the time was over.
+  live.input({ type: 'move', ...HERE, pointerId });
+  await live.step(5);
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step(5);
+  click(HERE);
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step(5);
+  live.input({ type: 'move', ...HERE, pointerId });
+  await live.step(LONG);
+  assert.equal(boxOf('thing'), null, 'like any other that comes to where the pointer rests');
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step();
+  assert.ok(boxOf('thing'));
+});
+
+test('another button than the left: it gives way unasked, nothing is in the hand, and the next press is for what lies behind', async () => {
+  await screen();
+  const at = onBit(), thing = giving('thing', { front: true, at: around(at) });
+  for (const button of [2, 1]) {
+    await put(thing);
+    const { length } = sent;
+    assert.deepEqual(click(at, button), { thing: 'thing', over: true });
+    assert.ok(sent.length > length && !boxOf('thing'), 'the host hears before the next frame');
+    assert.deepEqual([thing.heard, live.all.bit.held], [[], false]);
+    assert.equal(click(at, button), 'bit');
+    host.things.remove(thing);
+    live.input({ type: 'move', ...NOWHERE, pointerId });
+    await live.step(5);
+  }
+});
+
+test('any button is the left one for a companion, for a thing that gives no way, and from a host that says none', async () => {
+  await screen();
+  const ball = standInThing('ball', { at: square(100, 100) }), thing = giving('thing', { at: square(200, 100) });
+  await put(ball, thing);
+  assert.equal(click(onBit(), 2), 'bit');
+  assert.deepEqual(click(HERE, 2), { thing: 'ball' });
+  assert.deepEqual([ball.heard, !!boxOf('ball')], [['down', 'up'], true]);
+  for (const button of [undefined, 0]) {
+    assert.deepEqual(press({ x: 210, y: 110 }, button), { thing: 'thing' }, String(button));
+    live.input({ type: 'move', x: 212, y: 110, pointerId });
+    release({ x: 212, y: 110 });
+    await live.step();
+    assert.ok(boxOf('thing'), String(button));
+  }
+});
+
+const wheel = at => live.input({ type: 'activity', wheel: true, ...at });
+
+test('a turn of the wheel: the one that would be asked first for a press there gives way, and only that one', async () => {
+  await screen();
+  const at = onBit(), ball = standInThing('ball', { front: true, at: around(at) });
+  const [front, back, under, away] = [giving('front', { front: true, at: around(at) }), giving('back', { at: square(100, 100) }),
+    giving('under', { at: [around(at), square(100, 100)] }), giving('away', { at: square(300, 300) })];
+  await put(under, back, away, front);
+  const there = () => last().map(r => r.id).filter(id => id !== 'bit').sort().join(' ');
+  assert.equal(there(), 'away back front under');
+  live.input({ type: 'activity' });
+  wheel(NOWHERE);
+  assert.equal(there(), 'away back front under', 'a press says that too, and the wheel turned beside them');
+  const { length } = sent;
+  wheel(at);
+  assert.equal(sent.length, length + 1, 'the host hears before the next frame');
+  assert.equal(there(), 'away back under');
+  wheel(at);
+  assert.equal(there(), 'away back under', 'a companion is before the one behind it');
+  wheel(HERE);
+  assert.equal(there(), 'away under', 'the last one first');
+  wheel(HERE);
+  assert.equal(there(), 'away');
+  await put(ball);
+  wheel(at);
+  assert.equal(there(), 'away ball', 'one that gives no way stays');
+  press({ x: 310, y: 310 });
+  live.input({ type: 'move', x: 312, y: 310, pointerId });
+  wheel({ x: 312, y: 310 });
+  release({ x: 312, y: 310 });
+  assert.equal(there(), 'away ball', 'nor does one in the hand, then or once it is let go');
+});
+
+test('told to while it is in the hand, it gives way once it is let go', async () => {
+  await screen();
+  const ball = standInThing('ball', { at: square(100, 100) });
+  await put(ball);
+  press(HERE);
+  host.things.lets(ball);
+  await live.step(2);
+  assert.ok(boxOf('ball'));
+  live.input({ type: 'move', x: 111, y: 111, pointerId });
+  release({ x: 111, y: 111 });
+  assert.deepEqual([ball.ends(), boxOf('ball')], [[1, 0], null]);
+  host.things.lets(standInThing('nowhere'));
+  assert.deepEqual(live.errors, []);
+});
+
+// ---------- one just set down where the pointer is ----------
+
+// Dragged from HERE to THERE, where it lies from then on. `placed`: it says that a person has just set it down.
+const THERE = { x: 310, y: 210 };
+async function setDown(placed) {
+  const thing = giving('thing', { at: square(100, 100), plan: {} });
+  thing.placed = () => (typeof placed === 'function' ? placed() : placed);
+  thing.plan.up = () => { thing.at = around(THERE); };
+  await put(thing);
+  press(HERE);
+  live.input({ type: 'move', ...THERE, pointerId });
+  release(THERE);
+  return thing;
+}
+
+test('set down where the pointer is, it can be taken again at once, and a moment later too', async () => {
+  await screen();
+  const thing = await setDown(true);
+  assert.deepEqual(boxOf('thing').parts, [around(THERE)], 'the host hears at once');
+  assert.deepEqual(press(THERE), { thing: 'thing' }, 'though the pointer moved on it just now');
+  release(THERE);
+  await live.step();
+  thing.placed = () => false;
+  await live.step(3);
+  assert.deepEqual(press(THERE), { thing: 'thing' }, 'it was there already when that was over');
+});
+
+test('one that is new where the pointer let go of another can be taken right away, and the host hears of it once', async () => {
+  await screen();
+  const ball = standInThing('ball', { at: square(100, 100) }), thing = giving('thing', { at: around(THERE) });
+  thing.placed = () => true;
+  ball.plan.up = () => { host.things.remove(ball); host.things.add(thing); };
+  await put(ball);
+  press(HERE);
+  live.input({ type: 'move', ...THERE, pointerId });
+  release(THERE);
+  await live.step();
+  assert.ok(boxOf('thing'));
+  const { length } = sent;
+  live.input({ type: 'move', ...THERE, pointerId });
+  assert.equal(sent.length, length, 'the pointer moves on it a moment later, and nothing is new');
+  assert.deepEqual(press(THERE), { thing: 'thing' });
+});
+
+test('one that says no such thing waits there until the pointer has left', async () => {
+  await screen();
+  await setDown(false);
+  await live.step(5);
+  assert.equal(boxOf('thing'), null);
+  assert.equal(press(THERE), false);
+});
+
+test('one that gave way since stays away, whatever it says of where it was set down', async () => {
+  await screen();
+  const thing = await setDown(true);
+  press(THERE);
+  thing.plan.up = () => host.things.lets(thing);
+  release(THERE);
+  await live.step(LONG + 60);
+  assert.equal(boxOf('thing'), null);
+  live.input({ type: 'move', ...NOWHERE, pointerId });
+  await live.step();
+  assert.ok(boxOf('thing'));
+});
+
+test('an error in what it says of that ends the weather, like any other of its own', async () => {
+  await screen();
+  await setDown(broken);
+  assert.equal(live.changes.filter(c => c.type === 'weather-failed').length, 1);
+  assert.equal(boxOf('thing'), null);
+  await live.step(3);
+  assert.deepEqual(live.failed(), []);
+  await bitTakesTheNext();
+});
+
+// ---------- what lies over the windows ----------
+
+test('a box can ask whether something lies over the windows there; a world that says nothing has none', async () => {
+  await screen();
+  const box = { x: 100, y: 100, width: 40, height: 10 }, over = (l, t, r, b) => { live.screen.over = [{ l: 900, t: 700, r: 950, b: 750 }, { l, t, r, b }]; };
+  assert.equal(overIn(box), false);
+  for (const [there, ...at] of [[true, 110, 90, 130, 200], [true, 90, 90, 101, 101], [true, 139, 109, 300, 300], [true, 105, 102, 110, 104], [true, 0, 0, 1000, 600],
+    [false, 80, 90, 100, 200], [false, 140, 90, 200, 200], [false, 90, 60, 200, 100], [false, 90, 110, 200, 200]]) {
+    over(...at);
+    await live.step();
+    assert.equal(overIn(box), there, at.join(' '));
+  }
+  const thing = giving('thing', { at: null });
+  thing.box = () => (overIn(box) ? null : box);
+  await put(thing);
+  assert.ok(boxOf('thing'));
+  over(110, 90, 130, 200);
+  await live.step(2);
+  assert.equal(boxOf('thing'), null);
+  live.screen.over = [];
+  await live.step();
+  assert.ok(boxOf('thing'));
 });
 
 // ---------- the companions' own gesture ends the same way ----------
