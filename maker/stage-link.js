@@ -63,6 +63,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   const kept = new Map(), calls = new Map();                   // type -> what holds until it's changed; call -> { answer, id }: who waits, and for which animation if it's one
   let asked = null, called = 0;                                // the move to play once the design is there: { key, answer, design }, or the animation: { id, answer, design, picture }
   let looping = null, resume = null;                           // the id of the animation this frame does over and over (or was told to), and of the one the next frame is to go on with
+  let goes = null;                                             // the id of the animation that goes on, as onState heard it last
   let on = null;                                               // the look of the picture that is on, as onState heard it last
   let wantsRest = false, seen = true, beatAt = 0, watchedAt = 0, loadedAt = 0, patience = 1;
 
@@ -135,12 +136,16 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       const next = isPictureName(look) ? look : null;
       if (next !== on) onState({ state: 'picture', look: on = next });
     },
-    looping({ design, key, reason }) { looping = isMadeId(key) ? key : null; onState({ state: 'looping', design, key: looping, reason }); },
+    looping({ design, key, reason }) {
+      looping = isMadeId(key) ? key : null;
+      if (looping) onState({ state: 'looping', design, key: goes = looping, reason }); else isOver(reason, design);
+    },
     played({ call, played, reason }) {
       const one = calls.get(call);
       calls.delete(call);
-      if (!played && one?.id && one.id === looping && ![...calls.values()].some(({ id }) => id === looping)) looping = null;
+      if (!played && (one ? one.id === looping : !call) && ![...calls.values()].some(({ id }) => id === looping)) looping = null;   // (call 0: the one a frame was to go on with)
       one?.answer({ played, reason });
+      isOver(reason);
     },
   };
   // Another frame, which goes on with what this one had.
@@ -149,6 +154,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     const id = looping ?? resume;
     load(good);
     resume = id;
+    isOver('paused');
   }
   function heard({ source, origin, data }) {
     if (!frame || source !== frame.contentWindow || origin !== location.origin || data?.stage !== number || !Object.hasOwn(HEARS, data.type)) return;
@@ -243,8 +249,8 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       if (id !== null && !isMadeId(id)) { no('unknown'); return; }
       if (id === null) {
         if (asked?.id) { asked.answer({ played: false, reason: 'stopped' }); asked = null; }
-        noMore('stopped');
-        looping = null;                                        // (a frame that is lost won't say so any more)
+        looping = resume = null;                               // (a frame that is lost can't say that it has stopped)
+        isOver('stopped');
         if (ready) put('loop', { id, call: 0 });
         no('stopped');
         return;
@@ -277,11 +283,14 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     put('loop', { id, call: calling(answer, id), design: good.n, ...(picture !== undefined && { picture }) });
   }
   function calling(answer, id) { if (id === resume) resume = null; else noMore('replaced'); calls.set(++called, { answer, id }); return called; }
-  // The next frame was to go on with an animation, and isn't any more. (It never heard of that one, so it can't say it.)
-  function noMore(reason) {
-    if (!resume) return;
-    resume = null;
-    onState({ state: 'looping', design: onIt?.n ?? 0, key: null, reason });
+  // The next frame was to go on with an animation, and isn't any more.
+  function noMore(reason) { resume = null; isOver(reason); }
+  // Whoever heard that an animation goes on hears that it's over, once, whichever way that came about: its frame says so, or the
+  // next one never begins with it. Asked after everything that can be its end.
+  function isOver(reason, design = onIt?.n ?? 0) {
+    if (!goes || looping || resume) return;
+    goes = null;
+    onState({ state: 'looping', design, key: null, reason });
   }
 
   // The design a move was asked for with won't be there any more.

@@ -495,13 +495,14 @@ test('... in a frame that says nothing any more it isn\'t to blame: the next one
 });
 
 test('... stopped while its frame says nothing any more, it stays stopped in the next one', async t => {
-  const { stage, first, say, pass, ask, loops, goes, lost, having } = looping(t);
+  const { stage, states, first, say, pass, ask, loops, goes, lost, having } = looping(t);
   await first();
   stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
   ask(MY, 2); await pass(50); await goes(MY);
   await pass(1500);
   stage.loop(null);
   await lost();
+  assert.deepEqual(states.findLast(({ state }) => state === 'looping'), { state: 'looping', key: null, reason: 'stopped' }, 'and that is said');
   await say('ready'); await say('shown', { design: 2 }); await pass(400);
   assert.deepEqual(loops(), []);
 });
