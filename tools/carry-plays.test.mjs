@@ -63,14 +63,17 @@ function assertSame(before, after, answer, about) {
   assert.deepEqual(cleanSource(answer.source), answer.source, `${about}: read again it's the same`);
   assert.deepEqual({ ...answer.source, colors: 0, names: 0, plays: 0, follows: 0 }, { ...after, colors: 0, names: 0, plays: 0, follows: 0 }, `${about}: nothing else is different`);
   assert.deepEqual(answer.source.plays.map(({ pictures, ...rest }) => [rest, pictures.map(({ ms }) => ms)]), after.plays.map(({ pictures, ...rest }) => [rest, pictures.map(({ ms }) => ms)]), `${about}: names, order and speeds`);
-  // (Only a color that nothing is drawn in any more isn't there.)
+  // (Only a color that nothing is drawn in any more isn't there, and its letter can be another one's by then. Not one that a skin speaks of.)
   const letters = new Set([...lettersUsed(answer.source), ...lettersOf({ pictures: answer.source.plays.flatMap(({ pictures }) => pictures) })]);
-  for (const [ch, color] of Object.entries(after.colors)) if (letters.has(ch) || Object.hasOwn(answer.source.colors, ch)) assert.deepEqual([answer.source.colors[ch], answer.source.names?.[ch]], [color, after.names?.[ch]], `${about}: its color ${ch}`);
+  const isDrawn = (ch, color) => lettersUsed(after).has(ch) || JSON.stringify(after.skins ?? []).includes(`"${ch}"`) || [...letters].some(one => answer.source.colors[one] === color);
+  for (const [ch, color] of Object.entries(after.colors)) if (isDrawn(ch, color) && (letters.has(ch) || Object.hasOwn(answer.source.colors, ch))) assert.deepEqual([answer.source.colors[ch], answer.source.names?.[ch]], [color, after.names?.[ch]], `${about}: its color ${ch}`);
   assert.equal(answer.squares, answer.plays.reduce((n, { pictures }) => pictures.reduce((all, { squares }) => all + squares, n), 0), `${about}: how many squares`);
   for (const { id, pictures } of answer.plays) for (const { i, art } of pictures) assert.equal(answer.source.plays.find(play => play.id === id).pictures[i].art, art, `${about}: its pictures`);
   after.plays.forEach((play, k) => { const into = answer.plays.find(({ id }) => id === play.id); if (!into?.pictures.length) assert.equal(answer.source.plays[k], play, `${about}: an animation nothing goes into is the same one`); });
   const [now, then] = [answer.source, after].map(source => new Set((made(source).plays ?? []).map(({ id }) => id)));
-  assert.deepEqual([...now].filter(id => !then.has(id)), [], `${about}: all of its animations play that played`);
+  // (A picture with less than four squares counts as empty: engine/design-check.js. Of a companion of five squares one can be left like that.)
+  const isEmpty = id => answer.source.plays.find(play => play.id === id).pictures.some(({ art }) => art.join('').replaceAll('.', '').length < 4);
+  assert.deepEqual([...now].filter(id => !then.has(id) && !isEmpty(id)), [], `${about}: all of its animations play that played`);
 }
 
 // ---------- what was done, and where ----------
@@ -684,12 +687,60 @@ test('ready legs go down with what is colored under the body and up with what is
   assert.ok(count.exact > 1000 && (count.exact + count.stroke) / Object.values(count).reduce((a, b) => a + b, 0) > 0.93, JSON.stringify(count));
 });
 
+test('legs go down together or not at all: something that somebody put under one foot is in the way of both', () => {
+  const plain = cleanSource(drawing(['BBBBBB', 'BKBBKB', 'BBBBBB', '......', '......'], { kind: 'legs', colors: { B: '#3388ff', K: '#111111' }, eyes: { how: 'painted', boxes: [[1, 1, 1, 1], [4, 1, 4, 1]] }, legs: { how: 'added', style: 'block', cols: [0, 4], width: 2, length: 2, color: '#884400' } }));
+  // It jumps in both pictures, and in the second one a stone lies under its left foot.
+  const looks = stone => ({ play: { id: playId(1), name: 'Jump', as: 'idle', view: 'front', times: 1, pictures: ['......', stone].map(last => ({ ms: 200, art: ['......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'LL..LL', 'LL..LL', last, '......'] })) }, colors: { B: '#3388ff', K: '#111111', L: '#884400', S: '#999999' } });
+  const before = keepPlay(plain, looks('.S....')).source, after = paint(before, 'front', [0, 1, 2, 3, 4, 5].map(c => [c, 3]), RED), { source } = carried(before, after);
+  const names = { '#3388ff': 'B', '#111111': 'K', '#884400': 'L', '#999999': 'S', [RED]: 'x' }, rows = source.plays[0].pictures.map(({ art }) => art.map(row => [...row].map(ch => (ch === '.' ? ch : names[source.colors[ch].slice(0, 7).toLowerCase()])).join('')));
+  assert.deepEqual(rows[0], ['......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', 'LL..LL', '......', '......']);
+  assert.deepEqual(rows[1], ['......', '......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', '.S....', '......']);
+});
+test('an animation begun after a tail or a wider body gets only what is new since then, and stands where it stood', () => {
+  const plain = cleanSource(drawing(['..BBBBBB..', '..BKBBKB..', '..BBBBBB..', 'AABBBBBBAA', '..BBBBBB..', '...L..L...'], { kind: 'legs', colors: { B: '#3388ff', K: '#111111', A: '#884400', L: '#1f78c2' }, eyes: { how: 'painted', boxes: [[3, 1, 3, 1], [6, 1, 6, 1]] } }));
+  const first = begun(plain, 'hop'), roomy = resize(first, 'front', { left: 0, top: 0, right: 4, bottom: 0 }), tail = [[8, 4], [9, 4], [10, 4], [11, 4], [12, 4]], wider = [[8, 0], [8, 1], [8, 2], [8, 4]];
+  for (const [what, larger] of Object.entries({
+    'a tail': paint(roomy, 'front', tail, '#ee00aa'),
+    // (Its arm stands one further out then.)
+    'one more column': paint(paint(paint(roomy, 'front', [[8, 3]], '#ee00aa'), 'front', wider, '#ee00aa'), 'front', [[10, 3]], '#884400'),
+  })) {
+    const later = begun(larger, 'hop', { n: 2 }), after = paint(later, 'front', [[4, 2], [5, 2]], RED), { source } = carried(first, after);
+    const [was, now] = [after, source].map(of => of.plays.at(-1).pictures.map(({ art }) => art));
+    assert.notDeepEqual(now, was, `${what}: the nose is in it`);
+    now.forEach((art, i) => assert.deepEqual(art.map((row, r) => [...row].map((ch, c) => (source.colors[ch] === RED ? was[i][r][c] : ch)).join('')), was[i], `${what}, picture ${i}: nothing but the nose is another`));
+  }
+});
+test('what somebody drew into a picture stays on the body where it was, also when that got taller over long wide legs', () => {
+  const plain = cleanSource(drawing(['.BBBBBBBBB.', 'BBBKBBBKBBB', 'BBBBBBBBBBB', 'BBBBBBBBBBB', '...........', '...........', '...........', '...........', '...........', '...........', '...........'], { kind: 'legs', colors: { B: '#3388ff', K: '#111111' },
+    eyes: { how: 'painted', boxes: [[3, 1, 3, 1], [7, 1, 7, 1]] }, legs: { how: 'added', style: 'block', cols: [-3, 7], width: 7, length: 7, color: '#884400' } }));
+  const hops = begun(plain, 'hop'), play = playOf(hops), { colors, follows } = playToOpen(hops, made(plain).design), top = art => art.findIndex(row => /[^.]/.test(row));
+  // One on its belly in each picture, two rows under its eyes.
+  const drawnIn = play.pictures.map(({ art, ...rest }) => ({ ...rest, art: art.map((row, r) => (r === top(art) + 3 ? `${row.slice(0, 5)}S${row.slice(6)}` : row)) }));
+  const before = keepPlay(plain, { play: { ...play, pictures: drawnIn }, colors: { ...colors, S: '#999999' }, follows }).source, after = paint(before, 'front', [4, 5].flatMap(r => Array.from({ length: 11 }, (_, c) => [c, r])), RED), { source } = carried(before, after);
+  const placesIn = of => playOf(of).pictures.map(({ art }) => art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && of.colors[ch].toLowerCase() === '#999999' ? [`${c - Math.floor(row.length / 2)},${r - top(art)}`] : []))).join(' '));
+  assert.deepEqual(placesIn(source), placesIn(before));
+  assert.equal(new Set(placesIn(source)).size, 1, placesIn(source).join(' | '));
+});
+test('a build that fails says so at each look, and the next one that works has its answer', () => {
+  const plain = everybody().find(([name]) => name === 'the shape block')[1](), before = begun(plain, 'hop'), after = strokesOn(before, 'front').nose;
+  let isBroken = true;
+  const carry = openCarry(before, { build: (...all) => { if (isBroken) throw new Error('no build'); return build(...all); } });
+  for (let i = 0; i < 2; i++) assert.throws(() => carry.look(after), /no build/);
+  isBroken = false;
+  assert.ok(carry.look(after).source);
+  // (Also when it's the companion as it is now that can't be built, and a few steps at a time.)
+  let count = 0;
+  const other = openCarry(before, { build: (...all) => { if (++count === 2) throw new Error('no build'); return build(...all); } }), until = () => { for (let i = 0; i < 1000; i++) { const answer = other.look(after, 0); if (answer) return answer; } return undefined; };
+  assert.throws(until, /no build/);
+  assert.deepEqual(until().plays, carry.look(after).plays);
+});
+
 // ---------- by chance ----------
 test('companions, animations and strokes by chance: nothing of anybody\'s is lost, and what went in is as its square is, in each skin', t => {
   const again = [], skinned = [], count = { something: 0, squares: 0, same: 0, nowhere: 0, different: 0 };
   for (let seed = SEED; seed < SEED + RUNS; seed++) {
     const about = `SEED=${seed} RUNS=1`, plain = seed % 3 ? anyWalker(seed) : anySource(seed);
-    if (!build(plain, { name: 'Pebble' }).design) continue;
+    if (!build(plain, { name: 'Pebble' }).design || plain.front.art.join('').replaceAll('.', '').length < 8) continue;     // (With nearly nothing drawn no animation of it can be kept.)
     // (In each animation somebody colored some squares in colors that nothing else has.)
     let before = plain;
     for (const [n, as] of [[1, 'idle'], [2, plain.kind === 'floats' ? 'fly' : 'walk'], [3, 'sleep']]) { const one = animated(before, as, seed * 3 + n, { id: playId(n), squares: seed % 4 }); if (one) before = given(before, one); }

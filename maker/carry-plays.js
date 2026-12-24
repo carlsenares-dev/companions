@@ -81,8 +81,9 @@ export function openCarry(before, { build }) {
       if (now?.after !== after) now = { after, work: carried(was, found, after, build), answer: undefined };
       const until = performance.now() + ms;
       while (!now.answer) {
-        const { done, value } = now.work.next();
-        if (done) now.answer = value;
+        let step;
+        try { step = now.work.next(); } catch (error) { now = null; throw error; }   // (A build that fails: the next look begins again.)
+        if (step.done) now.answer = step.value;
         else if (performance.now() >= until) return undefined;
       }
       return now.answer;
@@ -167,7 +168,7 @@ function* carried(was, found, after, build) {
     const into = intoPlay(change.things, looks), one = { id: play.id, pictures: [], left: into.left };
     for (const thing of into.has) left.delete(thing);
     if (into.goes.some(squares => squares.size)) {
-      const got = kept(source, play, into, change, was, is);
+      const got = kept(source, play, { ...into, isLater: into.has.size > 0 && isLater(play, looks, change, figure) }, change, was, is);
       yield;
       if (got.why) into.goes.forEach((squares, i) => { if (squares.size) one.left.push({ i, why: got.why, squares: squares.size }); });
       else { source = got.source; one.pictures = got.pictures; count += got.pictures.reduce((n, { squares }) => n + squares, 0); }
@@ -236,6 +237,12 @@ const isSameThing = (ch, was, is) => Object.hasOwn(was.colors, ch) && Object.has
 // Whether a view shows limbs of that kind that were added, so nobody can color them square by square: what is new where one was lies on the body.
 const isReady = (source, view, kind) => [view, 'front'].some(one => viewOf(source, one)?.[kind]?.how === 'added');
 
+// What is drawn of a companion as it's seen from a view, without its ready arms and legs: those stand at its edges, and say nothing about where the rest of
+// it is by now. (The build step puts a part of some legs into the body: they are what is under the drawing's last row.)
+function bodyOf({ source, figure }, view) {
+  const one = figure(view), rows = (viewOf(source, view) ?? source.front).art.flatMap((row, r) => (/[^.]/.test(row) ? [r] : [])), last = rows.at(-1) - rows[0] + 1 - one.high - one.under;
+  return [...one.squares].filter(([n, { part }]) => !(part === 'arms' && isReady(source, view, part)) && !(rowOf(n) > last && isReady(source, view, 'legs')));
+}
 // What was done to a companion as it's seen from a view: { way: from where a square of it was to where that is now, stays, isChanged, colors, on,
 // things, limbs } or null, so much is different.
 //   things   what hangs together of it, also at a corner: [{ kind, squares, touches }].
@@ -250,7 +257,7 @@ const isReady = (source, view, kind) => [view, 'front'].some(one => viewOf(sourc
 function doneIn(was, is, view, front) {
   const [one, other] = [was, is].map(its => its.figure(view));
   if (!one || !other) return null;
-  const colorsOf = figure => new Map([...figure.squares].map(([n, { color }]) => [n, color])), way = wayBetween(colorsOf(one), colorsOf(other));
+  const colorsOf = its => new Map(bodyOf(its, view).map(([n, { color }]) => [n, color])), way = wayBetween(colorsOf(was), colorsOf(is));
   const changes = new Map(), became = new Map();                // (became: a color -> what its squares have now -> how many of them)
   const along = ({ ch, color }) => (isSameThing(ch, was.source, is.source) ? solid(is.source.colors[ch]) : color);
   let apart = 0, all = other.squares.size;
@@ -325,7 +332,7 @@ function movedOut(one, other, way, things, kinds) {
   return kinds.flatMap(kind => one.parts[kind].flatMap((_, i) => {
     const [was, is] = [one, other].map(figure => its(figure, kind, i)), by = was.length && was.length === is.length ? is[0][0] - was[0][0] - way : 0;
     const isWhole = was.every(([n, { color }], k) => is[k]?.[0] === n + way + by && is[k][1].color === color), isLower = rowOf(by + at(0, 0)) !== 0;
-    if (!by || (isLower && kind !== 'legs') || !isWhole) return [];
+    if (!by || !isWhole) return [];
     const [over, under] = [rowOf(was[0][0] + way), rowOf(is[0][0])].sort((a, b) => a - b), isBetween = n => rowOf(n) >= over && rowOf(n) < under;
     const those = things.filter(({ squares }) => (isLower ? [...squares.keys()].some(isBetween) : is.some(([n]) => AROUND.some(step => squares.has(n + step)))));
     return those.length ? [{ squares: new Map(was.map(([n], k) => [n, is[k][1]])), by, takes: new Set(is.map(([n]) => n)), isLower, things: those }] : [];
@@ -422,7 +429,7 @@ function intoPlay(things, looks) {
   const has = new Set(), goes = looks.map(() => new Map()), left = [];
   for (const thing of things) {
     const all = looks.map(look => look?.said.get(thing));
-    if (all.some(one => one?.has)) { has.add(thing); continue; }
+    if (all.some(one => one?.has) || all.every(one => one?.isGone)) { has.add(thing); continue; }     // (A row that isn't there can look like a gap, but not in all.)
     all.forEach((one, i) => {
       if (!one) { left.push({ i, why: 'unsure', squares: thing.squares.size }); return; }
       for (const [n, to] of one.goes) goes[i].set(n, to);
@@ -432,7 +439,7 @@ function intoPlay(things, looks) {
   }
   // (Not when what moved it doesn't go in, nor when something else goes where it would stand.)
   const limbs = looks.map((look, i) => {
-    const isMoved = ({ things }) => things.some(thing => !has.has(thing) && look.said.get(thing).goes.size), isFree = ({ squares }) => [...squares].every(([n, letter]) => letter === EMPTY || !goes[i].get(n));
+    const isMoved = ({ things }) => things.some(thing => !has.has(thing) && look.said.get(thing).goes.size), isFree = ({ squares }) => [...squares].every(([n, letter]) => letter === EMPTY || !goes[i].has(n));
     return new Map((look?.limbs ?? []).filter(one => isMoved(one) && isFree(one)).flatMap(({ squares, under }) => [...squares, ...[...under].filter(([n]) => !goes[i].get(n))]));
   });
   return { goes, limbs, left: summed(left), has };
@@ -446,10 +453,11 @@ function summed(left) {
   return [...all.values()].sort((a, b) => a.i - b.i);
 }
 
-// One picture: { said, limbs }.
-//   said    thing -> { has: whether it's there already, isDone: whether all that can be seen of it is, goes: a Map as above, left: { unsure, theirs } }
+// One picture: { said, limbs, goes }.
+//   said    thing -> { has: whether it's there already, isGone: whether there is nothing where it was, for what is gone, isDone: whether all that can be seen of it is, goes: a Map as above, left: { unsure, theirs } }
 //   limbs   those that go further out in it, [{ things, squares: a square of the picture -> the letter that comes there, under: -> the `to` that comes there unless
 //           something else does }]
+//   goes    where the squares of the companion are in it
 // (Where nobody can say which of some rows is gone it's looked at in each way: the one with most of what was done in it counts, or, with none, the one with most
 // of its places and least of what somebody did there.)
 function lookedAt(picture, art, change, figure, shown) {
@@ -459,18 +467,21 @@ function lookedAt(picture, art, change, figure, shown) {
     const limbs = limbsIn(picture, art, now, change, figure, its), out = statesIn(picture, now, change, figure, its, limbs);
     const all = [...out.values()].flatMap(({ states }) => [...states.values()]), count = (...what) => all.filter(state => what.includes(state)).length;
     const there = count('has'), sure = there + count('done', 'goes') - count('theirs');
-    if (!best || there > best.there || (there === best.there && sure > best.sure)) best = { limbs, out, there, sure };
+    if (!best || there > best.there || (there === best.there && sure > best.sure)) best = { limbs, out, there, sure, goes: its.goes };
   }
-  return { said: new Map([...best.out].map(([thing, its]) => [thing, saidOf(thing, its)])), limbs: best.limbs };
+  return { said: new Map([...best.out].map(([thing, its]) => [thing, saidOf(thing, its)])), limbs: best.limbs, goes: best.goes };
+}
+// How the body went in a picture: as most of it did.
+function wayOfBody(of, figure) {
+  const ways = new Map();
+  for (const [n, m] of of) if (figure.squares.get(m).part === 'body') ways.set(n - m, (ways.get(n - m) ?? 0) + 1);
+  return [...ways].reduce((most, one) => (one[1] > most[1] ? one : most), [0, 0])[0];
 }
 // The limbs that stand further out, where nothing else is in their way there: they go there in the picture too, with the letters they have. Not when
 // one lies over the body, as nobody knows what color that would show in then. Legs go down or up together or not at all.
 function limbsIn({ left, top, shows }, art, now, { limbs, way: on }, figure, { goes, of }) {
   if (!limbs.length) return [];
-  // (How the body went: as most of it did.)
-  const ways = new Map();
-  for (const [n, m] of of) if (figure.squares.get(m).part === 'body') ways.set(n - m, (ways.get(n - m) ?? 0) + 1);
-  const [way] = [...ways].reduce((most, one) => (one[1] > most[1] ? one : most), [0, 0]);
+  const way = wayOfBody(of, figure);
   const all = limbs.flatMap(({ squares, by, takes, isLower, things }) => {
     const those = [...of].filter(([n, m]) => squares.has(m) && now.has(n)).map(([n]) => n), isIt = new Set(those);
     if (!those.length) return [];
@@ -494,7 +505,7 @@ function limbsIn({ left, top, shows }, art, now, { limbs, way: on }, figure, { g
 }
 // thing -> { states: a square of it -> "has", "done", "goes", "theirs", "unsure" or "hidden", places: the one in the picture, near: whether it's somewhere near }
 function statesIn({ shows }, now, { things, way, ...change }, figure, where, limbs) {
-  const out = new Map(), taken = new Set();
+  const out = new Map(), taken = new Set(), went = wayOfBody(where.of, figure) - way;
   for (const thing of things) {
     // (What moves a limb goes where that was, and it lies over what is under it in its new place.)
     const its = limbs.filter(one => one.things.includes(thing)), comes = new Map(its.flatMap(({ squares }) => [...squares])), isLeft = m => comes.get(m) === EMPTY;
@@ -511,9 +522,18 @@ function statesIn({ shows }, now, { things, way, ...change }, figure, where, lim
     if (thing.kind === 'new' && thing.touches.length && !thing.touches.some(isOn)) for (const [n, state] of states) if (state === 'goes') states.set(n, 'unsure');
     out.set(thing, { states, places, near: false });
   }
-  for (const [thing, one] of out) one.near = thing.kind === 'new' && isNearBy(thing, one);
+  for (const [thing, one] of out) {
+    one.near = thing.kind === 'new' && (isAlready(thing) || isNearBy(thing, one));
+    one.isGone = thing.kind === 'gone' && isAlready(thing);
+  }
   return out;
 
+  // Whether all of it is just where it is on the companion, whatever limb it's taken for there: in one that was begun later its arm stands further out
+  // already, and what is new beside that arm would be looked for even further out.
+  function isAlready({ squares }) {
+    const isBody = n => /^(body|eyes)$/.test(figure.squares.get(where.of.get(n))?.part);
+    return [...squares].every(([m, { to }]) => shows.get(m + went) === to?.color && now.get(m + went) === to?.color && !isBody(m + went));
+  }
   // Whether at least half of it is somewhere near, in its colors, and nothing else of the companion or of what was done.
   function isNearBy({ squares }, { states, places }) {
     const those = [...squares].flatMap(([m, { to }]) => (Number.isInteger(places.get(m)) ? [[places.get(m), to.color]] : []));
@@ -523,9 +543,9 @@ function statesIn({ shows }, now, { things, way, ...change }, figure, where, lim
     return range(-NEAR, NEAR).some(r => range(-NEAR, NEAR).some(c => isThere(r * WIDE + c)));
   }
 }
-function saidOf(thing, { states, places, near }) {
+function saidOf(thing, { states, places, near, isGone }) {
   const all = [...states.values()], count = (...what) => all.filter(state => what.includes(state)).length, n = all.length - count('hidden'), good = count('goes', 'done', 'has');
-  const one = { has: n > 0 && (count('has') >= n * HALF || near), isDone: n > 0 && count('done', 'has') === n, goes: new Map(), left: { unsure: 0, theirs: 0 } };
+  const one = { has: n > 0 && (count('has') >= n * HALF || near), isGone, isDone: n > 0 && count('done', 'has') === n, goes: new Map(), left: { unsure: 0, theirs: 0 } };
   if (n && good < n * HALF) { one.left[count('theirs') >= count('unsure') ? 'theirs' : 'unsure'] = n - count('done', 'has'); return one; }
   const eyes = new Map();                                      // an eye -> why it can't go in
   for (const [m, state] of states) { const { to } = thing.squares.get(m); if (to?.part === 'eyes' && /unsure|theirs/.test(state)) eyes.set(to.which, state); }
@@ -589,9 +609,9 @@ function placesOf({ squares }, { way, stays, isChanged }, figure, { goes, of }, 
 }
 
 // ---------- the animation with it ----------
-// The source with all of that in this animation, { source, pictures }, or { why }. goes, limbs: as above.
-function kept(source, play, { goes, limbs }, { way }, was, is) {
-  const figure = is.figure(play.view), frame = frameFor(play, goes, limbs, way, was.figure(play.view), figure, was.source.kind === 'floats');
+// The source with all of that in this animation, { source, pictures }, or { why }. goes, limbs: as above. isLater: whether it was begun after that.
+function kept(source, play, { goes, limbs, isLater }, { way }, was, is) {
+  const figure = is.figure(play.view), frame = frameFor(play, goes, limbs, isLater, way, was.figure(play.view), figure, was.source.kind === 'floats');
   if (!frame) return { why: 'size' };
   const { w, h, dc, isAnother } = frame, letterOf = lettersFor(source, play, figure, is);
   const pictures = play.pictures.map((one, i) => {
@@ -599,7 +619,7 @@ function kept(source, play, { goes, limbs }, { way }, was, is) {
     const dr = frame.drs[i], cells = Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => one.art[r - dr]?.[c - dc] ?? EMPTY));
     const put = (n, letter) => { const [c, r] = frame.cell(n, i); if (cells[r]?.[c]) cells[r][c] = letter; };
     for (const [n, letter] of limbs[i]) put(n, letter.color ? letterOf(letter) : letter);
-    for (const [n, to] of goes[i]) if (to || !limbs[i].has(n)) put(n, to ? letterOf(to) : EMPTY);
+    for (const [n, to] of goes[i]) put(n, to ? letterOf(to) : EMPTY);
     const { head } = one, clamp = (v, most) => Math.min(most, Math.max(0, v));
     return { ...one, art: cells.map(row => row.join('')), ...(head && { head: { cols: head.cols.map(c => clamp(c + dc, w - 1)), top: clamp(head.top + dr, h - 1) } }) };
   });
@@ -614,11 +634,21 @@ function kept(source, play, { goes, limbs }, { way }, was, is) {
   };
 }
 
+// Whether an animation was begun when the companion stood where it does now: with a tail or a wider body its middle is another one, and most of what is seen
+// of it in these pictures is where that puts it, not where it was.
+function isLater({ pictures }, looks, { way, stays }, { wide }) {
+  const w = pictures[0].art[0].length, later = colOf(way + at(0, 0)) - (w % 2 && wide % 2 === 0 ? 1 : 0), count = { there: 0, here: 0 };
+  if (!later) return true;
+  for (const look of looks) for (const [n, m] of look?.goes ?? []) if (stays(n)) { const by = colOf(m) - colOf(n); if (by === later) count.there++; else if (!by) count.here++; }
+  return count.there > count.here;
+}
+
 // How large the pictures are then: { w, h, dc, drs: how many columns there are more at the left, and for each picture how many rows at the top, isAnother:
 // whether that is anything else than before, cell(n, i): the column and the row of a square in one }, or null when that can't be.
-function frameFor({ as, pictures }, goes, limbs, way, was, is, floats) {
+function frameFor({ as, pictures }, goes, limbs, isLater, way, was, is, floats) {
   const [{ art }] = pictures, wide = art[0].length, high = art.length, { left, top, fits } = placeOfPicture(as === 'fly' && floats, art, was);
-  const [by, down] = [colOf(way + at(0, 0)), rowOf(way + at(0, 0))];
+  const isFull = isLater && as === 'fly' && floats && wide === is.wide && high === is.high, down = isFull ? 1 - high - is.under - top : rowOf(way + at(0, 0));
+  const by = isLater ? -Math.floor(wide / 2) - left : colOf(way + at(0, 0));        // (One that was begun later stands in the middle already.)
   // (From which column and row to which there is something to see in any of them.)
   let [c0, c1, r0, r1] = [Infinity, -Infinity, Infinity, -Infinity];
   const downs = pictures.map(({ art }, i) => {
@@ -627,7 +657,7 @@ function frameFor({ as, pictures }, goes, limbs, way, was, is, floats) {
     for (const [n, letter] of limbs[i]) if (letter !== EMPTY) shows.add(n); else if (!goes[i].get(n)) shows.delete(n);
     // It's taller or lower by now, and stands on the ground: in a picture only as far as that shows there, so that its feet stay as high as they are.
     const lowest = all => Math.max(...[...all].map(rowOf)), lower = shows.size && before.length ? lowest(before) - lowest(shows) : 0;
-    const its = fits ? down : Math.min(Math.max(lower, Math.min(0, down)), Math.max(0, down));
+    const its = fits || isFull ? down : Math.min(Math.max(lower, Math.min(0, down)), Math.max(0, down));
     for (const n of shows) { const [c, r] = [colOf(n) + by, rowOf(n) + its]; c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); }
     return its;
   });
@@ -636,7 +666,7 @@ function frameFor({ as, pictures }, goes, limbs, way, was, is, floats) {
     if (w > LARGEST || h > LARGEST || c0 < x || c1 >= x + w || r0 < y || r1 > last) return null;
     return { w, h, dc, drs, isAnother: w !== wide || h !== high || dc !== 0 || drs.some(dr => dr !== 0), cell: (n, i) => [colOf(n) + by - x, rowOf(n) + downs[i] - y] };
   };
-  if (fits) return frame(is.wide, -Math.floor(is.wide / 2), is.high, -is.under);
+  if (fits || isFull) return frame(is.wide, -Math.floor(is.wide / 2), is.high, -is.under);
   // As wide in odd or even as its drawing is now, and around all that was there or, when that is too much, around all there is to see.
   const around = (from, to, first) => { let w = 2 + is.wide % 2; while (-Math.floor(w / 2) > from || w - 1 - Math.floor(w / 2) < to) w += 2; return frame(w, -Math.floor(w / 2), 1 - first, 0); };
   return around(Math.min(c0, left + by), Math.max(c1, left + by + wide - 1), Math.min(r0, top + Math.min(...downs))) ?? around(c0, c1, r0);
