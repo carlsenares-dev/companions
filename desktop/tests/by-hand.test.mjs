@@ -144,6 +144,35 @@ test('in the editor the animations to pick have their pictures, and nothing of i
   await app.close();
 });
 
+test('the list of apps says how many there are and which have their icon, one that is picked or dropped what came of it', { timeout: 60000 }, async t => {
+  // (A white dot on a blue tile.)
+  const icon = size => Array.from({ length: size * size }, (_, i) => (Math.hypot(i % size - size / 2, Math.floor(i / size) - size / 2) < size / 4 ? [250, 250, 250, 255] : [30, 110, 240, 255])).flat();
+  const apps = [['barrow', 'Barrow', null], ['lantern', 'Lantern', icon]].map(([id, name, its]) => ({ id, name, category: null, files: [`${name}.app`], icon: its }));
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], apps } });
+  t.after(() => app.close());
+  await app.openOverlay(0);
+  const settings = await app.openSettings(), press = async on => { await settings.until(`!!document.querySelector('[data-focus="${on}"]:not([aria-disabled])')`, on); const did = await byHand(app, { does: 'press', on }); assert.ok(did.done, did.why); };
+  const PICTURES = `document.querySelector('.app-one:not([hidden]) .app-ways canvas')`, seen = async () => { const { apps: all, icons, without, first, ways, line: says } = await byHand(app, { does: 'look' }); return { all, icons, without, first, ways, says }; };
+  assert.deepEqual(await seen(), { all: undefined, icons: undefined, without: undefined, first: undefined, ways: undefined, says: undefined });
+  for (const on of ['makeentry', 'made:app']) await press(on);
+  await settings.until(`!!document.querySelector('.tile-pick canvas') && !!document.querySelector('.tile-pick[aria-disabled]')`, 'both are known');
+  assert.deepEqual(await seen(), { all: 2, icons: 1, without: 1, first: 'apps:app:lantern', ways: undefined, says: undefined });
+  await press('apps:app:lantern');
+  await settings.until(`!!${PICTURES}`, 'its companions');
+  const { all, ways, says } = await seen();
+  assert.equal(all, undefined, 'the list is out of sight');
+  assert.ok(ways >= 1 && ways <= 3, `${ways}`);
+  assert.ok([STRINGS['apps.whichOne'], STRINGS['apps.onlyOne']].includes(says), says);
+  await press('makeentry');
+  assert.equal((await seen()).ways, undefined);
+  assert.equal((await byHand(app, { does: 'drop', name: 'Lantern.app', bytes: [] })).done, true);
+  await settings.until(`!!${PICTURES}`, 'what comes of one that was dropped');
+  await press('apps:use');
+  await settings.until(`document.querySelector('.main h1')?.textContent === 'Lantern'`, 'its page');
+  assert.equal(app.kept.files.size, 1);
+  assert.deepEqual(app.errors, []);
+});
+
 // What the live test does with it (live/checks.mjs), on these pages: what it presses is there, and what it reads in the file
 // and in the log is what comes of a picked animation.
 test('an animation picked in the editor is in the file after "Use it", and the companion on the screen plays it to its end', { timeout: 60000 }, async t => {

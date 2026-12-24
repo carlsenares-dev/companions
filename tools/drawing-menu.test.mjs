@@ -51,7 +51,7 @@ function start(t, own = {}) {
   t.after(() => { menu.destroy(); undo.destroy(); });
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   return {
-    menu, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), button: id => menu.copyButton(worn[id]), state: about => { state = about; },
+    menu, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
     // "Use it" is pressed, and what the editor hands over is still being checked.
     checking(work) { using = work.finally(() => { using = null; }); },
     // A button on "Make your own", and all that stands there.
@@ -365,6 +365,15 @@ test('a copy of one of ours opens with its name; left without a change nothing i
   const [kept, ...others] = m.did().filter(what => what.startsWith('keep'));
   assert.match(kept, /^keep my-[a-z0-9]{12} B$/);
   assert.deepEqual(others, []);
+});
+
+test('the editor is told of a copy that it begins, so its colors get their names there, and of what goes on that it doesn’t', async t => {
+  const m = start(t, OURS);
+  m.menu.openCopy('clawd', 'made:copy');
+  await painted();
+  assert.deepEqual([m.given().source, m.begins()], ['copy of clawd-here', true]);
+  await m.open('my-2');
+  assert.deepEqual([m.given().source, m.begins()], ['A', false]);
 });
 
 test('no button for one that can’t be copied, one somebody made, or without a host that copies', t => {

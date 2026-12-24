@@ -5,7 +5,7 @@
 // The editor's place over the list and the page, and what holds from opening it until it's left, whichever way, is in
 // visits.js, for whatever else is colored in the menu too. Here is what is so for a companion only (mine).
 import { can } from '../engine/catalog.js';
-import { newMadeId } from '../engine/made-file.js';
+import { newMadeId } from '../engine/made-name.js';
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
 import { afterPaint, h, icon, note } from './dom.js';
@@ -41,11 +41,11 @@ export function createDrawingMenu(ctx) {
 
   // ---------- the visit ----------
   // Its own: canChoose, nothing is there yet, so somebody may take a ready shape in it (leaving). way: which page of the first question
-  // it began from then, if any. opensWith: { source, name }. whenKept: see openNew.
+  // it began from then, if any. opensWith: { source, name, begins (as in createEditor) }. whenKept: see openNew.
   const mine = visits.add({
     what: 'source',
     open: (v, on) => {
-      const { source, name } = v.opensWith, editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action), ...on });
+      const { source, begins, name } = v.opensWith, editor = ctx.open(v.el, { source, begins, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action), ...on });
       v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
       return editor;
     },
@@ -74,7 +74,7 @@ export function createDrawingMenu(ctx) {
     },
   });
   const isOn = id => runtime.getOptions().companions.includes(id);
-  const begin = (id, { source, name }, from, canChoose, whenKept = null) => mine.begin({ id, from, canChoose, way: null, whenKept, opensWith: { source, name }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
+  const begin = (id, { source, begins = false, name }, from, canChoose, whenKept = null) => mine.begin({ id, from, canChoose, way: null, whenKept, opensWith: { source, begins, name }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
 
   // from: the key (data-focus) of what opened it.
   async function open(id, from) {
@@ -99,7 +99,7 @@ export function createDrawingMenu(ctx) {
       let copy = null;
       try { copy = ctx.copy.of(design); } catch (error) { console.error(error); }
       if (!copy) { tell(t('made.noCopy', { name })); return; }
-      begin(newMadeId(), { source: copy.source, name: t('editor.myCopy', { name }) }, from, false);
+      begin(newMadeId(), { source: copy.source, begins: true, name: t('editor.myCopy', { name }) }, from, false);
     });
     copying = { id, stop };
     undo.say(t('made.copying', { name }));

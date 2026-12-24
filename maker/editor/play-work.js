@@ -11,7 +11,8 @@
 //   colors, follows   as layPlays takes them. For one of ours those of the animation's file, and nothing for a new one. For a
 //              companion that somebody made always all colors of its source, and the one `follows` its animations share
 //   reserved   only for one that somebody made, and always then: the letters of `colors` that something else uses (its drawing, its
-//              skins, its other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
+//              other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
+//   later      letters that a new color gets only when there is no other: a skin says something about them (freeLetter in ../source.js)
 //   on         only with the file of one of ours: its "on". It comes back as it was, until somebody begins again
 //   others     { plays, colors, follows }: the companion's other animations, just as layPlays is given them. One for the same
 //              moment is left out by itself (only for now and then there are several). They never decide whether this one can be kept,
@@ -110,6 +111,7 @@
 //   as it was     its own: what has that color already and is colored in it again, and what is moved, turned over, or copied here
 //   recolored     (one color changed in all pictures) its own, which follows nothing from then on. A reserved letter stays as it
 //                 is, and its squares get another one: one of the source's that has the new color all the while, else a new one
+//   begun with    (the companion as it stands) the source's that has that color: standingFigure
 // A new letter is one that no step Undo knows has, as long as there are some, and one that nothing has any more is left out in the end
 // (out.colors).
 // There can be 32 letters in a file, 64 with those of a source. When all are in use and one more is needed, two that show in one
@@ -200,7 +202,7 @@ function edgesOf(pictures) {
 const lonely = art => art.reduce((n, row) => n + [...row].filter((ch, c) => ch !== '.' && row[mirrorColumn(c, row.length)] === '.').length, 0);
 const haveHalves = (pictures, figure) => pictures.every(({ art }) => lonely(art) <= Math.min(figure ? lonely(figure.art) : Infinity, art.join('').replaceAll('.', '').length * ALONE));
 
-export function createPlayWork({ design, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
+export function createPlayWork({ design, play = null, colors, follows = {}, reserved, later = [], on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
   { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null } } = {}) {
   const inFile = !reserved, mine = play?.id ?? id, { body } = design;
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
@@ -223,7 +225,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   // same color, and the figure in only those. figure null: nothing can be made of it.
   function standing(view) {
     if (!stands[view]) {
-      const figure = standingFigure(design, view, inFile ? {} : { colors: sourceColors() }), first = {}, alike = Object.fromEntries(Object.entries(figure?.colors ?? {}).map(([ch, color]) => [ch, (first[solid(color)] ??= ch)]));
+      const figure = standingFigure(design, view, inFile ? {} : { colors: sourceColors(), later }), first = {}, alike = Object.fromEntries(Object.entries(figure?.colors ?? {}).map(([ch, color]) => [ch, (first[solid(color)] ??= ch)]));
       stands[view] = { figure, head: figure && headOn(figure, design, view), alike, plain: figure && { ...figure, art: swapped(figure.art, alike) } };
     }
     return stands[view];
@@ -254,7 +256,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   // The letters that aren't this animation's alone.
   const shared = new Set([...(reserved ?? []), ...Object.keys(givenColors).filter(ch => !usedAtFirst.has(ch))]);
   const history = createHistory(opened()), now = () => history.now(), places = new WeakMap();   // places: a step -> { before, after }: the picture it was made on, and the one that was shown then
-  const taken = new Set([...Object.keys(givenColors), ...(reserved ?? [])]);   // the letters any step has
+  const taken = new Set([...Object.keys(givenColors), ...(reserved ?? []), ...later]);   // the letters any step has, and those that come last
   let open = 0, anew = false;                                  // the picture on the grid; whether somebody chooses once more how to begin
   let asked = { as: !play && has(wanted) && startsOf(wanted).length ? wanted : 'idle', view: null };   // what is chosen for beginning (view null: the usual one)
 

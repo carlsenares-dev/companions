@@ -1173,7 +1173,9 @@ editor every animation to pick gets its picture, and one that is picked there ("
 "Now and then") is in the companion's file after "Use it", and is what the companion on the screen plays,
 to its end, when Show me asks for it; that companion is then deleted. A skin for Bit that is colored when the window closes, in
 the same moment, is on Bit's page as unfinished afterwards; where it can't be saved the window stays open and says so, and closes
-as soon as it can. The drop is a drop event with a real
+as soon as it can. The apps installed on this computer are in the list of "From an app" with their icons, and the first of them
+has companions to choose from; Safari or Microsoft Edge, dropped on the window, becomes one that is saved and stands on the screen.
+Of the list the results only say counts. The drop is a drop event with a real
 `File` in it, given to the page. Whether the web view hands the page a file dragged from the system has to
 be tried by hand.
 

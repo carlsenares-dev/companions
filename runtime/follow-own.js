@@ -18,6 +18,8 @@
 //                                stays the very same, so whatever it's doing goes on. True once it has them; false when it isn't here
 //   own.chosen(id)               its settings may be others now: another animation is picked, or one is switched on or off
 //   own.base(id)                 its design as it was loaded or replaced last, with nothing of this laid in; null when it isn't here
+//   own.state(id)                { again, gone, rests } as the last `change` of type "own" had them, of one that is here: copies, all
+//                                empty when nobody has made anything for it
 //   own.fault(me, error)         it couldn't be drawn. True when a picture of one of these animations was on: that one rests from now
 //                                on, and the companion goes on
 //
@@ -116,6 +118,7 @@ export function followOwn({ all, change, report }) {
       if (isSame) now.set(id, { ...laid, wants }); else wear(id, next);
     },
     base: id => now.get(id)?.base ?? null,
+    state: id => { const { again, gone, rests } = now.get(id); return structuredClone({ again, gone, rests }); },
     fault(me, error) {
       const play = me && pictureOf(me);
       return !!play && rest(me, play, error);

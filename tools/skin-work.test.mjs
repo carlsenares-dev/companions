@@ -9,6 +9,9 @@ import { cleanOwnSkin } from '../engine/own-file.js';
 import { createSkinWork } from '../maker/editor/skin-work.js';
 
 const load = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
+// (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
+// id has none of that: each of its looks is a pose by itself.)
+const alone = () => ({ ...load('kratt'), id: 'kratt-alone' });
 const ID = 'my-000000000001', RED = '#ff0000', LIME = '#00ff01', BLUE = '#0000ff';
 const spot = ([c, r]) => [c + 0.5, r + 0.5];
 
@@ -187,7 +190,7 @@ test('the side opens with what followed from the front, and what is colored ther
 });
 
 test('another pose goes on the grid by itself, in plain colors and back, and Undo leads there again', () => {
-  const one = open('kratt'), first = one.work.poses[0];
+  const one = open(alone()), first = one.work.poses[0];
   one.work.mirror(); one.work.tool('pencil'); one.work.choose(RED); one.press(one.find({ key: 'front' }, 30));
   one.work.pose(first.id);
   assert.deepEqual([one.work.state().pose.id, one.work.picture().key, one.work.here()], [first.id, first.poses[0], 'colored']);
@@ -197,7 +200,7 @@ test('another pose goes on the grid by itself, in plain colors and back, and Und
   one.work.plain(true);
   assert.deepEqual([one.work.here(), one.colorAt(place)], ['plain', was]);
   assert.equal(one.work.states().find(({ id }) => id === first.id).state, 'plain');
-  keeps(load('kratt'), one.result());
+  keeps(alone(), one.result());
   one.work.plain(false);
   assert.deepEqual([one.work.here(), one.colorAt(place)], ['colored', LIME], 'what was corrected there is back');
   one.work.back();
@@ -209,7 +212,7 @@ test('another pose goes on the grid by itself, in plain colors and back, and Und
 });
 
 test('a pose has pixels to hide only once somebody painted, not when a part has another color', () => {
-  const { work, press, find } = open('kratt'), square = find({ key: 'front', letter: 'Y' });
+  const { work, press, find } = open(alone()), square = find({ key: 'front', letter: 'Y' });
   press(square);
   work.pose('front.oh');
   assert.deepEqual([work.here(), work.hasPixels()], ['colored', false]);

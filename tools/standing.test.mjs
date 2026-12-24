@@ -125,6 +125,9 @@ test('with colors given: the first letter that has it, a new color the first fre
   });
   // (The letter a square follows is one that stays what it is, if there is such a one: not one of an eye that shuts.)
   assert.deepEqual(standingFigure({ ...design, body: { ...design.body, eyes: { style: 'none', at: [], closed: { b: 'K' } } } }, 'front', { colors: { m: '#ff0000' } }).follows.m, 'a');
+  // One of `later` only when no other is free.
+  const given = { A: '#111111', m: '#ff0000', C: '#208040' }, blue = later => { const { colors } = standingFigure(design, 'front', { colors: given, later }); return Object.keys(colors).find(ch => colors[ch] === '#0000ff'); };
+  assert.deepEqual([blue(['B', 'D']), blue(['A', 'Z']), blue([...PAINT_LETTERS])], ['E', 'B', 'B']);
 });
 
 test('more colors than there are letters: those with the fewest squares take the nearest of the others', () => {

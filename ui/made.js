@@ -1,7 +1,7 @@
 // A person's own companions in the menu (panel.js, with the host's `made`): what happens to the files they
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), made-page.js and made-card.js draw it; those that were deleted: made-deleted.js.
-import { newMadeId } from '../engine/made-file.js';
+import { newMadeId } from '../engine/made-name.js';
 import { t } from './strings.js';
 import { companionName, groupOf } from './content.js';
 import { h, icon, note } from './dom.js';

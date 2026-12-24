@@ -8,7 +8,9 @@
 //   shown.skins[id] = coloring.worn();                        // for the preview, a copy of the design
 //   const skin = coloring.result();                           // for the file (writeSkin in engine/own-file.js)
 //
-// design: one of ours or a made companion's, checked; it's never changed. What is colored is one of three:
+// design: one of ours or a made companion's, checked; it's never changed. A made one's brings the names of its colors ("names" of its
+// source, engine/made-source.js), and a skin notes those of the letters it knows ("of"): so it says for good which thing each of its
+// colors is for. What is colored is one of three:
 //   skin        one that is kept, as cleanOwnSkin (engine/own-file.js) gives it. Its id and its name stay.
 //   from        the key of one of the companion's skins to start from. One with only colors gives its colors, as if they
 //               had been chosen, and moving says that its effect stays behind. One with more (drawings, things, a hat,
@@ -34,7 +36,8 @@
 //               "unsure"   it would follow, but too little of the paint finds its place: plain colors
 //               "plain"    plain colors, because the person wants them there. For all steps of an idle animation when it's
 //                          wanted for one, and for a painted one that the engine shows plain because of such a one
-//                          (Opened again, one that would be unsure anyway is unsure: the file has the same for both.)
+//                          (Opened again, one that would be unsure anyway is unsure, unless one of its group isn't seen
+//                          painted because of it: the file has the same for both.)
 //   group       the keys shown quickly one after the other with it, and its own. They are judged together
 // Plain colors: each letter has the color chosen for it, else the paint most of its squares in front have.
 //
@@ -77,7 +80,9 @@
 //
 // result() is the skin for the file, or { problem }: "unchanged" (a new one like the one it started as) or "colors" (more
 // than 64 in it). A kept one that nobody changed is the very object that came in, also when we drew the companion anew
-// since. worn() is what the engine draws for the skin as it is now, so what is seen is what is kept.
+// since. One on a companion somebody made that only got another name is what came in with that name: a color in it can wait for
+// something that isn't there now (counted in source.js), and nothing of that is seen here. worn() is what the engine draws for the
+// skin as it is now, so what is seen is what is kept.
 //
 // What is given out belongs to the coloring: read it, don't write to it.
 
@@ -87,6 +92,7 @@ import { lightness, ramp } from '../engine/color.js';
 import { PAINT_LETTERS, isLetter } from '../engine/design-check.js';
 import { cleanName } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
+import { namesOf } from '../engine/own-file.js';
 import { areAlike, behindOf, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { createHistory } from './source.js';
@@ -444,15 +450,16 @@ export function openColoring(design, { skin, from, id, name } = {}) {
   // in it all the same, or it would be gone from the file.)
   function wornIn(state, shown, propped) {
     const grids = new Map([...shown].map(([key, { ink }]) => [key, propped.get(key) ?? ink])), { inks, lettered } = asWritten([...grids.values()], state.inks);
+    const palette = Object.fromEntries(Object.entries(it.ours).filter(([key]) => key.length > 1 || it.drawn.has(key) || Object.hasOwn(state.colors, key))), of = namesOf(design.names, key => Object.hasOwn(palette, key));
     const whole = { ...about, name: state.name,
-      palette: Object.fromEntries(Object.entries(it.ours).filter(([key]) => key.length > 1 || it.drawn.has(key) || Object.hasOwn(state.colors, key))),
-      colors: { ...state.colors }, inks, drawings: Object.fromEntries([...grids].map(([key, ink]) => [key, { on: it.today.get(key), ...(ink ? { ink: lettered(ink) } : { plain: true }) }])) };
+      palette, ...(of && { of }), colors: { ...state.colors }, inks, drawings: Object.fromEntries([...grids].map(([key, ink]) => [key, { on: it.today.get(key), ...(ink ? { ink: lettered(ink) } : { plain: true }) }])) };
     return { whole, worn: fitSkin(whole, design).skin, lettered };
   }
   function resultOf(state) {
     begun ??= workOut(first).whole;
     const { whole } = workOut(state), isUnchanged = same(whole, begun);
     if (skin && isUnchanged && !kept.another) return skin;
+    if (kept?.isTheirs && same({ ...whole, name: begun.name }, begun)) return { ...skin, name: whole.name };
     if (!skin && isUnchanged) return { problem: 'unchanged' };
     if (Object.keys(whole.inks).length > PAINT_LETTERS.length) return { problem: 'colors' };
     // (It's said about the skin and is no part of it: no file has it, whoever writes the skin as it is.)
@@ -461,7 +468,7 @@ export function openColoring(design, { skin, from, id, name } = {}) {
 
   // ---------- opening one that is kept ----------
   // The state it's in on the companion of today. Which of its drawings followed isn't in the file: those that have just
-  // what they would get now do. { state, lost, another }
+  // what they would get now do. { state, lost, another, isTheirs (somebody made the companion) }
   function openKept() {
     // (What somebody made keeps all paint that finds its place: there the fit says what is kept of today's drawings.)
     const fit = fitSkin(skin, design), drawings = fit.stayed?.kept ?? Object.fromEntries(withNewNames(new Map(Object.entries(skin.drawings)), it.today)), has = key => Object.hasOwn(drawings, key);
@@ -500,11 +507,17 @@ export function openColoring(design, { skin, from, id, name } = {}) {
     const bareLimbs = firsts.filter(key => key !== 'front' && !has(key)), looks = plainLooks(new Map(VIEWS.map(view => [view, { ink: isPlain(view) ? null : state.grids.get(view) ?? followers.get(view) }])), state);
     for (const key of bareLimbs) state.grids.set(key, looks(key));
     if (bareLimbs.some(key => isPainted(state.grids.get(key)))) followers = settle();
-    // One kept plain that would have paint now was wanted so. Of the others nobody knows, and they show the same. For a
-    // step of an idle animation it's all of them.
-    for (const key of it.today.keys()) if (isPlain(key) && (firsts.includes(key) || followers.get(key))) for (const one of it.about.get(key).together) state.plain.add(one);
+    // One kept plain that would have paint now was wanted so. So was one that keeps the paint of another of its group from being
+    // seen: an unsure one would have a grid beside that (workOut), though not beside one that is seen. Of the others nobody knows,
+    // and they show the same. For a step of an idle animation it's all of them; one beside a painted step is from before they were
+    // steps of the same, and the paint stays.
+    const hasPaint = key => has(key) && !!inkOf(key), isBeside = key => it.about.get(key).mates.some(one => one !== key && hasPaint(one) && !given[one]);
+    for (const key of it.today.keys()) if (isPlain(key) && (firsts.includes(key) || followers.get(key) || isBeside(key))) {
+      const { together } = it.about.get(key);
+      if (!together.some(hasPaint)) for (const one of together) state.plain.add(one);
+    }
     const isRenamed = key => mine.some(one => !Object.hasOwn(skin.drawings, one) && same(drawings[key], { on: it.today.get(one), ink: inkOf(one) }));
-    return { state, lost: fit.stayed?.lost ?? hadPaint.filter(key => (it.today.has(key) ? !inkOf(key) : !isRenamed(key))), another: false };
+    return { state, lost: fit.stayed?.lost ?? hadPaint.filter(key => (it.today.has(key) ? !inkOf(key) : !isRenamed(key))), another: false, isTheirs: !!fit.stayed };
   }
 }
 
