@@ -1,7 +1,7 @@
 // What somebody might color on a companion of their own, for tests of maker/carry-plays.js.
 //   everybody()                    [[a name, () => its source or null]]: the ready shapes, the drawings kept in tools/maker and a copy of every companion there is
 //   strokesOn(source, view)        { a word for it: the source with that stroke }, those there is a place for: a nose, an eye by hand in two colors, cheeks,
-//                                  a stripe, a horn, a tail, the end of an arm or a leg, a bald spot ("gone") and a hole
+//                                  a stripe, a horn, a tail, two more columns beside its body, the end of an arm or a leg, a bald spot ("gone") and a hole
 //   anyStroke(source, view, seed)  the source with one by chance: some squares side by side in one color, a new one or one it has, or erased, now and then
 //                                  over the edge of its drawing. The same number always gives the same.
 // STROKE and SECOND are the colors nobody else has.
@@ -52,6 +52,7 @@ export function strokesOn(source, view) {
   put('stripe', all.filter(q => q[1] === Math.min(low, under + 3)));
   put('horn', [1, 2, 3].map(i => [middle, highest - i]));
   put('tail', [1, 2, 3].map(i => [edge + i, row]));
+  put('wider', range(Math.floor((3 * top + low) / 4), Math.floor((top + 3 * low) / 4)).flatMap(r => { const last = most(all.filter(q => q[1] === r), 0); return Number.isFinite(last) ? [[last + 1, r], [last + 2, r]] : []; }));
   put('arm', end('arms'));
   put('leg', end('legs'));
   put('gone', all.filter(q => q[1] === top).slice(0, 2), null);
