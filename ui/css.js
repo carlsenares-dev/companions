@@ -15,8 +15,6 @@ const rules = String.raw`
 &, & * { box-sizing: border-box; }
 & [hidden] { display: none !important; }
 & button, & input { font: inherit; color: inherit; }
-/* (An iPhone zooms the page in at any field with smaller letters, and it stays that way.) */
-@media (pointer: coarse) { & input:is([type="text"], [type="search"]) { font-size: 16px; } }
 & button { cursor: pointer; }
 & button:focus-visible, & input:focus-visible, & [tabindex]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 & .ic { display: inline-grid; place-items: center; flex: none; }
@@ -380,6 +378,7 @@ const rules = String.raw`
 & .btn[aria-pressed="true"] { color: var(--acc-text); background: var(--acc-soft); border-color: var(--acc-line); }
 & .made-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 13px; border-top: 1px solid var(--line); }
 & .made-does { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+& .made-does .hint { flex: 1 1 180px; align-self: center; }
 & .hint.of-file { margin-top: 8px; text-align: right; }
 & .hint.of-file + .hint.of-file { margin-top: 2px; }
 

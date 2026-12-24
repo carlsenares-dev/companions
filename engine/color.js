@@ -32,11 +32,12 @@ export function blendHex(a, b, t) {
   return rgbToHex(p.map((v, i) => v + (q[i] - v) * t));
 }
 
-const toLinear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+// One channel, 0..1, as linear light, and back. The mean of several pixels is taken in linear light.
+export const toLinear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
-export function toLab(hex) {
-  const [r, g, b] = hexToRgb(hex).map(v => toLinear(v / 255));
+export const toLab = hex => linearToLab(hexToRgb(hex).map(v => toLinear(v / 255)));
+export function linearToLab([r, g, b]) {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);

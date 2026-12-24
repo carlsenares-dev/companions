@@ -22,7 +22,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
-import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
+import { ABILITIES, ROOT, WITHOUT_CARE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const BUDGET = 120 * 1000;                       // bytes of gzip for the script, however many companions
@@ -62,6 +62,10 @@ const licenseTexts = licenses();                 // (stops here when one is miss
 // Two fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
 // WITHOUT_CARE instead (web/parts.mjs).
 const CARE = 'engine/careful.js';
+// Skins somebody made for a companion (runtime/own-skins.js) come from the files a host keeps, and no website keeps any: the
+// script has this instead. (Once a website does, this goes. Fitting them to a design takes 5 kB.)
+const WITHOUT_OWN = `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
+  set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`;
 // The website has no weather (runtime/weather.js) yet: the script has this in its place.
 const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
   set() {}, step() {}, draw() {}, level: () => 'still', counts: () => null, destroy() {} });
@@ -96,7 +100,7 @@ addPart('directed', "export * from './web/directed.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js and
 // paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, for runtime/follow-own.js and weather.js and for the table of reaches.
+// engine/paint.js, for runtime/own-skins.js and weather.js and for the table of reaches.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
@@ -104,7 +108,7 @@ const loaders = sources => ({
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     b.onLoad({ filter: /[\\/]runtime[\\/]weather\.js$/ }, () => ({ contents: WITHOUT_WEATHER, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
-    b.onLoad({ filter: /[\\/]runtime[\\/]follow-own\.js$/ }, () => ({ contents: WITHOUT_OWN, loader: 'js' }));
+    b.onLoad({ filter: /[\\/]runtime[\\/]own-skins\.js$/ }, () => ({ contents: WITHOUT_OWN, loader: 'js' }));
     for (const [name, contents] of Object.entries(sources)) {
       b.onLoad({ filter: new RegExp(String.raw`[\\/]` + name.replace('/', String.raw`[\\/]`) + String.raw`\.js$`) }, () => ({ contents, loader: 'js', resolveDir: WEB }));
     }

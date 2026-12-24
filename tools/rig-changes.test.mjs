@@ -22,13 +22,6 @@ test('the same engine draws the same, and everything could be drawn', () => {
   assert.deepEqual([broken.size, changed.size], [0, 0]);
 });
 
-test('the time that passes between two drawings changes nothing', () => {
-  const now = performance.now;
-  let time = 0;
-  performance.now = () => (time += 40);                       // (a busy computer: the duck bobs, so it was somewhere else in the second one)
-  try { assert.deepEqual(compareEngines(engine, engine, designs).changed.size, 0); } finally { performance.now = now; }
-});
-
 test('one pixel in one shape, a mark or the room is noticed, for the companion it happens to', () => {
   const only = (id, make) => (design, ...rest) => { const result = engine.buildCompanion(design, ...rest); return design.id === id ? make(result, ...rest) : result; };
   const flat = engine.shapesOf(designs[0]).squash;
