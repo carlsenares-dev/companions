@@ -2,6 +2,7 @@
 // ui/lost.js). In WebKit it really does: page.swift ends it, and every canvas is empty. In Chrome the menu's canvases are only
 // emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that).
 // Returns a JSON list of { what, saw, ok }.
+const { openColoring } = await import('/maker/coloring.js');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -64,6 +65,23 @@ try {
   await pause(100);
   await until(all, 'the pictures at the end of the list');
   check('so have those that come into view later', `${pictures().length} pictures`, all());
+
+  // Skins of one's own on a companion's page: a tile, and the line of one that isn't finished.
+  const { skins, panel } = window.__companion, used = await skins.open('bit'), begun = await skins.open('bit');
+  const red = ({ id, editor }, name) => { const work = openColoring(editor.design, { id, name }); work.choose(['B'], '#e5484d'); return work.result(); };
+  await skins.use('bit', used.id, { skin: red(used, 'Sunset'), name: 'Sunset' });
+  await skins.keep('bit', begun.id, red(begun, 'Half done'), 'Half done');
+  panel.choose('bit');
+  await until(() => on(`skin:continue:bit:${begun.id}`), 'the line of the unfinished one');
+  on(`skin:continue:bit:${begun.id}`).scrollIntoView({ block: 'center' });
+  const its = () => [on(`own:${used.id}`), on(`skin:continue:bit:${begun.id}`).closest('.draft')].map(el => look(el.querySelector('canvas')));
+  await until(() => its().every(Boolean), 'the pictures of the skins');
+  const worn = its();
+  await lose();
+  const none = its();
+  comesBack();
+  await until(() => its().every(Boolean), 'the pictures of the skins again', 10000).catch(() => {});
+  check('so have one’s own skins on a companion’s page', `${none.filter(one => !one).length} of 2 empty, then at most ${Math.max(...its().map((one, i) => apart(one, worn[i]))).toFixed(2)} % of one is different`, !none.some(Boolean) && its().every((one, i) => same(one, worn[i])));
 
   // The drawing somebody works on.
   await click('makeentry'); await click('made:color'); await click('start:noLegs'); await click('start:empty');

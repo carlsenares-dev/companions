@@ -379,12 +379,9 @@ function numberOf(as, pictures, back) {
 // that never walks, flying for one that doesn't float) or "size" (they don't go with its main drawing: flying they have to be exactly
 // as large, so a hop, which needs room above it, can't fly).
 export function retimed(play, { design, floats = false, as = play.as, set = [] }) {
-  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), play.pictures[0].art, as) ? 'size' : null;
-  return why ? { play: null, less: [], why } : numbered(play, { as, set });
-}
-// The same without asking whether that companion can play it: for one that is only kept.
-export function numbered(play, { as = play.as, set = [] } = {}) {
   const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = MOST[as] ?? Infinity, less = [];
+  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), given[0].art, as) ? 'size' : null;
+  if (why) return { play: null, less, why };
   let pictures = PAIRED.includes(as) && given.length === 1 ? [given[0], given[0]] : given;
   const long = roundMs(pictures, back);
   if (long > most) {
