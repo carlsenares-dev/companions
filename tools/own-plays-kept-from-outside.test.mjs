@@ -34,7 +34,7 @@ async function play(live, id, as, options = {}) {
 const all = files => Object.values(files);
 
 // ---------- picked ----------
-for (const id of ['bit', 'bee', 'terminal']) test(`${id}: a pick counts only while a file for that moment is here, and is kept as long as it isn't`, () => {
+for (const id of ['bit', 'bee', 'terminal', 'clawd']) test(`${id}: a pick counts only while a file for that moment is here, and is kept as long as it isn't`, () => {
   const files = markedMoments(read(id)), way = files.walk ? 'walk' : 'fly', plays = picksOf(files);
   return stand([id], async (live, me) => {
     const { runtime } = live;

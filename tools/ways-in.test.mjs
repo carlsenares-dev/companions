@@ -127,27 +127,6 @@ test('a click shows it with its copy and what stays with it, and the button begi
   assert.equal(page.focus(), 'start:from:companion');
 });
 
-// (Undo leads back to the question, and what begins then takes the place of what was there, under the same id. Its letters are other
-// things, so none may have the name of one before: a skin that was colored meanwhile would take it for that.)
-test('whatever begins has a name for each of its colors, and what begins in its place has others', async () => {
-  const page = await ours(), all = [], begins = () => { page.start.destroy(); page.start = createStart(page.body, { t, onStart: source => all.push(source) }); };
-  page.to('ours:neko');
-  await page.copied();
-  page.to('ours:start');
-  all.push(page.begun[0].source);
-  begins();
-  await until(() => page.find(key('ours:start')), 'the page again');
-  page.to('ours:start');
-  begins();
-  page.to('start:back');
-  await until(() => page.find('[data-shape]'), 'the ready shapes');
-  click(page.find('[data-shape]'));
-  const [one, other, shape] = all;
-  for (const { colors, names } of all) assert.deepEqual(Object.keys(names ?? {}).sort(), Object.keys(colors).sort());
-  assert.deepEqual(one.colors, other.colors);
-  assert.ok(Object.keys(one.names).every(ch => ![other.names[ch], shape.names[ch]].includes(one.names[ch])));
-});
-
 test('left before its copy was there, the page shows it when it’s opened again', async () => {
   const page = await ours();
   page.to('ours:neko');

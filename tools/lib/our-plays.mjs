@@ -8,9 +8,10 @@
 //                                                that get about from the side
 //   paintedOf(design, n, { from, color, every }) a skin with every square painted for which every(column, row, letter) is true,
 //                                                in all drawings, started from one of the companion's own
-// The same numbers always give the same.
+// The same numbers always give the same. One whose body is a block (Clawd) is asked for the drawing there is of it.
 import { limbColors } from '../../engine/arms.js';
 import { mainOf } from '../../engine/at-rest.js';
+import { asDrawing } from '../../engine/block.js';
 import { airborne } from '../../engine/catalog.js';
 import { cleanAnimation, cleanOwnSkin } from '../../engine/own-file.js';
 import { drawingsOf, limbsOf } from '../../engine/own-skin.js';
@@ -24,7 +25,7 @@ const dotted = rows => rows.map(row => row.replaceAll(' ', '.'));
 export function madeOf(design, way, as, { view = 'front', n = 1, name = `My ${way}` } = {}) {
   const figure = standingFigure(design, view), play = figure && begin(way, figure, { design, view, floats: airborne(design), as });
   if (!play) return null;
-  const on = { view, palette: { ...design.body.palette, ...limbColors(design.body) }, art: dotted(mainOf(design, view)) };
+  const { body } = asDrawing(design), on = { view, palette: { ...body.palette, ...limbColors(body) }, art: dotted(mainOf(design, view)) };
   const got = cleanAnimation({ for: design.id, colors: figure.colors, follows: figure.follows, on, play: { id: madeId(n), name, ...play } });
   if (!got || got.left) throw new Error(`${design.id}, ${way}: not a clean file`);
   return { colors: got.colors, follows: got.follows, on: got.on, play: got.play };
@@ -55,7 +56,7 @@ export function sixOf({ play, ...file }, n) {
 }
 
 export function paintedOf(design, n, { from, color = '#12ab34', name = `Skin ${n}`, every = (c, r) => (c + r) % 3 === 0 } = {}) {
-  const { body } = (from && lookFor(design, from).design) || design, drawings = Object.fromEntries([...drawingsOf(body), ...limbsOf(body)].map(([key, on]) => [key, { on, ink: on.map((row, r) => [...row].map((ch, c) => (ch !== '.' && every(c, r, ch) ? 'a' : '.')).join('')) }]));
+  const { body } = asDrawing((from && lookFor(design, from).design) || design), drawings = Object.fromEntries([...drawingsOf(body), ...limbsOf(body)].map(([key, on]) => [key, { on, ink: on.map((row, r) => [...row].map((ch, c) => (ch !== '.' && every(c, r, ch) ? 'a' : '.')).join('')) }]));
   const got = cleanOwnSkin({ id: madeId(n), name, ...(from && { from }), palette: { ...body.palette }, colors: {}, inks: { a: color }, drawings });
   if (!got || got.left) throw new Error(`${design.id}, ${name}: not a clean skin`);
   return got.skin;

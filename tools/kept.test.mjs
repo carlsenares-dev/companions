@@ -320,7 +320,7 @@ test('without a storage, or without locks, they are kept all the same', async ()
 });
 
 // ---------- drafts ----------
-const RED = paint(emptySource(), 'front', [[3, 3]], '#ff0000'), draft = (name, more) => JSON.stringify({ ...JSON.parse(writeDraft({ name, source: RED })), ...more });
+const draft = (name, more) => JSON.stringify({ ...JSON.parse(writeDraft({ name, source: paint(emptySource(), 'front', [[3, 3]], '#ff0000') })), ...more });
 const quietly = async job => { const { error } = console; console.error = () => {}; try { return await job(); } finally { console.error = error; } };
 
 test('drafts are kept beside the companions, with numbers of their own, and two tabs see the same ones', async () => {

@@ -144,10 +144,10 @@ function moments({ moves, plays = [] }) {
   return { walk: own('walk')[0] ?? moves.walk, fly: own('fly')[0] ?? null, sleep: own('sleep')[0] ?? moves.sleep, attack: own('attack')[0] ?? moves.attack, idle: [...moves.idle, ...own('idle')] };
 }
 const now = source => moments(built(source).design);
-// All of a source but what goes with its animations, and the colors of its drawing with their names.
-function besides({ plays, follows, picks, colors, names = {}, ...its }) {
+// All of a source but what goes with its animations, and the colors of its drawing.
+function besides({ plays, follows, picks, colors, ...its }) {
   const used = new Set([its.front, its.side].flatMap(view => [...(view?.art ?? []).join('')]).filter(ch => ch !== '.'));
-  return { ...its, colors: Object.fromEntries([...used].map(ch => [ch, [colors[ch], names[ch]]])) };
+  return { ...its, colors: Object.fromEntries([...used].map(ch => [ch, colors[ch]])) };
 }
 const onlyOwn = source => {
   const letters = Object.keys(source.colors);

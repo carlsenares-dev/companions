@@ -18,15 +18,33 @@
 // one, and Undo needs nothing for them. The build step fits them to what it is then (plans/skins.js), and there it says
 // what somebody sees of a skin after each of these changes, and what is said about it.
 //
-// Which thing a letter is for: a letter can go to something else when nothing is painted in it any more, but the name a color gets with its
-// letter is never given twice ("names" in engine/made-source.js), and a skin notes the names of what it was colored on ("of" in
-// engine/own-file.js). So a drawing is saved in the very letters the editor has, and a skin stays as it was colored, whatever became of the
-// drawing meanwhile: in another window, with Undo, or while the skin was deleted. What a skin says of a letter counts as long as the drawing
-// has that name under it. Else it waits in the skin until that thing is back: counted() is the skin without what waits, for whoever shows it
-// or colors it, and the build step says which colors wait (plans/skins.js). A letter without a name is what had it first, in both.
-// Known limits: what is undone and then painted again is something new, also in the same color. The skin's color for it waits, and has to be
-// chosen again. A color that waits is gone once that skin is colored again. The halves of eyes in two colors have their letters from the
-// build step, in the order they are read in: when they change places, what a skin says about one of them is said about the other.
+// A skin says what it says by the letters the drawing had when it was colored, and while it's here none of those is given to another
+// color. But a skin can be away for a while: it was deleted and comes back, or it was made in the finished companion while its drawing
+// was open in the editor (maker/skins-in-drawing.js). Meanwhile one of its letters can have become free, by mergeColors, by Undo or with
+// an animation, and a new color or a new animation has it now. Then two things have one letter, and what somebody chose for the first
+// would color the second. So what comes in gets another letter there, and what is here stays as it is:
+//   withSkins    a drawing comes to the skins that are in its companion's file: the drawing gets the other letter, in its squares, its
+//                pictures and in "follows". Nothing is seen of that, and no skin is ever changed by what is done to a drawing. The editor
+//                goes on with the letters it has, so by then one thing can have two: at the next save it gets the one of the file again,
+//                which skins were colored on meanwhile
+//   skinFor      a skin comes into a drawing: the skin gets it, in its colors and in the drawings it was colored on. What it says of the
+//                old thing waits in it. So no change of a skin ever changes the drawing, and work that is open on that still fits
+// A letter is still the same thing when it has the same color as before, or when one of its squares is where it was, however much else was
+// painted since: so another color for all of it (changeColor) is no other thing, and the skin's color for it counts as before. And
+// while a skin was in the drawing all the time, none of its letters can have gone to anything else. What is here under another letter is
+// the same thing when it has the same color (and, for a drawing that comes in, when no other skin says something about it). What isn't
+// here at all can wait in several skins: under one letter only if it's the same thing in them.
+// Known limits: what got another color and was moved away from all of its places in between counts as something new. Its color in the skin
+// waits, and the build step says so (plans/skins.js). So it does when two skins know one thing under two letters: one of them got another
+// letter while something new had the old one, and an Undo brought the old thing back. It can only have one of the two, and in the other skin
+// its color has to be chosen again. When all 64 letters are taken, both keep theirs. And when all are listed, a skin can get the letter of
+// a color that nothing has any more (skinFor); whoever paints with that very color again then gets the skin's color for it there. (Its entry
+// stays in the table all the same: without it the drawing would be another one for work that is open on it.) What is painted anew where a
+// skin knew something that went in the same save counts as that. What got another color while the file has it under another letter than a
+// skin does is nothing that skin knows any more: its color waits. And when a color gets another letter, what the build step decides by the
+// letter can turn out otherwise: of two colors with just as many squares around a hole or an eye, which one that gets (plans/free.js). The halves of
+// eyes in two colors have their letters from the build step, in the order they are read in: when they change places, what a skin
+// says about one of them is said about the other.
 //
 // The pictures of its animations stay as they were painted, too, wherever the drawing goes (plans/plays.js says what is seen of
 // them then). But they are painted in the same colors, so what is done to a color is done to it in them as well: changeColor and
@@ -36,10 +54,12 @@
 import { boxOf, cleanPart, cleanSource, headOf, isObject, mayPick, mouthOf, partIn, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, PLAYED, SMALLEST, same } from '../engine/made-source.js';
 import { limbColors } from '../engine/arms.js';
 import { withoutPlays } from '../engine/lay-plays.js';
-import { cleanName, newColorName } from '../engine/made-name.js';
+import { cleanName } from '../engine/made-name.js';
 import { MADE_DEFAULTS } from '../engine/made-moves.js';
 import { LIMBS, cleanOwnSkin, cleanPlay, isPaint, solidsOf } from '../engine/own-file.js';
+import { drawingsOf, limbsOf } from '../engine/own-skin.js';
 import { isPicture } from '../engine/plays-here.js';
+import { sameInPlace } from '../engine/stay.js';
 import { alone } from './arms.js';
 
 export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, partIn, PARTS, SMALLEST };
@@ -81,14 +101,15 @@ function lettersIn(value, used = new Set()) {
   else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) if (/^(art|artR|sideArt)$/.test(key)) for (const ch of inner.flat().join('')) used.add(ch); else lettersIn(inner, used);
   return used;
 }
-// Every letter a skin says something about. (Only those a drawing can have. The build step gives more, to the halves of an eye in two
-// colors, and a skin is colored on what it built.)
+// Every letter a skin of it says something about: what somebody chose for a letter would color whatever gets it next. (Only those a drawing
+// can have. The build step gives more, to the halves of an eye in two colors, and a skin is colored on what it built.)
 const said = new WeakMap();
 function lettersSaid(skin) {
   const { palette, colors, drawings } = skin;
   if (!said.has(skin)) said.set(skin, new Set([...Object.keys(palette), ...Object.keys(colors), ...Object.values(drawings).flatMap(({ on }) => on).join('')].filter(isPaint)));
   return said.get(skin);
 }
+const isSaid = (source, letter) => !!source.skins?.some(skin => lettersSaid(skin).has(letter));
 // Every letter something is drawn in, also the parts that were added.
 function lettersUsed(source) {
   const used = new Set();
@@ -112,24 +133,15 @@ function playedOnly(source, drawn = lettersUsed(source)) {
   const { plays, follows = {} } = source, all = plays ? new Set([...lettersPlayed(plays), ...Object.entries(follows).flat()]) : new Set();
   return ch => all.has(ch) && !drawn.has(ch);
 }
-// The first letter no color has yet, else one that nothing is painted in any more: none of those in `taken` (a test). undefined when all are.
+// The first letter no color has yet, else one that nothing is painted in any more: none of those in `taken` (a test). One that
+// a skin says something about only when there is no other: then the drawing isn't the one that was colored, and that is said
+// of the skin. undefined when all are taken.
 function freeLetter(source, taken) {
   const letters = [...PAINT_LETTERS].filter(ch => !taken(ch));
-  return letters.find(ch => !Object.hasOwn(source.colors, ch)) ?? letters[0];
+  return letters.find(ch => !Object.hasOwn(source.colors, ch) && !isSaid(source, ch)) ?? letters.find(ch => !isSaid(source, ch)) ?? letters[0];
 }
-// This source with a letter for a color that didn't have it. Whatever had it before, it's another thing from here on, so it gets a name
-// of its own ("names" in engine/made-source.js). Nothing else in here gives a letter to a color.
-const withNew = (source, letter, color) => ({ ...source, colors: { ...source.colors, [letter]: color.toLowerCase() }, names: { ...source.names, [letter]: newColorName() } });
-// A drawing that begins, with a name for each of its colors: when Undo leads back to the first question, another one can take its place,
-// with the same letters for other things.
-export const begun = source => Object.keys(source.colors).filter(ch => !source.names?.[ch]).reduce((now, ch) => withNew(now, ch, source.colors[ch]), source);
-// Without the names of colors that are gone.
-function pruned(source) {
-  const { names, ...rest } = source, all = Object.keys(names ?? {}), left = all.filter(ch => Object.hasOwn(source.colors, ch));
-  return left.length === all.length ? source : { ...rest, ...(left.length && { names: Object.fromEntries(left.map(ch => [ch, names[ch]])) }) };
-}
-// The letter a color has in the drawing: { letter, source }, the one it has, or a free one and the drawing with it. Of two with that
-// color it's the one that is drawn in. One that only pictures have is the drawing's too from then on, but not when it goes along with
+// The letter a color has in the drawing, with the colors it's in then: the one it has, or a free one. Of two with that color
+// it's the one that is drawn in. One that only pictures have is the drawing's too from then on, but not when it goes along with
 // something else there. `taken`: letters that are about to be used. Null when all are taken.
 function letterFor(source, color, taken = []) {
   const { colors, follows = {} } = source, hex = color.toLowerCase(), all = Object.keys(colors).filter(ch => sameColor(colors[ch], hex));
@@ -139,10 +151,10 @@ function letterFor(source, color, taken = []) {
     const isPlayed = playedOnly(source, drawn);
     has = all.find(ch => drawn.has(ch)) ?? all.find(ch => !isPlayed(ch)) ?? all.find(ch => (follows[ch] ?? ch) === ch);
   }
-  if (has) return { letter: has, source };
+  if (has) return { letter: has, colors };
   drawn ??= lettersUsed(source);
   const isPlayed = playedOnly(source, drawn), letter = freeLetter(source, ch => drawn.has(ch) || isPlayed(ch) || taken.includes(ch));
-  return letter ? { letter, source: withNew(source, letter, hex) } : null;
+  return letter ? { letter, colors: { ...colors, [letter]: hex } } : null;
 }
 // Whether another color can still be painted (it has at most MOST.colors).
 export const hasRoomFor = (source, color) => letterFor(source, color) !== null;
@@ -167,7 +179,7 @@ export function withPartColors(source, part, colors) {
     const found = letterFor(next, color, Object.values(letters));
     if (!found) return null;
     letters[ch] = found.letter;
-    next = found.source;
+    if (found.colors !== next.colors) next = { ...next, colors: found.colors };
   }
   return { source: next, part: renamed(part, letters) };
 }
@@ -190,7 +202,7 @@ export function mergeColors(source, from, into) {
   if (from === into || ![from, into].every(ch => Object.hasOwn(source.colors, ch))) return source;
   const { [from]: gone, ...colors } = source.colors;
   const next = { ...source, colors, front: renamed(source.front, { [from]: into }), ...(viewOf(source, 'side') && { side: renamed(source.side, { [from]: into }) }) };
-  return pruned(source.plays || source.follows ? mergedInPlays(next, from, into, playedOnly(source)(from)) : next);
+  return source.plays || source.follows ? mergedInPlays(next, from, into, playedOnly(source)(from)) : next;
 }
 // isPlayed: whether only pictures had the first one. Then it doesn't go along with an arm or a leg any more either, or its new
 // color wouldn't be seen (as in changeColor).
@@ -218,11 +230,12 @@ function withAnimations({ plays: were = [], follows: was = {}, ...source }, play
 export function paint(source, view, squares, color) {
   const drawn = viewOf(source, view), inside = drawn && squares.filter(([c, r]) => drawn.art[r]?.[c] !== undefined);
   if (!inside?.length || (color !== null && !isColor(color))) return source;
-  const found = color === null ? { letter: EMPTY, source } : letterFor(source, color);
+  const found = color === null ? { letter: EMPTY, colors: source.colors } : letterFor(source, color);
   if (!found) return source;
   const cells = new Map();                                     // row -> its squares, only of the rows that are painted
   for (const [c, r] of inside) { if (!cells.has(r)) cells.set(r, [...drawn.art[r]]); cells.get(r)[c] = found.letter; }
-  return withArt(found.source, view, drawn.art.map((row, r) => (cells.has(r) ? cells.get(r).join('') : row)));
+  const next = withArt(source, view, drawn.art.map((row, r) => (cells.has(r) ? cells.get(r).join('') : row)));
+  return next === source || found.colors === source.colors ? next : { ...next, colors: found.colors };
 }
 // from: a square, [column, row], or a list of them (one and its mirror image). Each is filled with all of its color that
 // touch it side by side, as they are in the drawing before any of them is, and all of it is one change.
@@ -478,36 +491,113 @@ export function removeSkin(source, id) {
   return left && left.length < source.skins.length ? having(source, left) : source;
 }
 
-// This drawing with these skins in the place of its own, and nothing else. When they are the same it's the very source it got.
-export const withSkins = (source, skins) => (same(source.skins ?? [], skins) ? source : having(source, skins));
-
-// The letters of a skin that are something else in this drawing than what it was colored for: what it says of them waits.
-export function waitingIn(skin, { colors, names }) {
-  return [...lettersSaid(skin)].filter(ch => Object.hasOwn(colors, ch) && skin.of?.[ch] !== names?.[ch]);
-}
-// The skin as it counts on this drawing: the very same one when nothing in it waits. Else a copy in which each letter that waits is another
-// one, which no drawing has and the build step never gives (WAITING). It's for looking at and for coloring, and is never kept: whoever is
-// handed one back asks uncounted for the skin itself. (For the same letters it's the same copy: the build step knows a skin by its object.)
-const WAITING = [...PAINT_LETTERS].map((_, i) => String.fromCharCode(0x200 + i)), COPIES = 4;
-const copies = new WeakMap(), originals = new WeakMap();        // a skin -> the letters that wait -> its copy; the drawings of a copy -> its skin
-export function counted(skin, source) {
-  const waits = waitingIn(skin, source), which = waits.join('');
-  if (!which) return skin;
-  if (!copies.has(skin)) copies.set(skin, new Map());
-  const known = copies.get(skin);
-  if (!known.has(which)) {
-    const as = Object.fromEntries(waits.map(ch => [ch, WAITING[PAINT_LETTERS.indexOf(ch)]])), lettered = all => Object.fromEntries(Object.entries(all).map(([ch, value]) => [as[ch] ?? ch, value]));
-    const drawings = Object.fromEntries(Object.entries(skin.drawings).map(([name, one]) => [name, { ...one, on: swapRows(one.on, as) }]));
-    known.set(which, { ...skin, palette: lettered(skin.palette), ...(skin.of && { of: lettered(skin.of) }), colors: lettered(skin.colors), drawings });
-    originals.set(drawings, skin);
-    if (known.size > COPIES) known.delete(known.keys().next().value);
+// ---------- a skin and a drawing that come together ----------
+// Which letter is another thing by now: see the head. Both sides as { colors, drawn: { name: rows } }; drawings with the same name are
+// compared. (The squares are only looked at where a color says that there is something to ask.)
+function othersIn(letters, was, now) {
+  const recolored = letters.filter(ch => Object.hasOwn(now.colors, ch) && !(was.colors[ch] && sameColor(was.colors[ch], now.colors[ch])));
+  if (!recolored.length) return recolored;
+  const still = new Set();
+  for (const [name, rows] of Object.entries(now.drawn())) {
+    const signs = rows.join('');
+    if (!was.drawn[name] || !recolored.some(ch => !still.has(ch) && signs.includes(ch))) continue;
+    sameInPlace(was.drawn[name], rows).places.forEach((place, at) => { if (place >= 0) still.add(signs[at]); });
   }
-  return known.get(which);
+  return recolored.filter(ch => !still.has(ch));
 }
-// The skin that such a copy is of, with the id and the name the copy has by now. Any other skin is what it is.
-export function uncounted(skin) {
-  const its = originals.get(skin.drawings);
-  return its ? { ...its, id: skin.id, name: skin.name } : skin;
+// A drawing as it was painted, one as its companion has it (body: that of the design built of it), and the one a skin was colored on.
+const asPainted = source => Object.fromEntries([...['front', 'side'].filter(view => viewOf(source, view)).flatMap(view => drawnIn(source[view], `${view} as painted`)),
+  ...(source.plays ?? []).flatMap(({ id, pictures }) => pictures.map(({ art }, i) => [`${id} ${i}`, art]))]);
+// Every drawing in a view and in the parts that were added, by where it is; a color that is named by its letter is one of a single square.
+function drawnIn(value, at) {
+  if (typeof value === 'string') return isTag(value) ? [[at, [value.at(-1)]]] : [];
+  if (!value || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, inner]) => (!/^(art|artR|sideArt)$/.test(key) ? drawnIn(inner, `${at} ${key}`) : Array.isArray(inner[0]) ? inner.map((rows, i) => [`${at} ${key} ${i}`, rows]) : [[`${at} ${key}`, inner]]));
+}
+// (A side that nobody painted is worked out from the front, narrower: there something new can be where another thing was, and in the front it isn't.)
+function asBuilt(given, source) {
+  const body = typeof given === 'function' ? given() : given;
+  return body ? Object.fromEntries([...drawingsOf(body), ...limbsOf(body)].filter(([key]) => viewOf(source, 'side') || !/^(side|left)|Side$/.test(key))) : {};
+}
+const asColored = ({ palette, drawings }) => ({ colors: palette, drawn: Object.fromEntries(Object.entries(drawings).map(([key, { on }]) => [key, on])) });
+
+// The letters of a drawing, and for each the one that the same drawing has there in other letters.
+function lettersBetween(source, other) {
+  const [from, to] = [source, other].map(one => Object.values(asPainted(one)).flat().join(''));
+  return Object.fromEntries([...from].map((ch, i) => [ch, to[i]]));
+}
+// Those of its letters that something has, the ones it's drawn in first, then those that only its pictures have.
+function lettersHere(source) {
+  const drawn = lettersUsed(source), isPlayed = playedOnly(source, drawn), rank = ch => (drawn.has(ch) ? 0 : isPlayed(ch) ? 1 : 2);
+  return { all: Object.keys(source.colors).sort((a, b) => rank(a) - rank(b)), isUsed: ch => rank(ch) < 2 };
+}
+
+// This drawing with these skins in the place of its own. from: the source they were in till now, null when that isn't known. sent: that same
+// drawing in the letters it has in the editor, when those are others. body: of the design built of this drawing, or a function that gives it
+// (it's mostly not needed). When nothing changes it's the very source it got.
+export function withSkins(source, skins, { from = null, sent = null, body = null } = {}) {
+  const next = same(source.skins ?? [], skins) ? source : having(source, skins), now = { colors: source.colors, drawn: () => ({ ...asPainted(source), ...asBuilt(body, source) }) }, has = ch => Object.hasOwn(source.colors, ch);
+  // (What a skin of its own says something about is still that, if that skin is still there and says the same.)
+  const isIts = ch => !!source.skins?.some(one => lettersSaid(one).has(ch) && skins.some(it => it.id === one.id && lettersSaid(it).has(ch) && it.palette[ch] === one.palette[ch]));
+  const said = new Set(skins.flatMap(skin => [...lettersSaid(skin)])), asked = [...said].filter(ch => !isIts(ch)), isThere = ch => !!from && Object.hasOwn(from.colors, ch), sayers = ch => skins.filter(skin => lettersSaid(skin).has(ch));
+  // (What the editor calls a letter of the file. Of a color that nothing there has, only that it isn't what something else is called. After
+  // an Undo a letter can be something else here than when it was sent: then it's no name any more.)
+  const called = sent ? lettersBetween(from, sent) : {}, gone = new Set(sent ? othersIn(Object.values(called), { colors: sent.colors, drawn: asPainted(sent) }, now) : []);
+  const names = Object.fromEntries(Object.entries(called).filter(([ch, name]) => ch === name || !gone.has(name))), nameOf = ch => names[ch] ?? (Object.values(names).includes(ch) ? null : ch), rest = sent ? Object.keys(from.colors).filter(ch => !said.has(ch) && names[ch]) : [];
+  const were = [...asked, ...rest].filter(ch => isThere(ch) && has(nameOf(ch))), others = new Set(were.length ? othersIn(were.map(nameOf), { colors: (sent ?? from).colors, drawn: asPainted(sent ?? from) }, now) : []);
+  // Which letter here is which one there: { here: there }. First those that are still the same thing as in the file, or else as in a skin.
+  const to = Object.fromEntries([...said].filter(ch => isIts(ch) && has(ch)).map(ch => [ch, ch])), isLost = ch => !Object.values(to).includes(ch);
+  const stay = letters => { for (const ch of were) if (letters.includes(ch) && !others.has(nameOf(ch)) && !to[nameOf(ch)]) to[nameOf(ch)] = ch; };
+  stay(asked);
+  // (A name in the file that no skin says anything about doesn't count against what a skin knows.)
+  const isElse = ch => nameOf(ch) !== ch && (!!names[ch] || Object.keys(names).some(one => names[one] === ch && said.has(one)));
+  for (const ch of asked.filter(isLost)) if (has(ch) && !isElse(ch) && !to[ch] && sayers(ch).some(skin => !othersIn([ch], asColored(skin), now).length)) to[ch] = ch;
+  // Then those that are here under another letter: what has their color, and is nothing that another skin says something about.
+  const { all, isUsed } = lettersHere(source), isOwn = ch => !!to[ch] || (isThere(ch) && !said.has(ch) && sameColor(from.colors[ch], source.colors[ch]));
+  for (const ch of asked.filter(isLost)) {
+    const colors = [...(isThere(ch) ? [from.colors[ch]] : []), ...sayers(ch).flatMap(({ palette }) => palette[ch] ?? [])], found = all.find(one => !isOwn(one) && colors.some(color => sameColor(color, source.colors[one])));
+    if (found) to[found] = ch;
+  }
+  stay(rest);
+  // And what is something new has a letter that is nobody's.
+  const goals = new Set(Object.values(to));
+  for (const ch of all) if (!to[ch] && (said.has(ch) || goals.has(ch))) {
+    const letter = freeLetter(next, one => goals.has(one) || (one !== ch && has(one) && isUsed(one)));
+    if (letter && letter !== ch && !said.has(letter)) { to[ch] = letter; goals.add(letter); } else if (goals.has(ch) && isUsed(ch)) return next;
+  }
+  // (The drawing is a person's only one. Whatever goes wrong above: what can't be read back as it is here doesn't come out. It keeps its
+  // letters then, as when all are taken.)
+  const its = relettered(next, Object.fromEntries(Object.entries(to).filter(([ch, letter]) => ch !== letter)));
+  return its === next || same(cleanSource(its), its) ? its : next;
+}
+// The same drawing with other letters for some of its colors: { from: to }. (What had one of those and isn't used any more goes.)
+function relettered(source, letters) {
+  const { colors, plays, follows } = source, to = ch => letters[ch] ?? ch, goals = Object.values(letters);
+  if (!goals.length) return source;
+  return { ...source, colors: Object.fromEntries(Object.entries(colors).filter(([ch]) => letters[ch] || !goals.includes(ch)).map(([ch, color]) => [to(ch), color])),
+    front: renamed(source.front, letters), ...(viewOf(source, 'side') && { side: renamed(source.side, letters) }),
+    ...(plays && { plays: plays.map(play => ([...lettersOf(play)].some(ch => letters[ch]) ? { ...play, pictures: play.pictures.map(one => ({ ...one, art: swapRows(one.art, letters) })) } : play)) }),
+    ...(follows && { follows: Object.fromEntries(Object.entries(follows).map(([ch, goal]) => [to(ch), to(goal)])) }) };
+}
+// This skin as it goes into the drawing: the same one, or one with other letters for what isn't there any more. body: of the design built of
+// that drawing. colors: those the drawing had when the skin went out of it. (Every letter that the skin it takes the place of says
+// something about is still the same thing.)
+export function skinFor(source, skin, { body = null, colors = {} } = {}) {
+  const own = lettersSaid(skin), had = source.skins?.find(({ id }) => id === skin.id), others = source.skins?.filter(one => one !== had), hasColor = ch => Object.hasOwn(source.colors, ch);
+  const isKnown = ch => (had && lettersSaid(had).has(ch)) || (colors[ch] && hasColor(ch) && sameColor(colors[ch], source.colors[ch]));
+  const letters = {}, { all, isUsed } = lettersHere(source), isFree = one => !own.has(one) && !isSaid({ skins: others }, one) && !Object.values(letters).includes(one);
+  // (What the drawing hasn't got can wait in another skin under the same letter, and be something else there.)
+  const asked = [...own].filter(ch => !isKnown(ch)), isOther = (ch, one) => othersIn([ch], asColored(skin), { colors: one.palette, drawn: () => asColored(one).drawn }).length > 0;
+  const waiting = asked.filter(ch => { const sayers = hasColor(ch) ? [] : (others ?? []).filter(one => one.palette[ch]); return sayers.length && sayers.every(one => isOther(ch, one)); });
+  for (const ch of [...othersIn(asked, asColored(skin), { colors: source.colors, drawn: () => asBuilt(body, source) }), ...waiting]) {
+    // (What has its color here is what it was. Else one that no color has yet. When all are listed, one that nothing has any more.)
+    const isIt = one => isUsed(one) && !own.has(one) && !Object.values(letters).includes(one) && skin.palette[ch] && sameColor(skin.palette[ch], source.colors[one]);
+    const letter = all.find(isIt) ?? [...PAINT_LETTERS].find(one => isFree(one) && !hasColor(one)) ?? [...PAINT_LETTERS].find(one => isFree(one) && !isUsed(one));
+    if (letter) letters[ch] = letter;
+  }
+  if (!Object.keys(letters).length) return skin;
+  const keyed = all => Object.fromEntries(Object.entries(all).map(([key, color]) => [letters[key] ?? key, color]));
+  return { ...skin, palette: keyed(skin.palette), colors: keyed(skin.colors), drawings: Object.fromEntries(Object.entries(skin.drawings).map(([key, one]) => [key, { ...one, on: swapRows(one.on, letters) }])) };
 }
 
 // ---------- its animations ----------
@@ -549,7 +639,7 @@ export function playToOpen(source, whole, id = null) {
   const { colors, plays = [] } = source, play = id === null ? null : plays.find(one => one.id === id);
   if (play === undefined || !whole) return null;
   const design = withoutPlays(whole), follows = followsNow(source, design.body), used = new Set([...lettersUsed(source), ...lettersPlayed(plays.filter(one => one !== play), source.follows)]);
-  return { design, play, colors, follows, reserved: Object.keys(colors).filter(ch => used.has(ch)), others: { plays: pickedOf(source).filter(one => one !== play), colors, follows } };
+  return { design, play, colors, follows, reserved: Object.keys(colors).filter(ch => used.has(ch) || isSaid(source, ch)), others: { plays: pickedOf(source).filter(one => one !== play), colors, follows } };
 }
 
 // Takes in what that editor answers ({ play, colors, follows }), all of it in one step: a new one, as the last, or in the place of
@@ -562,7 +652,7 @@ export function playToOpen(source, whole, id = null) {
 // Whether the file has room for it is for room.js to say, as with skins.
 //
 // Of the colors only those in its pictures come in. Its letters stay, but where one is taken here it gets one of its own: where
-// it has another color (and the one here is the drawing's or another animation's), and where another animation has
+// it has another color (and the one here is the drawing's, a skin's or another animation's), and where another animation has
 // it and "follows" says something else of it. What nothing needs any more of the one it replaces goes with that.
 export function keepPlay(source, answer, { pick } = {}) {
   const { plays = [], skins = [], follows: shared = {}, colors: here } = source, no = problem => ({ source, picked: false, problem });
@@ -571,29 +661,28 @@ export function keepPlay(source, answer, { pick } = {}) {
   const { id, as } = play, was = plays.find(one => one.id === id), others = plays.filter(one => one !== was);
   if (!was && plays.length >= MOST.plays) return no('most');
 
-  const mine = lettersOf(play), drawn = lettersUsed(source), theirs = new Set(others.flatMap(one => [...lettersOf(one)])), needed = lettersPlayed(others, shared), isSettled = ch => drawn.has(ch) || needed.has(ch);
-  const follows = { ...shared }, to = {};
-  let colored = source;
+  const mine = lettersOf(play), drawn = lettersUsed(source), theirs = new Set(others.flatMap(one => [...lettersOf(one)])), needed = lettersPlayed(others, shared), isSettled = ch => drawn.has(ch) || needed.has(ch) || isSaid(source, ch);
+  const colors = { ...here }, follows = { ...shared }, to = {};
   // (What it follows is a letter of the source, or a limb. The build step's own letters mean something else with the next stroke.)
   // (An arm or a leg that has another color at the moment isn't told to the editor: followsNow. What wasn't changed there still
   // goes along with it.)
   const rests = ch => (was && LIMBS.includes(shared[ch]) && lettersOf(was).has(ch) && sameColor(here[ch], given[ch]) ? shared[ch] : undefined);
   const followed = ch => (typeof says[ch] === 'string' && (Object.hasOwn(here, says[ch]) || LIMBS.includes(says[ch])) ? says[ch] : rests(ch));
-  const isFree = ch => !Object.hasOwn(here, ch) || !isSettled(ch) || (sameColor(here[ch], given[ch]) && (!theirs.has(ch) || shared[ch] === followed(ch)));
+  const isFree = ch => (Object.hasOwn(here, ch) ? !isSettled(ch) || (sameColor(here[ch], given[ch]) && (!theirs.has(ch) || shared[ch] === followed(ch))) : !isSaid(source, ch));
   const taken = new Set([...mine].filter(isFree)), itsOwn = [...mine].filter(ch => !taken.has(ch)), goals = new Set([...mine].map(followed));
   for (const ch of taken) to[ch] = ch;
   for (const ch of itsOwn) {
-    const letter = freeLetter(source, one => isSettled(one) || taken.has(one) || goals.has(one));
+    const letter = freeLetter({ ...source, colors }, one => isSettled(one) || taken.has(one) || goals.has(one));
     if (!letter) return no('colors');
     taken.add(letter); to[ch] = letter;
   }
   for (const [ch, letter] of Object.entries(to)) {
     const goal = followed(ch), color = !drawn.has(letter) && drawn.has(goal) ? here[goal] : given[ch];
-    if (!Object.hasOwn(here, letter) || !sameColor(here[letter], color)) colored = withNew(colored, letter, color);
+    if (!Object.hasOwn(here, letter) || !sameColor(here[letter], color)) colors[letter] = color.toLowerCase();
     if (goal) follows[letter] = goal; else delete follows[letter];
   }
   const lettered = itsOwn.length ? { ...play, pictures: play.pictures.map(one => ({ ...one, art: one.art.map(row => [...row].map(ch => to[ch] ?? ch).join('')) })) } : play;
-  const kept = was && same(was, lettered) ? was : lettered, next = settled(colored, was ? plays.map(one => (one === was ? kept : one)) : [...plays, kept], follows, was);
+  const kept = was && same(was, lettered) ? was : lettered, next = settled({ ...source, colors: same(colors, here) ? here : colors }, was ? plays.map(one => (one === was ? kept : one)) : [...plays, kept], follows, was);
 
   const wanted = pick ?? (!was || was.as !== as || isPicked(source.picks, was)), moved = was && was.as !== as;
   if (was && (moved || !wanted)) next.picks = unpicked(source, id);
@@ -603,9 +692,9 @@ export function keepPlay(source, answer, { pick } = {}) {
 // A source with these animations. What only `was` needed goes: its letters, and what "follows" says of letters no picture has.
 function settled(source, plays, follows, was) {
   const inPictures = new Set(plays.flatMap(play => [...lettersOf(play)])), left = Object.fromEntries(Object.entries(follows).filter(([ch]) => inPictures.has(ch)));
-  const needed = new Set([...lettersUsed(source), ...lettersPlayed(plays, left)]), gone = was ? [...lettersPlayed([was], source.follows)].filter(ch => !needed.has(ch)) : [];
+  const needed = new Set([...lettersUsed(source), ...lettersPlayed(plays, left)]), gone = was ? [...lettersPlayed([was], source.follows)].filter(ch => !needed.has(ch) && !isSaid(source, ch)) : [];
   const colors = gone.length ? Object.fromEntries(Object.entries(source.colors).filter(([ch]) => !gone.includes(ch))) : source.colors;
-  return withAnimations(pruned({ ...source, colors }), plays, left);
+  return withAnimations({ ...source, colors }, plays, left);
 }
 // The one with its id is played at its moment, in the place of what was picked there, or beside it for now and then (pickMove). on: false,
 // it isn't any more, and the companion does what it did before. The animation itself stays in either case.
