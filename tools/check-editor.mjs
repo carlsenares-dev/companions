@@ -16,8 +16,8 @@
 //   other    another editor on the same screen, a list of squares and colors without a companion
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 // and in tools/webkit/skin-editor.js, for the editor of a companion's skin: skin, poses, others, opened, skinSizes, skinSpeed, skinClose
-// and in tools/webkit/play-editor.js, for the editor of an animation: plays, playRow, playSame, playSide, playKeys, playOpened, playSizes,
-// playSpeed, playClose
+// and in tools/webkit/play-editor.js, for the editor of an animation: plays, playRow, playSame, playSide, playClawd, playKeys, playOpened,
+// playSizes, playSpeed, playClose
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]      SLOW=6: Chrome runs that many times slower
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -30,7 +30,7 @@ import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
 const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose', 'plays', 'playRow', 'playSame', 'playSide', 'playKeys', 'playOpened', 'playSizes', 'playSpeed', 'playClose'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose', 'plays', 'playRow', 'playSame', 'playSide', 'playClawd', 'playKeys', 'playOpened', 'playSizes', 'playSpeed', 'playClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }

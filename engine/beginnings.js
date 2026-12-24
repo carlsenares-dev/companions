@@ -121,10 +121,11 @@ export function* readyPictures(design, view, { colors } = {}) {
 function laidOut(figure, design, view) {
   const rest = figureOf(design, view);
   if (!rest) return null;
-  const { art } = figure, { lowest, squares, pose } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
+  // (unmoved: the design in its own look, with nothing in it that moves by itself. No skin comes into a beginning, as said above.)
+  const { art } = figure, { lowest, squares, pose, design: unmoved } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
   const letterOf = lettersOf(figure, squares, q => art[q.r - top][q.c - left]);
   const show = layers => { const shown = laidFlat({ layers }, look); for (const q of shown.values()) { const { px } = layers[q.layer]; q.ch = letterOf(q, px); q.place = px[q.at][3]; } return shown; };
-  const drawn = more => buildCompanion(rest.design, { ...pose, ...more }, 0).layers.map(flat);
+  const drawn = more => buildCompanion(unmoved, { ...pose, ...more }, 0).layers.map(flat);
   // It with an arm in another pose. without: the same with that arm gone, and then what this pose adds lies over it all.
   const turned = (more, without) => {
     const all = drawn(more), [first, last] = without ? added(all, drawn(without)) : [0, 0];

@@ -57,7 +57,7 @@
 //                        keep their places. The usual one is chosen at first (state().view). While somebody chooses only those there
 //                        is a beginning from
 //   ways()               [{ id, play, colors }], the beginnings there are for the moment and view that are chosen, the last one "still"
-//                        ("As it stands"). play has the pictures. []: none can be made of this companion (its body is no drawing)
+//                        ("As it stands"). play has the pictures. []: none can be made of this companion (there is no drawing of it)
 //   begin(id)            its pictures are made, and the first is on the grid. Pictures that were there are gone, till Undo.
 //                        "still" has room around it, to move all of it: empty rows on top and a few columns at both sides (not
 //                        for flying: those have a size)
@@ -493,7 +493,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     if (left) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: file ? 'wrong' : 'size' };
-    return { ...notes, out, design: design === ours ? next : asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
+    return { ...notes, out, design: asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });
   const secondsOf = numbers => { const s = roundMs(numbers) / 1000; return s > LONG && numbers.as !== 'walk' ? s : null; };   // (a walk goes by how far it gets)
