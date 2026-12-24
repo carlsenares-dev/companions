@@ -186,9 +186,9 @@ const rules = String.raw`
 & .ed-preview > .ed-words { padding: 8px 14px 10px; border-top: 1px solid var(--line); }
 & .ed-preview > .ed-words:has(.ed-does) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 5px 6px 6px 12px; }
 & .ed-preview > .ed-words[hidden] { display: none; }
-/* what was colored and isn't in its animations yet: the sentence, in two lines if need be, and its button */
-& .ed-preview > .ed-words:has(.ed-carries, .ed-carried) { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 5px 6px 6px 12px; }
-& .ed-carries, & .ed-carried { flex: 1; min-width: 0; }
+/* what was colored and isn't in its animations yet: the sentence and its button. (Three lines of it are no higher than the place there is, see .ed-placed.) */
+& .ed-preview > .ed-words:has(.ed-carries, .ed-carried) { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 0 6px 0 12px; }
+& .ed-carries, & .ed-carried { flex: 1; min-width: 0; line-height: 15px; }
 & .ed-carry, & .ed-see { flex: none; max-width: 100%; }
 & .ed-carry .btn { min-width: 0; } & .ed-carry .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 & .ed-words { transition: opacity .12s; }
@@ -474,7 +474,7 @@ const rules = String.raw`
   & .ed-plays .btn > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .ed-preview > .ed-words { position: absolute; top: 8px; inset-inline: 8px; padding: 6px 10px; border: 0; border-radius: 9px; background: var(--popover); box-shadow: 0 0 0 1px var(--line-2); }   /* (over it, so that what is below stays where it is) */
   & .ed-preview > .ed-placed:empty { display: none; }
-  & .ed-preview > .ed-words:has(.ed-carries, .ed-carried) { width: fit-content; max-width: calc(100% - 16px); margin-inline: auto; }
+  & .ed-preview > .ed-words:has(.ed-carries, .ed-carried) { width: fit-content; max-width: calc(100% - 16px); margin-inline: auto; padding: 6px 10px; }
   & .ed-preview > .ed-words:has(.ed-carries) { padding: 0; border-radius: 10px; box-shadow: none; }
   & .ed-carries, & .ed-left { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* (a screen reader still says it) */
   & .ed-carry .ed-full, & .ed-see { display: none; } & .ed-carry .ed-brief { display: inline; }

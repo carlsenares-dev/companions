@@ -278,18 +278,18 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
     },
 
     async ownCarry() {
-      const RIGHT = '’', plain = { does() {} };
-      let two = figure(); for (const [n, as] of [[1, 'sleep'], [2, 'idle']]) two = given(two, animated(two, as, n, plain));
-      const NOSE = [[7, 7]], CHEEK = [[5, 8]], offer = '.ed-preview .ed-carry button', see = at('carry:see'), OFFER = `Your 2 animations don${RIGHT}t have your changes yet.`, DONE = 'Your 2 animations have them now.';
+      const plain = { does() {} }, start = figure(); start.front.eyes = { how: 'painted', boxes: [[5, 5, 5, 6], [10, 5, 10, 6]] };
+      let two = start; for (const [n, as] of [[1, 'sleep'], [2, 'idle']]) two = given(two, animated(two, as, n, plain));
+      const NOSE = [[7, 7]], CHEEK = [[5, 8]], offer = '.ed-preview .ed-carry button', see = at('carry:see'), ORANGE = '#f58f3c', OFFER = 'Your 2 animations don’t have your changes yet.', DONE = 'Your 2 animations have them now.';
       const says = me => (me.one('.ed-preview .ed-words').hidden ? '' : me.one('.ed-preview .ed-carries, .ed-preview .ed-carried')?.textContent ?? me.one('.ed-preview .ed-words').textContent), offered = me => until(() => me.one(offer), 'the offer');
       // Where what is under a pointer stands: the tabs with what is in them, the grid, and the buttons over it.
-      const spots = me => ['.ed-tabbed', '.ed-paper', '.ed-stage-place', '.ed-top', at('use')].map(what => { const { left, top, width, height } = me.one(what).getBoundingClientRect(); return [left, top, width, height].map(Math.round).join(' '); }).join(', ');
+      const spots = me => ['.ed-tabbed', '.ed-paper', '.ed-stage-place', '.ed-top', at('use')].map(what => { const { left, top, width, height } = me.one(what).getBoundingClientRect(), box = place.getBoundingClientRect(); return [left - box.left, top - box.top, width, height].map(Math.round).join(' '); }).join(', ');
       const all = (me, hex) => [0, 1].every(n => { const { source } = me.now(); return source.plays[n].pictures.every(({ art }) => [...art.join('')].some(ch => source.colors[ch]?.slice(0, 7).toLowerCase() === hex)); });
 
       // With the mouse.
       const me = open(two, { size: [1280, 800], used: two }); await ready(me); await pause(300);
       check('nothing is said about its animations as long as they have everything', !says(me) && !me.one(offer) && !me.told.length, { says: says(me) });
-      await me.color(RED); const at1 = spots(me); await me.stroke(NOSE); me.send('pointerdown', CHEEK[0]); await pause(700);
+      await me.color(RED); const at1 = spots(me); me.send('pointerdown', NOSE[0]); me.send('pointerup', NOSE[0]); me.send('pointerdown', CHEEK[0]); await pause(700);
       check('while somebody holds a pointer on the grid nothing comes', !me.one(offer)); me.send('pointerup', CHEEK[0]);
       await offered(me); const told = me.told.length;
       check('a stroke later it says that they don’t have it, and one button puts it in', says(me) === OFFER && me.one(`${offer} .ed-full`).textContent === 'Change them, too' && !has(me, 0, RED) && told === 2, { says: says(me), told });
@@ -302,12 +302,12 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('and the preview still plays', await until(() => me.can(at('use')), 'the preview'));
       await me.key('z', undo); const back = [has(me, 0, RED), says(me)]; await me.key('z', redo);
       check('Undo takes all of it back and offers it again, Redo brings it', !back[0] && back[1] === OFFER && all(me, RED) && says(me) === DONE, { back, says: says(me) });
-      await me.color(LIME); await me.stroke([[7, 8]]); await offered(me);
-      check('colored on, it is offered again', says(me) === OFFER && !has(me, 1, LIME));
+      await me.color(ORANGE); await me.stroke([[7, 8]]); await offered(me);
+      check('colored on, it is offered again', says(me) === OFFER && !has(me, 1, ORANGE));
       await until(() => me.can(at('use')), '“Use it”'); await me.click(at('use')); await until(() => me.done.length, 'the companion');
-      check('“Use it” asks nothing: the companion has it, its animations don’t', me.done.length === 1 && !has(me, 0, LIME) && me.done[0].source.plays.length === 2, { done: me.done.length });
+      check('“Use it” asks nothing: the companion has it, its animations don’t', me.done.length === 1 && !has(me, 0, ORANGE) && me.done[0].source.plays.length === 2, { done: me.done.length });
       me.close();
-      const none = open(figure(), { size: [1280, 800] }); await ready(none); await none.color(RED); await none.stroke(NOSE); await pause(500);
+      const none = open(start, { size: [1280, 800] }); await ready(none); await none.color(RED); await none.stroke(NOSE); await pause(500);
       check('for a companion without animations there is no such line and no place for one', !none.one(offer) && none.one('.ed-preview .ed-words').getBoundingClientRect().height === 0); none.close();
 
       // With the keyboard alone.
@@ -321,8 +321,8 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('with that row open there is nothing to go to: the keyboard is on the grid', !keys.one(see) && keys.on() === keys.paper(), { on: keys.focus() }); keys.close();
 
       // In every size, light and dark, left to right and the other way, and with wide letters: nothing moves, and nothing is cut off.
-      const bad = [], sizes = [[1280, 800], [1040, 686], [760, 520], [760, 462], [700, 520], [760, 380], [520, 760], [390, 760], [360, 700]], wider = new CSSStyleSheet(); wider.replaceSync(WIDER);
-      let part = figure(); for (const [n, as] of [[1, 'sleep'], [2, 'idle'], [3, 'idle']]) part = given(part, animated(part, as, n, plain));
+      const bad = [], sizes = [...SIZES, [760, 520], [390, 760], [360, 700]], wider = new CSSStyleSheet(); wider.replaceSync(WIDER);
+      let part = start; for (const [n, as] of [[1, 'sleep'], [2, 'idle'], [3, 'idle']]) part = given(part, animated(part, as, n, plain));
       for (const [theme, dir, letters] of [['light', 'ltr'], ['dark', 'rtl'], ['light', 'ltr', 'wide letters']]) for (const size of sizes) {
         document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
         applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
@@ -337,16 +337,18 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
             const line = words(), room = me.one('.ed-preview').getBoundingClientRect(); if (line.left < room.left - .5 || line.right > room.right + .5 || line.bottom > room.bottom + .5) bad.push(`${name}: ${when} the line is outside of its card`);
             bad.push(...look(me, { size, name: `${name}, ${when}` }));
           };
-          await me.stroke(NOSE); await offered(me); looks('offered');
+          // (The longest there can be: with twelve of them.)
+          const longest = (what, text) => { if (small) return; const el = me.one(what), was = [...el.childNodes]; el.textContent = text; looks(`${what} as long as it can be`); el.replaceChildren(...was); };
+          await me.stroke(NOSE); await offered(me); looks('offered'); longest('.ed-carries', '11 of your 12 animations don’t have your changes yet.');
           if (seen(me.one('.ed-carries')) === small || seen(me.one(`${offer} .ed-brief`)) !== small) bad.push(`${name}: ${small ? 'the sentence is there beside the button' : 'the sentence is missing'}`);
-          await me.click(offer); looks('pressed');
+          await me.click(offer); looks('pressed'); longest('.ed-carried', '11 of your 12 animations have them now. 24 pictures didn’t get all of it.');
           if (!seen(me.one('.ed-carried')) || seen(me.one(see)) === small) bad.push(`${name}: pressed, ${small ? '“See them” lies over the preview' : 'there is no “See them”'}`);
           if (small && me.on() !== me.paper()) bad.push(`${name}: pressed, the keyboard is on ${me.focus()}`);
           await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
-      check('in every size the line comes and goes without moving anything, all of it can be read, and where the preview is small it is one row', !bad.length, { n: bad.length, bad: [...new Set(bad)].slice(0, 12) });
+      check('in every size the line comes and goes without moving anything, all of it can be read, and where the preview is small it is one row', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 12) });
     },
 
     async ownClose() {
