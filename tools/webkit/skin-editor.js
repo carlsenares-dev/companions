@@ -1,13 +1,12 @@
 // The checks of the editor in which somebody makes a skin for a companion (maker/editor/skin-editor.js), run by editor.js in its page:
 //   skin         a part, single pixels, its own color again, the side, Undo by keys, and "Use it"
 //   poses        its other poses: opened, made plain and back, and only those in sight are drawn
-//   others       a bee, a player skin that was dropped, and Clawd, whose body is a block
+//   others       a bee, a player skin that was dropped, and Clawd, who has no drawing
 //   opened       one that is kept, one whose companion looks different now or is another character, one that moves
 //   skinSizes    every size of the window, light and dark, and with the narrowest
 //   skinSpeed    from letting go of a stroke to the companion that wears it
 //   skinClose    opened and closed, nothing is left
 // kit: what editor.js has for all of them (see its open()).
-import { asDrawing } from '/engine/block.js';
 import { cleanOwnSkin } from '/engine/own-file.js';
 import { openColoring } from '/maker/coloring.js';
 import { createFigures } from '/maker/editor/figure.js';
@@ -21,7 +20,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
-    const design = typeof id === 'string' ? await load(id) : id, figures = createFigures(asDrawing(design), more.skin?.id ?? ID), told = [];
+    const design = typeof id === 'string' ? await load(id) : id, figures = createFigures(design, more.skin?.id ?? ID), told = [];
     const me = Object.assign(openAny({ create: createSkinEditor, design, id: ID, onChange: async (skin, name, why) => { told.push({ skin, name, why }); }, ...more }), { told });
     const first = openColoring(design, { id: more.skin?.id ?? ID, name: 'x' }).worn();   // (where everything is doesn't depend on the colors)
     // Who is on the page in the frame. It says so only when it's asked (see-cast.js): anew after it was loaded again, which the
@@ -43,7 +42,7 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
       // Whether the companion beside the grid has just the colors that the grid shows, square by square.
       isSame(pose = 'front') {
         if (!skinOf()) return { same: false };
-        const figure = figures.at(pose, first), colors = createFigures(asDrawing(companion().design), more.skin?.id ?? ID).colors(pose, skinOf());
+        const figure = figures.at(pose, first), colors = createFigures(companion().design, more.skin?.id ?? ID).colors(pose, skinOf());
         const wrong = figure.squares.flatMap(({ c, r }, i) => (seen(me, [c, r]) === rgb(colors[i]) ? [] : [`${c},${r}: ${seen(me, [c, r])} is ${rgb(colors[i])}`]));
         return { same: !wrong.length && figure.squares.length > 0, wrong: wrong.slice(0, 4) };
       },
@@ -172,16 +171,12 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
 
       const clawd = await open('clawd'), tools = () => clawd.all('.ed-tool').map(el => el.dataset.focus.slice(5)).join();
       await clawd.ready();
-      check('Clawd has the pencil, both halves and two sides, and no other poses', tools().startsWith('part,pencil') && tools().includes('mirror') && !clawd.one('.ed-poses') && tip(clawd).startsWith('Click a part to color it.') && !!clawd.one('[data-focus="view:side"]'), { tools: tools(), tip: tip(clawd) });
-      const body = clawd.find({ key: 'front' }), arm = clawd.find({ part: 'arms' }), eye = clawd.find({ part: 'eye' }), ours = seen(clawd, body);
+      check('Clawd has only parts: no pencil, no mirror, no poses', tools() === 'part,eraser,picker' && !clawd.one('.ed-poses') && tip(clawd) === 'Click a part to color it.' && !clawd.one('[data-focus="view:front"]'), { tools: tools(), tip: tip(clawd) });
+      const body = clawd.find({ part: 'body' }), eye = clawd.find({ part: 'eye' });
       await clawd.color(BLUE); await clawd.stroke([body]); await clawd.color(GREEN); await clawd.stroke([eye]);
-      check('a click colors all of him, another one his eyes, and he wears both', seen(clawd, body) === rgb(BLUE) && seen(clawd, arm) === rgb(BLUE) && seen(clawd, eye) === rgb(GREEN) && await until(() => clawd.told.length === 2) && passes(clawd.told[1].skin) && await until(() => clawd.isSame().same), clawd.isSame());
-      await clawd.key('b'); await clawd.color(RED); await clawd.stroke([[4, 0], [5, 0]]);
-      check('the pencil colors single pixels in both halves, and he wears them', [4, 5, 10, 11].every(c => seen(clawd, [c, 0]) === rgb(RED)) && seen(clawd, [6, 0]) === rgb(BLUE) && await until(() => clawd.told.length === 3) && passes(clawd.told[2].skin) && await until(() => clawd.isSame().same), clawd.isSame());
-      await clawd.click('[data-focus="view:side"]');
-      check('from the side he has them, too', clawd.all('.ed-paper').length > 0 && seen(clawd, clawd.find({ key: 'side' }, 'side', 4)) !== '' && await until(() => clawd.isSame('side').same), clawd.isSame('side'));
-      await clawd.click('[data-focus="view:front"]'); await clawd.key('a'); await clawd.key('e'); await clawd.stroke([[6, 0]]);
-      check('and his own color again, all over', seen(clawd, arm) === ours && seen(clawd, [6, 0]) === ours && seen(clawd, [4, 0]) === rgb(RED) && seen(clawd, eye) === rgb(GREEN));
+      check('a click colors all of him, another one his eyes, and he wears both', seen(clawd, body) === rgb(BLUE) && seen(clawd, eye) === rgb(GREEN) && await until(() => clawd.told.length === 2) && passes(clawd.told[1].skin) && await until(() => clawd.isSame().same), clawd.isSame());
+      await clawd.key('e'); await clawd.stroke([body]);
+      check('and his own color again', seen(clawd, body) !== rgb(BLUE) && seen(clawd, eye) === rgb(GREEN));
       clawd.close();
     },
 
@@ -238,11 +233,11 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
           try {
             // (Where a scroll bar takes room, the grid has its size one frame after what is beside it.)
             me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); await frame(); await frame(); seeing(me, `${id}`);
-            // (So little that the side and some poses ask for a look. Clawd has 46 squares, and no other poses.)
-            const n = id === 'clawd' ? 30 : 60;
-            await me.click('[data-focus="tool:pencil"]'); await me.stroke([me.find({ key: 'front' }, 'front', n), me.find({ key: 'front' }, 'front', n + 3)]); await until(() => me.told.length); await frame(); seeing(me, `${id}, the pencil`);
+            if (id === 'clawd') continue;
+            // (So little that the side and some poses ask for a look.)
+            await me.click('[data-focus="tool:pencil"]'); await me.stroke([me.find({ key: 'front' }, 'front', 60), me.find({ key: 'front' }, 'front', 63)]); await until(() => me.told.length); await frame(); seeing(me, `${id}, the pencil`);
             await me.click('[data-focus="view:side"]'); seeing(me, `${id}, its side`);
-            if (id !== 'clawd') { await me.click('.ed-pose'); seeing(me, `${id}, a pose`); }
+            await me.click('.ed-pose'); seeing(me, `${id}, a pose`);
             if (me.one('[data-focus="do:plain"]')) { await me.click('[data-focus="do:plain"]'); await frame(); } seeing(me, `${id}, in plain colors`);
             await me.click('.ed-plus'); await frame(); seeing(me, `${id}, a color`);
           } catch (e) { bad.push(`${named} ${id}: ${e.message}`); } finally { me?.close(); }

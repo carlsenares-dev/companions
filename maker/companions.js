@@ -19,7 +19,7 @@
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
+import { animationWork, cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
@@ -51,7 +51,7 @@ const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.n
 // { id, rev, which, at, name, design, source }, or null when nobody can bring it back. which: the host's own word for this one,
 // when it keeps more than one of an id. design: for its picture, with what its plan adds. One that can't be used here has no
 // design, and the name its text says it has. One that isn't a companion says so, with kind ("companion-skin", …): it has no
-// design, for: whose it is, and a skin's source is that of a draft (skinWork). The skin of a companion somebody made has a file only
+// design, for: whose it is, and its source is that of a draft (skinWork, animationWork). The skin of a companion somebody made has a file only
 // among the deleted ones (maker/skins-in-drawing.js): then id is the skin's, which is that file's, and isInDrawing is true.
 function deletedOne({ id, rev, which, text, at }) {
   if (!isMadeId(id)) return null;
@@ -62,7 +62,7 @@ function deletedOne({ id, rev, which, text, at }) {
   if (kind && !Object.hasOwn(THING, kind)) return null;
   const isOther = kind && kind !== 'companion', thing = THING[kind ?? 'companion'];
   try { one.name = cleanName((design ?? file[thing] ?? JSON.parse(text)[thing]).name) || null; } catch { /* (it says none) */ }
-  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : null };
+  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : file.play ? animationWork(file) : null };
   try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
 }
 
@@ -290,13 +290,13 @@ export function createMade({ runtime, host }) {
   async function withSkinsOf(now, what, own) {
     if (!now.skins && !what.source.skins && !own?.length) return what;
     const { drawnWith, joined } = await import('./plans/with-skins.js'), skins = joined(now.skins ?? [], own ?? []);
-    return skins && drawnWith(what, skins, now);
+    return skins && drawnWith(what, skins);
   }
-  // Only the skins of one that is a drawing: `make` gets its source and the body they are worn on, and gives the source with others,
-  // or an answer. (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
+  // Only the skins of one that is a drawing: `make` gets its source and gives it with others, or an answer.
+  // (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
   const changeSkins = (id, make) => again(id, async ({ design, source }) => {
     if (!isDrawn(design) || !source) return refuse('gone');
-    const { bodyIn, reskinned } = await import('./plans/with-skins.js'), next = await make(source, bodyIn(design));
+    const { reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned({ design, source }, next), source: next, sure: true };
   }, OFTEN);
   // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
