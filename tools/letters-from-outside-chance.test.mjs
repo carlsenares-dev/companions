@@ -77,9 +77,10 @@ async function byChance(seed, seen) {
     for (const color of new Set((all.leg ?? []).join(' ').split(' '))) if (color && color !== '.') pixel(source.front.art[6][1], color, 'its legs');
     // (A pixel of an animation can go along with something on the companion: what the file says, or what has the very same color. Where it
     // goes along with an eye, the companion's own eye is there, and under it the body.)
+    const isLikeEye = letter => Object.keys(source.colors).some(ch => isEye(ch) && sameColor(source.colors[ch], source.colors[letter]));
     for (const { id: play, view, pictures } of plays) pictures.forEach(({ art }, i) => (all[`${view}.${play}-${i}`] ?? []).forEach((row, r) => row.split(' ').forEach((color, c) => {
       const letter = art[r]?.[c], whose = chosenFor.get(color);
-      if (!whose || !letter || letter === '.' || isEye(letter) || isEye(follows[letter]) || whose === thing(letter) || (follows[letter]?.length === 1 && source.colors[follows[letter]] && whose === thing(follows[letter]))) return;
+      if (!whose || !letter || letter === '.' || isEye(letter) || isEye(follows[letter]) || (whose === thing(A) && isLikeEye(letter)) || whose === thing(letter) || (follows[letter]?.length === 1 && source.colors[follows[letter]] && whose === thing(follows[letter]))) return;
       if (!Object.keys(source.colors).some(ch => thing(ch) === whose && sameColor(source.colors[ch], source.colors[letter]))) strays(letter, color, `${c},${r} in ${play}`);
     })));
     const drawn = new Set([...source.front.art.join('')].filter(ch => ch !== '.').map(thing));
