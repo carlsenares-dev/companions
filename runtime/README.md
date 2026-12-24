@@ -91,10 +91,12 @@ different origins. The preview listens on its scene, so empty areas still reach 
   among those whose switches allow it. `gatherings` (`often`, `normal`, `sometimes`, `rarely`,
   `never`) is the host's own choice, never saved and not in the panel: it makes that clock and the
   abilities' get-togethers that much rarer or more frequent (`never`: none on their own).
-  `size` is the shared pixel scale (3–8); per-companion size remains a relative step (−2–2).
+  `size` is the shared pixel scale (2–8); per-companion size remains a relative step (−2–2). A size between
+  the whole ones (the menu has 2.5 and 3.5 on a screen with two pixels to a point) is drawn in whole pixels of
+  the screen: on one with a single pixel to a point that is the next whole size.
   `language` is `'auto'` or a language's code (Languages, below), saved like `activity`; so is `weather` (Weather, below).
   At creation, optional `pixelScale` (default 1) is the host's canvas pixels per size step: the
-  drawing scale is `size × pixelScale` rounded to whole pixels (a per-companion step too), and
+  drawing scale is `size × pixelScale` rounded to whole canvas pixels (a per-companion step too), and
   `getOptions().size` stays the person's choice. A host whose canvas pixels are device pixels on
   a 125 % screen passes 1.25, so every art pixel covers the same whole number of device pixels.
   At creation, optional `initialSpots: { id: { surfaceId, at: 0.5, rest: 'sit' } }` chooses
@@ -893,7 +895,7 @@ buttons, in six groups, with buttons for its sections that stay at the top) or t
 settings page. It is plain modules in `ui/` (`panel.js` mounts and draws; `roster.js`,
 `companion-page.js`, `looks.js`, `actions.js`, `app-page.js`, `sections.js`, `undo.js` are its
 parts; `search.js` finds companions by name, then by their description; `css.js` and `theme.js` are
-its styles and colors, `strings.js` and `content.js` its texts). Its options, all but `root` and
+its styles and colors, `strings.js` and `content.js` its texts, `size.js` the steps of everyone's size). Its options, all but `root` and
 `runtime` optional:
 
 - `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.

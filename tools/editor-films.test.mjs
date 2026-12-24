@@ -14,10 +14,12 @@ class FakeWorker {
   terminate() { this.ended = true; }
   tell(data) { this.onmessage?.({ data }); }
 }
-Object.assign(globalThis, { Worker: FakeWorker, devicePixelRatio: 1, document: Object.assign(new EventTarget(), { hidden: false }), ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
+Object.assign(globalThis, { Worker: FakeWorker, devicePixelRatio: 1, document: Object.assign(new EventTarget(), { hidden: false, defaultView: new EventTarget(),
+  createElement: () => ({ getContext: () => ({ fillRect() {}, getImageData: () => ({ data: [0, 0, 0, 255] }) }) }) }), ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
   IntersectionObserver: class { constructor(tell) { Object.assign(this, { tell, all: new Set() }); watchers.add(this); } observe(one) { this.all.add(one); } disconnect() { this.all.clear(); }
     see(...canvases) { this.tell([...this.all].map(target => ({ target, isIntersecting: canvases.includes(target) }))); } } });
 const { createFilms } = await import('../maker/editor/films.js');
+const { look } = await import('../engine/lost.js');
 const canvas = () => ({ width: 300, height: 150, shows: null, classList: { all: new Set(), add(one) { this.all.add(one); }, remove(one) { this.all.delete(one); }, contains(one) { return this.all.has(one); } }, getContext() { return { putImageData: image => { this.shows = image.data[0]; } }; } });
 const pixels = n => new Uint8ClampedArray(128 * 64 * 4).fill(n).buffer;
 const DESIGN = { name: 'Bo', body: { art: ['##'] }, moves: { walk: 'walk', idle: [] } }, OTHER = { ...DESIGN, body: { art: ['###'] } };
@@ -50,6 +52,16 @@ test('one film at a time, those that can be seen first', t => {
   assert.deepEqual(tiles.map(one => one.canvas.shows), [1, 4, 2, 3]);
   assert.deepEqual([tiles[0].canvas.width, tiles[0].canvas.height, last().width, last().within], [128, 64, 128, 88]);
   assert.deepEqual(filmed, [['a', 1], ['c', 2], ['d', 3], ['b', 4]]);
+});
+
+test('pictures the browser has lost are put on their tiles again, without a new film', t => {
+  const { films, tiles, asks, answer } = begin(t);
+  answer(1); answer(2);
+  const lose = () => { for (const one of tiles) one.canvas.shows = null; look(true); };
+  lose();
+  assert.deepEqual([tiles.map(one => one.canvas.shows), asks()], [[1, 2, null], ['a', 'b', 'c']]);
+  films.destroy(); lose();
+  assert.deepEqual(tiles.map(one => one.canvas.shows), [null, null, null], 'and nothing after the editor is gone');
 });
 
 test('tiles with the same picture get it once', t => {

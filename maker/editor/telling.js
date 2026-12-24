@@ -6,6 +6,7 @@
 //   telling.step(about)    a step, for the screen's onStep: a promise of what the host will answer. null, there's nothing to
 //                          say, when a newer step comes first
 //   telling.now()          what waits is told now
+//   telling.waits()        whether there is something the host wasn't told yet
 //   telling.end()          no more listeners
 // tell(about): tells the host, and gives what it answers.
 export function createTelling(tell) {
@@ -20,7 +21,7 @@ export function createTelling(tell) {
   addEventListener('pagehide', now);
   document.addEventListener('visibilitychange', leaving);
   return {
-    now,
+    now, waits: () => !!waits,
     step(about) { waits?.done(null); return new Promise((done, fail) => { waits = { about, done, fail }; }); },
     end() { removeEventListener('pagehide', now); document.removeEventListener('visibilitychange', leaving); },
   };

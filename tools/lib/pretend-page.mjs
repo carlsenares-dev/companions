@@ -37,8 +37,8 @@ class Target {
   }
 }
 
-// ---------- selectors: a, .b, [c], [c="d"], [c*="d"], :not(...), one in another, a list ----------
-const PART = /([a-z][\w-]*)|\.([\w-]+)|\[([\w-]+)(?:([*^$]?)="([^"]*)")?\]|:not\(([^)]*)\)|:scope/gi;
+// ---------- selectors: *, a, .b, [c], [c="d"], [c*="d"], :not(...), one in another, a list ----------
+const PART = /([a-z][\w-]*)|\.([\w-]+)|\[([\w-]+)(?:([*^$]?)="([^"]*)")?\]|:not\(([^)]*)\)|:scope|\*/gi;
 function isOne(el, compound) {
   let read = 0;
   for (const [all, tag, cls, key, how, value, not] of compound.matchAll(PART)) {
@@ -97,6 +97,7 @@ class Element extends Target {
   append(...nodes) { this.childNodes.push(...this.#take(nodes)); }
   prepend(...nodes) { this.childNodes.unshift(...this.#take(nodes)); }
   insertBefore(node, before) { const [one] = this.#take([node]); this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, one); return one; }
+  before(...nodes) { for (const one of nodes) this.parentNode.insertBefore(one, this); }
   replaceChildren(...nodes) { for (const one of [...this.childNodes]) leave(one); this.append(...nodes); }
   remove() { if (this.parentNode) leave(this); }
   isEqualNode(other) {

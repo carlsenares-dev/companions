@@ -8,7 +8,7 @@
 // grey of a streak not yet kept today (nudge.js).
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, rand, clamp } from '../core.js';
+import { env, wait, animate, rand, clamp, readable } from '../core.js';
 import { setShape, aboveHead, heightOf } from '../companion.js';
 import { props } from '../stage.js';
 import { drawText, textWidth } from '../pixelfont.js';
@@ -35,6 +35,8 @@ const SPARKS = ['#FFF3B0', '#FFC800', '#FF9600'];
 // A quick pop: from nothing a little past full size and back, for t from 0 to 1.
 export const pop = t => (t < 0.7 ? (t / 0.7) * 1.15 : 1.15 - ((t - 0.7) / 0.3) * 0.15);
 
+// How big its pixels are: with the number beside it big enough to read.
+const unitFor = (me, f) => Math.max(1, Math.round((f.n == null ? me.s : readable(me.s)) * 0.5));
 // Where the flame stands (its bottom middle): over its head, or as high as there is room for.
 function flameAt(me, u) {
   const head = aboveHead(me) || { x: me.x, y: me.y - heightOf(me) };
@@ -47,7 +49,7 @@ export function flameProp(me, { n = null, lit = true } = {}) {
   const f = { kind: 'streak', owner: me, k: 0, lit, n, flare: -Infinity };
   f.drawFront = now => {
     if (f.k <= 0 || me.alpha <= 0) return;
-    const ctx = env.ctx, u = Math.max(1, Math.round(me.s * 0.5)), at = flameAt(me, u);
+    const ctx = env.ctx, u = unitFor(me, f), at = flameAt(me, u);
     const text = f.n == null ? '' : String(f.n), gap = text ? 2 : 0, w = W + gap + textWidth(text);
     const flaring = clamp(1 - (now - f.flare) / 400, 0, 1), k = f.k * (1 + 0.25 * flaring);
     const look = Math.floor(now / 110 + Math.sin(now / 370) * 2), rows = FLAMES[((look % FLAMES.length) + FLAMES.length) % FLAMES.length];
@@ -74,7 +76,7 @@ export function flameProp(me, { n = null, lit = true } = {}) {
 
 // The flame flares up in a shower of sparks (and lights, if it was grey).
 export function flareUp(me, f) {
-  const u = Math.max(1, Math.round(me.s * 0.5)), at = flameAt(me, u), w = W + (f.n == null ? 0 : 2 + textWidth(String(f.n)));
+  const u = unitFor(me, f), at = flameAt(me, u), w = W + (f.n == null ? 0 : 2 + textWidth(String(f.n)));
   const x = at.x + (-Math.round(w / 2) + W / 2) * u, y = at.y - H * u / 2;
   f.lit = true; f.flare = clockNow();
   for (let k = 0; k < 12; k++) {

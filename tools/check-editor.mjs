@@ -18,6 +18,8 @@
 // and in tools/webkit/skin-editor.js, for the editor of a companion's skin: skin, poses, others, opened, skinSizes, skinSpeed, skinClose
 // and in tools/webkit/play-editor.js, for the editor of an animation: plays, playRow, playSame, playSide, playKeys, playOpened, playSizes,
 // playSpeed, playClose
+// and in tools/webkit/own-moves.js, for the animations somebody draws for a companion of their own: ownMoves, ownDrafts, ownKeys,
+// ownSizes, ownClose
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]      SLOW=6: Chrome runs that many times slower
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -30,8 +32,10 @@ import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
 const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose', 'plays', 'playRow', 'playSame', 'playSide', 'playKeys', 'playOpened', 'playSizes', 'playSpeed', 'playClose'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose', 'plays', 'playRow', 'playSame', 'playSide', 'playKeys', 'playOpened', 'playSizes', 'playSpeed', 'playClose', 'ownMoves', 'ownDrafts', 'ownKeys', 'ownSizes', 'ownClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
+const engines = ['WebKit', 'Chrome'], wanted = values.engine && engines.find(one => one.toLowerCase() === values.engine.toLowerCase());
+if (values.engine && !wanted) { console.error(`No engine called ${values.engine}: ${engines.join(', ')}.`); process.exit(2); }
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }
 const CHROME = browserHere();
@@ -77,14 +81,19 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
-const page = `http://127.0.0.1:${server.address().port}${PAGE}?${new URLSearchParams([...positionals.map(part => ['part', part]), ...(process.env.CI ? [['slow', '']] : [])])}`;   // slow: a computer that is shared
+const pageOf = parts => `http://127.0.0.1:${server.address().port}${PAGE}?${new URLSearchParams([...parts.map(part => ['part', part]), ...(process.env.CI ? [['slow', '']] : [])])}`;   // slow: a computer that is shared
+// The parts that go through every size of the window, WebKit does twice: with scroll bars that lie over the page, and with
+// those that take room of it, as on a Mac with a mouse.
+const SIZED = ['sizes', 'skinSizes', 'playSizes', 'ownSizes'], sized = SIZED.filter(part => !positionals.length || positionals.includes(part));
+async function inWebKit(work, parts, env = process.env) {
+  await run('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')]);
+  await writeFile(join(work, 'run.js'), "return (await import('/tools/webkit/editor.js')).default();");
+  return (await run(join(work, 'page'), [pageOf(parts), join(work, 'run.js')], { timeout: LIMIT, env })).stdout;
+}
 
 const ENGINES = {
-  WebKit: process.platform === 'darwin' && (async work => {
-    await run('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')]);
-    await writeFile(join(work, 'run.js'), "return (await import('/tools/webkit/editor.js')).default();");
-    return (await run(join(work, 'page'), [page, join(work, 'run.js')], { timeout: LIMIT })).stdout;
-  }),
+  WebKit: process.platform === 'darwin' && (work => inWebKit(work, positionals)),
+  ...(process.platform === 'darwin' && sized.length && { 'WebKit, with scroll bars that take room': work => inWebKit(work, sized, { ...process.env, BARS: 'always' }) }),
   Chrome: CHROME && (async work => {
     const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
@@ -101,7 +110,7 @@ const ENGINES = {
       await use('Emulation.setDeviceMetricsOverride', { width: 1040, height: 840, deviceScaleFactor: 0, mobile: false });   // (some take their own bars off the window's size)
       await use('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });   // (Windows on a server asks for less)
       if (process.env.SLOW) await use('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
-      await use('Page.navigate', { url: `${page}&run` });
+      await use('Page.navigate', { url: `${pageOf(positionals)}&run` });
       return fromChrome;
     };
     try {
@@ -115,7 +124,7 @@ const ENGINES = {
 };
 let ran = 0, bad = 0;
 for (const [engine, look] of Object.entries(ENGINES)) {
-  if (values.engine && values.engine !== engine) continue;
+  if (wanted && wanted !== engine.split(',')[0]) continue;
   console.log(engine);
   if (!look) { console.log('  skipped: not on this computer'); continue; }
   const work = await mkdtemp(join(tmpdir(), 'check-editor-'));

@@ -46,7 +46,7 @@ async function openWindow([width, height] = [1040, 782]) {
     editor: () => one('.companion-maker'), bar: () => one('.ed-state')?.textContent,
     notices: () => all('.notice p').map(p => p.textContent),
     title: () => one('.main h1').textContent,
-    canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed'),
+    canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000),   // (a busy Mac at GitHub took more than 25 s)
     kept: () => until(() => me.bar()?.includes('Draft kept'), 'the draft is kept'),
     gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
@@ -557,6 +557,79 @@ await part('its animations, in the smallest window', async () => {
   await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
   check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases the pointer');
   await me.click('back'); await me.drafts.discard(mine);
+  me.close();
+});
+
+// One that somebody draws for it has a screen of its own inside the editor, and the menu around both knows of one editor: its keys,
+// its ways out and its Undo mean what is seen.
+await part('an animation of its own', async () => {
+  me = await openWindow([760, 520]);
+  const had = new Set(me.drafts.all().map(one => one.id));
+  await me.click('makeentry'); await me.click('made:color'); await me.click('start:legs'); await me.click('start:empty');
+  for (let r = 4; r < 12; r++) await me.stroke([4, r], [7, r]);
+  await me.kept();
+  const mine = me.drafts.all().find(one => !had.has(one.id)).id, plays = () => sourceOf(mine)?.plays ?? [], isOpen = () => !!me.one('.companion-editor.ed-play') && !me.one('.ed-play-start');
+  const inIt = hex => plays().some(({ pictures }) => pictures.some(({ art }) => [...art.join('')].some(ch => sourceOf(mine).colors[ch]?.slice(0, 7).toLowerCase() === hex))), color = hex => me.click(me.one(`[data-color="${hex}"]`));
+  const hide = () => { Object.defineProperty(me.d, 'hidden', { value: true, configurable: true }); me.d.dispatchEvent(new me.w.Event('visibilitychange')); delete me.d.hidden; };
+  await me.click('tab:moves'); await until(() => me.on('own:make') && !me.on('own:make').hasAttribute('aria-disabled'), 'the way to one of its own');
+  const card = me.one('.ed-moves').getBoundingClientRect(), way = me.on('own:make').getBoundingClientRect();
+  check('in the smallest window the way to one is seen at once', { top: Math.round(way.top - card.top), room: Math.round(card.height) }, way.top >= card.top && way.bottom <= card.bottom);
+
+  // Keys from the top bar.
+  await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
+  me.on('pause').focus(); const first = me.key('Escape'); await pause(60);
+  check('Escape from the top bar goes back to the companion, not out', me.focus(), first.defaultPrevented && !me.one('.ed-play') && !!me.editor() && !me.one('.ed-moves').hidden);
+  await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
+  me.key('Escape'); await pause(60);
+  check('from its first question, too', me.focus(), !me.one('.ed-play') && !!me.editor() && me.focus() === 'own:make' && !plays().length);
+  await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
+  await me.click('when:sleep'); await me.click('begin:still'); await until(() => plays().length === 1, 'its first draft');
+  await color('#e5484d'); await me.stroke([6, 6]); await until(() => inIt('#e5484d'), 'the stroke');
+  me.on('pause').focus(); const undone = me.key('z', { metaKey: true }); await until(() => !inIt('#e5484d'), 'the undo');
+  check('Undo from the top bar goes to the animation', me.focus(), undone.defaultPrevented && isOpen() && me.focus() === 'pause' && plays().length === 1);
+  me.send('pointerdown', [6, 6]); hide(); await until(() => inIt('#e5484d'), 'the stroke');
+  check('a page that is hidden keeps the stroke that is held, and stays there', isOpen(), isOpen());
+  const [{ id: its }] = plays();
+  me.one('.ed-paper').focus(); me.key('Escape'); await pause(60);
+  check('Escape goes back to the companion, on that animation', me.focus(), !me.one('.ed-play') && !!me.editor() && me.focus() === `own:${its}`);
+  me.key('Escape'); await pause(40); const closed = me.focus(); me.key('Escape'); await me.gone();
+  check('the next one closes the row, and only then the editor', closed, closed === 'moment:sleep' && plays().length === 1);
+
+  // Every way out while its screen is open.
+  const wrong = [], again = async () => {
+    if (!me.editor()) await me.click(`roster:${mine}`);   // (nobody has used it yet: its row goes on with it)
+    await until(() => me.one('.ed-paper'), 'the grid'); await me.click('tab:moves'); await until(() => me.on('moment:sleep'), 'its rows');
+    if (!me.on(`own:${its}`)) await me.click('moment:sleep'); await until(() => me.on(`own:change:${its}`) && !me.on(`own:change:${its}`).hasAttribute('aria-disabled'), 'the animation in its list');
+    await me.click(`own:change:${its}`); await until(isOpen, 'its pictures');
+  };
+  const ways = {
+    'another page': { hex: '#f58f3c', go: () => me.panel.choose('bit'), after: () => me.gone('another page') },
+    'the menu closed': { hex: '#ffd34e', go: () => { me.panel.hide(); me.panel.show(); }, after: () => me.gone('the menu closed') },
+    'a host that closes': { hex: '#96d35f', go: async () => { const done = me.panel.finish(); me.panel.lock(true); await done; if (me.drafts.unsent().length) wrong.push('finish: not all of it is sent'); me.panel.lock(false); }, after: async () => { if (!isOpen()) wrong.push('finish: its screen is gone, although the menu stayed open'); me.panel.choose('bit'); await me.gone('finish'); } },
+    // (What the preview keeps it writes a moment later, so there it's only sure once it's kept.)
+    'the window loaded anew': { hex: '#e5484d', go: async () => { const were = JSON.stringify(plays()); me.send('pointerup', [5, 8]); await until(() => JSON.stringify(plays()) !== were, 'the stroke is kept'); me.w.isLeft = true; me.w.location.reload(); },
+      after: async () => { await until(() => !me.w.isLeft && me.w.__companion && me.w.ready, 'the window again', 60000); me.close(); me = await openWindow([760, 520]); } },   // (WebKit stands still for good when a frame goes whose modules are still loading)
+  };
+  for (const [name, { hex, go, after }] of Object.entries(ways)) {
+    await again();
+    const pictures = () => JSON.stringify(plays().map(one => one.pictures)), was = pictures();
+    await color(hex); me.send('pointerdown', [5, 8]);    // (still held)
+    await go();
+    await until(() => pictures() !== was, `the last stroke (${name})`).catch(({ message }) => wrong.push(message));
+    await after();
+    if (plays()[0]?.id !== its) wrong.push(`${name}: the animation is gone`);
+  }
+  await again();
+  check('whichever way somebody leaves its screen, it’s in its list with the last stroke', wrong, !wrong.length);
+
+  // “Use it” there, and the menu is to close in the same moment.
+  await until(() => !me.on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed');
+  me.on('use').click(); const done = me.panel.finish(); await done;
+  check('a host that closes waits for “Use it” there: it’s picked, also with nothing changed in it', sourceOf(mine).picks, sourceOf(mine).picks.sleep === its && !me.one('.ed-play') && !!me.editor());
+  await me.canUse(); await me.click('use'); await me.gone(); await pause(200);
+  const { design } = me.runtime.inspect.all[mine];
+  check('and the companion that comes out of it has it', { sleep: design.moves.sleep, plays: design.plays?.map(({ id: one }) => one) }, design.plays?.length === 1 && design.plays[0].id === its);
+  await me.made.remove(mine);
   me.close();
 });
 
