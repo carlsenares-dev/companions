@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { airborne } from '../engine/catalog.js';
 import { standingFigure } from '../engine/standing.js';
-import { begin } from '../maker/beginnings.js';
+import { begin } from '../engine/beginnings.js';
 import { placesIn } from '../maker/editor/same-squares.js';
 
 const all = new URL('../companions/', import.meta.url), ids = readdirSync(all, { withFileTypes: true }).filter(one => one.isDirectory()).map(({ name }) => name);

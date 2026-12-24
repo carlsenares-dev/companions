@@ -29,6 +29,7 @@
 //! - `page.rs`: a web page's visible part, when switched on.
 //! - `icons.rs`: desktop icons. `taskbar.rs`: the taskbar's search box.
 //! - `exe_icon.rs`: a program's own icon, for the settings window's list of apps.
+//! - `start_menu.rs`: the installed apps and their icons, for the settings window. (Nothing of the finder's.)
 //!
 //! Spots on a window are kept relative to where the window was when they were found, so they
 //! move with it at once (`Apps::place`); a window that changes size is looked at again.
@@ -37,10 +38,12 @@ mod controls;
 mod exe_icon;
 mod icons;
 mod page;
+mod start_menu;
 mod taskbar;
 mod uia;
 
 pub use self::exe_icon::app_icon;
+pub use self::start_menu::{installed_apps, installed_icon};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};

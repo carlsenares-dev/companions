@@ -262,6 +262,13 @@ Known limits of what is kept:
   was there before is whole then. The proposed name comes from the thing's own name, without what Windows or macOS don't
   take (`tools/file-names.json`). While the window is open everything else goes on. Neither closing the settings window nor Quit waits for it, only for a file that is being
   written just then. With `COMPANIONS_DEBUG=behind` no window opens, and the answer is `"closed"`.
+- **The installed apps** (`src-tauri/src/installed.rs`, `app/installed.js`), for a companion made of an app's icon: `installed_apps`
+  gives the settings window every app once, by name (`[{ id, name, category, files }]`), and `installed_app_icon { id, size }` one's
+  icon, up to 256 pixels. On a Mac these are the bundles in the folders for apps, with the category they say; on Windows what the
+  Start menu lists (`shell:AppsFolder`), so also the apps from the Store, without uninstallers, documents and web pages. The page never hears
+  where an app is, an app on a network share or with its icon there is left out, no permission is asked for, and the list is forgotten
+  with the window. On a Mac an app is also left out when its Info.plist can't be read, is larger than 1 MB or unfolds into more than
+  100,000 entries: macOS itself gets stuck on such a one when it's asked for the app's name.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
