@@ -27,7 +27,6 @@
     "createUpdaterArtifacts": true,
     "publisher": "Ares Empire",
     "copyright": "Copyright © 2026 Ares Empire",
-    "homepage": "https://github.com/carlsenares-dev/companions",
     "category": "Entertainment",
     "shortDescription": "Pixel companions that live on your desktop",
     "longDescription": "Small pixel creatures that live on your screen. They sit on windows, walk along the taskbar, nap when you're away and play together. The tray icon opens the settings.",
@@ -36,7 +35,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["English"],
+        "languages": ["English", "German", "Spanish", "French", "Italian", "Japanese", "Korean", "PortugueseBR", "Russian", "SimpChinese"],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
         "installerHooks": "windows/hooks.nsh"

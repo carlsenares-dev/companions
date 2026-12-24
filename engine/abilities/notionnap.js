@@ -6,7 +6,7 @@ import { box, INK, GREY, PAPER } from './notionparts.js';
 
 const naps = new WeakMap();
 function toggle(me) {
-  const n = { kind: 'notionToggle', owner: me, open: 1, alpha: 1, drawFront() {
+  const n = { kind: 'notionToggle', redraw: 'still', owner: me, open: 1, alpha: 1, drawFront() {
     const ctx = env.ctx, u = Math.max(1, Math.round(me.s * 0.6));
     const x = Math.round(me.x - 8 * u), y = Math.round((me.bbox?.t ?? me.y - 17 * me.s) - 4 * me.s);
     ctx.save(); ctx.globalAlpha *= n.alpha;

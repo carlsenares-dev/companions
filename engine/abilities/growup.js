@@ -15,7 +15,7 @@ import { bubble } from './swim.js';
 import { headTop } from './ontop.js';
 
 const HAT = sprite(['..HHHHH..', '.HHhHHHH.', '.HHhHHHH.', '.RRRRRRR.', 'HHHHHHHHH'].join('\n'), { H: '#3A3346', h: '#5C5370', R: '#C93A55' }, -4, -5);
-const TACHE = sprite(['M.........M', 'MM.MM.MM.MM', '.MMMMMMMMM.'].join('\n'), { M: '#5A3A2E' }, -5, -1);
+const TACHE = sprite(['M.......M', 'MMMM.MMMM', '.MMMMMMM.'].join('\n'), { M: '#5A3A2E' }, -4, -1);
 
 export default {
   label: 'Tries to be grown up',
@@ -36,7 +36,7 @@ export default {
       props.add(dress);
       p.eyes = 'up';
       await animate(260, g, t => { dress.on = easeOut(t); });
-      fx.star(me.x + 7 * s, headTop(me).y - 3 * s, 380);
+      fx.star(me.x + 6 * s, headTop(me).y - 3 * s, 380);
       setShape(me, 'tall');
       p.eyes = 'center';
       await say(g, 'I am very grown up.', 1500);

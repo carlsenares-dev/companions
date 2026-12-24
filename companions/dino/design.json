@@ -154,6 +154,46 @@
           ".....GG...GG........"
         ]
       },
+      "stoop": {
+        "art": [
+          "G..................GGGGGGGG.",
+          "GGG....GGGGGGGGG..GGGGGGGGGG",
+          "GGGGGGGGGGGGGGGGGGGGWGGGGGGG",
+          ".GGGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "..GGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "...GGGGGGGGGGGGGGGGGGGGGGGGG",
+          "....GGGGGGGGGGGGGGGGGGG.....",
+          ".....GGGGGGGGGGGG..GGGGGGG..",
+          "......GGGGGG...G............",
+          "......GGG.GG...GG...........",
+          "......GG...G................",
+          "......G....G................",
+          "......GG...GG..............."
+        ],
+        "eyes": [[20, 2]],
+        "head": { "cols": [18, 27], "top": 0 },
+        "arms": false
+      },
+      "stoop2": {
+        "art": [
+          "G..................GGGGGGGG.",
+          "GGG....GGGGGGGGG..GGGGGGGGGG",
+          "GGGGGGGGGGGGGGGGGGGGWGGGGGGG",
+          ".GGGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "..GGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "...GGGGGGGGGGGGGGGGGGGGGGGGG",
+          "....GGGGGGGGGGGGGGGGGGG.....",
+          ".....GGGGGGGGGGGG..GGGGGGG..",
+          "......GGGGGG....GG..........",
+          "......GGG.GG................",
+          "......GG...G................",
+          "......G....G................",
+          "......GG...GG..............."
+        ],
+        "eyes": [[20, 2]],
+        "head": { "cols": [18, 27], "top": 0 },
+        "arms": false
+      },
       "duck": {
         "art": [
           "G..................GGGGGGGG.",
@@ -262,6 +302,8 @@
         "top": 0
       },
       "variants": {
+        "stoop": { "eyes": [[20, 2]], "head": { "cols": [18, 27], "top": 0 }, "arms": false },
+        "stoop2": { "eyes": [[20, 2]], "head": { "cols": [18, 27], "top": 0 }, "arms": false },
         "duck": {
           "eyes": [
             [
@@ -374,7 +416,8 @@
       "dinogame",
       "tinyarms",
       "nightfall"
-    ]
+    ],
+    "weather": ["snowshove"]
   },
   "fight": {
     "fall": "gameover"
@@ -593,6 +636,46 @@
               ".....B....B.........",
               ".....BB...BB........"
             ]
+          },
+          "stoop": {
+            "art": [
+              "B..................GBBBBBBG.",
+              "GBG....GGGGGGGGG..GBBBBBBBBG",
+              "GGBBBBBBBBBBBBBBBBBBWGBBBBGB",
+              ".GGGGGBGBGBGBGGGGGBBGGBBBBBB",
+              "..GGGGBGBGBGBGGGGGGBBBBBBBBB",
+              "...GGGBGBGBGBGGGGGGGBGBGBGBG",
+              "....GGGBGBGBGGGGGGGBGGG.....",
+              ".....GBGGGGGGGGGG..BBBBBBB..",
+              "......BGGGBG...B............",
+              "......BBG.BG...BB...........",
+              "......BG...B................",
+              "......B....B................",
+              "......BB...BB..............."
+            ],
+            "eyes": [[20, 2]],
+            "head": { "cols": [18, 27], "top": 0 },
+            "arms": false
+          },
+          "stoop2": {
+            "art": [
+              "B..................GBBBBBBG.",
+              "GBG....GGGGGGGGG..GBBBBBBBBG",
+              "GGBBBBBBBBBBBBBBBBBBWGBBBBGB",
+              ".GGGGGBGBGBGBGGGGGBBGGBBBBBB",
+              "..GGGGBGBGBGBGGGGGGBBBBBBBBB",
+              "...GGGBGBGBGBGGGGGGGBGBGBGBG",
+              "....GGGBGBGBGGGGGGGBGGG.....",
+              ".....GBGGGGGGGGGG..BBBBBBB..",
+              "......BGGGBG....BB..........",
+              "......BBG.BG................",
+              "......BG...B................",
+              "......B....B................",
+              "......BB...BB..............."
+            ],
+            "eyes": [[20, 2]],
+            "head": { "cols": [18, 27], "top": 0 },
+            "arms": false
           },
           "duck": {
             "art": [
@@ -845,6 +928,46 @@
               ".....S....G.........",
               ".....SG...GN........"
             ]
+          },
+          "stoop": {
+            "art": [
+              "G..................GGSGGGSG.",
+              "GSG....GGSGNGSGG..GGGSGGGSGG",
+              "GSGGGSGGGSGGGSGGGSGGWSGGGSGG",
+              ".SGGGSGNGSGGGSGNGSGGGSGGGSGG",
+              "..GGGSGGGSGGGSGGGSGGGSGGGSGG",
+              "...NGSGGGSGNGSGGGSGGGSGGGSGG",
+              "....GSGGGSGGGSGGGSGGGSG.....",
+              ".....SGNGSGGGSGNG..GGSGGGS..",
+              "......GGGSGG...G............",
+              "......SGG.SG...GG...........",
+              "......SG...G................",
+              "......S....G................",
+              "......SG...GN..............."
+            ],
+            "eyes": [[20, 2]],
+            "head": { "cols": [18, 27], "top": 0 },
+            "arms": false
+          },
+          "stoop2": {
+            "art": [
+              "G..................GGSGGGSG.",
+              "GSG....GGSGNGSGG..GGGSGGGSGG",
+              "GSGGGSGGGSGGGSGGGSGGWSGGGSGG",
+              ".SGGGSGNGSGGGSGNGSGGGSGGGSGG",
+              "..GGGSGGGSGGGSGGGSGGGSGGGSGG",
+              "...NGSGGGSGNGSGGGSGGGSGGGSGG",
+              "....GSGGGSGGGSGGGSGGGSG.....",
+              ".....SGNGSGGGSGNG..GGSGGGS..",
+              "......GGGSGG....GG..........",
+              "......SGG.SG................",
+              "......SG...G................",
+              "......S....G................",
+              "......SG...GN..............."
+            ],
+            "eyes": [[20, 2]],
+            "head": { "cols": [18, 27], "top": 0 },
+            "arms": false
           },
           "duck": {
             "art": [

@@ -41,10 +41,14 @@
 // picked up or clicked, taken off screen, its window closed) stops at once, and whoever is left
 // goes back to its own life. Inside a duel, each move runs on a token of its own that a hit or a
 // dodge can cut short (perform).
+//
+// The website loads this file only when there's something to fight (runtime/fights.js), so nothing here is kept between
+// fights: who duels is in duel.js, who is evil on the companion itself (me.evil).
 
 import { clockNow } from './clock.js';
+import { duelBegins, duelEnds } from './duel.js';
 import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, isCurrent, theirs, Cancelled } from './core.js';
-import { cast, setShape, pulse, spotPoint, snapShape, resetPose } from './companion.js';
+import { cast, setShape, pulse, spotPoint, snapShape, resetPose, onScreen } from './companion.js';
 import { travelTo, arrive, fallDown, baseOf } from './travel.js';
 import { discoverLedges, visibleOn, surfaceBelow, FLOOR, castleLeft } from './world.js';
 import { clearProps } from './stage.js';
@@ -55,7 +59,9 @@ import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
-import { attackWith, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
+import { inTurn } from './arms.js';
+import { playsFor } from './plays-here.js';
+import { attackOf, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
 
 // ---------- the look of it ----------
 // The anger mark that pops up when it picks a fight, and a question mark when its fight is called off.
@@ -104,8 +110,9 @@ const SHOT = 160;              // ... and how far it can shoot
 const LONGEST = 20000;         // ms of fighting before it's decided on hits left
 
 // From how far it fights: "far" for an attack that flies or reaches across ("range": "far" in the
-// ability: arrows, fireballs, beams, skulls, a tongue...), else up close.
-export const rangeOf = me => (ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
+// ability: arrows, fireballs, beams, skulls, a tongue...), else up close, as with an attack somebody drew
+// for it (plays.js). One whose own attack is made of several moves keeps those in a duel.
+export const rangeOf = me => ((movesOf(me) || !playsFor(me.design)?.playNow(me, 'attack')) && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
 
 const half = me => (me.shape.bw / 2) * me.s;
 const height = me => (me.shape.bh + me.shape.leg) * me.s;
@@ -159,15 +166,17 @@ async function both(...runs) {
   if (bad) throw bad.reason;
 }
 
-// Where it can stand on a surface: not over its ends (the floor ends at the sandcastle) and, in
-// the gallery, inside the picture.
+// Where it can stand on a surface: not over its ends (the floor ends at the sandcastle), with all
+// of it on the screen (wings reach further than the body) and, in the gallery, inside the picture.
 function span(me, base, D) {
   const g = base?.geom();
   if (!g) return null;
   const room = (me.shape.bw / 2 + 1) * me.s;
   let lo = g.x1 + room, hi = (base === FLOOR ? castleLeft() : g.x2) - room;
   if (D?.area) { lo = Math.max(lo, D.area.x1 + room); hi = Math.min(hi, D.area.x2 - room); }
-  return hi >= lo ? { lo, hi, g } : null;
+  if (hi < lo) return null;
+  [lo, hi] = onScreen(me, me.s, lo, hi);
+  return { lo, hi, g };
 }
 
 // ---------- the stand-in ----------
@@ -243,6 +252,8 @@ function standIn(D, A, B) {
     get alive() { return alive; },
     set alive(v) { if (v || !alive) return; alive = false; blow(true); },
     die() { S.struck = true; },
+    // Over without another blow: it comes down from a throw that hit it as it began (knockback.js).
+    down() { alive = false; },
   };
   return S;
 }
@@ -301,9 +312,7 @@ function hold(D, me, S) {
 }
 
 // ---------- a duel ----------
-let current = null;
-// The duel going on, for the ones watching (null when there's none).
-export const duelOn = () => (current?.live() ? current : null);
+export { duelOn } from './duel.js';
 
 // A run token that stops when the duel does: what a fighter does in it ends at its next frame, as
 // if cancelled, while its own run goes on (to the end of the duel). `duel` tells what it starts.
@@ -341,7 +350,7 @@ const worn = D => clamp((clockNow() - D.start - 8000) / 12000, 0, 1);
 // ledges (what to stand on).
 export async function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts);
-  current = D;
+  duelBegins(D);
   try {
     await faceOff(D);
     Object.assign(D, { start: clockNow(), endAt: clockNow() + LONGEST });
@@ -349,9 +358,7 @@ export async function duel(gA, gB, opts = {}) {
     await both(...D.fighters.map(theirs(me => fighter(D, me))));
   } catch (e) {
     if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
-  } finally {
-    if (current === D) current = null;
-  }
+  } finally { duelEnds(D); }
   await finish(D);
 }
 
@@ -380,6 +387,7 @@ async function fighter(D, me) {
       if (f.heldBy) await inGrip(D, me);
       else await perform(D, me, ...choose(D, me));
     }
+    D.stop = true;                                                      // decided, for the other one too: a blow still to land changes the hits, not that
     if (f.struck && me.alpha >= 0.5) await defeat(f.g, D, D.ultra.by);   // (the end takes it from there)
   } catch (e) {
     if (!(e instanceof Cancelled)) D.over = true;                       // its fight failed: over for the other one too
@@ -488,11 +496,11 @@ function standsOn(me, D) {
 // move that reaches from where it is); then a short wind-up the other can see coming (a crouch and
 // a glint) and its own attack (abilities/, or the move picked of several), aimed at a stand-in for
 // the other. Then a moment before it can attack again.
-async function strike(D, g) {
+async function strike(D, g, move = null) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), toward = Math.sign(foe.x - me.x) || 1, gap = gapBetween(me, foe);
   g.tempo = f.tempo;
   if (rangeOf(me) === 'near' && gap > (STRIKE_GAP + 1) * env.S && gap <= REACH * env.S) await nudge(g, toward * (gap - STRIKE_GAP * env.S), 1, 200, D);
-  const m = pickMove(D, me, foe), S = standIn(D, me, foe);
+  const m = pickMove(D, me, foe, move), S = standIn(D, me, foe), attack = m ? null : attackOf(me);   // (what S was made for: its skin can change before the blow)
   if (m) Object.assign(S, { reach: m.reach, power: m.power });
   f.attack = S;
   try {
@@ -500,7 +508,7 @@ async function strike(D, g) {
     pulse(me, 'squash');
     fx.star(me.x + toward * half(me), me.y - height(me) * 0.6, 300);
     await wait(rand(120, 220), g);
-    await (m ? m.move.attack(g, S) : attackWith(attackStyle(me.design))(g, S));
+    await (m ? m.move.attack(g, S) : attack(g, S));
   } finally {
     S.done = true;
     f.attack = null;
@@ -511,8 +519,11 @@ async function strike(D, g) {
 
 // The move of an attack made of several (its "moves"), or null: its special and big ones much
 // more often than its plain one (each move's "duel" weight), never the same twice running, and
-// from afar only one that reaches that far ("reach"; all of a ranged attack's do).
-function pickMove(D, me, foe) {
+// from afar only one that reaches that far ("reach"; all of a ranged attack's do). id: the one
+// that was asked for, if it has it.
+function pickMove(D, me, foe, id = null) {
+  const asked = id && movesOf(me)?.find(m => m.id === id);
+  if (asked) return asked;
   const f = fighterOf(D, me), gap = gapBetween(me, foe) / env.S;
   const ok = (movesOf(me) || []).filter(m => rangeOf(me) === 'far' || gap <= (m.reach ?? REACH));
   const m = weighted(ok, m => (m.id === f.lastMove && ok.length > 1 ? 0 : m.duel ?? 1));
@@ -669,7 +680,8 @@ async function comeBack(D, g, S) {
   const me = g.me;
   Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0, bob: 0 });
   resetPose(me);
-  if (me.alpha >= 0.5) { me.anchor = null; await fallDown(g); return; }
+  // (Set down at the height of the ground, as a pest is, its middle is there: it's let go across the edge, and stands on it.)
+  if (me.alpha >= 0.5) { me.anchor = null; await fallDown(g, { dropped: true }); return; }
   if (fighterOf(D, me).hp <= 0) return;                  // beaten in there: the end takes it from here
   await wait(rand(350, 650), g);
   popBack(me, S.home && spotPoint(me, S.home) ? offOf(me, S.home, S.from, D) : null, D);
@@ -827,11 +839,19 @@ async function dizzy(g) {
 }
 
 // One attack of A's on B as in a duel, outside one (the gallery shows every attack this way): B
-// just stands there and takes it.
-export async function attackOnce(gA, gB, { area = null, ledges = null } = {}) {
-  const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters;
-  Object.assign(fighterOf(D, B), { calm: true, dodgy: 0 });
-  await both(perform(D, A, g => strike(D, g), true).finally(() => { D.stop = true; }), fighter(D, B));
+// just stands there and takes it. It's over once B is there again and on its feet (thrown about,
+// swallowed). move: which of A's moves it is (the id in its attack's "moves"), however far apart
+// they are; without one, or when A has no such move, it's as A would choose. Returns how many blows landed.
+export async function attackOnce(gA, gB, { move = null, area = null, ledges = null } = {}) {
+  const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters, f = fighterOf(D, B);
+  Object.assign(f, { calm: true, dodgy: 0 });
+  const away = () => f.heldBy || f.back || !B.anchor || B.alpha < 0.5;
+  const blow = async () => {
+    await perform(D, A, g => strike(D, g, move), true);
+    while (fighting(D) && away()) await tick(gA);
+  };
+  await both(blow().finally(() => { D.stop = true; }), fighter(D, B));
+  return D.hits;
 }
 
 // ---------- the end ----------
@@ -856,7 +876,7 @@ async function ending(g, D) {
   Object.assign(me, { tint: null, rot: 0, rotAround: 'feet', jump: 0, bob: 0, sink: 0, chute: 0, moving: false });
   if (me === R.loser && R.ko) { await beaten(g, D, R.winner); return; }
   if (me.alpha < 0.5) popBack(me, null, D);
-  else if (!standsOn(me, D)) { me.anchor = null; await fallDown(g); }
+  else if (!standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
   standHere(me);
   resetPose(me);
   if (R.off) { mark(me, HUH); await lookAround(g); }
@@ -886,7 +906,7 @@ export async function defeat(g, D, from) {
   const fall = ability(me.design.fight?.fall)?.fall;
   try {
     me.tint = litUp(me, 260);                            // (the last blow still shows)
-    if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g); }
+    if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
     if (fall) await fall(g, from); else await goDown(g);
   } finally { me.tint = null; }
   Object.assign(me, { alpha: 0, rot: 0 });
@@ -915,7 +935,7 @@ export async function goDown(g) {
     await animate(340, g, t => {
       me.rot = 0.17 * Math.sin(t * Math.PI * 3);
       me.jump = Math.abs(Math.sin(me.rot)) * half(me) * 0.7;      // up on the foot it leans on
-      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], armL: me.rot > 0 ? 'up' : 'side', armR: me.rot > 0 ? 'side' : 'up' });
+      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], ...inTurn((me.look.design || me.design).body, me.rot > 0) });
       circle();
     });
     // Bump.
@@ -941,7 +961,7 @@ export async function goDown(g) {
 // Pop: a ring as big as its body, of the colors it's drawn in, that spreads and drops, and two stars.
 function popped(me) {
   const s = me.s, rx = half(me), ry = (me.shape.bh / 2) * s, y = me.y - me.jump - ry, now = clockNow();
-  const own = (me.rig?.px || []).map(([c, r, tag]) => colorOf(tag, c, r, now, me.look)).filter(c => !(c.length === 9 && c.endsWith('00')));
+  const own = (me.rig?.px || []).map(([c, r, tag, ink]) => colorOf(tag, c, r, now, me.look, ink)).filter(c => !(c.length === 9 && c.endsWith('00')));
   const n = clamp(Math.round((rx + ry) / s * 1.6), 18, 36), size = s / env.S;
   for (let i = 0; i < n; i++) {
     const a = ((i + rand(-0.2, 0.2)) / n) * Math.PI * 2, far = i % 2 ? 1 : 0.65, v = rand(8, 11) * far * s;
@@ -1056,7 +1076,7 @@ export async function turnEvil(g, ms = rand(55000, 85000)) {
       if (chance(0.4)) smoke(me);
     });
   } finally { me.rot = 0; }
-  me.evil = { until: clockNow() + ms, chased: new Set() };
+  me.evil = { until: clockNow() + ms, chased: new Set(), calmDown };
   p.eyes = 'center';
   fx.burst(me.x, me.y - height(me) * 0.7, s, ['#FF2A2A', '#FF8A8A', '#8E1B2C'], 14, 9, 0, 500);
   pulse(me, 'stretch');

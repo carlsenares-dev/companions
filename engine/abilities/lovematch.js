@@ -15,10 +15,9 @@ import { cast, setShape, fits, spotPoint } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
-import { calmDown } from '../fights.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface } from './company.js';
+import { free, beside, sameSurface, asOne } from './company.js';
 import { heartProp, heartBurst, floatHeart } from './hearts.js';
 import { lower, putAway } from './archery.js';
 import { shootLove } from './lovearrow.js';
@@ -116,7 +115,7 @@ export async function cure(gC, gE) {
     await strike(gC, E);
     await lower(gC);
     // It shakes its head, and it's itself again; hearts, and a hop for joy.
-    await calmDown(gE);
+    await E.evil?.calmDown(gE);
     floatHeart(C, E.x, topOf(E) - 2 * s, { size: 1 });
     await happyHop(gE, 1);
   } finally {
@@ -168,7 +167,7 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.matchedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const pair = due && pairOf(me, cast.filter(o => free(me, o)));
-    if (pair && hooks.playWith?.(me, pair, ([gC, gA, gB]) => match(gC, gA, gB))) { me.matchedAt = now; return; }   // together from here
+    if (pair && hooks.playWith?.(me, pair, asOne(([gC, gA, gB]) => match(gC, gA, gB)))) { me.matchedAt = now; return; }   // together from here
     await skyShot(g);
   },
 };

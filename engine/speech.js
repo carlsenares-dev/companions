@@ -20,7 +20,7 @@
 // spoken('...'). Write the words out in the call: a text put together in code (`${name}?`) can't
 // be translated, so it takes {name} and vars instead.
 
-import { env, clamp, wait, animate, still } from './core.js';
+import { env, clamp, wait, animate, still, readable } from './core.js';
 import { props } from './stage.js';
 import { drawText, textWidth, reach, canWrite } from './pixelfont.js';
 import { tr, fill, language, SPOKEN } from './i18n.js';
@@ -80,9 +80,9 @@ export function bubbleOf(me, text, { options = [], vars } = {}) {
 }
 
 // Drawn in font pixels of u screen pixels (sized to the screen's companions, so it stays readable
-// over a small one sitting on text): a pale yellow box with rounded corners and a thin dark edge,
-// and a tail that points at the speaker's head.
-function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = Math.max(1, Math.floor(env.S * 0.45)), width = env.W, height = env.H } = {}) {
+// over a small one sitting on text, and never smaller than at size 3): a pale yellow box with
+// rounded corners and a thin dark edge, and a tail that points at the speaker's head.
+function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = Math.max(1, Math.floor(readable() * 0.45)), width = env.W, height = env.H } = {}) {
   const b = me.bbox;
   if (!b || me.alpha <= 0) return;
   const W = w * u, H = h * u, reach = (TAIL + 1) * u, headX = (b.l + b.r) / 2;

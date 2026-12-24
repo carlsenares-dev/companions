@@ -16,7 +16,7 @@ export default {
       const me = g.me;
       standHere(me); setShape(me, 'normal', 'front');
       me.pose.armL = me.pose.armR = 'side'; me.pose.eyes = 'closed';
-      const nap = { kind: 'wordSaved', owner: me, cover: 0, level: 0, check: true, drawFront(now) {
+      const nap = { kind: 'wordSaved', redraw: 'calm', owner: me, cover: 0, level: 0, check: true, drawFront(now) {
         const s = me.s, ctx = env.ctx, breath = me.sleeping && Math.sin(now / 1300) > 0 ? 1 : 0;
         const h = Math.round(nap.cover * 4) + breath, w = 18, x = Math.round(me.x - 9 * s), y = Math.round(me.y - h * s);
         if (h > 0) {

@@ -1,248 +1,463 @@
-# Builds the desktop app for Windows and macOS and attaches it to a draft release: the Windows
-# installer, the macOS disk image, each system's update with its updater signature (.sig: the
-# installer, the app as .app.tar.gz) and latest.json, which installed copies read to update
-# themselves. A person reviews the draft and publishes it. Runs for a version tag (v0.2.0) or by
-# hand (Actions > Release desktop app > Run workflow), never on a plain push: Windows minutes count
-# double, macOS minutes ten times.
+# Builds the desktop app for Windows and macOS and makes a draft release of it: the Windows installer,
+# the macOS disk image, the app as .app.tar.gz for updates on a Mac, both updates' signatures (.sig)
+# and latest.json, which installed copies read to update themselves. A person tries the draft and
+# publishes it. Runs for a version tag (v0.2.0) or by hand on main (Actions > Release desktop app >
+# Run workflow), never on a plain push. desktop/README.md (Releasing) has the whole procedure.
 #
-# Three jobs: the draft release first (so the builds attach to one release), the two builds in
-# parallel, and latest.json last, from both builds' signatures (neither build may write it alone).
+# Whoever has the updater's private key can update every installed copy, and it can't be taken back.
+# So building and signing are apart:
+#   check     may this commit become this version's release?
+#   drafts    is there a draft of it already? (A job of its own: only a token that may write sees drafts.)
+#   build     Windows and macOS. Runs the code of all crates and npm packages: no secret, no write
+#             access. What it leaves is data for the other jobs, which never start it.
+#   mac       signs the Mac app, has Apple notarize it, packs it. Apple's secrets (environment
+#             release-apple).
+#   publish   signs both updates, checks them as an installed copy will, makes the draft. The
+#             updater's key (environment release, which needs a person's approval for every run).
+# A job with a secret runs only the scripts in desktop/scripts/ named here, Apple's, GitHub's and
+# Tauri's own tools; no job uses a cache, which others could have filled. The files go from job to job by
+# the artifact's id, with their SHA-256 as a job output (release-files.mjs).
 #
-# Repository secrets: TAURI_SIGNING_PRIVATE_KEY (the updater key file's contents) and
-# TAURI_SIGNING_PRIVATE_KEY_PASSWORD. For macOS, once there is an Apple Developer ID:
-# APPLE_CERTIFICATE and APPLE_CERTIFICATE_PASSWORD (signing), and APPLE_API_ISSUER, APPLE_API_KEY
-# and APPLE_API_PRIVATE_KEY (notarization; or APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID). Without
-# them the Mac app is ad-hoc signed and not notarized, and the log says so. desktop/README.md has
-# the whole release procedure.
+# A trial (Run workflow with "trial", on any branch) builds an app with a name of its own and a
+# throwaway key and leaves an artifact instead of a release. It has jobs of its own for the last two, which
+# belong to no environment and can't write, and share the scripts.
 name: Release desktop app
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   workflow_dispatch:
+    inputs:
+      trial:
+        description: A trial (any branch; a throwaway key, an artifact instead of a draft release)
+        type: boolean
+        default: false
 
-permissions:
-  contents: write # create the draft release and upload to it
+permissions: {}
 
+# One at a time in the whole repository, and none cancelled: neither one that runs nor one that waits.
 concurrency:
-  group: release-desktop-${{ github.ref }}
+  group: release-desktop
   cancel-in-progress: false
+  queue: max
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
 
 jobs:
-  release:
-    name: Draft release
+  check:
+    name: Check
+    # (Only where these machines are free, as in test.yml. An app in a private repository couldn't update itself.)
+    if: toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-        working-directory: desktop
-    outputs:
-      tag: ${{ steps.draft.outputs.tag }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-
-      - name: Check that the tag is the app's version
-        id: version
+          package-manager-cache: false
+      - name: May this become a release?
         env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          version="$(node scripts/version.mjs)"
-          echo "Companions $version"
-          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then
-            echo "::error::The tag $REF_NAME is not the app's version v$version (npm run set-version -- <version>)"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+          TRIAL: ${{ inputs.trial }}
+          # Only whether this job can see each one, which none should: they belong to the environments.
+          HAS_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+          HAS_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+          HAS_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+          HAS_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER != '' }}
+          HAS_APPLE_API_KEY: ${{ secrets.APPLE_API_KEY != '' }}
+          HAS_APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY != '' }}
+        run: node scripts/release-check.mjs
 
-      # Without the tag yet (a run by hand), publishing the draft creates it on this commit. A run
-      # again for the same version attaches to the same draft.
-      - name: Create the draft release
-        id: draft
+  # GitHub shows drafts only to a token that may write, so one that may asks this one question. Nothing
+  # else runs here.
+  drafts:
+    name: Look for a draft
+    needs: check
+    if: ${{ !inputs.trial }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # see drafts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Is there a draft of this version?
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: v${{ steps.version.outputs.version }}
-          NOTARIZED: ${{ secrets.APPLE_CERTIFICATE != '' }}
-        run: |
-          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
-            if [ "$draft" != true ]; then
-              echo "::error::The release $TAG is published already: set a new version (npm run set-version -- <version>)"
-              exit 1
-            fi
-            echo "Attaching to the draft release $TAG"
-          else
-            notes="Windows: download the \`x64-setup.exe\` below and run it. The companions appear when it finishes.
-          macOS (13 or newer, Apple silicon and Intel): download the \`universal.dmg\` below, open it and drag Companions to Applications, then open Companions from there. The companions appear in a few seconds; the icon in the menu bar has the settings."
-            if [ "$NOTARIZED" != true ]; then
-              notes="$notes This build isn't notarized yet: the first time, macOS says it can't check it. Open System Settings > Privacy & Security and click Open Anyway under Companions."
-            fi
-            notes="$notes
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-check.mjs drafts
 
-          Installed copies update themselves."
-            gh release create "$TAG" --draft --title "Companions $TAG" --notes "$notes" --target "$GITHUB_SHA"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+  # (Trials only.) The builds get the configuration with the public half, the job that signs the key.
+  trial-key:
+    name: Trial, a throwaway key
+    needs: check
+    if: inputs.trial
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      config_id: ${{ steps.config.outputs.artifact-id }}
+      config_sha256: ${{ steps.key.outputs.config_sha256 }}
+      key_id: ${{ steps.private.outputs.artifact-id }}
+      key_sha256: ${{ steps.key.outputs.key_sha256 }}
+      attempt: ${{ steps.key.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Make the key
+        id: key
+        run: node scripts/release-trial.mjs key "$RUNNER_TEMP/trial"
+      - id: config
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-config-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trial/config/trial.json
+          if-no-files-found: error
+          retention-days: 1
+      - id: private
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-key-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trial/key
+          if-no-files-found: error
+          retention-days: 1
 
   build:
-    needs: release
+    name: Build (${{ matrix.name }})
+    needs: [check, drafts, trial-key]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.drafts.result == (inputs.trial && 'skipped' || 'success') && needs.trial-key.result == (inputs.trial && 'success' || 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.platform }}
+        include:
+          - name: Windows
+            os: windows-latest
+            system: windows
+            build: --bundles nsis
+          # One app for Apple silicon and Intel.
+          - name: macOS
+            os: macos-latest
+            system: macos
+            build: --bundles app --target universal-apple-darwin
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-        working-directory: desktop
+    permissions:
+      contents: read
+    # (Each system has names of its own: jobs of a matrix share their outputs.)
+    outputs:
+      windows_id: ${{ matrix.system == 'windows' && steps.upload.outputs.artifact-id || '' }}
+      windows_sha256: ${{ matrix.system == 'windows' && steps.built.outputs.sha256 || '' }}
+      windows_attempt: ${{ matrix.system == 'windows' && steps.built.outputs.attempt || '' }}
+      macos_id: ${{ matrix.system == 'macos' && steps.upload.outputs.artifact-id || '' }}
+      macos_sha256: ${{ matrix.system == 'macos' && steps.built.outputs.sha256 || '' }}
+      macos_attempt: ${{ matrix.system == 'macos' && steps.built.outputs.attempt || '' }}
+    env:
+      # (Empty for a release.)
+      TRIAL_CONFIG: ${{ inputs.trial && 'trial/trial.json' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-
+          package-manager-cache: false
       - name: Rust
+        env:
+          TARGETS: ${{ matrix.system == 'macos' && 'aarch64-apple-darwin x86_64-apple-darwin' || '' }}
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
-          # macOS: one app for Apple silicon and Intel (universal-apple-darwin).
-          if [ "$RUNNER_OS" = macOS ]; then
-            rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          fi
+          if [ -n "$TARGETS" ]; then rustup target add $TARGETS; fi
           rustc --version
 
-      # Caches made by a tag's run serve re-runs of that tag; runs by hand on the default branch
-      # leave caches that every later run can use.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The trial's configuration
+        if: inputs.trial
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          workspaces: desktop/src-tauri -> target
-          cache-on-failure: true
+          artifact-ids: ${{ needs.trial-key.outputs.config_id }}
+          path: desktop/trial
+          merge-multiple: true
+      - name: Is it the trial's?
+        if: inputs.trial
+        env:
+          SHA256: ${{ needs.trial-key.outputs.config_sha256 }}
+          ATTEMPT: ${{ needs.trial-key.outputs.attempt }}
+        run: node scripts/release-files.mjs take trial-config trial
 
       - run: npm ci
-
       - run: npm test
-
-      - name: Build and sign (Windows)
-        if: runner.os == 'Windows'
+      # Nothing is signed here, so nothing here needs a key.
+      - name: Build
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          npx tauri build
-          version="$(node scripts/version.mjs)"
-          nsis=src-tauri/target/release/bundle/nsis
-          mkdir -p release
-          cp "$nsis/Companions_${version}_x64-setup.exe" "$nsis/Companions_${version}_x64-setup.exe.sig" release/
-
-      - name: Build, sign and notarize (macOS)
-        if: runner.os == 'macOS'
+          BUILD: ${{ matrix.build }}
+        run: npx tauri build $BUILD --no-sign --config '{"bundle":{"createUpdaterArtifacts":false}}' ${TRIAL_CONFIG:+--config "$TRIAL_CONFIG"}
+      - name: Take what it built
+        id: built
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          SYSTEM: ${{ matrix.system }}
+        run: node scripts/release-build.mjs "$SYSTEM" "$RUNNER_TEMP/built" ${TRIAL_CONFIG:+--config "$TRIAL_CONFIG"}
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-${{ matrix.system }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/built
+          if-no-files-found: error
+          retention-days: 3
+
+  mac:
+    name: Sign and pack the Mac app
+    needs: [check, build]
+    if: ${{ !cancelled() && !inputs.trial && needs.check.result == 'success' && needs.build.result == 'success' }}
+    runs-on: macos-latest
+    # (Apple's notary service is asked twice, and its first answer ever can take long.)
+    timeout-minutes: 130
+    environment: release-apple
+    permissions:
+      contents: read
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      attempt: ${{ steps.pack.outputs.attempt }}
+      notarized: ${{ steps.pack.outputs.notarized }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.macos_id }}
+          path: ${{ runner.temp }}/unsigned
+          merge-multiple: true
+      - name: Is it this run's app?
+        env:
+          SHA256: ${{ needs.build.outputs.macos_sha256 }}
+          ATTEMPT: ${{ needs.build.outputs.macos_attempt }}
+        run: node scripts/release-files.mjs take macos "$RUNNER_TEMP/unsigned"
+      - name: Sign, notarize, pack
+        id: pack
+        env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # Tauri leaves the disk image's window unarranged when CI is set; the runners let
-          # osascript drive Finder, so it gets the same tidy window as a build on a Mac.
-          TAURI_BUNDLER_DMG_IGNORE_CI: 'true'
-        run: |
-          # A secret that doesn't exist is an empty variable here, and Tauri would try to sign or
-          # notarize with it: only the ones that exist stay.
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            if [ -z "${!name}" ]; then unset "$name"; fi
-          done
-          notarize=()
-          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
-            # The certificate's own identity, "Developer ID Application: <name> (<team>)", instead
-            # of the ad-hoc "-" in tauri.macos.conf.json (Tauri checks that it contains this).
-            export APPLE_SIGNING_IDENTITY="Developer ID Application"
-            if [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY:-}" ] && [ -n "$APPLE_API_PRIVATE_KEY" ]; then
-              export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
-              printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
-              notarize=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
-            elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
-              notarize=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
-            else
-              echo "::error::APPLE_CERTIFICATE is set, but nothing to notarize with: add APPLE_API_ISSUER, APPLE_API_KEY and APPLE_API_PRIVATE_KEY (desktop/README.md, Releasing)"
-              exit 1
-            fi
-            echo "Signing with the Developer ID certificate, notarizing and stapling"
-          else
-            unset APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
-            echo "::warning title=macOS app not notarized::There is no APPLE_CERTIFICATE secret yet, so the Mac app is ad-hoc signed and not notarized: macOS asks before its first start (System Settings > Privacy & Security > Open Anyway). desktop/README.md (Releasing) says how to add the Developer ID."
-          fi
-          unset APPLE_API_PRIVATE_KEY
+        run: node scripts/release-mac.mjs "$RUNNER_TEMP/unsigned/Companions.app.tar" "$RUNNER_TEMP/packed"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/packed
+          if-no-files-found: error
+          retention-days: 3
 
-          # The app (signed; notarized and stapled with a Developer ID), its update archive with
-          # the updater signature, and the disk image around the app.
-          npx tauri build --target universal-apple-darwin
-          version="$(node scripts/version.mjs)"
-          bundle=src-tauri/target/universal-apple-darwin/release/bundle
-          dmg="$bundle/dmg/Companions_${version}_universal.dmg"
-          if [ ${#notarize[@]} -gt 0 ]; then
-            # The disk image gets a ticket of its own, so macOS opens the download without asking.
-            xcrun notarytool submit "$dmg" --wait "${notarize[@]}"
-            xcrun stapler staple "$dmg"
-          fi
-          mkdir -p release
-          cp "$dmg" release/
-          cp "$bundle/macos/Companions.app.tar.gz" "release/Companions_${version}_universal.app.tar.gz"
-          cp "$bundle/macos/Companions.app.tar.gz.sig" "release/Companions_${version}_universal.app.tar.gz.sig"
-
-      - name: Attach to the draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.release.outputs.tag }}
-        run: |
-          ls -l release
-          gh release upload "$TAG" release/* --clobber
-
-  updater:
-    name: latest.json
-    needs: [release, build]
+  publish:
+    name: Sign the updates and make the draft
+    needs: [check, build, mac]
+    if: ${{ !cancelled() && !inputs.trial && needs.check.result == 'success' && needs.build.result == 'success' && needs.mac.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-        working-directory: desktop
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write # make the draft release and upload to it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-
-      # Every system's update and its signature are attached now; latest.json lists them all,
-      # with the addresses they have once the draft is published.
-      - name: Write latest.json and attach it
+          package-manager-cache: false
+      # The pinned Tauri CLI, for its signer. (Before any step that has a secret.)
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.windows_id }}
+          path: ${{ runner.temp }}/windows
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.mac.outputs.id }}
+          path: ${{ runner.temp }}/mac
+          merge-multiple: true
+      - name: Is it this run's installer?
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.release.outputs.tag }}
+          SHA256: ${{ needs.build.outputs.windows_sha256 }}
+          ATTEMPT: ${{ needs.build.outputs.windows_attempt }}
+        run: node scripts/release-files.mjs take windows "$RUNNER_TEMP/windows" --into "$RUNNER_TEMP/release"
+      - name: Are they this run's files for the Mac?
+        env:
+          SHA256: ${{ needs.mac.outputs.sha256 }}
+          ATTEMPT: ${{ needs.mac.outputs.attempt }}
+        run: node scripts/release-files.mjs take mac "$RUNNER_TEMP/mac" --into "$RUNNER_TEMP/release"
+      # The only step that has the updater's key.
+      - name: Sign both updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/release-sign.mjs "$RUNNER_TEMP/release"
+      # Checks both with the public key inside the app first.
+      - name: Write latest.json
+        run: node scripts/latest-json.mjs "$RUNNER_TEMP/release" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$(node scripts/version.mjs)"
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTARIZED: ${{ needs.mac.outputs.notarized }}
+        run: node scripts/release-draft.mjs "$RUNNER_TEMP/release"
+
+  trial-mac:
+    name: Trial, pack the Mac app
+    needs: [check, trial-key, build]
+    if: ${{ !cancelled() && inputs.trial && needs.trial-key.result == 'success' && needs.build.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      attempt: ${{ steps.pack.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.trial-key.outputs.config_id }}
+          path: ${{ runner.temp }}/config
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.macos_id }}
+          path: ${{ runner.temp }}/unsigned
+          merge-multiple: true
+      - name: Is it the trial's configuration?
+        env:
+          SHA256: ${{ needs.trial-key.outputs.config_sha256 }}
+          ATTEMPT: ${{ needs.trial-key.outputs.attempt }}
+        run: node scripts/release-files.mjs take trial-config "$RUNNER_TEMP/config"
+      - name: Is it this run's app?
+        env:
+          SHA256: ${{ needs.build.outputs.macos_sha256 }}
+          ATTEMPT: ${{ needs.build.outputs.macos_attempt }}
+        run: node scripts/release-files.mjs take macos "$RUNNER_TEMP/unsigned" --config "$RUNNER_TEMP/config/trial.json"
+      - name: Sign ad hoc, pack
+        id: pack
+        run: node scripts/release-mac.mjs "$RUNNER_TEMP/unsigned/CompanionsTrial.app.tar" "$RUNNER_TEMP/packed" --config "$RUNNER_TEMP/config/trial.json"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-mac-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/packed
+          if-no-files-found: error
+          retention-days: 3
+
+  trial-publish:
+    name: Trial, sign and check the updates
+    needs: [check, trial-key, build, trial-mac]
+    if: ${{ !cancelled() && inputs.trial && needs.trial-key.result == 'success' && needs.build.result == 'success' && needs.trial-mac.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.trial-key.outputs.config_id }}
+          path: ${{ runner.temp }}/config
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.trial-key.outputs.key_id }}
+          path: ${{ runner.temp }}/key
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.windows_id }}
+          path: ${{ runner.temp }}/windows
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.trial-mac.outputs.id }}
+          path: ${{ runner.temp }}/mac
+          merge-multiple: true
+      - name: Is it the trial's configuration?
+        env:
+          SHA256: ${{ needs.trial-key.outputs.config_sha256 }}
+          ATTEMPT: ${{ needs.trial-key.outputs.attempt }}
+        run: node scripts/release-files.mjs take trial-config "$RUNNER_TEMP/config"
+      - name: Is it the trial's key?
+        env:
+          SHA256: ${{ needs.trial-key.outputs.key_sha256 }}
+          ATTEMPT: ${{ needs.trial-key.outputs.attempt }}
+        run: node scripts/release-files.mjs take trial-key "$RUNNER_TEMP/key"
+      - name: Is it this run's installer?
+        env:
+          SHA256: ${{ needs.build.outputs.windows_sha256 }}
+          ATTEMPT: ${{ needs.build.outputs.windows_attempt }}
+        run: node scripts/release-files.mjs take windows "$RUNNER_TEMP/windows" --into "$RUNNER_TEMP/release" --config "$RUNNER_TEMP/config/trial.json"
+      - name: Are they this run's files for the Mac?
+        env:
+          SHA256: ${{ needs.trial-mac.outputs.sha256 }}
+          ATTEMPT: ${{ needs.trial-mac.outputs.attempt }}
+        run: node scripts/release-files.mjs take mac "$RUNNER_TEMP/mac" --into "$RUNNER_TEMP/release" --config "$RUNNER_TEMP/config/trial.json"
+      - name: Sign both updates, with the throwaway key
         run: |
-          gh release download "$TAG" --pattern '*.sig' --dir signatures
-          node scripts/latest-json.mjs signatures "https://github.com/$GH_REPO/releases/download/$TAG" > latest.json
-          cat latest.json
-          gh release upload "$TAG" latest.json --clobber
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/key/key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(cat "$RUNNER_TEMP/key/password")" \
+            node scripts/release-sign.mjs "$RUNNER_TEMP/release" --config "$RUNNER_TEMP/config/trial.json"
+      - name: Write latest.json
+        run: node scripts/latest-json.mjs "$RUNNER_TEMP/release" https://127.0.0.1:8765 --config "$RUNNER_TEMP/config/trial.json"
+      - name: A wrong release is refused
+        run: |
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/key/key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(cat "$RUNNER_TEMP/key/password")" \
+            node scripts/release-trial.mjs refusals "$RUNNER_TEMP/release" --config "$RUNNER_TEMP/config/trial.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-release-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 3

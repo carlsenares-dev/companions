@@ -56,7 +56,7 @@ function drawLittle(me, m, t, y, dx, little, now) {
   const at = littleAt(m, t, me.x - dx), sh = at.running ? me.shapes.side : me.shapes.normal;
   m.stride = at.running ? t / 70 : 0;
   const look = Math.floor((t + m.home) / 450) % 3;
-  const rig = buildCompanion(me.design, { sit: false, legs: at.running ? 'walk' : 'stand', stride: m.stride, armL: 'side', armR: 'side',
+  const rig = buildCompanion(me.look.design || me.design, { sit: false, legs: at.running ? 'walk' : 'stand', stride: m.stride, armL: 'side', armR: 'side',
     eyes: at.running ? 'center' : ['left', 'center', 'right'][look], outfit: { body: 'none', head: 'none' }, view: at.running ? 'side' : 'front',
     face: m.face, bw: sh.bw, bh: sh.bh, leg: sh.leg, extra: me.look.extra, eyeColors: me.look.eyes }, now);
   blit(rig.px, at.x + dx, y - at.up * little, little, now, me.look);

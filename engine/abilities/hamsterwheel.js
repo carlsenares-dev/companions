@@ -18,8 +18,8 @@ const LIFT = 2;                  // how far its rim stays off the ground, its pi
 const TOP = 34;                  // its running speed, its pixels per second
 const STEP = 2.2;                // its pixels per step
 
-// The wheel's radius: room for it to run in the bottom half.
-const radiusOf = me => me.shapes.side.bh + me.shapes.side.leg + 1;
+// The wheel's radius: room for it to run in the bottom half, and for all of a wide one.
+const radiusOf = me => Math.max(me.shapes.side.bh + me.shapes.side.leg + 1, Math.ceil(me.shapes.side.bw * 0.75));
 
 // The wheel standing on `ledge` at x, seen side-on: a ring with a darker running track inside, six
 // spokes that turn with w.angle, a pink hub, and an A-shaped stand. It builds up from the ground

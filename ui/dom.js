@@ -39,7 +39,9 @@ const ICONS = {
   rows: svg(`<path d="M2.5 4h11M2.5 8h11M2.5 12h11" ${line}/>`),
   grid: svg('<rect x="2" y="2" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9" y="9" width="5" height="5" rx="1.2" fill="currentColor"/>'),
   still: svg('<circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.6" y="5.2" width="1.6" height="5.6" rx=".6" fill="currentColor"/><rect x="8.8" y="5.2" width="1.6" height="5.6" rx=".6" fill="currentColor"/>'),
+  file: svg(`<path d="M4 1.8h5l3.2 3.2v9.2H4z M9 1.8V5h3.2" ${line}/><path d="M8.1 12V7.6M6.2 9.4l1.9-1.9L10 9.4" ${line}/>`),
   // the cards' heads
+  change: svg(`<path d="M10.6 2.8l2.6 2.6L6 12.6l-3.3.7.7-3.3z M9.2 4.2l2.6 2.6" ${line}/>`),
   looks: svg('<path d="M5.5 2.5 2 4.6l1.2 2.6 1.6-.7V13h6.4V6.5l1.6.7L14 4.6l-3.5-2.1c-.4 1-1.3 1.6-2.5 1.6S5.9 3.5 5.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
   travel: svg(`<path d="M2.5 11.5c2-5 5-6.5 10-6.5M10 2.5 12.8 5 10 7.6" ${line}/>`),
   idle: svg('<path d="M8 2.2 9.4 6.6 13.8 8 9.4 9.4 8 13.8 6.6 9.4 2.2 8 6.6 6.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
@@ -49,6 +51,7 @@ const ICONS = {
   dance: svg('<path d="M6 12V3.5l7-1.5V10.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="4.4" cy="12" r="1.8" fill="currentColor"/><circle cx="11.4" cy="10.5" r="1.8" fill="currentColor"/>'),
   places: svg('<path d="M8 14s4.6-4.3 4.6-7.6a4.6 4.6 0 1 0-9.2 0C3.4 9.7 8 14 8 14z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.4" r="1.6" fill="currentColor"/>'),
   system: svg(`<path d="M8 2v5.5M4.6 4.2a5.3 5.3 0 1 0 6.8 0" ${line}/>`),
+  weather: svg(`<path d="M8 1.8v12.4M2.6 4.9l10.8 6.2M13.4 4.9 2.6 11.1M6.4 2.9 8 4.5l1.6-1.6M6.4 13.1 8 11.5l1.6 1.6" ${line}/>`),
   appearance: svg('<circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor"/>'),
   language: svg('<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
 };
@@ -92,9 +95,10 @@ export function seg({ options, value, onPick, label, cls = '', focus }) {
 }
 
 // A row of choices (seg) without room for all of them on one line (a phone, a long language)
-// wraps into even lines, the longer ones first (seven as 4 + 3, else 3 + 2 + 2), never one alone on
-// the last line while the others share theirs; else one per line. It goes after layout (panel.js:
-// fit), with line breaks between the lines, and starts over each time.
+// wraps into even lines, the longer ones first (seven as 4 + 3, else 3 + 2 + 2). One that would be
+// alone on the last line while the others share theirs is alone on the first instead (three as
+// 1 + 2); else one per line. It goes after layout (panel.js: fit), with line breaks between the
+// lines, and starts over each time.
 export function balance(seg) {
   for (const old of seg.querySelectorAll(':scope > .seg-break')) old.remove();
   const items = [...seg.children], n = items.length;
@@ -108,7 +112,7 @@ export function balance(seg) {
   if (lineWidth(0, n) <= room) return;                  // they fit on one line
   for (let lines = 2; lines <= n; lines++) {
     const sizes = Array.from({ length: lines }, (_, i) => Math.floor(n / lines) + (i < n % lines ? 1 : 0));
-    if (lines < n && sizes.at(-1) === 1) continue;     // one alone at the end
+    if (sizes.at(-1) === 1) sizes.reverse();           // one alone at the end
     const starts = sizes.map((_, i) => sizes.slice(0, i).reduce((sum, k) => sum + k, 0));
     if (!sizes.every((count, i) => lineWidth(starts[i], count) <= room)) continue;
     for (const start of starts.slice(1)) items[start - 1].after(h('span', { class: 'seg-break', 'aria-hidden': 'true' }));
@@ -134,6 +138,31 @@ export function oneStop(row, selector = 'button') {
   return row;
 }
 
+// The entry of a list an arrow key goes to from `from`, or none. In rows the one before or after; in pictures (grid) left and
+// right go along, up and down to the nearest one in the row above or below.
+export function nextIn(picks, from, key, { grid = false } = {}) {
+  const i = picks.indexOf(from);
+  if (key === 'Home') return picks[0];
+  if (key === 'End') return picks.at(-1);
+  if (key === 'ArrowLeft' || (key === 'ArrowUp' && !grid)) return picks[i - 1];
+  if (key === 'ArrowRight' || (key === 'ArrowDown' && !grid)) return picks[i + 1];
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+  const r = from.getBoundingClientRect(), down = key === 'ArrowDown', mid = q => q.left + q.width / 2;
+  const beyond = picks.map(p => [p, p.getBoundingClientRect()]).filter(([, q]) => (down ? q.top >= r.bottom - 1 : q.bottom <= r.top + 1));
+  if (!beyond.length) return null;
+  const edge = down ? Math.min(...beyond.map(([, q]) => q.top)) : Math.max(...beyond.map(([, q]) => q.top));
+  const row = beyond.filter(([, q]) => Math.abs(q.top - edge) < 2);
+  return row.reduce((a, b) => (Math.abs(mid(a[1]) - mid(r)) <= Math.abs(mid(b[1]) - mid(r)) ? a : b))[0];
+}
+
+// Does something once what is there now has been painted: a page says that it's at something before it stands still for it.
+// Returns a function that calls it off.
+export function afterPaint(does) {
+  let timer = 0;
+  const frame = requestAnimationFrame(() => { timer = setTimeout(does); });
+  return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+}
+
 // A card on a page: its head (an icon, the title, more on the right) and its body.
 export function card({ section, icon: iconName, title, extra = [] }, ...body) {
   return h('section', { class: 'card', 'data-section': section, 'aria-label': title },
@@ -141,4 +170,6 @@ export function card({ section, icon: iconName, title, extra = [] }, ...body) {
     ...body);
 }
 
+// A line that says what is the matter, with the buttons that help.
+export const note = (text, ...buttons) => h('div', { class: 'note' }, h('p', {}, text), buttons.length ? h('div', { class: 'note-does' }, ...buttons) : null);
 export const hint = (text, cls = '') => h('p', { class: ('hint ' + cls).trim() }, text);

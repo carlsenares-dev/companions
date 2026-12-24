@@ -32,7 +32,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { runLook, showLook, spriteJump } from './runner.js';
 import { groundPx, cactusPx, cactusSize, pteroPx, cloudPx, textPx, scoreText, RESTART, overlay } from './runnergame.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 
 const AGAIN = 4 * 60000;       // with a friend, at most one game in this long (ms), at normal activity
 const BACK = 16, AHEAD = 84;   // the game's ground, behind its middle and ahead of it (its pixels)
@@ -289,7 +289,7 @@ export default {
     const friends = !due || g.together || !base || !trackFor(me, base, true) ? []
       : cast.filter(o => free(me, o) && !APART.includes(o.design.id) && fits(o, base))
         .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    if (friends.some(o => hooks.playWith?.(me, [o], asOne(([gD, gC]) => together(gD, gC))))) {
+    if (friends.some(o => hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
       me.dinoGameAt = clockNow();
       return;                                              // the game takes over from here
     }

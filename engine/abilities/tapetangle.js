@@ -9,7 +9,7 @@ import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { runReels, note, drawTape } from './tapereels.js';
 
-const FAR = 23;                  // how far the tangle spreads to either side, its pixels
+const FAR = 20;                  // how far the tangle spreads to either side, its pixels
 const CURLS = 4.2;               // curls to a side
 
 // The tangle, `out` 0..1 of it: from its bottom edge along the ground to both sides in curls, the

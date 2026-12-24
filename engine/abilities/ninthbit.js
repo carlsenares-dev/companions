@@ -20,7 +20,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { topAt } from './ontop.js';
-import { beside } from './company.js';
+import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
 import { squish, turn, wobble } from './bounce.js';
 import { ALL, showBits } from './bitcells.js';
@@ -49,7 +49,7 @@ export async function ninthBit(gY, gB) {
   const side = Math.sign(B.x - Y.x) || 1;
   Y.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(beside(Y, side), gB);
-  if (!B.anchor || baseOf(B.anchor).id !== baseOf(Y.anchor).id) return;
+  if (!sameSurface(B, Y)) return;
   const base = baseOf(Y.anchor), q = base.geom(), s = Y.s;
   turnTo(B, -side);
   await wait(300, gY);
@@ -78,7 +78,7 @@ export async function ninthBit(gY, gB) {
     shout.catch(() => {});
     Y.pose.eyes = 'wide';
     showBits(Y, 0, { white: ALL });
-    fx.burst(Y.x, Y.y - 8 * s, s, SPARK, 16, 12, 0, 500);
+    fx.burst(Y.x, Y.y - 5 * s, s, SPARK, 16, 12, 0, 500);
     squish(Y, -2);
     const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s;
     const land = clamp(Y.x + side * (Y.shapes.normal.bw / 2 + 16) * s, lo, hi), spot = { ledge: base, dx: land - q.x1, rest: 'stand' };

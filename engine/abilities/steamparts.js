@@ -19,7 +19,7 @@ export function crank(me, phase = clockNow() / 100) {
 }
 
 export function clientCard(me, opts = {}) {
-  const card = { kind: 'steamCard', owner: me, k: 0, alpha: 1, icon: 'star', text: '',
+  const card = { kind: 'steamCard', redraw: 'still', owner: me, k: 0, alpha: 1, icon: 'star', text: '',
     color: '#263C50', ink: '#D9E8F3', iconInk: '#F4D36D', ...opts,
     drawFront() {
       const q = card.at?.() || aboveHead(me) || { x: me.x, y: me.y - 18 * me.s };

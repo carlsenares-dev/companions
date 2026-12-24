@@ -257,7 +257,8 @@ test('after three failures it stays off', async () => {
   runtime.setOnScreen('duck', true);
   await live.step(3);
   assert.deepEqual(ids(), ['bit']);
-  assert.deepEqual(live.failed().at(-1), { type: 'failed', id: 'duck', text: 'broken' });
+  const failed = { type: 'failed', id: 'duck', text: 'broken' };
+  assert.deepEqual(live.failed(), [failed, failed, { ...failed, last: true }, { ...failed, last: true }]);
   assert.equal(await runtime.showMe.run('duck', 'nap'), false);
   assert.deepEqual(await runtime.showMe.play('duck', 'nap'), { played: false, reason: 'failed' });
   assert.equal(runtime.commands.enter('duck', 'left'), false);

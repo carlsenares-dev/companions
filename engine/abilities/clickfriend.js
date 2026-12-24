@@ -59,6 +59,7 @@ export async function clickOn(gC, gF, how = null) {
   const C = gC.me, F = gF.me, s = C.s, home = { ...F.anchor };
   const spot = besideOf(C, F);
   if (spot) await travelTo(spot, gC);
+  if (!C.anchor || !F.anchor) return;
   const head = () => ({ x: F.x, y: F.bbox ? F.bbox.t : F.y - heightOf(F) });
   C.pose.eyes = F.x < C.x ? 'left' : 'right';
   F.pose.eyes = C.x < F.x ? 'left' : 'right';

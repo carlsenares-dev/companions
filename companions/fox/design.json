@@ -225,7 +225,8 @@
     "no": ["lean"],
     "attack": "snowdive",
     "sleep": "snowcurl",
-    "idle": ["snowhunt", "tailtap", "sitdown"]
+    "idle": ["snowhunt", "tailtap", "sitdown"],
+    "weather": ["snowhunt"]
   },
   "skins": {
     "silver": {

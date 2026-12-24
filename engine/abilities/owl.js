@@ -117,7 +117,7 @@ const FLAPS = ['up', 'glide', 'down', 'glide'];
 // (1 right, -1 left; the front looks face you either way), in a look, flapping its wings (flap:
 // `beat` ms a stroke) or not, at `scale` times her pixel size.
 export function owlProp(me, opts = {}) {
-  const o = { kind: 'owl', owner: me, x: me.x, y: me.y, dir: 1, look: 'perch', flap: false, beat: 80, alpha: 1, scale: 1, ...opts };
+  const o = { kind: 'owl', redraw: () => me.sleeping && !o.flap && 'calm', owner: me, x: me.x, y: me.y, dir: 1, look: 'perch', flap: false, beat: 80, alpha: 1, scale: 1, ...opts };
   o.drawFront = now => {
     const L = LOOKS[o.flap ? FLAPS[Math.floor(now / o.beat) % FLAPS.length] : o.look], s = Math.max(1, Math.round(me.s * o.scale));
     const [ax, ay] = L.at, px = o.dir < 0 ? L.px.map(([c, r, t]) => [2 * ax - 1 - c, r, t]) : L.px;

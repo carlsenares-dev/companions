@@ -4,7 +4,7 @@
 // duel the other turns to stone where it stands, grey all over and frozen as it was, until the
 // stone cracks and it shakes itself free in a shower of chips.
 //
-// For a design with block eyes and her snakes' "hiss" look (snakehair.js).
+// For a design with block or bead eyes and her snakes' "hiss" look (snakehair.js).
 
 import { env, wait, animate, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';

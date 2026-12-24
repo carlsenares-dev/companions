@@ -16,7 +16,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { bezier } from './water.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { brim, brew, puffs, steamInks } from './mugparts.js';
 
 const AGAIN = 4 * 60000;             // at most once in this long (ms) with others, at normal activity
@@ -145,7 +145,7 @@ export default {
       const asleep = cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome).sort(near)[0];
       if (asleep) { me.aromaAt = clockNow(); await wakes(g, asleep); return; }
       const friend = cast.filter(o => free(me, o)).sort(near)[0];
-      if (friend && hooks.playWith?.(me, [friend], asOne(([a, b]) => sniffed(a, b)))) { me.aromaAt = clockNow(); return; }
+      if (friend && hooks.playWith?.(me, [friend], ([a, b]) => sniffed(a, b))) { me.aromaAt = clockNow(); return; }
     }
     await forItself(g);
   },

@@ -25,7 +25,7 @@ import { erosProp, flyEros, shoot } from './eros.js';
 import { shove } from './weapons.js';
 
 const GAP = 24;                 // between the two of them, face to face (her pixels)
-const KISS = 11;                // ...and as she kisses his cheek
+const KISS = 10;                // ...and as she kisses his cheek
 const AGAIN = 120000;           // on her own, at most one meeting with Ares in this long (ms)
 const BLUSH = ['#FF9EB5', '#FF6F91', '#F04A78'];
 const PINK = '#FF7FA0';
@@ -34,7 +34,7 @@ const PINK = '#FF7FA0';
 const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
 const at = (ledge, x) => { const q = ledge.geom(); return q && { ledge, dx: x - q.x1, rest: 'stand' }; };
 const both = (...runs) => { runs.forEach(r => r.catch(() => {})); return Promise.all(runs); };
-const top = me => (me.bbox ? me.bbox.t : me.y - 22 * me.s);
+const top = me => (me.bbox ? me.bbox.t : me.y - 17 * me.s);
 
 // Where someone's cheeks are, as drawn now: a pixel under each of its eyes (toward the back of its
 // face when it's turned), or under the middle of its head when its design has no eyes drawn.
@@ -82,7 +82,7 @@ async function cupid(gA, gB, side) {
   const eros = erosProp(A, { x: A.x + side * 50 * s, y: A.y - 70 * s, dir: -side });
   let beat = null;
   try {
-    await flyEros(gA, eros, { x: A.x + side * 6 * s, y: A.y - 26 * s }, 1100, { lift: -6 });
+    await flyEros(gA, eros, { x: A.x + side * 6 * s, y: A.y - 22 * s }, 1100, { lift: -6 });
     await shoot(gA, eros, () => ({ x: B.x, y: B.y - 10 * s }));
     fx.star(B.x, B.y - 12 * s, 380);
     beat = heartProp(A, { x: B.x, y: top(B) - 4 * s, size: 2, beat: 320 });
