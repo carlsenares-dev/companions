@@ -4,7 +4,7 @@
 //   node --test tools/carry-plays-outside-chance.test.mjs                     some days: about a minute
 //   node tools/carry-plays-outside-chance.test.mjs 300 2000                   from this one on, so many (or CARRY_FROM and CARRY_DAYS)
 //   CARRY_DAY=317 node --test ...                                             that one alone (or 317,402; also as an argument), and it says what is done in it
-import { alike, asText, ask, begun, changesOf, differing, faults, frozen, further, goesBy, inTermsOf, make, PEOPLE, person, picturesOf, playIn, rest, restShift, said, shifted, skinsIn, taken, wentOn } from './lib/carry-outside.mjs';
+import { alike, asText, ask, begun, changesOf, differing, faults, frozen, further, inTermsOf, make, PEOPLE, person, picturesOf, playIn, rest, restShift, said, shifted, skinsIn, taken, wentOn } from './lib/carry-outside.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openCarry } from '../maker/carry-plays.js';
@@ -74,7 +74,6 @@ function movedAs(i, was, now, to) {
 }
 
 const sum = { answers: 0, carried: 0, squares: 0, missing: 0, silent: 0, asked: 0, other: 0 }, quiet = [];
-const VIEWS = ['front', 'side'], none = { front: [0, 0], side: [0, 0] };
 function live(day) {
   const q = chances(day), { whole, one, chance } = q, words = [], [name, get] = chance(0.12) ? (n => [`any one, ${n}`, () => anyWalker(n)])(whole(0, 5000)) : chance(0.2) ? (who => [who, () => person(who)])(one(PEOPLE)) : one(all);
   words.push(name);
@@ -83,18 +82,18 @@ function live(day) {
   for (let n = chance(0.35) ? whole(1, 2) : 0; n > 0; n--) source = addSkin(source, coloredFor(source, 900 + n));
   // state: the companion now, and as it was when it was asked first, with a book of each animation in each: about how it was. walk: how much further it stands.
   // since: an animation begun after that -> the companion as it was in that step, for whoever asks.
-  let made = 0, state = { source: frozen(source), books: [], base: null, walk: none, since: {} };
+  let made = 0, state = { source: frozen(source), books: [], base: null, walks: {}, since: {} };
   const begin = () => {
     const [way, as] = one(WAYS), view = chance(0.6) ? 'front' : 'side', got = begun(state.source, { way, as, view, n: ++made, does: byHand(q, words) });
     words.push(`an animation: ${way}, ${as}, ${view}${got ? '' : ': there is none'}`);
-    if (got) state = { ...state, source: frozen(got.source), since: state.base ? { ...state.since, [got.book.id]: got.source } : {}, books: [...state.books, { ...inTermsOf(got.book, state.walk[got.book.view].map(v => -v)), walk: state.base ? goesBy(state.base, state.source, got.book.view, state.walk[got.book.view]) : undefined }] };
+    if (got) state = { ...state, source: frozen(got.source), since: state.base ? { ...state.since, [got.book.id]: got.source } : {}, books: [...state.books, got.book], walks: { ...state.walks, [got.book.id]: [0, 0] } };
   };
   for (let n = whole(1, 3); n > 0; n--) begin();
   state.base = state.source;
   let carry = openCarry(state.base, { build }), answer = null, steps = [];
   const fail = what => assert.fail(`day ${day}: ${what}\n${words.join('\n')}`);
   const check = () => {
-    const { base, source: after, books, walk, since } = state;
+    const { base, source: after, books, walks, since } = state;
     sum.answers++;
     const fresh = ask(openCarry(base, { build }), after, Infinity, id => since[id]);
     if (!alike(answer, fresh)) fail(`asked anew it answers something else: ${JSON.stringify({ ...answer, source: 0 }).slice(0, 300)}, not ${JSON.stringify({ ...fresh, source: 0 }).slice(0, 300)}`);
@@ -104,10 +103,10 @@ function live(day) {
     if (answer.none) return;
     sum.carried++;
     for (const { id } of after.plays) {
-      const book = books.find(one => one.id === id), told = answer.plays.find(one => one.id === id), got = changesOf(book, base, after, answer.source, walk[book.view]);
+      const book = books.find(one => one.id === id), told = answer.plays.find(one => one.id === id), held = since[id] ?? base, got = changesOf(book, held, after, answer.source, walks[id]);
       if (ONE && got.wrong.length) for (const i of new Set(got.wrong.map(one => one.i))) {
         const [was, now] = [after, answer.source].map(one => picturesOf(one, id)[i]);
-        console.log(asText([base, after].map(one => rest(make(one), book.view)).concat(was, shifted(now, got.tos[i].map(v => -v))), ['before', 'now', `picture ${i}`, 'carried']));
+        console.log(asText([held, after].map(one => rest(make(one), book.view)).concat(was, shifted(now, got.tos[i].map(v => -v))), ['before', 'now', `picture ${i}`, 'carried']));
       }
       if (got.wrong.length) fail(`animation ${id.slice(-2)} (${book.way}, ${book.view}): ${[...new Set(got.wrong.map(({ i }) => i))].map(i => movedAs(i, picturesOf(after, id)[i], picturesOf(answer.source, id)[i], got.tos[i])).join('')}${said(got.wrong)}`);
       const silent = got.missing.filter(({ i }) => told && !told.left.some(one => one.i === i));
@@ -116,7 +115,7 @@ function live(day) {
       const pictures = new Set(got.changed.map(({ i }) => i));
       if (told && [...pictures].some(i => !told.pictures.some(one => one.i === i))) fail(`it says nothing of picture ${[...pictures]} of ${id.slice(-2)}`);
       if (told && told.pictures.some(({ i }) => !pictures.has(i))) fail(`nothing is different in a picture it names: ${told.pictures.map(({ i }) => i)} of ${id.slice(-2)}, and there is in ${[...pictures]}`);
-      if (playIn(after, id) !== playIn(answer.source, id)) { const { asked, other } = skinsIn(book, base, after, answer.source, got, walk[book.view]); sum.asked += asked; sum.other += other.length; if (ONE && other.length) console.log(other.slice(0, 5)); }
+      if (playIn(after, id) !== playIn(answer.source, id)) { const { asked, other } = skinsIn(book, held, after, answer.source, got, walks[id]); sum.asked += asked; sum.other += other.length; if (ONE && other.length) console.log(other.slice(0, 5)); }
     }
   };
   for (let n = whole(3, 8); n > 0; n--) {
@@ -126,13 +125,13 @@ function live(day) {
       if (next === state.source || !build(next, { name: 'Pebble' }).design) continue;
       words.push(word);
       steps.push(state);
-      state = { ...state, source: frozen(next), walk: Object.fromEntries(VIEWS.map(view => [view, restShift(state.source, next, view).map((v, i) => v + state.walk[view][i])])) };
+      state = { ...state, source: frozen(next), walks: Object.fromEntries(state.books.map(({ id, view }) => [id, restShift(state.source, next, view).map((v, i) => v + state.walks[id][i])])) };
     } else if (what === 'yes') {
       if (!answer?.source) continue;
       words.push(`yes: ${answer.squares}`);
       steps.push(state);
-      const { base, source: after, books, walk } = state, next = answer.source;
-      state = { source: frozen(next), base: next, walk: none, since: {}, books: books.map(book => { const by = walk[book.view], got = changesOf(book, base, after, next, by); return taken(book, base, after, next, got, by); }) };
+      const { base, source: after, books, walks, since } = state, next = answer.source;
+      state = { source: frozen(next), base: next, walks: Object.fromEntries(books.map(({ id }) => [id, [0, 0]])), since: {}, books: books.map(book => { const by = walks[book.id], held = since[book.id] ?? base, got = changesOf(book, held, after, next, by); return taken(book, held, after, next, got, by); }) };
       carry = openCarry(state.base, { build });
       const again = ask(carry, state.source);
       if (again.none !== 'same') fail(`once it's in, it's offered again: ${JSON.stringify({ ...again, source: 0 }).slice(0, 300)}`);
@@ -144,7 +143,7 @@ function live(day) {
       if (state.base !== base) carry = openCarry(state.base, { build });
     } else if (what === 'begin') { if ((state.source.plays?.length ?? 0) < 6) { steps.push(state); begin(); } } else {
       if (!state.books.length) continue;
-      const book = one(state.books), walk = state.walk[book.view], at = words.length, got = wentOn(state.source, inTermsOf(book, walk), byHand(q, words));
+      const book = one(state.books), walk = state.walks[book.id], at = words.length, got = wentOn(state.source, inTermsOf(book, walk), byHand(q, words));
       if (!got) { words.length = at; continue; }
       words.push(`(in animation ${book.id.slice(-2)})`);
       steps.push(state);

@@ -266,15 +266,15 @@ function handIn(work, pictures) {
 // on the companion now and could be seen in a picture but isn't: { i, spot, from, was, wanted }. The book is about `before`. by: how much further all of
 // the companion stands (restShift).
 // On a side that is made from the front (isMade) a stroke moves other squares, too, so only the colors of the stroke can be told there.
-// How much further the pictures of an animation go. One that was begun when the companion had gone some of that way already has it in its book: walk.
-export const goesBy = (before, after, view, by = restShift(before, after, view)) => by.map((v, i) => v + (i ? lowest(rest(make(before), view)) - lowest(rest(make(after), view)) : 0));
+// How much further the pictures of an animation go.
+const goesBy = (before, after, view, by = restShift(before, after, view)) => by.map((v, i) => v + (i ? lowest(rest(make(before), view)) - lowest(rest(make(after), view)) : 0));
 export function changesOf(book, before, after, source, by = restShift(before, after, book.view)) {
   const { id, view } = book, [stood, stands] = [before, after].map(one => rest(make(one), view)), low = lowest(stood), isMade = !viewOf(after, view);
   const middle = picturesOf(after, id);
   if (playIn(after, id) === playIn(source, id)) return { changed: [], missing: [], wrong: [], to: [0, 0], tos: middle.map(() => [0, 0]), isLeft: true };
   // (What a letter was before: a color that was changed as a whole is changed in the pictures by itself.)
   const letters = Object.fromEntries(Object.entries(after.colors).map(([ch, color]) => [ch, before.names?.[ch] === after.names?.[ch] ? before.colors[ch] ?? color : color])), had = picturesOf({ ...after, colors: letters }, id, make(before));
-  const raw = picturesOf(source, id), usual = goesBy(before, after, view, by).map((v, i) => v - (book.walk?.[i] ?? 0));
+  const raw = picturesOf(source, id), usual = goesBy(before, after, view, by);
   const to = isMade ? bestShift(all(middle), all(raw), around(usual, 3), usual).by : usual;
   // (Its feet stay as high as they were in each picture. So what somebody drew anew stays on the ground, and where ready legs go down with what is colored
   // under the body the rest of a picture goes up as far as the companion, or less far. On a made side nobody can say it from the front.)
@@ -334,7 +334,7 @@ export function strokeColors(before, after) {
 // The book after a change, about the companion as it stands since. What is new in a picture is the companion's then.
 export function taken(book, before, after, source, { changed, tos }, by) {
   const { id, view } = book, stood = rest(make(before), view), stands = rest(make(after), view), now = picturesOf(source, id);
-  return { ...book, walk: undefined, pictures: book.pictures.map(({ squares, gone, ...its }, i) => {
+  return { ...book, pictures: book.pictures.map(({ squares, gone, ...its }, i) => {
     const to = tos[i], news = new Set(changed.filter(one => one.i === i).map(({ spot }) => further(spot, to))), next = new Map(), ways = [...squares].flatMap(([spot, { from }]) => (from ?? []).map(one => [place(spot), place(one)]));
     for (const [spot, { from }] of squares) next.set(further(spot, to), from && from.map(one => further(one, by)));
     const whoNow = (spot, color) => { const [c, r] = place(spot); return [...new Set(ways.map(([[x, y], [q, s]]) => at(q + c - to[0] - x, s + r - to[1] - y)))].filter(q => stood.get(q) !== color).map(q => further(q, by)).filter(q => stands.get(q) === color); };
