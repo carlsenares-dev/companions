@@ -13,8 +13,6 @@
 //   - A new skin can't be started from one of one's own: it begins with the plain colors then. (From one of the design's own it can.)
 //   - There can be 50 unfinished ones, over all companions and their skins. The page shows only those of its companion.
 //   - Which poses want a look, because the companion was drawn anew, says only the editor.
-//   - When unfinished changes that were discarded earlier are brought back from "Recently deleted", the Undo for newer ones goes from the
-//     line. Those can be brought back from there, too.
 import { SKINS, lookFor } from '../engine/skins.js';
 import { isOwnSkin, wornOf } from '../engine/settings.js';
 import { effective } from '../runtime/own.js';
@@ -27,7 +25,7 @@ const LINE = { w: 48, h: 44 };                                 // a picture in a
 
 // ctx: { skins (maker/own-skins.js), open(root, options) (maker/editor/skin-editor.js: createSkinEditor), check (maker/stage-check.js),
 //   visits (the menu's one, from drawing.js), made, runtime, undo (undo.js), redraw(), focus(key, …) and deletedChanged() as in
-//   drawing.js, show(id) opens a companion's page, sees(id) whether that page can be seen now }.
+//   drawing.js, show(id) opens a companion's page }.
 export function createSkinsMenu(ctx) {
   const { skins, visits, made, runtime, undo, redraw } = ctx, { during, tell } = visits, { all } = runtime.inspect;
   const keyOf = one => `${one.for}:${one.id}`;
@@ -52,16 +50,23 @@ export function createSkinsMenu(ctx) {
   const hasPage = id => !!all[id] && skins.canHave(id);
 
   // ---------- the visit ----------
-  // Its own: for, the companion; opensWith, what the editor gets from `skins.open`; isWorn, what "Use it" said last.
+  // Its own: for, the companion; whose, its name; opensWith, what the editor gets from `skins.open`; isWorn, what "Use it" said last.
+  // missed: a step that was refused because the companion isn't there. Nobody sends that one again, so it's told once more when somebody
+  // leaves: the companion can be back by then. isAsked: that is under way.
   const mine = visits.add({
     what: 'skin',
     open: (v, on) => ctx.open(v.el, { ...v.opensWith, check: ctx.check, ...on }),
-    keep: (v, ...step) => skins.keep(v.for, v.id, ...step),
-    use: (v, about) => skins.use(v.for, v.id, about),
+    keep: (v, ...step) => keep(v, step),
+    use(v, about) {
+      const { missed } = v;                  // (all of it is in this, too)
+      v.missed = null;
+      return skins.use(v.for, v.id, about).then(answer => { if (answer.refused) v.missed ??= missed; return answer; });
+    },
     unsent: () => skins.unsent(),
     isAbout: (v, one) => v.for === one.for && v.id === one.id,
     nameOf,
     companion: v => v.for,
+    leaving(v) { if (v.missed && !v.isAsked) askAgain(v); },
     through: (v, { worn }) => { v.isWorn = worn; },
     since: v => t(v.isWorn && runtime.getOptions().companions.includes(v.for) ? 'made.sinceOn' : 'made.sinceOff'),
     used(v) {
@@ -70,15 +75,29 @@ export function createSkinsMenu(ctx) {
       focusOn(v);
     },
     back(v) { redraw(); focusOn(v, v.from); },
-    // (Without its companion nothing at all is kept, however many colors there are.)
-    lost(v, { why, refused }) {
-      if (refused?.code === 'gone') return t('made.skin.lost', { name: itsName(v.for), skin: nameOf(v) });
-      if (why === 'colors') return t('made.skin.lostColors', { skin: nameOf(v) });
-      return refused ? `${nameOf(v)}: ${refused.text}` : null;
-    },
+    lost: (v, { why, refused }) => (v.isAsked ? null : lostOf(v, why, refused)),
   });
   // To its tile, or to its line when it has none.
   const focusOn = (one, ...first) => ctx.focus(...first, `own:${one.id}`, ...['continue', 'change', 'delete'].map(what => `skin:${what}:${keyOf(one)}`), 'skins:make');
+  function lostOf(v, why, refused) {
+    if (why === 'colors') return t('made.skin.lostColors', { skin: nameOf(v) });
+    if (refused?.code === 'gone') return t('made.skin.lost', { name: itsName(v.for), skin: nameOf(v) });
+    return refused ? `${nameOf(v)}: ${refused.text}` : null;
+  }
+  function keep(v, step) {
+    v.missed = null;
+    const asking = v.step = skins.keep(v.for, v.id, ...step);
+    asking.then(({ refused }) => { if (refused?.code === 'gone' && v.step === asking) v.missed = step; });
+    return asking;
+  }
+  function askAgain(v) {
+    const step = v.missed;
+    v.isAsked = true;
+    during(keep(v, step)).then(({ refused }) => {
+      v.isAsked = false;
+      if (refused && mine.open !== v && !skins.unsent().some(one => one.for === v.for && one.id === v.id)) tell(lostOf(v, null, refused), true);
+    });
+  }
 
   let opening = null;                        // { key, turn }: a second press on the same button asks for nothing
   // key: of what opened it. how: as `skins.open` has it.
@@ -88,12 +107,12 @@ export function createSkinsMenu(ctx) {
     const found = await asking;
     if (opening === now) opening = null;
     if (!found) return;
-    const { editor, id } = found, its = { for: one.for, id }, whose = itsName(one.for);   // (from here on it's known, also when the companion goes)
+    const { editor, id } = found, its = { for: one.for, id };
     if (one.id) for (const does of ['discard', 'delete']) undo.drop(`skin:${does}:${keyOf(its)}`);
     failed.delete(keyOf(its));
     asked.delete(keyOf(its));
-    mine.begin({ ...its, from: key, opensWith: editor, isWorn: false,
-      label: one.id ? t('made.coloring', { name: editor.name || t('made.mySkin') }) : t('editor.skin.title', { name: whose }) });
+    mine.begin({ ...its, from: key, opensWith: editor, isWorn: false, missed: null, isAsked: false,
+      label: one.id ? t('made.coloring', { name: editor.name || t('made.mySkin') }) : t('editor.skin.title', { name: itsName(one.for) }) });
   }
   // A new one asks nothing: it begins with the design's own skin that is on, or with the plain colors.
   function make(me) {
@@ -119,11 +138,9 @@ export function createSkinsMenu(ctx) {
     if (wearing.get(one.for) === one.id) wearing.delete(one.for);
     if (refused) tell(`${nameOf(one)}: ${refused.text}`);
   }
-  // Why something didn't work stands in its line, or above the menu when nobody sees that: another one was put on meanwhile, or another
-  // page is open.
-  const hasLine = one => ctx.sees(one.for) && lineOf(all[one.for], one.id);
+  // Why something didn't work stands in its line, or above the menu when it has none (another one was put on meanwhile).
   function fail(one, text, isHalf = false) {
-    const has = hasLine(one);
+    const has = lineOf(all[one.for], one.id);
     if (has || isHalf) { failed.set(keyOf(one), { text, isHalf }); undo.say(text); }
     if (!has) tell(`${one.name}: ${text}`);
     redraw();
@@ -140,11 +157,7 @@ export function createSkinsMenu(ctx) {
     const key = keyOf(one), answer = await during(back());
     if (answer.refused && !answer.id) {
       const { code, text } = answer.refused;
-      if (code === 'gone') { gone.delete(key); tell(`${one.name}: ${text}`); ctx.focus('skins:make'); } else {
-        leaves(one, from, text, back);
-        if (!ctx.sees(one.for)) tell(`${one.name}: ${text}`);
-        ctx.focus(`skin:undo:${key}`);
-      }
+      if (code === 'gone') { gone.delete(key); tell(`${one.name}: ${text}`); } else { leaves(one, from, text, back); ctx.focus(`skin:undo:${key}`); }
       return false;
     }
     gone.delete(key);
@@ -161,44 +174,32 @@ export function createSkinsMenu(ctx) {
     return words.length > 0;
   }
   const afterwards = (one, byKey) => { if (byKey) ctx.focus(`skin:undo:${keyOf(one)}`, 'skins:make'); else ctx.focus('skins:make'); };
-  // It's gone, and there is no Undo. why: it was gone already.
-  function goes(one, does, why = null) {
-    const words = why ? `${one.name}: ${why}` : t('made.deleted', { name: one.name });
-    leaves(one, `skin:${does}:${keyOf(one)}`, words, null);
-    if (why && !ctx.sees(one.for)) tell(words);
-    redraw();
-    ctx.focus('skins:make');
-  }
+  const goes = (one, words) => { leaves(one, `skin:delete:${keyOf(one)}`, words, null); redraw(); ctx.focus('skins:make'); };
 
-  // Why it couldn't be deleted. Its unfinished changes go first, so it can be here without them then (draft). The next answer says
-  // nothing of those any more, and they're missing all the same.
-  function whyNot(one, { refused, draft }) {
-    const isHalf = !!draft || !!failed.get(keyOf(one))?.isHalf;
-    return { isHalf, text: isHalf ? `${refused.text} ${t('made.draft.notBack')}` : refused.text };
-  }
   const remove = once(async (one, byKey) => {
-    const key = keyOf(one), answer = await during(skins.remove(one.for, one.id)), { refused, rev } = answer, no = refused && whyNot(one, answer);
-    if (refused?.code === 'no-undo' && hasLine(one)) {
+    const key = keyOf(one), answer = await during(skins.remove(one.for, one.id)), { refused, draft, rev } = answer;
+    if (refused?.code === 'no-undo') {
       asked.add(key);
-      if (no.isHalf) failed.set(key, { text: t('made.draft.notBack'), isHalf: true }); else failed.delete(key);
+      failed.delete(key);
+      if (!lineOf(all[one.for], one.id)) { asked.delete(key); tell(`${one.name}: ${refused.text}`); return; }
       undo.say(t('made.skin.forGood.ask', { name: one.name }));
       redraw();
       ctx.focus(`skin:cancel:${key}`);
       return;
     }
-    if (refused?.code === 'gone') { goes(one, 'delete', no.text); return; }
-    if (refused) { fail(one, no.text, no.isHalf); return; }
+    if (refused?.code === 'gone') { goes(one, `${one.name}: ${refused.text}`); return; }
+    if (refused) { fail(one, draft ? `${refused.text} ${t('made.draft.notBack')}` : refused.text, !!draft); return; }
     undo.drop(`skin:discard:${key}`);        // (what comes back with this one is what it had last)
     ctx.deletedChanged?.();
     leaves(one, `skin:delete:${key}`, t('made.deleted', { name: one.name }), () => skins.restore(one.for, one.id, rev));
     afterwards(one, byKey);
   });
   const removeForGood = once(async one => {
-    const answer = await during(skins.removeForGood(one.for, one.id)), { refused } = answer, no = refused && whyNot(one, answer);
+    const { refused } = await during(skins.removeForGood(one.for, one.id));
     asked.delete(keyOf(one));
-    if (refused && refused.code !== 'gone') { fail(one, no.text, no.isHalf); focusOn(one, `skin:delete:${keyOf(one)}`); return; }
+    if (refused && refused.code !== 'gone') { fail(one, refused.text); focusOn(one, `skin:delete:${keyOf(one)}`); return; }
     ctx.deletedChanged?.();                  // (what was unfinished of it is there all the same)
-    goes(one, 'delete', no?.text);
+    goes(one, refused ? `${one.name}: ${refused.text}` : t('made.deleted', { name: one.name }));
   });
   function cancel(one) {
     asked.delete(keyOf(one));
@@ -217,7 +218,7 @@ export function createSkinsMenu(ctx) {
   });
   const discard = once(async (one, isNew, byKey) => {
     const { refused } = await during(skins.discard(one.for, one.id)), from = `skin:discard:${keyOf(one)}`;
-    if (refused?.code === 'gone' && isNew) { goes(one, 'discard', refused.text); return; }
+    if (refused?.code === 'gone' && isNew) { leaves(one, from, `${one.name}: ${refused.text}`, null); redraw(); ctx.focus('skins:make'); return; }
     if (refused) { fail(one, refused.text); return; }
     ctx.deletedChanged?.();
     leaves(one, from, isNew ? t('made.discarded', { name: one.name }) : t('made.changesDiscarded'), () => skins.undoDiscard(one.for, one.id));
@@ -319,15 +320,14 @@ export function createSkinsMenu(ctx) {
     // For "Recently deleted" (made-deleted.js). Whether this one could be seen again: its companion can be deleted itself.
     canShow: row => hasPage(row.for),
     pictureOf: (row, size) => drawn(all[row.for]?.design, row.source?.skin, size),
-    // One of its rows is back: on to its companion's page, or only the words when somebody is elsewhere by now.
-    isBack(row, back, isHere = true) {
+    // One of its rows is back: on to its companion's page.
+    isBack(row, back) {
       const one = { for: row.for, id: back.id ?? row.id, name: row.name || t('made.mySkin') }, key = keyOf(row);
       undo.drop(`skin:${row.rev === null ? 'discard' : 'delete'}:${key}`);
-      if (!back.draft) failed.delete(key);     // (its unfinished changes couldn't be brought back: now they are)
       if (!hasPage(row.for)) return false;
-      if (isHere) ctx.show(row.for);
-      if (!tellRest(one, back)) (isHere ? undo.say : tell)(t('made.isBack', { name: one.name }));
-      if (isHere) focusOn(one);
+      ctx.show(row.for);
+      if (!tellRest(one, back)) undo.say(t('made.isBack', { name: one.name }));
+      focusOn(one);
       return true;
     },
     left,
