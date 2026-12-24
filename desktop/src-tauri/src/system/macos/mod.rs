@@ -42,7 +42,7 @@ mod tests;
 
 pub use self::apps::{take_stats as take_apps_stats, trusted};
 pub use self::icon::{app_icon, program_file};
-pub use self::session::{idle_ms, power, watch_session, SessionWatcher};
+pub use self::session::{idle_ms, power, presses, typed_ms, watch_session, SessionWatcher};
 pub use self::watch::{watch, Watcher};
 
 pub fn open_page(address: &str) -> Result<(), String> {

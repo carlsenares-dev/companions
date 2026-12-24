@@ -27,6 +27,9 @@
 //! - macOS only, `trusted() -> bool`: whether the app has the Accessibility permission, which
 //!   spots inside apps need (asked at most once a second; never prompts).
 //! - `idle_ms() -> u64`: time since the last keyboard or mouse input anywhere. No key logging.
+//! - `typed_ms() -> Option<u64>`: time since the last key or turn of the wheel, never which key; and
+//!   `presses() -> Option<(u32, u64)>`: how many mouse buttons went down so far (it starts over at its end), and
+//!   the time since the last one. `None` where the system only knows of input as a whole (Windows).
 //! - `power() -> Power`: on battery, battery saver on.
 //! - `watch_session(on_event) -> SessionWatcher`: calls `on_event(SessionEvent)` on its own
 //!   thread when the session is locked or unlocked, when the computer goes to sleep or wakes
@@ -123,7 +126,7 @@ mod windows_apps;
 #[cfg(windows)]
 mod windows_session;
 #[cfg(windows)]
-pub use self::windows::{idle_ms, open_page, power, snapshot, watch, Watcher};
+pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, watch, Watcher};
 #[cfg(windows)]
 pub use self::windows_apps::{app_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
@@ -133,8 +136,8 @@ pub use self::windows_session::{watch_session, SessionWatcher};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, open_page, power, program_file, snapshot, take_apps_stats, watch, watch_session, SessionWatcher,
-    Watcher,
+    app_icon, idle_ms, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms, watch, watch_session,
+    SessionWatcher, Watcher,
 };
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]

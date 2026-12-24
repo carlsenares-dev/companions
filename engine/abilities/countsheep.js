@@ -11,7 +11,7 @@
 // moves (the pest that's counted out: countout.js, the dream in woolnap.js).
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, easeOut, easeInOut, isCurrent, readable } from '../core.js';
+import { env, wait, animate, clamp, easeOut, easeInOut, isCurrent } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -59,9 +59,9 @@ export function number(me, n, x, y, color = '#6F7BC8') {
   const t0 = clockNow(), prop = { kind: 'tally', owner: me, drawFront(now) {
     const t = (now - t0) / 1100;
     if (t >= 1) { props.delete(prop); return; }
-    const r = readable(), k = Math.max(1, Math.round(r * (t < 0.1 ? 1.4 : 1))), ctx = env.ctx, a = ctx.globalAlpha, w = textWidth(String(n)) * k;
+    const k = Math.max(1, Math.round(env.S * (t < 0.1 ? 1.4 : 1))), ctx = env.ctx, a = ctx.globalAlpha, w = textWidth(String(n)) * k;
     ctx.globalAlpha = a * (t > 0.65 ? (1 - t) / 0.35 : 1);
-    drawText(ctx, String(n), Math.round(x - w / 2), Math.round(y - 5 * (r - env.S) - easeOut(t) * 7 * me.s), k, color);
+    drawText(ctx, String(n), Math.round(x - w / 2), Math.round(y - easeOut(t) * 7 * me.s), k, color);
     ctx.globalAlpha = a;
   } };
   props.add(prop);

@@ -52,7 +52,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
           if (command === 'attach') {
             bridge.send = event => args.events.onmessage(event);
             for (const event of ${JSON.stringify(early)}) bridge.send(event);
-            return { companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
+            return { page: 3, stretch: 0, companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
               debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
@@ -114,9 +114,9 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.equal(regions.length, now.reduce((sum, r) => sum + r.parts.length, 0));
     assert.deepEqual([...new Set(regions.map(r => r.id))].sort(), ['bit', 'lisp-alien']);
     for (const r of regions) assert.ok(Object.keys(r).join() === 'id,x,y,width,height' && [r.x, r.y, r.width, r.height].every(Number.isInteger), JSON.stringify(r));
-    // Nothing is sent twice in a row.
-    const all = (await p.evaluate(sent)).map(a => JSON.stringify(a.regions));
-    assert.ok(all.every((text, i) => text !== all[i - 1]));
+    // Each says which page and which stretch it is from, and counts up.
+    const all = await p.evaluate(sent);
+    assert.ok(all.every(({ page, stretch, seq }, i) => page === 3 && stretch === 0 && seq === i + 1));
     // In the box around the Lisp alien, between its parts: nobody is grabbed. On it: it is, by its name.
     const { on, beside } = await p.evaluate(`(() => {
       const { x, y, width, height, parts } = now.find(r => r.id === 'lisp-alien'), others = now.filter(r => r.id !== 'lisp-alien');
@@ -130,14 +130,14 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       return { on: { x: large.x + large.width / 2, y: large.y + large.height / 2 }, beside };
     })()`);
     assert.ok(beside?.inside > 6, JSON.stringify(beside));
-    const captures = `bridge.calls.filter(c => c.command === 'set_capture').map(c => c.args)`;
+    const captures = `bridge.calls.filter(c => c.command === 'set_capture').map(({ args: { active, companion } }) => ({ active, companion }))`;
     await p.mouse('mouseMoved', beside); await p.mouse('mousePressed', beside, 1); await p.mouse('mouseReleased', beside);
     assert.deepEqual(await p.evaluate(captures), []);
     await p.mouse('mouseMoved', on); await p.mouse('mousePressed', on, 1);
     await p.until(`${captures}.length === 1`);
     await p.mouse('mouseReleased', on);
     await p.until(`${captures}.length === 2`);
-    assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'lisp-alien' }, { active: false, companion: null }]);
+    assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'lisp-alien' }, { active: false, companion: 'lisp-alien' }]);
     await p.clean();
   });
 
@@ -163,7 +163,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 2 && !c.args.played && c.args.reason === 'paused')`);
     assert.deepEqual(await p.evaluate('rt.getOptions().companions'), []);
     await p.send({ type: 'appear', id: 'robot' });
-    await p.send({ type: 'resume' });
+    await p.send({ type: 'resume', stretch: 1 });
     await p.until(`rt.inspect.all.robot?.bbox`);
     await p.clean();
   });
@@ -177,22 +177,41 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.send({ type: 'pause' });
     await p.until(`${shown}.length === 1`);
     assert.deepEqual(await p.evaluate(shown), [{ ticket: 3, played: false, reason: 'paused' }]);
-    await p.send({ type: 'resume' });
+    await p.send({ type: 'resume', stretch: 1 });
     await p.until(`shows.some(e => !e.playing)`, 60000);   // (the whole trip: 7 s, more on a busy computer)
     assert.equal(await p.evaluate(`${shown}.length`), 1);
     await p.clean();
   });
 
-  await t.test('drag handoff replays movement and release after the design arrives', async () => {
-    const p = await overlay([]);
-    await p.evaluate(`bridge.block('chrome')`);
-    await p.send({ type: 'hold', id: 'chrome', x: 100, y: 100 });
+  // One comes in the hand from another monitor, and its design is still loading. `then`: what the app says meanwhile. held: in the
+  // hand once it's here; x: where the cursor was last.
+  const ON_ITS_WAY = {
+    'it is in the hand where the cursor is by now': { then: [{ type: 'pointer', x: 350, y: 200, pressed: true }], held: true, x: 350 },
+    'let go meanwhile, it is put down there': { then: [{ type: 'pointer', x: 300, y: 200, pressed: true }, { type: 'release', grab: 7, x: 350, y: 200 }], held: false, x: 350 },
+    'paused meanwhile, it is put down': { then: [{ type: 'pause' }, { type: 'resume', stretch: 1 }], held: false, x: 100 },
+    'its grab ended meanwhile, it is put down': { then: [{ type: 'cancel', grab: 7 }], held: false, x: 100 },
+    'gone on meanwhile, it never shows here': { then: [{ type: 'remove', id: 'chrome', grab: 7 }], held: null },
+  };
+  for (const [how, { then, held, x }] of Object.entries(ON_ITS_WAY)) await t.test(`handed here while its design loads: ${how}`, async () => {
+    const p = await overlay([]), hand = `(me => [rt.inspect.cast.includes(me), !!me?.held])(rt.inspect.all.chrome)`;
+    await p.evaluate(`window.wasHeld = false; rt.on('frame', () => { wasHeld ||= !!rt.inspect.all.chrome?.held; }); bridge.block('chrome')`);
+    await p.send({ type: 'hold', id: 'chrome', x: 100, y: 100, grab: 7, turn: 1 });
     await p.until(`bridge.requests.includes('chrome')`);
-    await p.send({ type: 'pointer', x: 350, y: 200, pressed: true });
-    await p.send({ type: 'pointerUp', x: 350, y: 200 });
+    for (const event of then) await p.send(event);
     await p.evaluate(`bridge.release('chrome')`);
-    await p.until(`rt.inspect.all.chrome?.bbox && !rt.inspect.all.chrome.held`);
-    assert.equal(await p.evaluate(`rt.inspect.cast.length`), 1);
+    if (held === null) {
+      await p.until(`bridge.calls.some(c => c.command === 'debug_log' && c.args.entry.event === 'remove')`);
+      assert.deepEqual(await p.evaluate(hand), [false, false]);
+    } else {
+      await p.until(`rt.inspect.all.chrome?.bbox`);
+      if (held) await p.until(`rt.inspect.all.chrome.held`);
+      const at = await p.evaluate(`rt.inspect.all.chrome.x`);
+      assert.ok(Math.abs(at - x) < 60, `${at}`);
+      assert.equal(await p.evaluate('wasHeld'), held);
+      if (held) await p.send({ type: 'release', grab: 7, x: 350, y: 200 });
+      await p.until(`!rt.inspect.all.chrome.held && rt.inspect.all.chrome.anchor`);
+    }
+    assert.deepEqual(await p.evaluate(`bridge.calls.filter(c => c.command === 'set_capture')`), [], 'the app knows all of that');
     await p.clean();
   });
 

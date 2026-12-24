@@ -10,7 +10,8 @@ const { makeCompanion } = await import('../engine/companion.js');
 const { discoverLedges } = await import('../engine/world.js');
 const { SNOW_WEATHER: { colors } } = await import('../engine/weather/snow.js');
 
-// Whose color it is. (A heap comes as a picture; a chunk is the only thing with a shaded pixel of its own, a small cross the only one with that middle.)
+// Whose color it is. (A heap comes as a picture; a chunk and the snow on somebody are the only things with a shaded pixel of their own, a small cross the only one
+// with that middle.)
 const THINGS = { '#010101': 'sky window', '#020202': 'chair', '#030303': 'bubble', '#040404': 'effect', [design('bit').body.palette.B]: 'companion',
   [design('duck').body.palette.Y]: 'baby', [colors.shade]: 'clumps', [colors.cross]: 'flakes' };
 const context = Object.getPrototypeOf(new PaintedCanvas().getContext('2d'));
@@ -21,22 +22,26 @@ beforeEach(() => {
   mock.method(Date, 'now', () => wall);
   const { fillRect, drawImage } = context, on = ctx => live && ctx === live.canvas.ctx;
   const seen = what => { if (what && order.at(-1) !== what) order.push(what); };
-  mock.method(context, 'fillRect', function (...box) { if (on(this)) seen(THINGS[this.fillStyle]); fillRect.apply(this, box); });
+  mock.method(context, 'fillRect', function (...box) { if (on(this)) seen(this.fillStyle === colors.shade && new Error().stack.includes('/caps.js') ? 'cap' : THINGS[this.fillStyle]); fillRect.apply(this, box); });
   mock.method(context, 'drawImage', function (canvas, ...box) {
-    const [, row, , high] = box, snow = canvas.getContext('2d').colors.has(colors.deep);
-    if (on(this) && snow) { if (row === 0) seen('heaps'); else if (row === canvas.height - 2 && high === 1) seen('feet'); }
+    const [, row] = box, snow = canvas.getContext('2d').colors.has(colors.body);
+    if (on(this) && snow) seen(row === 0 ? 'heaps' : 'feet'); // (all of a heap's picture, or only the lowest rows of it)
     else if (on(this)) for (const color of canvas.getContext('2d').colors) seen(THINGS[color]);
     drawImage.call(this, canvas, ...box);
   });
 });
 afterEach(async () => { await live?.stop(); live = null; props.clear(); mock.restoreAll(); });
 
-const windowAt = x => ({ surfaces: [{ id: 'w:top', ownerId: 'w', kind: 'edge', x1: x, x2: x + 900, y: 400 }], occluders: [{ id: 'w', z: 1, l: x, t: 400, r: x + 900, b: 700 }] });
+// A window that is moved, and beside it one that stays, with him on its top.
+const windowsAt = x => {
+  const all = [['w', x, x + 500, 400], ['still', 750, 1150, 300]];
+  return { surfaces: all.map(([id, x1, x2, y]) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1, x2, y })), occluders: all.map(([id, l, r, t], i) => ({ id, z: i + 1, l, t, r, b: 700 })) };
+};
 
 // What is drawn in one frame of a shower in which the window was just moved, with these things on the screen.
 async function frame({ sky = false, chair = false, baby = false, bubble = true } = {}) {
-  live = await startLive({ designs: { bit: design('bit') }, ...windowAt(100), weather: () => import('../engine/weather/index.js'),
-    options: { companions: ['bit'], alive: false, gatherings: 'never' } });
+  live = await startLive({ designs: { bit: design('bit') }, ...windowsAt(100), weather: () => import('../engine/weather/index.js'),
+    options: { companions: ['bit'], alive: false, gatherings: 'never', initialSpots: { bit: { surfaceId: 'still:top' } } } });
   live.runtime.setOptions({ weather: { kind: 'snow' } });
   for (let s = 0; s < 60; s++) { wall += 1000; await live.step(); }
   const me = live.all.bit, box = (color, more = {}) => ({ owner: me, draw() { live.canvas.ctx.fillStyle = color; live.canvas.ctx.fillRect(0, 0, 4, 4); }, ...more });
@@ -49,7 +54,7 @@ async function frame({ sky = false, chair = false, baby = false, bubble = true }
     me.babies.push({ c, ledge, dx: 300, leaveAt: Infinity });
   }
   fx.emit({ kind: 'square', x: 50, y: 50, life: 1e9, color: '#040404' });
-  Object.assign(live.screen, windowAt(130));
+  Object.assign(live.screen, windowsAt(130));
   await live.step(6);
   order = [];
   await live.step();
@@ -57,9 +62,9 @@ async function frame({ sky = false, chair = false, baby = false, bubble = true }
   return order;
 }
 
-const ALWAYS = ['heaps', 'companion', 'feet', 'bubble', 'effect', 'clumps', 'flakes'];
-test('snow lies behind the companions with a row in front of their feet, and falls in front of everything', async () => assert.deepEqual(await frame(), ALWAYS));
+const ALWAYS = ['heaps', 'flakes', 'companion', 'cap', 'feet', 'bubble', 'effect', 'clumps'];
+test('snow lies and falls behind the companions, lies on them and with a row in front of their feet, and what falls off a window is in front of everything', async () => assert.deepEqual(await frame(), ALWAYS));
 test('a sky window hangs behind the snow', async () => assert.deepEqual(await frame({ sky: true }), ['sky window', ...ALWAYS]));
-test('a chair stands in front of it', async () => assert.deepEqual(await frame({ chair: true }), ['heaps', 'chair', ...ALWAYS.slice(1)]));
-test('a little one, too', async () => assert.deepEqual(await frame({ baby: true }), ['heaps', 'baby', ...ALWAYS.slice(1)]));
-test('all of them together', async () => assert.deepEqual(await frame({ sky: true, chair: true, baby: true }), ['sky window', 'heaps', 'chair', 'baby', ...ALWAYS.slice(1)]));
+test('a chair stands in front of both', async () => assert.deepEqual(await frame({ chair: true }), ['heaps', 'flakes', 'chair', ...ALWAYS.slice(2)]));
+test('a little one, too', async () => assert.deepEqual(await frame({ baby: true }), ['heaps', 'flakes', 'baby', ...ALWAYS.slice(2)]));
+test('all of them together', async () => assert.deepEqual(await frame({ sky: true, chair: true, baby: true }), ['sky window', 'heaps', 'flakes', 'chair', 'baby', ...ALWAYS.slice(2)]));

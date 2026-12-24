@@ -62,14 +62,20 @@ const licenseTexts = licenses();                 // (stops here when one is miss
 // Two fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
 // WITHOUT_CARE instead (web/parts.mjs).
 const CARE = 'engine/careful.js';
-// Skins somebody made for a companion (runtime/own-skins.js) come from the files a host keeps, and no website keeps any: the
-// script has this instead. (Once a website does, this goes. Fitting them to a design takes 5 kB.)
-const WITHOUT_OWN = `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
-  set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`;
-// The website has no weather (runtime/weather.js) yet: the script has this in its place.
-const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
-  set() {}, step() {}, draw() {}, level: () => 'still', counts: () => null, destroy() {} });
-export const WEATHER_GONE = {};`;
+// What no website has, and the script something in its place that answers the runtime.
+const LEFT_OUT = {
+  // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for.
+  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, balls: true, bottom: false }),
+  set() {}, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
+export const WEATHER_GONE = {};`,
+  'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, any: () => false });',
+  'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', strike: () => false, putBack() {} });`,
+  'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
+  // Skins somebody made for a companion come from the files a host keeps, and no website keeps any. (Once one does, this goes. Fitting
+  // them to a design takes 5 kB.)
+  'runtime/own-skins': `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
+  set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`,
+};
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and
 // along with the menu, where they are chosen. The script has PAINT_LATER in its place.
 const PAINT = 'engine/paint.js', PAINT_LATER = path.join(WEB, 'paint-later.js');
@@ -100,16 +106,14 @@ addPart('directed', "export * from './web/directed.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js and
 // paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, for runtime/own-skins.js and weather.js and for the table of reaches.
+// engine/paint.js, for what is LEFT_OUT and for the table of reaches.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
-    b.onLoad({ filter: /[\\/]runtime[\\/]weather\.js$/ }, () => ({ contents: WITHOUT_WEATHER, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
-    b.onLoad({ filter: /[\\/]runtime[\\/]own-skins\.js$/ }, () => ({ contents: WITHOUT_OWN, loader: 'js' }));
-    for (const [name, contents] of Object.entries(sources)) {
+    for (const [name, contents] of Object.entries({ ...LEFT_OUT, ...sources })) {
       b.onLoad({ filter: new RegExp(String.raw`[\\/]` + name.replace('/', String.raw`[\\/]`) + String.raw`\.js$`) }, () => ({ contents, loader: 'js', resolveDir: WEB }));
     }
   },

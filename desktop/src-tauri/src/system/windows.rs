@@ -519,6 +519,14 @@ pub fn idle_ms() -> u64 {
     }
 }
 
+pub fn typed_ms() -> Option<u64> {
+    None
+}
+
+pub fn presses() -> Option<(u32, u64)> {
+    None
+}
+
 pub fn power() -> Power {
     let mut status = SYSTEM_POWER_STATUS::default();
     // SAFETY: `status` is a live local.

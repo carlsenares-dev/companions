@@ -18,9 +18,7 @@ const roomIn = ({ clientWidth: wide, clientHeight: high }) => (wide >= 980 && hi
 
 // (All but the first are a way out of the one before: a press on one that can't be says why.)
 export const momentChoice = (t, { moments, as }, pick) => {
-  // (One that was made for another kind of body has none that is chosen: then the Tab key comes in at the first.)
-  const stop = moments.some(({ as: one }) => one === as) ? as : moments[0]?.as;
-  const all = moments.map(({ as: one, why }) => h('button', { type: 'button', role: 'radio', class: `ed-choice${one === as ? ' on' : ''}${why ? ' ed-cant' : ''}`, 'aria-checked': String(one === as), tabindex: one === stop ? '0' : '-1', 'data-focus': `when:${one}`, onclick: () => pick(one) }, h('span', {}, t(`when.${one}`))));
+  const all = moments.map(({ as: one, why }) => h('button', { type: 'button', role: 'radio', class: `ed-choice${one === as ? ' on' : ''}${why ? ' ed-cant' : ''}`, 'aria-checked': String(one === as), tabindex: one === as ? '0' : '-1', 'data-focus': `when:${one}`, onclick: () => pick(one) }, h('span', {}, t(`when.${one}`))));
   const group = h('div', { class: 'ed-moments', role: 'radiogroup', 'aria-label': t('play.when') }, all);
   group.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], at = all.indexOf(e.target);

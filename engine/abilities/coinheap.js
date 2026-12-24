@@ -10,7 +10,7 @@ import * as fx from '../particles.js';
 import { coinPx } from './goldcoin.js';
 import { SPARKS } from './gilded.js';
 
-const HALF = 9, HIGH = 5;                      // half its width at the ground and its height, full (its pixels), at least
+const HALF = 11, HIGH = 7;                     // half its width at the ground and its height, full (its pixels), at least
 const COIN = ['#FFD23F', '#FFE98A', '#FFD23F', '#D9A21E'];   // the coins' faces, row by row offset like scales
 const SHADE = '#B8841A', DEEP = '#9A6A12';
 

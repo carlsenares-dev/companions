@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
-import { snowedBetween } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, moundCap } from '../engine/weather/field.js';
+import { snowedBetween, showerAt } from '../engine/weather/showers.js';
+import { createField, advance, grow, melt, sync, land, moundCap, setBottom, clear, tell, bring, lotsOf, shelteredAt, mayLieAt, comesDownAt } from '../engine/weather/field.js';
+import { lay } from './lib/snow-lays.mjs';
 
 const S = 5, H = 1000, SECOND = 1000, MINUTE = 60 * SECOND, T0 = Date.UTC(2026, 11, 22);
 const INSET = 4;                                             // (a window's top edge is a little shorter than the window)
@@ -36,13 +37,14 @@ function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots 
 
 // A page with these windows and its field, after the first look. to(windows): the next step, `ms` later, with the world as it is then.
 let current = null;                                          // (the page whose world is the engine's)
-function page(windows, { W = 1600, ...options } = {}) {
+function page(windows, { W = 1600, bottom = true, ...options } = {}) {
   let now = 100, snap = desk(windows, { W, ...options });
   const field = createField(SNOW_WEATHER, S, W, H, T0), look = gap => {
     if (current === field) world.refreshWorld();
     else { current = field; Object.assign(env, { S, W, H }); world.initWorld({ snapshot: () => snap }); }
     return sync(field, world, now, gap);
   };
+  setBottom(field, bottom);                                  // (snow at the bottom, too)
   look();
   return { field, windows, floor: field.heaps.get('floor'),
     heap: name => field.heaps.get(`win:${name}`), away: name => field.away.get(`win:${name}`),
@@ -56,36 +58,171 @@ const near = (a, b, by = 1e-6, what) => assert.ok(Math.abs(a - b) <= by, `${what
 const same = (a, b, what) => { assert.equal(a.length, b.length, what); a.forEach((v, i) => near(v, b[i], 1e-6, `${what ?? ''} [${i}]`)); };
 const shown = heap => sum(heap.h.filter((_, c) => heap.show[c]));
 // All the snow the columns can hold, fresh at T0.
-const fill = field => { grow(field, T0 - 60 * MINUTE, T0); return field; };
+const fill = field => lay(field, { at: T0 });
+const MOST = SNOW_WEATHER.heights.window, { lots, units: BRINGS } = SNOW_WEATHER.landing;
 const A = [100, 400, 900, 800], B = [1000, 500, 1500, 900], C = [300, 600, 1300, 950];   // (C in front of both, below their tops)
 const APART = { a: A, b: B, c: C };
 
 // ---------- growing and melting ----------
-test('300 columns grow as fast as they were meant to, on a window and on the floor', () => {
-  const cases = [[page({ a: [50, 400, 50 + 1500 + 2 * INSET, 700] }), p => p.heap('a'), [2.65, 3.21, 3.48]], [page({}, { W: 1500 }), p => p.floor, [2.76, 3.57, 4.64]]];
-  for (const [p, heapOf, heights] of cases) {
-    const heap = heapOf(p);
-    heap.seed = 3; p.wait(16, true);                         // (looked at again: with the caps of that seed)
-    assert.equal(heap.n, 300);
-    let t = 0;
-    [20, 60, 240].forEach((seconds, i) => {
-      grow(p.field, T0 + t * SECOND, T0 + seconds * SECOND); t = seconds;
-      near(sum(heap.h) / 300, heights[i], 0.05, `${heap.owner} after ${seconds} s:`);
-    });
-    // In scattered order, not all at once: neighbors differ.
-    assert.ok(heap.h.some((h, c) => c && Math.abs(h - heap.h[c - 1]) > 0.1));
+test('first there are small heaps with bare edge between them, after five minutes the drifts are about full', () => {
+  const p = page({ a: [50, 400, 50 + 1500 + 2 * INSET, 700] }), heap = p.heap('a'), mean = () => sum(heap.h) / heap.n, bare = () => heap.h.filter(h => h < 0.1).length / heap.n;
+  assert.equal(heap.n, 300);
+  grow(p.field, T0, T0 + 20 * SECOND);
+  assert.ok(mean() > 0.1 && mean() < 0.7, `${mean()} units after 20 s`);
+  assert.ok(bare() > 0.2 && Math.max(...heap.h) > 0.5 && Math.max(...heap.h) < 2.5, `after 20 s ${bare()} of it is bare, the highest heap has ${Math.max(...heap.h)}`);
+  grow(p.field, T0 + 20 * SECOND, T0 + MINUTE);
+  const most = sum(heap.cap) / heap.n, minute = mean();
+  assert.ok(minute > 0.25 * most && minute < 0.75 * most, `${minute} of ${most} after a minute`);
+  grow(p.field, T0 + MINUTE, T0 + 5 * MINUTE);
+  assert.ok(mean() > 0.85 * most, `${mean()} of ${most} after 5 minutes`);
+  assert.ok(heap.h.every((h, c) => h >= 0 && h <= heap.cap[c] + 1e-9));
+});
+
+test('as much comes down whether flakes say where or not, and what they say is where', () => {
+  // Of a page that is all one edge every lot comes to lie; where it is half full, half of it.
+  const open = () => { const p = page({ a: [-INSET, 400, 1600 + INSET, 700] }), heap = p.heap('a'); heap.cap.fill(1e6); heap.h.fill(10); return [p, heap]; };
+  const [silent, alone] = open(), [spoken, heap] = open(), each = lotsOf(SNOW_WEATHER, S, 1600), more = h => sum(h) - 10 * h.length;
+  near(each, lots * 320, 1e-9);
+  // (On its own it's up to the clouds how much of that comes down on a page, but over minutes less than all.)
+  grow(silent.field, T0, T0 + 60 * SECOND);
+  assert.ok(more(alone.h) < 60 * each * BRINGS && more(alone.h) > 0.3 * 60 * each * BRINGS, `${more(alone.h)}`);
+  for (let half = 0; half < 120; half++) {
+    // (Far more than there is snow for. They say one of two places.)
+    for (let i = 0; i < 200; i++) tell(spoken.field, heap, i % 2 ? 402 : 1202);
+    grow(spoken.field, T0 + half * 500, T0 + (half + 1) * 500);
+  }
+  near(more(heap.h), 60 * each * BRINGS, 0.02 * 60 * each * BRINGS, 'all that the clock has, and no more:');
+  const beside = [...heap.h].filter((_, c) => Math.abs(c - 80) > 40 && Math.abs(c - 240) > 40);
+  assert.ok(beside.every(h => h === 10), 'only there');
+});
+
+test('told more than half a second needs, the oldest word goes; one of nothing, or from a window that is gone, brings nothing', () => {
+  const p = page({ a: [-INSET, 400, 1600 + INSET, 700], b: [200, 600, 1400, 900] }), heap = p.heap('a'), other = p.heap('b');
+  heap.cap.fill(1e6); heap.h.fill(10);
+  for (let i = 0; i < 1000; i++) tell(p.field, heap, i < 900 ? 402 : 1202);
+  grow(p.field, T0, T0 + 500);
+  assert.equal(sum(heap.h.slice(0, 160)), 1600, 'where the old ones were nothing falls any more');
+  assert.ok(sum(heap.h.slice(160)) > 1600);
+  // (For half a second there are no others, so none falls by itself.)
+  const before = sum(heap.h), some = Math.ceil(lotsOf(SNOW_WEATHER, S, 1600) / 2);
+  clear(p.field, p.field.at); heap.h.fill(10);
+  for (let i = 0; i < some; i++) tell(p.field, null, 0);
+  grow(p.field, T0 + SECOND, T0 + 1.5 * SECOND);
+  assert.ok(before > 3200 && sum(heap.h) === 3200, 'a flake that came down on nothing');
+  p.field.heaps.delete('win:b');
+  for (let i = 0; i < some; i++) tell(p.field, other, 800);
+  grow(p.field, T0 + 2 * SECOND, T0 + 2.5 * SECOND);
+  assert.ok(sum(heap.h) === 3200 && sum(other.h) === 0, 'one that came down on what is no longer there');
+});
+
+test('two windows alike are out of step, and one place is ahead of the next', () => {
+  const apart = [];
+  for (let i = 0; i < 24; i++) {
+    const p = page({ a: [60, 400, 660, 800], b: [900, 400, 1500, 800] }), from = T0 + i * 37 * MINUTE;
+    p.field.at = from;
+    // (Alike in how much they can hold, too.)
+    for (const name of ['a', 'b']) p.heap(name).cap.fill(4);
+    grow(p.field, from, from + MINUTE);
+    const [a, b] = ['a', 'b'].map(name => sum(p.heap(name).h));
+    apart.push(1 - Math.min(a, b) / Math.max(a, b));
+  }
+  apart.sort((a, b) => a - b);
+  assert.ok(apart[12] >= 1 / 3, `half of the time by a third or more: ${apart.map(v => v.toFixed(2))}`);
+  assert.ok(apart[2] > 0.05, 'and nearly never the same');
+});
+
+test('on an edge none lies before a flake could have come down that far, but for a snowfall somebody asked for', () => {
+  let from = T0;
+  while (!showerAt(from, 'often', 0)) from += MINUTE;
+  const { start } = showerAt(from, 'often', 0), { fastest } = SNOW_WEATHER.landing, first = 800 / S / fastest * SECOND;       // (how long one takes to an edge 800 pixels down)
+  const seen = (often, started, at, ms) => { const p = page({ a: [-INSET, 800, 1600 + INSET, 900] }); p.field.at = at; advance(p.field, at + ms, often, started); return sum(p.heap('a').h); };
+  assert.equal(seen('often', 0, start, first - 50), 0);
+  assert.ok(seen('often', 0, start, first + 4 * SECOND) > 0);
+  assert.ok(seen(ASKED, T0, T0, 4 * SECOND) > 0, 'that one is all over the page at once');
+});
+
+test('prints fill only where something comes down, though all that shows is fresh', () => {
+  const p = page({ a: A }), heap = p.heap('a');
+  heap.cap.fill(5); heap.h.fill(2); heap.trod.fill(1); heap.got.fill(7);
+  for (const half of [0, 1]) { for (let i = 0; i < 100; i++) tell(p.field, heap, 304); grow(p.field, T0 + half * 500, T0 + (half + 1) * 500); }
+  assert.ok(heap.got.every(got => got === T0 + SECOND));
+  assert.ok(heap.trod[40] < 0.5);
+  for (let c = 0; c < heap.n; c++) if (Math.abs(c - 40) > 12) { assert.equal(heap.trod[c], 1); assert.equal(heap.h[c], 2); }
+});
+
+test('without the bottom switched on nothing can lie on the floor, and what lies there is gone in a few seconds', () => {
+  const p = page({ a: A }), { field } = p, land1 = { x: 1200, y: 400, units: 40, got: T0, to: 'floor', toY: H - 6 };
+  fill(field);
+  const window = p.heap('a').h.slice(), lay1 = sum(p.floor.h);
+  assert.ok(lay1 > 100 && field.landOwner.includes('floor') && field.edges.includes(p.floor));
+  setBottom(field, false); p.wait(16);
+  assert.ok(!field.landOwner.includes('floor') && !field.edges.includes(p.floor), 'no flake stops there any more');
+  assert.ok(sum(p.floor.h) > 0.9 * lay1, 'not at once');
+  let last = sum(p.floor.h);
+  for (let i = 1; i <= 4 * SNOW_WEATHER.clearing.heaps / SECOND; i++) { advance(field, T0 + i * 250, ASKED, 0); p.wait(250); const now = sum(p.floor.h); assert.ok(now <= last); last = now; }
+  assert.equal(last, 0);
+  same(p.heap('a').h, window, 'the window keeps its own');
+  advance(field, T0 + 6 * MINUTE, ASKED, T0 + MINUTE); land(field, land1);
+  assert.equal(sum(p.floor.h), 0, 'neither snows it there nor does a lump leave any');
+  assert.ok(p.floor.cap.every(cap => cap === 0));
+  // On again it begins with nothing.
+  setBottom(field, true); p.wait(16);
+  assert.equal(sum(p.floor.h), 0);
+  advance(field, T0 + 12 * MINUTE, ASKED, T0 + 7 * MINUTE);
+  assert.ok(sum(p.floor.h) > 100);
+});
+
+test('an app’s taskbar or a page without one: with the bottom off a new field has none there from the start', () => {
+  for (const bar of [0, 48]) {
+    const p = page({ a: A }, { bar, bottom: false });
+    advance(p.field, T0 + 5 * MINUTE, ASKED, T0);
+    assert.equal(sum(p.floor.h), 0);
+    assert.ok(sum(p.heap('a').h) > 100);
   }
 });
 
-test('a mound runs out to nothing at both ends, in between it is a quarter to all of the most', () => {
-  for (const seed of [3, 12345]) for (const max of [5, 7]) {
-    const caps = Array.from({ length: 300 }, (_, c) => moundCap(seed, c, 300, max, 0));
-    assert.ok(caps[0] < 1 && caps[299] < 1 && caps[1] > caps[0]);
+test('what lies below more than half under something that catches the snow is sheltered; the floor and a window without room shelter nobody', () => {
+  const p = page({ a: A, high: [1000, 10, 1500, 900] }), { field } = p;
+  assert.equal(shelteredAt(field, 200, 300, 600), true);
+  assert.equal(shelteredAt(field, 200, 300, 400), false, 'on its top');
+  assert.equal(shelteredAt(field, 60, 130, 600), false); assert.equal(shelteredAt(field, 60, 160, 600), true);
+  assert.equal(shelteredAt(field, 1200, 1300, 600), false, 'no room for snow up there: it falls on in front of it');
+  assert.equal(shelteredAt(field, 5, 60, H), false);
+  assert.ok(mayLieAt(field, p.heap('a'), 500) > 0);
+  p.to({ a: A, front: [450, 300, 550, 900] });
+  assert.equal(mayLieAt(field, p.heap('a'), 500), 0);
+});
+
+test('drifts run out to nothing at both ends, in between no two are alike', () => {
+  for (const seed of [3, 12345, 777]) for (const max of [6, 7]) {
+    const caps = Array.from({ length: 300 }, (_, c) => moundCap(SNOW_WEATHER, seed, c, 300, max));
+    assert.ok(caps[0] < 1.1 && caps[299] < 1.1 && caps[1] > caps[0]);
     assert.ok(caps.every(cap => cap >= 0 && cap <= max));
-    const middle = caps.slice(12, -12);
-    assert.ok(Math.min(...middle) >= max / 4 && Math.min(...middle) < max * 0.6 && Math.max(...middle) > max * 0.9);
-    // The same waves when the row begins ten columns further left.
-    same(caps.slice(20, 280), Array.from({ length: 260 }, (_, c) => moundCap(seed, c + 30, 310, max, -10)));
+    const middle = caps.slice(12, -12), tops = [];
+    assert.ok(Math.min(...middle) >= 0.15 * max && Math.min(...middle) < 0.4 * max && Math.max(...middle) > 0.55 * max, `${Math.min(...middle)} to ${Math.max(...middle)} of ${max}`);
+    const steep = caps.slice(3, -2).map((cap, i) => Math.abs(cap - caps[i + 2]));
+    assert.ok(Math.max(...steep) < 1 && steep.filter(by => by > 0.5).length < 0.1 * steep.length, `and no cliffs: up to ${Math.max(...steep)} from one column to the next, ${steep.filter(by => by > 0.5).length} times more than half a unit`);
+    for (let c = 1; c < 299; c++) if (caps[c] > caps[c - 1] && caps[c] >= caps[c + 1]) tops.push(c);
+    const between = tops.slice(1).map((c, i) => c - tops[i]);
+    assert.ok(tops.length >= 4 && Math.max(...between) > 1.8 * Math.min(...between), `at ${tops}`);
+    // The same ones when the row begins ten columns further left.
+    same(caps.slice(45, 255), Array.from({ length: 210 }, (_, c) => moundCap(SNOW_WEATHER, seed, c + 55, 310, max, -10)));      // (so far reach the round ends)
+  }
+});
+
+test('on the floor there are drifts of 60 columns and more with bare ground between them', () => {
+  for (const seed of [3, 12345, 777, 40]) {
+    const caps = Array.from({ length: 900 }, (_, c) => moundCap(SNOW_WEATHER, seed, c, 900, 7, 0, true)), runs = [];
+    caps.forEach((cap, c) => { const on = cap > 0; if (runs.at(-1)?.on === on) runs.at(-1).n++; else runs.push({ on, n: 1 }); });
+    const drifts = runs.filter(run => run.on), gaps = runs.filter(run => !run.on);
+    assert.ok(drifts.length >= 5 && drifts.every(({ n }) => n >= 60 && n < 130), `${drifts.map(({ n }) => n)}`);
+    assert.ok(gaps.every(({ n }, i) => n >= (i && i < gaps.length - 1 ? 13 : 1)), `${gaps.map(({ n }) => n)}`);
+    // Wherever a page ends, no crumb of one is left in its corner.
+    for (let wide = 300; wide < 900; wide += 3) {
+      let end = 0;
+      while (end < wide && moundCap(SNOW_WEATHER, seed, wide - 1 - end, wide, 7, 0, true) > 0) end++;
+      assert.ok(end === 0 || end >= 19, `${end} columns at the end of ${wide}`);
+    }
   }
 });
 
@@ -130,10 +267,18 @@ test('it lies for 45 dry minutes and is gone 10 minutes later, thin places first
   advance(p.field, T0 + 45 * MINUTE, ASKED, 0);
   same(heap.h, full, 'all there after 45 minutes');
   advance(p.field, T0 + 50 * MINUTE, ASKED, 0);
-  same(heap.h, full.map(h => Math.max(0, h - 5 / 2)), 'a window after 50');
+  same(heap.h, full.map(h => Math.max(0, h - MOST / 2)), 'a window after 50');
   same(p.floor.h, floor.map(h => Math.max(0, h - 7 / 2)), 'the floor after 50');
   for (let t = T0 + 50 * MINUTE; t < T0 + 55 * MINUTE;) advance(p.field, t += 250, ASKED, 0);
   for (const { owner, h } of p.field.heaps.values()) assert.ok(h.every(v => v === 0), owner);
+});
+
+test('a full column ends the way of a flake like any other, also one that can hold none', () => {
+  const p = page({ a: A }), heap = fill(p.field) && p.heap('a');
+  for (let c = 0; c < heap.n; c++) {
+    const x = heap.x0 + (c + 0.5) * S;
+    assert.equal(comesDownAt(p.field, x, heap.y - 60, x, heap.y + 1).heap, heap, `column ${c}, ${heap.h[c]} of ${heap.cap[c]}`);
+  }
 });
 
 test('a full column that shows is fresh again after a shower, a covered one is not, and grows no higher', () => {
@@ -141,7 +286,7 @@ test('a full column that shows is fresh again after a shower, a covered one is n
   fill(p.field); p.to(windows);
   const { h, got, show, cap } = p.heap('a'), before = h.slice(), started = T0 + 10 * MINUTE;
   assert.ok(show.includes(0) && show.includes(1));
-  const low = show.indexOf(0) + 5, open = 10;                // (one behind the window and one in the open that had less)
+  const low = show.indexOf(0) + 5, open = cap.indexOf(Math.max(...cap.slice(0, low - 10)));                // (one behind the window and one in the open that had less)
   h[low] = h[open] = 1;
   advance(p.field, started + 20 * MINUTE, ASKED, started);
   for (let c = 0; c < h.length; c++) {
@@ -149,7 +294,7 @@ test('a full column that shows is fresh again after a shower, a covered one is n
     assert.equal(got[c], show[c] ? started + 5 * MINUTE : T0, `column ${c}`);
     if (c !== low && c !== open) near(h[c], before[c], 1e-6, 'full as before');
   }
-  assert.ok(h[open] > 3);
+  assert.ok(h[open] > 0.8 * cap[open] && h[open] > 2);
   assert.equal(h[low], 1);
 });
 
@@ -158,19 +303,22 @@ test('while it snows nothing melts, not even old snow behind a window', () => {
   heap.h[covered] = 3; heap.got[covered] = T0;
   advance(p.field, started, ASKED, 0);
   const left = heap.h[covered];
-  near(left, 3 - 0.5);
+  near(left, 3 - MOST / 10);
   advance(p.field, started + 5 * MINUTE, ASKED, started);
   assert.equal(heap.h[covered], left);
   advance(p.field, started + 6 * MINUTE, ASKED, started);
-  near(heap.h[covered], left - 0.5, 1e-6, 'and after it goes on where it was');
+  near(heap.h[covered], left - MOST / 10, 1e-6, 'and after it goes on where it was');
 });
 
-test('in the preview the floor is behind every window and ends at the castle: it grows behind them, too', () => {
+test('in the preview the floor is behind every window and ends at the castle: behind them it stays fresh, and grows only where flakes can get', () => {
   const p = page({ tall: [200, 100, 1200, H] }, { castle: 1450 }), { h, got, show } = p.floor;
   assert.deepEqual([show[10], show[60], show[260]], [1, 0, 1]);
-  grow(p.field, T0, T0 + 20 * SECOND);
-  assert.ok(h[10] > 2 && h[60] > 2 && h[260] > 2);
-  assert.ok(got.every(t => t === T0 + 20 * SECOND));
+  lay(p.field, { units: 0.5 });
+  const before = h.slice(), open = [...h.keys()].filter(c => show[c] && c < 290), behind = [...h.keys()].filter(c => !show[c]);
+  grow(p.field, T0, T0 + 2 * MINUTE);
+  assert.ok(sum(open.map(c => h[c] - before[c])) > 20);
+  assert.ok(behind.length > 150 && sum(behind.map(c => h[c])) > 0 && behind.every(c => h[c] === before[c]));
+  assert.ok(got.every(t => t === T0 + 2 * MINUTE));
   assert.equal(sum(h.slice(290)), 0);
   assert.ok(sum(p.heap('tall').h) > 100);
 });
@@ -188,14 +336,14 @@ test('a clock that is set back lets no time go by', () => {
   assert.equal(shown(heap), 0);
 });
 
-test('its picture is drawn again when a whole unit changed where it shows, else not', () => {
-  const p = page({ a: A }), heap = p.heap('a');
+test('its picture is drawn again when a quarter of a unit changed where it shows, else not', () => {
+  const p = page({ a: A, front: [500, 300, 700, 700] }), heap = p.heap('a');
   heap.dirty = false;
-  heap.h.fill(1.2); heap.cap.fill(5);
-  grow(p.field, T0, T0 + SECOND);                            // (at most 0.2 units)
-  assert.equal(heap.dirty, false);
-  grow(p.field, T0 + SECOND, T0 + 8 * SECOND);
-  assert.equal(heap.dirty, true);
+  heap.h.fill(1.05); heap.cap.fill(5);
+  bring(p.field, heap, 300, 0.3);
+  assert.ok(sum(heap.h) > 1.05 * heap.n && !heap.dirty, 'a little');
+  bring(p.field, heap, 300, 2);
+  assert.ok(heap.dirty && heap.waits, 'more, and that may wait a moment');
   heap.h.fill(3.9); heap.got.fill(T0); heap.dirty = false;
   melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 5 * SECOND);
   assert.equal(heap.dirty, false);
@@ -219,7 +367,7 @@ test('snow lies on the tops of windows and on the floor, on nothing else', () =>
   assert.deepEqual([...p.field.heaps.keys()].sort(), ['floor', 'win:a', 'win:b']);
   assert.deepEqual(p.heap('a').pieces, [{ x1: 104, x2: 896, room: 400 }]);
   assert.equal(p.heap('a').n, Math.floor(792 / S));
-  assert.equal(p.heap('a').max, 5); assert.equal(p.floor.max, 7);
+  assert.equal(p.heap('a').max, 6); assert.equal(p.floor.max, 7);
 });
 
 test('a window beside a camera notch has one heap, with none under the notch', () => {
@@ -237,7 +385,7 @@ test('a window beside a camera notch has one heap, with none under the notch', (
 });
 
 test('no snow without room above the window, nor on a very narrow one', () => {
-  const need = 7 * S;
+  const need = 8 * S;
   for (const [ceiling, top, has] of [[0, need, true], [0, need - 1, false], [0, 0, false], [30, 30 + need, true], [30, 29 + need, false], [30, 30, false]]) {
     const p = page({ a: [100, top, 900, 800] }, { ceiling });
     fill(p.field);
@@ -284,7 +432,7 @@ test('the floor has snow where the world lets companions rest, and keeps it when
   const p = page({ a: A }, { rest: [[200, 500], [900, 1400]] });
   fill(p.field);
   p.floor.h.forEach((h, c) => { const x = (c + 0.5) * S; if (!(x > 200 && x < 500) && !(x > 900 && x < 1400)) assert.equal(h, 0); });
-  assert.ok(p.floor.h[70] > 1 && p.floor.h[230] > 1);
+  assert.ok(sum(p.floor.h.slice(40, 100)) > 20 && sum(p.floor.h.slice(180, 280)) > 20);
   const q = page({ a: A });
   fill(q.field);
   const before = q.floor.h.slice();
@@ -512,7 +660,7 @@ test('of a covered part nothing is seen to fall: it is simply gone', () => {
     near(units(lumps), seen * (gone ? 1 : 0.7), 1e-6);
     for (const lump of lumps) assert.ok(lump.x < front[0]);
     if (gone) assert.equal(p.heap('a'), undefined);
-    else heap.h.forEach((h, c) => { if (!heap.show[c]) assert.ok(h < 5 * 0.3 + 1e-6, 'shaken off there, too'); });
+    else heap.h.forEach((h, c) => { if (!heap.show[c]) assert.ok(h < MOST * 0.3 + 1e-6, 'shaken off there, too'); });
   }
 });
 
@@ -581,7 +729,7 @@ test('put away it melts like all snow, and then is forgotten; at most 40 are kep
   fill(p.field); p.to({});
   const before = p.away('a').h.slice();
   advance(p.field, T0 + 50 * MINUTE, ASKED, 0);
-  same(p.away('a').h, before.map(h => Math.max(0, h - 2.5)));
+  same(p.away('a').h, before.map(h => Math.max(0, h - MOST / 2)));
   advance(p.field, T0 + 55 * MINUTE, ASKED, 0);
   assert.equal(p.field.away.size, 0);
   const many = Object.fromEntries(Array.from({ length: 45 }, (_, i) => [`w${i}`, [i * 20, 100 + i * 10, i * 20 + 300, 100 + i * 10 + 200]])), q = page(many);
@@ -677,8 +825,8 @@ test('a lump lands on the next edge below it that shows, never higher, behind a 
 
 test('where a lump lands it leaves half of its snow, as much as fits, and only new snow gets its age', () => {
   const p = page({ a: A, b: B });
-  grow(p.field, T0 - 30 * MINUTE, T0 - 10 * MINUTE);         // (older snow)
-  p.floor.h.fill(0); p.floor.got.fill(0);
+  lay(p.field, { at: T0 - 10 * MINUTE });                    // (older snow)
+  p.floor.h.fill(0); p.floor.got.fill(0); p.floor.cap.fill(5);
   p.floor.h[60] = 0.5; p.floor.got[60] = 7;
   p.floor.dirty = false;
   const lump = { x: 60.5 * S, y: 400, units: 10, got: T0 - 10 * MINUTE, to: 'floor', toY: H - 6 };

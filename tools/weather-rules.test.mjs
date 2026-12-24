@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { env, hash } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { showerAt, snowedBetween } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, moundCap } from '../engine/weather/field.js';
+import { createField, advance, grow, melt, sync, setBottom, moundCap } from '../engine/weather/field.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
+import { lay, evenDrifts } from './lib/snow-lays.mjs';
 
 const MIN = 60_000, SLOT = 20 * MIN, S = 2, W = 600, H = 480;
 const NOW = 10_000, RARELY = 'rarely';
@@ -163,6 +164,7 @@ function screen(windows = [], options = {}) {
   Object.assign(env, { S, W, H });
   world.initWorld({ snapshot: () => current });
   const field = createField(SNOW_WEATHER, S, W, H, options.wall ?? DRY);
+  setBottom(field, options.bottom ?? true);
   function look(now, windows, changes = options) {
     if (windows) {
       current = snapshot(windows, changes);
@@ -176,8 +178,7 @@ function screen(windows = [], options = {}) {
 
 function snowy(windows, options) {
   const scene = screen(windows, options);
-  const { at } = scene.field;
-  grow(scene.field, at - 5 * MIN, at);
+  lay(scene.field);
   return scene;
 }
 
@@ -226,9 +227,9 @@ test('an empty field gets one row of columns per owner and one landing entry per
 });
 
 test('mound heights taper at the ends and never exceed their cap', () => {
-  for (const max of [5, 7]) {
+  for (const max of [6, 7]) {
     for (const seed of [3, 42, 782]) {
-      const caps = Array.from({ length: 300 }, (_, c) => moundCap(seed, c, 300, max, 0));
+      const caps = Array.from({ length: 300 }, (_, c) => moundCap(SNOW_WEATHER, seed, c, 300, max));
       assert.ok(caps.every(cap => cap >= 0 && cap <= max));
       const middle = caps.slice(60, 240);
       assert.ok(new Set(middle).size > 1);
@@ -238,40 +239,41 @@ test('mound heights taper at the ends and never exceed their cap', () => {
   }
 });
 
-test('snow builds to the expected average depth on windows and on the floor', () => {
+test('snow builds up on windows and on the floor and never gets higher than the drifts it can form', () => {
   const full = windowAt(main.box.id, 0, 120, { width: W });
   const { field } = screen([full]);
-  const rows = [heap(field), heap(field, 'floor')];
-  assert.deepEqual(rows.map(row => row.max), [5, 7]);
-  for (const row of rows) {
+  const rows = [heap(field), heap(field, 'floor')], most = row => Array.from(row.cap).reduce((sum, cap) => sum + cap, 0);
+  assert.deepEqual(rows.map(row => row.max), [6, 7]);
+  // (The window is above all of the floor: that gets its snow without it.)
+  const { field: open } = screen([]);
+  const shares = [];
+  for (const [at, row] of [[field, rows[0]], [open, heap(open, 'floor')]]) {
     assert.equal(row.n, 300);
-    row.seed = 3;
-    row.first = 0;
-    for (let c = 0; c < row.n; c++) row.cap[c] = moundCap(3, c, row.n, row.max, 0);
-  }
-  let from = DRY;
-  for (const [seconds, windowMean, floorMean] of [[20, 2.65, 2.76], [60, 3.21, 3.57], [240, 3.48, 4.64]]) {
-    const to = DRY + seconds * 1_000;
-    grow(field, from, to);
-    for (const [i, mean] of [windowMean, floorMean].entries()) {
-      const row = rows[i];
-      close(total(row) / row.n, mean, 0.05);
+    let from = DRY, last = 0;
+    for (const seconds of [20, 60, 300]) {
+      const to = DRY + seconds * 1_000;
+      grow(at, from, to);
+      assert.ok(total(row) > last);
       assert.ok(heights(row).every((h, c) => h >= 0 && h <= row.cap[c] + 0.00001));
+      shares.push(total(row) / most(row));
+      from = to; last = total(row);
     }
-    from = to;
+  }
+  assert.equal(total(rows[1]), 0, 'under the window nothing comes down');
+  for (const [early, minute, late] of [shares.slice(0, 3), shares.slice(3)]) {
+    assert.ok(early < 0.3 && minute > early && late > 0.8, `${early}, ${minute}, ${late}`);
   }
 });
 
-test('each column fills quickly up to three art pixels and grows more slowly after that', () => {
+test('snow is evened out as it falls: no column gets far ahead of the ones beside it', () => {
   const { field } = screen([main]);
-  const row = heap(field), pace = c => 0.7 + 0.6 * hash(row.seed, row.first + c, 1);
-  grow(field, DRY, DRY + 12_000);
-  heights(row).forEach((h, c) => close(h, Math.min(row.cap[c], 3 * 12 * pace(c) / 20)));
-  grow(field, DRY + 12_000, DRY + 34_000);
-  heights(row).forEach((h, c) => {
-    const k = pace(c);
-    close(h, Math.min(row.cap[c], 3 + 0.02 * k * (34 - 20 / k)));
-  });
+  const row = heap(field);
+  for (let second = 0; second < 300; second++) {
+    grow(field, DRY + second * 1_000, DRY + (second + 1) * 1_000);
+    heights(row).forEach((h, c, all) => {
+      if (c > 1 && c < row.n - 1) assert.ok(Math.abs(h - all[c - 1]) <= 1.6, `${h} beside ${all[c - 1]} after ${second} s`);
+    });
+  }
 });
 
 test('a long step and quarter second steps retain the same snow and age', () => {
@@ -317,8 +319,7 @@ test('after a long absence, snowfall older than an hour is skipped', () => {
 });
 
 test('snow keeps its depth for 45 dry minutes and then loses it within 10 more', () => {
-  const { field } = screen([main]);
-  grow(field, DRY - 30 * MIN, DRY);
+  const { field } = snowy([main]);
   const rows = [...field.heaps.values()], full = rows.map(heights);
   const hold = DRY + 45 * MIN;
   assert.ok(full.every(h => h.some(depth => depth > 1)));
@@ -331,8 +332,7 @@ test('snow keeps its depth for 45 dry minutes and then loses it within 10 more',
 });
 
 test('fresh snow renews even full columns and leaves covered columns at their old age', () => {
-  const { field, look } = screen([main]);
-  grow(field, DRY - 30 * MIN, DRY);
+  const { field, look } = snowy([main]);
   const cover = windowAt(side.box.id, 80, 90, { width: 40, z: 2 });
   look(NOW + 100, [main, cover]);
   const row = heap(field), hidden = column(row, 100), showing = column(row, 140), old = snow(row);
@@ -359,14 +359,14 @@ test('a window under cover gets no fresh snow until it shows again', () => {
   const { field, look } = screen([main, cover]);
   const x = 100, c = column(heap(field), x);
   const begin = heap(field).got[c];
-  advance(field, DRY + 20_000, RARELY, DRY);
+  advance(field, DRY + 60_000, RARELY, DRY);
   assert.equal(heap(field).h[c], 0);
   assert.equal(heap(field).got[c], begin);
   assert.ok(total(heap(field)) > 0);
   look(NOW + 100, [main]);
-  advance(field, DRY + 40_000, RARELY, DRY);
+  advance(field, DRY + 180_000, RARELY, DRY);
   assert.ok(heap(field).h[c] > 0);
-  assert.equal(heap(field).got[c], DRY + 40_000);
+  assert.equal(heap(field).got[c], DRY + 180_000);
 });
 
 test('moving the wall clock back keeps the snow and leaves no snowfall timestamp in the future', () => {
@@ -437,7 +437,7 @@ test('a notch divides the edge without giving a window two heaps', () => {
   const notched = windowAt('win:d', 40, 100, { width: 200 });
   notched.surfaces = [
     { ...notched.surfaces[0], x2: 104 },
-    { ...notched.surfaces[0], id: 'win:d:1:top', x1: 104, x2: 144, room: 6 * S },
+    { ...notched.surfaces[0], id: 'win:d:1:top', x1: 104, x2: 144, room: 7 * S },
     { ...notched.surfaces[0], id: 'win:d:2:top', x1: 144 },
   ];
   const { field } = snowy([notched]);
@@ -463,8 +463,8 @@ test('a window top needs at least twelve art pixels of width to collect snow', (
 
 test('the ceiling leaves room for the whole heap and two extra art pixels', () => {
   const ceiling = 30;
-  const closeToTop = windowAt('near', 40, ceiling + 7 * S - 1);
-  const justFits = windowAt('fits', 220, ceiling + 7 * S);
+  const closeToTop = windowAt('near', 40, ceiling + 8 * S - 1);
+  const justFits = windowAt('fits', 220, ceiling + 8 * S);
   const { field } = snowy([closeToTop, justFits], { ceiling });
   const near = field.heaps.get('near');
   if (near) {
@@ -493,7 +493,8 @@ test('landing columns follow the highest edge that shows when a window covers it
 
 test('only the floor stretches offered by the world collect snow', () => {
   const ground = { x1: 40, x2: 560, y: 440, rest: [[0, 160], [320, 480], [580, W]] };
-  const { field } = snowy([], { floor: ground });
+  const even = evenDrifts(SNOW_WEATHER), { field } = snowy([], { floor: ground });      // (no bare ground between drifts)
+  even();
   const row = heap(field, 'floor');
   assert.equal(row.x0, 0);
   const extents = row.pieces.map(({ x1, x2 }) => [x1, x2]).sort(([a], [b]) => a - b);
@@ -516,12 +517,14 @@ test('snow goes up or down with the floor and keeps its horizontal position', ()
   }
 });
 
-test('the floor still collects snow underneath a window', () => {
+test('the floor keeps its snow fresh underneath a window, but none comes down there', () => {
   const tall = windowAt('tall', 0, 100, { width: W, height: H - 100, z: 2 });
   const { field } = snowy([tall]);
-  const row = heap(field, 'floor'), c = column(row, 200);
-  assert.ok(row.h[c] > 0);
-  assert.equal(row.got[c], DRY);
+  const row = heap(field, 'floor'), before = heights(row);
+  assert.ok(total(row) > 0);
+  advance(field, DRY + 5 * MIN, RARELY, DRY);
+  assert.deepEqual(heights(row), before);
+  assert.equal(row.got[column(row, 200)], DRY + 5 * MIN);
 });
 
 for (const windows of [[main], [main, side, far]]) {
@@ -554,7 +557,7 @@ for (const windows of [[main], [main, side, far]]) {
 
   test(`${setting}, resizing keeps the snow at the same screen position`, () => {
     const { field, look } = screen(windows);
-    grow(field, DRY - 5_000, DRY);
+    lay(field, { units: 0.8 });
     const before = heap(field), oldFirst = before.first, seed = before.seed;
     const x = 96, oldColumn = column(before, x), oldHeight = before.h[oldColumn], oldGot = before.got[oldColumn];
     assert.ok(oldHeight > 0);
@@ -690,7 +693,7 @@ test('a window that moves and widens carries the snow still on it from its left 
 
 test('a window that returns wider carries its old snow from its new left edge', () => {
   const { field, look } = screen([main]);
-  grow(field, DRY - 5_000, DRY);
+  lay(field, { units: 0.8 });
   const before = snow(heap(field));
   look(NOW + 100, []);
   look(NOW + 200, [windowAt(main.box.id, 8, 92, { width: 192 })]);
@@ -733,7 +736,7 @@ test('only the forty most recent missing heaps are saved', () => {
   for (let i = 0; i < 44; i++) {
     const window = windowAt(`win:${i}`, 40, 120);
     look(NOW + 100 + i * 100, [window]);
-    grow(field, DRY - 60_000, DRY);
+    lay(field);
     look(NOW + 150 + i * 100, []);
     assert.ok(field.away.size <= 40);
   }

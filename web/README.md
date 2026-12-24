@@ -62,7 +62,7 @@ companions' files load as module scripts; GitHub Pages allows that from any site
 | Attribute | What it does |
 |---|---|
 | `data-companions="bit,chrome"` | Who comes, as a comma-separated list of ids (the folder names in [`companions/`](../companions/index.json)). Unknown ids are left out with a warning in the console. Without it, Bit (the app's face) comes alone. Phones get only the first one. |
-| `data-size="4"` | The pixel scale, 2 to 8. The default is 4. One between the whole ones (2.5) is drawn in whole pixels of the screen, so at 3 where a CSS pixel is one. Phones use 3 instead (see `phone` below). |
+| `data-size="4"` | The pixel scale, 3 to 8. The default is 4. Phones use 3 instead (see `phone` below). |
 | `data-activity="calm"` | How lively they are: `lively`, `normal`, `calm` (the default), `chill` or `background`. |
 | `data-gatherings="normal"` | How often they play together or throw a party: `often`, `normal` (the default), `sometimes`, `rarely` or `never`. Parties and games happen on one clock for the page, about every 6 to 10 minutes at `normal` activity and rarer the calmer it is (every 12 to 20 at `calm`); this makes them that much more or less frequent, and the visits and games some companions start with others too. The page's choice only: the settings don't offer it, and it isn't saved. |
 | `data-language="de"` | The page's language: the settings' "Like this page" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
@@ -82,7 +82,7 @@ tag's attributes:
 await Companions.start({
   companions: ['ares', 'chrome', 'ferris'],
   looks: { ares: { skin: 'golden' } },        // Golden God, unless the visitor chose otherwise
-  size: 4,                      // 2 to 8
+  size: 4,                      // 3 to 8
   activity: 'calm',
   gatherings: 'rarely',
   scroll: 'ride',
@@ -649,13 +649,13 @@ tool, and nothing of another package goes in.
 The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
-Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`WITHOUT_WEATHER`).
+Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`LEFT_OUT`).
 
 The code for animations a person drew (`"plays"` in a design: `engine/plays.js` and what only that needs) isn't in the
 script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has
 some. None of ours has. In general the script holds the modules it uses itself, and a module that only the companions'
 files or the menu import goes with those (the plans and main colors of player skins, what lies over a skin for a while).
-Following the skins a person made (`runtime/own-skins.js`) is replaced by a few empty functions (`WITHOUT_OWN` in
+Following the skins a person made (`runtime/own-skins.js`) is replaced by a few empty functions (`LEFT_OUT` in
 `build.mjs`), and `setOwn` says that it isn't there. `node --test tools/web-build.test.mjs tools/web-plays.test.mjs` fails
 when one of these comes back into the script.
 

@@ -75,8 +75,9 @@ function keepDrafts(files) {
 
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
-// saves: false for a run that couldn't read the settings, and so saves none.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true }) {
+// saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
+// once (config.hint).
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -90,6 +91,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, tickets: 0, shows: 0,
+    pages: 0,                                // how many overlays were loaded: each has its number
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -279,8 +281,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
-          made: listing(shown), clickOpensByDefault: ['bit'],
+        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
+          made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
       if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });

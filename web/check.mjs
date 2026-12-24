@@ -1191,8 +1191,7 @@ try {
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['duck'] } });
     await page.waitFor('return window.__started && Companions.regions().length === 1;');
     await watch(page);
-    // (What it showed before that click doesn't count: it can have moved in the meantime.)
-    await page.eval("__shows.length = 0; Companions.setCompanion('duck', { skin: 'red' });");
+    await page.eval("Companions.setCompanion('duck', { skin: 'red' });");
     await page.waitFor("return __shows.at(-1) === 'all red';", 5000);
     check(files(page) === 0 && await shows(page) === 'all red', "chosen colors: a visitor without some never loads their file, in a skin's color either", `${await shows(page)}, loaded ${files(page)} times`);
     // Chosen while it's on screen (by the page), and saved from before.

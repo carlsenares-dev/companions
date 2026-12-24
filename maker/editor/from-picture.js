@@ -4,7 +4,6 @@
 // ../picture-reader.js beside the page. It never leaves the computer.
 import { labeledSwitch } from '../../ui/dom.js';
 import { takeDrops } from '../../ui/files.js';
-import { whenLost } from '../../ui/lost.js';
 import { nameFromFile } from '../companions.js';
 import { checkPicture, openPicture } from '../picture-file.js';
 import { createReader } from '../picture-reader.js';
@@ -149,7 +148,6 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     let shown = null;
     return {
       element,
-      drawAgain() { if (shown) paint(drawn, shown); },
       waits(on) { if (on) next.setAttribute('aria-busy', 'true'); else next.removeAttribute('aria-busy'); },
       busy(on) { busy.hidden = !on; drawn.classList.toggle('ed-old', on); },
       note() { note.hidden = !why && !opens; note.textContent = why ? t(`picture.no.${why}`) : opens ? t('picture.opening') : ''; },
@@ -199,21 +197,16 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     if (file) take(file);
   }
   show();
-  const unheard = whenLost(() => {                             // (the browser lost what is on them)
-    const photo = place.querySelector('.ed-photo');
-    if (photo) develop(photo, (asks ?? its).picture);
-    parts?.drawAgain();
-  });
 
   return {
     element, shown, take, focus: () => focusOn('picture:asPicture', 'picture:go', 'picture:choose'),
     state: () => ({ its, asks, opens }),
-    destroy() { gone = true; opening++; unheard(); reader?.close(); clearTimeout(slow); clearTimeout(later); for (const end of ends) end(); },
+    destroy() { gone = true; opening++; reader?.close(); clearTimeout(slow); clearTimeout(later); for (const end of ends) end(); },
   };
 }
 
-const canvasOf = picture => develop(h('canvas', { class: 'ed-photo', 'aria-hidden': 'true' }), picture);
-function develop(canvas, { width, height, data }) {
+function canvasOf({ width, height, data }) {
+  const canvas = h('canvas', { class: 'ed-photo', 'aria-hidden': 'true' });
   canvas.width = width; canvas.height = height;
   canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
   return canvas;

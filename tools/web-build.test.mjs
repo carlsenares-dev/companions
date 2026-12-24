@@ -141,5 +141,21 @@ test('the script has no weather, and something in its place with all the runtime
   assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
   // Without weather to be had they answer the same.
   for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
+  // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
+  const standIn = async name => {
+    await writeFile(path.join(folder, 'it.mjs'), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`runtime/${name}.js`))]);
+    return import(`${pathToFileURL(path.join(folder, 'it.mjs'))}?${name}`);
+  };
+  const gesture = { holds: () => false, busy: () => false }, me = { gen: 1 }, all = { gesture, shown: () => true, release() {}, changed() {}, here: () => false };
+  for (const [name, make, given, asked] of [
+    ['things', 'createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
+    ['strike', 'createStrikes', [all], [['hittable', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
+    ['work', 'createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
+  ]) {
+    const theirs = (await standIn(name))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
+    assert.deepEqual(Object.keys(theirs).sort(), Object.keys(its).sort(), name);
+    for (const [what, ...values] of asked) assert.deepEqual(theirs[what](...values), its[what](...values), `${name}.${what}`);
+  }
 });

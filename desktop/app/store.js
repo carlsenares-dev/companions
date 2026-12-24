@@ -14,7 +14,7 @@ const MEMBERSHIP = 'onScreen';
 const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
-const WEATHER = ['weather.started', 'weather.often', 'weather'];
+const WEATHER = ['weather.started', 'weather.often', 'weather.balls', 'weather.bottom', 'weather'];
 // Whether a click on a companion opens the settings window: one key per companion,
 // `desktop.clickOpens.<id>`, 'true' or 'false'. Until it is switched, it is on for the companions
 // of the first start (the app's default cast) and off for everyone else.
@@ -57,8 +57,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   function push(key, value) {
     const keys = WEATHER.includes(key) ? WEATHER : [key], lane = keys[0];
     if (sending.has(lane)) { waiting.set(key, value); return; }
-    sending.add(lane);
-    Promise.resolve().then(() => send(key, value)).then(() => unsent.delete(key), e => { unsent.add(key); report(e); }).finally(() => {
+    sending.add(lane); unsent.delete(key);
+    Promise.resolve().then(() => send(key, value)).catch(e => { unsent.add(key); report(e); }).finally(() => {
       sending.delete(lane);
       const next = keys.find(k => waiting.has(k));
       if (!next) {
@@ -83,7 +83,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     set(key, value) {
       if (key === MEMBERSHIP) return;
       value = String(value);
-      if (cache.get(key) === value) return;
+      if (cache.get(key) === value && !unsent.has(key)) return;   // (one the app didn't take is sent again)
       cache.set(key, value);
       if (!applying) push(key, value);
     },
@@ -124,8 +124,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [started, often, kind] = WEATHER.map(k => cache.get(k));
-        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0 } });
+        const [started, often, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
+        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });

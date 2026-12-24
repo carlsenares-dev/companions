@@ -19,9 +19,8 @@
 // They go in in this order, so of those that are too many together the same ones stay out each time: walk, fly, sleep, attack,
 // and those for now and then in the order they were picked. All skins are in before: an animation never pushes one out, and
 // each is fitted to the body without pictures (skins.js). In a skin a picture shows what "follows" says, and where a square of it is one
-// of the companion as it stands, only moved, all that is painted on that one there, eyes too (engine/play-paint.js, which is told
-// what the ready animations look like on this body today: ../beginnings.js). That is written into the skin, a grid for each picture,
-// so a file with many skins and many pictures is full much sooner.
+// of the companion as it stands, only moved, all that is painted on that one there, eyes too (engine/play-paint.js). That is
+// written into the skin, a grid for each picture, so a file with many skins and many pictures is full much sooner.
 //
 // What the companion does by itself plays wherever one of its own can't, as if nothing was picked there. For now and then
 // somebody can want just theirs: with no move picked beside them it does nothing else, as long as one of them plays.
@@ -48,7 +47,6 @@
 import { layPlays } from '../../engine/lay-plays.js';
 import { isMadeId } from '../../engine/made-name.js';
 import { paintPictures } from '../../engine/play-paint.js';
-import { readyPictures } from '../beginnings.js';
 import { followsNow, pickedOf } from '../source.js';
 
 const KEPT = 4;                                                // how many: now, before, and what somebody tries out
@@ -65,13 +63,13 @@ export function playsOn(design, source) {
   kept.unshift(known);
   kept.length = Math.min(kept.length, KEPT);
   const { laid, notes } = known.answer;
-  return { design: laid ? { name, ...laid, ...(skins && { skins: paintedOn({ ...laid, skins }, known.painted, view => readyPictures(bare, view, { colors })) }) } : design, notes };
+  return { design: laid ? { name, ...laid, ...(skins && { skins: paintedOn({ ...laid, skins }, known.painted) }) } : design, notes };
 }
 // Its skins with their paint on the pictures too (engine/play-paint.js), each worked out once: skins.js gives the same object as long
 // as a skin and the body are the same.
-function paintedOn(design, painted, ready) {
+function paintedOn(design, painted) {
   return Object.fromEntries(Object.entries(design.skins).map(([id, skin]) => {
-    if (!painted.has(skin)) painted.set(skin, paintPictures(design, id, ready));
+    if (!painted.has(skin)) painted.set(skin, paintPictures(design, id));
     return [id, painted.get(skin)];
   }));
 }

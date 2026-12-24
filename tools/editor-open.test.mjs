@@ -7,7 +7,6 @@ import './lib/wear-design.mjs';                                // (first: it set
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
-import { flat, playId } from './lib/made-plays.mjs';
 import { marksOf, READY } from '../maker/editor/marks.js';
 import { createWork } from '../maker/editor/work.js';
 import { cleanSource } from '../maker/source.js';
@@ -15,10 +14,9 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f', at = (c, r) => [c + 0.5, r + 0.5];
 // Something red to select, blue under where it may go, an eye, arms that were added, a side of its own, one step to undo
-// and one to do again. And somebody drew it two animations.
-const DRAWN = drawing(['........', '.RR.....', '.RR.....', '........', '..BBBB..', '..BBBB..', '..B..B..', '..B..B..'], { colors: { R: RED, B: BLUE }, eyes: marked([1, 1, 1, 1]), arms: { how: 'added', row: 4, color: '#112233' },
+// and one to do again.
+const START = drawing(['........', '.RR.....', '.RR.....', '........', '..BBBB..', '..BBBB..', '..B..B..', '..B..B..'], { colors: { R: RED, B: BLUE }, eyes: marked([1, 1, 1, 1]), arms: { how: 'added', row: 4, color: '#112233' },
   side: { from: 'drawn', art: ['........', '........', '........', '........', '...BB...', '...BB...', '...BB...', '...B....'] } });
-const START = { ...DRAWN, plays: [1, 2].map(n => flat('sleep', [DRAWN.front.art], { n })) };
 const rows = (source, view = 'front') => source[view].art.map(row => row.replace(/[^.]/g, ch => ({ [RED]: 'R', [BLUE]: 'B', [GREEN]: 'G' })[source.colors[ch].toLowerCase()] ?? '?'));
 
 // Two green ones that were copied, in a place where nothing is.
@@ -74,7 +72,6 @@ const DO = {
   known: work => work.known('eyes'), aim: work => work.aim('frame', 'eyes'), tap: work => work.tap([1, 0]), hold: work => work.hold(null), ready: work => { work.known('eyes'); work.ready('dot'); }, tint: work => work.tint(),
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
   tab: work => work.tab('moves'), moment: work => work.moment('sleep'), animate: work => work.animate('sleep', 'dig'), needs: work => work.needs('arms'),
-  animateOwn: work => work.animateOwn(playId(1)), removeOwn: work => work.removeOwn(playId(2)), visited: work => work.visited({ source: { ...START, plays: START.plays.slice(1) }, id: playId(2), used: true }),
 };
 const OUTSIDE = {
   'Use it, Back, now() and destroy()': work => work.end(), 'a lost window or a finger elsewhere': work => work.leave(),
@@ -83,7 +80,7 @@ const OUTSIDE = {
 // All there is to see of it, but for the thing that is open now.
 const seen = ({ work, steps }) => {
   const { question, ...state } = work.state();
-  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm, picks: work.now().source.picks, animations: work.now().source.plays, plays: work.plays()?.key,
+  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm, picks: work.now().source.picks, plays: work.plays()?.key,
     ...state, question: question && { ...question, does: undefined }, selected: work.selected(), colors: work.colors(), steps: steps.map(({ source, name }) => [rows(source), name]) };
 };
 

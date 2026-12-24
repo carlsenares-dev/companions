@@ -27,16 +27,11 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
 export function makeCompanion(design, s) {
   playsFor(design);                                         // (without the code for its animations it says so now, not when it first walks)
   const shapes = shapesOf(design);
-  let scale = s;
   return {
     design, shapes, gen: 0,
-    // Its scale. A move that makes it bigger or smaller on its way goes there in whole numbers (Math.round): where its own
-    // (scaleOf) lies between two, as at size 2.5, the one next to it stands for it, or it would grow with every hop.
-    get s() { return scale; },
-    set s(v) { const own = scaleOf(this); scale = v === Math.round(own) ? own : v; },
     look: lookFor(design),                                  // its colors now: the design in a skin, for a moment also in another
     outfit: { body: 'none', head: 'none' },
-    x: 0, y: 0, jump: 0, bob: 0, alpha: 1, tint: null,
+    x: 0, y: 0, s, jump: 0, bob: 0, alpha: 1, tint: null,
     sink: 0,                                            // how far it's dug into the ground, 0..1 (the gopher)
     // rot: a smooth rotation of the whole drawing (radians, clockwise), around 'feet', 'top' or 'center'.
     rot: 0, rotAround: 'feet',
@@ -414,16 +409,20 @@ function drawnPose(me, look, outfit) {
 }
 
 // ---------- drawing ----------
+const lookNow = me => (me.evil ? evilLook(me.design, me.look) : me.look);   // evil: glowing eyes (fights.js)
+// Its pixels as it is now.
+export function rigOf(me, now) {
+  // What it has on: its own outfit, and its skin's hat when no other hat is on.
+  const look = lookNow(me), outfit = wornNow(me, look.wear, now);
+  return buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
+}
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 
 export function drawCompanion(me, now) {
   const before = me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
-  const ctx = env.ctx, s = me.s, look = me.evil ? evilLook(me.design, me.look) : me.look;   // evil: glowing eyes (fights.js)
-  // What it has on: its own outfit, and its skin's hat when no other hat is on.
-  const outfit = wornNow(me, look.wear, now);
-  const rig = buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
+  const ctx = env.ctx, s = me.s, look = lookNow(me), rig = rigOf(me, now);
   // Dug into the ground it's drawn lower and cut off at the surface.
   const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0;
   const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;

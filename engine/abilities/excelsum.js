@@ -30,7 +30,7 @@ export default {
       await animate(220, g, t => { sheet.open = t; });
       for (let i = 0; i < 3; i++) { count++; p.armR = i%2 ? 'side' : 'up'; await wait(430, g); }
       p.armR = 'reach'; await wait(400, g); total = true;
-      fx.star(me.x + 6*me.s, (me.bbox?.t ?? me.y-12*me.s) - 3*me.s, 500);
+      fx.star(me.x + 8*me.s, (me.bbox?.t ?? me.y-18*me.s) - 3*me.s, 500);
       await happyHop(g, 1); await wait(900, g);
       await animate(220, g, t => { sheet.alpha = 1-t; });
     } finally { props.delete(sheet); p.armR = 'side'; p.eyes = 'center'; }

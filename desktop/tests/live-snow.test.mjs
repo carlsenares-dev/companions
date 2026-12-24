@@ -140,7 +140,7 @@ test('where Windows shows no animations they are on while the app runs, on a mac
   assert.deepEqual(ran.switched, [[true, 'before it'], [false, 'after it']]);
   assert.deepEqual([ran.ran.broke, whats(ran), ran.judged.unmeasured, falling(ran)], [null, [], [], [100, 100, 100, 100]]);
   assert.match(ran.text, /^### Made up: nothing found$/m);
-  assert.match(ran.text, /^- Windows showed no animations here, and then the page is told that less motion is wanted and makes only 37 of 100 flakes\. They were switched on before the app started, so it made all of them, and off again at the end\.$/m);
+  assert.match(ran.text, /^- Windows showed no animations here, and then the page is told that less motion is wanted and makes only a few of the flakes\. They were switched on before the app started, so it made all of them, and off again at the end\.$/m);
 });
 
 test('they are never switched on a computer of somebody, on a Mac, or where Windows refuses it: then all the flakes are not measured', { timeout: 120000 }, async () => {
@@ -153,7 +153,7 @@ test('they are never switched on a computer of somebody, on a Mac, or where Wind
     const ran = await run(how);
     assert.deepEqual([ran.ran.broke, ran.switched, whats(ran), falling(ran)], [null, [], [], [37, 37, 37, 37]], why);
     assert.match(ran.text, /^### Made up: nothing found, one thing not measured$/m);
-    assert.ok(ran.text.includes(`\n- ⚠️ Not measured: what all the flakes cost. ${how.system} shows no animations here, so the page is told that less motion is wanted and makes only 37 of 100 flakes, and they weren't switched on: ${why}.\n`), ran.text.slice(0, 900));
+    assert.ok(ran.text.includes(`\n- ⚠️ Not measured: what all the flakes cost. ${how.system} shows no animations here, so the page is told that less motion is wanted and makes only a few of the flakes, and they weren't switched on: ${why}.\n`), ran.text.slice(0, 900));
   }
 });
 

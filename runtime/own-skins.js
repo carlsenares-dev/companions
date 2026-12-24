@@ -3,7 +3,7 @@
 // companion that isn't here, now or any more.
 //
 // Only a host that keeps a person's files has such skins. The website's script goes without all this: its build
-// (web/build.mjs) puts WITHOUT_OWN in place of this module, and setOwn says so there. A choice of a skin that isn't here is
+// (web/build.mjs) puts LEFT_OUT in place of this module, and setOwn says so there. A choice of a skin that isn't here is
 // kept and saved by every host (engine/settings.js).
 //
 //   const ownSkins = followOwn({ all, change, report });      all: the companions that are here, by id; change: hears each

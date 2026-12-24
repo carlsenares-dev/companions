@@ -16,8 +16,6 @@
 // a new one goes on with the others, twice at most for one drawing. One that ended because there were no tiles doesn't count.
 // A browser that can't draw in a worker has names only.
 const SILENT = 3000, STARTS = 10000;                           // ms until a worker that says nothing is given up; until it has started
-import { whenLost } from '../../ui/lost.js';
-
 const CALM = 400, LINGER = 3000, AGAIN = 700;                  // ms without a change until it films; until the worker ends when there are no tiles; until a live one begins again
 const WORKERS = 3;                                             // for one drawing: the first, and two more
 const WIDE = 128, HIGH = 64, SEEN = 88;                        // of a tile's picture, on the page (its canvas in styles.js), and how much of it a narrow tile shows
@@ -40,7 +38,6 @@ export function createFilms({ filmed = () => {}, unable = () => {} } = {}) {
     canvas.classList.add('ed-drawn');
   }
   function clear({ canvas }) { canvas.classList.remove('ed-drawn'); }
-  const unheard = whenLost(() => { for (const tile of tiles) paint(tile); });
   const clearFailed = tile => { if (failed.has(tile.key)) clear(tile); };   // (what it still shows of the drawing before would stay for good)
 
   // ---------- the worker ----------
@@ -147,6 +144,6 @@ export function createFilms({ filmed = () => {}, unable = () => {} } = {}) {
       next();
     },
     wait(on) { waits = on; if (on) next(); else rest(); },
-    destroy() { gone = true; unheard(); end(); clearTimeout(calm); sight.disconnect(); document.removeEventListener('visibilitychange', next); tiles = []; pictures.clear(); },
+    destroy() { gone = true; end(); clearTimeout(calm); sight.disconnect(); document.removeEventListener('visibilitychange', next); tiles = []; pictures.clear(); },
   };
 }

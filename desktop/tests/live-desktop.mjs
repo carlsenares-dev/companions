@@ -22,6 +22,8 @@ const SHAPES = {
   [CORNERS.id]: { x: 300, half: 72, tall: 147, parts: [[-76, -154, -56, -128], [56, -154, 76, -128], [-76, -22, -56, 4], [56, -22, 76, 4]] },
   [RIBBONS.id]: { x: 800, half: 48, tall: 60, parts: [[-52, -64, 52, 4]] },
 };
+// Where the two of the part `snow` stand on the floor, and how large a ball is.
+const IN_SNOW = { bit: 300, robot: 800 }, R = 12;
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 // One made in the editor, by what it does now and then: that is part of its looks.
@@ -211,7 +213,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const awake = flags.split(',').includes('awake'), rests = measures && !awake;   // (then all of them nap)
     const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'))
       .filter(id => !id.startsWith('my-') || disk.made.has(id) || made.some(m => m.id === id));
-    const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : SHAPES[id]?.x ?? 200 + i * 60);
+    const spot = id => SHAPES[id]?.x ?? (part === 'snow' ? IN_SNOW[id] : undefined);
+    const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : spot(id) ?? 200 + i * 60);
     const placed = (id, i) => ({ id, on: 'floor', dx: startsAt(id, i), x: startsAt(id, i), y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
     // Its weather. Flakes fall for 17 s longer than a shower lasts, only some where the system showed no animations when it was
     // started, and none after ten minutes without input: the snow that lies grows all the same. It is gone ten seconds after
@@ -289,7 +292,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         later(ms / 2, () => {
           if (c.trip === mine) {
             const s = surface(to.id) ?? FLOOR;
-            c.dx = SHAPES[c.id]?.x ?? 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
+            c.dx = spot(c.id) ?? 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
             Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
             where();
           }
@@ -333,16 +336,72 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const parts = c.id !== CORNERS.id ? usual : is('one of its squares takes no clicks') ? usual.toSpliced(2, 1) : is('a place beside it takes clicks') ? [...usual, [-104, -146, -88, -130]] : usual;
       return (is('the whole box takes clicks') ? whole : parts ?? whole).map(([l, t, r, b]) => ({ left: c.x + l, top: c.y + t, right: c.x + r, bottom: c.y + b }));
     };
+    // The snowball: robot makes one for a pointer that rests beside it. It is round: three boxes one inside the other.
+    let snowOn = settings?.weather === 'snow', ball = null, trail = [], given = 0, deaf = false, ended = false;
+    // (One that is under the pointer the moment it is there came to it: it takes no click until the pointer has left.)
+    const ballParts = () => (!ball?.ready || ball.under ? [] : is('a click beside a ball is taken') ? [[-R, -R, R, R]] : [[-11, -5, 11, 5], [-8, -9, 8, 9], [-4, -11, 4, 11]])
+      .map(([l, t, r, b]) => ({ left: ball.x + l, top: ball.y + t, right: ball.x + r, bottom: ball.y + b }));
+    const onBall = () => ballParts().some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom);
+    function ballIs(state, more = {}) {
+      const ready = state === 'lying' || state === 'offered';
+      Object.assign(ball, { state, ready, ...(ready && !ball.ready && { since: time }), ...more });
+      const { x, y, let: how, vx, vy } = ball;
+      say({ kind: 'ball', state, x, y, r: R, ...(how && { let: how, vx, vy }) });
+      decide();
+    }
+    function ballGoes(met = []) { say({ kind: 'ball', state: 'gone', was: ball.state, x: ball.x, y: ball.y, met }); ball = null; decide(); }
+    function makesOne() {
+      const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
+      if (!snowOn || !c?.on || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
+      given++;
+      ball = { x: c.x + Math.sign(pointer.x - c.x) * 32, y: 755 };
+      ballIs('offered');
+      const mine = ball;
+      at(8000, () => { if (ball === mine && ball.state === 'offered') ballIs('lying', { y: FLOOR.y - R }); });
+    }
+    function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; say({ kind: 'capture', active: true, companion: null }); ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
+    function letGoOfBall() {
+      const a = trail.find(p => p.t >= time - 80) ?? trail.at(-1), vx = (pointer.x - a.x) / 0.08, vy = (pointer.y - a.y) / 0.08, thrown = Math.hypot(vx, vy) > 120 && !is('a throw is a drop');
+      say({ kind: 'capture', active: false, companion: null });
+      if (thrown && is('clicks stop after a throw')) deaf = true;
+      ballIs('flying', thrown ? { let: 'thrown', vx: is('a ball flies the wrong way') ? -vx : vx, vy } : { let: 'dropped', vx: 0, vy: 0 });
+      const mine = ball, top = ball.y;
+      (function falls() {
+        if (ball !== mine || ball.state !== 'flying' || is('a ball hangs in the air')) return;
+        const s = 0.016, hit = cast.find(c => c.on && Math.abs(c.x - ball.x) < 20 + R && ball.y > c.y - TALL && Math.hypot(ball.vx, ball.vy) > 120);
+        if (hit && !is('a ball flies through everybody')) {
+          at(1000, () => say({ kind: 'met', id: hit.id, tilt: is('nobody minds a hit') ? 0.01 : 0.2, up: 0 }));
+          ballGoes([hit.id]);
+          return;
+        }
+        ball.vy += 900 * s; ball.x += ball.vx * s; ball.y += ball.vy * s;
+        if (ball.x < R || ball.x > W - R) { ballGoes(); return; }
+        if (ball.y < FLOOR.y - R) { ballIs('flying'); at(16, falls); return; }
+        ball.y = FLOOR.y - R;
+        if (ball.let === 'thrown' || ball.y - top > 90) ballGoes(); else ballIs('lying', { let: null });
+      })();
+    }
+    function snowEnds() {
+      snowOn = false;
+      if (!ball || is('a ball stays in the hand without snow')) return;
+      if (ball.state === 'inHand') { say({ kind: 'capture', active: false, companion: null }); ended = !is('the window gets the end of a press on a ball'); }
+      ballGoes();
+    }
     const under = id => cast.find(c => (!id || c.id === id) && partsOf(c).some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom));
     function decide() {
-      const by = Object.fromEntries(cast.map(c => [c.id, partsOf(c)]).filter(([, parts]) => parts.length));
+      const by = Object.fromEntries([...cast.map(c => [c.id, partsOf(c)]), ['snowball', ballParts()]].filter(([, parts]) => parts.length));
       if (JSON.stringify(by) !== told) { told = JSON.stringify(by); if (!measures) say({ kind: 'regions', by_id: by }); }
       const beside = pointer.x > 700 && pointer.x < 740 && pointer.y > 700;   // (left of the ribbons)
-      const want = is('it takes clicks beside an edge and none at it') && (beside || under(RIBBONS.id)) ? beside : !paused && Boolean(inHand.id || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
+      const want = is('it takes clicks beside an edge and none at it') && (beside || under(RIBBONS.id)) ? beside : !paused && Boolean(inHand.id || ball?.state === 'inHand' || ended || deaf || onBall() || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
       if (want !== accepting) { accepting = want; say({ kind: 'accept', accepting, x: pointer.x, y: pointer.y }); }
     }
     const inBox = id => { const c = cast.find(o => o.id === id), { half, tall } = SHAPES[id]; return Boolean(c) && Math.abs(pointer.x - c.x) < half && pointer.y < c.y && pointer.y > c.y - tall; };
     the.pointed = () => {
+      const { x, y } = pointer;
+      at(2000, () => { if (pointer.x === x && pointer.y === y) makesOne(); });
+      if (ball?.ready) ball.under = Math.hypot(x - ball.x, y - ball.y) < R && (ball.under || time - ball.since < 100);
+      if (pointer.down && onBall() && is('a ball takes a press that began elsewhere')) takeBall();
+      if (ball?.state === 'inHand') { trail.push({ t: time, x, y }); ballIs('inHand', { x, y }); }
       if (!(is('some moves are not heard') && pointer.x % 3 === 0)) heard('pointer', [pointer.x, pointer.y]);
       const c = cast.find(o => o.id === inHand.id);
       if (c && !c.held && Math.hypot(pointer.x - inHand.from.x, pointer.y - inHand.from.y) > 5 && !is('a drag leaves it behind')) Object.assign(c, { held: true, on: null, to: null, trip: c.trip + 1 });
@@ -354,10 +413,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('a click at an edge is lost half way') && under(RIBBONS.id)) return !down;
       if (down) {
         if (!accepting) return false;
+        if (onBall()) { say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: true }); takeBall(); return is('a press on a ball goes to both') ? 'both' : true; }
         const c = under();
         say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: Boolean(c) });
         if (c) { Object.assign(inHand, { id: c.id, from: { ...pointer } }); say({ kind: 'capture', active: true, companion: c.id }); }
       } else {
+        if (ball?.state === 'inHand') { if (!(is('a ball sticks to the pointer at the top') && pointer.y < 30)) letGoOfBall(); return is('a press on a ball goes to both') ? 'both' : true; }
+        if (ended) { ended = false; decide(); return true; }
         const c = cast.find(o => o.id === inHand.id);
         if (!c) return accepting;
         Object.assign(inHand, { id: null, from: null });
@@ -536,6 +598,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           keep(which, { ...shown.undo, ...(is('comes back different') && { looks: 'bad' }) }, 0);
           at(20, () => comes(which));
         }
+        if (on === 'weather') snowEnds();
         if (what === 'size') {
           at(5, () => say({ kind: 'host', event: 'stored', key: 'companion.bit' }));
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ size: Number(which) }); });

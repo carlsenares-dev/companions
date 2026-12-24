@@ -10,8 +10,7 @@
 //   made     menu-made.js, on the preview: a player skin's file becomes a companion, which is changed, deleted and
 //            brought back, and goes out and in again as a file
 //   drawing  menu-drawing.js, on the preview: a companion is colored, left, gone on with, used and changed, the list
-//            always shows the unfinished ones as they are, Bit and Clawd are made from an empty grid, and one gets an
-//            animation of its own
+//            always shows the unfinished ones as they are, and Bit and Clawd are made from an empty grid
 //   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it, also
 //            where a companion is colored
 //   node tools/check-menu.mjs [scroll] [nav] [steps] [work] [colors] [made] [drawing] [texts] [--engine webkit|chrome]
@@ -43,7 +42,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
   lost: { file: '/tools/webkit/menu-lost.js', checks: 5, page: `${PREVIEW}?lang=en` },
   made: { file: '/tools/webkit/menu-made.js', checks: 72, page: `${PREVIEW}?lang=en` },
-  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 80, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 70, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);

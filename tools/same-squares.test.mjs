@@ -48,8 +48,7 @@ test('when it presses down a row goes, and nearly everything over and under it i
     seen++;
   }
   assert.ok(seen > 30, `${seen} companions`);
-  // (Over all squares together, so a few large companions with even bodies move it: 96.96 % with the cast of today.)
-  assert.ok(sum.right / sum.all > 0.965, `${sum.right} of ${sum.all}, ${sum.lost} found nowhere`);
+  assert.ok(sum.right / sum.all > 0.97, `${sum.right} of ${sum.all}, ${sum.lost} found nowhere`);
 });
 
 test('no two squares go to the same place, and only to one with the same letter', () => {

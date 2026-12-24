@@ -77,7 +77,7 @@ test('it knows which settings the app did not take, until their next change goes
   assert.deepEqual(await s.allSent(), []);
 });
 
-test("the weather's three settings go to the app one after the other, the kind last", async () => {
+test("the weather's settings go to the app one after the other, the kind last", async () => {
   const sent = [], answers = [], problems = [];
   const s = createStore({ report: e => problems.push(e.message),
     send: (key, value) => { sent.push([key, value]); return new Promise((ok, fail) => answers.push({ ok, fail })); } });
@@ -87,17 +87,31 @@ test("the weather's three settings go to the app one after the other, the kind l
   await settle();
   assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
   s.set('weather', 'off');
-  s.set('weather.started', '2'); s.set('weather.often', 'often'); s.set('weather', 'snow');   // off and on again meanwhile
+  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
   let gone = false;
   s.allSent().then(() => { gone = true; });
   assert.deepEqual(await next(), [['weather.started', '2']]);
   assert.deepEqual(await next(), [], "(that was the activity's answer)");
   assert.deepEqual(await next('fail'), [['weather.often', 'often']], 'one the app refuses holds up nobody');
+  assert.deepEqual(await next(), [['weather.balls', 'false']]);
+  assert.deepEqual(await next(), [['weather.bottom', 'true']]);
   assert.deepEqual(await next(), [['weather', 'snow']]);
   assert.equal(gone, false);
   await next();
   assert.equal(gone, true);
   assert.deepEqual(problems, ['refused']);
+});
+
+test('the same value again is sent only when the app did not take it', async () => {
+  let refuse = true;
+  const sent = [], s = createStore({ report() {}, send: async (key, value) => { sent.push([key, value]); if (refuse) throw new Error('refused'); } });
+  const thrown = async () => { s.storage.set('weather.hinted', 'true'); s.storage.set('weather.hinted', 'true'); await settle(); return sent.splice(0).length; };
+  assert.equal(await thrown(), 1);
+  assert.equal(s.get('weather.hinted'), 'true', 'kept here');
+  refuse = false;
+  assert.equal(await thrown(), 1);
+  assert.equal(await thrown(), 0);
+  assert.deepEqual(await s.allSent(), []);
 });
 
 test('weather from another page reaches the runtime as stored, always with its time, and is never sent back', async () => {
@@ -108,12 +122,16 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.started', '1234');
   s.apply('weather.started', '1234');
   s.apply('weather.often', 'often');
+  s.apply('weather.balls', 'false');
+  s.apply('weather.bottom', 'true');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: 0 },
-    { kind: 'snow', often: 'rarely', started: 1234 },
-    { kind: 'snow', often: 'often', started: 1234 },
-    { kind: 'off', often: 'often', started: 1234 },
+    { kind: 'snow', often: 'rarely', started: 0, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: 1234, balls: 'false', bottom: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);

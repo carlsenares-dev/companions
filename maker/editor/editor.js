@@ -24,9 +24,6 @@
 // grid shows of it with its marks, a selection and the size, the line over the grid, and beside it the card with its two tabs: what is
 // known of its body, and its animations to pick.
 // work.js has the drawing and every action. now() and destroy() end what is open like any action does, and keep it.
-//
-// An animation somebody draws for it has a screen of its own that takes the place of this one meanwhile: play-visit.js. Everything the
-// host asks of this editor goes to that one then, and it's told of drafts with the animation in them.
 import { seg } from '../../ui/dom.js';
 import { cleanName } from '../../engine/made-file.js';
 import { build } from '../plans/free.js';
@@ -35,9 +32,7 @@ import { createAnimations } from './animations.js';
 import { button, colorName, h, redraw, textsWith } from './kit.js';
 import { canBeFound, kindOf } from './marks.js';
 import { momentsOf } from './moves.js';
-import { ownMoves, shownColors } from './own-moves.js';
 import { createPanel } from './panel.js';
-import { createVisits } from './play-visit.js';
 import { createScreen } from './screen.js';
 import { createSizing } from './sizing.js';
 import { createStart } from './start.js';
@@ -60,8 +55,6 @@ export function createEditor(root, { source = null, name = '', check, others = (
     draw, line: options, beside: words, holds: on => parts.animations.wait(on), describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
     escape, keys }), { element: el, body } = screen;
-  const visits = createVisits({ t, tr, nonce, check, others, clipboard, element: el, built: about => resultOf(about), tell: about => onChange(about.source, about.name),
-    leave() { work.end(); return gone || closed(now()) ? null : now(); }, hide(on) { parts.preview.rest(on); panel(); }, back });
 
   // The first question. While nothing has been done with what was chosen there, Undo leads back to it (undone steps would
   // be lost with that, so not as long as there is one to do again).
@@ -83,7 +76,7 @@ export function createEditor(root, { source = null, name = '', check, others = (
     work = createWork({ source: first, name }, { kept: screen.tell, changed: screen.changed, release: screen.release, clipboard, built: resultOf });
     parts = screen.begin(work);
     const tabs = createTabs(parts.beside, { t, tabs: TABS, on: work.tab });
-    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs, own: { pick: work.animateOwn, remove: work.removeOwn, change: (id, from) => visits.open(id, null, from), make: (as, from) => visits.open(null, as, from) } } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
+    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
     screen.changed(); screen.focus();
   }
 
@@ -107,7 +100,6 @@ export function createEditor(root, { source = null, name = '', check, others = (
     const next = work.plays();
     if (!next || next === played || next.about !== about) return;
     played = next; unplayed = null;
-    if (resultOf(about).plays?.some(({ id }) => id === next.id)) return;   // (why it can't be played is in its row)
     const { reason } = await parts.preview.play(next.key, about);
     if (gone || !work || next !== work.plays() || !WHY[reason]) return;
     unplayed = { plays: next, why: WHY[reason] };
@@ -159,25 +151,14 @@ export function createEditor(root, { source = null, name = '', check, others = (
     parts.tabs.show(tab, hidden);
     el.classList.toggle('ed-animated', tab === 'moves');
     parts.panel.show({ source: now().source, view, rows: rows(), asks: question?.about === 'side', gone: view === 'side' && !!newestOf.get(now().source)?.notes?.includes('side-gone') });
-    animations(tab === 'moves' && !hidden && !visits.isOpen());
+    animations(tab === 'moves' && !hidden);
   }
   // Its animations. What it does now is read from what the build step made: until that is there, the rows stay as they were.
-  let built = null;                                            // { of, rows, own, colors, design, no } of the newest one that has been built, of: what was made of it. no: why nothing can be drawn for it
+  let built = null;                                            // { rows, design } of the newest one that has been built
   function animations(open) {
-    const about = now(), { source } = about, result = results.get(about), { moment, message } = work.state();
-    if (open && (result ? result !== built?.of : !built)) built = { of: result, rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: shownColors(source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
-    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
-  }
-  // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
-  function closed(about, no = reason(about)) { return screen.using() ? { text: t('keeping'), isBrief: true } : no ? { text: no, isBrief: false } : null; }
-  // From drawing one. What was there stays as it was, and the keyboard is on that animation, or on what led to it.
-  function back({ isTold, from, ...got }) {
-    const was = now();
-    work.visited(got);
-    if (now() === was && isTold) screen.tell(was);             // (the last the host heard of was a draft)
-    if (gone) return;                                          // (and it may have closed all of this when it did)
-    resultOf(now()); words();                                  // (so that it's in its row right now)
-    if (!parts.animations.focusOwn(got.id)) (el.querySelector(`[data-focus="${from}"]`) ?? el).focus();
+    const about = now(), result = results.get(about), { moment, message } = work.state();
+    if (open && (result || !built)) built = { rows: momentsOf(about.source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null };
+    parts.animations.show({ rows: open ? built.rows : null, open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
   }
   // To where somebody adds the arms or legs a move needs.
   function needs(part) {
@@ -237,9 +218,9 @@ export function createEditor(root, { source = null, name = '', check, others = (
   screen.showBar();
   if (source) begin(source, begun.name); else ask();
   return {
-    now() { if (visits.isOpen()) return visits.now(); work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
-    using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
-    focus() { if (visits.isOpen()) visits.focus(); else if (start) start.focus(); else screen.focus(); },
-    destroy() { visits.destroy(); screen.destroy(); gone = true; parts?.animations.destroy(); start?.destroy(); },
+    now() { work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
+    using: screen.using, kept: screen.kept,
+    focus() { if (start) start.focus(); else screen.focus(); },
+    destroy() { screen.destroy(); gone = true; parts?.animations.destroy(); start?.destroy(); },
   };
 }

@@ -22,7 +22,6 @@
 //                                  and with the first in every round after that. Asked for right after show(), nothing else
 //                                  is seen before it
 //                                  When it can't be played, the reason stands under it until it plays again
-//   preview.rest(on)               nobody can see it for now: nothing moves in it, and it goes on afterwards
 //   preview.say(text, buttons)     what stands under it, with buttons if there are any
 //   preview.kind(kind)    preview.destroy()
 // show, hold and empty say whether a text is in front of it. Only the newest counts: one from before that is still being checked doesn't come any more.
@@ -39,7 +38,7 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
   let keys = new Set(), noRoom = new Set(), asked = null, hat = false, ground = dark ? 'dark' : 'light', kind = 'legs', covered = true;
   const abouts = new Map();                                    // a design's number -> what it was made of
   let last = { text: '', n: 0 }, bad = 0, before = 0;          // the newest one; the last that went wrong; those up to `before` are from before the grid was empty
-  let blinks = 0, rests = false;                               // the design that is to blink once it's there; whether nobody can see it
+  let blinks = 0;                                              // the design that is to blink once it's there
   let over = null;                                             // the animation it does over and over: { id, on, why, says }. on: until Stop; why: what is in the way of playing it in this drawing; says: the same, under the preview, until it plays again
   let said = [], under = null;                                 // what was given to say(); what of `over` stands there
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -105,7 +104,7 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
     covered = !!text;
     tells();
     cover.hidden = !covered; frame.classList.toggle('ed-away', covered);
-    stage.rest(covered || rests);
+    stage.rest(covered);
     buttons();
     return covered;
   }
@@ -140,7 +139,6 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
       if (over?.id !== id) { if (over) stage.loop(null); over = { id, on: !calm.matches, why: null, says: null }; buttons(); }
       return over.on ? goOn(picture) : { played: false, reason: 'stopped' };
     },
-    rest(on) { rests = on; stage.rest(covered || rests); },
     say(...what) { said = what; tells(); },
     destroy: () => stage.destroy(),
   };

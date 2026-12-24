@@ -15,6 +15,7 @@ const abilities = files.filter(f => path.dirname(f) === 'abilities');
 const PLACES = {
   usbparts: 'looks for where a letter is', snowdrift: 'how high each column is', snowcurl: 'how high each column is', firepounce: 'where its top is', foxparts: 'where frost lies on the world', twinkle: 'which row is the widest',
   manetoss: 'where the mane is; its sparks have the mane\'s general colors',
+  snowglobe: 'where water and air are in the bowl; it draws only the flakes in them',
 };
 
 // Whether it goes through the letters of a body's drawing (only its size doesn't count).

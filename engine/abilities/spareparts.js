@@ -5,7 +5,7 @@
 // still and has a think about that.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, clamp, easeInOut, readable } from '../core.js';
+import { env, tick, wait, animate, clamp, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -19,11 +19,11 @@ import { trunkTip } from './dreamparts.js';
 // A word at one of its parts (at: a screen point, read live), popping up and drifting off.
 function noise(me, text, at, color) {
   const t0 = clockNow(), prop = { kind: 'partNoise', owner: me, drawFront(now) {
-    const t = (now - t0) / 1100, r = readable(me.s), u = Math.max(1, Math.round(r * 0.55)), ctx = env.ctx;
+    const t = (now - t0) / 1100, u = Math.max(1, Math.round(me.s * 0.55)), ctx = env.ctx;
     if (t >= 1) { props.delete(prop); return; }
     const q = at(), a = ctx.globalAlpha, w = textWidth(text, u);
     ctx.globalAlpha = a * clamp((1 - t) * 3, 0, 1);
-    drawText(ctx, text, clamp(Math.round(q.x - w / 2), u, Math.max(u, env.W - w - u)), Math.round(q.y - (3 + 4 * Math.min(1, t * 3)) * me.s - 2.75 * (r - me.s)), u, color);
+    drawText(ctx, text, clamp(Math.round(q.x - w / 2), u, Math.max(u, env.W - w - u)), Math.round(q.y - (3 + 4 * Math.min(1, t * 3)) * me.s), u, color);
     ctx.globalAlpha = a;
   } };
   props.add(prop);

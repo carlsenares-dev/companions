@@ -27,9 +27,9 @@ import { holdSkins } from '../engine/skins.js';
 import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
 import { goRound, lookOn } from './stage-loop.js';
-import { STAGE as ID } from './stage-name.js';
 import { createStageWorld, fitStage, measure, roomFor, sizesFor } from './stage-world.js';
 
+const ID = 'stage';                                            // the companion's id in here, whatever its design says
 // The tour: Show me keys (those it doesn't have, or that don't fit, are left out), and whether it is to
 // stay on the floor or come down to it.
 const TOUR = [{ key: 'far', floor: true }, { key: 'far', floor: true }, { key: 'dance.jumpy' }, { key: 'far' }, { key: 'far', floor: true }, { key: 'wander' }];
