@@ -2,6 +2,7 @@
 // puts this before the page's own scripts. It keeps nothing, and a script can have it refuse a request (`fail`) or
 // answer late (`wait`). Then a script's way in, as in the preview (preview.js).
 import * as steps from './steps.js';
+import { APPS, hasIcon, iconOf } from './made-up-apps.js';
 import { runHere } from './run.js';
 
 const ASKED = 'refused because the script asked for it';
@@ -12,6 +13,7 @@ const app = window.app = {
   wait: {},                                  // command -> a promise its answer waits for
   plays: false,                              // whether a Show me finds room
   given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
+  apps: APPS.slice(0, 60),                   // the apps installed on this computer
   errors: [],                                // what went wrong in the page
   tell: event => events.onmessage(event),
   // Another window has kept a draft (or it's gone: null).
@@ -38,6 +40,8 @@ const commands = {
   draft_deleted: () => gone(discarded, drafts),
   accessibility_state: () => app.given,
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
+  installed_apps: () => app.apps,
+  installed_app_icon: ({ id, size }) => { if (!hasIcon(id)) throw { code: 'gone', message: ASKED }; return iconOf(id, size); },
   show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),
   debug_log: ({ entry }) => { if (entry.kind === 'error' && !entry.message.includes(ASKED)) app.errors.push(entry.message); },
 };
