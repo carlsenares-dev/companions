@@ -225,7 +225,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   // same color, and the figure in only those. figure null: nothing can be made of it.
   function standing(view) {
     if (!stands[view]) {
-      const figure = standingFigure(design, view, inFile ? {} : { colors: sourceColors() }), first = {}, alike = Object.fromEntries(Object.entries(figure?.colors ?? {}).map(([ch, color]) => [ch, (first[solid(color)] ??= ch)]));
+      const figure = standingFigure(design, view, inFile ? {} : { colors: sourceColors(), later }), first = {}, alike = Object.fromEntries(Object.entries(figure?.colors ?? {}).map(([ch, color]) => [ch, (first[solid(color)] ??= ch)]));
       stands[view] = { figure, head: figure && headOn(figure, design, view), alike, plain: figure && { ...figure, art: swapped(figure.art, alike) } };
     }
     return stands[view];
