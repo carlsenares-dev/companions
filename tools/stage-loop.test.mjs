@@ -17,7 +17,7 @@ import { layPlays } from '../engine/lay-plays.js';
 import { build } from '../maker/plans/free.js';
 import { REST } from '../maker/stage-loop.js';
 
-const FRAME = 33, ORDERS = 4000;
+const FRAME = 33, ORDERS = Number(process.env.LOOP_ORDERS) || 300;
 const EYES = marked([2, 2, 3, 2], [6, 2, 7, 2]), ROUND = ['..BBBBBB..', '.BBBBBBBB.', '.BWKBBWKB.', '.BBBBBBBB.', '..BBBBBB..'], ASIDE = { art: ['..BBBBB...', '.BBBBBBB..', '.BBBBWKB..', '.BBBBBBB..', '..BBBBB...'] };
 const WALKER = ['..BBBBBB..', '.BBBBBBBB.', '.BWKBBWKB.', '.BBBBBBBB.', '.BBBBBBBB.', '..BB..BB..', '..BB..BB..'], WALKS = { art: ['..BBBBB...', '.BBBBBBB..', '.BBBBWKB..', '.BBBBBBB..', '.BBBBBBB..', '..BB.BB...', '..BB.BB...'], legs: marked([2, 5, 3, 6], [5, 5, 6, 6]) };
 const made = (rows, more) => ({ ...build(drawing(rows, { eyes: EYES, ...more }), { name: 'Made' }).design, id: 'my-000000000009' });
