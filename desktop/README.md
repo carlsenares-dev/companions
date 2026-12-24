@@ -271,10 +271,6 @@ Known limits of what is kept:
   where an app is, an app on a network share or with its icon there is left out, no permission is asked for, and the list is forgotten
   with the window. On a Mac an app is also left out when its Info.plist can't be read, is larger than 1 MB or unfolds into more than
   100,000 entries: macOS itself gets stuck on such a one when it's asked for the app's name.
-  The page for it is the menu's (`ui/app-icons.js`), under "Make your own": it asks for the list when it's opened, for the small icons
-  when they come into view and for the one at 256 pixels when an app is picked. An app dropped on the window is told by its file's
-  name. Known limits: while the app still works on the list, "Try again" waits for that same list. An app dragged from the Windows Start menu
-  may bring no file, and then nothing happens. The settings window's closing waits for a "Use it" as for every change (`tests/app-icons.test.mjs`).
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in

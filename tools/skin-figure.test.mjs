@@ -15,6 +15,9 @@ import { poseOf, posesOf, statesOf } from '../maker/editor/poses.js';
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const load = id => frozen(read(`${id}/design.json`));
+// (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
+// id has none of that: each of its looks is a pose by itself.)
+const alone = () => frozen({ ...load('kratt'), id: 'kratt-alone' });
 const ID = 'my-000000000001', RED = '#ff0000', LIME = '#00ff01';
 // (With arms in one color, arms of a drawing, a tail, eight legs, what hangs behind, an idle animation, things in its hands,
 // a front that faces a way, two sizes, and no drawing at all.)
@@ -184,8 +187,8 @@ test('each drawing is in one entry or on the grid as it stands, and those shown 
 });
 
 test('what they are called: a word where the look has a known name, else a number, or what its owner called it', () => {
-  const poses = design => posesOf(design, open(design).coloring.drawings()), named = id => Object.fromEntries(poses(load(id)).map(({ id: pose, name }) => [pose, name]));
-  assert.deepEqual(named('kratt'), { 'front.oh': { word: 'surprised' }, 'front.grin': { word: 'happy' }, 'front.flat': { n: 1 }, 'front.stowed': { n: 2 }, 'side.oh': { word: 'surprised' }, 'side.grin': { word: 'happy' }, 'side.flat': { n: 3 } });
+  const poses = design => posesOf(design, open(design).coloring.drawings()), named = id => Object.fromEntries(poses(typeof id === 'string' ? load(id) : id).map(({ id: pose, name }) => [pose, name]));
+  assert.deepEqual(named(alone()), { 'front.oh': { word: 'surprised' }, 'front.grin': { word: 'happy' }, 'front.flat': { n: 1 }, 'front.stowed': { n: 2 }, 'side.oh': { word: 'surprised' }, 'side.grin': { word: 'happy' }, 'side.flat': { n: 3 } });
   assert.deepEqual([named('medusa')['front.peek1'], named('medusa')['front.peek2']], [{ word: 'peeking' }, { word: 'peeking', nth: 2 }], 'two with one word are told apart');
   const bit = structuredClone(load('bit')), play = 'my-0123456789ab';
   bit.body.variants = Object.fromEntries([0, 1].map(i => [`${play}-${i}`, { art: bit.body.art }])); bit.plays = [{ id: play, name: 'Hula' }];
@@ -201,7 +204,7 @@ test('the line around what lights up: every side that has none of its squares be
 });
 
 test('those in plain colors against somebody’s wish come first, and those they want plain are named so', () => {
-  const design = load('kratt'), { coloring } = open(design), all = posesOf(design, coloring.drawings()), states = () => statesOf(all, coloring.drawings());
+  const design = alone(), { coloring } = open(design), all = posesOf(design, coloring.drawings()), states = () => statesOf(all, coloring.drawings());
   assert.ok(states().every(({ state }) => state === 'colored') && states().map(({ id }) => id).join() === all.map(({ id }) => id).join(), 'nothing is colored yet: the companion’s own order');
   coloring.paint('front', coloring.drawings()[0].on.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r]]))), RED);
   const plain = coloring.drawings().find(({ key, state }) => key.startsWith('front.') && state === 'follows').key;

@@ -214,9 +214,7 @@ await part('in small windows', async () => {
     const where = `${size.join(' x ')}, ${dir}`;
     if (!isWhole(me, me.on('skins:make'))) wrong.push(`${where}: the button isn’t whole`);
     for (const el of me.all('.look-body .draft, .look-body .draft .btn')) if (!isWhole(me, el)) wrong.push(`${where}: “${el.textContent}” isn’t whole`);
-    // (From right to left WebKit counts a scroll bar that takes room as part of what is in the page.)
-    const main = me.one('.main'), bar = dir === 'rtl' ? main.offsetWidth - main.clientWidth : 0;
-    if (main.scrollWidth > main.clientWidth + bar + 1) wrong.push(`${where}: the page is too wide`);
+    if (me.one('.main').scrollWidth > me.one('.main').clientWidth + 1) wrong.push(`${where}: the page is too wide`);
     seen[where] = { tiles: tiles(me).length, lines: lines(me).length };
     me.close();
   }

@@ -55,14 +55,3 @@ export function cleanName(text) {
   } while (name !== before);   // (what is left can have come together anew; it only gets shorter)
   return SHOWS.test(name) ? name : '';
 }
-
-// The same name with a number behind it: "Pebble 2". One that would be too long with it is cut before the number, by whole
-// characters. "" when there is no room for any of it.
-export function numbered(text, n) {
-  const all = characters(cleanName(text));
-  for (let most = all.length; most > 0; most--) {
-    const name = `${all.slice(0, most).join('').trimEnd()} ${n}`;
-    if (cleanName(name) === name) return name;
-  }
-  return '';
-}

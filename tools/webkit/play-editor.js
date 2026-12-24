@@ -131,8 +131,6 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       for (let i = 0; i < 5; i++) await me.click('[data-focus="row:trash"]');
       check('the last one stays, and it says why', me.cards().length === 1 && (await me.click('[data-focus="row:trash"]'), text(me, '.ed-row-line p') === 'It needs a picture.'), { says: text(me, '.ed-row-line') });
       for (let i = 0; i < 23; i++) await me.click('[data-focus="row:add"]');
-      // (What is told and how much room there is come a moment after the row.)
-      await until(() => arts(me).length === 24 && cant(me, '[data-focus="row:add"]'));
       const row = me.one('.ed-pictures'), box = row.getBoundingClientRect(), last = me.cards()[23].getBoundingClientRect();
       check('with 24 the row goes on to the side, the open one is in sight, and there is no room for more', me.cards().length === 24 && row.scrollWidth > row.clientWidth && last.right <= box.right + 1 && cant(me, '[data-focus="row:add"]') && me.one('[data-focus="row:add"]').title === '24 pictures is the most.' && me.one('.ed-body').scrollWidth <= me.one('.ed-body').clientWidth, { cards: me.cards().length, title: me.one('[data-focus="row:add"]').title });
       const drawn = me.cards().map(el => me.canvas(el).toDataURL()); await me.color(RED); await me.stroke([me.find('#8fdcff')]);

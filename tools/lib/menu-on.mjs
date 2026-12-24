@@ -13,13 +13,11 @@ const all = (root, name) => [...nodesIn(root)].filter(node => isClass(node, name
 const buttonsIn = root => [...nodesIn(root)].filter(node => node.tag === 'button');
 
 // coloring: ui/drawing.js, or what of it a test needs. skins: ui/skins-menu.js, or what "Recently deleted" needs of it.
-// named: with it the menu knows the apps (ui/panel.js: apps).
-export function menuOn(t, { made, runtime, named = null }, coloring = null, skins = null) {
+export function menuOn(t, { made, runtime }, coloring = null, skins = null) {
   const container = new Node('div'), went = [], shown = [], told = [], at = { page: 'make' };   // at.page: the page somebody sees, null for another one
   const undo = createUndo({ container, redraw() {} });
   const menu = createMadeMenu({ made, runtime, container, undo, redraw() {}, focus: (...keys) => went.push(keys[0]), goTo: at => went.push(at), leavePage() {}, hold() {},
-    show: id => shown.push(id), showMake: () => shown.push('make'), skins: () => skins, tell: text => told.push(text), sees: page => page === at.page,
-    named, openApps: named && (app => shown.push(app ? `apps: ${app.name}` : 'apps')) });
+    show: id => shown.push(id), showMake: () => shown.push('make'), skins: () => skins, tell: text => told.push(text), sees: page => page === at.page });
   t.after(() => { menu.destroy(); undo.destroy(); });
   const parts = () => menu.page(coloring), bin = () => parts().find(node => control(node, 'made:bin')) ?? null;
   const seen = node => ({ node, text: node.textContent, buttons: buttonsIn(node).map(button => button.textContent) });

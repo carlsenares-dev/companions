@@ -113,8 +113,7 @@ export function createRoster(ctx) {
         label: t('companions'), cls: 'filter', focus: 'filter', onPick: ctx.setFilter }),
       seg({ options: [['list', iconText('rows', t('listAsRows'))], ['grid', iconText('grid', t('listAsPictures'))]], value: ctx.look.list,
         label: t('listAs'), cls: 'icons', focus: 'list', onPick: ctx.setList }));
-    const isOpen = view => ctx.state.view === view || (view === 'make' && ctx.state.view === 'apps');     // (the way to that page is on this one)
-    const pageEntry = (view, key, sign, title, sub, open) => h('button', { type: 'button', class: 'appentry' + (isOpen(view) ? ' chosen' : ''), 'aria-current': isOpen(view) ? 'page' : null,
+    const pageEntry = (view, key, sign, title, sub, open) => h('button', { type: 'button', class: 'appentry' + (ctx.state.view === view ? ' chosen' : ''), 'aria-current': ctx.state.view === view ? 'page' : null,
       'data-focus': key, onclick: open }, icon(sign), h('span', {}, h('b', {}, title), h('small', {}, sub)));
     app.replaceChildren(pageEntry('app', 'appentry', 'gear', ctx.appTitle(), ctx.appSub(), ctx.openApp),
       ctx.openMake ? pageEntry('make', 'makeentry', 'plus', t('made.entry'), ctx.makeSub(), ctx.openMake) : '');
@@ -176,7 +175,7 @@ export function createRoster(ctx) {
   // it was taken off there; a search that doesn't find it).
   function landing() {
     const inList = pickOf(ctx.state.chosen) ?? list.querySelector('[tabindex="0"], .empty button');
-    return { app: app.firstElementChild, make: app.lastElementChild, apps: app.lastElementChild }[ctx.state.view] ?? inList ?? app.firstElementChild;
+    return { app: app.firstElementChild, make: app.lastElementChild }[ctx.state.view] ?? inList ?? app.firstElementChild;
   }
   return {
     el, list, render, landing,

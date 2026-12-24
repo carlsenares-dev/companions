@@ -251,7 +251,7 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       await closed(await colorAndClose());
       const drafts = app.drafts();
       if (drafts.length !== 1) throw new Error(`${drafts.length} are kept, not one`);
-      const [{ id }] = drafts;
+      const { id } = JSON.parse(drafts[0].text).source;   // (the skin's: its file has a name of its own)
       await openSettings();
       for (const on of [`roster:${FOR_BIT}`, `skin:continue:${FOR_BIT}:${id}`]) await byHand({ do: 'press', on });
       begun = id;

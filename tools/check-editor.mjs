@@ -63,7 +63,7 @@ async function hand({ type, x, y, fingers, key, code }) {
   else if (fingers) await use('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints: fingers.map(([left, top, which], i) => ({ x: left, y: top, id: which ?? i })) });
   else await use('Input.dispatchMouseEvent', { type: { down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' }[type], x, y, button: 'left', buttons: type === 'up' ? 0 : 1, clickCount: 1 });
 }
-let handIn, heard = null;                        // heard: the last the page told of where it is (editor.js: tellWhere)
+let handIn;
 const fromChrome = new Promise(done => { handIn = done; });
 const server = createServer(async (request, response) => {
   if (request.method === 'POST') {
@@ -71,7 +71,6 @@ const server = createServer(async (request, response) => {
     for await (const part of request.setEncoding('utf8')) body += part;
     if (request.url === '/hand') { await Promise.all([JSON.parse(body)].flat().map(hand)).then(() => response.writeHead(204).end(), error => response.writeHead(500).end(String(error))); return; }
     response.writeHead(204).end();
-    if (request.url === '/at') { heard = { where: body, when: Date.now() }; return; }
     handIn(body);
     return;
   }
@@ -129,13 +128,12 @@ for (const [engine, look] of Object.entries(ENGINES)) {
   console.log(engine);
   if (!look) { console.log('  skipped: not on this computer'); continue; }
   const work = await mkdtemp(join(tmpdir(), 'check-editor-'));
-  heard = null;
   ran++;
   try {
     const results = JSON.parse(await look(work));
     if (!results.length) throw new Error('no results');
     for (const { what, ok, ...seen } of results) { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${ok && !seen.ms ? '' : `: ${JSON.stringify(seen)}`}`); if (!ok) bad++; }
-  } catch (error) { bad++; console.log(`  FAIL ${error.stderr || error.message}`, heard ? `\n       last heard ${Math.round((Date.now() - heard.when) / 1000)} s before that: ${heard.where}` : '\n       nothing was heard from the page'); }
+  } catch (error) { bad++; console.log(`  FAIL ${error.stderr || error.message}`); }
   await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 }
 server.close(); server.closeAllConnections();
