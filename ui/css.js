@@ -15,6 +15,8 @@ const rules = String.raw`
 &, & * { box-sizing: border-box; }
 & [hidden] { display: none !important; }
 & button, & input { font: inherit; color: inherit; }
+/* (An iPhone zooms the page in at any field with smaller letters, and it stays that way.) */
+@media (pointer: coarse) { & input:is([type="text"], [type="search"]) { font-size: 16px; } }
 & button { cursor: pointer; }
 & button:focus-visible, & input:focus-visible, & [tabindex]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 & .ic { display: inline-grid; place-items: center; flex: none; }
@@ -230,10 +232,12 @@ const rules = String.raw`
 & .look-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; padding: 11px 0; border-top: 1px solid var(--line); }
 & .card-head + .look-row { border-top: 0; padding-top: 0; }
 & .look-label { display: grid; align-content: start; gap: 2px; color: var(--muted); font-size: 13px; padding-top: 5px; min-width: 0; }
-& .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: break-word; }
+& .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
 & .look-body { display: grid; gap: 9px; min-width: 0; }
 & .look-body > .seg { justify-self: start; }
 & .look-body > .btn { justify-self: start; }
+& .look-body > .btn[aria-disabled] { color: var(--dim); cursor: default; }
+& .look-body > .hint { overflow-wrap: anywhere; }
 & .weather-about { margin: 6px 0 12px; }
 & .strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; padding: 3px 3px 5px; margin: -3px -3px -5px;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
@@ -262,6 +266,7 @@ const rules = String.raw`
 & .pchip.on { background: var(--acc-soft); box-shadow: 0 0 0 2px var(--acc); }
 & .chute { display: grid; justify-items: center; gap: 4px; padding: 7px 8px 5px; border: 0; border-radius: 11px; color: var(--muted); font-size: 11.5px; background: var(--well); }
 & .chute.on { color: var(--acc-text); background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
+& .chute .stillmark { margin-inline-start: 4px; vertical-align: -2px; }
 & .strip .show { margin-left: 6px; }
 
 /* actions: a switch, the name and Show me, in one or two columns. (No grid: beside a scroll bar that takes room, WebKit

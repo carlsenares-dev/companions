@@ -63,6 +63,12 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   app.windows.settings.send({ type: 'paused', on: false });
   assert.deepEqual((await byHand(app, { does: 'look' })).notices, []);
 
+  // Pressed on the editor's grid, a part of Bit is colored: unfinished, and kept when the window closes right away.
+  for (const on of ['roster:bit', 'skins:make', 'color:#ffd34e', 'grid']) assert.equal((await byHand(app, { does: 'press', on })).why, undefined);
+  assert.equal(await app.closeSettings(), true);
+  assert.match([...app.kept.drafts.values()][0] ?? '', /#ffd34e/);
+  await app.openSettings();
+
   const from = app.logged.length;
   for (const on of [`roster:${id}`, 'made:delete']) { const did = await byHand(app, { does: 'press', on }); assert.equal(did.done, true, did.why); }
   await app.windows.settings.until(`!!document.querySelector('[data-focus="undo:${id}"]')`, 'its Undo');

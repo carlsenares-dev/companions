@@ -197,7 +197,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     version = versions[which] ?? {};
     // (An hour later everything takes half as long again.)
     const slow = (version.work ?? 1) * (is('the computer gets slower and slower') ? 1 + time / 7200000 : 1);
-    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), bin: new Map(), values: { ...settings } });
+    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), bin: new Map(), drafts: new Map(), values: { ...settings } });
     const disk = disks.get(part);
     if (start > 1 && is('gone after a restart')) { disk.made.clear(); disk.cast = ['bit']; }
     if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
@@ -263,8 +263,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
       text: id => (disk.made.has(id) ? JSON.stringify(disk.made.get(id)) : null), reports: () => (is('the system notes a hang') ? ['companions.hang'] : []) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, haltedAt = 0, rested = 0, tickets = 0, silent = false, asks = 0;
-    let minimized = false, refuses = false, sent = 0;
+    let minimized = false, refuses = false, refusesDrafts = false, sent = 0;
     the.refuseCompanions = on => { refuses = on; };
+    the.refuseDrafts = on => { refusesDrafts = on; };
+    the.drafts = () => [...disk.drafts].map(([id, text]) => ({ id, text }));
 
     const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
     function where() {
@@ -498,6 +500,15 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
         if (on === 'back') shown.row = null;
+        // A skin somebody colors (the one there is), with what is colored of it and not kept yet.
+        if (what === 'skins') shown.skin = { color: 'red', text: '' };
+        if (what === 'color') shown.skin.color = on.split(':')[1];
+        if (on === 'grid') shown.skin.text += ` ${shown.skin.color}`;
+        if (what === 'skin') {
+          const id = on.split(':')[3];
+          if (!disk.drafts.has(id) || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
+          if (which === 'discard') disk.drafts.delete(id); else shown.skin = { color: 'red', text: disk.drafts.get(id) };
+        }
         if (on === 'use') {
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
@@ -545,6 +556,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, notes: shown.notes, said: shown.said, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
+      if (shown.skin) {
+        if (refusesDrafts && !is('closes though it can not save the skin')) {
+          if (!is('does not say that the skin is not saved')) shown.says = [`${STRINGS['made.mySkin']}: ${STRINGS['made.draft.no.write-failed']} ${STRINGS['closing.again']}`];
+          return;
+        }
+        if (!is('an unfinished skin is lost')) disk.drafts.set('my-1', is('the last color is lost') && disk.drafts.has('my-1') ? disk.drafts.get('my-1') : shown.skin.text);
+        Object.assign(shown, { skin: null, says: [] });
+      }
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
         shown.kept = true;
         const what = is('does not name what is not saved') ? '' : `${disk.made.get(shown.id).name}: ${STRINGS['made.no.write-failed']} `;
@@ -578,7 +597,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         const act = () => {
           let answer;
           try { answer = { done: true, ...hands[what.do](what) }; } catch (e) { answer = { done: false, why: e.message }; }
-          say({ kind: 'settings_did', overlay: 'settings', does: what.do, ...(what.drawn && { drawn: true }), ...answer });
+          say({ kind: 'settings_did', overlay: 'settings', does: what.do, on: what.on ?? what.into, ...(what.drawn && { drawn: true }), ...answer });
         };
         if (!what.drawn) act(); else if (drawn()) at(16, act); else pictures.push(act);
       }

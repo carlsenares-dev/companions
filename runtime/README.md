@@ -982,6 +982,11 @@ its styles and colors, `strings.js` and `content.js` its texts, `size.js` the st
   Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
   stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
   and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
+  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
+  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
+  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
+  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
+  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
 - `nonce`: for the `<style>` element, below.
 
 It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
@@ -1001,8 +1006,10 @@ there), `stopped(id, { last })` (one of them stopped with an error in another pa
 so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
 `finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
 stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
-doesn't say what failed and never rejects, and it sets no limit: how long to wait is the host's to say. `unsaved` says whether there
-is anything it would take over or wait for, also a name that was refused and is still in its field. While `lock` is
+never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
+nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
+resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
+is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
 on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
 once, and redraws in the new language when the `language` option changes.
 
@@ -1041,7 +1048,8 @@ change the color of just what was clicked, with the mouse, by touch and with the
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
 the preview, when somebody who colors a companion loses something of it, whichever way they leave, when a redraw
 of the menu touches the editor, or when a late answer opens a page (`menu-drawing.js`; the order of late answers is in
-`tools/drawing-menu.test.mjs`), and `texts`,
+`tools/drawing-menu.test.mjs`), `skins`, there too, when the same goes wrong with a skin somebody makes for a companion, or when it can't be
+put on, changed, deleted or brought back (`menu-skins.js`; every answer it can get is in `tools/skins-menu.test.mjs`), and `texts`,
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,

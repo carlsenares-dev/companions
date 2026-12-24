@@ -18,7 +18,7 @@ import { petalsOf } from './hearts.js';
 
 const PEARL = ['#FFF2E2', '#F8D3B4', '#E2A47E', '#B9744E', '#F2C14E'];   // light, main, rib, deep, gold
 export const FOAM = ['#FFFFFF', '#EEFAF8', '#CDEFEA', '#A4DED7'];
-const R = 15;                // the fan's radius, her pixels
+const R = 12;                // the fan's radius, her pixels
 const RIBS = 11, SPREAD = 1.3;   // its ribs, and how far either way from straight up it spreads (radians)
 const SPEED = 46;            // how fast it sails, her pixels per second
 
@@ -52,7 +52,7 @@ function shellProp(me, x, y) {
   // The foam, in front of the shell's foot and her feet.
   o.drawFront = now => {
     if (o.foam <= 0) return;
-    const ctx = env.ctx, s = me.s, n = Math.round(19 * o.foam), tick = Math.floor(now / 140);
+    const ctx = env.ctx, s = me.s, n = Math.round(16 * o.foam), tick = Math.floor(now / 140);
     for (let k = -n; k <= n; k++) {
       const h = hash(k, 5, tick), up = Math.round((1 - (Math.abs(k) / (n + 1)) ** 2) * 3 * o.foam + h * 0.8);
       for (let r = 0; r <= up; r++) {
@@ -77,7 +77,7 @@ function fizz(me, x, y, n = 6) {
 function breeze(me, x, y, dir, roses) {
   const s = me.s;
   if (Math.random() < 0.25) fx.emit({ kind: 'square', x: x - dir * rand(10, 16) * s, y: y - rand(4, 18) * s, vx: dir * rand(20, 30) * s, vy: 0, life: rand(200, 320), size: 0.5, color: '#FFFFFF', fade: 0.7 });
-  if (Math.random() < 0.12) fx.emit({ kind: 'square', x: x - dir * rand(8, 14) * s, y: y - rand(6, 22) * s, vx: dir * rand(10, 18) * s, vy: rand(-2, 3) * s, g: 3 * s,
+  if (Math.random() < 0.12) fx.emit({ kind: 'square', x: x - dir * rand(8, 14) * s, y: y - rand(5, 17) * s, vx: dir * rand(10, 18) * s, vy: rand(-2, 3) * s, g: 3 * s,
     life: rand(800, 1200), size: rand(0.5, 0.8), color: pick(roses), wobble: true, fade: 0.95 });
 }
 

@@ -38,7 +38,8 @@ import { takeDrops } from './files.js';
 //   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js),
 //   copy (of: maker/copy.js: copyOf, offered: maker/editor/from-companion.js: canCopy; without it nothing of ours is offered as a copy on its page) },
 //   beside `made`: with it a person can color companions here. The editor stands over the list and the page; without it
-//   there is no trace of it.
+//   there is no trace of it. With `skins` in it, { menu (skins-menu.js: createSkinsMenu), skins (maker/own-skins.js: createSkins),
+//   open (maker/editor/skin-editor.js: createSkinEditor) }, a person can color skins of their own, too, on a companion's page.
 // notices(): what the host has to say about the whole menu, [{ text, close() }], above the page until it's closed
 //   (without close: for as long as the host lists it).
 // openSource(): opens the page where the code is (ui/source-code.js), for a host in which a link can't.
@@ -82,7 +83,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   container.append(top, said, body);
   const undo = createUndo({ container, redraw: queue });
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost, goTo,
-    show: id => choose(id),
+    show: id => choose(id), skins: () => ownSkins, sees, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     leavePage: id => {
       if (isNarrow()) showList();
@@ -96,7 +97,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     isOurs: target => container.contains(target) || isFree(),
     opened: el => {
       undo.clear();
-      mine.left();
+      wentOn();
       Object.assign(state, { behind: state.view, view: 'maker', pop: null });
       body.toggleAttribute('data-maker', true);
       body.append(el);
@@ -109,6 +110,10 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       Object.assign(state, { view: state.behind, behind: null });
       if (state.view === 'make') mine.loadDeleted();
     } });
+  const ownSkins = (maker && drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw: queue, focus: focusLost,
+    show: id => choose(id), sees, deletedChanged: mine.loadDeleted })) || null;
+  // Another page is open now: what was said on the last one is over.
+  function wentOn() { mine?.left(); ownSkins?.left(); }
   // The editor's place isn't the menu's to draw, to measure or to look for something in.
   const inMaker = node => !!node?.closest?.('.companion-maker');
   const ours = selector => [...container.querySelectorAll(selector)].filter(node => !inMaker(node));
@@ -238,6 +243,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       get room() { return main.clientWidth ? main.clientWidth - (isNarrow() ? 48 : 84) : Infinity; },
       undoable: (from, what, partial) => undoable(from, what, Object.keys(partial)[0], () => runtime.setCompanion(state.chosen.design.id, partial)),
       say: undo.say, hold,
+      ownSkins: me => ownSkins?.row(me) ?? null,
     },
     onScreen, underSwitch,
     toggleOnScreen: me => toggleOnScreen(me),
@@ -330,6 +336,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // Another page starts at its top.
   const shownPage = (view = state.behind ?? state.view) => (view === 'companion' ? state.chosen.design.id : view);
   const rowsOf = () => [...page.querySelectorAll('.strip, .index-in, .away')];
+  // Whether somebody sees this page now: not behind the editor, and not behind the list on a phone.
+  function sees(which) { return state.view !== 'maker' && shownPage() === which && !(isNarrow() && container.dataset.pane === 'list'); }
   let drawnPage = null;
   function scrolled() {
     const listTop = roster.list.scrollTop, pageTop = main.scrollTop, rows = rowsOf().map(row => [row.scrollLeft, row.scrollTop]);
@@ -460,7 +468,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     if (!Object.hasOwn(all, id)) return false;
     maker?.leave();
     const changed = state.chosen !== all[id] || state.view !== 'companion';
-    if (changed) { undo.clear(); mine?.left(); }
+    if (changed) { undo.clear(); wentOn(); }
     Object.assign(state, { chosen: all[id], view: 'companion', pop: null, more: changed ? false : state.more });
     showPage();
     roster.scrollTo(all[id]);
@@ -471,7 +479,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function openApp(section) {
     maker?.leave();
     undo.clear();
-    mine?.left();
+    wentOn();
     Object.assign(state, { view: 'app', pop: null });
     showPage();
     main.scrollTop = 0;
@@ -482,7 +490,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // The page that makes a companion of the person's own.
   function openMake() {
     maker?.leave();
-    if (state.view !== 'make') { undo.clear(); mine.left(); }
+    if (state.view !== 'make') { undo.clear(); wentOn(); }
     Object.assign(state, { view: 'make', pop: null });
     mine.loadDeleted();
     showPage();
@@ -499,6 +507,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function destroy() {
     if (!alive) return;
     maker?.destroy();
+    ownSkins?.destroy();
     alive = false;
     off(); offDestroy(); offDrops?.(); unheard(); mine?.destroy();
     undo.destroy();
@@ -530,8 +539,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     },
     takeFiles: files => mine?.takeFiles(files),   // files that were dropped before the menu was there
     // Before the host closes it: takes over what is typed or picked but not kept yet, and resolves once nothing is
-    // under way any more (files still opening, changes on their way to the host). Never rejects.
-    finish: async () => { await Promise.all([maker?.finish(), mine?.finish()]); },
+    // under way any more (files still opening, changes on their way to the host): to words for what somebody colored and would lose
+    // now (visits.js), or to null. Never rejects.
+    finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
     unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
   };
 }

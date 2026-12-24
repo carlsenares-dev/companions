@@ -38,7 +38,7 @@ import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft, home } from '../engine/world.js';
 import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/travel.js';
-import { skyWindowsFit } from '../engine/skywindows.js';
+import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import { play as playWithPointer } from '../engine/pointer.js';
@@ -359,9 +359,9 @@ export function createShowMe(rt) {
     } else partnerId = partnerOf(me, key, away);
     if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
-    const equipped = !FIGHTS.has(key) || !!rt.fights.code || await rt.fights.bring();
+    const equipped = FIGHTS.has(key) ? !!rt.fights.code || await rt.fights.bring() : key !== 'skywindows' || await bringSky();
     if (rt.destroyed() || !rt.started()) return no('paused');
-    if (!equipped) return no('failed');                        // a fight, and the fights can't be had
+    if (!equipped) return no('failed');                        // a fight or the sky windows, and they can't be had
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.

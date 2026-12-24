@@ -11,7 +11,7 @@ import { props } from '../stage.js';
 import { crumbs, moundOf } from './burrow.js';
 
 const WATCH = 3600;                           // how long an eye keeps watch, ms
-const deep = me => clamp(1 - 6 / (me.shape.bh + me.shape.leg), 0, 1);   // in the ground up to its stalks
+const deep = me => clamp(1 - 5 / (me.shape.bh + me.shape.leg), 0, 1);   // in the ground up to its stalks
 
 async function dig(g, mound, to, ms) {
   const me = g.me, x0 = me.x, from = me.sink;
@@ -32,7 +32,7 @@ export default {
   label: 'Sleeps with one eye open',
   sleep: {
     // The z's come from the eye that's asleep.
-    zeds: me => ({ x: me.x + (me.pose.variant === 'winkl' ? 6 : -4) * me.s, y: me.y - 7 * me.s }),
+    zeds: me => ({ x: me.x + (me.pose.variant === 'winkl' ? 5 : -3) * me.s, y: me.y - 6 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       setShape(me, 'normal', 'front');

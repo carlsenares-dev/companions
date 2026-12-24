@@ -199,10 +199,10 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
       await quick.ready(); await quick.key('b');
       quick.send('pointerdown', first); quick.send('pointerup', first); quick.one('.ed-back').click();
       check('a stroke is told before “Back”, also in the same moment', order.join() === 'kept,back', { order });
-      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 4)); quick.send('pointerup', first); dispatchEvent(new PageTransitionEvent('pagehide'));
+      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 1)); quick.send('pointerup', first); dispatchEvent(new PageTransitionEvent('pagehide'));
       check('and before the page is left', order.join() === 'kept,back,kept', { order });
       await frame(); await frame();
-      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 8)); quick.send('pointerup', first); quick.one('[data-focus="use"]').click();
+      quick.send('pointerdown', quick.find({ key: 'front', letter: 'D' }, 'front', 4)); quick.send('pointerup', first); quick.one('[data-focus="use"]').click();
       check('and before “Use it” is done', await until(() => order.includes('done')) && order.slice(3).join() === 'kept,done', { order });
       const undoing = () => quick.one('[data-focus="undo"]');
       undoing().focus();
@@ -231,7 +231,8 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
         for (const id of ['medusa', 'kratt', 'clawd']) {
           let me = null;
           try {
-            me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); seeing(me, `${id}`);
+            // (Where a scroll bar takes room, the grid has its size one frame after what is beside it.)
+            me = await open(id, { size }); await until(() => me.one('.ed-color')); await frame(); await frame(); await frame(); seeing(me, `${id}`);
             if (id === 'clawd') continue;
             // (So little that the side and some poses ask for a look.)
             await me.click('[data-focus="tool:pencil"]'); await me.stroke([me.find({ key: 'front' }, 'front', 60), me.find({ key: 'front' }, 'front', 63)]); await until(() => me.told.length); await frame(); seeing(me, `${id}, the pencil`);

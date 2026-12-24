@@ -16,7 +16,7 @@ import { petalsOf, petals, floatHeart } from './hearts.js';
 import { doveProp, flyDove, skyBy } from './doves.js';
 
 const GREEN = ['#4E9A4F', '#2F6B36', '#7CC36F'];
-const HALF = 10, TALL = 24;      // the arch: how far either side of her its posts stand, and how high its top is (her pixels)
+const HALF = 9, TALL = 19;       // the arch: how far either side of her its posts stand, and how high its top is (her pixels)
 const STEPS = 30;                // pixels along each half, from the ground to the top
 
 // A point along one half of the arch (side -1 or 1), t from the ground (0) to the top (1): up the
@@ -98,7 +98,7 @@ export default {
         gear.next = now + rand(1800, 3200);
         const s = me.s;
         if (Math.random() < 0.5) petals(me, me.x + rand(-6, 6) * s, me.y - (TALL - 2) * s, 1, 2);
-        else floatHeart(me, me.x + 5 * s, me.y - 15 * s, { size: 0, vy: -4, life: 1400 });
+        else floatHeart(me, me.x + 5 * s, me.y - 12 * s, { size: 0, vy: -4, life: 1400 });
       }
     },
     async wakeUp(g) {

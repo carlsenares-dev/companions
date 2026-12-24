@@ -520,7 +520,7 @@ const GLYPH_SPOTS = [
   ['cerberus', '#g-wide1', ':t0', 0, 'sit'],                 // wide bodies at line ends
   ['docker', '#g-wide2', ':t0', 0, 'sit'],
   ['almost', '#g-wide3', ':t0', 0, 'sit'],
-  ['axolotl', '#g-wide4', ':t0', 0, 'sit'],                  // the widest
+  ['nessie', '#g-wide4', ':t0', 0, 'sit'],                   // the widest
 ];
 async function glyphs(cdp, base, size) {
   const ids = [...new Set(GLYPH_SPOTS.map(s => s[0]))].join(',');

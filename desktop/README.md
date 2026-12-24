@@ -168,7 +168,9 @@ Known limits of what is kept:
   reads them from memory (`app/store.js`); a change is sent to native code, saved (about half a
   second later, written whole into a temporary file that then replaces `settings.json`; at once
   on Quit and when Windows ends the session) and passed to every other page, which applies it to
-  its runtime. So a change in the settings window shows at once on every monitor.
+  its runtime. So a change in the settings window shows at once on every monitor. One that the app refuses (too long,
+  or too many of them) stays in the page it was made in, and no other page hears of it. The store knows it as not saved
+  (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more.
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
@@ -1165,7 +1167,9 @@ window knows both; a deleted one is gone, comes back with Undo, and deleted agai
 next start; and a change made just before Quit is saved. In the
 editor every animation to pick gets its picture, and one that is picked there ("Chases its tail", for
 "Now and then") is in the companion's file after "Use it", and is what the companion on the screen plays,
-to its end, when Show me asks for it; that companion is then deleted. The drop is a drop event with a real
+to its end, when Show me asks for it; that companion is then deleted. A skin for Bit that is colored when the window closes, in
+the same moment, is on Bit's page as unfinished afterwards; where it can't be saved the window stays open and says so, and closes
+as soon as it can. The drop is a drop event with a real
 `File` in it, given to the page. Whether the web view hands the page a file dragged from the system has to
 be tried by hand.
 
@@ -1522,7 +1526,8 @@ of these once.
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
   together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
-  the drawings somebody still works on, and `tests/drawing.test.mjs` coloring one in the window.
+  the drawings somebody still works on, `tests/drawing.test.mjs` coloring one in the window, and
+  `tests/skins.test.mjs` a skin for one.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.

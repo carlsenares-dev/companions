@@ -16,7 +16,8 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 // ctx: { made, runtime, container, undo (undo.js), redraw(), show(id) opens a companion's page, showMake() the
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
-//   menu's, hold(on) keeps the page from being drawn }.
+//   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null,
+//   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, or "make" }.
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
@@ -263,8 +264,11 @@ export function createMadeMenu(ctx) {
   }
 
   // ---------- deleting, and what was deleted ----------
-  const bin = createDeleted({ made, redraw, during, focus: ctx.focus, say: undo.say,
-    isBack({ id, rev, name }, back) {
+  const itsSkins = () => ctx.skins?.() ?? null;
+  const bin = createDeleted({ made, runtime, redraw, during, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, skins: itsSkins,
+    isBack(row, back, isHere) {
+      if (row.kind) return itsSkins()?.isBack(row, back, isHere) ?? false;
+      const { id, rev, name } = row;
       if (rev === null && !all[back.id]) return false;         // (an unfinished one of its own: it's further up on this page)
       if (rev !== null) {
         const last = state.deleted.get(id);
@@ -272,9 +276,13 @@ export function createMadeMenu(ctx) {
         state.deleted.delete(id);
         if ((last?.rev === rev && last.wasOn) || back.unsaved) tellScreen(id, back);
       }
-      const isSaid = rev !== null && tellDraft(id, back);
+      const words = rev === null ? null : tellDraft(id, back);
+      if (!isHere) {
+        ctx.tell(words ? `${nameOf(id)}: ${words}` : t('made.isBack', { name: nameOf(id) }));
+        return true;
+      }
       ctx.show(id);
-      if (!isSaid) undo.say(t('made.isBack', { name: nameOf(id) }));
+      if (!words) undo.say(t('made.isBack', { name: nameOf(id) }));
       ctx.focus(rev === null ? `continue:${id}` : placeOf(id));
       return true;
     } });
@@ -319,12 +327,12 @@ export function createMadeMenu(ctx) {
     if (failed) undo.say(failed);
   }
   // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted (asked for again, only that is
-  // brought back), or go on as one of its own. Gives whether there was something of that to say.
+  // brought back), or go on as one of its own. Gives what there was of that to say, or null.
   function tellDraft(id, { draft, beside }) {
     if (draft) state.halfBack.add(id); else state.halfBack.delete(id);
-    const words = draft ? t('made.draft.notBack') : beside?.text;
+    const words = (draft ? t('made.draft.notBack') : beside?.text) ?? null;
     if (words) undo.say(words);
-    return !!words;
+    return words;
   }
   const placeOf = id => (state.halfBack.has(id) ? 'made:draftBack' : 'hero:onScreen');
   const draftBack = during(async id => {
