@@ -95,7 +95,7 @@ const ENGINES = {
   WebKit: process.platform === 'darwin' && (work => inWebKit(work, positionals)),
   ...(process.platform === 'darwin' && sized.length && { 'WebKit, with scroll bars that take room': work => inWebKit(work, sized, { ...process.env, BARS: 'always' }) }),
   Chrome: CHROME && (async work => {
-    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
       '--window-size=1040,840', '--remote-debugging-pipe', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
     const ended = new Promise(done => { child.on('exit', done); child.on('error', done); });

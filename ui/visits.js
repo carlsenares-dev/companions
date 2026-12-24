@@ -17,12 +17,14 @@
 //   visits.next()                              something is being opened that needs a moment. Gives a function: whether it's still wanted
 //   visits.during(promise)                     something is under way that a window that closes waits for. Gives the promise
 //   visits.tell(text)                          says it above the menu until it's closed
+//   visits.turn                                a number that changes whenever something is opened or left: as long as it's the same, what
+//                                              was being opened then is still wanted
 //   isOpen, leave, notices, finish, focus, unsaved: as the panel asks for them
 //
 // A visit (v below) has what begin was given: id, which changes when it goes on as another one; from, the key (data-focus) of what
 // opened it; label, for its place; and whatever its kind needs itself, for example whose skin it is. Besides these it has
 //   el, editor      its place, and what `open` gave
-//   last            the last step the editor told, { [what]: …, name }, or null
+//   last            the last step the editor told, { [what]: …, name, why }, or null
 //   isOut           "Use it" went through, and it stayed open with what was colored since
 //
 // Wherever a kind is asked about something that need not be a visit, `one` is anything with an id, as the kind has it: a visit, one of
@@ -49,10 +51,14 @@
 //                           that is on the grid. It has been told as a step already, if it was one
 //   through(v, answer)      "Use it" went through, whether the editor is still open or not: nothing in here opens a page or moves the focus
 //   lost(v, { why, refused })       words for what would be lost now, or null. It's asked when the newest step isn't kept anywhere:
-//                           there was nothing to keep, and the editor said why, or it was refused and isn't in `unsent`, so nobody tries
-//                           again. While the editor is open it only has the refusal above the menu (of the rest its own bar speaks).
-//                           Once it's left these words stand there, and a window that closes hears them (finish). With `lost`, a
+//                           there was nothing to keep, and the editor said why, or it was refused and isn't in `unsent` for that, so
+//                           nobody tries again. While the editor is open it only has the refusal above the menu (of the rest its own bar
+//                           speaks). Once it's left these words stand there, and a window that closes hears them (finish). With `lost`, a
 //                           window that closes waits for the answer to every step
+//
+// Only the newest step counts, since all that was colored is in it. An answer about an older one says nothing of it, and an older one is
+// never sent again. When the newest was refused and nobody tries it again, it's sent once more when somebody leaves or can be gone soon:
+// what was in its way can be over by now. What is said then goes by that answer.
 import { companionName } from './content.js';
 import { h } from './dom.js';
 import { colorsOf } from './swatches.js';
@@ -62,9 +68,9 @@ import { lookFor } from '../engine/skins.js';
 export function createVisits(ctx) {
   const { drafts, runtime, undo, redraw } = ctx;
   const kinds = [];
-  let visit = null;                          // besides what is said above: { kind, refused, no, note, moved, off() }
+  let visit = null;                          // besides what is said above: { kind, count, known, no, note, moved, off() } (count, known, no: step)
   let turn = 0;                              // counts what is opened and left: an opening that was overtaken doesn't come any more
-  const uses = new Set();                    // the visits whose "Use it" is under way, also one that was left meanwhile
+  const uses = new Map();                    // the visits whose "Use it" is under way, also one that was left meanwhile -> the number of the step that is in it
   const said = [];                           // what stays above the menu until it's closed: { text, isLoss }
   // Every "Use it", and whatever else a kind says, until it's answered, also when the editor was left meanwhile (finish). The
   // one that is still being checked in the editor counts from the press on.
@@ -82,6 +88,9 @@ export function createVisits(ctx) {
 
   const isIt = (v, kind, one) => v?.kind === kind && kind.isAbout(v, one);
   const unsentOf = v => v.kind.unsent().filter(one => v.kind.isAbout(v, one));
+  // (What waits there can be an older step, with another reason or none. One that goes on as another one, and couldn't be kept as
+  // that, waits there under its new id, of which the visit only hears once it's kept.)
+  const isTried = (v, { id = v.id, refused }) => [...unsentOf(v), ...unsentOf({ ...v, id })].some(({ text }) => text === refused?.text);
   const isNo = answer => !!answer.refused || answer.became === 'refused';
   // How the bar says what became of a step (maker/editor/editor.js: onChange). Why it isn't kept stands above the menu.
   const inBar = answer => (isNo(answer) ? false : answer.became === 'empty' || answer.became === 'discarded' ? null : true);
@@ -90,8 +99,8 @@ export function createVisits(ctx) {
   // ---------- opening one ----------
   function begin(kind, given) {
     leave();
-    const v = visit = { ...given, kind, last: null, isOut: false, refused: false, no: null, note: null, moved: null };
-    v.refused = unsentOf(v).some(({ text }) => text);
+    const v = visit = { ...given, kind, last: null, isOut: false, count: 0, known: 0, no: null, note: null, moved: null }, waits = unsentOf(v).find(({ text }) => text);
+    if (waits) v.no = { why: null, refused: waits, isTried: true };
     v.el = h('section', { class: 'companion-maker', 'aria-label': v.label });
     ctx.opened(v.el);
     try {
@@ -149,28 +158,26 @@ export function createVisits(ctx) {
     .map(({ design, skin }) => ({ name: companionName(design), colors: colorsOf(design, lookFor(design, skin)) }));
 
   // ---------- its steps ----------
-  // v.no: why the newest one isn't kept, { why, refused } as for `lost`, or null: it is, or it isn't answered yet.
+  // They have numbers. count: the newest one's; known: that of the newest one that was answered; no: why that one isn't kept, null when
+  // it is, else { why, refused } as for `lost`, and isTried: it's in `unsent` for that, so it's tried again.
   function step(v, colored, name, why = null) {
-    const { kind } = v, about = v.last = { [kind.what]: colored, name };
-    v.no = !colored && why ? { why } : null;
+    const { kind } = v, n = ++v.count;
+    v.last = { [kind.what]: colored, name, why };
     const asked = kind.keep(v, colored, name, why);
     if (kind.lost) during(asked);
     return asked.then(answer => {
-      if (kind.lost && v.last === about) answered(v, answer);
+      answered(v, n, answer, colored ? null : why);
       return inBar(answer);
     });
   }
-  // (Whoever listens to the drafts hears of what they were sent, and not of a step that was refused before that.)
-  function answered(v, answer) {
-    const had = v.refused;
-    if (isNo(answer)) v.no = { ...v.no, refused: answer.refused };
-    v.refused = isNo(answer);
-    if (visit !== v) { if (v.refused) sayLoss(v); } else if (v.refused || had) redraw();
+  function answered(v, n, answer, why = null) {
+    if (n < v.known) return;
+    const had = v.no;
+    v.known = n;
+    v.no = isNo(answer) ? { why, refused: answer.refused, isTried: isTried(v, answer) } : why && { why };
+    if (visit !== v) sayLoss(v); else if (had || v.no) redraw();
   }
-  function lossOf(v) {
-    const { kind, no } = v;
-    return no && kind.lost && !(no.refused && unsentOf(v).length) ? kind.lost(v, no) : null;
-  }
+  const lossOf = v => (v.no && v.known === v.count && !v.no.isTried && v.kind.lost?.(v, v.no)) || null;
   // (While "Use it" is under way, what is on the grid can still be kept with that.)
   function sayLoss(v) {
     const words = uses.has(v) ? null : lossOf(v);
@@ -178,10 +185,13 @@ export function createVisits(ctx) {
   }
 
   // ---------- leaving ----------
-  // What is open is kept: it's told as a step.
+  // What is open is kept: it's told as a step. One that was refused for good is sent once more, unless "Use it" has it. (The bar hears of
+  // that only from here.)
   function takeOver(v) {
-    const about = v.editor.now();
+    const about = v.editor.now(), { no, last, count } = v;
     v.kind.leaving?.(v, about);
+    if (!no?.refused || no.isTried || v.known < count || uses.get(v) === count) return;
+    step(v, last[v.kind.what], last.name, last.why).then(bar => { if (visit === v && v.count === count + 1) v.editor.kept(bar); });
   }
   // Ends it, whichever way somebody goes: what is open is kept, and sent right away. Says whether there was one.
   function leave() {
@@ -213,14 +223,15 @@ export function createVisits(ctx) {
     const { kind } = v;
     v.note = v.moved = null;
     v.last ??= about;
-    uses.add(v);
+    const n = isLast(v, about) ? v.count : 0;                  // (0: there are newer ones, and which it was doesn't matter)
+    uses.set(v, n);
     const asked = kind.use(v, about);
-    if (!isLast(v, about)) step(v, v.last[kind.what], v.last.name, v.no?.why);   // (colored while this was checked)
+    if (!isLast(v, about)) step(v, v.last[kind.what], v.last.name, v.last.why);   // (colored while this was checked)
     redraw();
     const answer = await asked.finally(() => uses.delete(v)), why = answer.refused?.text ?? null, moved = answer.became === 'as-new' ? answer.text : why && v.moved;
     v.id = answer.id ?? v.id;
-    if (!why && isLast(v, about)) v.no = null;
-    const isSaid = !!why && unsentOf(v).some(({ text }) => text === why);
+    if (!why) answered(v, n, answer);
+    const isSaid = !!why && isTried(v, answer);
     if (visit !== v) {
       for (const words of [!isSaid && why, moved]) if (words) tell(`${kind.nameOf(v)}: ${words}`);
       if (!why) kind.through?.(v, answer);
@@ -260,7 +271,7 @@ export function createVisits(ctx) {
   }
   function heard(kind, one) {
     if (one.became === 'as-new') {
-      const before = { ...one, id: one.from }, used = [...uses].find(v => isIt(v, kind, before));
+      const before = { ...one, id: one.from }, used = [...uses.keys()].find(v => isIt(v, kind, before));
       if (isIt(visit, kind, before)) visit.id = one.id;
       if (used) Object.assign(used, { id: one.id, moved: one.text });          // (what came of "Use it" says it)
       else tell(isIt(visit, kind, one) ? one.text : `${kind.nameOf(one)}: ${one.text}`);
@@ -268,11 +279,13 @@ export function createVisits(ctx) {
     const v = visit;
     if (!isIt(v, kind, one)) return false;
     if (!one.became && !one.refused) return true;
-    // (A later try, long after the step was answered: the bar doesn't know of it yet.)
-    const isLate = v.refused && !unsentOf(v).length;
-    if (isNo(one)) v.refused = true;
-    else if (isLate) { v.refused = false; v.no = v.no?.why ? { why: v.no.why } : null; v.editor.kept(inBar(one)); }
-    if (isLate || isNo(one)) redraw();
+    // (It's about what the drafts have, which needn't be the newest step: that one's answer comes to `step`. Only of a later try, long
+    // after that, the bar doesn't know yet.)
+    const { no } = v;
+    if (isNo(one)) { if (!no || no.isTried) v.no = { why: null, refused: one.refused, isTried: true }; }
+    else if (!no) return true;
+    else if (no.isTried && !unsentOf(v).length) { v.no = null; v.editor.kept(inBar(one)); }
+    redraw();
     return true;
   }
 
@@ -283,6 +296,7 @@ export function createVisits(ctx) {
     },
     next, during, tell, leave, notices,
     get isOpen() { return visit !== null; },
+    get turn() { return turn; },
     focus() { visit?.editor.focus(); },
     // Before the host closes the menu: what is open is taken over before this returns, and sent. While something is under way,
     // once more after it. The editor stays, in case the window does. Resolves to words for the first thing that would be lost with

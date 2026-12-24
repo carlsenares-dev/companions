@@ -19,22 +19,20 @@ class PageEvent {
 }
 class CustomEvent extends PageEvent { constructor(type, { detail = null, ...more } = {}) { super(type, more); this.detail = detail; } }
 class Target {
-  #hears = new Map(); #hearsFirst = new Map();                 // (first: on the way down to where it happens, `capture`)
-  addEventListener(type, does, options = {}) {
-    const { signal = null, capture = options === true } = options, hears = capture ? this.#hearsFirst : this.#hears;
-    if (!hears.has(type)) hears.set(type, new Set());
-    hears.get(type).add(does);
+  #hears = new Map();
+  addEventListener(type, does, { signal = null } = {}) {
+    if (!this.#hears.has(type)) this.#hears.set(type, new Set());
+    this.#hears.get(type).add(does);
     signal?.addEventListener('abort', () => this.removeEventListener(type, does));
   }
-  removeEventListener(type, does) { for (const hears of [this.#hears, this.#hearsFirst]) hears.get(type)?.delete(does); }
-  forget() { this.#hears.clear(); this.#hearsFirst.clear(); }
-  hear(event, first = false) { for (const does of [...(first ? this.#hearsFirst : this.#hears).get(event.type) ?? []]) does.call(this, event); }
+  removeEventListener(type, does) { this.#hears.get(type)?.delete(does); }
+  forget() { this.#hears.clear(); }
+  hear(event) { for (const does of [...this.#hears.get(event.type) ?? []]) does.call(this, event); }
   dispatchEvent(event) {
     const path = [this];
     if (event.bubbles) for (let on = this.parentNode; on; on = on.parentNode) path.push(on);
     Object.assign(event, { target: this, path });
-    for (const on of path.toReversed()) { if (event.stopped) break; on.hear(event, true); }
-    for (const on of path) { if (event.stopped) break; on.hear(event); }
+    for (const on of path) { on.hear(event); if (event.stopped) break; }
     return !event.defaultPrevented;
   }
 }
