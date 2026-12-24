@@ -126,39 +126,6 @@ test('a warning that is settled while other files are still opening does not com
   assert.equal(m.said(), words('made.addedMany', { names: 'Kim 1, Kim 2' }));
 });
 
-// ---------- one made of an app's icon ----------
-const BARROW = { design: {}, source: {}, name: 'Barrow' };
-test('it is kept under an id of its own, its page opens and it is said; pressed "Use it" and gone elsewhere, it is only said', async t => {
-  for (const isHere of [true, false]) {
-    const wait = Promise.withResolvers(), asked = [];
-    const m = start(t, { addDrawn: async (id, what) => { asked.push([id, what]); await wait.promise; return m.on(id, what.name, null); } });
-    const done = m.menu.addMade(BARROW, () => isHere);
-    assert.equal(m.menu.unsaved(), true, 'a window that closes waits for it');
-    wait.resolve();
-    const [[id, what]] = asked;
-    assert.deepEqual([await done, what], [{ id }, BARROW]);
-    assert.match(id, /^my-[0-9a-z]{12}$/);
-    assert.deepEqual([m.shown, m.said(), m.menu.notices([])], [isHere ? [id] : [], words('made.added', { name: 'Barrow' }), []]);
-  }
-});
-
-test('it could not be made: the answer says why, and when nobody is there any more it stands above the menu until it is closed', async t => {
-  let refused = { code: 'too-many', text: 'Too many.' };
-  const m = start(t, { addDrawn: async () => { if (!refused) throw new Error('no'); return { refused }; } }), says = () => m.menu.notices([]).map(({ text }) => text);
-  assert.deepEqual(await m.menu.addMade(BARROW, () => true), { refused });
-  assert.deepEqual([says(), m.shown], [[], []]);
-  await m.menu.addMade(BARROW, () => false);
-  assert.deepEqual([says(), m.menu.notices([{ text: 'Barrow: Too many. Close again.' }])], [['Barrow: Too many.'], []], 'once, also when the host says it');
-  refused = { code: 'not-shown', text: 'Try another skin file.' };
-  assert.deepEqual(await m.menu.addMade(BARROW, () => true), { refused: { code: 'not-shown', text: STRINGS['apps.no.not-shown'] } }, 'no word of a skin');
-  await m.menu.addMade(BARROW, () => false);
-  m.menu.notices([])[0].close();
-  assert.deepEqual(says(), [`Barrow: ${STRINGS['apps.no.not-shown']}`]);
-  refused = null;
-  t.mock.method(console, 'error', () => {});
-  assert.deepEqual(await m.menu.addMade(BARROW, () => true), { refused: { code: 'failed', text: STRINGS['made.no.failed'] } });
-});
-
 // ---------- several deletes ----------
 test('each deleted one has its own Undo in its place, and one that fails leaves the others alone', async t => {
   const waits = { a: Promise.withResolvers(), b: Promise.withResolvers() }, no = { refused: { code: 'not-restored', text: 'No.' } };

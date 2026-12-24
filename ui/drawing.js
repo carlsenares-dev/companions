@@ -41,7 +41,7 @@ export function createDrawingMenu(ctx) {
 
   // ---------- the visit ----------
   // Its own: canChoose, nothing is there yet, so somebody may take a ready shape in it (leaving). way: which page of the first question
-  // it began from then, if any. opensWith: { source, name }. whenKept: see openNew.
+  // it began from then, if any. opensWith: { source, name }.
   const mine = visits.add({
     what: 'source',
     open: (v, on) => {
@@ -61,8 +61,8 @@ export function createDrawingMenu(ctx) {
     // its name: it's there again with one click.
     leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name); },
     // To where it was opened from; to its companion's page when it became one meanwhile, since that shows what isn't finished.
-    back({ id, from, isOut, whenKept }) {
-      if (isOut) ctx.show(id); else if (whenKept && find(id)) whenKept(); else redraw();
+    back({ id, from, isOut }) {
+      if (isOut) ctx.show(id); else redraw();
       ctx.focus(from, `continue:${id}`, `roster:${id}`, 'made:color');
     },
     through: ({ id }, answer) => ctx.tellScreen(id, answer),
@@ -74,7 +74,7 @@ export function createDrawingMenu(ctx) {
     },
   });
   const isOn = id => runtime.getOptions().companions.includes(id);
-  const begin = (id, { source, name }, from, canChoose, whenKept = null) => mine.begin({ id, from, canChoose, way: null, whenKept, opensWith: { source, name }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
+  const begin = (id, { source, name }, from, canChoose) => mine.begin({ id, from, canChoose, way: null, opensWith: { source, name }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
 
   // from: the key (data-focus) of what opened it.
   async function open(id, from) {
@@ -105,13 +105,10 @@ export function createDrawingMenu(ctx) {
     undo.say(t('made.copying', { name }));
     redraw();
   }
-  // A new one that is there already, { source, name } (made of an app's icon: app-icons.js). whenKept(): opens the page the way back leads
-  // to once something was changed, and so is kept: one that has it among the unfinished ones.
-  const openNew = (what, from, whenKept) => { begin(newMadeId(), what, from, false, whenKept); };
   // A new one from a picture somebody has (a File): the editor opens on the page for that, with the picture on it. That page
   // hears of it by an event (OPEN_PICTURE in maker/editor/start.js), as createEditor has no option for it.
-  function openPicture(file, from, whenKept) {                 // (whenKept: as for openNew)
-    const v = begin(newMadeId(), { source: null, name: '' }, from, true, whenKept);
+  function openPicture(file, from) {
+    const v = begin(newMadeId(), { source: null, name: '' }, from, true);
     if (v) tellStart(v, 'picture', file);
   }
   // Tells the first question something, when that or one of its pages is on the screen. Gives whether it did it.
@@ -244,7 +241,7 @@ export function createDrawingMenu(ctx) {
     },
     draw,                                    // a new one, as from its button on "Make your own"
     openDraft: id => open(id, `roster:${id}`),
-    openCopy, openNew, openPicture,
+    openCopy, openPicture,
     // Files that were dropped on the menu. True when the first question is there and takes them, for a picture to begin with (DROPPED in
     // maker/editor/start.js). When that turns out to be a player skin, it calls otherwise().
     takeFiles: (files, otherwise) => !!mine.open && tellStart(mine.open, 'dropped', { files, otherwise }),
