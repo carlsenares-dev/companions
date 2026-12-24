@@ -4,7 +4,7 @@
 //   node --test desktop/tests/own-closing-outside.test.mjs
 //   CLOSINGS=60 CLOSINGS_FROM=0 node --test desktop/tests/own-closing-outside.test.mjs      so many by chance, from that number on (or behind the file's name: node … 60 0)
 //   CLOSING_OF=rename,pick                                                                  only the steps with one of these words in them
-import { BIT, CLAWD, PEBBLE, atOnce, call, chosenIn, cleanly, colored, draftOf, draftsIn, drawn, fileOf, filesIn, idFor, made, said, skinFile, sleep, small, start, times, tinted } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { BIT, CLAWD, PEBBLE, atOnce, call, chosenIn, cleanly, colored, draftOf, draftsIn, drawn, fileOf, filesIn, idFor, inHex, made, said, skinFile, sleep, small, start, times, tinted } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launchBrowser } from '../../web/test/harness.mjs';
@@ -89,8 +89,10 @@ const STEPS = {
   'Clawd gets another walk': { thing: SCUTTLE, needs: ['store_set'], uses: ['Clawd'], calls: () => [['animations', 'pick', CLAWD, 'walk', SCUTTLE.id]], is: kept => chosen(kept, SCUTTLE) },
 
   'a drawing of a companion is colored for the first time': { new: { name: 'Pumpernickel' }, needs: ['draft_save'], again: true, before: (page, its) => Object.assign(its, { id: newMadeId(), name: 'Pumpernickel' }), calls: its => [['drafts', 'keep', its.id, small(), 'Pumpernickel']], is: (kept, its) => draftOf(kept, its.id)?.name === 'Pumpernickel' },
+  // (Only together with others, below.)
+  'a companion somebody made is renamed': { apart: true, thing: { id: PEBBLE, name: 'Pebble' }, needs: ['made_save'], to: 'Boulder', calls: () => [['made', 'change', PEBBLE, { name: 'Boulder' }]], is: kept => file(kept, { id: PEBBLE }).name === 'Boulder' },
 };
-const only = process.env.CLOSING_OF?.split(','), NAMES = Object.keys(STEPS).filter(name => !only || only.some(word => name.includes(word)));
+const only = process.env.CLOSING_OF?.split(','), NAMES = Object.keys(STEPS).filter(name => !STEPS[name].apart && (!only || only.some(word => name.includes(word))));
 const nameOf = step => step.thing?.name ?? step.new.name, namesOf = step => [nameOf(step), step.to, step.also].filter(Boolean);
 
 // ---------- the window ----------
@@ -210,19 +212,74 @@ for (const [what, unfinished, other, command] of [['a skin', 'a skin that is kep
   });
 }
 
-scene('A choice that was refused, said and taken back before is nothing unsaved: the window goes when it’s closed.', async make => {
-  for (const [what, name, ...args] of [['skins', 'wear', BIT, skin.Ember.id], ['animations', 'pick', BIT, 'walk', play.March.id]]) {
+for (const [kind, renamed, unfinished] of [['skins', 'a skin is renamed', 'a skin that is kept is colored on'], ['animations', 'an animation is renamed', 'an animation that is kept is colored on'],
+  ['companions', 'a companion somebody made is renamed', 'a drawing of a companion is colored for the first time']]) {
+  const names = [renamed, unfinished];
+  // The app with both on their way, and what lets it answer.
+  const hangs = async make => {
+    const it = await make(names), answers = [];
+    for (const command of ['made_save', 'draft_save']) it.app.gates[command] = new Promise(done => answers.push(done));
+    await go(it, names);
+    assert.equal(await it.app.closeSettings(), false, 'the window stays');
+    const text = await said(it.page);
+    assert.deepEqual([named(text, names), text.includes(STRINGS['closing.settings'])], [[1, 1], false], text);
+    return { ...it, answer: () => { for (const done of answers) done(); } };
+  };
+  scene(`When the app doesn’t answer about the new name of one and the colors of another, the window that stays names both (${kind}), and closed again it goes.`, async make => {
+    const it = await hangs(make);
+    assert.equal(await it.app.closeSettings(), true);
+    assert.deepEqual(isDone(it, names), [false, false]);
+  });
+  scene(`When the app answers after all, both are saved, and the window says nothing of them any more (${kind}).`, async make => {
+    const it = await hangs(make);
+    it.answer();
+    await until(async () => !it.app.stayed && !(await said(it.page)).includes(STRINGS['closing.again']), 'nothing is unsaved any more, and the words go');
+    assert.equal(await it.app.closeSettings(), true);
+    assert.deepEqual(isDone(it, names), [true, true]);
+  });
+}
+const repainted = small(undefined, { colors: Object.fromEntries(Object.keys(small().colors).map((letter, i) => [letter, inHex(0x204060 + i)])) });
+for (const [what, its, calls] of [['A skin', skin.Plum, [keep(skin.Plum, 701), ['skins', 'rename', BIT, skin.Plum.id, 'Damson']]], ['An animation', play.Yawn, [keep(play.Yawn, 702), ['animations', 'rename', BIT, play.Yawn.id, 'Damson']]],
+  ['A companion', { id: PEBBLE, name: 'Pebble' }, [['drafts', 'keep', PEBBLE, repainted, 'Pebble'], ['made', 'change', PEBBLE, { name: 'Damson' }]]]]) {
+  scene(`${what} that is renamed and has unfinished colors at the same moment is named once when the app doesn’t answer.`, async make => {
+    for (const command of ['made_save', 'draft_save']) {
+      const { app, page } = await make([]);
+      if (its.id === PEBBLE) await call(page, 'drafts', 'open', PEBBLE); else await open(page, its);
+      app.never(command);
+      await atOnce(page, calls);
+      assert.equal(await app.closeSettings(), false);
+      const text = await said(page);
+      assert.equal(times(text, `${its.name}: `) + times(text, 'Damson: '), 1, `${command}: “${text}”`);
+    }
+  });
+}
+scene('A setting on its way is said beside a name, but not when it’s the skin or the animation that is named.', async make => {
+  const calm = ['runtime', 'setOptions', { activity: 'calm' }], hat = ['runtime', 'setCompanion', BIT, { outfit: { head: 'crown' } }], ember = ['skins', 'wear', BIT, skin.Ember.id], march = ['animations', 'pick', BIT, 'walk', play.March.id];
+  for (const [calls, name, isSaid] of [[[ember], 'Ember', 0], [[march], 'March', 0], [[ember, calm], 'Ember', 1], [[march, hat], 'March', 1], [[['skins', 'rename', BIT, skin.Plum.id, 'Damson'], hat], 'Plum', 1]]) {
+    const { app, page } = await make([]);
+    app.never('store_set');
+    app.never('made_save');
+    await atOnce(page, calls);
+    assert.equal(await app.closeSettings(), false);
+    const text = await said(page);
+    assert.deepEqual([times(text, `${name}: `), times(text, STRINGS['closing.settings'])], [1, isSaid], `${JSON.stringify(calls)}: “${text}”`);
+  }
+}, 120000);
+
+for (const [what, prepare, ...choice] of [['wear', null, 'skins', 'wear', BIT, skin.Ember.id], ['use', skin.Mossy, ...use(skin.Mossy, 703)], ['use', play.Snooze, ...use(play.Snooze, 704)], ['pick', null, 'animations', 'pick', BIT, 'walk', play.March.id],
+  ['turn', null, 'animations', 'turn', BIT, play.Twirl.id, false]]) {
+  scene(`A choice that was refused, said and taken back before is nothing unsaved: the window goes when it’s closed (${choice[0]}, ${what}).`, async make => {
     const { app, page } = await make([]), before = chosenIn(app.kept.store);
-    app.fail.store_set = true;
-    assert.equal(typeof (await call(page, what, name, ...args)).refused?.text, 'string');
-    app.fail.store_set = 0;
+    if (prepare) { await open(page, prepare); await call(page, ...keep(prepare, 700)); }
+    app.fail.store_set = true;                                 // (it refuses the old one, too: that is what it has)
+    assert.equal(typeof (await call(page, ...choice)).refused?.text, 'string');
     await sleep(300);
     assert.deepEqual(chosenIn(app.kept.store), before);
     const { skins } = await call(page, 'skins', 'list', BIT), { animations } = await call(page, 'animations', 'list', BIT);
-    assert.deepEqual([skins.find(row => row.worn).id, animations.find(row => row.on && row.as === 'walk').id], [before.skin, before.plays.walk], 'the window shows what the app has');
+    assert.deepEqual([skins.find(row => row.worn).id, animations.find(row => row.on && row.as === 'walk').id, animations.find(row => row.id === play.Twirl.id).on], [before.skin, before.plays.walk, true], 'the window shows what the app has');
     assert.equal(await app.closeSettings(), true, app.windows.settings && await said(page));
-  }
-});
+  });
+}
 
 for (const [kind, names] of [['skins', ['a skin is colored for the first time', 'a skin that is kept is colored on']], ['animations', ['an animation is colored for the first time', 'an animation that is kept is colored on']]]) {
   for (const [when, wait] of [['and is found full only now', 0], ['and was full already', 1500]]) scene(`When there is no room on the computer (${when}), the window that stays names both of two ${kind} with unfinished steps, and both are kept once there is room.`, async make => {
@@ -272,13 +329,12 @@ scene('A file with a skin or an animation that couldn’t be taken in is called 
   const text = await said(page);
   assert.deepEqual([[STEPS[names[0]].new.name, STRINGS['made.mySkin']], [STEPS[names[1]].new.name, STRINGS['made.myAnimation']], [STRINGS['made.myDrawing']]].map(all => all.reduce((sum, one) => sum + times(text, `${one}: `), 0)), [1, 1, 0], text);
 });
-// (The editor sends every change before “Use it”, so there is one that is kept already. Here there is none: only “Use it” itself brings the name.)
-for (const [what, takes] of [['skin', { name: 'Dusk' }], ['animation', { name: 'Tiptoe', as: 'walk' }]]) scene(`A new ${what} that is used without a step before it is called by the name it was used with when it can’t be saved.`, async make => {
+for (const [what, takes] of [['skin', { name: 'Dusk' }], ['animation', { name: 'Tiptoe', as: 'walk' }]]) scene(`A new ${what} that was colored, and is used at once, is called by the name it was given when it can’t be saved.`, async make => {
   const { app, page } = await make([]), its = {};
   await begin(page, its, takes);
   app.takes('made_save', 80);
   app.fail.made_save = true;
-  await atOnce(page, [use(its, 503)]);
+  await atOnce(page, [keep(its, 503), use(its, 503)]);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
   assert.equal(times(text, `${takes.name}: `), 1, text);

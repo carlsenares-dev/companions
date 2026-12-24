@@ -5,7 +5,7 @@
 //
 //   const skins = tracked(createSkins(…), 'companion-skin', { track, text });      // track: closing.js's; text(key): the menu's words
 //   skins.calls          for the menu
-//   skins.notKept()      what isn't kept yet of the unfinished ones, in words: ["Sunset: …"]. For when the window closes
+//   skins.notKept()      the unfinished ones that aren't kept yet, as this page knows it right now: [{ about: "Sunset", why, of }] (closing.js)
 //
 // (`keep` isn't among those: what it couldn't keep is what notKept says, and it would be said twice.)
 
@@ -29,14 +29,17 @@ export const unnamed = kind => KINDS[kind]?.unnamed ?? 'made.myDrawing';
 export function tracked(things, kind, { track, text }) {
   const { list, more } = KINDS[kind], calls = { ...things };
   const names = new Map();                   // "companion id" -> its name, also of one that isn't in the list while it's brought back
-  function nameOf(companion, which) {
-    const its = things.list(companion), id = which(its), key = `${companion} ${id}`;
+  // Which one it is ("companion id"), and its name.
+  function oneOf(companion, which) {
+    const its = things.list(companion), id = which(its), of = `${companion} ${id}`;
     const name = [...its[list], ...its.drafts, ...[its.missing ?? []].flat()].find(one => one.id === id && one.name)?.name;
-    if (name) names.set(key, name);
-    return names.get(key) ?? text(unnamed(kind));
+    if (name) names.set(of, name);
+    return { of, about: names.get(of) ?? text(unnamed(kind)) };
   }
-  for (const [call, about] of Object.entries({ ...Object.fromEntries(CALLS.map(call => [call, (its, id) => id])), ...more }))
-    calls[call] = (companion, ...given) => track(nameOf(companion, its => about(its, ...given)), things[call](companion, ...given));
-  const notKept = () => things.unsent().map(({ for: companion, id, name, text: why }) => `${name ?? nameOf(companion, () => id)}: ${why ?? text('closing.notYet')}`);
+  for (const [call, which] of Object.entries({ ...Object.fromEntries(CALLS.map(call => [call, (its, id) => id])), ...more })) calls[call] = (companion, ...given) => {
+    const { about, of } = oneOf(companion, its => which(its, ...given));
+    return track(about, things[call](companion, ...given), of);
+  };
+  const notKept = () => things.unsent().map(({ for: companion, id, name, text: why }) => { const { about, of } = oneOf(companion, () => id); return { about: name ?? about, why, of }; });
   return { calls, notKept };
 }

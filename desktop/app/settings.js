@@ -25,9 +25,10 @@ import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
-import { isMadeId } from '../engine/made-file.js';
+import { isMadeId, readKept, THING } from '../engine/made-file.js';
 import { keeps } from '../engine/lost.js';
 import { readIcon } from '../maker/app-icon/reader.js';
+import { choicesOf } from '../maker/choices.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
@@ -114,25 +115,31 @@ const drawing = createDrafts({ host, made: making });
 const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
   addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
   addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
-  takeIn: (text, how) => closing.track(how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  takeIn: (text, how) => closing.track(nameIn(text) ?? how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
   deleted: () => drawing.deleted(),
-  restoreDeleted: row => closing.track(row.name ?? t(unnamed(row.kind)), drawing.restoreDeleted(row)) };
+  restoreDeleted: row => closing.track(row.name ?? t(unnamed(row.kind)), drawing.restoreDeleted(row), row.for ? `${row.for} ${row.id}` : row.id) };
+// What a file from somebody is called: by the name in it, else by what is in it. Null for one that can't be read.
+function nameIn(text) {
+  const { kind, problem, ...file } = readKept(text);
+  return problem ? null : file[THING[kind]].name || t(unnamed(kind));
+}
 const names = new Map();                   // id -> its name, also of one that was deleted
 function nameOf(id) {
   const name = runtime.inspect.all[id]?.design.name;
   if (name) names.set(id, name);
   return names.get(id) ?? t('made.mySkin');
 }
-for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how), id);
 // (A companion's draft goes and comes back with it.)
-for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how));
-// What isn't kept yet of a drawing is asked for when the window closes (settled, below): not here, or one refused
+for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how), id);
+// What isn't kept yet of a drawing is asked for when the window closes (notSaved, below): not here, or one refused
 // save would be said twice.
 const drafts = { ...drawing };
-for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how));
+for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how), id);
 const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
 // The same for skins and animations, by the name of each.
 const own = { runtime, made: making, drafts: drawing, host }, words = { track: (...about) => closing.track(...about), text: t };
+const choices = choicesOf(runtime);        // (the ones they use, both)
 const skins = tracked(createSkins(own), 'companion-skin', words), animations = tracked(createAnimations(own), 'companion-animation', words);
 
 await making.ready;
@@ -301,15 +308,20 @@ if (debug) window.__companions = { runtime, store, config, panel, made, drafts, 
 // The access row draws its own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
 
+// Whether a setting is on its way to the app. A skin or an animation somebody chose is one, too, but that is said by its name (tracked.js).
+function isSettingUnderWay() {
+  const keys = store.underWay();
+  for (const id of choices.saving()) { const at = keys.indexOf(`companion.${id}`); if (at >= 0) keys.splice(at, 1); }
+  return keys.length > 0 || startBusy;
+}
 // The window is about to close (closing.js): everything changed here reaches the app first. Drawings are sent right
 // away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
-  async settled() {
-    const [unsent, notKept] = await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]);
-    return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.filter(({ kind }) => !kind).map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`),
-      ...skins.notKept(), ...animations.notKept()];
-  },
+  settled: () => Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]),
+  notSaved: () => [...(store.refused().length ? [{ why: t('closing.setting') }] : []),
+    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(),
+    ...(isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
 

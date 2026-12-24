@@ -17,11 +17,11 @@ const NOT = ['ready', 'canHave', 'whose', 'noMore', 'counts', 'list', 'open', 'k
 async function start(kind, files) {
   const world = skinWindows();
   for (const [id, text] of files) await world.disk.save(id, text, 0);
-  const window = await world.start(), said = [], things = window[kind];
-  const its = tracked(things, KINDS[kind], { text: t, track: (about, promise) => { said.push(about); return promise; } });
+  const window = await world.start(), said = [], ofs = [], things = window[kind];
+  const its = tracked(things, KINDS[kind], { text: t, track: (about, promise, of) => { said.push(about); ofs.push(of); return promise; } });
   // How many calls were tracked, and under which names, while `run` ran.
   const names = async run => { said.length = 0; const answer = await run(its.calls); return [said.slice(), answer.refused?.code ?? 'done']; };
-  return { world, window, things, ...its, names };
+  return { world, window, things, ofs, ...its, names };
 }
 const skin = (n, id, name) => [id, writeSkin({ for: 'bit', skin: colored(n, id, name) })], play = (n, id, as, name) => [id, writeAnimation({ for: 'bit', ...moved(n, id, as, name) })];
 
@@ -70,14 +70,14 @@ test('an animation\'s calls are about that animation: `pick` says its moment fir
 });
 
 for (const kind of ['skins', 'animations']) test(`what isn't kept yet is named, with why once it was refused (${kind})`, async () => {
-  const { window, things, notKept, names } = await start(kind, []), value = (n, id) => (kind === 'skins' ? colored(n, id) : moved(n, id));
+  const { window, things, notKept, names, ofs } = await start(kind, []), value = (n, id) => (kind === 'skins' ? colored(n, id) : moved(n, id));
   const [{ id: one }, { id: other }] = [await things.open('bit', { as: 'idle' }), await things.open('bit', { as: 'idle' })];
   assert.deepEqual(notKept(), []);
   const kept = [things.keep('bit', one, value(1, one), 'Sunset'), things.keep('bit', other, value(2, other), '')], none = STRINGS[kind === 'skins' ? 'made.mySkin' : 'made.myAnimation'];
-  assert.deepEqual(notKept().sort(), [`${none}: ${STRINGS['closing.notYet']}`, `Sunset: ${STRINGS['closing.notYet']}`].sort());
+  assert.deepEqual(notKept(), [{ about: 'Sunset', why: null, of: `bit ${one}` }, { about: none, why: null, of: `bit ${other}` }]);
   window.hook = (go, what) => { if (what === 'drafts.save') throw refusal('write-failed'); return go(); };
   await quietly(async () => { await things.flush(); await Promise.all(kept); });
-  assert.deepEqual(notKept().sort(), [none, 'Sunset'].map(name => `${name}: ${STRINGS['made.draft.no.write-failed']}`).sort());
+  assert.deepEqual(notKept(), [['Sunset', one], [none, other]].map(([about, id]) => ({ about, why: STRINGS['made.draft.no.write-failed'], of: `bit ${id}` })));
   window.hook = null;
   await things.flush();
   await settle();
@@ -85,6 +85,7 @@ for (const kind of ['skins', 'animations']) test(`what isn't kept yet is named, 
   // Discarded and brought back: it's in no list then.
   assert.deepEqual(await names(its => its.discard('bit', one)), [['Sunset'], 'done']);
   assert.deepEqual(await names(its => its.undoDiscard('bit', one)), [['Sunset'], 'done']);
+  assert.deepEqual(ofs, [`bit ${one}`, `bit ${one}`], 'and it says of which one, as notKept does');
 });
 
 test('one without a name is called by what it is', () => {
