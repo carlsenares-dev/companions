@@ -1,0 +1,89 @@
+// What somebody made for Bit and for Clawd, and for a companion they made themselves, in the app as its pages see it
+// (fake-app.mjs), for tests that know only what a person can rely on (own-closing-outside.test.mjs, own-pages-outside.test.mjs).
+//
+//   const app = await start({ browser, server, kept: made() });      // the app, with what is on its disk
+//   const page = await app.openSettings();
+//   await call(page, 'skins', 'rename', 'bit', SUNSET, 'Dusk');      // what that answers. call(…).soon: nobody waits for it
+//   onDisk(app.kept)                                                 // what is there now, in words that can be compared
+//
+// Each skin and each animation has a number, which is one of its colors: nothing else of how it looks matters here.
+import { designOf, drawn, fileOf, idFor, inDraft, inFile, later } from '../../tools/lib/animation-windows.mjs';      // (first: it brings what the engine needs of a page while it loads)
+import { colored, numberOfSkin, skinFile } from '../../tools/lib/own-hosts-outside.mjs';
+import { sleep } from '../../web/test/harness.mjs';
+import { readDraft, readKept, writeMade } from '../../engine/made-file.js';
+import { playName } from '../../engine/play-pictures.js';
+import { addSkin } from '../../maker/source.js';
+import { designOf as builtOf, ID as PEBBLE, shade, small, tinted } from '../../tools/lib/drawn-skins.mjs';
+import { startApp } from './fake-app.mjs';
+
+export { builtOf, colored, designOf, drawn, fileOf, idFor, later, numberOfSkin, PEBBLE, shade, skinFile, sleep, small, tinted };
+export const BIT = 'bit', CLAWD = 'clawd';
+
+// ---------- what is there at the start ----------
+// skins, animations: [{ id, n, name, as, companion }]. chosen: { bit: { skin, plays, off: [ids of those that are switched off] } }.
+export function made({ skins = [], animations = [], chosen = {}, pebble = null, files = [], cast = [BIT] } = {}) {
+  const store = { language: 'en' };
+  for (const [companion, { skin, plays = {}, off = [] }] of Object.entries(chosen)) {
+    store[`companion.${companion}`] = JSON.stringify({ ...(skin && { skin }), plays, does: Object.fromEntries(off.map(id => [playName({ id: companion }, { id }), false])) });
+  }
+  return { store, cast: [...cast], files: new Map([
+    ...skins.map(({ id, n, name, companion }) => [id, skinFile(n, id, name, companion)]),
+    ...animations.map(({ id, n, name, as = 'idle', companion = BIT }) => [id, fileOf(n, { id, as, name, companion })]),
+    ...(pebble ? [[PEBBLE, pebbleFile(pebble)]] : []), ...files]) };
+}
+// Pebble, whom somebody made, with these skins in the drawing: [{ id, n, name }].
+export const pebbleSource = skins => skins.reduce((now, { id, n, name }) => addSkin(now, tinted(now, n, id, { name })), small());
+export const pebbleFile = (skins, more = {}) => { const source = { ...pebbleSource(skins), ...more }; return writeMade({ design: { ...builtOf(source, 'Pebble'), id: PEBBLE }, source }); };
+
+// ---------- what is there now ----------
+// The settings of a companion as they were saved: { skin, plays, off }.
+export function chosenIn(store, companion = BIT) {
+  const { skin = 'original', plays = {}, does = {} } = JSON.parse(store[`companion.${companion}`] ?? '{}');
+  return { skin, plays, off: Object.entries(does).filter(([, on]) => on === false).map(([name]) => name.slice(name.indexOf('.') + 1)).filter(id => id.startsWith('my-')).sort() };
+}
+const inOne = text => {
+  const play = inFile(text);
+  if (play) return { kind: 'animation', for: play.for, id: play.id, name: play.name, as: play.as, n: play.number };
+  const { kind, skin, for: whose, design, source } = readKept(text, { source: true });
+  if (kind === 'companion-skin') return { kind: 'skin', for: whose, id: skin.id, name: skin.name, n: numberOfSkin(skin, whose) };
+  return { kind: 'companion', id: design.id, name: design.name, skins: (source?.skins ?? []).map(one => `${one.id} ${one.name} ${shade(one)}`) };
+};
+const inOneDraft = text => {
+  const play = inDraft(text);
+  if (play) return { kind: 'animation', for: play.for, id: play.id, name: play.name, as: play.as, n: play.number };
+  const { name, source } = readDraft(text);
+  return source?.plan === 'skin' ? { kind: 'skin', for: source.for, id: source.id, name, n: numberOfSkin(source.skin, source.for) } : { kind: 'companion', name };
+};
+export const filesIn = kept => new Map([...kept.files].map(([id, text]) => [id, inOne(text)]));
+// By what each is about; of a companion's drawing by the draft's own id.
+export const draftsIn = kept => [...kept.drafts ?? []].map(([draft, text]) => ({ draft, ...inOneDraft(text) }));
+export const draftOf = (kept, id) => draftsIn(kept).find(one => one.id === id || (one.kind === 'companion' && one.draft === id)) ?? null;
+
+// ---------- the app ----------
+export async function start({ browser, server, kept }) {
+  const app = await startApp({ browser, server, kept });
+  // How long the app takes for a command, each time it's asked: a number of ms, or a function that says one.
+  app.takes = (command, ms) => Object.defineProperty(app.gates, command, { configurable: true, enumerable: true, get: () => sleep(typeof ms === 'function' ? ms() : ms) });
+  app.never = command => { app.gates[command] = new Promise(() => {}); };
+  app.quick = () => { for (const command of Object.keys(app.gates)) delete app.gates[command]; };
+  return app;
+}
+const asked = (what, name, args) => `__companions.${what}.${name}(${args.map(it => JSON.stringify(it ?? null)).join(', ')})`;
+export const call = (page, what, name, ...args) => page.evaluate(asked(what, name, args));
+// Several at the same moment, in this order, and nobody waits for one of them: [[what, name, ...args], …]
+export const atOnce = (page, calls) => page.evaluate(`void (() => { ${calls.map(([what, name, ...args]) => `${asked(what, name, args)};`).join(' ')} })()`);
+export const said = page => page.evaluate(`document.querySelector('.notices')?.textContent ?? ''`);
+export const times = (text, name) => text.split(name).length - 1;
+// Everything that is still on its way has arrived.
+export async function settled(page) {
+  for (const what of ['drafts', 'skins', 'animations']) await page.evaluate(`Promise.resolve(__companions.${what}.flush?.()).then(() => null)`);
+}
+// What a page's companion has: { skin, plays, off } as it's chosen there, the skins and the animations somebody made for it with their names, and
+// everything it's painted from (`all`), to compare two pages. of: where the page keeps its runtime.
+export const seen = (page, companion = BIT, of = '__companions') => page.evaluate(`((id, { runtime }) => {
+  const { skin, plays, does } = runtime.getCompanion(id), isTheirs = one => one.startsWith('my-'), { design } = runtime.inspect.cast.find(one => one.design.id === id) ?? runtime.inspect.all[id];
+  const skins = Object.entries(design.skins ?? {}).filter(([one]) => isTheirs(one)), animations = (design.plays ?? []).filter(one => isTheirs(one.id));
+  return { skin, plays: Object.fromEntries(Object.entries(plays ?? {}).filter(([, one]) => one)), off: Object.entries(does ?? {}).filter(([, on]) => on === false).map(([one]) => one.slice(one.indexOf('.') + 1)).filter(isTheirs).sort(),
+    animations: animations.map(({ id: one, name, as }) => one + ' ' + as + ' ' + name).sort(), all: JSON.stringify([skins.sort(([a], [b]) => (a < b ? -1 : 1)), animations, design.body.palette ?? null]) };
+})(${JSON.stringify(companion)}, ${of})`);
+export const inHex = n => `#${n.toString(16).padStart(6, '0')}`;
