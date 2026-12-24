@@ -4,8 +4,7 @@
 //
 //   source  as cleanSource (engine/made-source.js) gives it back. It has the companion's drawing, its own limbs and eyes as
 //           ready parts beside it, its mouth marked if the design says where it is, and painted in what else is seen of it at
-//           rest: a tail, a cape, what it holds. Painted in, that stands still. It moves as every drawn companion does. Each of
-//           its colors has a name (begun in source.js), so a copy is ready to begin with wherever somebody asks for one
+//           rest: a tail, a cape, what it holds. Painted in, that stands still. It moves as every drawn companion does
 //   lost    what stays with the companion it was made from, in this order:
 //             moves       ways to walk, travel, sleep, attack or pass the time that only it has, and what glows around it
 //             poses       drawings for some of them, or of another form of it
@@ -17,7 +16,7 @@
 // null: it can't be copied like this. It is larger than a drawing can be, or the copy would look different at rest (more than
 // LIMIT of its squares, in any view), move in another way, or not blink where the companion does.
 //
-// The same design always gives the same copy but for those names, which are others each time, and isn't changed. Nothing from the browser.
+// The same design always gives the same copy, and isn't changed. Pure: nothing from the browser.
 //
 // Of its eyes, arms, legs and what hangs from it each comes in the first of these ways that looks as it does on the
 // companion (waysOf):
@@ -45,7 +44,6 @@ import { figureOf } from '../engine/standing.js';
 import { alone, apart, asideOf, together } from './arms.js';
 import { build } from './plans/free.js';
 import { apart as unlike } from './shades.js';
-import { begun } from './source.js';
 
 export const LIMIT = 0.03;                                     // of the squares the companion shows
 const EMPTY = '.', NONE = Object.freeze({ how: 'none' }), LEG = 8;   // (LEG: how wide a leg can be)
@@ -61,10 +59,6 @@ const DRAWN = { clawd: { plan: 'free', by: FREE_BY, kind: 'legs', colors: { B: '
   side: { from: 'front' }, picks: { walk: 'walk', sleep: 'bed', attack: 'sword' } } };
 
 export function copyOf(design) {
-  const copy = copied(design);
-  return copy && { ...copy, source: begun(copy.source) };
-}
-function copied(design) {
   const { body } = design;
   if (!mainOf(design, 'front')) {
     const source = Object.hasOwn(DRAWN, design.id) ? cleanSource(DRAWN[design.id]) : null;

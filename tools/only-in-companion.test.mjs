@@ -8,13 +8,12 @@ import { readDraft, readKept, writeMade } from '../engine/made-file.js';
 import { addSkin, keepPlay, paint, replaceSkin } from '../maker/source.js';
 import { STRINGS } from '../ui/strings.js';
 import { designOf, ID, NAME, skinsIn, small, sourceIn, tinted, withTinted } from './lib/drawn-skins.mjs';
-import { once } from './lib/drawn-sources.mjs';
 import { animated } from './lib/made-plays.mjs';
 import { skinId } from './lib/made-skins.mjs';
 import { quietly, world } from './lib/skin-hosts.mjs';
 
 const [ONE, TWO, THREE] = [1, 2, 3].map(skinId), PLAIN = small(), SKINNED = withTinted(PLAIN, [ONE, 11]), PINK = '#ff5fa2';
-const drawnOn = once(source => once(n => paint(source, 'front', Array.from({ length: n }, (_, i) => [i, 0]), PINK))), drawn = (n, source = SKINNED) => drawnOn(source)(n);
+const drawn = (n, source = SKINNED) => paint(source, 'front', Array.from({ length: n }, (_, i) => [i, 0]), PINK);
 const use = (window, source, name = NAME) => window.drafts.use(ID, { source, design: designOf(source), name });
 const [WALK, IDLE] = [animated(PLAIN, 'walk', 1, { name: 'Hop' }), animated(PLAIN, 'idle', 2, { name: 'Wave' })];
 const SKINS = [[TWO, 'Glitter'], [THREE, 'Rust']], glitter = (source, ...which) => which.reduce((now, [id, name], i) => addSkin(now, { ...tinted(PLAIN, 40 + i, id), name }), source);

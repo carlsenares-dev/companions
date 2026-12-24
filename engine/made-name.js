@@ -15,22 +15,14 @@ export const inOrder = value => (Array.isArray(value) ? value.map(inOrder)
 const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 export const isMadeId = id => typeof id === 'string' && /^my-[a-z0-9]{12}$/.test(id);
 
-// So many of a-z and 0-9, by chance.
-function byChance(length) {
-  let text = '';
-  while (text.length < length) {
-    for (const byte of crypto.getRandomValues(new Uint8Array(16))) if (byte < 252 && text.length < length) text += CHARS[byte % 36];   // (252 = 7 x 36: each letter as likely)
+// A new id: "my-" and 12 of a-z and 0-9, by chance.
+export function newMadeId() {
+  let id = 'my-';
+  while (id.length < 15) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) if (byte < 252 && id.length < 15) id += CHARS[byte % 36];   // (252 = 7 x 36: each letter as likely)
   }
-  return text;
+  return id;
 }
-// A new id: "my-" and 12 of them.
-export const newMadeId = () => `my-${byChance(12)}`;
-
-// ---------- the name of a color ----------
-// What a color of a drawing is called beside its letter ("names" in made-source.js). A letter is given again once nothing has it any
-// more, a name never is: 6 of them, so that the same letter gets the same one twice in two thousand million times.
-export const isColorName = name => typeof name === 'string' && /^[a-z0-9]{6}$/.test(name);
-export const newColorName = () => byChance(6);
 
 // ---------- its name ----------
 

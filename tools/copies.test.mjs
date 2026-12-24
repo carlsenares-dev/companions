@@ -15,7 +15,6 @@ import { lookFor } from '../engine/skins.js';
 import { LIMIT, copyOf } from '../maker/copy.js';
 import { canCopy, NOT_COPIED } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
-import { unnamed } from './lib/drawn-sources.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)));
 const only = process.env.ONLY?.split(','), ours = read('companions/index.json').filter(id => !only || only.includes(id)).map(id => read(`companions/${id}/design.json`));
@@ -82,10 +81,7 @@ test('what comes out is a source as it is kept, and a companion without a proble
     assert.deepEqual(cleanSource(got.source), got.source, id);
     assert.equal(problem, undefined, id);
     assert.deepEqual(notes.filter(note => note !== 'eyes-still'), [], id);                // (eyes that are drawn blink, but don't look around)
-    const again = copyOf(frozen(was)), { names } = got.source;
-    assert.equal(JSON.stringify({ ...again, source: unnamed(again.source) }), JSON.stringify({ ...got, source: unnamed(got.source) }), `${id}: the same every time`);
-    assert.deepEqual(Object.keys(names).toSorted(), Object.keys(got.source.colors).toSorted(), `${id}: each color has a name`);
-    assert.ok(Object.keys(names).every(ch => names[ch] !== again.source.names[ch]), `${id}: and those of another copy are others`);
+    assert.equal(JSON.stringify(copyOf(frozen(was))), JSON.stringify(got), `${id}: the same every time`);
     assert.deepEqual(got.lost, LOST.filter(code => got.lost.includes(code)), id);
     assert.equal(kindOf(design.body), was.body.kind === 'art' ? kindOf(was.body) : 'legs', id);
     assert.equal(got.source.faces, was.body.faces, id);
@@ -136,8 +132,7 @@ const block = (w, h, ch = 'K') => Array(h).fill(ch.repeat(w)), K = { K: '#208040
 const same = (design, got = copyOf(design)) => { const wrong = compared(design, build(got.source).design); for (const [view, [n, , which]] of Object.entries(wrong)) assert.equal(n, 0, `${view}: ${which}`); return got; };
 
 test('one that has nothing but a drawing', () => {
-  const { source, lost } = copyOf(plain(['.KK.', 'KKKK', 'KggK', 'KKKK'], K));
-  assert.deepEqual({ lost, source: unnamed(source) }, { lost: [], source: { plan: 'free', by: 1, kind: 'noLegs', colors: { A: '#208040', B: '#ff9ac0' },
+  assert.deepEqual(copyOf(plain(['.KK.', 'KKKK', 'KggK', 'KKKK'], K)), { lost: [], source: { plan: 'free', by: 1, kind: 'noLegs', colors: { A: '#208040', B: '#ff9ac0' },
     front: { art: ['.AA.', 'AAAA', 'ABBA', 'AAAA'], eyes: { how: 'none' }, legs: { how: 'none' }, arms: { how: 'none' }, hanging: { how: 'none' } }, side: { from: 'front' }, picks: {} } });
 });
 
@@ -225,5 +220,5 @@ test('one that is firm stays firm, and one that faces a way has the drawing that
 
 test('Clawd, a block without a drawing, has a copy that was drawn by hand', { skip: !!only }, () => {
   const { source } = copyOf(read('companions/clawd/design.json'));
-  assert.deepEqual(unnamed(source), cleanSource(read('tools/maker/clawd.json')));
+  assert.deepEqual(source, cleanSource(read('tools/maker/clawd.json')));
 });

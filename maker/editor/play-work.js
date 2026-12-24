@@ -11,7 +11,7 @@
 //   colors, follows   as layPlays takes them. For one of ours those of the animation's file, and nothing for a new one. For a
 //              companion that somebody made always all colors of its source, and the one `follows` its animations share
 //   reserved   only for one that somebody made, and always then: the letters of `colors` that something else uses (its drawing, its
-//              other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
+//              skins, its other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
 //   on         only with the file of one of ours: its "on". It comes back as it was, until somebody begins again
 //   others     { plays, colors, follows }: the companion's other animations, just as layPlays is given them. One for the same
 //              moment is left out by itself (only for now and then there are several). They never decide whether this one can be kept,

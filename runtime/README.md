@@ -271,6 +271,9 @@ begins anew. A choice of a skin or an animation that isn't here is kept there to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
 has the person's own things in it.
 
+`getOwn(id)` is `{ again, gone, rests }` as the last `change` of type `own` had them (below), for a page that opens later: copies, all
+empty for one nobody has made anything for (on the website always). It throws for one that isn't here, as `getCompanion` does.
+
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
 - `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
