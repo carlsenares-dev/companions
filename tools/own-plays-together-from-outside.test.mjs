@@ -165,7 +165,7 @@ test('a meeting that one of them began goes on for both', () => forSeeds((seed, 
 
 // ---------- on a visit, and in a Show me ----------
 test('one that comes only for a Show me shows it to the end and leaves again, for each moment', async () => {
-  for (const id of ['duck', 'bee']) for (const as of Object.keys(markedMoments(read(id))).filter(as => as !== 'walk')) for (const way of ['goes', 'changes', 'gets another name', 'throws']) await stand(['bit', id], async live => {
+  for (const id of ['duck', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id))).filter(as => as !== 'walk')) for (const way of ['goes', 'changes', 'gets another name', 'throws']) await stand(['bit', id], async live => {
     const { runtime } = live;
     runtime.setOnScreen(id, false);
     const what = `${id}, ${as}, ${way}`;
@@ -250,7 +250,7 @@ test('home and out again: nothing of it ends, and once it is out it plays what i
 }, { ...throwing, home: { x: 850, doorX: 910, scale: 5 } })));
 
 test('taken off the screen in the middle of a picture it is gone at once, and comes back as ever with what is here then', async () => {
-  for (const id of ['dog', 'bee']) for (const as of Object.keys(markedMoments(read(id)))) for (const way of ['goes', 'changes', 'gets another name']) await stand([id, 'bit'], async (live, me) => {
+  for (const id of ['dog', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id)))) for (const way of ['goes', 'changes', 'gets another name']) await stand([id, 'bit'], async (live, me) => {
     const what = `${id}, ${as}, ${way}`, storm = changes(live, id, 1), before = live.looksLike(me);
     live.begin(id, as, { name: storm.files().idle.play.id, by: 300 });
     assert.ok(await live.until(() => live.seen().length, 1500), what);
@@ -289,9 +289,9 @@ test('on its way over the side of the screen it leaves all the same', async () =
 });
 
 test('its window closes under it as it walks along, in the same frame as its animation goes or a while later: it falls and lives on', async () => {
-  const id = 'dog', window = { id: 'w', l: 200, t: 400, r: 900, b: 700, z: 5 }, surface = { id: 'w:top', ownerId: 'w', kind: 'edge', x1: 200, x2: 900, y: 400 };
-  for (const way of ['goes', 'changes', 'throws', 'gets another name']) for (const [first, later] of [[10, 0], [10, 4], [14, -4], [0, 0]]) await stand([id], async (live, me) => {
-    const storm = changes(live, id, 1), what = `${way}, ${first}, ${later}`;
+  const window = { id: 'w', l: 200, t: 400, r: 900, b: 700, z: 5 }, surface = { id: 'w:top', ownerId: 'w', kind: 'edge', x1: 200, x2: 900, y: 400 };
+  for (const id of ['dog', 'clawd']) for (const way of ['goes', 'changes', 'throws', 'gets another name']) for (const [first, later] of [[10, 0], [10, 4], [14, -4], [0, 0]]) await stand([id], async (live, me) => {
+    const storm = changes(live, id, 1), what = `${id}, ${way}, ${first}, ${later}`;
     let end = null;
     live.runtime.commands.run(me, async g => { await travelTo({ ledge: me.anchor.ledge, dx: me.x < 550 ? 600 : 90, rest: 'stand' }, g, 'walk'); end = true; });
     for (let i = 0; i < 40; i++) {
@@ -323,21 +323,21 @@ test('its window is moved while it walks along it, and its animation goes: it go
 });
 
 // ---------- its little ones ----------
-test('its little ones live on beside it, whatever becomes of its animations', () => forSeeds((seed, what) => stand(['duck'], async (live, duck) => {
-  const storm = changes(live, 'duck', seed), { runtime } = live;
-  runtime.commands.run(duck, spawnBabies);
-  assert.ok(await live.until(() => duck.idle && duck.babies.length > 1, 600), what);
-  const little = duck.babies.map(({ c }) => c);
-  live.begin('duck', 'walk', { by: 300 });
+for (const id of ['duck', 'clawd']) test(`the little ones of ${id} live on beside it, whatever becomes of its animations`, () => forSeeds((seed, what) => stand([id], async (live, me) => {
+  const storm = changes(live, id, seed), { runtime } = live;
+  runtime.commands.run(me, spawnBabies);
+  assert.ok(await live.until(() => me.idle && me.babies.length > 1, 600), what);
+  const little = me.babies.map(({ c }) => c);
+  live.begin(id, 'walk', { by: 300 });
   for (let i = 0; i < 300; i++) {
     if (i % 5 === 0) storm.do();
     await live.step();
-    assert.ok(duck.babies.every(({ c }) => c.design === duck.design && c.look === duck.look && !String(c.pose.variant ?? '').startsWith('my-')), `${what}: ${storm.did.at(-1)}`);
+    assert.ok(me.babies.every(({ c }) => c.design === me.design && c.look === me.look && !String(c.pose.variant ?? '').startsWith('my-')), `${what}: ${storm.did.at(-1)}`);
   }
-  assert.deepEqual(duck.babies.map(({ c }) => c), little, `${what}: all of them are here`);
-  assert.ok(await live.until(() => !duck.babies.length, 3000), `${what}: they leave in their time`);
-  await atLast(live, ['duck'], [storm], what);
-}, { ...throwing, designs: { duck: { ...read('duck'), babies: true } } })));
+  assert.deepEqual(me.babies.map(({ c }) => c), little, `${what}: all of them are here`);
+  assert.ok(await live.until(() => !me.babies.length, 3000), `${what}: they leave in their time`);
+  await atLast(live, [id], [storm], what);
+}, { ...throwing, designs: { [id]: { ...read(id), babies: true } } })));
 
 // ---------- its design ----------
 test('another design comes in the middle of a picture: the files are laid into the new one, and the old pictures are gone', async () => {
@@ -432,7 +432,7 @@ test('the runtime ends in the middle of a picture, right after a change of the f
   const lost = [], hear = error => lost.push(String(error?.stack ?? error));
   process.on('unhandledRejection', hear);
   try {
-    for (const id of ['bit', 'bee']) for (const as of Object.keys(markedMoments(read(id)))) for (const way of [null, 'goes', 'changes', 'throws']) await stand([id], async (live, me) => {
+    for (const id of ['bit', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id)))) for (const way of [null, 'goes', 'changes', 'throws']) await stand([id], async (live, me) => {
       const storm = changes(live, id, 1), what = `${id}, ${as}, ${way}`;
       live.begin(id, as, { name: storm.files().idle.play.id, by: 300 });
       assert.ok(await live.until(() => live.seen().length, 1500), what);

@@ -8,7 +8,7 @@
 //                                                that get about from the side
 //   paintedOf(design, n, { from, color, every }) a skin with every square painted for which every(column, row, letter) is true,
 //                                                in all drawings, started from one of the companion's own
-// The same numbers always give the same. One whose body is a block (Clawd) is asked for the drawing there is of it.
+// The same numbers always give the same. (Clawd's body is no drawing: his are made on the one there is of him, engine/block.js.)
 import { limbColors } from '../../engine/arms.js';
 import { mainOf } from '../../engine/at-rest.js';
 import { asDrawing } from '../../engine/block.js';

@@ -144,7 +144,7 @@ test('its arms and legs go with its body, until a skin has another color for the
 function withPictures(skins) {
   const pictureOf = view => { const { art, follows } = standingFigure(CLAWD, view), letters = { B: 'B', arms: LIMB_LETTERS.arms, legs: LIMB_LETTERS.legs }; return { art: art.map(row => [...row].map(ch => (ch === '.' ? ch : letters[follows[ch]] ?? 'B')).join('')), eyes: placesOn(view === 'side' ? 9 : 12, 4, view === 'side').eyes.map(([c, r]) => [c + (view === 'side' ? 2 : 2), r]), arms: false, legs: [], hanging: false }; };
   const palette = { [LIMB_LETTERS.arms]: CLAWD.colors.body, [LIMB_LETTERS.legs]: CLAWD.colors.body };
-  return frozen({ ...CLAWD, ...(skins && { skins }), body: { ...CLAWD.body, palette, variants: { [`${MY}-0`]: pictureOf('front') }, sideVariants: { [`${MY}-1`]: { ...pictureOf('side'), tail: false } } } });
+  return frozen({ ...CLAWD, ...(skins && { skins }), body: { ...CLAWD.body, palette, variants: { [`${MY}-0`]: pictureOf('front') }, side: { variants: { [`${MY}-1`]: { ...pictureOf('side'), tail: false } } } } });
 }
 const SHOWN = { front: { variant: `${MY}-0`, bw: 16, bh: 5, leg: 0 }, side: { variant: `${MY}-1`, bw: 13, bh: 5, leg: 0 } };
 
@@ -168,21 +168,8 @@ test('without a picture it is the block again, whatever pictures it has', () => 
   assert.deepEqual([Object.keys(body.variants), Object.keys(body.side.variants), Object.keys(body.palette).length], [[`${MY}-0`], [`${MY}-1`], 3]);
   // The way back has the pictures too, and one without them is as it was.
   const { kind, eyes, ...laid } = asBlock(CLAWD, { ...asDrawing(design), plays: [{ id: MY }] }).body;
-  assert.deepEqual([kind, eyes, laid], ['block', CLAWD.body.eyes, { palette: design.body.palette, variants: design.body.variants, sideVariants: design.body.sideVariants }]);
+  assert.deepEqual([kind, eyes, laid], ['block', CLAWD.body.eyes, { palette: design.body.palette, variants: design.body.variants, side: design.body.side }]);
   assert.deepEqual(asBlock(design, { ...DRAWN, body: { ...DRAWN.body } }).body, CLAWD.body);
-});
-
-test('there and back: a block has no side, whatever pictures it has, and one drawing is always one block', () => {
-  const design = withPictures(), drawn = { ...asDrawing(design), plays: [{ id: MY }] }, laid = asBlock(CLAWD, drawn);
-  // (Moves ask for "side" to see whether a companion turns another way than a block does.)
-  assert.deepEqual([Object.hasOwn(laid.body, 'side'), Object.keys(drawn.body.side.variants)], [false, [`${MY}-1`]]);
-  assert.equal(asBlock(CLAWD, { ...drawn, skins: {} }).body, laid.body);
-  assert.equal(asBlock(CLAWD, drawn).plays, drawn.plays);
-  assert.deepEqual(asDrawing(frozen(JSON.parse(JSON.stringify(laid)))), JSON.parse(JSON.stringify(drawn)));
-  // With nothing laid in it is the very one, and one that has a drawing for its body goes through both ways as it is.
-  assert.equal(asBlock(CLAWD, DRAWN), CLAWD);
-  const bit = read('bit/design.json'), other = { ...bit, plays: [] };
-  assert.deepEqual([asDrawing(bit) === bit, asBlock(bit, bit) === bit, asBlock(bit, other) === other], [true, true, true]);
 });
 
 test('an arm in the lowest or the highest row of a picture has no edge, as it has none on the block', () => {

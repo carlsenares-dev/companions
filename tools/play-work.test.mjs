@@ -423,11 +423,10 @@ test('Clawd, whose body is a block, has the same beginnings, and what comes out 
     assert.ok(work.ways().length > 2, view);
     for (const { id } of work.ways()) {
       work.begin(id);
-      const { problem, out, design: laid } = work.result(), { variants, sideVariants } = laid.body;
+      const { problem, out, design: laid } = work.result(), { variants } = view === 'side' ? laid.body.side : laid.body;
       assert.deepEqual([problem, laid.body.kind, laid.plays[0].id, out.play.view], [null, 'block', ID, view], id);
-      // (A block has no "side": block.js.)
-      assert.deepEqual([variants, sideVariants].map(looks => Object.keys(looks ?? {}).length > 0), [view === 'front', view === 'side'], id);
-      assert.deepEqual({ ...laid.body, palette: undefined, variants: undefined, sideVariants: undefined }, { ...design.body, palette: undefined, variants: undefined, sideVariants: undefined }, id);
+      assert.ok(Object.keys(variants).length, id);
+      assert.deepEqual({ ...laid.body, palette: undefined, variants: undefined, side: undefined }, { ...design.body, palette: undefined, variants: undefined, side: undefined }, id);
     }
   }
 });

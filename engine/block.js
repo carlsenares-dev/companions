@@ -9,17 +9,12 @@
 //                              same design always gives the same one. With the pictures that are laid into the block's design. (A
 //                              block that doesn't say how large it stands, in "shapes", has no drawing: it's given back, too)
 //   asBlock(design, drawn)     the other way: the block's design with the plays, the moves and the skins of `drawn`, one that came
-//                              of asDrawing(design), and with the pictures in it. The very design when nothing was laid in, and
-//                              for the same body of `drawn` always the same body. `drawn` itself where asDrawing changed nothing
+//                              of asDrawing(design), and with the pictures in it. The very design when nothing was laid in
 //   isBlockDrawing(body)       whether a body is that drawing
 //   sideOf(front)              the paint of its side, taken from the front's ({ on, ink }, as a skin's file has them)
 //   sidePlaces(art)            and which square of the front each square of the side is, as matchOf gives it (carry.js)
 //   colorsIn(skin)             the colors in a skin's file, by the names they have in the drawing
 //   colorsFor(colors)          the other way: by the names they have in a file
-//
-// A block has no "side", with animations or without: it is as much of a block from there. The engine and many moves ask for that
-// field where one with a drawing from the side turns or stands another way. So on a block the pictures from the side are in
-// "sideVariants", which nobody reads but asDrawing.
 //
 // Pure: nothing from the browser, and nothing given to it is changed.
 
@@ -34,26 +29,24 @@ const drawings = new WeakMap(), blocks = new WeakMap();        // a design -> it
 export function asDrawing(design) {
   if (design.body.kind !== 'block' || !design.shapes) return design;
   if (!drawings.has(design)) {
-    const { colors, shapes, body: { eyes, palette, variants, sideVariants, ink } } = design, front = standing(shapes.normal), turned = standing(shapes.side, true);
+    const { colors, shapes, body: { eyes, palette, variants, side, ink } } = design, front = standing(shapes.normal), turned = standing(shapes.side, true);
     // (edged: its first and last row have a light and a dark edge in some skins, as the block's have. See edged in rig.js.)
     drawings.set(design, { ...design, body: { kind: 'art', edged: true, main: LETTER, palette: { [LETTER]: colors.body, ...palette }, art: front.art,
       eyes: { ...eyes, at: front.eyes, color: colors.eye }, arms: { row: front.arms, color: colors.body }, legs: { cols: front.legs, color: colors.body },
-      ...(variants && { variants }), ...(ink && { ink }), side: { art: turned.art, eyes: turned.eyes, legs: turned.legs, ...(sideVariants && { variants: sideVariants }) } } });
+      ...(variants && { variants }), ...(ink && { ink }), side: { art: turned.art, eyes: turned.eyes, legs: turned.legs, ...(side?.variants && { variants: side.variants }) } } });
   }
   return drawings.get(design);
 }
 export function asBlock(design, drawn) {
-  const own = asDrawing(design);
-  if (drawn === own) return design;
-  if (design === own) return drawn;
-  const { plays, moves, skins, body } = drawn, { plays: p, moves: m, skins: s, ...rest } = design;
+  if (drawn === asDrawing(design)) return design;
+  const { plays, moves, skins, body } = drawn, { plays: were, moves: own, skins: mine, ...rest } = design;
   // (The same body for the same drawing: what is worked out for one is kept with it.)
-  if (!blocks.has(body)) blocks.set(body, body === own.body ? design.body : blockOf(design.body, body));
+  if (!blocks.has(body)) blocks.set(body, body === asDrawing(design).body ? design.body : blockOf(design.body, body));
   return { ...rest, ...(plays && { plays }), ...(moves && { moves }), ...(skins && { skins }), body: blocks.get(body) };
 }
 // The block with the pictures of that drawing: their looks, and the letters that only those have.
-function blockOf({ palette: p, variants: v, sideVariants: s, ...block }, { palette: { [LETTER]: own, ...palette }, variants, side }) {
-  return { ...block, ...(Object.keys(palette).length && { palette }), ...(variants && { variants }), ...(side.variants && { sideVariants: side.variants }) };
+function blockOf({ palette: p, variants: v, side: s, ...block }, { palette: { [LETTER]: own, ...palette }, variants, side }) {
+  return { ...block, ...(Object.keys(palette).length && { palette }), ...(variants && { variants }), ...(side.variants && { side: { variants: side.variants } }) };
 }
 export const isBlockDrawing = body => !!body.edged;
 
