@@ -27,9 +27,9 @@ export function boxesOn(r, x, y, top) {
   return list;
 }
 // The upper left square, [column, row], of an upright box in one of r units that reaches so far up of all the way to its rim, as wide as it can be with nothing but
-// the ball in it.
+// the ball in it. (A small one has fewer rows than that: the one in its middle then, for in every row of its own there is a square that is.)
 export function boxIn(r, part) {
-  const across = acrossOf(r), inside = roundOf(across), row = Math.ceil(across / 2 * (1 - part));
+  const across = acrossOf(r), inside = roundOf(across), row = Math.min(Math.ceil(across / 2 * (1 - part)), Math.floor((across - 1) / 2));
   let c = 0;
   while (!inside(c, row)) c++;
   return [c, row];

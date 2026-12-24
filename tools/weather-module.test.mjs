@@ -749,6 +749,14 @@ test('switched off in the middle of a big one, all of them are gone within a sec
   assert.ok(big > ordinary && big < 1.4 * ordinary, `${big} on average, else ${ordinary}`);
 });
 
+test('switched off in the middle of a big one, and another size right after that: it is over all the same', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(50 * SECOND);
+  page.off(); page.frame(); env.S = 5; page.frame(); page.play(12 * SECOND);
+  env.S = S;
+  assert.equal(page.weather.over(), true);
+});
+
 test('with less motion a big one is a few more flakes, which fall straight down, no faster than any', () => {
   calmPage = true;
   const at = wall => {

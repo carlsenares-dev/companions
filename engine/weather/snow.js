@@ -236,8 +236,9 @@ export const SNOW_WEATHER = {
 
   // One's hand in the snow (press.js), lengths in points where nothing else is said. As many `hills` on the page can be pressed into, where at least `deep` units and `high` points are drawn, on `wide` points or more; snow that goes
   // down to that share (`valley`) of the lower top and up again is two hills. Their boxes end so many columns `inside` what is that high, on a `grid`, and are looked at again `every` so often: they stay when they cover that share of what new ones would (`enough`). They begin `above` the edge (from there on it is pulled at to make the window larger) and stay away `ends` from both its ends, `beside` from the sides and the
-  // lower edge of every other window, and as far from its top as a `title` bar is high. A press is a drag once it `begins` to be so long; one that isn't makes a `puff` of so many specks.
-  press: { hills: 4, deep: 3, high: 12, wide: 12, valley: 0.7, inside: 1, enough: 0.9, grid: 2, every: 1 * SECOND, above: 6, ends: 14, beside: 8, title: 44, begins: 3, puff: 6 },
+  // lower edge of every other window, and as far from its top as a `title` bar is high. A press is a drag once it `begins` to be so long; one that isn't makes a `puff` of so many specks. A ball that lies there gives way when it is
+  // clicked `twice` within so long, and is `fresh` so long after it was set down: then it can be taken again although the pointer never left it.
+  press: { hills: 4, deep: 3, high: 12, wide: 12, valley: 0.7, inside: 1, enough: 0.9, grid: 2, every: 1 * SECOND, above: 6, ends: 14, beside: 8, title: 44, begins: 3, puff: 6, twice: 2 * SECOND, fresh: 3 * SECOND },
 
   // A snowball of one's own (rub.js): the pointer goes to and fro through the snow, with no button down, in `strokes` of `wide` columns or more, all within `within` and between the edge and
   // `above` units over the snow that is drawn there; for `after` a press or a drag there is none. Once it has turned round and come back by `begins` columns it leaves a track: each time it takes

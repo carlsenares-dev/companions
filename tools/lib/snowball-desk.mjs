@@ -60,7 +60,7 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     // Its boxes as the host has them, and whoever gets a press there.
     boxes: () => sent.at(-1)?.find(r => r.id === 'snowball' || (r.id.startsWith('snowman-') && desk.one()?.man))?.parts ?? null,
     // The hills that can be pressed into, as the host has them: { id, parts }; and how often it was told of other boxes than before of anything here that can be grabbed.
-    hills: () => (sent.at(-1) ?? []).filter(r => r.lets).map(({ id, parts }) => ({ id, parts })),
+    hills: () => (sent.at(-1) ?? []).filter(r => /^snow-\d/.test(r.id)).map(({ id, parts }) => ({ id, parts })),
     told: () => told,
     let(windows) { world.screen.surfaces = surfacesOf(windows).filter((_, i) => windows[i].length); world.screen.occluders = occludersOf(windows).filter((_, i) => windows[i].length); },
     choose(weather) { world.runtime.setOptions({ weather }); },

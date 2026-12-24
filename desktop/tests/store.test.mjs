@@ -64,6 +64,23 @@ test('a closing window knows when every change has gone, the waiting ones too', 
   await s.allSent();
 });
 
+test("what another page saved meanwhile isn't undone by a change that still waited here", async () => {
+  const sent = [], answers = [];
+  const s = createStore({ send: (key, value) => { sent.push([key, value]); return new Promise(ok => answers.push(ok)); } });
+  s.set('activity', 'calm');
+  s.set('activity', 'lively');                             // waits for the one before it
+  await settle();
+  s.apply('activity', 'still');
+  let gone = false;
+  s.allSent().then(() => { gone = true; });
+  answers[0]();
+  await settle();
+  assert.deepEqual([sent, s.get('activity'), gone], [[['activity', 'calm']], 'still', true]);
+  s.set('activity', 'lively');
+  await settle();
+  assert.deepEqual(sent.at(-1), ['activity', 'lively'], 'a later one goes');
+});
+
 test('it knows which settings the app did not take, until their next change goes through', async () => {
   let works = false;
   const s = createStore({ report() {}, send: async () => { if (!works) throw new Error('refused'); } });

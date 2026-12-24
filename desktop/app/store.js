@@ -132,6 +132,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   function apply(key, value) {
     if (key === MEMBERSHIP) return;
     unsent.delete(key);                              // (what this page has is what the app has again)
+    waiting.delete(key);                             // (nor does it send an older one after it)
     taken.set(key, value);
     if (cache.get(key) === value) return;
     applying++;

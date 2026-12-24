@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { startLive, design } from './live-runtime.mjs';
 import * as weather from './lib/stand-in-weather.mjs';
 import { standInThing, square } from './lib/stand-in-thing.mjs';
+import { pointerAt } from '../engine/pointer.js';
 import { overIn } from '../engine/world.js';
 
 const { calls, plan } = weather;
@@ -200,6 +201,21 @@ test('the same with one whose box moves under the pointer, and with a pointer th
   live.input({ type: 'out', pointerId: 'mouse' });
   await live.step();
   assert.ok(boxOf('ball'));
+});
+
+test('a pointer that left and is there again at the same place is there, though nobody moved it', async () => {
+  await screen();
+  const HERE = { type: 'move', x: 110, y: 110, pointerId: 'mouse' }, ball = standInThing('ball', { at: null });
+  await put(ball);
+  live.input(HERE);
+  live.input({ type: 'idle', ms: 40000 });
+  live.input({ type: 'out', pointerId: 'mouse' });
+  live.input(HERE);
+  assert.equal(host.idle(), 40000);
+  assert.deepEqual(pointerAt(), { x: 110, y: 110, hover: true }, 'for the eyes that follow it');
+  ball.at = square(100, 100);
+  await live.step(3);
+  assert.equal(boxOf('ball'), null, 'one that comes to rest under it knows');
 });
 
 test('the pointer was there a moment before it, and the host says so late: it waits too', async () => {

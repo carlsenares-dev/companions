@@ -47,17 +47,24 @@ const trail = [];                // { t, x, y }, oldest first: the last HISTORY 
 
 // Every input signal the runtime hears: `move` (with `pointerType` and `pressed` when the host
 // knows them), `out` (it left this screen), `down`, `up`, `cancel`, `key`, `activity` (a click,
-// a scroll), `idle`.
+// a scroll), `idle`. Answers whether the person did something: a `move` may only say once more where it is. (A browser does
+// that when something comes under the pointer or goes, maybe with an `out` before it, a host when it can't know what the page saw itself.)
 export function pointerInput(e, now = clockNow()) {
   switch (e.type) {
-    case 'move':
+    case 'move': {
+      // (Less than a pixel: they round its place each in their own way. A hand that goes on that slowly adds up.)
+      const pressed = !!e.pressed, again = pt.seen && pressed === pt.pressed && Math.hypot(e.x - pt.x, e.y - pt.y) < 1;
+      Object.assign(pt, { seen: true, hover: e.pointerType !== 'touch', pressed });
+      if (pressed) pt.busyAt = pt.heldAt = now;            // dragging something
+      if (again && pt.here) return pressed;
       if (!pt.here) { pt.here = true; pt.since = now; trail.length = 0; }
-      Object.assign(pt, { x: e.x, y: e.y, movedAt: now, seen: true, hover: e.pointerType !== 'touch', pressed: !!e.pressed });
-      if (pt.pressed) pt.busyAt = pt.heldAt = now;         // dragging something
+      if (again) { trail.push({ t: now, x: pt.x, y: pt.y }); return pressed; }
+      Object.assign(pt, { x: e.x, y: e.y, movedAt: now });
       trail.push({ t: now, x: e.x, y: e.y });
       while (trail.length > 2 && trail[1].t < now - HISTORY) trail.shift();
       if (withPurpose(now)) pt.hurryAt = now;
       break;
+    }
     case 'out': pt.here = false; pt.pressed = false; trail.length = 0; break;
     case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = now; break;
     case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = now; break;
@@ -65,6 +72,7 @@ export function pointerInput(e, now = clockNow()) {
     case 'key': pt.busyAt = now; break;
     default: break;
   }
+  return e.type !== 'out' && e.type !== 'idle';
 }
 // Forgets it all (a runtime going away, or the gallery starting a recording).
 export function resetPointer() {

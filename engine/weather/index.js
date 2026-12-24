@@ -118,7 +118,7 @@ export function createWeather(host) {
     const gap = wasAt !== null && wall - wasAt >= steps.gap;
     if (!field || field.S !== env.S || field.W !== env.W || field.H !== env.H) {
       caps.clear(); men.clear(); stacks?.clear();
-      if (!on()) { field = flakes = null; left = false; endClumps(clumps); return; }   // (nothing there to clear away)
+      if (!on()) { field = flakes = null; left = false; more.end(); above.end(); endClumps(clumps); return; }   // (nothing there to clear away)
       // (In the middle of a shower what fell since it began lies there already, on the windows as they are.)
       look();
       field = createField(kind, env.S, env.W, env.H, shower ? Math.max(began, wall - kind.melting.replay) : wall);

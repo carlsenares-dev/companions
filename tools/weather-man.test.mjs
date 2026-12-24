@@ -874,6 +874,16 @@ test('a middle one takes its head off and bursts, the next one tears it down; it
   assert.equal(desk.me('clawd').idle, true, 'only once for each snowman');
 });
 
+test('its head knocked off while it still looks at one of those who built it, it looks at nobody a moment later', async () => {
+  const it = await stood({ snowed: 190 * SECOND });
+  await inHand();
+  it.born = desk.world.now; it.watches = desk.me('bit');
+  await throwsAt(...upper(it), 8);
+  await desk.until(() => it.headless);
+  await desk.play(3 * SECOND);
+  assert.deepEqual([men().men.length, it.watches], [1, null]);
+});
+
 test('a large one goes on over it, a little slower: it comes apart, its snow flies and comes down, the hat sails after it; also with somebody in the ball', async () => {
   for (const rides of [false, true]) {
     const it = await stood({ who: ['clawd', 'bit'], snowed: 190 * SECOND });

@@ -4,6 +4,8 @@
 //   node --test tools/weather-stack.test.mjs
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { stackDesk } from './lib/stack-desk.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { holdIdle } from '../engine/companion.js';
@@ -380,6 +382,73 @@ test('a press on it without a move takes nothing, and a cancelled one lets it go
   await desk.takesTop(man);
   desk.hears({ type: 'cancel', pointerId: 1, ...desk.mouse.at });
   await desk.until(() => !desk.ball(), 6 * SECOND);
+});
+
+test('a ball of any size has its boxes, also one that has melted, was taken up and has melted again until it is one square wide', async () => {
+  // (In a program of its own: one that looks for them without end can only be stopped from outside.)
+  const all = `await import(${JSON.stringify(new URL('./lib/live.mjs', import.meta.url).href)}); const { boxesOn, drawnRadius } = await import(${JSON.stringify(new URL('../engine/weather/balllook.js', import.meta.url).href)}); let sizes = 0;
+    for (let r = 0; r < 20; r += 0.05, sizes++) { const R = drawnRadius(r), boxes = boxesOn(r, 100, 100, 0); if (!boxes.length || boxes.some(b => Math.hypot(b.x - 100, b.y - 100) > R * 1.42 + 1e-6 || !(b.height > 0))) throw new Error('of ' + r); }
+    console.log(sizes);`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', all], { cwd: fileURLToPath(new URL('..', import.meta.url)), timeout: 20000, encoding: 'utf8' });
+  assert.deepEqual([ran.signal, ran.stderr, Number(ran.stdout)], [null, '', 400]);
+  await snowy();
+  await desk.sets(500, 0.66);
+  desk.mouse.to({ x: 5, y: 5 }); await desk.play(300);
+  assert.ok(desk.regionOf(desk.own()[0]));
+});
+
+test('whoever clicks on it twice means what lies behind it: it gives way for ten seconds, and at once for the wheel and any other button; clicked once, or again after a while, it doesn\'t', async () => {
+  await snowy();
+  const man = await desk.stack(700, [9, 7]), at = desk.top(man), mine = { thing: 'snowman-1' };
+  const away = async () => { desk.mouse.to({ x: 5, y: 5 }); await desk.play(200); }, clicks = async () => { const took = desk.mouse.press(at); await desk.play(60); desk.mouse.up(); await desk.play(60); return took; };
+  await away();
+  assert.deepEqual(await clicks(), mine);
+  await desk.play(2.5 * SECOND);
+  assert.deepEqual([await clicks(), await clicks()], [mine, mine]);
+  assert.deepEqual([desk.regions(), await clicks()], [[], false], 'the third is for the window');
+  await away(); await desk.play(9 * SECOND);
+  assert.deepEqual(desk.regions(), []);
+  await desk.play(1500);
+  assert.equal(desk.regionOf(man), 'snowman-1');
+  for (const it of [{ type: 'activity', wheel: true }, { type: 'down', pointerId: 1, button: 2 }]) {
+    desk.mouse.to(at);
+    desk.hears({ ...it, ...at });
+    assert.deepEqual([desk.regions(), man.stack.length], [[], 2], JSON.stringify(it));
+    await away(); await desk.play(10.5 * SECOND);
+    assert.equal(desk.regionOf(man), 'snowman-1');
+  }
+});
+
+test('what lies over the windows without being one keeps its presses there, too, from the next frame on, and only as long as it does', async () => {
+  await snowy();
+  const man = await desk.stack(700, [9, 7]), { x, y } = desk.top(man);
+  desk.mouse.to({ x: 5, y: 5 }); await desk.play(300);
+  assert.equal(desk.regionOf(man), 'snowman-1');
+  desk.screen.over = [{ l: x - 100, t: y - 60, r: x + 100, b: y + 60 }];
+  await desk.play(1);
+  assert.deepEqual(desk.regions(), []);
+  await desk.play(50);                                     // (a press that was on its way to us in that frame is nobody's)
+  assert.notEqual(desk.mouse.press({ x, y })?.thing, 'snowman-1');
+  desk.mouse.up(); desk.mouse.to({ x: 5, y: 5 });
+  desk.screen.over = [];
+  await desk.play(300);
+  assert.equal(desk.regionOf(man), 'snowman-1');
+});
+
+test('one that comes back under a pointer that rests there takes no click until that has left it, however long ago it was set down', async () => {
+  for (const wait of [5 * SECOND, 3 * MINUTE]) {
+    await snowy();
+    await desk.sets(700, 9);
+    const [man] = desk.own(), windows = [[200, 1400, 520]], { x, y } = desk.top(man);
+    desk.mouse.to({ x: 5, y: 5 }); await desk.play(wait);
+    desk.let([...windows, [600, 800, 300, 700]]); await desk.play(SECOND);
+    desk.mouse.to({ x, y }); await desk.play(SECOND);
+    desk.let(windows); await desk.play(2 * SECOND);
+    assert.deepEqual([man.shown, desk.regions()], [true, []], `after ${wait}`);
+    assert.notDeepEqual(desk.mouse.press({ x, y }), { thing: 'snowman-1' });
+    desk.mouse.up(); desk.mouse.to({ x: 5, y: 5 }); await desk.play(300);
+    assert.equal(desk.regionOf(man), 'snowman-1');
+  }
 });
 
 test('with a ball there already: one that is held out ends, one in the air bursts, one that lies crumbles, and with somebody in it none is taken', async () => {

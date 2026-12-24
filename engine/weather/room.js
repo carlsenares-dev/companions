@@ -12,6 +12,8 @@ function inFront(ledge, box) {
   });
 }
 export const isFree = (ledge, box) => !inFront(ledge, box).length;
+// What is left of a ball's boxes (or null) beside what lies over the windows without being one: asked in every frame, for such a thing comes and goes without a word.
+export const besideOver = boxes => (boxes?.some(world.overIn) ? boxes.filter(box => !world.overIn(box)) : boxes);
 
 // The nearest x to that one where something so wide (`half` to each side) and from t to b has room beside them, no further away than `most`; or null.
 export function freeNear(ledge, x, half, { t, b }, most) {

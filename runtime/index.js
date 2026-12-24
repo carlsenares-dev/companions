@@ -817,20 +817,20 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function inputEvent(e) {
       if (destroyed || !started) return false;
       const now = clockNow();
-      pointerInput(e, now);                                    // where the pointer is and what the person does with it (pointer.js)
+      const did = pointerInput(e, now);                        // where the pointer is and what the person does with it (pointer.js)
       gaveWay = false;
-      const took = answer(e, now);
+      const took = answer(e, now, did);
       work.heard(e, now, took, gaveWay);
       return took;
     }
-    function answer(e, now) {
+    function answer(e, now, did) {
       if (e.type === 'idle') { lastInput = now - e.ms; return; }
       if (e.type === 'out') { things.pointerAt(null); return; }   // it left this screen: no input
       if (e.type === 'key') { lastKey = now; if (!e.guess && e.window != null) typed = { at: now, owner: e.window }; }
       const pt = { x: e.x, y: e.y };
       // (A move without a button down, and something is still in that pointer's hand: its release never got here.)
       if (e.type === 'move') { things.pointerAt(pt); if (e.pressed === false) gesture.finish(e.pointerId, 'cancel'); else gesture.move(e.pointerId, pt); }
-      lastInput = now;
+      if (did) lastInput = now;
       if (e.wheel) things.wheel(pt, hit);
       if (e.type === 'down') return press(e.pointerId, pt, e.button);
       if (e.type === 'up' || e.type === 'cancel') gesture.finish(e.pointerId, e.type, pt);

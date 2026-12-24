@@ -18,7 +18,8 @@ powercfg /change monitor-timeout-ac 0
 powercfg /change standby-timeout-ac 0
 (New-Object -ComObject Shell.Application).MinimizeAll()
 # (A message box stays where it is then. Once one of Windows' own lay there from the start: companions stood on it, and what was
-# to be clicked in front of the test's window was in front of it. So such a one is named here, with what it says, and closed.)
+# to be clicked in front of the test's window was in front of it. So such a one is named here, with what it says, and closed. And as
+# one goes it can open the next: Windows does that where something is wrong with its paging file.)
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -50,6 +51,9 @@ public static class Boxes {
     }
 }
 '@
-foreach ($box in [Boxes]::Say($true)) { "Closed a message box: $box" }
-Start-Sleep 1
+for ($times = 0; $times -lt 6; $times++) {
+  $boxes = [Boxes]::Say($true)
+  foreach ($box in $boxes) { "Closed a message box: $box" }
+  Start-Sleep 2
+}
 foreach ($box in [Boxes]::Say($false)) { "::warning::A message box stays on the screen: $box" }

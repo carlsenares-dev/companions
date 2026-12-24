@@ -705,7 +705,8 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 `cancel` (with `x`, `y`, `pointerId`), `key`, `activity` (the wheel, then with `{ wheel: true, x, y }`, or a press anywhere, right before its `down`), `idle` (with `ms`) and `out` (the
 pointer left this page or screen: none here until it moves again). A host that knows the whole computer's input can give `worked` with `idle`: ms since the last
 input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. One whose window the host knows can say so (`window`: its id among the occluders; `typedIn` of `createBrowserInput`): only then may a snowball come down on that window's edge while somebody types (Weather). A `move` also says what pointer
-it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A `down` can say which `button` it is, as the browser counts them (0: the
+it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). One to where the pointer is already
+(less than a pixel away, and no button changed) may come at any time: the pointer rests on, and that is no input. A `down` can say which `button` it is, as the browser counts them (0: the
 left one, or a touch); only a thing that gives way (below) treats another one differently. A
 `down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below; with `over: true` the press is
 used up and nothing is in the hand), else false; a
@@ -837,7 +838,8 @@ box that was given out takes one, and the host's is never larger than the page's
 - Take it away and add it again, and it has forgotten that it gave way.
 
 `placed()`, which any thing can have, is true while the person has just set it down where the pointer is. Then it doesn't wait for the pointer to leave, and
-can be taken again at once. (Not after it gave way.)
+can be taken again at once. (Not after it gave way.) It has to end soon: a thing that was behind a window and is there again when that closes takes the next click
+from whoever's pointer rests there.
 
 What is lost even so: the first notch of the wheel and the first press of the other button, which made it give way. Where two of them lie over each
 other it is one for each, so their boxes had better not.
@@ -1030,13 +1032,18 @@ those of `'drift'` only while the pointer moves near it.
 A snowball that the person lets go of on lying snow is a snowman of one ball from then on, and another one set on it, or tossed softly onto it, stays on that (`engine/weather/stacks.js`; `stacklook.js` draws it): up to three on one another, and three such stacks on the
 page. In the hand a ball is drawn to its place a little when it is near. One that comes down between two of them, or one of them and a wall, doesn't hang there: within about a second it goes onto the nearest that has room, or bursts. Where a window in front leaves
 too little room, nothing stays on a stack, and a ball rolls out from under it if that is near, else it bursts (`engine/weather/room.js`); at the bottom of the screen it lies before the windows. Where one bursts on snow, two fifths of the snow it took come back; the rest flies apart. With the second it gets a face, buttons and arms, and without its head it is only balls again. They stand, melt, are hit and fall as the companions' ones (`snowman.js`, which asks each for its
-`form`). The uppermost ball of each takes a press while snowballs are switched on, as things of their own (`snowman-1` to `snowman-3`), with boxes that keep 8 points away from every window in front; the companions' snowmen take none. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
+`form`). The uppermost ball of each takes a press while snowballs are switched on, as things of their own (`snowman-1` to `snowman-3`), with boxes that keep 8 points away from every window in front and leave out what the world says lies `over` them; the companions' snowmen take none. They, and a ball that lies on a bare edge,
+give way (`lets`) to the wheel, to any other button, and to whoever clicks on them twice within 2 seconds without a move: over the title bar of a window behind they can be in the way. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
 (`gift.js`): never while the person works or the pointer is near.
 
 Whoever presses into a hill of snow and drags has a snowball in the hand at once (`engine/weather/press.js`). For that up to four things of the weather's (`snow-1` to `snow-4`, always the same ones, with `lets: true`) have a box or two each within what is drawn of
 a hill. A place counts where 3 units and 12 points of snow are drawn (a point is `pixelScale` page pixels). The boxes keep away from what a person does at the edges of windows, in points: 6 above the own edge and 14 from its ends, 44 from the top of every other window and 8 from its other edges, and from what the
 world says lies `over` them. They are worked out once a second at most, stay as they are while something is in the hand, and there are none while a window moves and for half a second after, nor at the bottom of the screen while a window covers the page.
-A press that didn't move has that hill give way.
+A press that didn't move has that hill give way. Known limits:
+
+- A hill that gave way and is then cut in two (a window's edge or title bar now crosses it): one of the two is a new one, which takes a press again within the 10 seconds.
+- A stack of the person's and a hill on a window behind it can lie over each other: whoever wants what is behind both clicks once more, for each gives way by itself.
+- A ball that has melted flat takes presses on a circle of its size, so also a little beside what is drawn of it.
 
 Where the snow is thinner than that, a person makes a snowball of their own by rubbing the pointer to and fro through it on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way
 and lies there like any other. While the pointer does that `level()` is `'fast'`; the strokes are read from where the pointer went, so a host that draws only a few frames while snow lies needs nothing else, as

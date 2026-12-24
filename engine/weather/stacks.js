@@ -11,6 +11,7 @@
 // The ball in the hand and in the air is ball.js's. That one asks here: where would this one sit (draws), does it stay here (meets), what does it slide off, does it lie down here (lays).
 // The numbers are `stack` in snow.js.
 import { env, clamp, rand, pick } from '../core.js';
+import { clockNow } from '../clock.js';
 import { idleIsHeld } from '../companion.js';
 import * as world from '../world.js';
 import * as fx from '../particles.js';
@@ -20,7 +21,7 @@ import { boxesOn, drawnRadius } from './balllook.js';
 import { faceAhead } from './gaze.js';
 import { createStackLook } from './stacklook.js';
 import { createGifts } from './gift.js';
-import { awayFrom, isFree } from './room.js';
+import { awayFrom, besideOver, isFree } from './room.js';
 
 const FLOOR = 'floor', ROUND = 6.5;                       // ROUND: how many of its pixels the lowest ball of a companions' snowman is from its middle to its rim
 
@@ -142,10 +143,10 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
 
   // ---------- taken off again ----------
   const slots = Array.from({ length: own.most }, (_, i) => {
-    const slot = { man: null, x: 0, y: 0, r: 0, top: 0, mark: 0, boxes: null };
-    return Object.assign(slot, { thing: { id: `snowman-${i + 1}`, get front() { return !!slot.man && men.isAhead(slot.man); }, box: () => slot.boxes, down: pt => down(slot, pt),
-      // (The person let go of it there, and may take it right up again.)
-      placed: () => slot.man?.left != null && Math.abs(slot.x - slot.man.left) < drawnRadius(slot.r) } });
+    const slot = { man: null, x: 0, y: 0, r: 0, top: 0, mark: 0, boxes: null, clicked: -Infinity };
+    return Object.assign(slot, { thing: { id: `snowman-${i + 1}`, lets: true, get front() { return !!slot.man && men.isAhead(slot.man); }, box: () => besideOver(slot.boxes), down: pt => down(slot, pt),
+      // (The person let go of it there just now, and may take it right up again.)
+      placed: () => slot.man?.left != null && clockNow() - slot.man.set < kind.press.fresh && Math.abs(slot.x - slot.man.left) < drawnRadius(slot.r) } });
   });
   // The middle of the uppermost ball where it is drawn, also while it still comes to its place.
   function shownTop(man) { const i = man.stack.length - 1, { comes: way } = man.stack[i], { x, y } = men.middleOf(man, i); return { x: x + (way?.x ?? 0), y: y + (way?.y ?? 0) }; }
@@ -153,7 +154,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   // The uppermost ball of each takes a press where it is drawn (as long as it gives, not where its upper rim goes down to). While its window moves, or it does, none.
   function boxes() {
     for (const slot of slots) if (slot.man && !mine.includes(slot.man)) Object.assign(slot, { man: null, boxes: null });
-    for (const man of mine) if (!slots.some(slot => slot.man === man)) { const free = slots.find(slot => !slot.man); if (free) Object.assign(free, { man, r: 0 }); }
+    for (const man of mine) if (!slots.some(slot => slot.man === man)) { const free = slots.find(slot => !slot.man); if (free) Object.assign(free, { man, r: 0, clicked: -Infinity }); }
     for (const slot of slots) {
       const { man } = slot;
       if (!man) continue;
@@ -163,7 +164,9 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
       Object.assign(slot, { x, y, r, top, mark });
     }
   }
-  function down({ man }, pt) {
+  // Two clicks on it without a move are meant for what lies behind it: it gives way (runtime/README.md).
+  function down(slot, pt) {
+    const { man } = slot;
     let hand = null, moves = false;
     if (man) man.gives = { at: last, i: man.stack.length - 1, by: own.gives.pressed };
     // (A host can tell of the release before the last moves.)
@@ -171,7 +174,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
       if (!moves && Math.hypot(at.x - pt.x, at.y - pt.y) >= kind.press.begins * env.unit) { moves = true; hand = takes(man, pt); }
       hand?.move(at);
     }
-    return { move, up(at) { move(at); hand?.up(at); }, cancel() { hand?.cancel(); } };
+    return { move, up(at) { move(at); hand?.up(at); if (!moves) { if (clockNow() - slot.clicked < kind.press.twice) things.lets(slot.thing); slot.clicked = clockNow(); } }, cancel() { hand?.cancel(); } };
   }
   function takes(man, pt) {
     if (!mine.includes(man) || !isThere(man)) return null;

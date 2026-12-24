@@ -54,6 +54,7 @@ function ballFaults(desk, id, part) {
   if (box.r < 0 || box.b < 0 || box.l > desk.W || box.t > desk.H) wrong.push('outside of the screen');
   const owner = (man ? man.heap : desk.ball()?.on?.heap)?.owner, own = desk.seen.find(w => w.id === owner);
   if (own && !sets) for (const w of desk.seen) if (w.z > own.z && meet(box, w)) wrong.push(`over ${w.id}, in front of ${own.id}`);
+  if (!desk.mouse.pressed && desk.over.some(([l, t, r, b]) => meet(box, { l: l * desk.unit, t: t * desk.unit, r: r * desk.unit, b: b * desk.unit }))) wrong.push('over a palette');
   return wrong;
 }
 // All of it that can be said of a moment. `stirred`: when each window moved last.
@@ -101,7 +102,7 @@ async function takes(desk, random, { way = 0.6, ms = 500 } = {}) {
 
 test('whatever the hand and the windows do, each box lies on what can be seen there, away from the windows\' own edges, and nothing stays in the hand', async () => {
   const seen = { hills: 0, stacks: 0, hand: 0, pressed: 0 };
-  await eachSeed('hand', 16, async (random, seed) => {
+  await eachSeed('hand', 20, async (random, seed) => {
     const [size, unit] = SIZES[seed % 8], alive = seed % 5 === 0, who = alive ? ['clawd', 'fox'] : ['bit'];
     const desk = await handDesk({ who, alive, size, unit, seed: `hand ${seed}`, windows: someWindows(random), ago: oneOf(random, [2, 4, 4.5, 4.98]) * MINUTE, chosen: { bottom: random() < 0.4 } });
     try {

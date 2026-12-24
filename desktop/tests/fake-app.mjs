@@ -276,11 +276,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     return win;
   };
   // The window is asked to close, or with `quits` the app to quit. Resolves to whether it went: true, or false when its page kept it.
-  // (limit: how long its page has for an answer, in ms. The app gives it three seconds.)
+  // (limit: how long its page has for an answer, in ms. The app gives it three seconds. patience: how long the page itself waits, if not as in the app.)
   app.closeSettings = async ({ quits = false } = {}) => {
     const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
     app.quits = quits;
-    app.windows.settings.send({ type: 'closing', ticket, wait: quits ? 1500 : 700 });
+    app.windows.settings.send({ type: 'closing', ticket, wait: app.patience ?? (quits ? 1500 : 700) });
     const limit = sleep(app.limit ?? (quits ? 2000 : 1000)).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
     const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
     const result = await Promise.race([went, stays]);

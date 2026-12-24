@@ -851,6 +851,26 @@ test('one of any size can be drawn, in the hand and lying there: also so small a
   assert.ok(bare, 'one of them has no marks');
 });
 
+test('clicked twice, one that lies on a bare edge gives way to what is behind it, and what lies over the windows without being one keeps its presses', async () => {
+  desk = await snowballDesk(['bit'], { windows: [[200, 1400, 520], [300, 700, 300, 480]] });
+  await desk.aBall(); await desk.grab();
+  await desk.mouse.moves([{ x: 500, y: 200, ms: 300 }]);
+  for (let c = 300; c < 700; c += 4) desk.take(c, 99, 1);
+  await desk.mouse.moves([{ x: 500, y: 300 - R() - 4, ms: 200 }]); await desk.play(200);
+  desk.mouse.up();
+  await desk.until(() => ball()?.state === 'lying', 3000); await desk.play(300);
+  desk.mouse.to({ x: 5, y: 5 }); await desk.play(200);
+  assert.ok(desk.boxes());
+  const { x, y } = ball();
+  desk.screen.over = [{ l: x - 60, t: y - 60, r: x + 60, b: y + 60 }]; await desk.play(1);
+  assert.equal(desk.boxes(), null);
+  desk.screen.over = []; await desk.play(300);
+  const clicks = async () => { const took = desk.mouse.press(ball())?.thing; await desk.play(60); desk.mouse.up(); await desk.play(700); return took; };
+  assert.deepEqual([await clicks(), await clicks(), desk.boxes()], ['snowball', 'snowball', null]);
+  assert.equal(ball()?.state, 'lying');
+  assert.notEqual(await clicks(), 'snowball');
+});
+
 test('only clicked, or held for a while with a hand that is not quite still, it is put down and can be taken again, also with somebody under it by then', async () => {
   for (const [ms, x, y] of [[40, 0, 0], [900, 6, 5], [300, -7, 0]]) {
     const why = `held for ${ms} ms, moved by ${x}, ${y}`, hit = () => [...props].some(p => p.kind === 'specks');

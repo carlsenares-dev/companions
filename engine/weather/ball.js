@@ -30,7 +30,7 @@ import { columnAt, heapOn, take, press, put, shareOf } from './field.js';
 import { columnsUnder, seatOf } from './ground.js';
 import { createBallLook, drawnRadius, onPixels, boxesOn } from './balllook.js';
 import { drawFeetRow } from './heaps.js';
-import { awayFrom, freeNear, isFree } from './room.js';
+import { awayFrom, besideOver, freeNear, isFree } from './room.js';
 
 const FLOOR = 'floor', QUARTER = Math.PI / 2;
 
@@ -44,8 +44,10 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   let edges = null;                                      // what it can come down on, in this step
   const boxes = { of: null, x: 0, y: 0, r: 0, top: 0, mark: 0, list: [] }, drawn = { x: 0, y: 0, R: 0, angle: 0, sky: 0, ground: Infinity, twinkles: false, gold: false, shadow: 0 };      // (kept: nothing is made in a frame while it lies)
 
-  // (placed: the person let go of it there, and may take it right up again.)
-  const thing = { id: 'snowball', front: true, box, down, placed: () => ball?.state === 'lying' && ball.left !== null && Math.abs(ball.x - ball.left) < radius() };
+  let clicked = -Infinity;                               // when it was last clicked and not moved: a second time soon after is meant for what lies behind it, and it gives way
+
+  // (placed: the person let go of it there just now, and may take it right up again.)
+  const thing = { id: 'snowball', front: true, get lets() { return ball?.state === 'lying'; }, box: () => besideOver(box()), down, placed: () => ball?.state === 'lying' && ball.left !== null && clockNow() - ball.lies < kind.press.fresh && Math.abs(ball.x - ball.left) < radius() };
   const radius = (r = ball.r) => r * field.S;
   const sky = () => world.ceiling() ?? 0;                // where the screen begins
   const turns = () => !idleIsHeld();
@@ -229,7 +231,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   function down(pt) {
     if (!ball || (ball.state !== 'lying' && ball.state !== 'offered')) return null;
     const R = radius(), t = clockNow();
-    Object.assign(ball, { state: 'inHand', mine: true, offer: null, going: null, on: null, sunk: 0, at: t, hand: handAt(pt, t, clamp(ball.x - pt.x, -R, R), clamp(ball.y - pt.y, -R, R)) });
+    Object.assign(ball, { state: 'inHand', mine: true, offer: null, going: null, on: null, sunk: 0, at: t, hand: { ...handAt(pt, t, clamp(ball.x - pt.x, -R, R), clamp(ball.y - pt.y, -R, R)), lay: ball.state === 'lying' } });
     return held();
   }
   const handAt = (pt, t, dx, dy) => ({ x: pt.x, y: pt.y, dx, dy, near: null, drawnX: 0, drawnY: 0, on: null, over: 0, slips: 0, grown: 0, swells: Infinity, snow: 0, from: pt, went: 0, trail: [{ t, x: pt.x, y: pt.y }] });
@@ -351,7 +353,14 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     if (hand.near && speed < kind.stack.slow) { stacks().sets(hand.near.man, { ...ball, vy: 0, left: ball.x }); setDown(); return; }
     if (speed < least && hopsUp()) return;
     // (One that was only clicked stays where it is: it would fall on whoever holds it out.)
-    if (speed < least) { falls(hand.went < own.throws.clicks * field.S ? 'gently' : 'dropped'); ball.left = ball.x; return; }
+    if (speed < least) {
+      const still = hand.went < own.throws.clicks * field.S, again = still && hand.lay && clockNow() - clicked < kind.press.twice;
+      falls(still ? 'gently' : 'dropped');
+      ball.left = ball.x;
+      if (still && hand.lay) clicked = clockNow();         // (one that was held out was meant)
+      if (again) things.lets(thing);
+      return;
+    }
     // Rolled along and let go, it rolls on.
     const rolls = hand.on && ball.y >= lowest() - 0.5 && vy > -0.3 * Math.abs(vx), slower = Math.min(1, most / speed);
     falls('thrown', vx * slower, vy * slower);

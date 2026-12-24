@@ -449,6 +449,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     field = now; last = at; snows = on;
     if (!men.length && !air.length) return;
     if (gap || still) air.length = 0;
+    for (const man of men) if (man.watches) looksAt(man, at);     // (also of one without a face by now: that is over in a moment, else it would go on asking for frames)
     for (let i = men.length - 1; i >= 0; i--) stands(men[i], at, wall, { gap, still, flaky, wet }, dt);
     if (air.length) falling(dt);
   }

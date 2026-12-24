@@ -240,6 +240,21 @@ test('taken apart, what it was given falls beside it, is gone in a while, and it
   assert.deepEqual([given(man), man.gets.at, hooks.weather.snowmen().air.length], [null, null, 0]);
 });
 
+test('its head taken off while it looks at whoever brings it something, it soon asks for no frames any more', async () => {
+  for (const after of [false, true]) {
+    const man = await due();
+    await desk.dry();
+    man.gets.at = desk.world.now;
+    await desk.until(() => man.gift && man.watches, 40 * SECOND);
+    if (after) { await desk.until(() => !man.gift, 20 * SECOND); assert.ok(man.watches, 'it still looks'); } else await desk.play(400);
+    await desk.takesTop(man);
+    await desk.mouse.moves([{ x: 1390, y: 300, ms: 200 }]); desk.mouse.up();
+    desk.mouse.to({ x: 5, y: 5 });
+    await desk.play(12 * SECOND);
+    assert.deepEqual([man.stack.length, man.watches, desk.level()], [1, null, 'still'], after ? 'right after it' : 'in the middle of it');
+  }
+});
+
 test('whatever happens to the two while it is at it, nothing is left of it on anybody', async () => {
   const happens = {
     'its head is taken': async man => { await desk.takesTop(man); await desk.mouse.moves([{ x: 1390, y: 300, ms: 200 }]); desk.mouse.up(); },

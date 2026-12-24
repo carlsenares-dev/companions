@@ -352,7 +352,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     function hillParts() {
       const f = open.get(stack.at(-1));
       if (!f || !snowOn || time - snowsFrom < 20000 || is('no hill takes a press')) return [];
-      return [[500, -14, 600, is('a hill takes the title bar too') ? 30 : -6], [530, -22, 570, -14]].map(([l, t, r, b]) => ({ left: l, top: f.y + t, right: r, bottom: f.y + b }));
+      const [from, to] = is('somebody stands at the middle of a hill') ? [IN_SNOW.robot - 180, IN_SNOW.robot + 180] : [500, 600];
+      return [[from, -14, to, is('a hill takes the title bar too') ? 30 : -6], [from + 30, -22, to - 30, -14]].map(([l, t, r, b]) => ({ left: l, top: f.y + t, right: r, bottom: f.y + b }));
     }
     const onHill = () => hillParts().some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom);
     const onBall = () => ballParts().some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom);
@@ -371,6 +372,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
       if (!snowOn || !c?.on || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
       given++;
+      const f = open.get(stack.at(-1));
+      if (f && (is('every odd ball rolls together on the window') && given % 2 || is('every even ball rolls together on the window') && given % 2 === 0)) {
+        ball = { x: 300, y: f.y - R };
+        ballIs('lying');
+        return;
+      }
       ball = { x: c.x + Math.sign(pointer.x - c.x) * 32, y: 755 };
       ballIs('offered');
       const mine = ball;

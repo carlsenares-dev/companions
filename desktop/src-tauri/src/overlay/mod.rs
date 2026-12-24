@@ -668,10 +668,13 @@ impl Overlay {
     }
 
     /// It takes the mouse from now on, or not any more. While it does, its page sees the cursor itself, but maybe not where
-    /// that is by now: from one look to the next it can be anywhere, and stay there. So the page is told that in any case.
+    /// that is by now: from one look to the next it can be anywhere, and stay there, also on another monitor. So the page
+    /// is told that afterwards in any case. (Where it was all along isn't a move: engine/pointer.js.)
     fn accepts(&mut self, want: bool) {
         self.accepting = want;
-        if !want {
+        if want {
+            self.feed_out = false;
+        } else {
             self.feed_seen = None;
         }
     }
@@ -770,7 +773,9 @@ impl Snowballs {
 struct State {
     overlays: Vec<Overlay>,
     pause: Pause,
+    /// Where the cursor was last seen, and whether the system doesn't say it any more.
     pointer: Option<Pointer>,
+    unseen: bool,
     /// When the cursor last moved (for telling other input from pointer moves).
     moved_at: Instant,
     work: work::Work,
@@ -837,6 +842,7 @@ impl Overlays {
             overlays: Vec::new(),
             pause: Pause { display: pretend == Some(Pretend::DisplayOff), ..Pause::default() },
             pointer: None,
+            unseen: false,
             moved_at: Instant::now(),
             work: work::Work::new(Instant::now()),
             snowballs: Snowballs::default(),
@@ -1324,7 +1330,7 @@ impl Shared {
         if st.pointer.is_none_or(|o| (o.x, o.y) != (p.x, p.y)) {
             st.moved_at = now;
         }
-        st.pointer = Some(p);
+        (st.pointer, st.unseen) = (Some(p), false);
         press::look(self, &mut st, p, now);
         let switches = self.reevaluate(&mut st);
         transfer::carry(self, &mut st, p);
@@ -1335,6 +1341,7 @@ impl Shared {
     /// The system doesn't say any more where the mouse is.
     fn lost_sight(&self) -> Vec<Switch> {
         let mut st = self.lock();
+        st.unseen = true;
         press::unseen(self, &mut st);
         self.reevaluate(&mut st)
     }
@@ -1371,7 +1378,7 @@ impl Shared {
     /// button went down or up; the pages of the other monitors hear once that it's gone
     /// (`pointerOut`). A companion dragged in from another monitor follows it once a frame instead.
     fn feed(&self, st: &mut State) {
-        let Some(p) = st.pointer else { return };
+        let Some(p) = st.pointer.filter(|_| !st.unseen) else { return };
         let host = st.hand.guest_of().map(String::from);
         let now = Instant::now();
         for o in st.overlays.iter_mut() {
@@ -2111,6 +2118,17 @@ mod tests {
             self.heard[page].lock().unwrap().clear();
             told
         }
+        /// What it heard of the mouse since the last time, with what the feed's pace held back.
+        fn told_of_the_mouse(&self, page: usize) -> Vec<Value> {
+            std::thread::sleep(FEED_EVERY);
+            self.shared.tick();
+            let told = only(&self.heard[page], &["pointer", "pointerOut"]);
+            self.heard[page].lock().unwrap().clear();
+            told
+        }
+        fn accepts(&self, page: usize, want: bool) {
+            self.shared.lock().overlays[page].accepts(want);
+        }
         fn pause(&self, switch: impl FnOnce(&mut State)) {
             let mut st = self.shared.lock();
             st.over_full_screen = false;
@@ -2139,23 +2157,40 @@ mod tests {
     #[test]
     fn a_page_hears_where_the_mouse_went_that_left_a_companion_at_one_go() {
         at_a_desk("left", |d| {
-            let accepts = |want| d.shared.lock().overlays[0].accepts(want);
-            let hears = || {
-                std::thread::sleep(FEED_EVERY);
-                d.shared.tick();
-                let heard = only(&d.heard[0], &["pointer"]);
-                d.heard[0].lock().unwrap().clear();
-                heard
-            };
             d.mouse(ON_IT, 0);
-            hears();
+            d.told_of_the_mouse(0);
             // While its window takes the mouse the page sees that itself.
-            accepts(true);
+            d.accepts(0, true);
             d.mouse((600, 300), 0);
-            assert!(hears().is_empty());
-            accepts(false);
-            assert_eq!(hears(), [json!({ "type": "pointer", "x": 600.0, "y": 300.0, "pressed": false })]);
-            assert!(hears().is_empty(), "once");
+            assert!(d.told_of_the_mouse(0).is_empty());
+            d.accepts(0, false);
+            let there = [json!({ "type": "pointer", "x": 600.0, "y": 300.0, "pressed": false })];
+            assert_eq!(d.told_of_the_mouse(0), there);
+            assert!(d.told_of_the_mouse(0).is_empty(), "once");
+            // Also when it is back where the page last heard of it from here: meanwhile the page saw it elsewhere.
+            d.accepts(0, true);
+            d.mouse(ON_IT, 0);
+            d.mouse((600, 300), 0);
+            d.accepts(0, false);
+            assert_eq!(d.told_of_the_mouse(0), there);
+        });
+    }
+
+    #[test]
+    fn a_page_hears_each_time_that_the_mouse_left_its_monitor() {
+        at_a_desk("left-again", |d| {
+            d.mouse(ON_IT, 0);
+            d.told_of_the_mouse(0);
+            d.mouse(THERE, 0);
+            assert_eq!(d.told_of_the_mouse(0), [json!({ "type": "pointerOut" })]);
+            // Right onto a companion here, whose window takes the mouse, and back.
+            d.accepts(0, true);
+            d.mouse(ON_IT, 0);
+            assert!(d.told_of_the_mouse(0).is_empty());
+            d.accepts(0, false);
+            d.mouse(THERE, 0);
+            assert_eq!(d.told_of_the_mouse(0), [json!({ "type": "pointerOut" })]);
+            assert!(d.told_of_the_mouse(0).is_empty(), "once");
         });
     }
 
@@ -2472,8 +2507,12 @@ mod tests {
             d.shared.lost_sight();
             assert_eq!((d.hand(), d.taken()), (None, [false; 2]));
             assert_eq!(d.told(0), [json!({ "type": "cancel", "grab": g })]);
+            // Nobody is told where it was before that, with the button down.
+            d.accepts(0, false);
+            assert!(d.told_of_the_mouse(0).is_empty());
             // Let go and pressed again before it can be seen, somewhere else.
             d.mouse((400, 300), LEFT);
+            assert_eq!(d.told_of_the_mouse(0), [json!({ "type": "pointer", "x": 400.0, "y": 300.0, "pressed": true })]);
             d.mouse(THERE, LEFT);
             assert_eq!((d.hand(), d.taken()), (None, [false; 2]));
             assert!(d.told(0).is_empty() && d.told(1).is_empty());

@@ -97,6 +97,7 @@ function meets({ at: [a, b, c, d, e, f], where: [, , , , x, y, w, h] }, l, t, r,
 
 // (Each page begins a day after the one before it, as the weather remembers for the whole program when it did something last. Snow of each falls on the same noon.)
 let later = 0;
+const isHill = ({ id }) => /^snow-\d/.test(id);
 export async function handDesk({ who = null, windows = {}, size = 3, unit = 1, wide = 1200, high = 800, seed = 'hand', ago = 4.5 * MINUTE, chosen = {}, inset = 4, every = 33, over = [], ...more } = {}) {
   const wallNow = Date.now, pictures = [], released = [];
   let send = nothing, weather = null, theirs = null, regions = [], listening = false;
@@ -182,12 +183,12 @@ export async function handDesk({ who = null, windows = {}, size = 3, unit = 1, w
     async dry() { await desk.until(() => !hooks.weather.falling(), 10 * MINUTE, 100); await desk.play(2 * SECOND, 100); },
     // Out of the hill that is furthest from all that stands there into the hand, and up over it; made `r` units large, if that is given (else it is as large as the way of `ms` made it).
     async takes({ r = null, ms = 80, way = 0 } = {}) {
-      const wide = 24 * unit, hills = () => desk.regions().filter(one => one.lets).flatMap(one => one.parts).filter(q => q.width > wide), far = q => Math.min(1e9, ...desk.men().map(man => Math.abs(man.x - q.x - q.width / 2)));
+      const wide = 24 * unit, hills = () => desk.regions().filter(isHill).flatMap(one => one.parts).filter(q => q.width > wide), far = q => Math.min(1e9, ...desk.men().map(man => Math.abs(man.x - q.x - q.width / 2)));
       desk.mouse.to({ x: 3, y: 3 });
       do { await desk.until(() => hills().length, 20 * SECOND); await desk.play(200); } while (!hills().length);
       const q = hills().reduce((a, b) => (far(b) > far(a) ? b : a)), from = { x: q.x + (q.width - Math.max(way * q.width, 8 * unit)) / 2, y: q.y + q.height / 2 };
       // (Beside whoever stands in front of it.)
-      const taken = () => desk.all().some(one => !one.lets && one.parts.some(p => from.x >= p.x - 2 * unit && from.x <= p.x + p.width + 2 * unit && from.y >= p.y && from.y <= p.y + p.height));
+      const taken = () => desk.all().some(one => !isHill(one) && one.parts.some(p => from.x >= p.x - 2 * unit && from.x <= p.x + p.width + 2 * unit && from.y >= p.y && from.y <= p.y + p.height));
       for (let i = 1; taken() && i < 20; i++) from.x = q.x + 4 * unit + (q.width - 16 * unit) * i / 20;
       desk.mouse.press(from);
       await desk.mouse.drag({ x: from.x + Math.max(way * q.width, 8 * unit), y: from.y }, ms);

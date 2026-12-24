@@ -539,13 +539,28 @@ test('a snowball: every check says what became of it, and the next click on the 
   }
 });
 
+test('a ball that rolled together on the edge of a window, where nothing of the test is behind it, is one like any other', async () => {
+  for (const which of ['odd', 'even']) for (const system of ['macOS', 'Windows']) {
+    const r = await snowing(`every ${which} ball rolls together on the window`, system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    if (which === 'odd') assert.match(said(COMES), /^lying at 300,\d+/);
+    assert.match(said(RIGHT_BESIDE), /where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/);
+  }
+});
+
+test('a hill is pressed where nobody stands', async () => {
+  const r = await snowing('somebody stands at the middle of a hill');
+  only(r.failed); only(r.open);
+  assert.match(r.one(HILL).detail, /^one of 24 px came out at 6\d\d,\d+/);
+});
+
 test('each thing that can go wrong with a snowball fails its own check, and no other', async () => {
   for (const [wrong, name, why, ...open] of [
     ['no ball ever comes', COMES, /^there was none within 90 s$/],
     ['a ball falls off the one it is set on', STANDS, /^it stands on the other one: after 5 s the uppermost one there is at \d+,\d+, and the first was at \d+,\d+$/],
     ['what stands in the snow takes no clicks', STANDS, /^the first one takes clicks: after 5 s it does not$/],
     ['two on one another take no clicks', STANDS, /^it stands on the other one: after 5 s the uppermost one there is gone, and the first was at/],
-    ['no hill takes a press', HILL, /^a hill on the window can be pressed into: after 90 s there is none$/],
+    ['no hill takes a press', HILL, /^a hill on the window can be pressed into: after 120 s there is none$/],
     ['a hill takes the title bar too', HILL, /got 0 of 1 press, where by the log a part of snow-1 is there; it went to snowball$/],
     ['nothing comes out of a hill', HILL, /^no ball came out of the hill\. The press at /],
     ['a click beside a ball is taken', RIGHT_BESIDE, /a part of snowball is there, it went to snowball$/],
