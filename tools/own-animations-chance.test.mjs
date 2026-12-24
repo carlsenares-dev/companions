@@ -194,10 +194,12 @@ async function byChance(seed) {
         can.add(it.value);
         if (choices.some(other => other.used && other.slot !== slot && other.id === it.value && !other.isRefused && other.answered > it.pressed)) can.add(null);   // (and was used for another moment then)
       }
+      // (One that was saved, and wasn't on any more when that was said, since something else had been clicked: when that couldn't be saved it's on again.)
+      const isBack = it => choices.some(other => other.slot === slot && other.isRefused && other.pressed > it.pressed && other.pressed < it.answered);
       // (One that was deleted before the answer isn't on, and is chosen all the same. So is one that was just being used for another moment,
       // and one in whose place another one came.)
       const isAway = it => replaced.some(([old]) => old === it.value) || changes.some(({ kind, id, text }) => kind === 'made' && text === null && (id === it.value || switchOf(id) === slot)) || choices.some(other => other.used && other.slot !== slot && other.id === it.value && !other.isRefused && other.answered > it.pressed);
-      for (const it of mine) if (!it.isIt && it.pressed > final.pressed && isAway(it)) can.add(it.value);
+      for (const it of mine) if (!it.isIt && it.pressed > final.pressed && (isAway(it) || isBack(it))) can.add(it.value);
       // Nobody heard what became of these.
       for (const it of [...mine, ...choices.filter(({ used, answered }) => used && answered === Infinity)]) if (it.answered === Infinity) {
         if (it.slot === slot) can.add(it.value);

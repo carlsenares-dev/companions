@@ -7,7 +7,7 @@
 //   world.files.made, world.files.drafts       // what is on the disk: Map id -> text
 //   world.chosen('bit')                        // what the app has as chosen
 //   window.crossed.has('bit')                  // another window's choice came while the app hadn't taken this one's yet: until the
-//                                              // next choice this one can show something else than the app has
+//                                              // next choice the app takes from it this one can show something else than the app has
 //
 // window.animations: the same for animations (maker/own-animations.js), from the first time somebody asks for it.
 //
@@ -72,6 +72,7 @@ export function skinWindows({ hook = go => go(), tells = give => give(), disk = 
         put(id, next);
         const value = partOf(getCompanion(id));
         let isOnWay = true;
+        const wasCrossed = crossed.has(id);                    // (when the app doesn't take this one, it still shows something else)
         const isTaken = () => { if (isOnWay) onWay.splice(onWay.indexOf(id), 1); isOnWay = false; };
         if (!onWay.includes(id)) crossed.delete(id);
         onWay.push(id);
@@ -80,7 +81,7 @@ export function skinWindows({ hook = go => go(), tells = give => give(), disk = 
           settings.set(id, value);
           const number = ++taken;
           for (const other of windows) if (other !== window) tells(() => other.hear(id, value, number), other, 'settings');
-        }, 'settings.save', [id, value])).then(() => { unsaved.delete(id); }, () => { isTaken(); unsaved.add(id); });
+        }, 'settings.save', [id, value])).then(() => { unsaved.delete(id); }, () => { isTaken(); unsaved.add(id); if (wasCrossed) crossed.add(id); });
         sending.set(id, sent);
         sent.then(() => { if (sending.get(id) === sent) sending.delete(id); });
       },

@@ -24,7 +24,9 @@
 // chosen since, and stays.
 //
 // Known limits: of two windows that choose for the same companion at the same moment the one whose request arrives last wins, also in
-// another slot, as with a skin and a hat (their settings are one text). One that chooses there what is so already isn't heard of by the others. And an app that never answers holds up every later choice of that companion.
+// another slot, as with a skin and a hat (their settings are one text). One that chooses there what is so already isn't heard of by the others:
+// when that couldn't be saved in one of them, it goes back there, and with it what the other one had saved. And an app that never answers
+// holds up every later choice of that companion.
 import { playName } from '../engine/play-pictures.js';
 
 const SKIN = 'skin', CHUTE = 'chute', MOMENTS = ['walk', 'fly', 'sleep', 'attack'], SWITCH = 'does:';
