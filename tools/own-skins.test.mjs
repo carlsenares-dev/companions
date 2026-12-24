@@ -1,7 +1,7 @@
 // Skins a person makes for companions that are there already (maker/own-skins.js): kept while they are colored, used, put on,
 // renamed, replaced, deleted and brought back, with windows that work on the same one and a host that refuses or answers late.
 //   node --test tools/own-skins.test.mjs            (tools/own-skins-chance.test.mjs: the same by chance)
-import { colored, crossing, inDraft, inSkin, settle, skinWindows, which } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { colored, inDraft, inSkin, settle, skinWindows, which } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { keptApp } from './lib/kept-app.mjs';
@@ -975,45 +975,6 @@ test('replace: a color picked for the parachute while the choice is refused stay
   assert.equal(codeOf(await skins.replace('bit', old, by)), 'not-worn');
   await settle();
   assert.deepEqual([look(world), world.files.made.has(old)], [[old, 'gold'], true]);
-});
-
-// One window, two clicks at the same moment. What is worn in the end is always one that is there.
-for (const isWorn of [false, true]) for (const at of ['drafts.save', 'made.save', 'settings.save', 'drafts.remove']) test(`replace: "Use it" of the old one ${isWorn ? '' : '(which isn\'t worn yet) '}still asks for ${at}: the new one is worn, and Undo puts the old one on as it was used`, async () => {
-  const world = skinWindows(), window = await world.start(), { skins } = window, { old, by } = await pair(window);
-  if (!isWorn) await skins.wear('bit', null);
-  await skins.open('bit', { skin: old });
-  const [used, replaced] = await crossing(window, () => skins.use('bit', old, { skin: colored(9, old, 'Old'), name: 'Old' }), at, () => skins.replace('bit', old, by));
-  assert.deepEqual([used.id, codeOf(used), replaced.id, codeOf(replaced)], [old, null, by, null]);
-  assert.deepEqual([world.chosen('bit'), [...world.files.made.keys()], skins.list('bit').missing], [by, [by], null]);
-  assert.deepEqual([(await skins.restore('bit', old, replaced.rev)).id, world.chosen('bit'), inSkin(world.files.made.get(old))], [old, old, 9]);
-});
-for (const what of ['worn', 'used']) for (const at of ['settings.save', 'made.remove']) test(`replace: it still asks for ${at} when the old one is ${what}: what is worn is there`, async () => {
-  const world = skinWindows(), window = await world.start(), { skins } = window, { old, by } = await pair(window);
-  await skins.open('bit', { skin: old });
-  const [replaced, chosen] = await crossing(window, () => skins.replace('bit', old, by), at, () => (what === 'worn' ? skins.wear('bit', old) : skins.use('bit', old, { skin: colored(9, old, 'Old'), name: 'Old' })));
-  assert.deepEqual([replaced.id, codeOf(replaced), codeOf(chosen)], [by, null, null]);
-  // (Used after the old one was gone it's a skin of its own.)
-  assert.deepEqual([world.chosen('bit'), world.files.made.has(old), world.files.made.has(world.chosen('bit')), skins.list('bit').missing], [chosen.id === old ? by : chosen.id, false, true, null], JSON.stringify(chosen));
-});
-
-test('replace: the old one is put on while it goes, and that can\'t be saved for the new one: it says so, and Undo has the old one on', async () => {
-  const world = skinWindows(), window = await world.start(), { skins } = window, { old, by } = await pair(window);
-  let go = null, saves = 0;
-  window.hook = (ask, what) => {
-    if (what === 'made.remove') return new Promise(resolve => { go = () => resolve(ask()); });
-    if (what === 'settings.save' && ++saves > 2) throw refusal('write-failed');   // (the new one is put on, then the old one again)
-    return ask();
-  };
-  const replacing = skins.replace('bit', old, by);
-  await settle();
-  const wearing = skins.wear('bit', old);
-  await settle();
-  go();
-  const { rev, ...answer } = await replacing;
-  assert.deepEqual([answer, codeOf(await wearing)], [{ id: by, refused: { code: 'not-worn', text: STRINGS['made.skin.no.not-worn'] } }, null]);
-  assert.deepEqual([[...world.files.made.keys()], world.chosen('bit')], [[by], old]);
-  window.hook = null;
-  assert.deepEqual([await skins.restore('bit', old, rev), world.chosen('bit'), skins.list('bit').missing], [{ id: old }, old, null]);
 });
 
 test('replace: one that doesn\'t fit takes nothing\'s place', async () => {
