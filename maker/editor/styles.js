@@ -5,7 +5,7 @@
 const rules = String.raw`
 & { --ctl: 32px; --beside: 340px; container: editor / size; position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; outline: 0;
   background: var(--frame); color: var(--ink); text-align: start; }
-@media (pointer: coarse) { & { --ctl: 40px; } }
+@media (pointer: coarse) { & { --ctl: 40px; } & input[type="text"] { font-size: 16px; } }   /* (16: an iPhone zooms in at a field with smaller letters) */
 &[hidden] { display: none; }
 & h1, & h2, & p { margin: 0; }
 & .btn { height: var(--ctl); }

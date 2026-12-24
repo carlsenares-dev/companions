@@ -1,6 +1,6 @@
 // What lies over a companion's skin for a while: a coat of paint, the colors of winter, the lioness Bastet becomes. The skin
 // that was chosen stays underneath, and that one can change meanwhile (a skin somebody made comes or goes:
-// runtime/own-skins.js). So a layer is no finished look, it says how to make one out of whatever lies below it:
+// runtime/follow-own.js). So a layer is no finished look, it says how to make one out of whatever lies below it:
 //
 //   layer = { make(under, design) }        gives the look with the layer on, a new object each time, or null when it
 //                                          doesn't go with the look below: then it isn't there any more
