@@ -29,7 +29,7 @@
 // most drawings have no side of their own, and walks are only seen from there. Another kind of body, another side (drawn or not), and ready or
 // marked eyes, legs, arms or hanging parts that are somewhere else or shaped in another way are "different". Their colors aren't, nor are parts found
 // by themselves. On a side the build step made from the front other squares can change with a stroke, so there only what has a color of the stroke in
-// front is carried, and the body stays as wide as it is in the pictures.
+// front is carried, and the body stays as wide as it is in the pictures, its eyes where they are. What was colored beside an eye stays beside it.
 //
 // What hangs together of all that is one thing: a nose, a horn, a stripe. For each thing and each picture:
 //   - A square of a picture is changed only if it's that same square of the companion as it was, in the color it had. What somebody did there stays
@@ -192,10 +192,12 @@ function isAlike(before, after) {
     return PARTS.every(part => isSamePart(moved[part], other[part]));
   });
 }
-// (It can have other colors. Boxes that were found can be others.)
+// (It can have other colors. Boxes that were found can be others, or none: legs and hanging parts are looked for once it had another kind of body
+// in between, also where nobody had asked for them.)
 function isSamePart(one, other) {
+  const isFound = ({ how }) => how === 'auto' || how === 'none';
+  if (isFound(one) && isFound(other)) return true;
   if (one.how !== other.how) return false;
-  if (one.how === 'auto') return true;
   const isColor = value => typeof value === 'string' && /^[@#]/.test(value), isArt = key => /^(art|artR|sideArt)$/.test(key);
   const alike = (a, b) => {
     if (a === b || (isColor(a) && isColor(b))) return true;
@@ -233,15 +235,15 @@ const isSameThing = (ch, was, is) => Object.hasOwn(was.colors, ch) && Object.has
 // Whether a view shows limbs of that kind that were added, so nobody can color them square by square: what is new where one was lies on the body.
 const isReady = (source, view, kind) => [view, 'front'].some(one => viewOf(source, one)?.[kind]?.how === 'added');
 
-// What was done to a companion as it's seen from a view: { way: from where a square of it was to where that is now, stays, isChanged, colors, things,
-// limbs } or null, so much is different.
+// What was done to a companion as it's seen from a view: { way: from where a square of it was to where that is now, stays, isChanged, colors, on,
+// things, limbs } or null, so much is different.
 //   things   what hangs together of it, also at a corner: [{ kind, squares, touches }].
 //            kind: "whole", a color that was changed as a whole, "gone", where nothing is any more, or "new".
 //            squares: a square as it is counted now -> { from, to, along, isOver }: what it was and what it is, a square of a figure (figureIn) each,
 //            or null, the color that what was there has by now, and whether it lies where a ready limb was.
 //            touches: where it touches the companion, [a square of it, the step to the one beside that]: at an edge, or else at a corner
 //   stays(n) whether a square of it as it was is still that one. isChanged(n): whether one, as it is counted now, isn't as it was
-//   colors   the new colors and the rows they are in, "." where something is gone
+//   colors   the new colors and the rows they are in, "." where something is gone. on: those of them that came to a square it had already
 //   limbs    the ready ones that stand further out by now (movedOut)
 // front: the same for the front, where this view was made of that. Then only what has one of its new colors, in that row, counts.
 function doneIn(was, is, view, front) {
@@ -275,12 +277,42 @@ function doneIn(was, is, view, front) {
     const shows = under && under !== one.drawn(n - way) && [...other.squares.values()].find(({ part, color }) => part === 'body' && color === under);
     if (shows) changes.set(n, { ...change, to: shows, isOver: moved.includes(change.from?.part) });
   }
+  if (front) for (const [n, change] of besideEyes(one, other, way, along, (n, to) => front.on.has(nameOf(n, { to })))) if (change) changes.set(n, change); else changes.delete(n);
   for (const [n, change] of changes) if (isMoved(n, change) || (front && !front.colors.has(nameOf(n, change)))) changes.delete(n);
   // Whether a square of it is still that one: not where a ready limb was that stands further out by now.
   const stays = n => { const [from, to] = [one.squares.get(n), other.squares.get(n + way)]; return from?.color === to?.color && (from?.part === to?.part || !isReady(is.source, view, from.part)); };
   const found = together(changes, kindOf, other.squares), things = front ? found.map(thing => closer(thing, one, way, ready)) : found;
-  const colors = new Set([...changes].map(one => nameOf(...one)));
-  return { way, stays, isChanged: n => changes.has(n), colors, things, limbs: movedOut(one, other, way, things, moved) };
+  const colors = new Set([...changes].map(one => nameOf(...one))), on = new Set([...changes].filter(([, { from, to }]) => from?.part === 'body' && to).map(one => nameOf(...one)));
+  return { way, stays, isChanged: n => changes.has(n), colors, on, things, limbs: movedOut(one, other, way, things, front ? moved.filter(kind => kind !== 'eyes') : moved) };
+}
+// On a side made from the front the eyes can be further back or ahead by now: they make room for what is painted between them, and stand near the front of a
+// wider body. The pictures keep them where they are. So what was colored beside one, all that hangs together, is as near to it there as it is on the
+// companion: each square of that is held against the one that is now as far from its nearest eye. No eye that is still there is painted over.
+// isOnIt(n, to): whether something in that color was done on the companion itself in front, in that row. (What is beside it goes by the body: closer.)
+// Gives a Map: a square -> what was done there (from, to and along), or null, nothing.
+function besideEyes(one, other, way, along, isOnIt) {
+  const out = new Map(), ways = range(-2 * REACH, 2 * REACH).sort((a, b) => Math.abs(a) - Math.abs(b));
+  const eyes = one.parts.eyes.flatMap((_, i) => {
+    const its = [...one.squares].filter(([, { part, which }]) => part === 'eyes' && which === i), by = ways.find(by => its.every(([n, was]) => other.squares.get(n + way + by)?.color === along(was)));
+    return its.length && by !== undefined ? [{ its: its.map(([n]) => n + way), by }] : [];
+  });
+  if (!eyes.some(({ by }) => by)) return out;
+  const stood = new Set(eyes.flatMap(({ its }) => its)), stands = new Set(eyes.flatMap(({ its, by }) => its.map(n => n + by))), left = new Set([...other.squares].flatMap(([n, to]) => (isOnIt(n, to) && !stands.has(n) ? [n] : [])));
+  for (const first of left) {
+    const piece = new Set([first]);
+    for (const n of piece) for (const by of AROUND) if (left.has(n + by)) piece.add(n + by);
+    for (const n of piece) left.delete(n);
+    if ([...piece].some(n => stood.has(n) || BESIDE.some(by => stands.has(n + by)))) for (const n of piece) out.set(n, null);
+  }
+  const isBeside = new Set(out.keys()), farFrom = (n, its) => Math.min(...its.map(m => Math.max(Math.abs(colOf(m) - colOf(n)), Math.abs(rowOf(m) - rowOf(n)))));
+  for (const [was, from] of isBeside.size ? one.squares : []) {
+    const n = was + way, { by } = eyes.reduce((a, b) => (farFrom(n, b.its) < farFrom(n, a.its) ? b : a));
+    // (At the end of a row it's the last one there.)
+    const now = (other.rows.get(rowOf(n)) ?? []).reduce((a, b) => (Math.abs(b - n - by) < Math.abs(a - n - by) ? b : a), Infinity), to = other.squares.get(now);
+    if (isBeside.has(now) && from.color !== to.color) out.set(n, { from, to, along: along(from), isOver: false });
+  }
+  for (const n of stood) out.set(n, null);
+  return out;
 }
 // The ready limbs of those kinds that stand further to a side by now, whole and as they were: [{ squares: a Set, by: how far, things: what is
 // beside them now, so that moved them }].
@@ -298,7 +330,7 @@ function movedOut(one, other, way, things, kinds) {
 // that touches the body by as much as is missing there (or each column, where it's on top).
 function closer(thing, { squares: was }, way, ready) {
   if (thing.kind !== 'new') return thing;
-  const isBody = its => !!its && !ready.includes(its.part), farFrom = ([n, by]) => range(0, REACH).find(k => isBody(was.get(n - way + by * (k + 1))));
+  const isBody = its => !!its && !(ready.includes(its.part) && /^(arms|legs)$/.test(its.part)), farFrom = ([n, by]) => range(0, REACH).find(k => isBody(was.get(n - way + by * (k + 1))));
   const gaps = thing.touches.map(one => ({ n: one[0], by: one[1], far: farFrom(one) })).filter(({ far }) => far !== undefined).sort((a, b) => a.far - b.far);
   if (!gaps.at(-1)?.far) return thing;
   const [{ by, far }] = gaps, lineOf = Math.abs(by) === 1 ? rowOf : colOf, steps = new Map(), squares = new Map(), movedTo = n => n + (steps.get(lineOf(n)) ?? by * far);

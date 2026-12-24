@@ -749,6 +749,39 @@
   "menu.editor.own.no.size": "It looks different now, so the pictures don’t fit.",
   "menu.editor.own.no.empty": "There’s hardly anything to see in a picture.",
   "menu.editor.own.no.room": "It doesn’t fit beside the others. Take one off.",
+  "menu.editor.carry.all": {
+    "one": "Your animation doesn’t have your changes yet.",
+    "other": "Your {n} animations don’t have your changes yet."
+  },
+  "menu.editor.carry.some": {
+    "one": "One of your {all} animations doesn’t have your changes yet.",
+    "other": "{n} of your {all} animations don’t have your changes yet."
+  },
+  "menu.editor.carry.do": {
+    "one": "Change it, too",
+    "other": "Change them, too"
+  },
+  "menu.editor.carry.doAll": {
+    "one": "Change your animation, too",
+    "other": "Change your {n} animations, too"
+  },
+  "menu.editor.carry.doSome": {
+    "one": "Change one of your {all} animations, too",
+    "other": "Change {n} of your {all} animations, too"
+  },
+  "menu.editor.carry.didAll": {
+    "one": "Your animation has them now.",
+    "other": "Your {n} animations have them now."
+  },
+  "menu.editor.carry.didSome": {
+    "one": "One of your {all} animations has them now.",
+    "other": "{n} of your {all} animations have them now."
+  },
+  "menu.editor.carry.left": {
+    "one": "One picture didn’t get all of it.",
+    "other": "{n} pictures didn’t get all of it."
+  },
+  "menu.editor.carry.see": "See them",
   "menu.editor.own.colors": "That’s more colors than fit. Use fewer.",
   "menu.editor.own.file": "There’s no room left for that. Delete a few pictures, or make them smaller.",
   "menu.editor.no.none": "Color a few squares first.",

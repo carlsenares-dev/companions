@@ -1,7 +1,7 @@
 // What somebody might color on a companion of their own, for tests of maker/carry-plays.js.
 //   everybody()                    [[a name, () => its source or null]]: the ready shapes, the drawings kept in tools/maker and a copy of every companion there is
 //   strokesOn(source, view)        { a word for it: the source with that stroke }, those there is a place for: a nose, an eye by hand in two colors, cheeks,
-//                                  a stripe, a horn, a tail, two more columns beside its body, the end of an arm or a leg, a bald spot ("gone") and a hole
+//                                  one on either side of each eye (blush), glasses, a stripe, a horn, a tail, two more columns beside its body, the end of an arm or a leg, a bald spot ("gone") and a hole
 //   anyStroke(source, view, seed)  the source with one by chance: some squares side by side in one color, a new one or one it has, or erased, now and then
 //                                  over the edge of its drawing. The same number always gives the same.
 // STROKE and SECOND are the colors nobody else has.
@@ -49,6 +49,9 @@ export function strokesOn(source, view) {
   put('nose', [[middle, under + 1], [middle + 1, under + 1]].filter(isOn));
   if (eye.every(isOn)) { const half = paint(source, view, eye.slice(0, 1), STROKE), whole = foundAgain(paint(half, view, eye.slice(1), SECOND), view, source); if (whole !== source) out.eye = whole; }
   put('cheeks', eyes.length ? [[first - 1, under + 1], [last + 1, under + 1]].filter(isOn) : []);
+  const around = more => eyes.flatMap(([c0, r0, c1, r1]) => range(r0 - more, r1 + more).flatMap(r => range(c0 - 1, c1 + 1).map(c => [c, r]))).filter(q => isOn(q) && !eyes.some(([c0, r0, c1, r1]) => q[0] >= c0 && q[0] <= c1 && q[1] >= r0 && q[1] <= r1));
+  put('blush', around(0));
+  put('glasses', around(1));
   put('stripe', all.filter(q => q[1] === Math.min(low, under + 3)));
   put('horn', [1, 2, 3].map(i => [middle, highest - i]));
   put('tail', [1, 2, 3].map(i => [edge + i, row]));
