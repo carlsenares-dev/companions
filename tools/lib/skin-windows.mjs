@@ -108,7 +108,8 @@ export function skinWindows({ hook = go => go(), tells = give => give(), disk = 
       ...Object.fromEntries(['list', 'save', 'remove', 'restore', 'deleted'].map(name => [name, async (...args) => ask(() => stores[kind][name](...args), `${kind}.${name}`, args)])),
       subscribe(fn) { const stop = stores[kind].subscribe(change => tells(() => { if (!window.closed) fn(change); }, window, kind)); stops.push(stop); return stop; },
     });
-    window.host = { ...side('made'), drafts: side('drafts'), setOnScreen: async (id, on) => runtime.setOnScreen(id, on) };
+    window.host = { ...side('made'), drafts: side('drafts'), setOnScreen: async (id, on) => runtime.setOnScreen(id, on),
+      ...(disk.saveFile && { saveFile: async id => ask(() => disk.saveFile(id), 'made.saveFile', [id]) }) };   // (the app's host: kept-app.mjs)
     window.made = createMade({ runtime, host: window.host });
     window.drafts = createDrafts({ host: window.host, made: window.made });
     window.skins = createSkins({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host });
