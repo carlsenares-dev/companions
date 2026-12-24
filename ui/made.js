@@ -16,7 +16,7 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 // ctx: { made, runtime, container, undo (undo.js), redraw(), show(id) opens a companion's page, showMake() the
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
-//   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null }.
+//   menu's, hold(on) keeps the page from being drawn }.
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
@@ -263,11 +263,8 @@ export function createMadeMenu(ctx) {
   }
 
   // ---------- deleting, and what was deleted ----------
-  const itsSkins = () => ctx.skins?.() ?? null;
-  const bin = createDeleted({ made, runtime, redraw, during, focus: ctx.focus, say: undo.say, skins: itsSkins,
-    isBack(row, back) {
-      if (row.kind) return itsSkins()?.isBack(row, back) ?? false;
-      const { id, rev, name } = row;
+  const bin = createDeleted({ made, redraw, during, focus: ctx.focus, say: undo.say,
+    isBack({ id, rev, name }, back) {
       if (rev === null && !all[back.id]) return false;         // (an unfinished one of its own: it's further up on this page)
       if (rev !== null) {
         const last = state.deleted.get(id);
