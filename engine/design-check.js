@@ -452,7 +452,7 @@ const move = as => (value, c) => {
   return Object.hasOwn(MADE_MOVES, value) && MADE_MOVES[value].as.includes(as) && hasNeeds(value, c.body) ? value : WRONG;
 };
 const MOVES = object({
-  walk: move('walk'), hop: move('hop'), sleep: move('sleep'), attack: move('attack'), pointer: move('pointer'), travel: names(move('travel'), 12), idle: names(move('idle'), 12),
+  walk: move('walk'), hop: move('hop'), sleep: move('sleep'), attack: move('attack'), pointer: move('pointer'), always: ours(move()), travel: names(move('travel'), 12), idle: names(move('idle'), 12),
   no: names(oneOf(NAMES.actions), 64), weapon: itemName, goo: list(either(only('main'), letter), 8, 1), pace: number(0.25, 3), danceTempo: number(0.25, 2),
 });
 // Its size in each shape, [width, height, legs], for a drawing that mustn't squash: all the engine asks for or

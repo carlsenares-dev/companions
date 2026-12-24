@@ -15,20 +15,18 @@ import { drawTurned } from './weapons.js';
 const SPEED = 42;            // how fast she flies, her pixels per second
 // A wing pointing up from its root (the middle of its last row), its feathers along its back edge.
 const WING = [
-  '......W',
-  '.....WW',
-  '....WWw',
-  '...WWwv',
-  '..WWwWv',
-  '.WWwWv.',
-  'WWwWwv.',
-  'WWWwv..',
-  'WWwv...',
-  '.Wwv...',
-  '.WWv...',
-  '..Wv...',
+  '.....W',
+  '....WW',
+  '...WWw',
+  '..WWwv',
+  '.WWwWv',
+  'WWwWv.',
+  'WWWwv.',
+  'WWwv..',
+  '.Wwv..',
+  '..Wv..',
 ];
-const ROOT = [2, 11];
+const ROOT = [2, 9];
 const wingPx = far => WING.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - ROOT[0], r - ROOT[1], far ? `@~${ch}` : `@${ch}`]])));
 const NEAR = wingPx(false), FAR = wingPx(true);
 const FOLDED = -2.9, RAISED = -0.5, DOWN = -1.8;     // the wings' turn: folded down her back, raised high, swept down

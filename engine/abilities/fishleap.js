@@ -38,7 +38,7 @@ export default {
       drops(me, a.x, a.y, water, { n: 9, speed: 26, up: 0.9 });
       const b = () => ({ x: end.x, y: end.y - high * s1 });
       const over = Math.max(4 * s0, Math.min(arcHeight(b().y - a.y, clamp(dist * 0.24, 16 * s0, 40 * s0)), Math.min(a.y, b().y) - (ceiling() ?? 0) - 7 * s0 + Math.abs(a.y - b().y) / 2));
-      const turns = Math.max(1, Math.round(Math.abs(end.x - x0) / (2 * Math.PI * 10 * s0))), hop = arcHeight(end.y - y0, clamp(dist * 0.1, 5 * s0, 16 * s0));
+      const turns = Math.max(1, Math.round(Math.abs(end.x - x0) / (2 * Math.PI * me.design.body.level.at[0] * s0))), hop = arcHeight(end.y - y0, clamp(dist * 0.1, 5 * s0, 16 * s0));
       let landed = false, was = { x: a.x, y: a.y };
       await animate(clamp(dist / (40 * s0), 1.7, 3.6) * (me.hurry ? 650 : 1000), g, t => {
         end = spotPoint(me, spot) || end;
@@ -51,7 +51,7 @@ export default {
         if (Math.random() < 0.35) fx.emit({ kind: 'square', x: x - dir * 4 * me.s, y: y + rand(-2, 2) * me.s, vx: 0, vy: rand(0, 5) * me.s, g: 60 * me.s, life: 420, size: 0.55, color: pick(water.slice(0, 3)), fade: 1 });
         // The bowl: nothing, a look about, and after her.
         if (t < LATE) { turned(me, 0.09 * Math.sin(t / LATE * 5 * Math.PI) * Math.min(1, t / LATE * 2)); return; }
-        const k = clamp((t - LATE) / (THERE - LATE), 0, 1), e = along ? easeInOut(k) : k, far = end.x + dir * 4 * s1;
+        const k = clamp((t - LATE) / (THERE - LATE), 0, 1), e = along ? easeInOut(k) : k, far = end.x + dir * 3 * s1;
         me.s = Math.round(lerp(s0, s1, clamp((k - 0.35) / 0.3, 0, 1)));
         me.x = lerp(x0, far, e); me.y = lerp(y0, end.y, e);
         p.variant = k < 1 ? 'spun' : 'empty';

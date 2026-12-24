@@ -53,7 +53,7 @@ test('every size there is, is a whole number of the screen\'s pixels', () => {
   }
 });
 
-for (const [id, who] of [['bit', 'Bit'], ['jellyfish', 'one that floats'], ['cactus', 'one without legs'], ['santa', 'a tall one']]) {
+for (const [id, who] of [['bit', 'Bit'], ['jellyfish', 'one that floats'], ['cactus', 'one without legs'], ['koro', 'a tall one']]) {
   test(`the tour of ${who}: along the floor, up to a shelf and down, always in the picture`, async t => {
     for (const size of SIZES) await t.test(size.join('x'), async t => {
       const { put, shown, step, me, told, fit } = await open(t, size), [width, height] = size;

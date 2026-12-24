@@ -409,9 +409,11 @@ function inIdle({ cycle, ...body }, key) {
 test('every companion with a painted limb redrawn: its part goes plain, and the rest is as painted', () => {
   let seen = 0;
   for (const [id, design] of DESIGNS) {
-    // (All that lies behind it in that view, when an idle animation shows it.)
-    const partOf = key => /arm|leg|tail/i.exec(key.split('.')[0])?.[0].toLowerCase() ?? key, together = (one, key) => partOf(one) === partOf(key) || (inIdle(design.body, key) && one.split('.')[0] === key.split('.')[0]);
+    // (All that lies behind it in that view, when an idle animation shows it and others there: it would go on and off. Where all
+    // of its steps show the same one, that is plain by itself: Cthulhu's wings from the side.)
+    const partOf = key => /arm|leg|tail/i.exec(key.split('.')[0])?.[0].toLowerCase() ?? key, together = (one, key) => partOf(one) === partOf(key) || (inTurns(key) && one.split('.')[0] === key.split('.')[0]);
     const skin = skinOn(design, all), there = limbsOf(design.body).filter(key => /[^.]/.test(artOf(design.body, key).join('')));
+    const inTurns = key => inIdle(design.body, key) && there.some(one => one !== key && one.split('.')[0] === key.split('.')[0] && inIdle(design.body, one));
     for (const key of there) {
       const now = redrawn(design, rows => rows.map(row => row.replace(/[^.]/g, '\u03A9')), [key]), got = fitSkin(skin, now);
       assert.deepEqual(got.again, [key], id);
