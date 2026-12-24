@@ -186,10 +186,12 @@ Its limits:
   - What hangs on something that moves by itself in a picture, and touches it nowhere there, stays out of that picture.
   - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer. (Once the companion is as it was again, there is.)
   - Where somebody moved half of a picture by a pixel, a stroke in rows of one color can be a pixel further on there.
-  - A picture that was turned over, or drawn anew as something else (a ball, the companion lying down), stays as it is: "unsure". One of a companion in a single color, or of only a few squares, can't be told from it, so there it can get a stroke in another place.
+  - A picture that was turned over, or drawn anew as something else (a ball, the companion lying down), stays as it is: "unsure". Of a companion that is nearly all of one color, or has only a few squares, nobody can tell a ball of its size from it, so there it can get a stroke in another place.
+  - Of an animation somebody has changed a lot, or several times in between, a square or two can be off: in a handful of a thousand days by chance (`tools/carry-plays-outside-chance.test.mjs`).
+  - In the low pictures of a hop something small that is colored under the body can stay out ("unsure") where ready legs are in the way. In a picture where the shape "tall" got wider, its arm can be a column narrower.
   - After it got wider and that was carried, painting over the whole body can leave a few squares of the old color on a side made from the front, beside an eye or an arm. A color changed in the palette leaves none.
   - An animation begun after some squares were erased can now and then lose a few more beside them (one in a hundred or so).
-  - Asked again with the old `before`, a few companions of one color get something offered once more. With the new source as `before` that can't be.
+  - Asked again with the old `before` once everything is in, some get something offered once more, about one in twenty (feet that are a row shorter by then lose another). With the new source as `before` that can't be.
 
 ### Beginning with one of ours
 

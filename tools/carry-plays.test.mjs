@@ -18,7 +18,8 @@ import { foundAgain } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
 import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
 import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
-import { animated, flat, given, lettersOf, playId } from './lib/made-plays.mjs';
+import * as outside from './lib/carry-outside.mjs';
+import { animated, flat, given, heaviest, lettersOf, playId } from './lib/made-plays.mjs';
 import { coloredFor, skinId } from './lib/made-skins.mjs';
 import { SECOND, STROKE, anyStroke, everybody, strokesOn } from './lib/strokes.mjs';
 
@@ -708,6 +709,54 @@ test('an animation begun after a tail or a wider body gets only what is new sinc
     const [was, now] = [after, source].map(of => of.plays.at(-1).pictures.map(({ art }) => art));
     assert.notDeepEqual(now, was, `${what}: the nose is in it`);
     now.forEach((art, i) => assert.deepEqual(art.map((row, r) => [...row].map((ch, c) => (source.colors[ch] === RED ? was[i][r][c] : ch)).join('')), was[i], `${what}, picture ${i}: nothing but the nose is another`));
+  }
+});
+test('an animation begun in between, after a tail, stands where the companion does when something larger that touches the tail goes in', () => {
+  // (Only a small part of that one thing is in its pictures already.)
+  const first = outside.begun(outside.person('a painted one'), { way: 'hop', n: 1 }), second = outside.begun(strokesOn(first.source, 'front').tail, { way: 'hop', n: 2 }), after = strokesOn(second.source, 'front').stripe;
+  const { source } = carried(first.source, after), whites = squares => Math.min(...[...squares].filter(([, color]) => color === '#ffffff').map(([spot]) => Number(spot.split(',')[0])));
+  const { design } = made(source), stands = whites(outside.rest(design, 'front'));
+  for (const { book } of [first, second]) for (const i of [0, 1, 2]) assert.equal(whites(outside.playedOf(design, book.id)[i]), stands, `${book.id}, picture ${i}`);
+});
+test('an animation that somebody moved aside in all of its pictures stays aside, with what is new in it', () => {
+  for (const by of [-2, 2]) {
+    const moved = outside.begun(outside.person('a painted one'), { way: 'hop', does: hand => { for (let i = 0; i < hand.count(); i++) { const spots = [...hand.squares(i).keys()].map(outside.place), [cs, rs] = [0, 1].map(k => spots.map(q => q[k])); hand.work.more('sides'); hand.work.more('sides'); hand.lift(i, [`${Math.min(...cs)},${Math.min(...rs)}`, `${Math.max(...cs)},${Math.max(...rs)}`], [by, 0]); } } });
+    const eyes = of => outside.picturesOf(of, moved.book.id).map(squares => Math.min(...[...squares].filter(([, color]) => color === '#ffffff').map(([spot]) => outside.place(spot)[0]))), after = strokesOn(moved.source, 'front').nose;
+    assert.deepEqual(eyes(carried(moved.source, after).source), eyes(moved.source), `by ${by}`);
+  }
+});
+test('an animation that plays never rests because of what goes into it: then it stays as it was, and says "size"', () => {
+  const rests = source => build(source, { name: 'Pebble' }).plays.map(({ id }) => id), o = { way: 'breathe', as: 'fly', view: 'side' }, all = source => ({ ...strokesOn(source, 'front'), ...outside.grown(source, 'front') });
+  // One that flies, in a drawing that got larger before it was begun, and gets another stroke now.
+  for (const [who, one, other] of [['one that floats', 'a tail to the right', 'stripe'], ['the shape jellyfish', 'wider', 'a tail to the right']]) {
+    const start = outside.PEOPLE.includes(who) ? outside.person(who) : everybody().find(([name]) => name === who)[1](), first = outside.begun(start, { ...o, n: 1 }), second = outside.begun(all(first.source)[one], { ...o, n: 2 }), after = all(second.source)[other];
+    assert.ok(!rests(after).includes(playId(2)), who);
+    assert.ok(!rests(carried(first.source, after).source).includes(playId(2)), who);
+  }
+  // As much as a companion can have at all, and then a horn of twelve rows and a tail: larger pictures have no room then.
+  const { source: before } = heaviest(), high = resize(before, 'front', { left: 6, top: 12, right: 0, bottom: 0 }), { art } = high.front, top = art.findIndex(row => /[^.]/.test(row)), left = Math.min(...art.map(row => row.search(/[^.]/)).filter(c => c >= 0));
+  const horn = Array.from({ length: 12 }, (_, i) => [left + 3, top - 1 - i]), tail = Array.from({ length: 6 }, (_, i) => [left - 1 - i, top + 6]);
+  let stay = 0;
+  for (const squares of [horn, [...horn, ...tail]]) {
+    const after = paint(high, 'front', squares, RED), answer = carried(before, after), had = rests(after);
+    if (answer.source) assert.deepEqual(rests(answer.source).filter(id => !had.includes(id)), []);
+    for (const { id, pictures, left: out } of answer.plays ?? []) if (!pictures.length) { assert.deepEqual(answer.source.plays.find(one => one.id === id).pictures, after.plays.find(one => one.id === id).pictures); if (out.some(({ why }) => why === 'size')) stay++; }
+  }
+  assert.ok(stay > 0);
+});
+test('a ball in the companion\'s color, or it lying on its side, gets nothing', () => {
+  const shapes = new Map(everybody()), ball = (hand, i, large) => {
+    const colors = [...hand.squares(i).values()].map(({ color }) => color), most = colors.toSorted((a, b) => colors.filter(one => one === b).length - colors.filter(one => one === a).length)[0], R = Math.sqrt(colors.length * large / Math.PI), at = Array.from({ length: 2 * Math.ceil(R) }, (_, k) => k - Math.ceil(R));
+    hand.anew(i, new Map(at.flatMap(c => at.filter(r => (c + 0.5) ** 2 + (r + 0.5) ** 2 <= R * R).map(r => [`${c},${r - Math.floor(R)}`, most]))));
+  };
+  const lying = (hand, i) => { const all = [...hand.squares(i)].map(([spot, { color }]) => [...outside.place(spot), color]), last = Math.max(...all.map(([c]) => c)); hand.anew(i, new Map(all.map(([c, r, color]) => [`${-r - 6},${c - last}`, color]))); };
+  for (const who of ['the shape round', 'the shape tall', 'the shape blob', 'one with ready parts', 'a copy of ghost']) for (const [what, does] of [...[0.8, 1, 1.15].map(large => [`a ball ${large} times as large`, (hand, i) => ball(hand, i, large)]), ['it lying on its side', lying]]) {
+    const start = outside.PEOPLE.includes(who) ? outside.person(who) : shapes.get(who)(), { source, book } = outside.begun(start, { way: 'hop', does: hand => does(hand, 2) }), all = strokesOn(source, 'front');
+    for (const stroke of ['nose', 'cheeks', 'stripe', 'horn'].filter(one => all[one])) {
+      const answer = carried(source, all[stroke]), its = answer.plays?.find(({ id }) => id === book.id);
+      assert.ok(!its?.pictures.some(({ i }) => i === 2), `${who}, ${what}, ${stroke}`);
+      if (its) assert.ok(its.pictures.length > 2, `${who}, ${what}, ${stroke}: the other pictures get it`);
+    }
   }
 });
 test('what somebody drew into a picture stays on the body where it was, also when that got taller over long wide legs', () => {

@@ -22,7 +22,8 @@
 //                              unsure   nobody can say where in that picture it goes
 //                              theirs   somebody colored that place differently there
 //                              colors   there is no letter left for one of its colors
-//                              size     the picture would be larger than one may be, or, flying, than the companion's drawing
+//                              size     the picture would be larger than one may be, or, flying, than the companion's drawing, or there is no room left
+//                                       for it: the animation would play no more
 //
 // What was done to it is seen on what is built: it as it stands (engine/standing.js) before and after, from each view its animations have, square by
 // square in the colors one sees, counted from its middle and the ground. So it doesn't matter how it was done, nor in which view of the source:
@@ -170,12 +171,25 @@ function* carried(was, found, after, build) {
     const into = intoPlay(change.things, looks), one = { id: play.id, pictures: [], left: into.left };
     for (const thing of into.has) left.delete(thing);
     if (into.goes.some(squares => squares.size)) {
-      const got = kept(source, play, { ...into, already: into.has.size ? alreadyBy(play, looks, change, figure) : 0 }, change, was, is);
+      const got = kept(source, play, { ...into, already: hasSome(looks) ? alreadyBy(play, looks, change, figure) : 0 }, change, was, is);
       yield;
       if (got.why) into.goes.forEach((squares, i) => { if (squares.size) one.left.push({ i, why: got.why, squares: squares.size }); });
       else { source = got.source; one.pictures = got.pictures; count += got.pictures.reduce((n, { squares }) => n + squares, 0); }
     }
     if (one.pictures.length || one.left.length) answers.push(one);
+  }
+  // (Larger pictures take more room. One that played and would rest for that stays as it was, and when another one would, the last of those that got larger.)
+  const into = answers.filter(one => one.pictures.length), restsIn = its => (build(its, { name: 'Unnamed' }).plays ?? []).map(({ id }) => id), rested = into.length ? restsIn(after) : [];
+  yield;
+  while (into.length) {
+    const rests = restsIn(source).filter(id => !rested.includes(id));
+    yield;
+    if (!rests.length) break;
+    const [one] = into.splice(into.findLastIndex(({ id }) => rests.includes(id)), 1);
+    source = keepPlay(source, { play: plays.find(({ id }) => id === one.id), colors: after.colors, follows: after.follows }).source;
+    one.left = summed([...one.left, ...one.pictures.map(({ i, squares }) => ({ i, why: 'size', squares }))]);
+    count -= one.pictures.reduce((n, { squares }) => n + squares, 0);
+    one.pictures = [];
   }
   return count ? { source, plays: answers, squares: count } : { none: left.size ? 'nowhere' : 'same' };
 }
@@ -399,21 +413,44 @@ function pictureOf(was, found, { as, view }, art, shown) {
   found.set(key, laidIn(was, isFlying, view, seen, Object.fromEntries([...letters].map(([color, ch]) => [ch, color]))));
   return { its: found.get(key), isNew: true };
 }
-// Whether a picture still is the companion, whatever else is in it: laid over it in the best way, most of its squares have the color they have there, and no
-// fewer than when the picture is turned over. (Somebody can turn one over, or draw another one in its colors: a ball, or it lying on its side.)
-const STILL = 0.55, TALL = 256, votes = new Int16Array(TALL * TALL);
-function isStillIt({ squares }, art, colors) {
-  const those = new Map(), w = art[0].length, h = art.length;
-  for (const [n, { color }] of squares) { if (!those.has(color)) those.set(color, []); those.get(color).push(n); }
-  const seen = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[c, r, those.get(colors[ch]) ?? []]])));
-  const alike = turned => {
-    votes.fill(0);
-    let most = 0;
-    for (const [c, r, its] of seen) { const [x, y] = turned(c, r); for (const n of its) most = Math.max(most, ++votes[(rowOf(n) - y + TALL / 2) * TALL + colOf(n) - x + TALL / 2]); }
-    return most;
+// Whether a picture still is the companion, whatever else is in it. Somebody can turn one over, or draw another one in its colors: a ball, or it lying on its
+// side. So it's laid over the companion in the way in which most of its squares have the color they have there, and turned over it mustn't have more of them.
+// And with what is over one of its rows and what is under that a step apart, as in a hop or where somebody shifted its upper half, most of the companion
+// has to be there: at least STILL of it, and SOME of what isn't in its main color either, but for its eyes, which can be shut. (Of each ready picture of ours
+// it's more. Of a ball it's less, unless it's as large as a companion that is nearly all of one color.)
+const STILL = 0.75, SOME = 0.25, SIDE = 256, ASIDE = 12, UP = 16, STEPS = [-SIDE - 1, -SIDE, 1 - SIDE, -1, 0, 1, SIDE - 1, SIDE, SIDE + 1], laidOut = new Uint8Array(SIDE * SIDE);
+function isStillIt({ squares }, { left, top }, art, colors) {
+  const names = new Map(), spot = (c, r) => (r + SIDE / 2) * SIDE + c + SIDE / 2, h = art.length, w = art[0].length;
+  laidOut.fill(0);
+  for (const [n, { color }] of squares) { if (!names.has(color)) names.set(color, names.size + 1); laidOut[spot(colOf(n), rowOf(n))] = names.get(color); }
+  const seen = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[c, r, names.get(colors[ch]) ?? -1]])));
+  // The best way to lay it: { misses: how many of its squares have another color there, by }.
+  const best = turned => {
+    const those = seen.map(([c, r, name]) => { const [x, y] = turned(c, r); return [spot(left + x, top + y), name]; });
+    let misses = Infinity, by = 0;
+    for (let up = -UP; up <= UP; up++) for (let aside = -ASIDE; aside <= ASIDE; aside++) {
+      const step = up * SIDE + aside;
+      let n = 0;
+      for (let i = 0; i < those.length && n < misses; i++) if (laidOut[those[i][0] + step] !== those[i][1]) n++;
+      if (n < misses) { misses = n; by = step; }
+    }
+    return { misses, by };
   };
-  const most = alike((c, r) => [c, r]);
-  return most >= squares.size * STILL && most >= alike((c, r) => [w - 1 - c, r]) && most >= alike((c, r) => [c, h - 1 - r]);
+  const { misses, by } = best((c, r) => [c, r]);
+  if (best((c, r) => [w - 1 - c, r]).misses < misses || best((c, r) => [c, h - 1 - r]).misses < misses) return false;
+  // For each step how many squares fit from the top down to each row, of all that count.
+  const counts = new Map(), of = color => counts.get(color) ?? 0;
+  for (const { color } of squares.values()) counts.set(color, of(color) + 1);
+  const main = names.get([...names.keys()].reduce((most, color) => (of(color) > of(most) ? color : most))), eyes = new Set([...squares].filter(([, { part }]) => part === 'eyes').map(([n]) => spot(colOf(n), rowOf(n))));
+  const fits = isCounted => STEPS.map(step => {
+    const out = new Array(h + 1).fill(0);
+    for (const [c, r, name] of seen) { const at = spot(left + c, top + r) + by + step; if (laidOut[at] === name && isCounted(name, at)) out[r + 1]++; }
+    for (let r = 1; r <= h; r++) out[r] += out[r - 1];
+    return out;
+  });
+  const isOther = (name, at) => name !== main && !eyes.has(at), others = [...squares].filter(([n, { color }]) => isOther(names.get(color), spot(colOf(n), rowOf(n)))).length;
+  const [all, some] = [fits(() => true), fits(isOther)];
+  return STEPS.some((_, a) => STEPS.some((_, b) => all[a].some((n, r) => n + all[b][h] - all[b][r] >= squares.size * STILL && some[a][r] + some[b][h] - some[b][r] >= others * SOME)));
 }
 function laidIn(was, isFlying, view, seen, colors) {
   const figure = was.figure(view);
@@ -421,7 +458,7 @@ function laidIn(was, isFlying, view, seen, colors) {
   // (One that rests is laid in all the same: for another moment, and as wide in odd or even as it takes.)
   const { left, top, fits } = placeOfPicture(isFlying, seen, figure), art = seen[0].length % 2 === figure.wide % 2 ? seen : seen.map(row => row + EMPTY);
   const one = { art, ms: 100 }, moment = fits ? { as: 'fly', pictures: [one, one] } : { as: 'idle', times: 1, pictures: [one] };
-  if (!isStillIt(figure, art, colors)) return null;
+  if (!isStillIt(figure, { left, top }, art, colors)) return null;
   const { design, left: refused } = layPlays(was.design(), [{ id: LAID, name: 'One', view, ...moment }], { colors });
   if (refused.length) return null;
   const [{ corner, w, ways }] = whichSquares(design, () => was.ready(view)), lowest = corner[1] - top;
@@ -473,7 +510,7 @@ function summed(left) {
 }
 
 // One picture: { said, limbs, goes }.
-//   said    thing -> { has: whether it's there already, isGone: whether there is nothing where it was, for what is gone, isDone: whether all that can be seen of it is, goes: a Map as above, left: { unsure, theirs } }
+//   said    thing -> { has: whether it's there already, isGone: whether there is nothing where it was, for what is gone, some: whether any of it is there, isDone: whether all that can be seen of it is, goes: a Map as above, left: { unsure, theirs } }
 //   limbs   those that go further out in it, [{ things, squares: a square of the picture -> the letter that comes there, under: -> the `to` that comes there unless
 //           something else does }]
 //   goes    where the squares of the companion are in it
@@ -565,7 +602,7 @@ function statesIn({ shows }, now, { things, way, ...change }, figure, where, lim
 }
 function saidOf(thing, { states, places, near, isGone }) {
   const all = [...states.values()], count = (...what) => all.filter(state => what.includes(state)).length, n = all.length - count('hidden'), good = count('goes', 'done', 'has');
-  const one = { has: n > 0 && (count('has') >= n * HALF || near), isGone, isDone: n > 0 && count('done', 'has') === n, goes: new Map(), left: { unsure: 0, theirs: 0 } };
+  const one = { has: n > 0 && (count('has') >= n * HALF || near), isGone, some: count('has') > 0, isDone: n > 0 && count('done', 'has') === n, goes: new Map(), left: { unsure: 0, theirs: 0 } };
   if (n && good < n * HALF) { one.left[count('theirs') >= count('unsure') ? 'theirs' : 'unsure'] = n - count('done', 'has'); return one; }
   const eyes = new Map();                                      // an eye -> why it can't go in
   for (const [m, state] of states) { const { to } = thing.squares.get(m); if (to?.part === 'eyes' && /unsure|theirs/.test(state)) eyes.set(to.which, state); }
@@ -655,12 +692,15 @@ function kept(source, play, { goes, limbs, already }, { way }, was, is) {
 }
 
 // How many columns an animation stands further to the right already than one from before would: with a tail or a wider body the companion's middle is another
-// one, and one that was begun since then, or in between, has most of what is seen of it where that put it.
+// one, and one that was begun since then, or in between, has most of what is seen of it where that put it. Asked only where some of what was done is in its
+// pictures already (hasSome): any other is from before, and stands aside because somebody moved it there.
+const hasSome = looks => looks.some(look => look && [...look.said.values()].some(({ some }) => some));
 function alreadyBy({ pictures }, looks, { way, stays }, { wide }) {
-  const w = pictures[0].art[0].length, all = colOf(way + at(0, 0)) - (w % 2 && wide % 2 === 0 ? 1 : 0), counts = new Map(range(Math.min(0, all), Math.max(0, all)).map(by => [by, 0]));
+  const w = pictures[0].art[0].length, all = colOf(way + at(0, 0)) - (w % 2 && wide % 2 === 0 ? 1 : 0), counts = new Map(range(-FAR, FAR).map(by => [by, 0]));
   for (const look of looks) for (const [n, m] of look?.goes ?? []) { const by = colOf(m) - colOf(n); if (counts.has(by) && stays(n)) counts.set(by, counts.get(by) + 1); }
   const most = Math.max(...counts.values());
-  return [all, 0, ...counts.keys()].find(by => counts.get(by) === most);
+  // (Somebody can have shifted half of a picture: then the half that stands in the middle, of now or of before, counts.)
+  return [all, 0].find(by => counts.get(by) >= most * HALF) ?? [...counts.keys()].find(by => counts.get(by) === most);
 }
 
 // How large the pictures are then: { w, h, dc, drs: how many columns there are more at the left, and for each picture how many rows at the top, isAnother:
