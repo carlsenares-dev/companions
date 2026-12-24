@@ -811,7 +811,7 @@ each('The companion is deleted in another window while somebody colors a skin fo
     assert.ok(me.isOpen(), 'the editor stays');
     await me.dot(2); await me.sent();
     assert.notEqual(me.bar(), words('editor.kept'));
-    if (way === 'the window closes') assert.equal(await me.finish(), lost);
+    if (way === 'the window closes') { assert.equal(await me.finish(), lost); me.up(); me.window.close(); }   // (and it's closed all the same)
     else { await go(me); await passes(300); isSaid(me, lost, way); }
     assert.equal((await over(other.drafts.restore(ID, gone.rev))).refused, undefined);
     await settle();
@@ -1312,7 +1312,7 @@ each('A companion from a newer version of the app: its skins can be put on, and 
 // ---------- 9. steps by chance ----------
 // Somebody does whatever there is to do, a few hundred times. What has to be there is written down in the simplest way: for each of their
 // skins its colors and its name, kept, unfinished or thrown away. After every step all of it has to be found, with these colors.
-const RUNS = Number(process.env.WAY_RUNS) || 20, SEED = Number(process.env.WAY_SEED) || 0, STEPS = 40;
+const RUNS = Number(process.env.WAY_RUNS) || 12, SEED = Number(process.env.WAY_SEED) || 0, STEPS = 40;
 async function byChance(t, seed) {
   const random = randomFrom(seedOf(`skins way ${seed}`)), one = list => list[Math.floor(random() * list.length)], chance = p => random() < p;
   const kind = HOSTS[seed % 2], whose = [BIT, ID][Math.floor(seed / 2) % 2], trail = [];

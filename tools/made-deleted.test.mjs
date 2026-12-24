@@ -351,6 +351,40 @@ test('it is asked for after a delete, an Undo and Bring back; that leads to the 
   assert.equal(m.bin(), null);
 });
 
+test('somebody goes elsewhere while it’s on its way: it comes back all the same, no page is opened, and the words stand above the menu', async t => {
+  const app = keptApp(), page = await app.open(), other = await app.open(), there = ['bit'], given = [];
+  for (const one of [page, other]) t.after(one.drafts.stop);
+  await page.runtime.addDesign(design('bit'));
+  const m = menuOn(t, page, coloring, { canShow: row => there.includes(row.for), pictureOf: () => null, isBack(row, back, isHere) { given.push([row.id, back.id, isHere]); return true; } });
+  const back = async name => {
+    m.at.page = 'make';
+    const pressed = m.press(m.deleted().find(one => one.name === name), words('made.bin.back'));
+    m.at.page = null;
+    await pressed;
+    await tick();
+    return [m.told.splice(0), m.shown.splice(0), m.went.splice(0)];
+  };
+  await m.take(file('nova.json', companion(A)));
+  await begin(page.drafts, B, colored(2), 'Kim');
+  await page.drafts.discard(B);
+  await m.press(m.card(A), words('made.delete'));
+  app.made.deleted.set(C, { text: writeSkin({ for: 'bit', skin: { ...SKIN.skin, id: C, name: 'Sunset' } }), at: app.now, wasOn: false });
+  await m.load();
+  m.shown.splice(0); m.went.splice(0);
+  assert.deepEqual(await back('Kim'), [[words('made.isBack', { name: 'Kim' })], [], []]);
+  assert.deepEqual(await back('Nova'), [[words('made.isBack', { name: 'Nova' })], [], []]);
+  assert.deepEqual([await back('Sunset'), given], [[[], [], []], [[C, C, false]]]);
+  assert.deepEqual([page.drafts.all().map(({ id }) => id), page.runtime.getOptions().companions.includes(A), m.menu.deletedRows(), m.bin()], [[B], true, [], null]);
+  // With its unfinished changes as one of their own: that is said there, with its name.
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(3));
+  await m.press(m.card(A), words('made.delete'));
+  await begin(other.drafts, A, colored(4));
+  await tick();
+  m.shown.splice(0); m.went.splice(0);
+  assert.deepEqual(await back('Nova'), [[`Nova: ${words('made.draft.backBeside')}`], [], []]);
+});
+
 test('the unfinished changes go on as one of their own, as something else has their place: that is said, after Undo and after Bring back', async t => {
   for (const by of ['Undo', 'Bring back']) {
     const app = keptApp(), page = await app.open(), other = await app.open(), m = menuOn(t, page, coloring);
