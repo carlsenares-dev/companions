@@ -145,7 +145,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   };
   // Another frame, which goes on with what this one had.
   function anew() {
-    if (onIt?.n > told && !checking) waiting ??= onIt;         // (nobody knows yet whether that one is good. One that is being checked is newer)
+    if (onIt?.n > told) waiting ??= onIt;                      // (nobody knows yet whether that one is good)
     const id = looping ?? resume;
     load(good);
     resume = id;
@@ -244,7 +244,6 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       if (id === null) {
         if (asked?.id) { asked.answer({ played: false, reason: 'stopped' }); asked = null; }
         noMore('stopped');
-        looping = null;                                        // (a frame that is lost won't say so any more)
         if (ready) put('loop', { id, call: 0 });
         no('stopped');
         return;

@@ -12,9 +12,11 @@ import { createStorage } from '../runtime/storage.js';
 import { isMadeId, isOtherKind } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
+import { createAnimations } from '../maker/own-animations.js';
 import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
+import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
@@ -105,14 +107,15 @@ on(document, 'keydown', e => {
 
 // The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
 // takes the files that are dropped.
-const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making }), skins = createSkins({ runtime, made: making, drafts, host: kept });
+const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making });
+const own = { runtime, made: making, drafts, host: kept }, skins = createSkins(own), animations = createAnimations(own);
 const { remove, restore, deleted, restoreDeleted } = drafts, made = { ...making, remove, restore, deleted, restoreDeleted };   // (a companion's draft goes and comes back with it)
 await made.ready;
 on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); });
 on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
-const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor } }, dropOn: document.documentElement,
+const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
@@ -162,7 +165,7 @@ runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
 runtime.start();
 
 // A handle for poking at the preview from the console.
-window.__companion = { runtime, panel, made, drafts, skins, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
+window.__companion = { runtime, panel, made, drafts, skins, animations, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
   run, runPair, runGroup, startParty, startDuel, turnEvil, setOnScreen, state, showMe: runtime.showMe };
 runtime.on('destroy', () => {
   hostEvents.abort(); world.writing.destroy(); drafts.stop();

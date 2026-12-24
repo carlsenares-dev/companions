@@ -1530,10 +1530,12 @@ of these once.
 - `app/store.js`: every page's view of the settings store.
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
-  before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
+  before its window closes (tested in `tests/closing.test.mjs`); `app/tracked.js`: somebody's skins and
+  animations as the menu gets them, so that a closing window waits for what is asked of them (tested in
+  `tests/tracked.test.mjs`). `tests/made.test.mjs` tests all of it
   together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
   the drawings somebody still works on, `tests/drawing.test.mjs` coloring one in the window, and
-  `tests/skins.test.mjs` a skin for one.
+  `tests/skins.test.mjs` a skin for one, and `tests/animations.test.mjs` an animation.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
