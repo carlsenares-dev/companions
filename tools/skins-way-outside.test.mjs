@@ -162,7 +162,7 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [BIT]
     },
     // The button in the line of that skin: "change", "delete", "continue", "discard", "undo" …
     key(what, name) { const line = me.lines().find(one => (!name || one.text.includes(name)) && one.keys.some(key => key.startsWith(`skin:${what}:`))); return line?.keys.find(key => key.startsWith(`skin:${what}:`)) ?? null; },
-    async does(what, name, how) { const key = me.key(what, name); assert.ok(key, `there is “${what}” for ${name ?? 'one'} among: ${JSON.stringify(me.lines())}`); await me.press(key, how); },
+    async does(what, name, how) { const key = me.key(what, name); assert.ok(key, `there is “${what}” for ${name ?? 'one'} among: ${JSON.stringify([me.lines(), me.tiles(), me.whose, me.wears(), window.skins.list(me.whose), inRow('[data-focus]').map(el => el.dataset.focus).slice(-14)])}`); await me.press(key, how); },
     async wear(name) { const tile = me.tiles().find(one => one.name === name); assert.ok(tile, `there is ${name} among: ${me.names()}`); await me.press(`own:${tile.id}`); },
     async page(id) { me.whose = id; me.panel.choose(id); await settle(); },
 
