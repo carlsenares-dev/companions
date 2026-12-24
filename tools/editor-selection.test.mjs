@@ -14,8 +14,9 @@ import * as M from '../maker/editor/marks.js';
 import { emptied, flipped, laid, moved, pieceOf } from '../maker/editor/selection.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
-import { cleanSource, emptySource, move, partIn, PARTS, setPart, setSide, viewOf } from '../maker/source.js';
+import { addSkin, begun, cleanSource, emptySource, move, PAINT_LETTERS, partIn, PARTS, setPart, setSide, viewOf } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
+import { coloredFor } from './lib/made-skins.mjs';
 
 const MANY = Math.max(500, Number(process.env.DRAWINGS) || 0), RED = '#e5484d', GREEN = '#4caf50';
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); } return value; };
@@ -190,12 +191,12 @@ test('Delete takes what lay in the selection as a whole, and Undo has it back', 
   const aside = open(source, { view: 'side' }).cut(allOf(source, 'side'));
   assert.deepEqual([aside.side.eyes, aside.front], [NONE, source.front]);
 });
-test('a piece knows the marks that lay in it as a whole, counted from its corner, and one without any is as it always was', () => {
+test('a piece knows the marks that lay in it as a whole, counted from its corner, and one without any knows of none', () => {
   const { work, clipboard, select } = open(KNOWN);
   select([1, 1, 10, 6]); work.copy();
   assert.deepEqual(clipboard.piece.marks, { eyes: marked([2, 1, 2, 1], [7, 1, 7, 1]), mouth: marked([4, 3, 5, 3]), head: marked([2, 0, 7, 0]), arms: { how: 'painted', boxes: [[0, 4, 0, 5], [9, 4, 9, 5]], turn: [[1, 8], null] } });
   select([2, 3, 9, 3]); work.copy();
-  assert.deepEqual(Object.keys(clipboard.piece), ['at', 'size', 'cells']);
+  assert.equal(Object.hasOwn(clipboard.piece, 'marks'), false);
 });
 test('into an empty drawing it brings its marks, one place further too, and in one that has its own only its squares', () => {
   const clipboard = { piece: null }, from = open(KNOWN, { clipboard });
@@ -347,12 +348,11 @@ test('one of two that is cut comes back beside the one that is still there, also
     if (part !== 'arms') assert.deepEqual(back.side, source.side); else assert.deepEqual([boxesOf(back, part, 'side'), back.side.arms.right], [boxesOf(source, part, 'side'), source.side.arms.right]);
   }
 });
-test('cut and pasted in place, frames that lie on each other are as they were, also when a color has two letters', () => {
+test('cut and pasted in place, frames that lie on each other are as they were', () => {
   const art = BODY.map((row, r) => (r === 4 ? '....BKKBBBKKB...' : row)), eyes = marked([5, 4, 6, 4], [6, 4, 7, 5], [10, 4, 11, 4]);
-  const source = freeze(tidy(setPart(start({ art, colors: { B: '#3db4f5', J: '#1b2a40', K: '#1b2a40' } }), 'front', 'eyes', eyes))), me = open(source);
+  const source = freeze(tidy(setPart(start({ art, colors: { B: '#3db4f5', K: '#1b2a40' } }), 'front', 'eyes', eyes))), me = open(source);
   assert.deepEqual(me.cut([5, 4, 6, 4]).front.eyes.boxes, eyes.boxes.slice(1));
-  const back = me.pasted();
-  assert.deepEqual([back.front.eyes, back.front.art[4][5]], [source.front.eyes, 'J']);
+  assert.deepEqual(me.pasted(), source);
 });
 test('all of a drawing is copied, cut and pasted, also when its ready eyes are in its main color, whatever that is', () => {
   for (const view of ['front', 'side']) {
@@ -400,6 +400,22 @@ test('what went from the side with the front’s last ones comes back with them,
   const plain = ready({ eyes: 'round' }, { aside: true }), one = open(plain);
   one.cut(boxesOf(plain, 'eyes')[0]); one.work.look('side'); one.work.none('eyes'); one.work.look('front');
   assert.deepEqual([one.pasted().front.eyes.at.length, one.source().side.eyes], [2, NONE]);
+});
+test('all of the front is cut, something is colored in a new color, and the front is pasted: the side has its ready parts again, in their colors', () => {
+  // (The first letter is the one that is free once the side's legs are gone, so the new color has it where no skin says anything about it.)
+  const [A] = PAINT_LETTERS, bare = ready({ legs: 'block2' }, { aside: true, colors: { B: '#3db4f5' } }), { width, length } = bare.side.legs;
+  const legs = freeze(tidy(begun(cleanSource({ ...bare, colors: { ...bare.colors, [A]: '#2e8b57' }, side: { ...bare.side, legs: { ...bare.side.legs, art: Array(length).fill(A.repeat(width)) } } }))));
+  const worn = freeze(addSkin(legs, coloredFor(legs, 1))), seen = source => viewOf(source, 'side').legs.art?.map(row => [...row].map(ch => source.colors[ch]));
+  assert.deepEqual([seen(legs), worn.skins?.length], [Array(length).fill(Array(width).fill('#2e8b57')), 1]);
+  for (const source of [legs, worn]) {
+    const me = open(source), left = me.cut(allOf(source));
+    assert.deepEqual([left.side.legs, Object.hasOwn(left.colors, A)], [NONE, false]);
+    me.work.tool('pencil'); me.work.choose('#aa1111'); me.work.press([6, 4]);
+    assert.equal(Object.hasOwn(me.source().colors, A), source === legs);
+    const back = me.pasted();
+    assert.deepEqual([{ ...back.side.legs, art: null }, seen(back)], [{ ...source.side.legs, art: null }, seen(source)]);
+    if (source === worn) assert.deepEqual([back.side.legs.art, back.names[A]], [source.side.legs.art, source.names[A]], 'and a skin’s color for them is on them');
+  }
 });
 test('what somebody says of colored parts on the side between a cut and a paste in front stays said', () => {
   const eyes = marked([5, 3, 5, 4], [10, 3, 10, 4]), legs = marked([5, 9, 5, 10], [10, 9, 10, 10]);

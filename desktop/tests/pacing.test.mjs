@@ -239,6 +239,24 @@ test('moving skins, parties and effects keep it active; the z over sleepers are 
   assert.deepEqual(Object.keys(w2.level.reasons()).sort(), ['arrived', 'effects', 'props', 'z']);
 });
 
+test('what sleepers have with them drifts; one of them awake, or nobody there, and it is active', () => {
+  const lamp = { kind: 'lamp', x: 0, y: 0, s: 5, draw() {} }, one = companion({ sleeping: true }), two = companion({ sleeping: true });
+  let alive = 0;
+  const w = watching([one, two], [lamp], () => alive);
+  w.at(0);
+  assert.equal(w.at(5000), 'drift', 'everybody sleeps');
+  alive = 1;
+  assert.equal(w.at(6000), 'drift', 'the z over them do not slow it down');
+  one.x += 3;
+  assert.equal(w.at(7000), 'active', 'one is carried by something');
+  assert.equal(w.at(9000), 'drift');
+  alive = 0; two.sleeping = false;
+  assert.equal(w.at(12000), 'active', 'one is up');
+  const empty = watching([], [lamp]);
+  empty.at(0);
+  assert.equal(empty.at(5000), 'active', 'nobody sleeps on an empty screen');
+});
+
 test('weather asks for its own level, over whatever the companions need', () => {
   const me = companion();
   let falling = 'still';

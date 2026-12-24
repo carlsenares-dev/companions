@@ -32,7 +32,8 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
   const wallNow = Date.now, uneven = lies === null ? () => {} : evenDrifts(SNOW_WEATHER, lies);
   let send = () => {}, given = null, weather = null;
   const input = { subscribe(fn) { send = fn; return () => { send = () => {}; }; }, release() {} };
-  const sent = [], steps = [];
+  const sent = [], steps = [], singles = new WeakMap();
+  let told = 0, last = '[]';
   const module = async () => {
     const { createWeather, ...rest } = await import('../../engine/weather/index.js');
     return { ...rest, createWeather: theirs => (weather = createWeather(given = { ...theirs, ...host, ...(host.wraps?.(theirs) ?? {}) })) };
@@ -40,7 +41,7 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
   const world = await live(who, { surfaces: surfacesOf(windows), occluders: occludersOf(windows), seed: 'snowball', weather: module, host: { input }, ...more });
   const from = world.now;
   Date.now = () => NOON + world.now - from;
-  world.runtime.on('hitRegions', list => { sent.push(list); if (sent.length > 4) sent.shift(); });
+  world.runtime.on('hitRegions', list => { const its = JSON.stringify(list.filter(r => /^snow/.test(r.id))); if (its !== last) { last = its; told++; } sent.push(list); if (sent.length > 4) sent.shift(); });
   const edge = i => ({ id: `w${i}:top`, ownerId: `w${i}`, geom: () => world.screen.surfaces.find(s => s.ownerId === `w${i}`) });
   const desk = {
     world, steps, every,
@@ -48,8 +49,19 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     get weather() { return weather; },
     get given() { return given; },
     ball: () => hooks.weather?.ball?.() ?? null,
+    // The same, or, once the person let go of it on lying snow, the snowman of one ball that it is from then on (stacks.js), seen as a ball that lies there: { man, state, x, y, r, sunk, on }.
+    one() {
+      const man = desk.ball() ? null : hooks.weather?.snowmen?.().men.findLast(({ own, stack }) => own && stack.length === 1);
+      if (!man) return desk.ball();
+      if (!singles.has(man)) singles.set(man, { man, state: 'lying', going: false, get x() { return man.x; }, get y() { const [{ top, tall }] = man.balls; return man.y + (top + tall / 2) * man.s; },
+        get r() { return man.stack[0].r; }, get angle() { return man.stack[0].angle; }, get sunk() { return man.sunk; }, get on() { return { heap: man.heap, units: man.units }; } });
+      return singles.get(man);
+    },
     // Its boxes as the host has them, and whoever gets a press there.
-    boxes: () => sent.at(-1)?.find(r => r.id === 'snowball')?.parts ?? null,
+    boxes: () => sent.at(-1)?.find(r => r.id === 'snowball' || (r.id.startsWith('snowman-') && desk.one()?.man))?.parts ?? null,
+    // The hills that can be pressed into, as the host has them: { id, parts }; and how often it was told of other boxes than before of anything here that can be grabbed.
+    hills: () => (sent.at(-1) ?? []).filter(r => r.lets).map(({ id, parts }) => ({ id, parts })),
+    told: () => told,
     let(windows) { world.screen.surfaces = surfacesOf(windows).filter((_, i) => windows[i].length); world.screen.occluders = occludersOf(windows).filter((_, i) => windows[i].length); },
     choose(weather) { world.runtime.setOptions({ weather }); },
     snows(more = {}) { desk.choose({ kind: 'snow', often: 'rarely', started: Date.now(), bottom: true, ...more }); },
@@ -76,7 +88,7 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     to(p) { ({ x, y } = p); return send({ type: 'move', pointerId: 1, x, y }); },
     down() { return send({ type: 'down', pointerId: 1, x, y }); },
     // Where the ball is, or a point: what took the press.
-    press(p = desk.ball()) { this.to({ x: p.x, y: p.y }); return this.down(); },
+    press(p = desk.one()) { this.to({ x: p.x, y: p.y }); return this.down(); },
     // (A browser says of every release once more that its capture has ended.)
     up() { const took = send({ type: 'up', pointerId: 1, x, y }); send({ type: 'cancel', pointerId: 1, x, y }); return took; },
     out() { send({ type: 'out' }); },

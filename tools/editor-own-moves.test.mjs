@@ -18,10 +18,11 @@ import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { hasRoom } from '../maker/room.js';
 import { cleanSource, keepPlay, PAINT_LETTERS, pickMove, pickPlay, playToOpen, removePlay, setKind } from '../maker/source.js';
+import { allNamed, calledOtherwise } from './lib/drawn-sources.mjs';
 import { animated, flat, given, heaviest, playId } from './lib/made-plays.mjs';
 
 const read = async name => cleanSource(JSON.parse(await readFile(new URL(`./maker/${name}.json`, import.meta.url), 'utf8')));
-const [bit, jellyfish] = (await Promise.all(['bit', 'jellyfish'].map(read))).map(source => ({ ...source, picks: {} }));
+const [bit, jellyfish] = (await Promise.all(['bit', 'jellyfish'].map(read))).map(source => allNamed({ ...source, picks: {} }));
 const made = source => build(source, { name: '' }), own = source => ownMoves(source, made(source)), DEFAULTS = MADE_DEFAULTS.legs.idle, id = playId(1);
 const kept = (source, as, n = 1, pick = true) => keepPlay(source, animated(source, as, n), { pick }).source;
 const row = (source, as) => own(source).rows[as].map(one => [one.id, one.on, one.plays, one.why]);
@@ -134,7 +135,7 @@ test('a letter that follows a part has the color that part has now, as when it p
 // ---------- one there is no place for beside the others ----------
 // Bit with n animations for now and then that are on, of so many pictures each: no two alike, and each has a red square.
 const another = k => { let left = k; return bit.front.art.map(row => row.replace(/B/g, ch => (left-- === 0 ? 'R' : ch))); };
-const crowd = (n, many) => ({ ...bit, colors: { ...bit.colors, R: RED }, plays: Array.from({ length: n }, (_, i) => flat('idle', Array.from({ length: many }, (_, k) => another(i * many + k)), { n: i + 1 })), picks: { idle: Array.from({ length: n }, (_, i) => playId(i + 1)) } });
+const crowd = (n, many) => allNamed({ ...bit, colors: { ...bit.colors, R: RED }, plays: Array.from({ length: n }, (_, i) => flat('idle', Array.from({ length: many }, (_, k) => another(i * many + k)), { n: i + 1 })), picks: { idle: Array.from({ length: n }, (_, i) => playId(i + 1)) } });
 const shownIn = ({ plays, colors }, i) => new Set(plays[i].pictures.flatMap(({ art }) => [...art.join('')].map(ch => colors[ch]?.toLowerCase())));
 // Somebody opens one of them, or a new one, and does something there.
 function visit(source, id, does) {
@@ -149,14 +150,16 @@ const begun = work => { work.begin('still'); colorOne(work, LIME); colorOne(work
 // What each square of the pictures of those that were there before stands for.
 const standFor = ({ plays, colors, follows = {} }, n) => plays.slice(0, n).map(({ pictures }) => pictures.map(({ art }) => art.map(row => [...row].map(ch => (ch === '.' ? '' : `${colors[ch].toLowerCase()} ${follows[ch] ?? ''}`)))));
 
-test('beside twelve that are on a new one is kept, also with Back, and so is one that isn’t on and gets changed', () => {
+test('beside twelve that are on a new one is kept, also with Back, and so is one that isn’t on and gets changed', t => {
   const twelve = crowd(12, 1), more = { ...twelve, plays: [...twelve.plays, flat('idle', [another(30)], { n: 13 })] };
+  t.mock.method(globalThis.crypto, 'getRandomValues', bytes => bytes.fill(7));   // (Back and Use it each build it, and a new color gets its name by chance: from here on it's the same one)
   assert.ok(own(more).rows.idle.slice(0, 12).every(one => one.plays));
   const recolored = work => { work.choose(RED); work.chooser(RED); work.mix(LIME); work.end(); };
   for (const [source, id, does] of [[twelve, null, begun], [more, playId(13), recolored]]) {
     const { got, work, draft } = visit(source, id, does), back = draft.back(), used = draft.used();
     assert.deepEqual([got.problem, got.design?.plays.map(one => one.id)], [null, [playId(13)]], 'it is shown by itself');
     assert.ok([...shownIn(back.source, 12)].includes(LIME), 'what was painted is there');
+    assert.deepEqual([Object.keys(back.source.names).toSorted(), calledOtherwise(source, back.source)], [Object.keys(back.source.colors).toSorted(), []], 'each color has a name, and what was there has the one it had');
     assert.deepEqual([back.source.plays.length, back.source.picks, back.says], [13, twelve.picks, null]);
     assert.deepEqual([used.source, used.says, used.problem], [back.source, 'twelve', null]);
     assert.deepEqual([standFor(back.source, 12), own(back.source).rows.idle.map(one => one.plays)], [standFor(source, 12), [...Array(12).fill(true), false]], 'and the others are as they were');

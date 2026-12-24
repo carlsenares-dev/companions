@@ -140,10 +140,10 @@ export function unlikeness(a, b) {
 
 export const runAt = ({ runs }, c) => { for (const run of runs) if (c >= run.from && c < run.to) return run; return null; };
 
-// `ms` of settling. `move(c, units, trod, calm)` writes down how high a column is now; `thaws(got)`: whether snow as old as that melts already: such a stretch stays as it is, and only gets lower everywhere. Gives whether
+// It settles from `since` to `until`. `move(c, units, trod, calm)` writes down how high a column is now; `thaws(got)`: whether snow as old as that melts already: such a stretch stays as it is, and only gets lower everywhere. Gives whether
 // anything of it is still on its way that one could see. (`calm`, for move: nothing slides down just now.)
-export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fades, still, evens } } }, heap, ms, move, thaws) {
-  const { h, trod, runs, n, show, got, limit } = heap;
+export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fades, fills, still, evens } } }, heap, since, until, move, thaws) {
+  const { h, trod, feet, runs, n, show, got, limit } = heap, ms = until - since;
   let busy = false, quickly = false;
   if (lies.length < n) { lies = new Float64Array(n + 64); off = new Float64Array(n + 64); under = new Uint8Array(n + 64); }
   under.fill(1, 0, n);
@@ -188,9 +188,12 @@ export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fa
     if (turn === 1) busy = quickly = true;
   }
   for (const run of runs) fits(run, limit);
-  const stays = Math.exp(-ms / fades);
+  // The prints fill up in steps, all of them on a heap at once, for each step is a new picture of it; none does while somebody stands in it.
+  const steps = at => Math.floor((at + heap.seed % fills.each) / fills.each), stays = Math.exp((steps(since) - steps(until)) * fills.each / fades);
   for (let c = 0; c < n; c++) {
-    const pressed = Math.min(trod[c] * stays, lies[c] / 2), units = lies[c] - pressed;
+    let print = trod[c];
+    if (stays < 1 && !(feet[c] >= since)) { print *= stays; if (print < fills.least) print = 0; }
+    const pressed = Math.min(print, lies[c] / 2), units = lies[c] - pressed;
     if (units !== h[c] || pressed !== trod[c]) move(c, units, pressed, !quickly);
   }
   return busy;

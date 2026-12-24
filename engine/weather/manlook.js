@@ -15,8 +15,9 @@ const { man } = SNOW_WEATHER.colors, { snow } = man;
 // ---------- a ball ----------
 const ROUND = 2.2;                                        // how round: 2 is a circle (spiky when it is small), more is a softer, fuller one
 const insideOf = (across, tall) => (c, r) => Math.abs((c + 0.5 - across / 2) / (across / 2)) ** ROUND + Math.abs((r + 0.5 - tall / 2) / (tall / 2)) ** ROUND <= 1;
-// Lumps on one that is rolled, which go round with it and tell that it turns: [angle, how far out of all the way to the rim, for balls from so many squares across on].
-const LUMPS = [[0.6, 0.5, 4], [3.5, 0.45, 6], [5.3, 0.62, 10]];
+// Lumps on one that is rolled, which go round with it and tell that it turns, on the person's ball as well (balllook.js): [angle, how far out of all the way to the rim, for balls from so many squares
+// across on, how large of that way]. (One of these here is a square, whatever it says.)
+export const LUMPS = [[0.6, 0.5, 4, 0.24], [3.5, 0.45, 6, 0.2], [5.3, 0.62, 10, 0.17]];
 // Its squares, the upper left one [0, 0]: `across` wide and `tall` high. `turn`: how far it has rolled (radians), or null for one that stands.
 export function ballSquares(across, tall = across, turn = null) {
   const inside = insideOf(across, tall), band = across >= 7 ? 1 : 0.6, squares = [], lumps = new Set();
@@ -48,9 +49,9 @@ const HATS = {
 export const DRESS = ['face', 'buttons', 'scarf', 'arms', 'hat'];
 export const PIECES = { face: ['eye0', 'eye1', 'carrot'], buttons: ['button0', 'button1', 'button2'], arms: ['arm-1', 'arm1'] };
 
-// How one is dressed: `scarf` and `cap` are the colors of those (no scarf: null), `alone`: built by one, of two balls, face: 1, its carrot points right when it looks ahead, -1
+// How one is dressed: `scarf` and `cap` are the colors of those (no scarf: null), `small`: of two balls, face: 1, its carrot points right when it looks ahead, -1
 // left. `carrot`: how long it is and whether its tip hangs; `tilt`: its head sits a square to that side; `arms`: how its twigs are; `buttons`: how many.
-export const dressFor = ({ scarf = null, cap, alone = false, face = 1 }) => ({ alone, face, scarf, cap, hat: pick(Object.keys(HATS)), arms: pick(['up', 'out', 'wave']), buttons: pick([2, 2, 3]),
+export const dressFor = ({ scarf = null, cap, small = false, face = 1 }) => ({ small, face, scarf, cap, hat: pick(Object.keys(HATS)), arms: pick(['up', 'out', 'wave']), buttons: pick([2, 2, 3]),
   carrot: pick(['short', 'long', 'long', 'hangs']), tilt: chance(0.4) ? pick([-1, 1]) : 0 });
 
 // The balls from the lowest up: how many squares across and high, and by how many rows each is sunk into the one below (the lowest: into the ground, at the end of its days).
@@ -77,7 +78,7 @@ const SMALL = [
   { balls: [[9, 5]], sunk: [3], hat: 1, only: 'hat' },
 ];
 export const STAGES = TALL.length;
-const formOf = ({ alone }, stage) => (alone ? SMALL : TALL)[stage];
+const formOf = ({ small }, stage) => (small ? SMALL : TALL)[stage];
 
 // Its balls: [{ across, tall, top, bottom, dc }], rows from the ground up, `n` of them (all, if not said); dc: how many columns beside the middle one it sits (its head, tilted).
 // `press`: by how many rows each is pressed down for a moment (something has just come down on it): as much lower and wider.
@@ -93,7 +94,7 @@ export function ballsOf(look, stage = 0, n = 3, press = null) {
 // How many squares high it is, without its hat.
 export const heightOf = (look, stage = 0) => -ballsOf(look, stage).at(-1).top;
 
-const shades = color => ({ m: color, d: mixHex(color, 0.76), l: blendHex(color, '#FFFFFF', 0.4) });
+export const shades = color => ({ m: color, d: mixHex(color, 0.76), l: blendHex(color, '#FFFFFF', 0.4) });
 const row = (from, to, r, color) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, r, color]);
 const moved = (list, dc, dr) => list.map(([c, r, color]) => [c + dc, r + dr, color]);
 const mirrored = list => list.map(([c, r, color]) => [-c, r, color]);
@@ -114,7 +115,8 @@ const parts = {
     const to = gx || f, from = gx ? gx : 0, n = gx ? (long ? half + 2 - Math.abs(gx) : half + 1 - Math.abs(gx)) : long ? 3 : 2;
     return Array.from({ length: n }, (_, i) => [dc + from + to * i, r + (i === n - 1 && n > 2 && look.carrot === 'hangs' ? 1 : 0), i === n - 1 && n > 2 ? dark : bright]);
   },
-  face: (look, form, balls, gaze) => [...parts.eyes(look, form, balls, gaze), ...parts.carrot(look, form, balls, gaze)],
+  // (`nose`: where the carrot points, when that isn't where the eyes look.)
+  face: (look, form, balls, gaze, nose = gaze) => [...parts.carrot(look, form, balls, nose), ...parts.eyes(look, form, balls, gaze)],
   buttons(look, form, balls) {
     if (balls.length < 2) return [];
     const on = balls[balls.length > 2 ? 1 : 0], next = balls[balls.length > 2 ? 0 : 1], top = balls.length > 2 ? on.top : next.bottom;
@@ -159,17 +161,22 @@ export const partSquares = (look, part, stage = 0, gaze = AHEAD) => parts[part](
 const ballAt = ({ across, tall, top, dc }) => moved(ballSquares(across, tall), dc - (across >> 1), top);
 
 // All of it but its hat, from behind to the front: `n` balls, and of its dress what `has(part)` says (a part, or a piece of one). `snowed`: squares that snow lies on,
-// [column, row]. `gaze`: where it looks. `press`: as ballsOf has it. `shift`: the one on top lies so many columns beside its place. (What is in the ground isn't there.)
-export function manSquares(look, stage = 0, { n = 3, has = () => true, snowed = [], gaze = AHEAD, press = null, shift = 0 } = {}) {
+// [column, row]. `gaze`: where it looks, `nose`: where its carrot points by then. `press`: as ballsOf has it. `shift`: the one on top lies so many columns beside its place. `only`: just its face, or all but that
+// (`body`). (What is in the ground isn't there.)
+export function manSquares(look, stage = 0, { n = 3, has = () => true, snowed = [], gaze = AHEAD, nose = gaze, press = null, shift = 0, only: just = null } = {}) {
   const form = formOf(look, stage), { only = null } = form, whole = ballsOf(look, stage), balls = ballsOf(look, stage, n, press), at = new Map();
   if (shift) balls.at(-1).dc += shift;
   // (Its dress is where it is on all of it, and goes down with what is pressed.)
   const down = press ? balls.at(-1).top - whole[balls.length - 1].top : 0;
-  const of = part => (only ? [] : has(part) ? moved(parts[part](look, form, whole, gaze), 0, down) : (PIECES[part] ?? []).filter(has).flatMap(piece => moved(parts[piece](look, form, whole, gaze), 0, down)));
+  const one = part => moved(parts[part](look, form, whole, part === 'carrot' ? nose : gaze, nose), 0, down);
+  const of = part => (only ? [] : has(part) ? one(part) : (PIECES[part] ?? []).filter(has).flatMap(one));
   const add = list => { for (const [c, r, color] of list) if (r < 0) at.set(`${c},${r}`, [c, r, color]); };
-  add(of('arms'));
-  for (const ball of balls) add(ballAt(ball));
-  for (const part of ['buttons', 'scarf', 'face']) add(of(part));
+  if (just !== 'face') {
+    add(of('arms'));
+    for (const ball of balls) add(ballAt(ball));
+    for (const part of ['buttons', 'scarf']) add(of(part));
+  }
+  if (just !== 'body') add(of('face'));
   for (const [c, r] of snowed) { const one = at.get(`${c},${r}`); if (one) one[2] = snow.fresh; }
   return [...at.values()];
 }
@@ -194,16 +201,32 @@ export function winkSquares(look, stage = 0, [gx, gy] = AHEAD) {
 // after the browser has lost pictures; `again()` makes the same one anew.
 let lost = 0;                                             // how often the browser has lost them
 keeps(() => { lost++; });
+// (Of no squares it is none: without a size a browser wouldn't draw it but throw.)
+const NOTHING = { canvas: null, x: 0, y: 0, wide: 0, high: 0, good: () => true, again: () => NOTHING };
 export function pictureOf(squares, s, from = 0) {
+  if (!squares.length) return NOTHING;
   const dpr = globalThis.devicePixelRatio || 1, cs = squares.map(([c]) => c), rs = squares.map(([, r]) => r), left = Math.min(...cs) - 1, top = Math.min(...rs) - 1;
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), at = k => Math.round(k * s * dpr);
   canvas.width = at(Math.max(...cs) + 2 - left); canvas.height = at(Math.max(...rs) + 2 - top);
   for (const [c, r, color] of squares) { ctx.fillStyle = color; ctx.fillRect(at(c - left), at(r - top), at(c + 1 - left) - at(c - left), at(r + 1 - top) - at(r - top)); }
   const since = lost;
-  return { canvas, x: (left - 0.5) * s, y: (top - from) * s, wide: canvas.width / dpr, high: canvas.height / dpr, good: () => since === lost && dpr === (globalThis.devicePixelRatio || 1), again: () => pictureOf(squares, s, from) };
+  return { canvas, x: -at(-left) / dpr - 0.5 * s, y: -at(-top) / dpr - from * s, wide: canvas.width / dpr, high: canvas.height / dpr, good: () => since === lost && dpr === (globalThis.devicePixelRatio || 1), again: () => pictureOf(squares, s, from) };
+}
+// The last `most` pictures there were a need for: shelf(key, make) gives the one of that key, made anew when there is none or it can't be used any more.
+export function createShelf(most) {
+  const all = new Map();
+  return function shelf(key, make) {
+    let picture = all.get(key);
+    if (picture) all.delete(key);                          // (so that the first there is the one not needed for longest)
+    if (!picture?.good()) picture = make();
+    if (all.size >= most) all.delete(all.keys().next().value);
+    all.set(key, picture);
+    return picture;
+  };
 }
 // It at (x, y), turned by `rot` around that.
 export function stamp({ canvas, x: left, y: top, wide, high }, x, y, rot = 0) {
+  if (!canvas) return;
   const { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = !!rot;

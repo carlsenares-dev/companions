@@ -1,5 +1,5 @@
 // Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, hills.js: the form it settles into, heaps.js,
-// flakes.js and clumps.js: how it looks, hits.js, ride.js and bury.js: what it does to somebody, ball.js, rub.js, offers.js and throwback.js: the
+// flakes.js and clumps.js: how it looks, hits.js, ride.js and bury.js: what it does to somebody, ball.js, press.js, rub.js, offers.js and throwback.js: the
 // snowball for the person, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
 // column is one unit wide), times in ms, unless something else is said.
@@ -30,12 +30,12 @@ export const SNOW_WEATHER = {
   // Snow lies up to `under` columns in under what catches it. Toward the `ends` of an edge it runs out over about `least` columns and `long` more for each unit that it is high there. Those at the bottom of the screen are narrower at first, and get
   // wider as they grow (`grows`). (After a gap in time it settles after every `pieces` of the snowfall.)
   // It `settles` within about that time, less than a unit of it sooner, down to that share of the time (`quick`); what is steeper than `steep` units a column slides down, where nothing comes down already what is steeper than `soft`, a little further each time so much time went by (`slides`), at most so often at once, and so much of a bump or a hollow goes to either side (`evens`). A print `fades` as it
-  // settles. What is less than `still` units from where it will lie is there.
+  // settles, in steps one can see (`fills`: `each` so much time), and is gone when less than `least` of it is left; not while somebody stands in it. What is less than `still` units from where it will lie is there.
   // Of so many `tries` an edge takes the first that is `unlike` by so much to every other edge's (as a share of its length).
   hills: {
     more: [115, 400], apart: 190, part: [0.7, 1.4], at: [0.15, 0.85], half: { window: [0.3, 0.58], floor: [0.34, 0.62] }, least: 14, tall: [0.4, 0.75], narrow: { from: 2.5, window: 16, floor: 32 },
     layer: { deep: 1.2, long: [26, 70], patches: [0.74, -0.3] }, under: 10, ends: { least: 9, long: 1.8 }, grows: 3, pieces: 10 * SECOND,
-    settles: 35 * SECOND, quick: 0.2, steep: 0.9, soft: 0.3, slides: { each: 25, most: 24 }, evens: 0.3, fades: 40 * SECOND, still: 0.3, tries: 10, unlike: 0.3,
+    settles: 35 * SECOND, quick: 0.2, steep: 0.9, soft: 0.3, slides: { each: 25, most: 24 }, evens: 0.3, fades: 40 * SECOND, fills: { each: 30 * SECOND, least: 0.25 }, still: 0.3, tries: 10, unlike: 0.3,
   },
 
   // What comes down while it snows: so many `lots` a second for each column of the page, each of so many `units` (over one column), and in a big snowfall up to so many `more` of them. Each lies softly over
@@ -149,18 +149,18 @@ export const SNOW_WEATHER = {
   calmer: { per: 1200, still: true, blown: 0 },
   ahead: 40 * SECOND, soon: 2 * SECOND,
   // What a big snowfall adds (heavier.js), a second set: what is different about its flakes, everywhere and with less motion, and within how long they
-  // are gone where they take too much time (`gives`). More of them are large ones. Few fall in front of a window that somebody reads (`veil`).
+  // are gone where they take too much time (`gives`). It is strong by large ones that fall fast and by its gusts, not by many: each flake costs time in
+  // every frame, so it adds a third as many as there are ordinary ones at most. Few fall in front of a window that somebody reads (`veil`).
   heavier: {
-    per: 80, most: 1150,
+    per: 138, most: 566,
     sizes: [
-      { share: 0.25, far: true, look: 'grain', speed: 8, sway: 0.5, leaves: 0 },
-      { share: 0.18, look: 'grain', speed: 10, sway: 0.8, leaves: 0.6 },
-      { share: 0.4, look: 'dot', speed: 12.5, sway: 0.7, leaves: 1 },
-      { share: 0.17, look: 'round', speed: 15, sway: 0.6, leaves: 1.6 },
+      { share: 0.1, far: true, look: 'grain', speed: 8, sway: 0.5, leaves: 0 },
+      { share: 0.42, look: 'dot', speed: 12.5, sway: 0.7, leaves: 1 },
+      { share: 0.48, look: 'round', speed: 15, sway: 0.6, leaves: 1.6 },
     ],
-    pace: [1.05, 1.65], veil: 0.02, gives: 1 * SECOND,
+    pace: [1.3, 1.95], veil: 0.02, gives: 1 * SECOND,
   },
-  heavierCalm: { per: 2400, pace: [0.8, 1.25] },
+  heavierCalm: { per: 3600, pace: [0.8, 1.25] },
   // The small snowfall above one companion (above.js), for a Show me: as wide as so many of its `bodies`, but `least` units. So `many` flakes, the second with less motion, bring so many
   // units a second for each column (`brings`). When it is over they are gone within `fades`.
   above: {
@@ -186,8 +186,8 @@ export const SNOW_WEATHER = {
   // way at a time on the page, the next one `after` the last was over, times the page's pace, but at most `slowest` times that. They look at places `every` so many units along an edge and
   // try the nearest few (`tries`), and ask so many friends (`asks`). Two stand `apart`: at least, best and at most so many of their pixels; for a snowman `ends` units or more from
   // the end of the edge, and all of them `room` units or more from anybody else. For a snowman whoever is free steps `aside`, all within `clears` units (each of
-  // them makes a place so many units worse), and the two wait for that until `waits`, looking every `looks`. Nobody goes to where the pointer is within `keeps` units of them, `tall` as they are, or `beside` for the one that brings it a snowball: best `from` so far away.
-  up: { after: 8 * SECOND, slowest: 4, eager: 3, every: 6, tries: 8, asks: 3, apart: [34, 56, 90], ends: 50, room: 20, aside: 30, clears: 28, waits: 6 * SECOND, looks: 300, keeps: 30, tall: 22, beside: 16, from: 36 },
+  // them makes a place so many units worse; that there is only room for a `smaller` one, so many), and the two wait for that until `waits`, looking every `looks`. When there was no place for one anywhere, nobody looks for one again before `later`. Nobody goes to where the pointer is within `keeps` units of them, `tall` as they are, or `beside` for the one that brings it a snowball: best `from` so far away.
+  up: { after: 8 * SECOND, slowest: 4, eager: 3, every: 6, tries: 8, asks: 3, apart: [34, 56, 90], ends: 50, room: 20, aside: 30, clears: 28, waits: 6 * SECOND, later: 15 * SECOND, smaller: 120, looks: 300, keeps: 30, tall: 22, beside: 16, from: 36 },
 
   // A snowball fight (fight.js). `hits` of the throws hit, but a third miss in a row is none, and at the latest the one throw of `most` that has to hits so that somebody loses. After
   // `quick` throws or fewer the loser wants the `last` word so often. Times: they look at each other as it `begins`; each throw is done at its own `pace` (1: as written here), leaning
@@ -220,13 +220,23 @@ export const SNOW_WEATHER = {
   //
   // A companion throws it in an `arc`: `high` units above the higher end of its way and `higher` of the way across on top of that. Under the top of the screen it's
   // lower, but where there isn't room for `least` units it isn't thrown.
+  //
+  // Out of a hill into the hand (`scoop`) it is about `size` units large at once, of the snow from the middle of `wide` columns, or if that isn't enough of more; under `least` units there is none. From then on it can be larger by a unit
+  // each `swells` ms. As it grows on an edge the hand is further down in it; off the edge it comes back to where it was held within about `sags` ms. In the hand it throws up a crumb (`sprays`) for so many `units` of snow it takes, at most so many (`most`)
+  // in a frame, as fast as it goes itself, up to the `fastest` units a second.
   ball: {
     size: 4, most: { window: 16, floor: 20, page: 1 / 5 }, gains: 0.4, reach: 2, leaves: 0.5, gives: 5, eases: 45,
     throws: { over: 80, least: 40, most: 460, clicks: 3 }, gravity: 300, tick: 4, spin: 0.6,
     sits: 1, rides: 2, follows: 60, small: 6, keeps: 0.7, slows: 220, stops: 10, breaks: 30, holds: 2, bursts: 80,
     lies: { from: 8, big: 10 * SECOND, other: 5 * MINUTE }, sinks: 1 * SECOND, rights: 9, forms: 1400, along: 10, twinkles: 900,
     arc: { high: 16, higher: 0.25, least: 8 },
+    scoop: { size: 3, wide: [11, 17, 23], least: 2, swells: 45 }, sags: 110, sprays: { units: 9, most: 2, fastest: 60 },
   },
+
+  // One's hand in the snow (press.js), lengths in points where nothing else is said. As many `hills` on the page can be pressed into, where at least `deep` units and `high` points are drawn, on `wide` points or more; snow that goes
+  // down to that share (`valley`) of the lower top and up again is two hills. Their boxes end so many columns `inside` what is that high, on a `grid`, and are looked at again `every` so often: they stay when they cover that share of what new ones would (`enough`). They begin `above` the edge (from there on it is pulled at to make the window larger) and stay away `ends` from both its ends, `beside` from the sides and the
+  // lower edge of every other window, and as far from its top as a `title` bar is high. A press is a drag once it `begins` to be so long; one that isn't makes a `puff` of so many specks.
+  press: { hills: 4, deep: 3, high: 12, wide: 12, valley: 0.7, inside: 1, enough: 0.9, grid: 2, every: 1 * SECOND, above: 6, ends: 14, beside: 8, title: 44, begins: 3, puff: 6 },
 
   // A snowball of one's own (rub.js): the pointer goes to and fro through the snow, with no button down, in `strokes` of `wide` columns or more, all within `within` and between the edge and
   // `above` units over the snow that is drawn there; for `after` a press or a drag there is none. Once it has turned round and come back by `begins` columns it leaves a track: each time it takes
@@ -262,16 +272,47 @@ export const SNOW_WEATHER = {
   // `sails` pixels a second, swaying by `sways` to either side, and lies there for `lies`. Hit by a middle ball its head flies off with `flies` ([along, up], pixels
   // a second); by a large one it bursts apart with `bursts`, the upper balls more than the lower ones.
   // Once in a snowfall it `winks`, when it has stood for `stood` and nobody is within `alone` units. One of its builders within `near` units is dismayed for `dismay`.
-  // Its face turns to what it looks at: to a side when that is `beside` pixels or more from its head's middle, up when it is `above` pixels over that, down when it is `below` under
-  // it and no further aside. Built, it `looks` at its builder for so long, then ahead.
+  // Its face turns to what it looks at (gaze.js) in whole pixels: to a side, up or down when that is turned by more than so much of all it can (`beside`, `above`, `below`). Built, it `looks` at its builder for so long.
   snowman: {
     most: 2, tilt: 0.13, wobbles: 900, hop: 4, apart: 70, melts: 20 * MINUTE, light: 0.45, sails: 26, sways: 5, lies: 1200, flies: [70, 85], bursts: [46, 70],
-    winks: 200, stood: 1 * MINUTE, alone: 40, near: 60, dismay: 700, looks: 1800, gaze: { beside: 5, above: 9, below: 12 },
+    winks: 200, stood: 1 * MINUTE, alone: 40, near: 60, dismay: 700, looks: 1800, gaze: { beside: 0.5, above: 0.6, below: 0.62 },
   },
 
-  // Building one (building.js). From `first` after it began to snow on, once in a snowfall on the whole page; by two of them at the earliest `again` after the last time, times
+  // One of the person's own snowballs (stacks.js, stacklook.js), lengths in units where nothing else is said. `most` of them on the page, a single ball counts, of so many balls (`high`), all together no higher than that
+  // share of the page (`page`); each `sits` so deep in the one below, as a share of how large the smaller one is. A ball `holds` when its middle is at most that share of the lower radius beside that one's, and it is slower than
+  // `slow` (units a second) along; further out it slides off: moved `out` of what it touches so fast, pushed `off` to one side (units a second every second), with a little `bounce`, and on the ground it rolls `along`. They
+  // touch when they are nearer than that share of both radii (`touches`).
+  // In the hand it is drawn to its place (`pulls`) when that is within so much of the lower radius and its own to the side (`wide`), and of both together up or down (`high`): by `most` of the way at the most, within about `eases` ms. It
+  // comes to the middle within `settles`; so much of what it came down beside that stays (`rests`), up to that share of the lower radius.
+  // Where one comes down fastest (`fast`, units a second) both give by `press` of how high they are, the one below by that part (`under`) of it, up and down again `every` so often, `stills` ms until it is a third, for `lasts`; `pressed`
+  // is when a finger is on it, `freed` when the one above is taken off, and what the ball in the hand presses down comes `up` again within about so many ms.
+  // It `wakes` `after` the last ball came: when each thing of it comes, one eye, the other, the carrot, three buttons, two arms, each with a `pop` so long; `lasts`: all of it. It `blinks` every so often.
+  // Its `face`: how large an `eye` is, how `thick` its carrot is and how `long` that is, as shares of the head's radius; how far `apart` and `up` the eyes are and the `nose` down, how far it `turns` at the most to the side and up or
+  // down, and how far `aside` the carrot points as it looks ahead (radians). So much of a head's `lumps` still shows.
+  // Its arms: how `long` and `thick`, as shares of the radius of the ball that has them; how far each points `up` (radians) and how high up they are (`at`), how much they droop (`droops`) with each stage of melting; `twigs`: [where, turned by, how long].
+  // Melting, stage by stage: how large its balls still are, how much flatter, how much deeper they sit. From `bare` on it has no arms and nothing can be set on it.
+  stack: {
+    most: 3, high: 3, page: 1 / 3, sits: 0.16, holds: 0.6, slow: 90, touches: 0.96, slides: { out: 90, off: 70, bounce: 0.12, along: 38 },
+    pulls: { wide: [0.9, 0.35], high: 0.55, most: 0.8, eases: 45 }, settles: 150, rests: [0.3, 0.1],
+    gives: { press: 0.3, fast: 70, under: 0.55, every: 280, stills: 110, lasts: 450, pressed: 0.08, freed: -0.1, up: 40 },
+    wakes: { after: 500, pop: 170, face: [0, 140, 310], buttons: [470, 560, 650], arms: [780, 910], lasts: 1100 }, blinks: [2.5 * SECOND, 7 * SECOND],
+    face: { eye: 0.13, apart: 0.42, up: 0.2, nose: 0.16, turns: [0.62, 0.5], aside: 0.5, long: 0.95, thick: 0.19, lumps: 0.4 },
+    buttons: { size: 0.09 }, arms: { long: 0.92, thick: 0.1, up: [0.5, 0.8], at: 0.2, droops: 0.16, twigs: [[0.5, 0.75, 0.32], [0.74, -0.6, 0.26]] },
+    // What a companion gives it (gift.js), as shares of its head's radius: a hat `at` that height of the head, a top hat with a `brim`, a `strip` and a crown so `high` (`wide`, `crown`: half of how wide those are) or a woolen one with a `cuff`,
+    // a `dome` and a `ball` (`warm`); and a scarf, `half` as wide, that `sags` in the middle, with one end so `long`. One comes with it so long `after` it woke, from no further than `near` units, never when the pointer is within
+    // `keeps` of the two, nor before the person has done nothing for `free`; it steps `back` so many of its own pixels to look at it. (`high`: how near above or below the edge another one is in its way.)
+    hats: { at: 0.62, brim: 0.14, wide: 0.98, high: 0.72, crown: 0.62, strip: 0.17, cuff: 0.26, warm: 0.84, dome: 0.62, ball: 0.24 }, scarf: { half: 0.74, thick: 0.3, up: 0.06, sags: 0.12, end: 0.36, long: 0.72 },
+    gift: { after: [5 * SECOND, 20 * SECOND], near: 160, keeps: 30, free: 3.5 * SECOND, back: 5, high: 20, hops: 2 },
+    melts: [[1, 0, 0], [0.96, 0.03, 0], [0.91, 0.06, 0.02], [0.85, 0.1, 0.04], [0.77, 0.14, 0.06], [0.67, 0.2, 0.1], [0.55, 0.28, 0.16], [0.4, 0.36, 0.2]], bare: 6,
+  },
+
+  // Where a snowman's face looks (gaze.js): at the pointer `within` so many points of its head, while that has moved within `forgets`; else at whoever is `about` within so many units; `keeps`: so much further once it does. The nearer that is (`close`, as a
+  // share of the head's radius), the less it has to turn. Its eyes set off and follow within about so many ms (`starts`, `eyes`), its carrot them (`nose`); it `rests` when it is off by no more than that. Frames are asked for when the pointer moved within `lasts`.
+  gaze: { within: 250, about: 60, keeps: 1.15, close: 0.9, forgets: 20 * SECOND, lasts: 500, starts: 45, eyes: 70, nose: 150, rests: 0.03 },
+
+  // Building one (building.js). From `first` after it began to snow on, in each snowfall up to `late` later, once in it on the whole page; by two of them at the earliest `again` after the last time, times
   // the page's pace. The snow is `deep` units deep on average over the way there. It stands `clear` units or more from the end of the edge, with `high` of its pixels free
-  // above that. Each rolls its ball over `way` units, about as many as it `likes`, the head over `short` ones, and stands `back` of the snowman's pixels from its middle in
+  // above that (one of two balls, one of three). Each rolls its ball over `way` units, about as many as it `likes`, the head over `short` ones, and stands `back` of the snowman's pixels from its middle in
   // the end. No column gives more than `takes` units.
   // How long each of their movements takes (ms), lengths in their own pixels, turns in radians. They `greet`. One `scoops` snow together, bent down by `bends`, so many times. It pushes its
   // ball for `pushes` (the shortest way, the longest), fast at first and ever slower (`slows`: 1 would be evenly), leaning into it more and more (`leans`, from and to), a step every `steps`;
@@ -283,7 +324,7 @@ export const SNOW_WEATHER = {
   // One alone goes `tails` pixels further for each that its tail is longer than the other side of it, to have that behind it.
   // One that pushes itself along goes `shoves` of its pixels at a time, in `shove`.
   building: {
-    first: 100 * SECOND, again: 3 * MINUTE, deep: 1.5, clear: 12, high: 31, way: [14, 26], likes: 18, short: 8, back: 13, takes: 1.5,
+    first: 80 * SECOND, late: 100 * SECOND, again: 3 * MINUTE, deep: 1.5, clear: 12, high: [28, 31], way: [14, 26], likes: 18, short: 8, back: 13, takes: 1.5,
     greets: 320, scoops: 2, bends: 0.2, pushes: [1200, 1800], slows: 1.8, leans: [0.07, 0.2], steps: 95, heave: 250, pats: 2, pat: 190,
     crouches: 140, lifts: 380, wobbles: 600, sways: 2, carries: 38, hops: 200, hands: 180, lands: 160, off: 2, oh: 280,
     digs: 2, comes: 220, shows: 90, puts: 320, jumps: 15, pokes: 170, backs: 400, looks: 420, blinks: 110, shoves: 7, shove: 460, bows: 5, lets: 340, tails: 12,
@@ -301,12 +342,12 @@ export const SNOW_WEATHER = {
   },
 
   // Lying snow: its top, the uppermost row of that, what is under the top, the drift in front of whoever stands there, what is in the shade, a print, a glint. Flakes: what
-  // shows them on a light wallpaper, one far away, the middle of one that somebody holds. The snowman's balls: their rim, and the seam of the snow that is rolled up in a big one. The person's ball: how it is lit (`ball`: its rim in the light
-  // and in the shade, and where it turns away from the light, more and more), and what of it turns (`marks`).
+  // shows them on a light wallpaper, one far away, the middle of one that somebody holds. The rim of one thrown to burst beside the pointer (teasing.js). The person's ball: how it is lit (`ball`: its rim in the light
+  // and in the shade, and where it turns away from the light, more and more), and the lumps on it that turn (`marks`, from the edge to the middle: that one is as on a snowman's ball).
   // The snowman (`man`): coal, twigs, the carrot in the light and in the shade, the ribbon of its top hat, a bucket's tin, the flower in its pot, a bobble's wool, and its `snow`: in the light (white, as the
   // hills it is made of), its outermost squares toward the light (just enough to end on a white page), in the shade, a lump on a ball that is rolled, and what a ball left on it.
-  colors: { top: '#FFFFFF', edge: '#E0EAF9', body: '#E5EDFB', front: '#CFDEF5', shade: '#CBDAF0', print: '#D6E3F5', glint: '#FFF3D0', under: '#8FA8CF', far: '#B4C7E6', cross: '#BFD3EC', rim: '#7F9BCB', seam: '#BACCE8',
-    ball: { rim: ['#C9D8F0', '#A3BBE1'], turns: ['#EDF3FC', '#DAE5F7', '#C6D6F0'], marks: '#D9E4F6' },
+  colors: { top: '#FFFFFF', edge: '#E0EAF9', body: '#E5EDFB', front: '#CFDEF5', shade: '#CBDAF0', print: '#D6E3F5', glint: '#FFF3D0', under: '#8FA8CF', far: '#B4C7E6', cross: '#BFD3EC', rim: '#7F9BCB',
+    ball: { rim: ['#C9D8F0', '#A3BBE1'], turns: ['#EDF3FC', '#DAE5F7', '#C6D6F0'], marks: ['#F6F9FE', '#EFF4FC', '#E9F0FB'] },
     man: { coal: '#33363F', twig: '#7A5434', carrot: ['#F28C28', '#D9701A'], band: '#FFD04A', tin: '#8A93A6', petal: '#FF8FB8', leaf: '#4E9A51', wool: '#F4F7FC',
       snow: { body: '#FFFFFF', rim: '#DCE7F8', shade: '#B4C9EC', lump: '#E9F0FB', fresh: '#D3E1F6' } } },
 };

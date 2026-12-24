@@ -322,7 +322,7 @@ export function createSkinsMenu(ctx) {
     row,
     // For "Recently deleted" (made-deleted.js). Whether this one could be seen again: its companion can be deleted itself.
     canShow: row => hasPage(row.for),
-    pictureOf: (row, size) => drawn(all[row.for]?.design, row.source?.skin, size),
+    pictureOf: (row, size) => drawn(all[row.for]?.design, row.source && skins.counts(row.for, row.source.skin), size),
     // One of its rows is back: on to its companion's page, or only the words when somebody is elsewhere by now.
     isBack(row, back, isHere = true) {
       const one = { for: row.for, id: back.id ?? row.id, name: row.name || t('made.mySkin') }, key = keyOf(row);

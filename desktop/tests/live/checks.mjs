@@ -1244,6 +1244,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     async function take(b) {
       // (As a hand does: one that is under the pointer the moment it is there takes no press, runtime/things.js.)
       await sleep(300);
+      b = ready() ?? b;                      // (one that was held out may have been put down meanwhile)
       await point(onDesktop(b), await windows.pointer());
       const from = app.log.read(), who = await press(onDesktop(b));
       for (const end = now() + 1000; last(from)?.state !== 'inHand' && now() < end;) await sleep(50);
@@ -1278,9 +1279,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (ball.let !== 'thrown') throw new Error(`swung ${u(Math.hypot(b.x - a.x, b.y - a.y))} px in ${now() - start} ms and let go, it was ${ball.let ?? ball.state}, not thrown`);
       return ball;
     }
-    // Where it comes to an end: it lies somewhere, or it is gone.
+    // Where it comes to an end: it lies somewhere, is put down on the snow (a snowman of one ball, or a part of one: app/ball-log.js), or it is gone.
     async function ends(from) {
-      await until('the ball comes to an end', () => { const b = last(from); return ['gone', 'lying'].includes(b?.state) ? null : `it is ${b?.state} at ${b?.x},${b?.y}`; }, 10000);
+      await until('the ball comes to an end', () => { const b = last(from); return ['gone', 'lying', 'put'].includes(b?.state) ? null : `it is ${b?.state} at ${b?.x},${b?.y}`; }, 10000);
       return last(from);
     }
     const onlyTheBall = got => { if (got.who.length !== 1 || got.ids[0] !== SNOWBALL) throw new Error(`the press ${got.text}`); };
@@ -1332,7 +1333,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         onlyTheBall(await who({ dragged: true }));
         if (left.let !== 'dropped') throw new Error(`it was ${left.let ?? left.state}, not dropped`);
         const end = await ends(from);
-        if (end.state !== 'lying' || end.y < up + 10 || Math.abs(end.x - x) > 5) throw new Error(`let go at ${u(x)},${u(up)}, it is ${end.state} at ${end.x},${end.y}`);
+        if (!['lying', 'put'].includes(end.state) || end.y < up + 10 || Math.abs(end.x - x) > 5) throw new Error(`let go at ${u(x)},${u(up)}, it is ${end.state} at ${end.x},${end.y}`);
         return `${u(end.y - up)} px down`;
       });
       await checkBall('a click right beside it goes to the window behind, and it stays where it is', async () => {

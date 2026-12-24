@@ -26,9 +26,10 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // ---------- choosing a spot ----------
 // Candidates come from everything on screen: edges, text, the floor and walls to lean on.
 // `reachable` keeps only spots it can get to by walking and small hops. Spots right next to
-// another companion are skipped, so they don't sit on each other. On the floor it only stays where
-// the world lets it (floor.rest). `near` ({ x, y }) takes the spot closest to that point instead of
-// a random one, for a host that puts a companion somewhere without a trip (the website's Still).
+// another companion are skipped, so they don't sit on each other (`apart`: how far it keeps from
+// them, in its pixels). On the floor it only stays where the world lets it (floor.rest). `near`
+// ({ x, y }) takes the spot closest to that point instead of a random one, for a host that puts a
+// companion somewhere without a trip (the website's Still).
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
 export function chooseSpot(me, options = {}) {
@@ -42,13 +43,13 @@ export function chooseSpot(me, options = {}) {
 }
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y }: `w`
 // how much it likes it), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null } = {}) {
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart = 20 } = {}) {
   const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   // Where the others are, and where they're heading.
   const taken = cast.filter(o => o !== me && takesPlace(o)).flatMap(o => [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
   // Too close to one of them, or its body would be over something of the world's own (bodyAt, at the size it has there).
   // (Standing: whether it sits there is decided when it comes to rest, applyRest.)
-  const crowded = (x, y, s, own) => taken.some(o => Math.hypot(o.x - x, o.y - y) < 20 * s) || busyIn(bodyAt(me, x, y, own));
+  const crowded = (x, y, s, own) => taken.some(o => Math.hypot(o.x - x, o.y - y) < apart * s) || busyIn(bodyAt(me, x, y, own));
   for (const l of only === 'lean' ? [] : ledges) {
     if (l.kind === 'pill' || (only && l.kind !== only) || !filter(l)) continue;
     if (l.kind === 'text' && only !== 'text' && !can(me, 'text')) continue;
@@ -705,8 +706,9 @@ async function nap(g, state) {
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
-// nearest stretch it may stay on, or along what it's on.
-const elsewhere = me => spots.far(me) || chooseSpot(me, { only: 'floor', near: me }) || chooseSpot(me);
+// nearest stretch it may stay on, or along what it's on. Where the others leave no room anywhere it squeezes in between
+// two of them: one that is out of sight until somebody leaves would stay away for as long as they rest.
+const elsewhere = me => spots.far(me) || chooseSpot(me, { only: 'floor', near: me }) || chooseSpot(me) || chooseSpot(me, { apart: 8 });
 export async function moveOn(g, covered = false) {
   const me = g.me;
   // Only its legs hang over it, from an edge it sits on: it stands up there, and may stay. As long as that is known under

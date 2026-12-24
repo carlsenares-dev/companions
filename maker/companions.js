@@ -20,7 +20,7 @@
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, numbered, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
+import { animationWork, cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, numbered, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
@@ -29,6 +29,7 @@ import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, reopenSkin } from './skin/index.js';
+import { begun } from './source.js';
 
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
@@ -43,6 +44,17 @@ export function refuse(code, otherwise = 'failed', words = 'made.no.') {
 }
 const codeOf = error => error?.code;
 const NOT_SAVED_AS = ['gone', 'newer', 'no-space', 'no-rights', 'place-gone', 'bad-place'];   // why one isn't saved as a file, as far as it has words of its own
+// What is kept goes out as a file, a companion's (saveFile below) or that of a skin or an animation (kept-things.js). what: { id, text, file } or
+// { refused }. Resolves to { id, saved } where the host saves files itself (saved: false when the person closed its window), else to what
+// it was given, for the page to save under that name. (The host's window can stay open for long. Nothing waits for it.)
+export async function saveAs(host, what) {
+  if (what.refused || !host.saveFile) return what;
+  try { return { id: what.id, saved: await host.saveFile(what.id) === 'saved' }; } catch (error) {
+    console.error(error);
+    const code = codeOf(error) === 'not-found' ? 'gone' : codeOf(error);
+    return refuse(NOT_SAVED_AS.includes(code) ? code : 'not-saved', 'not-saved', 'made.save.no.');
+  }
+}
 // The same about a file from somebody. (The host has room for so many files of every kind together, and for so much.)
 const refuseFile = (code, otherwise) => (code === 'too-many' || code === 'too-much' ? { refused: { code, text: t('made.take.no.no-room') } } : refuse(code, otherwise, 'made.take.no.'));
 const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.no.too-many-skins', 'companion-animation': 'made.take.no.too-many-animations' };
@@ -52,7 +64,7 @@ const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.n
 // { id, rev, which, at, name, design, source }, or null when nobody can bring it back. which: the host's own word for this one,
 // when it keeps more than one of an id. design: for its picture, with what its plan adds. One that can't be used here has no
 // design, and the name its text says it has. One that isn't a companion says so, with kind ("companion-skin", …): it has no
-// design, for: whose it is, and a skin's source is that of a draft (skinWork). The skin of a companion somebody made has a file only
+// design, for: whose it is, and its source is that of a draft (skinWork, animationWork). The skin of a companion somebody made has a file only
 // among the deleted ones (maker/skins-in-drawing.js): then id is the skin's, which is that file's, and isInDrawing is true.
 function deletedOne({ id, rev, which, text, at }) {
   if (!isMadeId(id)) return null;
@@ -63,7 +75,7 @@ function deletedOne({ id, rev, which, text, at }) {
   if (kind && !Object.hasOwn(THING, kind)) return null;
   const isOther = kind && kind !== 'companion', thing = THING[kind ?? 'companion'];
   try { one.name = cleanName((design ?? file[thing] ?? JSON.parse(text)[thing]).name) || null; } catch { /* (it says none) */ }
-  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : null };
+  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : file.play ? animationWork(file) : null };
   try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
 }
 
@@ -261,9 +273,11 @@ export function createMade({ runtime, host }) {
   }
 
   // ---------- drawings (engine/made-source.js, with the design maker/plans/free.js built of it) ----------
-  // As a new companion with this id. Refused with "changed" when there is one with it by now.
-  const addDrawn = (id, { design, source, name = null }) => inTurn(id, () => (files.kept(id) ? refuse('changed')
-    : add(id, cleanName(name ?? '') || freeName(t('made.myDrawing')), { design, source, notes: null })));
+  // As a new companion with this id. Refused with "changed" when there is one with it by now. begins: it was never in the editor (an
+  // app's icon gave it), so its colors get their names here. Without them, a piece that is put into it later could be taken for something
+  // its skins colored once.
+  const addDrawn = (id, { design, source, name = null, begins = false }) => inTurn(id, () => (files.kept(id) ? refuse('changed')
+    : add(id, cleanName(name ?? '') || freeName(t('made.myDrawing')), { design, source: begins ? begun(source) : source, notes: null })));
   // For one that is a drawing already, if what is kept `fits`, a function of the source that is there and the one that would take its
   // place; else refused with "changed". name null: the one it has. A drawing never brings skins: it gets those that are in the file at
   // that moment (maker/skins-in-drawing.js), and only when it says so its own besides (own: a list of them). `source` in the answer is
@@ -294,13 +308,13 @@ export function createMade({ runtime, host }) {
   async function withSkinsOf(now, what, own) {
     if (!now.skins && !what.source.skins && !own?.length) return what;
     const { drawnWith, joined } = await import('./plans/with-skins.js'), skins = joined(now.skins ?? [], own ?? []);
-    return skins && drawnWith(what, skins, now);
+    return skins && drawnWith(what, skins);
   }
-  // Only the skins of one that is a drawing: `make` gets its source and the body they are worn on, and gives the source with others,
-  // or an answer. (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
+  // Only the skins of one that is a drawing: `make` gets its source and gives it with others, or an answer.
+  // (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
   const changeSkins = (id, make) => again(id, async ({ design, source }) => {
     if (!isDrawn(design) || !source) return refuse('gone');
-    const { bodyIn, reskinned } = await import('./plans/with-skins.js'), next = await make(source, bodyIn(design));
+    const { reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned({ design, source }, next), source: next, sure: true };
   }, OFTEN);
   // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
@@ -323,7 +337,8 @@ export function createMade({ runtime, host }) {
   //   { refused: { code, text } }      it can't be used, or couldn't be kept
   // how: 'both' keeps it under a new id, beside whatever is there. like: the id of a companion whose place it takes for
   // the person: it's set like that one, and on screen only if that one belongs there.
-  // Skins and animations are only kept: nobody puts them on or plays them because of this.
+  // A skin, or an animation for one of the moments that have one each, is only kept: nobody puts it on or plays it because of this. One for now and
+  // then plays from here on, since its switch is on at the start.
   async function takeIn(text, { how, like } = {}) {
     const { kind, problem, ...file } = readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
@@ -376,22 +391,14 @@ export function createMade({ runtime, host }) {
   }
   // Whether it can be saved as a file: what the host has of it can be read here, and it isn't somebody else's picture.
   const canSave = id => !!files.kept(id) && !files.now(id).problem && !isFromIcon(id);
-  // Resolves to { id, saved } where the host saves files itself (saved: false when the person closed its window), else to
-  // { id, text, file }: exactly what is kept, for the page to save under that name. An unfinished drawing isn't in it.
-  // (The host's window can stay open for long. Nothing waits for it.)
+  // Resolves to { id, saved } or { id, text, file } (saveAs above): exactly what is kept. An unfinished drawing isn't in it.
   async function saveFile(id) {
-    const what = await inTurn(id, () => {
+    return saveAs(host, await inTurn(id, () => {
       if (isFromIcon(id)) return refuse('icon', 'icon', 'made.save.no.');
       if (!canSave(id)) return refuse(files.kept(id) ? 'newer' : 'gone');
       const { text, kind, design } = files.kept(id);
       return { id, text, file: fileNameFor(kind, design.name) };
-    });
-    if (what.refused || !host.saveFile) return what;
-    try { return { id, saved: await host.saveFile(id) === 'saved' }; } catch (error) {
-      console.error(error);
-      const code = codeOf(error) === 'not-found' ? 'gone' : codeOf(error);
-      return refuse(NOT_SAVED_AS.includes(code) ? code : 'not-saved', 'not-saved', 'made.save.no.');
-    }
+    }));
   }
 
   // (When it's refused, what is kept says how it is: somebody else may have done it already, or something else has its

@@ -143,7 +143,8 @@ const PARTS = {
       const shown = art.map((row, r) => Array.from({ length: wide }, (_, c) => { const at = 4 * (Math.floor((r + 0.5) * k) * canvas.width + Math.floor((c + 0.5) * k)); return data[at + 3] ? `#${[0, 1, 2].map(i => data[at + i].toString(16).padStart(2, '0')).join('')}` : ''; }).join());
       if (!same(shown, art.map(row => [...row.slice(left, left + wide)].map(ch => source.colors[ch] ?? '').join()))) bad.push(`${id}: another picture`);
       await me.click(`[data-shape="${id}"]`);
-      if (JSON.stringify(me.now().source) !== JSON.stringify(source)) bad.push(`${id}: another drawing`);
+      const { names, ...drawn } = me.now().source;           // (each of its colors has a name of its own from here on)
+      if (JSON.stringify(drawn) !== JSON.stringify(source) || Object.keys(names).sort().join() !== Object.keys(source.colors).sort().join()) bad.push(`${id}: another drawing`);
       if (!await ready(me) || me.one('[data-focus="use"]').hasAttribute('aria-disabled')) bad.push(`${id}: it doesn’t move`);
       await me.click('[data-focus="undo"]');
       if (!me.one('.ed-start') || me.paper() || me.now().source !== null || me.now().name !== 'Bobby' || me.on() !== me.one(`[data-focus="start:${source.kind}"]`)) bad.push(`${id}: one step back isn’t the first question`);
@@ -702,7 +703,7 @@ const PARTS = {
     await full.click('[data-color="#e5484d"]');
     check('the 65th color is refused in words, where the colors are', full.one('.ed-palette .ed-words').textContent === '64 colors is the most. Pick one of these.' && !full.one('.ed-palette .ed-words').hidden, { said: full.one('.ed-palette .ed-words').textContent });
     await full.stroke([[0, 0], [3, 0]]);
-    check('and nothing is drawn with it', full.now().source === source || Object.keys(full.now().source.colors).length === 64);
+    check('and nothing is drawn with it', !Object.values(full.now().source.colors).includes('#e5484d'), { colors: Object.keys(full.now().source.colors).length });
     full.close();
   },
 

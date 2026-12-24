@@ -475,9 +475,10 @@ async function tour([nova, zuzu]) {
   panel.refresh();
   const { saveFile } = made;
   for (const key of Object.keys(STRINGS).filter(key => key.startsWith('made.save.no.'))) {
-    made.saveFile = async () => ({ refused: { code: 'no', text: t(key) } });
+    const text = t(key, { name: longest() });  // (one of them says whose it is)
+    made.saveFile = async () => ({ refused: { code: 'no', text } });
     await until(() => focusOn('made:save'), 'its card');
-    await pressed('made:save', () => page().textContent.includes(t(key)), 'why it isn’t saved');
+    await pressed('made:save', () => page().textContent.includes(text), 'why it isn’t saved');
     await visit(`Nova, not saved as a file: ${key}`, page);
   }
   made.saveFile = saveFile;

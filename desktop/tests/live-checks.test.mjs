@@ -521,8 +521,8 @@ test('what goes wrong with every ball, or after it, fails wherever it matters', 
 test('without another ball, or with a pointer that can not be moved, the rest is not tested', async () => {
   const one = await snowing('only one ball ever comes');
   only(one.failed);
-  only(one.open, FLIES, HITS, NO_SNOW);
-  assert.match(one.open[0].detail, /^nobody made another ball within 40 s; the last one is gone$/);
+  only(one.open, ...BALLS.slice(1));
+  assert.match(one.open[0].detail, /^nobody made another ball within 40 s; the last one is put$/);
   const stuck = await snowing('the pointer can not be moved');
   only(stuck.failed);
   only(stuck.open, COMES);

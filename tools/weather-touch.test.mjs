@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { open, close, bring, runsOf, Cancelled, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { lay, evenDrifts } from './lib/snow-lays.mjs';
-import { createField, setBottom, melt, sync, heapOn, depthAt, ageAt, press, take, put } from '../engine/weather/field.js';
+import { createField, setBottom, melt, sync, advance, heapOn, depthAt, ageAt, press, take, put } from '../engine/weather/field.js';
 import { drawHeaps } from '../engine/weather/heaps.js';
 import { scoop } from '../engine/abilities/snowball.js';
 import { travelTo } from '../engine/travel.js';
@@ -267,6 +267,43 @@ test('whoever stands there for long, or while snow falls, sinks in no further th
   first.forEach((h, c) => assert.ok(h <= lay[c] + 1e-6 && h >= goesTo(lay[c]) - again - 1e-6, `${h} of ${lay[c]} at ${c}`));
   for (const me of all) assert.ok(first.some((h, c) => h < lay[c] - 0.7 && Math.abs(middle(c) - me.x) < reach(me)), me.id);
   await page.pass(20 * MINUTE); assert.deepEqual(page.depths(ON), first);
+});
+
+test('a few minutes after it snowed no picture of the lying snow is made any more while nobody moves, whoever stands or sits in it', async () => {
+  const windows = { a: A, b: [900, 420, 1400, 700] }, on = [ON, 'b:top', 'floor'];
+  const snowed = async who => {
+    const page = await open(windows); SNOW_WEATHER.hills = own;   // (it settles into its hills as ever)
+    const all = who.map((id, i) => page.add(id, on[i % 3], [250, 1100, 750][i % 3] + 70 * Math.floor(i / 3), { size: i % 4 - 1 }));
+    page.snow(); await page.pass(6 * MINUTE);
+    for (const me of all.slice(6)) page.stand(me, me.anchor.ledge.id, me.x, 'sit');
+    if (all.length) await page.walk(all[0], 450);            // (its trail fills up meanwhile)
+    await page.play(6 * MINUTE, 500);
+    return { page, all, lies: on.map(page.depths), pictures: () => page.weather.counts().strips };
+  };
+  const { lies: full } = await snowed([]), { page, all, lies, pictures } = await snowed(['zeus', 'fox', 'snail', 'chrome', 'cow', 'ghost', 'tux', 'duck', 'terminal']), before = pictures();
+  assert.ok(before > 10);
+  for (const minutes of [3, 6]) { await page.play(minutes * MINUTE, 250); assert.equal(pictures() - before, 0, `${pictures() - before} pictures in ${minutes} minutes`); }
+  on.map(page.depths).forEach((now, i) => now.forEach((h, c) => assert.ok(Math.abs(h - lies[i][c]) < 0.05, `${h}, then ${lies[i][c]} on ${on[i]} at ${c}`)));
+  const stand = all.slice(0, 5).filter((me, i) => lies[i % 3].some((h, c) => h < full[i % 3][c] - 0.3 && Math.abs(middle(c) - me.x) < reach(me)));
+  assert.ok(stand.length >= 3, `${stand.map(me => me.design.id)} stand in their prints`);
+});
+
+test('a print fills up in a few steps one can see, all of them on a heap at once, and not while somebody stands in it', () => {
+  const { field, heap } = lying({ a: A }), a = heap('a'), columns = [20, 21, 50, 51, 80, 81], stood = 65, steps = new Set();
+  SNOW_WEATHER.hills = { ...SNOW_WEATHER.hills, fades: own.fades };
+  for (const c of columns) step(field, a, c);
+  for (let i = 0; i < 40; i++) step(field, a, 110);          // (one that is packed)
+  const deepest = a.trod[110], was = columns.map(c => a.trod[c]);
+  for (let s = 5; s <= 4 * 60; s += 5) {
+    press(field, a, a.x0 + middle(stood), deep, 0);          // (whoever stands there comes down on it anew whenever the snow was brought up to now)
+    const [before, under] = [[...a.trod], a.trod[stood]];
+    advance(field, T0 + s * SECOND, 'only when asked for', 0);
+    const less = columns.filter(c => a.trod[c] < before[c]);
+    if (less.length) { steps.add(s); less.forEach(c => assert.ok(before[c] - a.trod[c] > 0.1, `${before[c] - a.trod[c]} at once`)); assert.equal(less.length, columns.filter(c => before[c]).length); }
+    assert.equal(a.trod[stood], under, `after ${s} s, under whoever stands there:`);
+  }
+  assert.ok(was.every(d => d > 0.7) && steps.size >= 2 && steps.size <= 5, `${steps.size} steps, from ${was}`);
+  assert.ok([...columns, 110].every(c => a.trod[c] === 0), `gone after four minutes, the one ${deepest} deep, too`);
 });
 
 test('a window that companions walk about on all the time keeps its snow', async () => {

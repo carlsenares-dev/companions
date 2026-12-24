@@ -266,6 +266,8 @@ Known limits:
 `{ colors, follows, on, play }`. They are fitted to the companion as it is drawn today (`effective` in `runtime/own.js`), always
 into the design as it was loaded or replaced last; the skins come after ours. Each list takes the place of the one before: `[]`
 takes them all away, and a kind that is left out stays as it was.
+Clawd, whose body is a block, gets them on the drawing there is of him (`engine/block.js`). His design stays a block, without a
+`side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
 `runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
@@ -275,6 +277,9 @@ begins anew. A choice of a skin or an animation that isn't here is kept there to
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
 has the person's own things in it.
+
+`getOwn(id)` is `{ again, gone, rests }` as the last `change` of type `own` had them (below), for a page that opens later: copies, all
+empty for one nobody has made anything for (on the website always). It throws for one that isn't here, as `getCompanion` does.
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
@@ -1013,14 +1018,26 @@ is on): `notice(me)` gives a script or null while one rests, `things(me)` what i
 has; one that is going on ends when `on()` says that the weather is off.
 `mayFight()` says whether the Snowman may begin one of his own: he has them all year round, but while there is snow to play in they count among the four of a snowfall.
 Whoever stands where no snow lies goes up onto an edge with some, alone or with a friend for a fight or a snowman (`engine/weather/goingup.js`), one such way at a time on the page.
+For a snowman two go where there is room for one, also when they stand in the snow already and there is none (`placesFor` in `building.js` lists the places of an edge). When there is none anywhere, nobody looks again for a while.
 `node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
-Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on). How a body does that, `builders.js` asks of its drawing: where a ball
+Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): two of them one of three balls, or of two where there isn't room for that, one alone one of two. How a body does that, `builders.js` asks of its drawing: where a ball
 lies on its head, how close one comes to it, whether it holds a thing in a hand, its mouth or on its head. A new companion needs nothing for it; what says so in a design is `"head"`, `"mouths"`, `"beak"` or `"nose"`, `"arms"` and `"faces"`. While they do, all of it belongs to the
 snowman (`snowman.js`: the balls that are rolled and carried, the things for its face and its dress), and nothing to a companion, so it may end in any frame: with its head on it is finished and stands, before that it crumbles. What it is made of is
-taken from the lying snow and comes back when it falls apart: `ground.js` is the one place that takes it and puts it back. `looksAt()` in `snowman.js` says where its face looks, `manlook.js` draws it. It asks for no frames while it stands there or melts.
+taken from the lying snow and comes back when it falls apart: `ground.js` is the one place that takes it and puts it back. `manlook.js` draws it, and `gaze.js` says where its face looks: at the pointer when that comes within 250 points, its eyes first and its carrot after them, else at whoever stands about. It asks for no frames while it stands there or melts, and for
+those of `'drift'` only while the pointer moves near it.
 
-A person makes a snowball of their own by rubbing the pointer to and fro through the snow on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way
+A snowball that the person lets go of on lying snow is a snowman of one ball from then on, and another one set on it, or tossed softly onto it, stays on that (`engine/weather/stacks.js`; `stacklook.js` draws it): up to three on one another, and three such stacks on the
+page. In the hand a ball is drawn to its place a little when it is near. With the second it gets a face, buttons and arms, and without its head it is only balls again. They stand, melt, are hit and fall as the companions' ones (`snowman.js`, which asks each for its
+`form`). The uppermost ball of each takes a press while snowballs are switched on, as things of their own (`snowman-1` to `snowman-3`); the companions' snowmen take none. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
+(`gift.js`): never while the person works or the pointer is near.
+
+Whoever presses into a hill of snow and drags has a snowball in the hand at once (`engine/weather/press.js`). For that up to four things of the weather's (`snow-1` to `snow-4`, always the same ones, with `lets: true`) have a box or two each within what is drawn of
+a hill. A place counts where 3 units and 12 points of snow are drawn (a point is `pixelScale` page pixels). The boxes keep away from what a person does at the edges of windows, in points: 6 above the own edge and 14 from its ends, 44 from the top of every other window and 8 from its other edges, and from what the
+world says lies `over` them. They are worked out once a second at most, stay as they are while something is in the hand, and there are none while a window moves and for half a second after, nor at the bottom of the screen while a window covers the page.
+A press that didn't move has that hill give way.
+
+Where the snow is thinner than that, a person makes a snowball of their own by rubbing the pointer to and fro through it on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way
 and lies there like any other. While the pointer does that `level()` is `'fast'`; the strokes are read from where the pointer went, so a host that draws only a few frames while snow lies needs nothing else, as
 long as it reports the moves as they come. Going across the snow, along it once, or with a button down changes nothing.
 All that comes near the pointer (a ball held out or lobbed over beside it, one that bursts beside its tip) waits until the person hasn't worked for 3.5 seconds; the last kind never comes with less motion, nor from
@@ -1090,7 +1107,7 @@ An error in `start` or `restore` is the module's: the weather is over, the compa
 
 The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
 
-`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-man.test.mjs` the snowman, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
+`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-man.test.mjs` the snowman, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
 
 ## The settings menu
@@ -1152,6 +1169,8 @@ its styles and colors, `strings.js` and `content.js` its texts, `size.js` the st
   the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
   is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
   at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
+  `animations: { animations, open }` is for a page of a person's animations, which the menu doesn't have yet: `animations` from `createAnimations`
+  (`maker/own-animations.js`), and `open` is `createPlayEditor` (`maker/editor/play-editor.js`).
 - `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
   card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
   or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:

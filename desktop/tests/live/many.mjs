@@ -43,15 +43,15 @@ import * as lag from './lag.mjs';
 import * as pairs from './pairs.mjs';
 import { take } from './picture.mjs';
 import { compositorNow } from './processes.mjs';
-import { liveSnow, MANY, RUNS, runsOf, startName, TURNS as WEATHER, turnsOf } from './snow.mjs';
+import { liveSnow, MANY, minutesOf, RUNS, runsOf, startName, TURNS as WEATHER, turnsOf } from './snow.mjs';
 import * as snowcost from './snowcost.mjs';
 import { countsOf, inWords, liveSteps, stepName, TURNS } from './steps.mjs';
 import { begin, computer, end, lentOut, system, takenIn } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
 
-const usage = 'node desktop/tests/live/many.mjs --app <the built app> [--against <an earlier one>] [--from <checkouts>] [--steps 1,5,20,50,all | weather [--turns off,falling,lying,off] [--runs awake,resting] [--free <folder>]] [--note <text>] [--out <folder>] --take-the-screen';
+const usage = 'node desktop/tests/live/many.mjs --app <the built app> [--against <an earlier one>] [--from <checkouts>] [--steps 1,5,20,50,all | weather [--turns off,falling,lying,off,alone,off] [--runs awake,resting] [--free <folder>]] [--note <text>] [--out <folder>] --take-the-screen';
 const run = begin({ name: 'companions-many', usage, takes: { steps: 'list', against: 'path', from: 'list', note: 'text', turns: 'list', runs: 'list', free: 'path' },
-  does: ({ steps, against, turns = WEATHER, runs = Object.keys(RUNS), free }) => (steps?.[0] === 'weather' ? `opens windows and takes the focus, for about ${(5 * turns.length + 3) * runs.length} minutes${free ? ', and up to four hours when it has to give way' : ''}` : `moves the pointer and a window of its own and takes the focus, for about ${against ? 'a quarter of an hour' : 'five minutes'} for each number of companions`) });
+  does: ({ steps, against, turns = WEATHER, runs = Object.keys(RUNS), free }) => (steps?.[0] === 'weather' ? `opens windows and takes the focus, for about ${minutesOf(turns) * runs.length} minutes${free ? ', and up to four hours when it has to give way' : ''}` : `moves the pointer and a window of its own and takes the focus, for about ${against ? 'a quarter of an hour' : 'five minutes'} for each number of companions`) });
 const { steps: asked, against, from, note, turns, runs, free } = run.options, { program, tmp } = run, about = [...run.about, ...(note ? [note] : [])];
 const snows = asked?.join() === 'weather';
 if (snows && against) refuse('The snow is not measured with two versions: --against goes with numbers of companions.', usage);

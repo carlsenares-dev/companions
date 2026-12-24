@@ -6,7 +6,7 @@ import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, lotsOf, shelteredAt, mayLieAt, comesDownAt } from '../engine/weather/field.js';
+import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, mayLieAt, comesDownAt } from '../engine/weather/field.js';
 import { lay } from './lib/snow-lays.mjs';
 
 const S = 5, H = 1000, SECOND = 1000, MINUTE = 60 * SECOND, T0 = Date.UTC(2026, 11, 22);
@@ -318,6 +318,9 @@ test('its picture is drawn again when a quarter of a unit changed where it shows
   assert.equal(heap.dirty, false);
   melt(p.field, T0 + 45 * MINUTE + 5 * SECOND, T0 + 48 * MINUTE);
   assert.equal(heap.dirty, true);
+  // (One that is as high as it can get is so but for the last digit, now a little more and now a little less.)
+  heap.h.fill(5); heap.got.fill(T0); heap.dirty = false;
+  for (let i = 0; i < 6; i++) { if (i % 2) put(p.field, heap, 300, 1e-12, T0); else take(p.field, heap, 300, 1e-12); assert.equal(heap.dirty, false); }
 });
 
 // ---------- where there is snow ----------

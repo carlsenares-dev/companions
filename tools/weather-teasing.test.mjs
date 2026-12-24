@@ -61,7 +61,11 @@ test('three times in a snowfall at most, by all of them together, some time apar
   await page('clawd');
   const at = [];
   for (let k = 0; k < 40; k++) {
-    if (await untilThrown(12 * SECOND)) { at.push(desk.world.now); while (flying()) await desk.play(32); }
+    if (await untilThrown(12 * SECOND)) {
+      at.push(desk.world.now); while (flying()) await desk.play(32);
+      // (It made that one of the snow it stood in: now it stands where there is some.)
+      await desk.play(2 * SECOND); desk.world.place('clawd', 'w0:top', 300 + 60 * (at.length % 5));
+    }
     // (The pointer moves on a little, or it would be left alone after a while.)
     await desk.mouse.moves([{ x: 640 + 20 * (k % 2), y: 600, ms: 300 }]);
     desk.hears({ type: 'activity' }); await desk.play(200);
@@ -77,6 +81,7 @@ test('not while the person works, nor right after, nor for a pointer that has re
   const never = async (what, each, ms = 20 * SECOND) => { assert.equal(await untilThrown(ms, each), false, what); };
   await page(); await never('typing', () => desk.hears({ type: 'key' }));
   await page(); await never('scrolling', () => desk.hears({ type: 'activity' }));
+  await page(); await never('working where only the computer knows of it', () => desk.hears({ type: 'idle', worked: 0 }));
   await page(); await never('moving about', () => desk.mouse.to({ x: 660 + 30 * Math.sin(desk.world.now / 200), y: 600 }));
   await page(); desk.mouse.out(); await never('gone');
   // It has rested for long, before there is any snow to stand in.
@@ -125,8 +130,9 @@ test('switched off, picked up or its window closed in the middle of it, nothing 
 });
 
 test('typing in a window the host knows brings a ball down on its top edge every five minutes at most, never over the window and not beside the pointer', async () => {
-  for (const [on, owner] of [[600, 'w1'], [400, 'w0']]) {
-    await page('clawd', { x: on, at: { x: 1000, y: 640 } });
+  // (The last pointer rests where the ball would come down.)
+  for (const [on, owner, tip] of [[600, 'w1', { x: 1000, y: 640 }], [400, 'w0', { x: 1000, y: 640 }], [600, 'w1', { x: 860, y: 440 }]]) {
+    await page('clawd', { x: on, at: tip });
     const [l, r, t] = WINDOWS[+owner[1]], at = [];
     let before = null;
     const types = () => desk.hears({ type: 'key', window: owner });
@@ -138,7 +144,7 @@ test('typing in a window the host knows brings a ball down on its top edge every
       while (flying()) {
         const { x, y } = flying();
         assert.ok(!(x > l && x < r && y > t + S), `over the window at ${x}, ${y}`);
-        assert.ok(Math.hypot(x - 1000, y - 640) >= 20 * S - 1);
+        assert.ok(Math.hypot(x - tip.x, y - tip.y) >= 20 * S - 1, `${owner}: ${Math.hypot(x - tip.x, y - tip.y) / S} units from the tip`);
         await desk.play(16); types();
       }
       assert.ok(desk.snow(l, r, +owner[1]) > before - 2, 'a little heap');

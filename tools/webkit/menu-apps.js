@@ -227,6 +227,15 @@ for (const [width, height, least] of [[760, 520, 4], [420, 720, 3]]) await part(
   const places = [one('.app-head h1'), ...ways(), on('apps:use'), on('apps:change'), on('apps:other')], tops = new Set(ways().map(way => Math.round(box(way).top)));
   check(`${width} x ${height}: one app is seen whole, its three side by side`, places.map(isWhole), places.every(isWhole) && tops.size === 1 && ways().length === 3 && sideways() <= 0);
 });
+await part('a window that gets narrower', async () => {
+  await size(1040, 744);
+  await toList();
+  await click(keyOf('Birch Candle'));
+  await itsCharacters();
+  const before = Math.round(box(ways()[0]).width), after = [];
+  for (const [width, height] of [[760, 520], [420, 720]]) { await size(width, height); after.push([Math.round(box(ways()[0]).width), ways().length === 3 && ways().every(isWhole) && box(ways()[2]).right <= box(one('.app-in').closest('.card')).right, sideways()]); }
+  check('the three stay in their card when the window gets narrower while they are there', `${before}; ${after.join('; ')}`, after.every(([, isIn, tooWide]) => isIn && tooWide <= 0));
+});
 await part('the list of companions on a phone', async () => {
   one('.back').click();
   await pause(80);

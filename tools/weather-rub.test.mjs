@@ -22,7 +22,7 @@ const untouched = async (what, does) => {
   await desk.play(700);
   assert.deepEqual([desk.ball(), fast, snow().filter((h, i) => h < before[i] - 1e-6).length], [null, 0, 0], what);      // (it snows: a track from before fills up again)
 };
-const quiet = more => ({ host: { idle: () => Infinity }, ...more });       // (nobody there for the companions' first one)
+const quiet = more => ({ host: { idle: () => Infinity }, lies: 2.5, ...more });      // (nobody there for the companions' first one, and too little snow to press into: tools/weather-press.test.mjs)
 
 test('three strokes to and fro through the snow, and a ball rolls together beside the pointer; it lies there and twinkles, and can be taken and thrown', async () => {
   for (const every of [16, 333]) {                                        // (as few frames as a page may draw while snow only lies)
@@ -75,6 +75,14 @@ test('a click at the pointer right after the rubbing is not for the ball, also w
   assert.ok(desk.boxes());
   assert.ok(desk.mouse.press(), 'pressed on');
   assert.equal(desk.ball().state, 'inHand');
+});
+
+test('where a hill can be pressed into nobody has to rub: the pointer going to and fro there changes nothing, and a press is for the hill', async () => {
+  await page(quiet({ lies: 6 }));
+  desk.mouse.to({ x: 800, y: 300 }); await desk.play(1500);
+  await untouched('rubbed', () => desk.mouse.moves(strokes(6)));
+  assert.equal(desk.mouse.down().thing, desk.hills().find(({ parts }) => parts[0].y < TOP).id);
+  desk.mouse.up();
 });
 
 test('whatever else a pointer does there changes no column and gives no ball', async () => {
@@ -155,7 +163,7 @@ test('where hardly any snow lies there is none, and none where a snowball hangs 
 });
 
 test('a thousand crossings, drags along title bars and pulls at an edge give no ball and change no column', async () => {
-  await page(quiet({ every: 48 }));
+  await page(quiet({ every: 48, lies: 3 }));                  // (also where one can press into the snow: at the edge itself that isn't so)
   desk.mouse.to({ x: 800, y: 300 }); await desk.play(1500);
   const random = randomFrom(seedOf('a thousand ways')), between = (lo, hi) => lo + random() * (hi - lo), before = snow();
   for (let n = 0; n < 1000; n++) {

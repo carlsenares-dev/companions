@@ -16,7 +16,7 @@
 import { env, tick, wait, animate, lerp, pick, easeOut } from '../core.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
-import { handPoint, spanOf, baseOf } from '../companion.js';
+import { handPoint, spanOf, baseOf, bodyHere } from '../companion.js';
 import { can } from '../catalog.js';
 import { armOf, armsKind } from '../arms.js';
 import { speak } from '../speech.js';
@@ -138,7 +138,8 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
     for (const heap of field.heaps.values()) {
       if (heap.goneAt != null) continue;
       const least = Math.max(heap.x0, 0) + radius(), most = Math.min(heap.x0 + heap.n * field.S, env.W) - radius();
-      const stand = cast().filter(me => me.bbox && Math.abs(me.y - heap.y) < 1).map(me => me.bbox);
+      // (One that isn't drawn just now, all in little pieces say, still stands there.)
+      const stand = cast().filter(me => (me.bbox || me.anchor) && Math.abs(me.y - heap.y) < 1).map(me => me.bbox ?? bodyHere(me));
       for (let c = 0, n = 0, sum = 0; c < heap.n; c++) {
         if (!heap.show[c] || heap.h[c] < own.deep) { n = sum = 0; continue; }
         n++; sum += heap.h[c];

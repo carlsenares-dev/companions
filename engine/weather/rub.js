@@ -5,6 +5,8 @@
 // is there) changes nothing. The ball rolls together beside the pointer's way, and one that comes to lie under the pointer all the same can't be taken before that has left it (runtime/things.js): a click right after the
 // rubbing is for what is there.
 //
+// That is for snow that lies thinly. Where a hill can be pressed into (press.js) nobody has to rub, and the pointer going across it changes nothing.
+//
 // The strokes are read from the way the pointer went (engine/pointer.js), not from where it is in each frame: a host may draw few of those while snow only lies. The numbers are `rub` in snow.js.
 import { clamp, pick, rand } from '../core.js';
 import { clockNow } from '../clock.js';
@@ -14,8 +16,8 @@ import * as world from '../world.js';
 import { SNOW } from '../abilities/snowball.js';
 import { columnAt, seenAt, take } from './field.js';
 
-// `ball`: ball.js. upToNow() brings the field to this moment. inTheWay(heap, x1, x2): whether a snowman stands there. calm(): whether there is to be less motion.
-export function createRub({ kind, ball, cast, upToNow, inTheWay = () => false, calm = () => false }) {
+// `ball`: ball.js. upToNow() brings the field to this moment. inTheWay(heap, x1, x2): whether a snowman stands there. isHill(heap, x): whether there is a hill to press into. calm(): whether there is to be less motion.
+export function createRub({ kind, ball, cast, upToNow, inTheWay = () => false, isHill = () => false, calm = () => false }) {
   const own = kind.rub, size = kind.ball.size;
   let field = null, heap = null;                         // the snow, and which heap it goes through now
   let last = null;                                       // the column it left its track in last, while it rubs
@@ -29,7 +31,7 @@ export function createRub({ kind, ball, cast, upToNow, inTheWay = () => false, c
   // Whether a place is in the snow of that heap or right above it.
   function inSnow(one, x, y) {
     const above = own.above + (last === null ? 0 : own.strokes * own.track);        // (it is lower there by its own track)
-    return y < one.y && columnAt(field, one, x) >= 0 && y >= one.y - (seenAt(field, one, x) + above) * field.S;
+    return y < one.y && columnAt(field, one, x) >= 0 && !isHill(one, x) && y >= one.y - (seenAt(field, one, x) + above) * field.S;
   }
   function heapAt({ x, y }) {
     for (const one of field.heaps.values()) if (one.goneAt == null && x >= one.x0 && inSnow(one, x, y)) return one;

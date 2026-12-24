@@ -228,7 +228,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const falling = flakes();
       if (falling || snowing(clock.now())) sky.lies = !is('no snow stays');
       if (!sky.on && (sky.offAt === null || (time - sky.offAt > 10000 && !is('snow stays when it is switched off')))) return null;
-      return { flakes: falling, heaps: sky.lies ? HEAPS : 0, strips: sky.strips };
+      return { flakes: falling, heaps: sky.lies ? HEAPS : 0, strips: sky.strips, ...(!is('its log says nothing of big snowfalls') && { big: is('a big snowfall') }) };
     }
     // Asked once for each frame. (Lying snow that keeps them up does so for the first one of every minute.)
     let minute = 0;
@@ -351,7 +351,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       say({ kind: 'ball', state, x, y, r: R, ...(how && { let: how, vx, vy }) });
       decide();
     }
-    function ballGoes(met = []) { say({ kind: 'ball', state: 'gone', was: ball.state, x: ball.x, y: ball.y, met }); ball = null; decide(); }
+    function ballGoes(met = [], state = 'gone') { say({ kind: 'ball', state, was: ball.state, x: ball.x, y: ball.y, met }); ball = null; decide(); }
     function makesOne() {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
       if (!snowOn || !c?.on || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
@@ -380,7 +380,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (ball.x < R || ball.x > W - R) { ballGoes(); return; }
         if (ball.y < FLOOR.y - R) { ballIs('flying'); at(16, falls); return; }
         ball.y = FLOOR.y - R;
-        if (ball.let === 'thrown' || ball.y - top > 90) ballGoes(); else ballIs('lying', { let: null });
+        ballGoes([], ball.let === 'thrown' || ball.y - top > 90 ? 'gone' : 'put');
       })();
     }
     function snowEnds() {

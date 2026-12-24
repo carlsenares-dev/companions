@@ -116,7 +116,8 @@ const sum = list => list.reduce((a, b) => a + b, 0);
 const redrawn = () => sum(canvases.map(canvas => canvas.redrawn));
 const FLAKE = new Set([colors.under]);                     // (only flakes have this color)
 const bright = page => Math.max(0, ...page.air().filter(one => one[6] === colors.top).map(one => one[5]));
-const flakes = page => page.air().filter(([, , , , , , color]) => FLAKE.has(color)).length;        // (the boxes they are made of; how many there are: counts())
+const plain = one => one[6] === colors.far && one[5] > 0.95;                                              // (the smallest near ones, without a shadow; the far ones are fainter)
+const flakes = page => page.air().filter(one => FLAKE.has(one[6]) || plain(one)).length;        // (the boxes they are made of; how many there are: counts())
 const many = page => page.weather.counts().flakes;
 // A companion as far as the weather looks at it: s units wide, standing at (x, y).
 const someone = (id, x = 300, y = A[1]) => ({ design: { id }, x, y, bbox: { l: x - 24, r: x + 24, t: y - 40, b: y }, babies: [] });
@@ -239,7 +240,7 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
 
 test('for a measurement it says how many flakes are in the air, how many heaps show, and how many pictures of them it made', () => {
   const page = open();
-  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0 }, 'before its first frame');
+  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0, big: false }, 'before its first frame');
   page.snow(); page.pass(2 * MINUTE); page.play(SECOND);
   const falls = page.weather.counts(), before = redrawn();
   assert.equal(falls.heaps, new Set(page.heaps().map(one => one.at(-1))).size); assert.ok(falls.heaps > 1);
@@ -443,6 +444,16 @@ test('everything falls by the time that goes by: the same with many frames, with
   }
 });
 
+test('the smallest near ones are one box each, the others have their shadow', () => {
+  const boxes = look => {
+    const one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, thin: 1, sizes: [{ ...SNOW_WEATHER.flakes.sizes.find(size => !size.far && size.look === look), share: 1 }] } }, ctx = env.ctx = new Canvas().ctx;
+    const field = createField(one, S, W, H, NOON), some = createFlakes(one, S, W, H);
+    startFlakes(some, 0, true, field, 1); stepFlakes(some, field, [], 67, 1000); ctx.log = []; drawNear(some);
+    return ctx.log.length / some.seen;
+  };
+  assert.ok(Math.abs(boxes('grain') - 1) < 0.02 && Math.abs(boxes('dot') - 2) < 0.02, `${boxes('grain')} and ${boxes('dot')}`);
+});
+
 test('no flake jitters: one that moves aside goes on that way for a while before it comes back', () => {
   const dot = SNOW_WEATHER.flakes.sizes.find(({ look }) => look === 'dot'), one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, per: W * H / S / S, thin: 1, sizes: [{ ...dot, share: 1 }] } };
   let turns = 0;
@@ -461,6 +472,21 @@ test('no flake jitters: one that moves aside goes on that way for a while before
     for (let i = 1; i < ways.length; i++) if (ways[i][1] !== ways[i - 1][1]) { turns++; assert.ok(ways[i][0] - ways[i - 1][0] >= 330, `there and back within ${ways[i][0] - ways[i - 1][0]} ms`); }
   }
   assert.ok(turns > 20, `${turns} turns seen`);
+});
+
+test('a flake sways as far aside as its kind says, and comes back, however long the frames are', () => {
+  const dot = SNOW_WEATHER.flakes.sizes.find(({ look }) => look === 'dot'), { swing } = SNOW_WEATHER.flakes, tall = 40000;      // (a page so tall that it never comes down)
+  const one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, per: W * tall / S / S, thin: 1, pace: [1, 1], sizes: [{ ...dot, share: 1 }] } };
+  for (const ms of [16.7, 33, 67, 250]) for (const seed of [1, 2, 3]) {
+    const field = createField(one, S, W, tall, NOON), flake = createFlakes(one, S, W, tall);
+    startFlakes(flake, 0, true, field, seed); assert.equal(flake.n, 1); flake.y[0] = 0; flake.x[0] = W / 2;
+    const round = swing / flake.beat[0], wide = dot.sway * S / 1000 * round / Math.PI, at = [];
+    for (let t = 0; t < 2 * round; t += ms) { stepFlakes(flake, field, [], ms, 1000 + t); at.push(flake.x[0]); }
+    const goes = Math.max(...at) - Math.min(...at), left = at[Math.round(round / ms)] - at[0];
+    assert.ok(Math.abs(goes - wide) < 0.03 * wide, `frames of ${ms} ms: ${goes.toFixed(2)} px aside, not ${wide.toFixed(2)}`);
+    assert.ok(Math.abs(left) < 0.05 * wide, `frames of ${ms} ms: ${left.toFixed(2)} px from where it began, once round`);
+    assert.ok(Math.abs(flake.y[0] - at.length * ms / 1000 * dot.speed * S) < 1, 'and down as fast as it says');
+  }
 });
 
 test('a flake is always somewhere on the page: blown or swaying over an edge by a hair, and one that begins right at it', () => {
@@ -556,7 +582,7 @@ test('a page whose frames take too long gets none for the rest of the shower, an
 const BIG = NOON + 100;
 const shares = page => [...new Set(page.air().filter(one => one[6] === colors.under).map(one => one[5]))].sort();
 const share = page => { const all = shares(page); assert.ok(all.length <= 2 && (!all.length || all.at(-1) === 1), `${all}`); return all.length === 2 ? all[0] : null; };
-test('a big snowfall begins like any other, has nearly twice as many flakes after 40 seconds, and calms down in its last 40', () => {
+test('a big snowfall begins like any other, has up to a third more flakes after 40 seconds, and calms down in its last 40', () => {
   assert.ok(shower(BIG, ASKED, BIG).heavy && !shower(NOON, ASKED, NOON).heavy);
   const few = open({}), count = { few: [], many: [] };
   few.snow(); few.play(3 * SECOND);
@@ -566,8 +592,8 @@ test('a big snowfall begins like any other, has nearly twice as many flakes afte
   few.weather.destroy();
   const page = open({}, { wall: BIG }), strength = () => strengthAt(page.wall, ASKED, BIG);
   page.snow(); page.play(3 * SECOND);
-  const plain = page.air().filter(one => one[6] === colors.under && one[5] === 1).length;
-  assert.ok(Math.abs(plain - first) <= 0.15 * first, `${plain} flakes after three seconds, else ${first}`);
+  const now = page.air().filter(one => (one[6] === colors.under && one[5] === 1) || plain(one)).length;
+  assert.ok(Math.abs(now - first) <= 0.15 * first, `${now} flakes after three seconds, else ${first}`);
   assert.ok(share(page) < 0.1, 'and the others hardly show');
   // There is as much of it as there should be, and never a jump.
   for (let was = share(page) ?? 0; page.wall < BIG + 39 * SECOND;) { page.frame(); const now = share(page) ?? was; assert.ok(Math.abs(now - was) <= 33 / 40000 + 1e-6, `from ${was} to ${now}`); assert.ok(Math.abs(now - strength()) < 0.01); was = now; }
@@ -575,7 +601,7 @@ test('a big snowfall begins like any other, has nearly twice as many flakes afte
   assert.deepEqual(shares(page), [1]);
   for (let i = 0; i < 60; i++) { page.play(500, 100); count.many.push(many(page)); }
   const times = sum(count.many) / sum(count.few);
-  assert.ok(times > 1.6 && times < 2, `${times} times as many`);
+  assert.ok(times > 1.15 && times < 1.45, `${times} times as many`);
   const made = more => createFlakes({ ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, ...more } }, S, W, H).n;
   assert.ok(made() + made(SNOW_WEATHER.heavier) <= W * H / 500, 'one per 500 square pixels at most');
   page.play(BIG + 4 * MINUTE + 40 * SECOND - page.wall);
@@ -584,6 +610,20 @@ test('a big snowfall begins like any other, has nearly twice as many flakes afte
   assert.deepEqual(shares(page), [1], 'the ordinary ones fall on');
   page.play(17 * SECOND);
   assert.deepEqual(page.air(), []); assert.equal(page.weather.level(), 'still');
+});
+
+// (What they cost goes with how many there are: a frame moves and draws each of them.)
+test('a big snowfall adds a third as many flakes at most, on any page and with less motion, too, and larger and faster ones', () => {
+  const { flakes: plain, heavier, calmer, heavierCalm } = SNOW_WEATHER, calm = { ...plain, ...calmer };
+  const made = (own, of) => createFlakes({ ...SNOW_WEATHER, flakes: own }, ...of).n, pages = [[2, 1280, 720], [3, 1280, 720], [3, 1920, 1080], [6, 1920, 1080], [4, 3840, 2160]];
+  for (const of of pages) for (const [name, own, more] of [['with all motion', plain, { ...plain, ...heavier }], ['with less', calm, { ...plain, ...heavier, ...calmer, ...heavierCalm }]]) {
+    const few = made(own, of), added = made(more, of);
+    assert.ok(added > 0.25 * few && added <= few / 3 + 1, `${name}, ${of}: ${added} on top of ${few}`);
+  }
+  const near = own => own.sizes.filter(({ far }) => !far), mean = (own, what) => sum(near(own).map(one => one.share * what(one))) / sum(near(own).map(one => one.share)), pace = own => (own.pace[0] + own.pace[1]) / 2;
+  const large = one => (one.look === 'round' ? 1 : 0), fast = own => pace(own) * mean(own, one => one.speed);
+  assert.ok(mean(heavier, large) > 3 * mean(plain, large), 'large ones');
+  assert.ok(fast(heavier) > 1.5 * fast(plain), `${fast(heavier)} units a second, else ${fast(plain)}`);
 });
 
 test('a page that opens in the middle of one, or comes back to it, has all of it at once; one asked for in the middle of another, or on without that one, changes nothing at once', () => {
@@ -684,7 +724,7 @@ test('in a big snowfall there are faster flakes than in any other, and gusts of 
   assert.ok(big.quick > 0.15, `the others: ${big.quick}`);
 });
 test('more of them are large ones, too', () => {
-  const large = wall => { const page = open({}, { wall }); let small = 0, big = 0; page.snow(); page.play(60 * SECOND, 100); for (let i = 0; i < 100; i++) { page.play(600, 100); small += under(page, S / 2).length; big += under(page, S).length + under(page, 3 * S / 2, S / 2).length; } page.weather.destroy(); return big / (big + small); };
+  const large = wall => { const page = open({}, { wall }); let small = 0, big = 0; page.snow(); page.play(60 * SECOND, 100); for (let i = 0; i < 100; i++) { page.play(600, 100); small += page.air().filter(plain).length; big += under(page, S).length + under(page, 3 * S / 2, S / 2).length; } page.weather.destroy(); return big / (big + small); };
   const ordinary = large(NOON), big = large(BIG);
   assert.ok(big > 1.08 * ordinary, `${big} of the near ones, else ${ordinary}`);
 });

@@ -3,6 +3,8 @@
 //
 //   { kind: 'ball', state, x, y, r, let, vx, vy }   at once when its state (as in ball.js) changes, and some a second while it moves. On its
 //       way also how it was let go, and how fast it is (pixels a second).
+//   { kind: 'ball', state: 'put', was, x, y, met }   the person set it down on lying snow, or on another one there: it is a snowman of theirs from then
+//       on (engine/weather/stacks.js), or a part of one, and no longer the snowball.
 //   { kind: 'ball', state: 'gone', was, x, y, met }   it burst or melted, or the weather was switched off: what it did and where it was then, and whom it
 //       touched on its way.
 //   { kind: 'met', id, tilt, up }   how one that it touched took that: how far it turned (radians) and rose at most within `WATCHED`.
@@ -33,7 +35,7 @@ export function createBallReporter({ ball, unit, send }) {
     }
   }
   function gone() {
-    send({ kind: 'ball', state: 'gone', was: state, x: round(it.x), y: round(it.y), met: [...it.met ?? []].map(me => me.design.id) });
+    send({ kind: 'ball', state: it.put ? 'put' : 'gone', was: state, x: round(it.x), y: round(it.y), met: [...it.met ?? []].map(me => me.design.id) });
     it = state = null;
   }
   return {

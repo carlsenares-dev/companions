@@ -31,6 +31,9 @@ const PIECES = 12;                                         // so many places of 
 
 // free(): nobody makes the person a snowball or has one for them, and none is in the hand or on its way. resting(): how long the person hasn't worked. typed(): { ago, owner }: how long ago a key was pressed (ms), and
 // whose window that was in; null: not known. less(): whether there is to be less motion.
+// A window lies over the whole page: a film, a talk.
+export function covered() { const { S, W } = env, top = world.ceiling() ?? 0; return world.windowList().some(({ l, r, t, b }) => l <= S && r >= W - S && t <= top + S && b >= world.floorY() - S); }
+
 export function createTeasing({ kind, cast, free, resting, typed = () => null, less = () => false }) {
   const own = kind.teases, { rim } = kind.colors, round = ROUND.map(([c, r, k]) => [c, r, k === 'r' ? rim : SNOW[k]]);
   let snowfall = null, n = 0;                            // how many were thrown at the pointer in this snowfall
@@ -40,7 +43,6 @@ export function createTeasing({ kind, cast, free, resting, typed = () => null, l
   // ---------- when ----------
   // It is played with where it is now: it came to rest a moment ago, and nobody works.
   const atRest = () => { const p = pointerAt(); return !!p?.hover && calm() && restingFor() >= own.rests && restingFor() <= own.moved && resting() >= own.free ? p : null; };
-  const covered = () => { const { S, W } = env, top = world.ceiling() ?? 0; return world.windowList().some(({ l, r, t, b }) => l <= S && r >= W - S && t <= top + S && b >= world.floorY() - S); };
   const typing = () => { const it = typed(); return it && it.ago < own.typing.since ? it : null; };
   const pause = ms => { const { wait: pace } = gatherings(); return pace < Infinity ? ms * pace : Infinity; };
   const joins = me => can(me, 'weather') && !me.evil && standsInIt(me) && (hooks.joins?.(me, null) ?? true);

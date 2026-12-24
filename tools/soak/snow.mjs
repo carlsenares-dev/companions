@@ -18,7 +18,7 @@ import { props } from '../../engine/stage.js';
 import { nextSnow } from '../../engine/weather/showers.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 
-const MINUTE = 60000, { playing, melting, building, snowman } = SNOW_WEATHER;
+const MINUTE = 60000, { playing, melting, building, snowman, without } = SNOW_WEATHER;
 const FIRST = 5 * MINUTE, SECOND = 75 * MINUTE;                      // when somebody asks for a shower
 // (At a time of day at which it doesn't also snow by itself.)
 let NOON = Date.UTC(2026, 11, 22, 12);
@@ -70,7 +70,8 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
       // (How deep it lies: this deep everywhere a while after it began, unless the weather says it itself.)
       w.depthAt ??= () => { const t = wall() - NOON, last = asked.at(-1); return last !== undefined && t > last + 20000 && t < last + 5 * MINUTE + melting.lies ? 3 : 0; };
       w.things = me => things(me).map(([id, share, act, rest], i) => [id, share, i ? act : g => { got.throws.push({ id: me.design.id, at: world.now - from, phase: phase() }); return timed(me, act)(g); }, rest]);
-      w.notice = me => { const script = notice(me); return script && (g => { got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }); };
+      // (What it is told as it rests can also be a ball for the pointer, or one at it.)
+      w.notice = me => { const script = notice(me), flake = /\bcatchFlake\(/.test(script); return script && (g => { if (flake) got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }); };
     };
     // The snowmen there are now: each once, by whom and when it was begun, and whether it was finished (one that is begun and broken off between two looks is only counted).
     const stand = new Map();
@@ -146,12 +147,12 @@ export function broken({ who, minutes, showers, throws, fights, flakes, men, beg
     if (built.length > 1) out.push(`${built.length} snowmen in the snowfall from minute ${Math.round(start / MINUTE)}`);
     if (built.some(m => m.at < start + building.first)) out.push(`a snowman before it had snowed for ${building.first / 1000} s`);
   }
-  // And the snow has to be good for something: in every snowfall somebody plays in it, five or more catch a flake there, and build a snowman in one of two.
+  // And the snow has to be good for something: in every snowfall somebody plays in it, five or more catch a flake there (with too many of them on the page none are drawn), and build a snowman in one of two.
   const whole = showers.filter(start => start + 20 * MINUTE <= minutes * MINUTE), many = who.length >= 5;
   for (const start of whole) {
     const here = list => list.filter(e => e.at >= start && e.at < start + 60 * MINUTE).length;
     if (!here(throws) && !here(others) && !here(men)) out.push(`nobody played in the snow that fell from minute ${Math.round(start / MINUTE)} on`);
-    if (many && !here(flakes)) out.push(`nobody caught a flake from minute ${Math.round(start / MINUTE)} on`);
+    if (many && who.length <= without.companions && !here(flakes)) out.push(`nobody caught a flake from minute ${Math.round(start / MINUTE)} on`);
   }
   if (many && whole.length > 1 && !begun) out.push('nobody began a snowman');
   fights.forEach((f, i) => { if (i && f.at - fights[i - 1].at < 3 * MINUTE * wait) out.push(`two fights within ${Math.round((f.at - fights[i - 1].at) / 1000)} s`); });

@@ -156,6 +156,7 @@ export const STRINGS = {
   'made.openPage': 'Open its page',
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
+  'made.myAnimation': 'My animation',   // the same for an animation
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
   'made.change': 'Change it',
@@ -182,6 +183,7 @@ export const STRINGS = {
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
   'made.save.no.icon': 'Made from an app’s icon, so it can’t be saved as a file.',
+  'made.save.no.in-companion': 'It belongs to {name} and has no file of its own. Save {name} as a file: it’s in there.',   // a skin or an animation; name: of the companion somebody made
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
   'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
   'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',
@@ -279,6 +281,7 @@ export const STRINGS = {
   'made.skin.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a skin of its own now.',
   'made.skin.apart': 'There are other unfinished changes to the same skin, so what you colored is a skin of its own now.',
   'made.skin.no.not-worn': 'It’s kept, but it couldn’t be put on. Try again.',
+  'made.skin.no.unfinished': '{name} isn’t finished yet. Open it and click “Use it” first.',   // name: of the skin
   'made.skin.no.another': 'We’ve drawn {name} anew since this skin was made, and it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',   // name: of the companion
   // … in a companion somebody made themselves (name: of the companion, in the others of the skin).
   'made.skin.no.anotherOfTheirs': '{name} has changed so much since this skin was made that it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',
@@ -287,6 +290,16 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
+  // An animation somebody makes for a companion that is there already (maker/own-animations.js).
+  'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
+  'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
+  'made.play.apart': 'There are other unfinished changes to the same animation, so what you made is an animation of its own now.',
+  'made.play.no.not-picked': 'It’s kept, but it couldn’t be set to play. Try again.',
+  'made.play.no.moment': '{name} plays at another moment. Open it to change when it plays.',   // name: of the animation, as in the next ones
+  'made.play.no.unfinished': '{name} isn’t finished yet. Open it and click “Use it” first.',
+  'made.play.no.not-replaced': 'The new one is here, but it couldn’t be set to play, so {name} is still here, too.',   // name: of the old animation, as in the next ones
+  'made.play.no.otherMoment': 'The new one is here, but it plays at another moment, so {name} is still here, too.',
+  'made.play.no.cannot': 'The new one is here, but it can’t play right now, so {name} is still here, too.',
 
   // … and the way from one of the apps on this computer: its icon becomes a companion
   'apps.card': 'From an app',
@@ -440,7 +453,7 @@ export const STRINGS = {
   'weather.balls': 'Snowballs to throw',
   'weather.ballsOn': 'There are snowballs to throw: click to switch them off',
   'weather.ballsOff': 'Click so that there are snowballs to throw',
-  'weather.ballsAbout': 'Companions hold out a snowball beside your pointer. Take it, roll it through the snow to make it bigger, and throw it.',
+  'weather.ballsAbout': 'Press into deep snow and drag to roll a snowball, or take the one a companion holds out beside your pointer. Throw it, or set it on another one: two make a snowman.',
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   licensesShow: 'Show',
@@ -899,8 +912,6 @@ export const STRINGS = {
   'editor.skin.part': 'A part',
   'editor.skin.eraser': 'Its own color again',
   'editor.skin.partHow': 'Click a part to color it. The pencil colors single pixels.',
-  'editor.skin.wholeHow': 'Click a part to color it.',
-  'editor.skin.eraserHow': 'Click a part to give it its own color again.',
   'editor.skin.onlyPart': 'Only “A part” can color that.',
   'editor.skin.tipOf': { one: '{n} pixel', other: '{n} pixels' },
   'editor.skin.changeHow': 'All its pixels change.',

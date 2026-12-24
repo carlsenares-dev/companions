@@ -53,7 +53,7 @@ test('whom it touched, and how that one took it', async t => {
   assert.equal(said.filter(l => l.kind === 'met').length, 1);
 });
 
-test('let go standing still it drops, and switched off in the hand it is gone', async t => {
+test('let go standing still it drops and is put down where snow lies, and switched off in the hand it is gone', async t => {
   const { desk, states, last } = await logged(['bit']);
   t.after(() => desk.close());
   const { x, y } = await desk.aBall();
@@ -63,9 +63,13 @@ test('let go standing still it drops, and switched off in the hand it is gone', 
   desk.mouse.up();
   await desk.play(100);
   assert.deepEqual([last('ball').state, last('ball').let], ['flying', 'dropped']);
-  await desk.aBall();
+  await desk.until(() => !desk.ball()); await desk.play(50);
+  assert.deepEqual([last('ball').state, last('ball').was, Math.abs(last('ball').x - x) < 2], ['put', 'flying', true]);
+  // (Taken up again it is the snowball once more.)
   await desk.grab();
+  await desk.mouse.moves([{ x, y: y - 40, ms: 200 }]);
   await desk.play(100);
+  assert.equal(states().at(-1), 'inHand');
   desk.choose({ kind: 'off' });
   await desk.play(100);
   assert.deepEqual(states().at(-1), 'gone');

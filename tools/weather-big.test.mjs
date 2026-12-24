@@ -27,7 +27,8 @@ afterEach(async () => {
   await desk?.close(); desk = null;
   assert.deepEqual(wrong.map(String), []);
 });
-const ball = () => desk.ball(), R = (r = ball().r) => r * S;
+// (One that the person let go of on lying snow is a snowman of one ball: weather-stack.test.mjs.)
+const ball = () => desk.one(), R = (r = ball().r) => r * S;
 
 // A desktop on which a ball lies, and it's in the hand: at rest at a point, made to be so large.
 async function inHand(x, y, r = null, { who = ['bit'], at = 'floor', from = 60, ...more } = {}) {
@@ -58,7 +59,8 @@ test('rolled along a window\'s edge it gets 16 units large, on the floor 20, and
     assert.equal(ball().r, most - 6);
     const before = snow(0, 1600, on);
     if (on === 'floor') await desk.mouse.moves([{ x: 10, y: 300, ms: 200 }, { x: 10, y: FLOOR - 60, ms: 300 }]);
-    const rolls = async () => { for (const x of [1500, 100]) await desk.mouse.moves([{ x, y: y - R() + 6, ms: 1500 }]); await desk.play(200); };
+    // (Never past the window's end: off the edge a grown one comes back to where the hand holds it.)
+    const rolls = async () => { for (const x of [1500, on === 0 ? 240 : 100]) await desk.mouse.moves([{ x, y: y - R() + 6, ms: 1500 }]); await desk.play(200); };
     await rolls(); await rolls();
     const took = before - snow(0, 1600, on), needs = (most ** 2 - (most - 6) ** 2) / own.gains;
     assert.equal(+ball().r.toFixed(6), most, `on ${on}`);
@@ -178,14 +180,15 @@ test('on a window close under the top of the screen it stays on the edge as it g
 });
 
 test('one that is much too large for a window close under the top of the screen lies there, takes clicks only on the screen and stays when it is pressed', async () => {
-  await inHand(700, 20, 7, { windows: [[60, 1540, 45]], at: 'w0:top', from: 1500 });
+  await inHand(700, 100, 16, { windows: [[60, 1540, 180]], at: 'w0:top', from: 1500 });
   desk.mouse.up();
   await desk.until(() => ball()?.state === 'lying');
-  ball().r = 16;
+  // The window goes up with it.
+  for (let top = 180; top >= 45; top -= 5) { desk.let([[60, 1540, top]]); await desk.play(50); }
   desk.mouse.to({ x: 5, y: 700 });
   await desk.play(2 * SECOND);
   assert.ok(ball().y < 0 && desk.boxes().length && desk.boxes().every(b => b.y >= 0 && b.height > 0), JSON.stringify(desk.boxes()));
-  assert.deepEqual(desk.mouse.press({ x: ball().x, y: 10 }), { thing: 'snowball' });
+  assert.deepEqual(desk.mouse.press({ x: ball().x, y: 10 }), { thing: 'snowman-1' });
   await desk.play(300);
   desk.mouse.up();
   await desk.until(() => !ball() || ball().state === 'lying'); await desk.play(200);
