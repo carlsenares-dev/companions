@@ -444,7 +444,7 @@ Known limits: two windows that begin to change the same skin have a draft each, 
 
 ## Somebody's own animations for a companion
 
-[`own-animations.js`](own-animations.js) is the same for animations: what a menu asks when somebody makes a hop for Bit. The editor is `editor/play-editor.js`, the runtime gets the animations through `runtime/made.js` by itself. One of ours can have some if it has a drawing (Clawd has none). A companion somebody made has its animations in its drawing.
+[`own-animations.js`](own-animations.js) is the same for animations: what a menu asks when somebody makes a hop for Bit. The editor is `editor/play-editor.js`, the runtime gets the animations through `runtime/made.js` by itself. Any of ours can have some; Clawd, a block, gets them on the drawing there is of him (`engine/block.js`). A companion somebody made has its animations in its drawing.
 
 ```js
 const animations = createAnimations({ runtime, made, drafts, host });      // as for createSkins

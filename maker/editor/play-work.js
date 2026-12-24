@@ -328,8 +328,9 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   // one that isn't in use, or null.
   const MOST = inFile ? IN_FILE : PAINT_LETTERS.length, inUse = (about, used) => new Set([...used, ...[...shared].filter(ch => !inFile || Object.hasOwn(about.colors, ch))]);
   function freeLetter(about, used) {
-    const busy = inUse(about, used);
-    return busy.size >= MOST ? null : [...PAINT_LETTERS].find(ch => !taken.has(ch) && !Object.hasOwn(about.colors, ch)) ?? [...PAINT_LETTERS].find(ch => !busy.has(ch));
+    const busy = inUse(about, used), first = fits => [...PAINT_LETTERS].find(ch => !busy.has(ch) && fits(ch));
+    // (Best one no step has. Then one of a step that was undone, and only then one of those that come last.)
+    return busy.size >= MOST ? null : first(ch => !taken.has(ch) && !Object.hasOwn(about.colors, ch)) ?? first(ch => !later.includes(ch)) ?? first(() => true);
   }
   // When all are in use: [the letter that goes, the one it becomes], or null when none can. They do the same, and one that something
   // else has never goes. Best are two that follow the same, or nothing; else the one with the fewest squares goes, and becomes the
