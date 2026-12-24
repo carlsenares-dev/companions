@@ -2,7 +2,7 @@
 // in that sock's color pops up over its head for each. Now and then it only gets to seven. Seven?! It looks left, it looks right...
 // and there the last one is, on its head. It pulls it back on, and all is well.
 
-import { env, wait, animate, chance, easeOut } from '../core.js';
+import { env, wait, animate, chance, easeOut, readable } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -23,9 +23,9 @@ export default {
     await wait(220, g);
     const n = SOCKS.length, x = k => me.x + (k - (n - 1) / 2) * 3.4 * s;
     const count = { kind: 'count', owner: me, k: -1, up: 0, sock: missing ? 1 : 0, drawFront() {
-      const ctx = env.ctx, u = Math.max(1, Math.round(s * 0.8));
+      const ctx = env.ctx, r = readable(s), u = Math.max(1, Math.round(r * 0.8));
       if (count.k >= 0) {
-        const label = String(count.k + 1), y = me.y - ((missing ? 26 : 22) + 2 * count.up) * s;
+        const label = String(count.k + 1), y = me.y - ((missing ? 26 : 22) + 2 * count.up) * s - 4 * (r - s);
         drawText(ctx, label, Math.round(x(count.k) - textWidth(label) * u / 2), Math.round(y), u, sockColor(me, count.k));
       }
       if (count.sock > 0) {                          // the lost one, flopped over its head

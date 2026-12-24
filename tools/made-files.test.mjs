@@ -27,12 +27,15 @@ const animation = (id, name = 'Wave') => writeAnimation({ ...ANIMATION, play: { 
 const more = text => text.replace(/\}$/, ',"later":1}');      // (something this version doesn't know)
 const quietly = async run => { const { error } = console; console.error = () => {}; try { return await run(); } finally { console.error = error; } };
 
+const gone = () => { throw new DOMException('no', 'NotFoundError'); }, folder = name => ({ name, slice: () => ({ arrayBuffer: async () => gone() }) });
+
 // The menu on a page of this world, with the drawings somebody still works on. other: what differs in the menu's `made`.
-async function open(t, world = tabs(), other = {}) {
+// named: with it the menu knows the apps (lib/menu-on.mjs).
+async function open(t, world = tabs(), other = {}, named = null) {
   const page = await world.open(), drafts = createDrafts({ host: page.host, made: page.made }), { remove, restore, deleted, restoreDeleted } = drafts;
   await drafts.ready;
   t.after(drafts.stop);
-  return Object.assign(menuOn(t, { made: { ...page.made, remove, restore, deleted, restoreDeleted, ...other }, runtime: page.runtime }), { world, page, drafts, text: world.text, isOn: page.isOn });
+  return Object.assign(menuOn(t, { made: { ...page.made, remove, restore, deleted, restoreDeleted, ...other }, runtime: page.runtime, named }), { world, page, drafts, text: world.text, isOn: page.isOn });
 }
 
 // ---------- what a file is ----------
@@ -49,7 +52,6 @@ test('its first bytes say what a file is, whatever it is called', async t => {
 
 test('files that are cut off, empty, too long, a folder or something else: each says so, and nothing is kept', async t => {
   const m = await open(t), latin = Uint8Array.from('{"format":"companion","n":"\xe9"}', ch => ch.charCodeAt(0));
-  const folder = { name: 'folder', slice: () => ({ arrayBuffer: async () => { throw new DOMException('no', 'NotFoundError'); } }) };
   const no = [
     ['half.png', PNG.slice(0, 200), 'made.no.damaged'], ['name-only.png', PNG.slice(0, 8), 'made.no.damaged'],
     ['half.json', companion(A).slice(0, -20), 'made.take.no.damaged'], ['empty.json', '', 'made.take.no.damaged'], ['notes.txt', 'Hello', 'made.take.no.damaged'],
@@ -59,7 +61,7 @@ test('files that are cut off, empty, too long, a folder or something else: each 
   ];
   await m.take(...no.map(([name, part]) => file(name, part)));
   assert.deepEqual(m.rows().map(({ file: name, says }) => [name, says]), no.map(([name, , why]) => [name, words(why)]));
-  await m.take(folder);
+  await m.take(folder('folder'));
   assert.deepEqual(m.rows().map(({ file: name, says }) => [name, says]), [['folder', words('made.no.unreadable')]]);
   assert.deepEqual([m.world.ids(), m.shown.at(-1)], [[], 'make']);
 });
@@ -96,6 +98,61 @@ test('one that is here already: on to its page, which says so', async t => {
   assert.ok(m.card(A).textContent.includes(words('made.take.here', { name: 'Nova' })));
   m.menu.left();
   assert.ok(!m.card(A).textContent.includes(words('made.take.here', { name: 'Nova' })));
+});
+
+// ---------- apps ----------
+// (On a Mac an app is a folder, elsewhere a file that leads to it.)
+const BARROW = { id: 'a1', name: 'Barrow', category: null }, LANTERN = { id: 'a2', name: 'Lantern', category: null };
+function apps() {
+  const asked = [];
+  return { asked, named: async name => { asked.push(name); return { 'Barrow.app': BARROW, 'Barrow.lnk': BARROW, 'Lantern.app': LANTERN }[name] ?? null; } };
+}
+
+test('an app that is dropped alone: on to the page with that app, and nothing else is said', async t => {
+  const { named, asked } = apps(), m = await open(t, tabs(), {}, named);
+  await m.take(folder('Barrow.app'));
+  await m.take(file('Barrow.lnk', Uint8Array.of(0x4C, 0, 0, 0, 1, 0x14, 2, 0, 0xff)));
+  assert.deepEqual([m.shown, asked, m.rows(), m.said(), m.world.ids()], [['apps: Barrow', 'apps: Barrow'], ['Barrow.app', 'Barrow.lnk'], [], '', []]);
+  await m.take(folder('Other'));
+  assert.deepEqual([m.shown.at(-1), m.rows().map(({ says }) => says)], ['make', [words('made.no.unreadable')]], 'any other folder is refused as always');
+});
+
+test('apps among other files are rows with a button of their own, which stay until they are picked or closed', async t => {
+  const { named } = apps(), m = await open(t, tabs(), {}, named), pick = words('apps.pickThis'), cancel = words('made.take.cancel');
+  const is = name => words('apps.dropped', { name });
+  await m.take(file('nova.json', companion(A)), folder('Barrow.app'), folder('Other'));
+  assert.deepEqual(m.rows().map(({ file: name, says, buttons }) => [name, says, buttons]), [
+    ['nova.json', words('made.added', { name: 'Nova' }), [words('made.openPage')]], ['Barrow.app', is('Barrow'), [pick, cancel]], ['Other', words('made.no.unreadable'), []]]);
+  const key = m.rows()[1].node.attributes['data-focus'];
+  assert.deepEqual([m.shown, m.went.at(-1)], [['make'], `${key}:first`], 'no other page opens over the question');
+  assert.equal(m.said(), `${words('made.added', { name: 'Nova' })}. Other: ${words('made.no.unreadable')} ${is('Barrow')}`);
+  await m.take(folder('Lantern.app'), file('ada.json', companion(B, 'Ada')));
+  assert.deepEqual([m.rows().map(one => one.file), m.shown.at(-1)], [['Barrow.app', 'Lantern.app', 'ada.json'], 'make'], 'it is still open when more files come');
+  await m.press(m.rows()[1], cancel);
+  assert.deepEqual(m.rows().map(one => one.file), ['Barrow.app', 'ada.json']);
+  await m.press(m.rows()[0], pick);
+  assert.deepEqual([m.shown.at(-1), m.rows().map(one => one.file)], ['apps: Barrow', ['ada.json']]);
+});
+
+test('a picture is never asked about, whatever it is called, nor a file that came in', async t => {
+  const { named, asked } = apps(), m = await open(t, tabs(), {}, named);
+  await m.take(file('Barrow.app', PNG));
+  await m.take(file('Barrow.app', PNG.slice(0, 200)));
+  await m.take(file('Barrow.app', companion(A)));
+  assert.deepEqual([asked, m.world.ids().length], [[], 2]);
+});
+
+test('a host that can not say whose file it is, or never does: refused as always, and the next file gets its turn', async t => {
+  const m = await open(t, tabs(), {}, async () => gone()), n = await open(t, tabs(), {}, () => new Promise(() => {}));
+  await m.take(folder('Barrow.app'));
+  assert.deepEqual(m.rows().map(({ says }) => says), [words('made.no.unreadable')]);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const done = n.take(folder('Barrow.app'), file('nova.json', companion(A)));
+  await tick();
+  assert.deepEqual([n.world.ids(), n.menu.unsaved()], [[], true]);
+  t.mock.timers.tick(5000);
+  await done;
+  assert.deepEqual([n.rows().map(({ file: name }) => name), n.world.ids()], [['Barrow.app', 'nova.json'], [A]]);
 });
 
 // ---------- the question ----------
@@ -219,11 +276,11 @@ test('the new one is set like the old one, as far as it has that, and on screen 
   for (const [skinOf, wears, wasOn] of [[own, 'original', false], ['gold', 'gold', true]]) {
     const m = await open(t), { runtime } = m.page;
     await m.take(file('nova.json', companion(A)));
-    runtime.setCompanion(A, { ...chosen, skin: skinOf, parachute: { color: skinOf, pattern: 'stripes' } });
+    runtime.setCompanion(A, { ...chosen, skin: skinOf, parachute: { color: skinOf, pattern: 'stripes' }, plays: { walk: own } });
     if (!wasOn) await m.page.made.setOnScreen(A, false);
     await replace(m);
     const [now] = besides(m);
-    assert.deepEqual(runtime.getCompanion(now), { ...chosen, skin: wears, parachute: { color: skinOf === own ? 'match' : skinOf, pattern: 'stripes' } });
+    assert.deepEqual(runtime.getCompanion(now), { ...chosen, skin: wears, parachute: { color: skinOf === own ? 'match' : skinOf, pattern: 'stripes' }, plays: {} }, 'which animation it walks with is for the old one only');
     assert.deepEqual([m.isOn(now), m.rows()[0].says, m.card(now).textContent.includes(words('made.no.not-on-screen'))], [wasOn, replaced('Nova', inBin), false]);
     m.menu.deletedRows()[0].button.click();
     await m.menu.finish();

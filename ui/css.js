@@ -332,6 +332,42 @@ const rules = String.raw`
 & p.draft-name { color: var(--muted); }
 & .draft-does { display: flex; gap: 4px; }
 
+/* "From an app" (app-list.js, app-icons.js): the apps, and the one that was picked with what its icon becomes.
+   (Not .apps and .app: those are the desktop's own, in App settings.) */
+& .app-list h1, & .app-head h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+& .app-list h1 + .hint { margin-top: 3px; font-size: 13px; }
+& .app-back { height: 28px; margin: -5px 0 5px -9px; padding: 0 11px 0 7px; gap: 5px; }
+& .app-find { position: sticky; top: 0; z-index: 2; margin: 4px calc(-1 * var(--pad)) 0; padding: 8px var(--pad); background: var(--card); }
+& .app-find .search { margin: 0; }
+& .app-why { margin: 8px 2px 0; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+& .app-list .tiles { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); padding: 2px 0 0; }
+& .app-list .tile-pick { height: 100%; align-content: start; gap: 6px; padding: 10px 4px 8px; }
+& .app-list .tile-pick:focus-visible { outline-offset: -2px; }   /* (the search over them would cover what is outside) */
+& .app-list .empty { padding: 12px 2px 0; }
+& .app-list .empty .app-does { margin-top: 0; }
+& .app-list .tile-pic { width: 36px; height: 36px; }
+& .app-list .tile-pic canvas, & .app-icon canvas { display: block; width: 100%; height: 100%; }
+& .app-list .tile small { margin-top: -6px; font-size: 11.5px; line-height: 1.2; color: var(--muted); }   /* (right under the name, as its second line: no row gets higher when it comes) */
+& .app-list .tile-pick[aria-disabled] { cursor: default; }
+& .app-list .tile-pick[aria-disabled] .tile-name { min-height: 0; color: var(--muted); }
+& .app-letter { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 24%; background: var(--well); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; font-weight: 650; }
+& .app-head { display: flex; align-items: center; gap: 14px; }
+& .app-head > div { min-width: 0; }
+& .app-icon { flex: none; width: 48px; height: 48px; }
+& .app-icon .app-letter { font-size: 21px; }
+& .app-line { margin: 2px 0 0; min-height: 1.45em; color: var(--ink-2); overflow-wrap: anywhere; }
+& .app-ways { display: flex; gap: 10px; margin-top: 16px; }
+& .app-way { flex: none; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 14px; background: var(--stage); }
+& .app-way:hover { border-color: var(--line-2); }
+& .app-way[aria-checked="true"] { border-color: var(--acc); background: var(--acc-soft); }
+& .app-way[aria-disabled] { cursor: default; }
+& .app-way canvas { display: block; }
+& .app-no { margin: 14px 0 0; color: var(--ink-2); font-weight: 600; overflow-wrap: anywhere; }
+& .app-does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+& .app-does .btn[aria-disabled] { background: none; color: var(--dim); border-color: var(--line); font-weight: 500; cursor: default; }
+& .app-does .btn.primary[aria-disabled] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); }
+& .app-does .btn.primary[aria-busy][aria-disabled] { border-color: transparent; }
+
 /* "Make your own": the place to drop a file, and what came of the last ones */
 & .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 16px 28px; margin-bottom: 14px; border: 1.5px dashed var(--line-2); border-radius: 13px; background: var(--well); text-align: center; }
 & .drop p { margin: 0; }
@@ -439,6 +475,7 @@ const rules = String.raw`
   & .index-in { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 30px;
     -webkit-mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
   & .card { padding: 12px 12px 14px; }
+  & .app-find { margin-inline: -12px; padding-inline: 12px; }
   & .look-row { grid-template-columns: 1fr; gap: 8px; }
   & .look-label { padding-top: 0; }
   & .act { flex-basis: 100%; }

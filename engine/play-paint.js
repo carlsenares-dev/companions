@@ -5,7 +5,7 @@
 //                                 would look different, else a new one with a grid in its "ink" for each picture that needs one
 //
 //   ready    view → the pictures of the ready animations somebody can begin with, of the companion as it is today, one after the
-//            other: { down, squares, colors, others } (readyPictures in maker/beginnings.js, which this doesn't import: whoever asks hands
+//            other: { down, squares, colors, others } (readyPictures in beginnings.js, which this doesn't import: whoever asks hands
 //            it in). They are asked for once for each design, and only as far as needed. Without it all is guessed (below)
 //   design   one that layPlays gave (lay-plays.js), with its skins in it, each fitted to the companion without its pictures
 //            (fitSkin in own-skin.js). Only its body has to be the very one from there: that is how its pictures are known.
@@ -287,7 +287,7 @@ function wayOf(kind, squares, [bc, br], picture) {
   return isFound(best) ? best.places : moved[0];
 }
 // A leg that swings, on the ground or with the body: its foot goes some columns to a side, and each row between the hip and the foot in
-// proportion (as the ready walk has it: beginnings.js in the maker).
+// proportion (as the ready walk has it: beginnings.js).
 function* swings(squares, [bc, br]) {
   const rows = squares.map(q => q.r), top = Math.min(...rows), foot = Math.max(...rows);
   for (const [dc, dr] of br || bc ? [[bc, br], [bc, 0], [0, 0]] : [[0, 0]]) for (const hip of [top, top + 1]) for (let far = 1; far <= SWING; far++) for (const to of [far, -far]) {

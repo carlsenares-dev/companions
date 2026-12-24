@@ -12,7 +12,7 @@
 // then the friend's, if one comes), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, rand, pick, chance } from '../core.js';
+import { env, wait, animate, lerp, clamp, rand, pick, chance, readable } from '../core.js';
 import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { hooks, standHere, lookAround } from '../acts.js';
@@ -49,12 +49,12 @@ export function stackProp(owner, ledge, x, s) {
     blit(px, st.x - s / 2, st.y, s, now, null);
   };
   st.drawFront = now => {
-    const ctx = env.ctx, k = Math.max(1, Math.round(s * 0.5)), a = ctx.globalAlpha;
+    const ctx = env.ctx, r = readable(s), k = Math.max(1, Math.round(r * 0.5)), a = ctx.globalAlpha;
     for (const c of st.counted) {
       const age = (now - c.at) / 1000;
       if (age > 0.9) continue;
       ctx.globalAlpha = a * (age > 0.6 ? (0.9 - age) / 0.3 : 1);
-      drawText(ctx, String(c.n), st.x - k * 1.5, st.y - (st.n + 4) * s - age * 6 * s, k, age < 0.12 ? '#FFFFFF' : GOLD.j);
+      drawText(ctx, String(c.n), st.x - k * 1.5, st.y - st.n * s - 4 * r - age * 6 * s, k, age < 0.12 ? '#FFFFFF' : GOLD.j);
     }
     ctx.globalAlpha = a;
   };
