@@ -53,13 +53,13 @@ test('the script leaves out what only some companions or hosts need, and says so
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   // Fitting and following skins somebody made (no website has any), playing animations somebody drew, what only a player
   // skin or a move that paints itself over asks for.
-  assert.deepEqual(sources.filter(name => /\/(runtime\/(own|own-guard)|engine\/(own-skin|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
+  assert.deepEqual(sources.filter(name => /\/(runtime\/(own|own-guard)|engine\/(own-skin|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|block|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
   assert.ok(instead.length < 400, `${instead.length} characters`);
   const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
-  const all = {}, without = followOwn({ all }), bit = {};
+  const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
   assert.throws(() => without.set('bit', { skins: [] }), /setOwn isn't in the website's script/);
