@@ -5,7 +5,6 @@ import { click, on, openPage, press, send, type, until } from './lib/pretend-pag
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setLanguage } from '../engine/i18n.js';
-import { look } from '../engine/lost.js';
 import { loadEveryone } from '../engine/designs.js';
 import { companionName, groupOf, inListOrder } from '../ui/content.js';
 import { STRINGS } from '../ui/strings.js';
@@ -249,26 +248,6 @@ test('pixel art is taken as it is, and goes on with its name and the kind that w
   page.to('picture:go');
   const [{ source, name }] = page.begun;
   assert.deepEqual([name, source.kind, source.front.art.length, source], ['green frog', 'noLegs', 11, cleanSource(source)]);
-}));
-
-test('what the browser has lost is there again: the picture and its drawing, and the skin that is asked about', () => quietly(async () => {
-  const page = pictures({ files: { 'frog.png': { picture: sprite }, 'skin.png': { picture: TEST_SKINS.gardener.draw() } } });
-  const lose = () => { for (const one of page.all('canvas')) { one.width = one.width; one.pixels = null; } look(true); };
-  page.choose('frog.png');
-  await page.drawn();
-  const drawn = page.find('.ed-view canvas.spr'), squares = new Map(drawn.squares);
-  assert.ok(squares.size > 50);
-  lose();
-  assert.deepEqual([page.find('.ed-photo').pixels?.data, drawn.squares], [sprite.data, squares]);
-  page.choose(png('skin.png', 64, 64));
-  await until(() => page.find('.ed-is-skin'), 'the question');
-  const { data } = page.find('.ed-photo').pixels;
-  lose();
-  assert.equal(page.find('.ed-photo').pixels?.data, data);
-  const photo = page.find('.ed-photo');
-  page.way.destroy();
-  photo.pixels = null; look(true);
-  assert.equal(photo.pixels, null, 'and nothing once the page is gone');
 }));
 
 test('its background is left out, comes back with the switch, and goes again', () => quietly(async () => {

@@ -1254,7 +1254,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),

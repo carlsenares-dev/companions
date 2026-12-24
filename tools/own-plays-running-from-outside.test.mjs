@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { madeId } from './lib/our-plays.mjs';
 
-const EVERYONE = JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url))).filter(id => read(id).body.kind === 'art');
-// One that walks, one that floats, a small one, a tall one, one with a drawing of its own from the side.
-const WHO = process.env.WHO === 'all' ? EVERYONE : process.env.WHO?.split(',') ?? ['bit', 'bee', 'terminal', 'snowman', 'dog'];
+const EVERYONE = JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url)));
+// One that walks, one that floats, a small one, a tall one, one with a drawing of its own from the side, and one that has no drawing.
+const WHO = process.env.WHO === 'all' ? EVERYONE : process.env.WHO?.split(',') ?? ['bit', 'bee', 'terminal', 'snowman', 'dog', 'clawd'];
 const EACH = Number(process.env.EACH ?? 0);
 const MOST = 2600;                                            // frames: nothing here takes longer
 const other = file => ({ ...file, play: { ...file.play, id: madeId(11), name: 'Another one' } });

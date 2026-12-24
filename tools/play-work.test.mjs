@@ -412,8 +412,23 @@ test('what is offered, and from where: walking from the side, flying as its firs
   const { work } = open('bit', { as: 'walk' });
   work.look('front'); assert.equal(work.state().view, 'front'); assert.ok(work.ways().every(({ play }) => play.view === 'front'));
   work.moment('idle'); work.look('side'); work.begin('hop'); assert.equal(work.now().view, 'side');
-  const clawd = open({ design: load('clawd') }).work; assert.deepEqual([clawd.ways(), clawd.views(), clawd.moments().map(({ why }) => why)], [[], [], Array(4).fill('kind')]);
-  clawd.moment('walk'); clawd.begin('still'); clawd.anew(); assert.deepEqual([clawd.result().problem, clawd.picture(), clawd.can()], ['none', null, { undo: false, redo: false }]);
+});
+
+test('Clawd, whose body is a block, has the same beginnings, and what comes out is the block with the pictures laid in', () => {
+  const design = load('clawd');
+  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(4).fill(null)]);
+  for (const view of ['front', 'side']) {
+    const { work } = open({ design });
+    work.look(view);
+    assert.ok(work.ways().length > 2, view);
+    for (const { id } of work.ways()) {
+      work.begin(id);
+      const { problem, out, design: laid } = work.result(), { variants } = view === 'side' ? laid.body.side : laid.body;
+      assert.deepEqual([problem, laid.body.kind, laid.plays[0].id, out.play.view], [null, 'block', ID, view], id);
+      assert.ok(Object.keys(variants).length, id);
+      assert.deepEqual({ ...laid.body, palette: undefined, variants: undefined, side: undefined }, { ...design.body, palette: undefined, variants: undefined, side: undefined }, id);
+    }
+  }
 });
 
 test('as it stands, to be moved by hand: with room around it, four rows on top and two columns at each side', () => {
@@ -470,30 +485,6 @@ test('times that are too long for a moment are shorter there, and as they were a
   work.moment('attack'); assert.deepEqual([work.result().less, work.result().seconds], [['ms'], null]); assert.ok(work.clock().round <= 10000); assert.equal(one.sound(), null);
   work.moment('sleep'); assert.deepEqual([work.result().less, work.row().pictures.map(({ ms }) => ms)], [[], Array(6).fill(5000)]);
   work.moment('idle'); assert.ok(work.clock().round <= 20000); assert.equal(work.result().seconds, null); assert.equal(one.sound(), null);
-});
-
-test('one that can’t play as the companion is now waits: what is colored is kept, with the times that are shown, and an empty picture isn’t', () => {
-  const walk = open('made', { as: 'walk' }), attack = open('made', { as: 'attack' });
-  walk.work.begin('still'); walk.work.add();
-  attack.work.begin('still'); for (let i = 0; i < 17; i++) attack.work.add(); attack.work.thereAndBack(true);
-  const floats = { ...build({ ...source, kind: 'floats', height: 3 }).design, id: made.design.id }, odd = { ...made.design, body: { ...made.design.body, art: made.design.body.art.map(row => row + '.') } };
-  for (const [why, had, more] of [['kind', walk.out(), { design: floats, floats: true }], ['size', attack.out(), { design: odd }]]) {
-    const one = open('made', { ...more, play: had.play, colors: { ...source.colors, ...had.colors }, follows: had.follows, as: had.play.as }), { work } = one, now = () => { const { out, design, problem, at } = work.result(); return { out, design, problem, at }; };
-    assert.deepEqual([now().problem, now().design, now().out.play], [why, null, had.play], 'opened and not changed it’s what it was');
-    const place = one.find('.', 0); work.mirror(); work.choose(RED); one.press(place);
-    const { out } = now(), letter = out.play.pictures[0].art[place[1]][place[0]];
-    assert.deepEqual([now().problem, out.colors[letter], work.picture().colors[letter]], [why, RED, RED]);
-    assert.deepEqual(cleanPlay(copy(out.play), out.colors), { play: out.play, left: false });
-    // The slow pace is as slow as this moment lets it be, and that is what the row shows.
-    if (why === 'size') { work.time(400); for (let i = 1; i < had.play.pictures.length; i++) { work.show(i); work.time(400); } }
-    const { play } = now().out;
-    assert.deepEqual(work.row().pictures.map(({ ms }) => ms), play.pictures.map(({ ms }) => ms));
-    assert.ok(why !== 'size' || play.pictures.every(({ ms }) => ms < 400));
-    work.show(1); work.tool('eraser'); one.press(...work.picture().art.flatMap((row, r) => [...row].map((_, c) => [c, r])));
-    assert.ok(work.picture().art.every(row => /^\.+$/.test(row)));
-    assert.deepEqual(now(), { out: null, design: null, problem: 'empty', at: [1] });
-    work.undo(); assert.deepEqual([now().problem, now().out.play], [why, play]);
-  }
 });
 
 test('flying it’s as large as its drawing: what is empty around it goes and comes back, and a hop stays on the ground', () => {
@@ -612,23 +603,7 @@ test('the others count: they’re laid in too, but for one of the same moment, a
   one.work.moment('walk'); assert.deepEqual(one.work.result().design.plays.map(({ id }) => id), [ID]);
   // Medusa's others take up her room.
   const hop = open('medusa', { id: OTHER }); hop.work.begin('hop'); const its = hop.out(), full = open('medusa', { others: { plays: [its.play], colors: its.colors, follows: its.follows } });
-  const theirs = new Set(its.play.pictures.map(({ art }) => art.join())).size, { work: more } = full;
-  more.begin('still'); assert.equal(more.room(), 10 - theirs - 1);
-});
-
-test('one that doesn’t fit beside the others is there all the same, by itself: only one that is too much alone can’t be kept', () => {
-  const hop = open('medusa', { id: OTHER }); hop.work.begin('hop'); const its = hop.out(), theirs = new Set(its.play.pictures.map(({ art }) => art.join())).size;
-  const one = open('medusa', { others: { plays: [its.play], colors: its.colors, follows: its.follows } }), { work } = one, ids = () => work.result().design?.plays.map(({ id }) => id) ?? work.result().problem;
-  // Eleven pictures, and all of them the same one: that counts once.
-  work.begin('still'); work.mirror(); work.choose(RED); for (let i = 1; i < 11; i++) work.add();
-  const change = i => { work.show(i); one.press(one.find('.', i)); };
-  for (let n = 2; n <= 10 - theirs; n++) change(n);
-  assert.deepEqual([ids(), work.room()], [[OTHER, ID], 0], 'as many as there are places beside the other one');
-  for (let n = 11 - theirs; n <= 10; n++) { change(n); assert.deepEqual([ids(), work.room(), one.out().play.pictures.length], [[ID], 10 - n, 11], `${n} that differ`); }
-  // The preview shows it, and each letter of it is still its own.
-  assert.deepEqual(drawn(work.result().design, one.out().play), work.row().pictures.map(({ art }) => shownAs(art, work.row().colors)));
-  change(0); assert.deepEqual([ids(), work.result().out], ['room', null]);
-  work.undo(); assert.deepEqual(ids(), [ID]);
+  full.work.begin('still'); assert.equal(full.work.room(), 10 - new Set(its.play.pictures.map(({ art }) => art.join())).size - 1);
 });
 
 // ---------- more room, and the hat ----------

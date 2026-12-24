@@ -29,10 +29,14 @@ test('one of ours in a skin somebody painted comes out as it went in, and is see
   }
 });
 
-test('one that is no drawing has its body’s color', async () => {
-  const { design, worn } = await colored('clawd', one => { one.choose(['body'], RED); one.choose(['eye'], '#ffffff'); }), got = await checkDesign(dressed(design, worn));
-  assert.deepEqual(got.design, dressed(design, worn));
-  assert.equal(await codeOf(dressed(design, { ...worn, colors: { body: 'url(x)' } })), 'skin');
+test('one whose body is a block comes out as that block, painted', async () => {
+  const { design, worn } = await colored('clawd', one => { one.choose(['B', 'arms'], RED); one.choose(['eye'], '#ffffff'); one.paint('front', [[0, 0]], '#00ff00'); }), got = await checkDesign(dressed(design, worn));
+  assert.deepEqual(got, { design: dressed(design, worn), notes: [] });
+  assert.deepEqual([got.design.body, got.design.skins[ID].ink.drawings.front[0]], [design.body, 'A...........']);
+  // (What is no color is left out, as for any other companion.)
+  const other = await checkDesign(dressed(design, { ...worn, colors: { ...worn.colors, B: 'url(x)' } }));
+  assert.deepEqual([other.design.skins[ID].colors.B, other.notes.length], [undefined, 1]);
+  assert.equal(await codeOf(dressed(design, { ...worn, ink: { ...worn.ink, drawings: { front: worn.ink.drawings.front.slice(1) } } })), 'skin', 'a grid of another size');
 });
 
 test('one somebody made, from a drawing or of a player skin, wears one too, whether the design is from its file or the one that runs', async () => {

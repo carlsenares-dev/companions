@@ -9,14 +9,8 @@
 //   await webkit.messageHandlers.mouse.postMessage({ type: 'down' | 'move' | 'up', x, y })     CSS pixels; move: held down
 // and see what happens when the process that draws is gone:
 //   await webkit.messageHandlers.drawing.postMessage('end')
-// BARS=always: scroll bars that are always there and take room, as with a mouse or as chosen in the Mac's settings, not those
-// that lie over the page and fade away. Only in this window, no setting changes.
 import AppKit
 import WebKit
-
-if ProcessInfo.processInfo.environment["BARS"] == "always" {
-  UserDefaults.standard.setVolatileDomain(["AppleShowScrollBars": "Always"], forName: UserDefaults.argumentDomain)
-}
 
 let args = CommandLine.arguments
 guard args.count == 3, let url = URL(string: args[1]), let script = try? String(contentsOfFile: args[2], encoding: .utf8) else {

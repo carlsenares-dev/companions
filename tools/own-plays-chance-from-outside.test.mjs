@@ -15,7 +15,7 @@ import { madeId, paintedOf } from './lib/our-plays.mjs';
 const SEEDS = Number(process.env.SEEDS ?? 5), FRAMES = Number(process.env.FRAMES ?? 6000), FIRST = Number(process.env.FIRST ?? 1);
 const WINDOWS = [{ id: 'a', l: 120, t: 420, r: 620, b: 640, z: 3 }, { id: 'b', l: 640, t: 300, r: 1120, b: 560, z: 4 }];
 const topsOf = windows => windows.map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l, x2: r, y: t }));
-const CASTS = [['bit', 'duck', 'bee'], ['dog', 'terminal', 'spark'], ['snowman', 'cactus', 'docker'], ['medusa', 'jack-o-lantern', 'ghost']];
+const CASTS = [['bit', 'duck', 'bee'], ['dog', 'terminal', 'spark'], ['snowman', 'cactus', 'docker'], ['medusa', 'jack-o-lantern', 'ghost'], ['clawd', 'duck', 'bee']];
 const LINES = Number(process.env.LINES ?? 12);             // of what happened before, with an error
 const PER = 5;                                                // versions of the animations of each of the three, so every mark says whose it is
 

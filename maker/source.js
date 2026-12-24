@@ -616,10 +616,9 @@ function pickedToo({ picks, kind }, { id, as }) {
   return list.length < MOST.idle ? { ...picks, idle: [...list, id] } : picks;
 }
 // The picks without it, wherever it is. What the companion does by itself there is back, unless something else is picked beside it.
-// taken: somebody took it off there. When nothing is left then, they took everything off, and nothing is what it does.
-function unpicked({ picks, kind }, id, taken = false) {
+function unpicked({ picks, kind }, id) {
   if (!Object.values(picks).some(value => value === id || value.includes(id))) return picks;
-  const { idle, ...others } = picks, left = idle?.filter(one => one !== id), isBack = left && left.length < idle.length && (left.length ? same(left, MADE_DEFAULTS[kind].idle) : !taken);
+  const { idle, ...others } = picks, left = idle?.filter(one => one !== id), isBack = left && left.length < idle.length && (!left.length || same(left, MADE_DEFAULTS[kind].idle));
   return { ...Object.fromEntries(Object.entries(others).filter(([, value]) => value !== id)), ...(left && !isBack && { idle: left }) };
 }
 
@@ -695,13 +694,6 @@ function settled(source, plays, follows, was) {
   const needed = new Set([...lettersUsed(source), ...lettersPlayed(plays, left)]), gone = was ? [...lettersPlayed([was], source.follows)].filter(ch => !needed.has(ch) && !isSaid(source, ch)) : [];
   const colors = gone.length ? Object.fromEntries(Object.entries(source.colors).filter(([ch]) => !gone.includes(ch))) : source.colors;
   return withAnimations({ ...source, colors }, plays, left);
-}
-// The one with its id is played at its moment, in the place of what was picked there, or beside it for now and then (pickMove). on: false,
-// it isn't any more, and the companion does what it did before. The animation itself stays in either case.
-export function pickPlay(source, id, on = true) {
-  const play = source.plays?.find(one => one.id === id);
-  if (!play) return source;
-  return on ? pickMove(source, play.as, id) : isPicked(source.picks, play) ? { ...source, picks: unpicked(source, id, true) } : source;
 }
 // Another name, and nothing else. A text that shows nothing is no name.
 export function renamePlay(source, id, name) {

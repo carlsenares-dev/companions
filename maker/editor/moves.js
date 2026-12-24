@@ -2,7 +2,6 @@
 // click on one does. What a move is called, its picture and how it all looks: animations.js.
 //
 //   momentsOf(source, design)            its rows, in the order they're shown: [ROW, ...]
-//   placesOf(kind)                       which rows a kind of body has: ["walk", ...]
 //   picked(source, design, as, id)       a click on a tile → { source, key, full }: the drawing with it (the same one when
 //                                        nothing changes), what the preview plays then (a Show me key, null: nothing), and
 //                                        whether there are as many as there can be already
@@ -12,14 +11,12 @@
 // drawing: one that doesn't fit any more waits there, and is on again once it fits.
 //
 // ROW: { as, several, on: [id], waits: [{ id, needs }], own: [id], tiles: [TILE], opens }
-//   as        its place in "moves": walk, hop, travel, sleep, attack, idle or pointer, or "fly": how one that floats looks on its
-//             way. Only an animation somebody made can be picked there         several: more than one can be on
+//   as        its place in "moves": walk, hop, travel, sleep, attack, idle or pointer      several: more than one can be on
 //   on        what it does now       waits: what was picked and doesn't fit       opens: one that is on, or waits, is behind "More"
-//   own       the animations somebody made that are picked there (own-moves.js has all there is about them). While one plays, none of
-//             the tiles is on where only one can be
+//   own       the animations somebody made that are picked there. While one plays, none of the tiles is on where only one can be
 // TILE: { id, on, needs, part, waits, stays, more, mood }
-//   id        a move of engine/made-moves.js, null (its plain hop, how it flies by itself, or the play with the pointer everyone has)
-//             or GENERAL (the ways to travel everyone has: they're on when it has none of its own)
+//   id        a move of engine/made-moves.js, null (its plain hop, or the play with the pointer everyone has) or GENERAL (the
+//             ways to travel everyone has: they're on when it has none of its own)
 //   needs     what it lacks: "arms", "wideArms" or "legs", null when it can do it. part: the row of "Body" that has it
 //   stays     it can't be taken off: one that floats needs a way that goes up, and this is the one it has by itself
 //   more      behind "More"          mood: calm, funny, magic or null
@@ -30,12 +27,10 @@ import { isMadeId } from '../../engine/made-name.js';
 import { SOME } from '../../engine/made-source.js';
 import { GENERAL } from '../film-moves.js';
 import { pickMove } from '../source.js';
-import { nameOnStage } from '../stage-name.js';
 
 export const MOODS = ['calm', 'funny', 'magic'], MOST = 12;   // (MOST: as many as picksOf in engine/made-source.js keeps)
-const MOMENTS = ['walk', 'hop', 'fly', 'travel', 'sleep', 'attack', 'idle', 'pointer'], SEVERAL = new Set(SOME), GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
-export const UP = MADE_DEFAULTS.floats.travel[0];              // the way one that floats has by itself
-export const placesOf = kind => MOMENTS.filter(as => !(kind === 'floats' ? GROUND : AIR).has(as));
+const MOMENTS = ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'pointer'], SEVERAL = new Set(SOME), GROUND = new Set(['walk', 'hop']);
+const UP = MADE_DEFAULTS.floats.travel[0];                     // the way one that floats has by itself
 
 // What a drawing lacks for a move: { needs, part } with the words above, null when nothing.
 function lack(id, { kind }, design, table) {
@@ -61,7 +56,7 @@ function movesNow({ kind, picks }, design) {
 
 export function momentsOf(source, design, table = MADE_MOVES) {
   const moves = movesNow(source, design), floats = source.kind === 'floats';
-  return placesOf(source.kind).map(as => {
+  return MOMENTS.filter(as => !(floats && GROUND.has(as))).map(as => {
     const several = SEVERAL.has(as), lacks = id => lack(id, source, design, table);
     const all = [source.picks[as] ?? []].flat(), own = all.filter(isMadeId), picks = all.filter(id => !isMadeId(id));
     const isPlayed = !several && own.length > 0 && !!design?.plays?.some(play => own.includes(play.id)), on = isPlayed ? [] : [moves[as] ?? (several ? [] : null)].flat().filter(id => !isMadeId(id));
@@ -76,7 +71,7 @@ export function momentsOf(source, design, table = MADE_MOVES) {
     let tiles = Object.entries(table).filter(([, entry]) => entry.as.includes(as)).map(([id, entry]) => tile(id, entry)).filter(one => !one.needs || one.part);
     if (as === 'idle') { const place = ({ mood }) => (MOODS.includes(mood) ? MOODS.indexOf(mood) : MOODS.length); tiles = tiles.sort((a, b) => place(a) - place(b)); }
     if (as === 'travel' && !floats) tiles.unshift(tile(GENERAL));
-    if (as === 'pointer' || as === 'fly') tiles.unshift(tile(null));
+    if (as === 'pointer') tiles.unshift(tile(null));
     // (Without legs its own hop is another, one of the tiles.)
     if (as === 'hop' && (!moves.hop || (source.kind === 'legs' && (!design || NEEDS.legs(true, design.body))))) tiles.unshift(tile(null));
     tiles = [...tiles.filter(one => !one.more), ...tiles.filter(one => one.more)];
@@ -84,11 +79,9 @@ export function momentsOf(source, design, table = MADE_MOVES) {
   });
 }
 
-// The Show me key (runtime/showme.js) that plays a move, or an animation somebody made for that moment.
+// The Show me key (runtime/showme.js) that plays a move.
 export function keyOf(as, id) {
-  if (as === 'idle' && isMadeId(id)) return nameOnStage(id);
   if (as === 'walk') return 'near';
-  if (as === 'fly') return 'far';
   if (as === 'hop') return 'hop';
   if (as === 'sleep') return id === 'bed' ? 'bed' : 'nap';
   if (as === 'attack') return 'pests:bug';

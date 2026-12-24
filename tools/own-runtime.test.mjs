@@ -17,6 +17,7 @@ import { dyed } from '../engine/abilities/dyed.js';
 import { disguise } from '../engine/abilities/nobodyatall.js';
 import { puppet } from '../engine/abilities/cerberuscall.js';
 import { lookIn, seasonOf, turnTo, winterOf } from '../engine/abilities/seasons.js';
+import { asDrawing } from '../engine/block.js';
 import { drawingOf } from '../engine/drawings.js';
 import { liesOn } from '../engine/look-over.js';
 import { cleanOwnSkin } from '../engine/own-file.js';
@@ -129,6 +130,21 @@ test('laid in on screen: the same companion goes on with what it does, in the ne
   assert.equal(live.saved.get('companion.bit'), text, 'nothing is saved');
   assert.equal(designFor('bit')(), bit.design, 'and whoever asks for its design has the one with it');
   assert.equal(duck.look.key, 'original');
+}));
+
+test('Clawd, whose body is a block, wears one in every shape he takes, and stays the block', () => page(['clawd'], async ({ runtime, step, canvas }, clawd) => {
+  const base = read('clawd'), its = skin(asDrawing(base), ONE, PINK, { every: c => c < 3, colors: { body: BLUE } });
+  runtime.setOwn('clawd', { skins: [its] }); runtime.setCompanion('clawd', { skin: ONE });
+  assert.deepEqual([clawd.design.body, clawd.look.key], [base.body, ONE]);
+  for (const [name, view] of [['normal', 'front'], ['side', 'side'], ['squash', 'front'], ['stretch', 'front'], ['lean', 'side'], ['lie', 'front'], ['normal', 'front']]) {
+    Object.assign(clawd, { view, face: 1, shape: { ...clawd.shapes[name] } });
+    canvas.ctx.colors.clear();
+    await step();
+    const { px, L0 } = clawd.rig, body = px.filter(([, , tag]) => /^@[\^_]?body$/.test(tag));
+    assert.ok(body.length >= clawd.shape.bw * clawd.shape.bh - 2, name);    // (but for its eyes)
+    for (const [c, r, , ink] of body) assert.equal(ink, c - L0 < 3 ? 'a' : '.', `${name}: ${c}, ${r}`);
+    assert.ok([PINK, BLUE].every(color => [...canvas.ctx.colors].some(one => String(one).toLowerCase() === color)), `${name}: both are seen`);
+  }
 }));
 
 test('what it holds, its sleep and its babies stay, and the babies wear it too', () => page(['duck'], async ({ runtime, step }, duck) => {
