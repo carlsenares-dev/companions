@@ -26,9 +26,10 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // ---------- choosing a spot ----------
 // Candidates come from everything on screen: edges, text, the floor and walls to lean on.
 // `reachable` keeps only spots it can get to by walking and small hops. Spots right next to
-// another companion are skipped, so they don't sit on each other. On the floor it only stays where
-// the world lets it (floor.rest). `near` ({ x, y }) takes the spot closest to that point instead of
-// a random one, for a host that puts a companion somewhere without a trip (the website's Still).
+// another companion are skipped, so they don't sit on each other (`apart`: how far it keeps from
+// them, in its pixels). On the floor it only stays where the world lets it (floor.rest). `near`
+// ({ x, y }) takes the spot closest to that point instead of a random one, for a host that puts a
+// companion somewhere without a trip (the website's Still).
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
 export function chooseSpot(me, options = {}) {
@@ -42,13 +43,13 @@ export function chooseSpot(me, options = {}) {
 }
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y }: `w`
 // how much it likes it), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null } = {}) {
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart = 20 } = {}) {
   const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   // Where the others are, and where they're heading.
   const taken = cast.filter(o => o !== me && takesPlace(o)).flatMap(o => [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
   // Too close to one of them, or its body would be over something of the world's own (bodyAt, at the size it has there).
   // (Standing: whether it sits there is decided when it comes to rest, applyRest.)
-  const crowded = (x, y, s, own) => taken.some(o => Math.hypot(o.x - x, o.y - y) < 20 * s) || busyIn(bodyAt(me, x, y, own));
+  const crowded = (x, y, s, own) => taken.some(o => Math.hypot(o.x - x, o.y - y) < apart * s) || busyIn(bodyAt(me, x, y, own));
   for (const l of only === 'lean' ? [] : ledges) {
     if (l.kind === 'pill' || (only && l.kind !== only) || !filter(l)) continue;
     if (l.kind === 'text' && only !== 'text' && !can(me, 'text')) continue;
@@ -581,7 +582,7 @@ export async function dragged(g, ptr, land = fallDown) {
   Object.assign(p, { legs: 'kick', armL: 'up', armR: 'up', eyes: 'wide' });
   me.rotAround = 'top';
   let lastX = ptr.x;
-  while (ptr.down) {
+  do {                                                        // (at least to where it was let go, however soon that was)
     await tick(g);
     const s = me.s, vx = ptr.x - lastX;
     lastX = ptr.x;
@@ -589,7 +590,7 @@ export async function dragged(g, ptr, land = fallDown) {
     me.rot = lerp(me.rot, clamp(-vx * 0.04, -0.45, 0.45), 0.25);
     me.x = ptr.x;
     me.y = ptr.y + (me.shape.bh + me.shape.leg) * s;
-  }
+  } while (ptr.down);
   me.held = false; me.rot = 0; me.rotAround = 'feet';
   await land(g);
 }
@@ -645,12 +646,12 @@ async function dwell(ms, g, state) {
     else if (r < 0.46 && a?.rest === 'lounge') { a.rest = 'sit'; applyRest(me, a); }
     else if (r < 0.52 && a?.rest === 'lean' && can(me, 'sunglasses')) await sunglasses(g);     // the cool lean
     else if (r < 0.52 + level.own) await somethingOfItsOwn(g);
-    // Meanwhile the pointer may invite it to play (pointer.js), if it plays with the pointer.
+    // Meanwhile there may be something about the weather for it: a moment in a shower's first minute in which it notices the snow, or a snowball for
+    // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end;) {
-      if (pointerCalls(me)) { me.idle = false; await playWithPointer(g); me.idle = true; break; }
-      // And in a shower's first minute there is a moment in which it notices the snow (engine/weather/moves.js).
       const noticed = hooks.weather?.notice(me);
       if (noticed) { me.idle = false; await noticed(g); me.idle = true; break; }
+      if (pointerCalls(me) && !hooks.weather?.waits?.(me)) { me.idle = false; await playWithPointer(g); me.idle = true; break; }
       await tick(g);
     }
   }
@@ -673,6 +674,8 @@ export async function aliveLoop(g, state) {
   // not possible where it is, and turns that take no time stop the whole page.)
   for (; state.alive() && !state.chatOpen(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
+    // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
+    if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; await wait(rand(4000, 9000) * activityOf(me).rest, g); await hooks.comeDown(g); continue; }
     me.idle = true; me.living = g.n;                 // (for the runtime: what it does now is of its own choice)
     await dwell(rand(4000, 9000) * after, g, state);
     me.idle = false;
@@ -703,8 +706,9 @@ async function nap(g, state) {
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
-// nearest stretch it may stay on, or along what it's on.
-const elsewhere = me => spots.far(me) || chooseSpot(me, { only: 'floor', near: me }) || chooseSpot(me);
+// nearest stretch it may stay on, or along what it's on. Where the others leave no room anywhere it squeezes in between
+// two of them: one that is out of sight until somebody leaves would stay away for as long as they rest.
+const elsewhere = me => spots.far(me) || chooseSpot(me, { only: 'floor', near: me }) || chooseSpot(me) || chooseSpot(me, { apart: 8 });
 export async function moveOn(g, covered = false) {
   const me = g.me;
   // Only its legs hang over it, from an edge it sits on: it stands up there, and may stay. As long as that is known under
@@ -765,6 +769,7 @@ function nextThings(me) {
     ['pests', up ? 0 : 1, pest('bug'), 2],
     ['pests', up ? 0 : 1 / 6, pest('glitch'), 2],
     ['babies', kids ? 0 : 3, spawnBabies, 2],
+    ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }
 

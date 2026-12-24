@@ -16,13 +16,13 @@ const JOBS = 30;
 const round = v => Math.round(v * 10) / 10;
 
 export function createTiming({ now = () => performance.now() } = {}) {
-  let one = null, last = 0, frames = [], worlds = [], pointer = [], world = 0;
+  let one = null, on = false, last = 0, frames = [], worlds = [], pointer = [], world = 0;
   const add = (part, ms) => { if (one) one.ms[part] = (one.ms[part] ?? 0) + ms; };
-  // The time since the last mark was this part's.
-  function mark(part) { const t = now(); add(part, t - last); last = t; }
+  // The time since the last mark was this part's. (Between frames, where the areas can change too, nobody worked since then.)
+  function mark(part) { const t = now(); if (on) add(part, t - last); last = t; }
   async function acting(mine) {
     for (let i = 0; i < JOBS; i++) await null;
-    if (one === mine) mark('acting');
+    if (one === mine) { mark('acting'); on = false; }
   }
   return {
     mark,
@@ -31,6 +31,7 @@ export function createTiming({ now = () => performance.now() } = {}) {
       if (one) frames.push(one);
       last = now();
       const { level, mode } = pace(), mine = one = { at: last, level, mode, ms: {} };
+      on = true;
       callback(at);
       acting(mine);
     }) }),

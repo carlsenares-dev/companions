@@ -267,7 +267,8 @@
       "company",
       "graze",
       "nodoff"
-    ]
+    ],
+    "weather": ["onsen"]
   },
   "skins": {
     "black": {

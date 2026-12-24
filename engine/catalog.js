@@ -70,6 +70,8 @@ export const ACTIONS = [
   // Pointer play (pointer.js): when the pointer idles near it, it plays with it its own way ("pointer"
   // in its "moves") or the shared one. On only where it fits ("does" in the design: Neko, Cursor, ...).
   { id: 'pointer', group: 'idle', label: 'Plays with the pointer', on: false },
+  // Everything it does because of snow, where the host has weather (engine/weather/moves.js): catching a flake, snowballs.
+  { id: 'weather', group: 'idle', label: 'Plays in the snow' },
 
   { id: 'nap', group: 'sleep', label: 'Naps when you\'re away' },
   { id: 'bed', group: 'sleep', label: 'Sleeps in a bed', needs: design => sleepStyle(design) === 'bed' || !!ability(sleepStyle(design))?.bed },   // or its own way of sleeping uses one (a cat curls up on it)

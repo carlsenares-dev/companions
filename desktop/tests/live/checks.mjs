@@ -9,10 +9,11 @@
 // lines begin that do.
 import { STRINGS } from '../../../ui/strings.js';
 import { driving, NotTested } from './driving.mjs';
-import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
+import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
+import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'screen', 'travel', 'clicks', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -157,6 +158,87 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await until(`${id} notices`, () => (!where() ? 'the log says nothing new' : here(id)?.owner !== key ? null : `it still stands on ${here(id).on}, which is gone`), 5000);
       await until(`${id} lands`, () => notResting(here(id), where()), 15000);
     }
+  }
+
+  // ---------- the pointer ----------
+  // The real one, for the parts `clicks` and `snow`, with one window of the test's behind whoever it clicks at.
+  let behind = null, before = null, pressing = false;   // that window; where the pointer was before; its button is down
+  const say = ({ x, y }) => `${x},${y}`;
+  // A place in the overlay's page, and one on a companion ([right, down] in its squares, from its feet), in desktop units.
+  const onDesktop = ({ x, y }) => { const { bounds, unit } = page(); return { x: u(bounds.left + x * unit), y: u(bounds.top + y * unit) }; };
+  const placeOn = ({ id }, [right, down]) => { const c = here(id); return onDesktop({ x: c.x + right * c.size, y: c.y + down * c.size }); };
+  const thereNow = at => drawnAt(app.log.last('regions', e => e.overlay === label()), at);
+
+  // The pointer is at a place now. (Whether a program may move it and press its button is up to the system, so that's no
+  // failure of the app. It is asked every time, as the pointer can be at the place without having been moved there.)
+  async function isAt(to) {
+    for (const end = now() + 2000; ; await sleep(50)) {
+      const is = await windows.pointer();
+      if (is.why) throw new NotTested(is.why);
+      if (Math.abs(is.x - to.x) <= 1 && Math.abs(is.y - to.y) <= 1) return;
+      if (now() > end) throw new NotTested(`the pointer was put at ${say(to)} but is at ${say(is)}`);
+    }
+  }
+  // There at once, or on a way as a hand takes it.
+  async function point(to, from = to) {
+    for (let k = 1; k <= 15 && from !== to; k++) {
+      await windows.point({ x: u(from.x + (to.x - from.x) * k / 15), y: u(from.y + (to.y - from.y) * k / 15) });
+      await sleep(16);
+    }
+    await windows.point(to);
+    await isAt(to);
+  }
+  // No other window is in front of the test's at that place: it would get the click, and the app has nothing to do with it.
+  // (`above`: the place is over that window's upper edge, where only the desktop is.)
+  async function isClear(at, above = false) {
+    const over = await windows.over(behind, at, app.pid);
+    if (over && !(above && over === NOTHING_OF_IT)) throw new NotTested(`at ${say(at)} the test's window is not in front: ${over}`);
+  }
+  const button = async down => { pressing = down; await windows.button(down); };
+  // Goes to a place and presses the button there. What comes back is for after it was let go: it waits until somebody has
+  // got the click (`dragged`: was picked up, or a ball was) and says who. `window` is how often the button went down and up on the test's
+  // window, `ids`, `clicked` and `lost` are as in log.mjs pressedIn(), `who` is all of them in words, `there` who is at that
+  // place by the log, and `text` has all of it. `above` as in isClear().
+  async function press(at, { above = false } = {}) {
+    await point(at);
+    await sleep(300);                      // (as a hand does; the app looks 125 times a second where the pointer is)
+    await isClear(at, above);
+    app.log.read();
+    const there = thereNow(at), had = await windows.clicks(behind), from = app.log.read();
+    await button(true);
+    await sleep(100);
+    const sofar = async () => {
+      app.log.read();
+      const has = await windows.clicks(behind);
+      return { window: { down: has.down - had.down, up: has.up - had.up }, ...pressedIn(app.log.since(from)) };
+    };
+    return async ({ dragged = false } = {}) => {
+      const over = got => got.window.up || got.lost || (dragged ? got.ids : got.clicked).length;
+      for (const end = now() + 5000; !over(await sofar()) && now() < end;) await sleep(50);
+      await sleep(1000);                   // (and whoever else gets it)
+      const got = await sofar(), { window: { down, up }, ids, lost } = got;
+      if (!down && !up && !ids.length && !lost) await isClear(at, above);
+      const who = [down || up ? `the window behind (${down} down, ${up} up)` : null, ...ids, lost ? "the app's window, which had nobody there" : null].filter(Boolean);
+      return { ...got, who, there: there.ids, text: `at ${say(at)}, where ${there.text}, it went to ${who.join(' and ') || 'nobody'}` };
+    };
+  }
+  async function click(at) {
+    const got = await press(at);
+    await button(false);
+    return got();
+  }
+  // The test's window from a little above their heads down to the floor, as wide as the screen; the pointer is the test's from then on.
+  async function openBehind(ids) {
+    const { bounds, unit } = page(), top = Math.min(...ids.map(id => here(id).body.t)), y = Math.max(work.y, u(bounds.top + top * unit) - 160);
+    behind = await windows.open({ x: work.x, y, width: work.width, height: work.y + work.height - y });
+    await until("the app's world has the test's window", () => (inWorld(behind.key) ? null : `${behind.key} is not in it`), 5000);
+    before ??= await windows.pointer();
+  }
+  // (The other parts find it where it was.)
+  async function leavePointer() {
+    if (pressing) await button(false).catch(() => {});
+    if (before) await windows.point(before).catch(() => {});
+    before = null;
   }
 
   // ---------- the first start ----------
@@ -1108,72 +1190,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   await run('clicks', MADE, { made: [CORNERS, RIBBONS], settings: { ...QUIET, ...Object.fromEntries(MADE.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) },
     env: { COMPANIONS_DEBUG_COMPANIONS: MADE.join(), COMPANIONS_DEBUG_APPS: '0' } }, async () => {
     const RESTED = 13000;   // ms: a spot that took clicks goes on taking them for 12 seconds
-    let behind = null, before = null, pressing = false;   // the test's window; where the pointer was before; its button is down
-    const say = ({ x, y }) => `${x},${y}`;
-    // A place on a companion ([right, down] in its squares, from its feet) in desktop units.
-    const placeOn = ({ id }, [right, down]) => {
-      const { bounds, unit } = page(), c = here(id);
-      return { x: u(bounds.left + (c.x + right * c.size) * unit), y: u(bounds.top + (c.y + down * c.size) * unit) };
-    };
-    const thereNow = at => drawnAt(app.log.last('regions', e => e.overlay === label()), at);
-
-    // The pointer is at a place now. (Whether a program may move it and press its button is up to the system, so that's no
-    // failure of the app. It is asked every time, as the pointer can be at the place without having been moved there.)
-    async function isAt(to) {
-      for (const end = now() + 2000; ; await sleep(50)) {
-        const is = await windows.pointer();
-        if (is.why) throw new NotTested(is.why);
-        if (Math.abs(is.x - to.x) <= 1 && Math.abs(is.y - to.y) <= 1) return;
-        if (now() > end) throw new NotTested(`the pointer was put at ${say(to)} but is at ${say(is)}`);
-      }
-    }
-    // There at once, or on a way as a hand takes it.
-    async function point(to, from = to) {
-      for (let k = 1; k <= 15 && from !== to; k++) {
-        await windows.point({ x: u(from.x + (to.x - from.x) * k / 15), y: u(from.y + (to.y - from.y) * k / 15) });
-        await sleep(16);
-      }
-      await windows.point(to);
-      await isAt(to);
-    }
-    // No other window is in front of the test's at that place: it would get the click, and the app has nothing to do with it.
-    async function isClear(at) {
-      const over = await windows.over(behind, at, app.pid);
-      if (over) throw new NotTested(`at ${say(at)} the test's window is not in front: ${over}`);
-    }
-    const button = async down => { pressing = down; await windows.button(down); };
-    // Goes to a place and presses the button there. What comes back is for after it was let go: it waits until somebody has
-    // got the click (`dragged`: was picked up) and says who. `window` is how often the button went down and up on the test's
-    // window, `ids`, `clicked` and `lost` are as in log.mjs pressedIn(), `who` is all of them in words, `there` who is at that
-    // place by the log, and `text` has all of it.
-    async function press(at) {
-      await point(at);
-      await sleep(300);                      // (as a hand does; the app looks 125 times a second where the pointer is)
-      await isClear(at);
-      app.log.read();
-      const there = thereNow(at), had = await windows.clicks(behind), from = app.log.read();
-      await button(true);
-      await sleep(100);
-      const sofar = async () => {
-        app.log.read();
-        const has = await windows.clicks(behind);
-        return { window: { down: has.down - had.down, up: has.up - had.up }, ...pressedIn(app.log.since(from)) };
-      };
-      return async ({ dragged = false } = {}) => {
-        const over = got => got.window.up || got.lost || (dragged ? got.ids : got.clicked).length;
-        for (const end = now() + 5000; !over(await sofar()) && now() < end;) await sleep(50);
-        await sleep(1000);                   // (and whoever else gets it)
-        const got = await sofar(), { window: { down, up }, ids, lost } = got;
-        if (!down && !up && !ids.length && !lost) await isClear(at);
-        const who = [down || up ? `the window behind (${down} down, ${up} up)` : null, ...ids, lost ? "the app's window, which had nobody there" : null].filter(Boolean);
-        return { ...got, who, there: there.ids, text: `at ${say(at)}, where ${there.text}, it went to ${who.join(' and ') || 'nobody'}` };
-      };
-    }
-    async function click(at) {
-      const got = await press(at);
-      await button(false);
-      return got();
-    }
     // Whether one alone got all of a click, down and up: that companion, or the window behind (null).
     const went = (got, id) => got.who.length === 1 && (id ? got.clicked[0] === id : got.window.down === 1 && got.window.up === 1);
     // Clicks at places on Corners, one after the other, and all of them have to go to `id`, as in went(). What can't be
@@ -1203,15 +1219,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
           if (times > 10) throw new NotTested('there is no room for both next to each other');
           await go(needs(), 'floor');
         }
-        const { bounds, unit } = page(), top = Math.min(...MADE.map(id => here(id).body.t)), y = Math.max(work.y, u(bounds.top + top * unit) - 160);
-        behind = await windows.open({ x: work.x, y, width: work.width, height: work.y + work.height - y });
-        await until("the app's world has the test's window", () => (inWorld(behind.key) ? null : `${behind.key} is not in it`), 5000);
+        await openBehind(MADE);
         const lines = () => app.log.entries.filter(e => e.kind === 'where' && e.overlay === label());
         for (const id of MADE) await until(`${id} stays where it is`, () => {
           const ms = restedFor(lines(), id);
           return ms >= RESTED ? null : `it has rested for ${(ms / 1000).toFixed(1)} s only`;
         }, 40000);
-        before = await windows.pointer();
         return MADE.map(id => `${id} at ${here(id).x},${here(id).y}`).join(', ');
       })) return;
 
@@ -1256,11 +1269,337 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         await until('it was let go', () => notResting(here(CORNERS.id), where()), 15000);
         return `${way * 160} px, and it landed on ${here(CORNERS.id).on}`;
       });
-    } finally {
-      // (The other parts find the pointer where it was.)
-      if (pressing) await button(false).catch(() => {});
-      if (before) await windows.point(before).catch(() => {});
+    } finally { await leavePointer(); }
+  });
+
+  // ---------- snowballs ----------
+  // While it snows somebody makes a snowball for a pointer that rests beside them, and a person can take it, let it fall and throw it. It takes clicks only
+  // where it can be seen, and is the pointer's while it is in the hand (Things that can be grabbed in runtime/README.md). Here the real pointer does all
+  // that, in front of a window of the test's which has to get every other click. TWO makes the balls; ONE is at Still, so it is there to be hit.
+  // (Snow may lie at the bottom of the screen here, so that a ball comes to lie in it as on a window.)
+  await run('snow', PLAYERS, { settings: { ...STILL, [`companion.${TWO}`]: JSON.stringify({ activity: 'background' }), weather: 'snow', 'weather.often': 'rarely', 'weather.started': String(Date.now()), 'weather.bottom': 'true' },
+    env: { COMPANIONS_DEBUG_COMPANIONS: PLAYERS.join(), COMPANIONS_DEBUG_APPS: '0' } }, async () => {
+    // All places here are in page pixels. What the log says about the ball (app/ball-log.js).
+    const balls = (from = 0) => app.log.since(from).filter(e => e.kind === 'ball' && e.overlay === label());
+    const last = (from = 0) => { app.log.read(); return balls(from).at(-1) ?? null; };
+    // It can be taken: it lies there or is held out, and the app has its place.
+    const ready = () => { const b = last(); return ['lying', 'offered'].includes(b?.state) && app.log.last('regions', e => e.overlay === label())?.by_id[SNOWBALL] ? b : null; };
+    const above = px => here(ONE).edge.y - px;                    // that far above the floor
+    const inward = x => (x < where().width / 2 ? 1 : -1);         // to the side with more of the screen: 1 right, -1 left
+    // Both on the floor, and room for the pointer and a ball between them. (Only that: a walk to another place can take most of a minute.)
+    async function apart() {
+      for (const id of PLAYERS) await home(id);
+      for (let times = 1; Math.abs(here(ONE).x - here(TWO).x) < 150; times++) {
+        if (times > 10) throw new NotTested('there is no room for both next to each other');
+        await go(TWO, 'floor');
+      }
     }
+    // Where there is snow to make a ball of: on the upper edge of the test's window. (That catches nearly all of it, so the floor in front of it stays as bare as it was.)
+    const inSnow = async id => { const c = here(id); if (!settled(c) || notOn(c, behind.key)) await go(id, behind.key); };
+    // One that can be taken, or null after `ms`. While there is none the pointer rests beside TWO, now and then coming anew.
+    async function ballWithin(ms) {
+      for (const end = now() + ms; !ready() && now() < end;) {
+        await inSnow(TWO);
+        const { x, y, size, body } = here(TWO), to = inward(x), beside = { x: (to > 0 ? body.r : body.l) + to * 18 * size, y: y - 8 * size };
+        await point(onDesktop({ x: beside.x + to * 60, y: y - 150 }));
+        await sleep(100);                  // (or the app, which looks now and then, never knew it was away)
+        await point(onDesktop(beside));
+        for (const until = now() + 9000; !ready() && now() < until && here(TWO)?.x === x;) await sleep(100);
+      }
+      return ready();
+    }
+    // (Once there was none for so long, a check doesn't wait as long again.)
+    let patience = 60000;
+    async function aBall() {
+      const ms = patience, b = await ballWithin(ms);
+      patience = b ? 60000 : 5000;
+      if (!b) throw new NotTested(`nobody made another ball within ${ms / 1000} s${last() ? `; the last one is ${last().state}` : ''}`);
+      return b;
+    }
+    // Whether it is over the upper edge of the test's window. (One also rolls together by itself, on the snow of any window.)
+    const isOver = b => b.y < inWorld(behind.key).t;
+    // Takes it, or says who got the press instead. What comes back is press()'s.
+    async function take(b) {
+      // (As a hand does: one that is under the pointer the moment it is there takes no press, runtime/things.js.)
+      await sleep(300);
+      b = ready() ?? b;                      // (one that was held out may have been put down meanwhile)
+      await point(onDesktop(b), await windows.pointer());
+      const from = app.log.read(), who = await press(onDesktop(b), { above: isOver(b) });
+      for (const end = now() + 1000; last(from)?.state !== 'inHand' && now() < end;) await sleep(50);
+      if (last(from)?.state === 'inHand') return who;
+      await button(false);
+      throw new Error(`nobody has the ball in the hand. The press ${(await who({ dragged: true })).text}`);
+    }
+    // The hand goes from place to place. (With a ball up first: along the floor it would roll it through the snow.)
+    async function goes(from, ...places) { for (const to of places) { await point(onDesktop(to), onDesktop(from)); from = to; } }
+    // The first the log says about the ball once it isn't in the hand any more.
+    async function leaves(from) {
+      const left = () => balls(from).find(b => b.state !== 'inHand');
+      await until('the ball leaves the hand', () => (left() ? null : 'it is still in it'), 3000);
+      return left();
+    }
+    // Lets go standing still at a place, and the pointer goes on without the ball.
+    async function letGo(at) {
+      await sleep(300);
+      const from = app.log.read();
+      await button(false);
+      await sleep(50);
+      await goes(at, { x: at.x + inward(at.x) * 150, y: at.y });
+      return leaves(from);
+    }
+    // Swings from one place to another within `ms` and lets go there, still moving.
+    async function fling(a, b, ms = 150) {
+      const from = app.log.read(), start = now(), at = k => onDesktop({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+      for (let k = 0; k < 1; k = (now() - start) / ms) { await windows.point(at(k)); await sleep(8); }
+      await windows.point(at(1));
+      await button(false);
+      const ball = await leaves(from);
+      if (ball.let !== 'thrown') throw new Error(`swung ${u(Math.hypot(b.x - a.x, b.y - a.y))} px in ${now() - start} ms and let go, it was ${ball.let ?? ball.state}, not thrown`);
+      return ball;
+    }
+    // Where it comes to an end: it lies somewhere, is put down on the snow (a snowman of one ball, or a part of one: app/ball-log.js), or it is gone.
+    async function ends(from) {
+      await until('the ball comes to an end', () => { const b = last(from); return ['gone', 'lying', 'put'].includes(b?.state) ? null : `it is ${b?.state} at ${b?.x},${b?.y}`; }, 10000);
+      return last(from);
+    }
+    // Over everybody's heads and the window's edge from where it is to that place, and let go there.
+    async function sets(from, to) {
+      const y = Math.min(...PLAYERS.map(id => here(id).body.t), inWorld(behind.key).t) - 40;
+      await goes(from, { x: from.x, y }, { x: to.x, y }, to);
+      const mark = app.log.read();
+      await letGo(to);
+      return ends(mark);
+    }
+    // One that lies in front of the test's window. (Over its upper edge, where they are made, there is none of it behind them.) It's put down where the floor is bare: on snow it would
+    // stand there as a snowman.
+    async function inFront() {
+      let b = await aBall();
+      for (const part of [0.1, 0.9, 0.16, 0.84, 0.24, 0.76]) {
+        const x = u(where().width * part);
+        if (!isOver(b)) return b;
+        if (Math.abs(here(ONE).x - x) < 110) continue;
+        await take(b);
+        await sets(b, { x, y: above(60) });
+        b = await aBall();
+      }
+      if (isOver(b)) throw new NotTested('it lay nowhere in front of the window');
+      return b;
+    }
+    const onlyTheBall = got => { if (got.who.length !== 1 || got.ids[0] !== SNOWBALL) throw new Error(`the press ${got.text}`); };
+
+    // The first place along the test's window where nothing of ours and no other window is.
+    function free() {
+      const { bounds, unit } = page(), all = world()?.occluders ?? [], mine = inWorld(behind.key), { frame } = behind;
+      const clear = at => {
+        const x = (at.x - bounds.left) / unit, y = (at.y - bounds.top) / unit, inside = w => x > w.l && x < w.r && y > w.t && y < w.b;
+        return inside(mine) && !all.some(w => w.z > mine.z && inside(w)) && !thereNow(at).ids.length;
+      };
+      return mine ? Array.from({ length: 41 }, (_, i) => ({ x: u(frame.x + frame.width * (0.1 + 0.02 * i)), y: frame.y + 90 })).find(clear) : null;
+    }
+    // A check, and after it the next click on the test's window has to get there.
+    const checkBall = (name, fn) => check(name, async () => {
+      let detail;
+      try { detail = await fn(); } finally { if (pressing) await button(false); }
+      const at = free();
+      if (!at) throw new NotTested("no place of the test's window is free for the next click");
+      const got = await click(at);
+      if (got.who.length !== 1 || got.window.down !== 1 || got.window.up !== 1) throw new Error(`${detail}. But of the next click: ${got.text}`);
+      return detail;
+    });
+
+    try {
+      if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
+        await apart();
+        await openBehind(PLAYERS);
+        const from = now(), b = await ballWithin(90000);
+        if (!b) throw new Error('there was none within 90 s');
+        return `${b.state} at ${b.x},${b.y} after ${u((now() - from) / 1000)} s`;
+      })) return;
+
+      await checkBall('a press on it takes it, and the window behind hears nothing of it', async () => {
+        const b = await inFront(), who = await take(b), from = app.log.read();
+        await letGo(b);
+        await ends(from);
+        const got = await who({ dragged: true });
+        onlyTheBall(got);
+        return got.text;
+      });
+      await checkBall('let go standing still, it falls straight down and lies there', async () => {
+        const b = await aBall(), who = await take(b), up = above(60);
+        // (Where nobody stands under it, the nearest place to that.)
+        const x = Array.from({ length: 100 }, (_, i) => b.x + (i % 2 ? 1 : -1) * 10 * Math.ceil(i / 2))
+          .find(x => x > 190 && x < where().width - 190 && PLAYERS.every(id => Math.abs(here(id).x - x) > 110));
+        await goes(b, { x: b.x, y: up }, { x, y: up });
+        const from = app.log.read(), left = await letGo({ x, y: up });
+        onlyTheBall(await who({ dragged: true }));
+        if (left.let !== 'dropped') throw new Error(`it was ${left.let ?? left.state}, not dropped`);
+        const end = await ends(from);
+        if (!['lying', 'put'].includes(end.state) || end.y < up + 10 || Math.abs(end.x - x) > 5) throw new Error(`let go at ${u(x)},${u(up)}, it is ${end.state} at ${end.x},${end.y}`);
+        return `${u(end.y - up)} px down`;
+      });
+      // One of the person's own that stands in the snow is a thing by itself from then on, a snowman of theirs (engine/weather/stacks.js), and its uppermost ball takes
+      // the clicks. (On the bare floor a ball only lies.) Where that ball is, of the one near x or any: { x, y, r }, or null.
+      const uppermost = (x = null) => {
+        const { bounds, unit } = page(), all = Object.entries(app.log.last('regions', e => e.overlay === label())?.by_id ?? {}).filter(([id, parts]) => id.startsWith('snowman-') && parts.length);
+        return all.map(([, parts]) => {
+          const [l, t] = ['left', 'top'].map(side => Math.min(...parts.map(p => p[side]))), [r, b] = ['right', 'bottom'].map(side => Math.max(...parts.map(p => p[side])));
+          return { x: ((l + r) / 2 - bounds.left) / unit, y: ((t + b) / 2 - bounds.top) / unit, r: (b - t) / 2 / unit };
+        }).find(ball => x === null || Math.abs(ball.x - x) < ball.r) ?? null;
+      };
+      await checkBall('let go on one that stands in the snow, it stays on it, and can be taken off again', async () => {
+        const placed = ball => (ball ? `at ${u(ball.x)},${u(ball.y)}` : 'gone');
+        async function brings(to) { const b = await aBall(), who = await take(b), end = await sets(b, to(b)); onlyTheBall(await who({ dragged: true })); return end; }
+        if (!uppermost()) {
+          // (On the window's edge, away from whoever makes them up there.)
+          const { l, r, t } = inWorld(behind.key), x = [0.35, 0.65].map(part => u(l + (r - l) * part)).sort((a, b) => Math.abs(here(TWO).x - b) - Math.abs(here(TWO).x - a))[0];
+          const end = await brings(b => ({ x, y: t - b.r - 4 }));
+          if (end.state !== 'put') throw new NotTested(`no snow lies there yet: it is ${end.state}`);
+          await until('the first one takes clicks', () => (uppermost() ? null : 'it does not'), 5000);
+        }
+        const low = uppermost(), end = await brings(b => ({ x: low.x, y: low.y - low.r - b.r }));
+        if (end.state !== 'put') throw new Error(`let go right above the one ${placed(low)}, it is ${end.state} at ${end.x},${end.y}`);
+        await until('it stands on the other one', () => { const now = uppermost(low.x); return now && now.y < low.y - low.r ? null : `the uppermost one there is ${placed(now)}, and the first was ${placed(low)}`; }, 5000);
+        await sleep(1000);                   // (it gives a little, and is still again)
+        const high = uppermost(low.x);
+        if (!high) throw new Error('nobody can take it off again: it takes no clicks');
+        await point(onDesktop(high), await windows.pointer());
+        // (It comes along once the pointer moves: a click alone takes nothing apart.)
+        const from = app.log.read(), who = await press(onDesktop(high), { above: isOver(high) }), lifted = { x: high.x, y: high.y - 30 };
+        await goes(high, lifted);
+        for (const until = now() + 1000; last(from)?.state !== 'inHand' && now() < until;) await sleep(50);
+        if (last(from)?.state !== 'inHand') { await button(false); throw new Error(`taking it off again, the press ${(await who({ dragged: true })).text}`); }
+        await sets(lifted, { x: high.x + inward(high.x) * 130, y: above(150) });
+        onlyTheBall(await who({ dragged: true }));
+        await until('the first one is the uppermost again', () => { const now = uppermost(low.x); return now && Math.abs(now.y - low.y) < low.r ? null : `the uppermost one there is ${placed(now)}, and the first was ${placed(low)}`; }, 5000);
+        return `on it ${u(low.y - high.y)} px higher, and off again`;
+      });
+      await checkBall('a click right beside it goes to the window behind, and it stays where it is', async () => {
+        const b = await inFront(), beside = [[1, -1], [-1, -1], [1, 1], [-1, 1]].map(([x, y]) => onDesktop({ x: b.x + x * 0.9 * b.r, y: b.y + y * 0.9 * b.r }));
+        // (In a corner of the square around it, where nobody stands.)
+        const at = beside.find(at => !thereNow(at).ids.some(id => id !== SNOWBALL)), from = app.log.read();
+        if (!at) throw new NotTested('somebody stands right beside it');
+        const got = await click(at);
+        if (got.who.length !== 1 || got.window.down !== 1 || got.window.up !== 1) throw new Error(got.text);
+        if (balls(from).some(e => e.state === 'inHand')) throw new Error('it was taken all the same');
+        return got.text;
+      });
+      await checkBall("a press that begins in the window behind and goes across it and a companion stays that window's, and so does its release", async () => {
+        const b = await inFront(), c = here(ONE), to = Math.sign(c.x - b.x) || 1, from = app.log.read();
+        const start = { x: b.x - to * 70, y: above(90) }, who = await press(onDesktop(start));
+        await goes(start, b, { x: c.x, y: (c.y + c.body.t) / 2 }, { x: Math.max(20, Math.min(where().width - 20, c.x + to * 70)), y: above(90) });
+        await button(false);
+        const got = await who({ dragged: true }), after = here(ONE);
+        if (got.who.length !== 1 || got.window.down !== 1 || got.window.up !== 1) throw new Error(got.text);
+        if (balls(from).some(e => e.state === 'inHand')) throw new Error('the ball came along');
+        if (after.held || after.x !== c.x || after.y !== c.y) throw new Error(`${ONE} went from ${c.x},${c.y} to ${after.x},${after.y}`);
+        return got.text;
+      });
+      // (Over the menu bar on macOS; at the edge of the screen on Windows.)
+      const TOP = () => (screen.work.y / 2 + 1 - page().bounds.top) / page().unit;
+      for (const [over, place] of [['a companion', () => ({ x: here(ONE).x, y: (here(ONE).y + here(ONE).body.t) / 2 })], ['the top of the screen', b => ({ x: b.x, y: TOP() })]]) {
+        await checkBall(`let go over ${over}, it does not stay at the pointer`, async () => {
+          const b = await aBall(), who = await take(b), high = { x: b.x, y: above(120) }, to = place(b), from = app.log.read();
+          await goes(b, high, { x: to.x, y: high.y }, to);
+          await letGo(to);
+          onlyTheBall(await who({ dragged: true }));
+          const end = await ends(from);
+          return `it is ${end.state} at ${end.x},${end.y}`;
+        });
+      }
+      await checkBall('moved quickly and let go, it flies the way it was flung', async () => {
+        const b = await aBall(), who = await take(b), to = inward(b.x), a = { x: b.x, y: above(150) }, z = { x: a.x + to * 200, y: a.y - 100 };
+        await goes(b, a);
+        const from = app.log.read(), flies = await fling(a, z), end = await ends(from);
+        onlyTheBall(await who({ dragged: true }));
+        const off = Math.abs(Math.atan2(flies.vy, flies.vx * to) - Math.atan2(z.y - a.y, (z.x - a.x) * to)) * 180 / Math.PI, far = u(Math.max(...balls(from).map(e => (e.x - flies.x) * to)));
+        const how = `flung ${to > 0 ? 'right' : 'left'} and up, it left with ${u(flies.vx)},${u(flies.vy)} px a second, ${u(off)}° off, and got ${far} px further`;
+        if (off > 25 || far < 50) throw new Error(how);
+        return `${how}; then it was ${end.state}`;
+      });
+      await checkBall('thrown at a companion, it shows on that one', async () => {
+        for (let times = 1; ; times++) {
+          // (It swings on the side of ONE with more of the screen. TWO is up on the window.)
+          const b = await aBall();
+          await inSnow(TWO);
+          const c = here(ONE), to = inward(c.x), who = await take(b), y = c.body.t + 6, a = { x: c.x + to * 230, y }, z = { x: c.x + to * 90, y };
+          await goes(b, { x: b.x, y: above(150) }, { x: a.x, y: above(150) }, a);
+          await sleep(150);                  // (a new swing, whatever the way there was)
+          const from = app.log.read();
+          await fling(a, z);
+          const end = await ends(from);
+          onlyTheBall(await who({ dragged: true }));
+          if (!end.met?.includes(ONE)) {
+            const way = balls(from), { l, t, r, b: low } = c.body, at = (p, q, k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
+            const through = way.some((p, i) => i && Array.from({ length: 20 }, (_, k) => at(way[i - 1], p, k / 20)).some(({ x, y }) => x > l && x < r && y > t && y < low));
+            if (through) throw new Error(`it went through ${ONE}, and is ${end.state} at ${end.x},${end.y}`);
+            if (times < 3) continue;
+            throw new NotTested(`it flew past ${ONE} ${times} times`);
+          }
+          const shows = () => app.log.since(from).find(e => e.kind === 'met' && e.id === ONE);
+          await until(`${ONE} after it was hit`, () => (shows() ? null : 'the log does not say how it took that'), 3000);
+          const { tilt, up } = shows();
+          if (tilt < 0.1) throw new Error(`it hit ${ONE}, which only turned by ${tilt} and rose by ${up} px`);
+          return `${ONE} turned by ${tilt}`;
+        }
+      });
+      // Whoever presses into a hill of lying snow and drags has a ball in the hand (engine/weather/press.js). A hill on the test's window takes its first press after a good minute of snow, so
+      // this comes late in this part. The title bar it lies on stays the window's: that is where a person takes hold of it. (Not near its ends: there are its buttons.)
+      await checkBall("a ball is pulled out of a hill of snow, and the title bar right under that hill stays the window's", async () => {
+        const inPage = ({ bounds, unit } = page()) => Object.entries(app.log.last('regions', e => e.overlay === label())?.by_id ?? {}).filter(([id, parts]) => id.startsWith('snow-') && parts.length)
+          .map(([, parts]) => parts.map(p => ({ l: (p.left - bounds.left) / unit, r: (p.right - bounds.left) / unit, t: (p.top - bounds.top) / unit, b: (p.bottom - bounds.top) / unit })));
+        // A place in the widest part of one, away from everybody, as near to its middle as there is one: { x, y }, or null.
+        const onHill = () => {
+          const mine = inWorld(behind.key), wide = p => p.r - p.l, free = x => x > mine.l + 120 && x < mine.r - 170 && PLAYERS.every(id => Math.abs(here(id).x - x) > 110);
+          if (!mine) return null;
+          for (const { l, t, r, b } of inPage().map(parts => parts.reduce((a, b) => (wide(b) > wide(a) ? b : a))).filter(p => p.t < mine.t && p.b > mine.t - 20))
+            for (let off = 0; off <= (r - l) / 2 - 6; off += 4) for (const x of [(l + r) / 2 - off, (l + r) / 2 + off]) if (free(x)) return { x, y: (t + b) / 2, edge: mine.t };
+          return null;
+        };
+        await home(TWO);
+        await until('a hill on the window can be pressed into', () => (onHill() ? null : 'there is none'), 120000);
+        const hill = onHill(), under = onDesktop({ x: hill.x, y: hill.edge + 12 }), title = async () => (await windows.got(behind)).down;
+        // First what a person does there every day.
+        await point(under);
+        await sleep(300);
+        await isClear(under);
+        const there = thereNow(under), had = await title(), before = app.log.read();
+        await button(true); await sleep(100); await button(false);
+        await sleep(1000);
+        app.log.read();
+        const heard = pressedIn(app.log.since(before)), came = await title() - had;
+        if (came !== 1 || heard.ids.length || heard.lost) throw new Error(`the title bar at ${say(under)}, 12 px under the hill, got ${came} of 1 press, where ${there.text}${heard.ids.length ? `; it went to ${heard.ids.join(' and ')}` : heard.lost ? "; the app's window got it, which had nobody there" : ''}`);
+        const from = app.log.read(), at = { x: hill.x, y: hill.y }, who = await press(onDesktop(at), { above: true });
+        await goes(at, { x: at.x + inward(at.x) * 40, y: at.y - 40 });
+        for (const end = now() + 1000; last(from)?.state !== 'inHand' && now() < end;) await sleep(50);
+        if (last(from)?.state !== 'inHand') { await button(false); throw new Error(`no ball came out of the hill. The press ${(await who({ dragged: true })).text}`); }
+        const { r } = last(from), left = app.log.read();
+        await letGo({ x: at.x + inward(at.x) * 40, y: at.y - 40 });
+        const end = await ends(left);
+        onlyTheBall(await who({ dragged: true }));
+        return `one of ${u(2 * r)} px came out at ${u(at.x)},${u(at.y)}, and is ${end.state}; the title bar 12 px under the hill got its press`;
+      });
+      // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is behind the test's.
+      await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
+        await openSettings();
+        await byHand({ do: 'press', on: 'appentry' });
+        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
+        await home(TWO);
+        await openBehind(PLAYERS);
+        patience = 90000;                    // (no snow lies on that one yet)
+        const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
+        await goes(b, up);
+        const from = app.log.read();
+        await byHand({ do: 'press', on: 'weather' });
+        await until('the snow is switched off', () => (last(from)?.state === 'gone' ? null : `the ball is ${last()?.state}`), 3000);
+        const gone = app.log.read();
+        await goes(up, on);
+        await button(false);
+        const got = await who({ dragged: true });
+        onlyTheBall(got);
+        if (balls(gone).length) throw new Error(`it came back: ${last(gone).state} at ${last(gone).x},${last(gone).y}`);
+        return got.text;
+      });
+    } finally { await leavePointer(); }
   });
 
   // ---------- a life of their own ----------

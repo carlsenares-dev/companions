@@ -214,7 +214,8 @@ export function buildCompanion(design, p, now) {
 
   // Block limbs at right angles land on the pixel grid; the others are drawn turned. Either way
   // they're drawn in their order (a sword under the fist that grips it, an arm over the head).
-  const limbLayer = limb => { const cells = exactCells(limb); return cells ? { px: cells } : { limb }; };
+  // (`of`: the limb whose squares these are, before any mirroring.)
+  const limbLayer = limb => { const cells = exactCells(limb); return cells ? { px: cells, of: limb } : { limb }; };
   // What stays level however it's turned ("level" in its body: { "at": [x, y], "turns": letters }, the water in a
   // goldfish bowl): everything but those letters and a hat, which go round the point `at` (measured in squares from
   // the drawing's top left corner). A layer of its own, which drawTurned (companion.js) keeps upright.

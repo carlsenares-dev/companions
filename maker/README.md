@@ -182,12 +182,15 @@ In the editor (`editor/carrying.js`) that is a quiet line under the preview, "Yo
 
 Its limits:
   - A side made from the front gets what was colored, and else stays as it is. (Its body, its eyes and its limbs can move by a column or two with a stroke.) What was colored beside an eye is beside it there too, so between two eyes there can be less of it.
-  - A ready arm or leg goes further out with a wider body or a tail, unless something is in its way there. One that lies over the body stays where it was, and so does one that is partly hidden. What was colored lies over it then.
+  - A ready arm or leg goes further out with a wider body or a tail, and ready legs go down with what is colored under the body, unless something is in the way there. One that lies over the body stays where it was, and so does one that is partly hidden. What was colored lies over it then.
   - Of several rows that are alike nobody can say which one is missing in a picture. A stripe can be one row higher or lower there than a beginning would have it, and what was colored on the row that is missing isn't in that picture.
   - What was colored on an arm goes along with that arm: where it's raised, it isn't beside the body.
   - What hangs on something that moves by itself in a picture, and touches it nowhere there, stays out of that picture.
   - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer. (Once the companion is as it was again, there is.)
   - Where somebody moved half of a picture by a pixel, a stroke in rows of one color can be a pixel further on there.
+  - A picture that was turned over, or drawn anew as something else (a ball, the companion lying down), stays as it is: "unsure". One of a companion in a single color, or of only a few squares, can't be told from it, so there it can get a stroke in another place.
+  - After it got wider and that was carried, painting over the whole body can leave a few squares of the old color on a side made from the front, beside an eye or an arm. A color changed in the palette leaves none.
+  - An animation begun after some squares were erased can now and then lose a few more beside them (one in a hundred or so).
   - Asked again with the old `before`, a few companions of one color get something offered once more. With the new source as `before` that can't be.
 
 ### Beginning with one of ours

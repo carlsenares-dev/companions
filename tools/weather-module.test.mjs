@@ -36,6 +36,8 @@ class Canvas {
   set height(v) { this.h = v; this.ctx.log = []; }
   getContext() { return this.ctx; }
 }
+// (What engine/lost.js reads back: whether anything is painted there.)
+Context.prototype.getImageData = function () { return { data: [0, 0, 0, this.log.length ? 255 : 0] }; };
 const canvases = [];
 globalThis.document = { createElement: () => { const canvas = new Canvas(); canvases.push(canvas); return canvas; } };
 globalThis.window ??= { devicePixelRatio: 1 };
@@ -43,18 +45,19 @@ let calmPage = false;
 globalThis.matchMedia = () => ({ get matches() { return calmPage; } });
 
 const { env } = await import('../engine/core.js');
+const { look } = await import('../engine/lost.js');
 const { useClock } = await import('../engine/clock.js');
 const { hooks } = await import('../engine/hooks.js');
 const { holdIdle } = await import('../engine/companion.js');
 const world = await import('../engine/world.js');
 const { SNOW_WEATHER } = await import('../engine/weather/snow.js');
-const { showerAt: shower } = await import('../engine/weather/showers.js');
+const { showerAt: shower, strengthAt } = await import('../engine/weather/showers.js');
 const { createField } = await import('../engine/weather/field.js');
-const { createFlakes, startFlakes, stepFlakes, drawFlakes } = await import('../engine/weather/flakes.js');
+const { createFlakes, startFlakes, stepFlakes, drawNear } = await import('../engine/weather/flakes.js');
 const { createWeather, showerAt } = await import('../engine/weather/index.js');
 
 const SECOND = 1000, MINUTE = 60 * SECOND, NOON = Date.UTC(2026, 11, 22, 12), ASKED = 'only when asked for';      // (no word for how often: no shower of its own)
-const { colors, heights } = SNOW_WEATHER, S = 4, W = 1600, H = 900, FLOOR = H - 60;
+const { colors, heights, mounds } = SNOW_WEATHER, OVER = mounds.fine * Math.ceil(mounds.over), S = 4, W = 1600, H = 900, FLOOR = H - 60;
 const random = Math.random;
 const pages = [];
 afterEach(() => { for (const page of pages.splice(0)) page.weather.destroy(); holdIdle(false); calmPage = false; canvases.length = 0; useClock(null); Math.random = random; });
@@ -89,17 +92,18 @@ function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = fals
     play(ms, each = 33) { for (let t = 0; t < ms; t += each) page.frame(each); },
     // So much time of the weather goes by in few frames.
     pass(ms, step = 1900) { for (let left = ms; left > 0; left -= step) page.frame(33, Math.min(step, left)); },
-    snow: (more = {}) => weather.set({ kind: 'snow', often: ASKED, started: page.wall, ...more }),
+    // (With snow at the bottom, too: its switch is off for whoever hasn't touched it.)
+    snow: (more = {}) => weather.set({ kind: 'snow', often: ASKED, started: page.wall, bottom: true, ...more }),
     off: () => weather.set({ kind: 'off', often: ASKED, started: 0 }),
-    // What was drawn in the last frame: each heap's top edge -> its picture; the boxes in front of everything.
+    // What was drawn in the last frame: each heap's top edge -> its picture; the boxes of what is in the air, the flakes behind the companions and what falls off a window in front.
     heaps: () => page.layers.drawBehind.filter(([what]) => what === 'image'),
-    front: () => page.layers.drawFront,
-    // How many units are drawn of each column of the page (a row of pixels of a heap's own canvas is a unit), on the edge at height y.
+    air: () => [...page.layers.drawBehind.filter(([what, , , , , , color], i, all) => what === 'rect' && color !== colors.glint && all[i - 1]?.[6] !== colors.glint), ...page.layers.drawFront],
+    // How many units are drawn of each column of the page, on the edge at height y. (A pixel of a heap's own canvas is half a unit either way; the last rows of it, OVER of them, hang over the edge. Under all that it has the drift in front once more.)
     tall(y) {
       const columns = new Array(Math.ceil(W / S)).fill(0);
-      for (const [, sx, sy, sw, sh, dx, dy, , dh, , strip] of page.heaps()) {
-        if (dy + dh !== y || sh === 1) continue;           // (the thin line of shadow comes by itself)
-        for (const [, x, row, wide] of strip.ctx.log) if (row < sh) for (let c = x; c < x + wide; c++) { const k = Math.floor((dx + (c - sx) * S) / S); columns[k] = Math.max(columns[k], sh - row); }
+      for (const [, sx, , , sh, dx, dy, , dh, , strip] of page.heaps()) {
+        if (dy + dh !== y + OVER * S / 2) continue;
+        for (const [, x, row, wide] of strip.ctx.log) if (row < sh - OVER) for (let c = x; c < x + wide; c++) { const k = Math.floor((dx + (c - sx) * S / 2) / S); columns[k] = Math.max(columns[k], (sh - OVER - row) / 2); }
       }
       return columns;
     },
@@ -111,59 +115,79 @@ function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = fals
 const sum = list => list.reduce((a, b) => a + b, 0);
 const redrawn = () => sum(canvases.map(canvas => canvas.redrawn));
 const FLAKE = new Set([colors.under]);                     // (only flakes have this color)
-const bright = page => Math.max(0, ...page.front().filter(one => one[6] === colors.top).map(one => one[5]));
-const flakes = page => page.front().filter(([, , , , , , color]) => FLAKE.has(color)).length;
+const bright = page => Math.max(0, ...page.air().filter(one => one[6] === colors.top).map(one => one[5]));
+const plain = one => one[6] === colors.far && one[5] > 0.95;                                              // (the smallest near ones, without a shadow; the far ones are fainter)
+const flakes = page => page.air().filter(one => FLAKE.has(one[6]) || plain(one)).length;        // (the boxes they are made of; how many there are: counts())
+const many = page => page.weather.counts().flakes;
 // A companion as far as the weather looks at it: s units wide, standing at (x, y).
 const someone = (id, x = 300, y = A[1]) => ({ design: { id }, x, y, bbox: { l: x - 24, r: x + 24, t: y - 40, b: y }, babies: [] });
 
 test('it gives showerAt, for whoever wants to know when it snows', () => assert.equal(showerAt, shower));
 
 // ---------- the lying snow ----------
-test('a shower lays snow on window tops and the floor, in soft mounds, and nowhere else', () => {
-  const page = open();
-  page.snow(); page.frame();
-  assert.deepEqual(page.heaps(), [], 'nothing lies yet');
-  page.pass(4 * MINUTE);
-  for (const [y, l, r, most] of [[A[1], A[0] + 4, A[2] - 4, heights.window], [B[1], B[0] + 4, B[2] - 4, heights.window], [FLOOR, 0, W, heights.floor]]) {
-    const tall = page.tall(y), on = tall.slice(l / S, r / S);
-    assert.ok(Math.max(...on) >= most - 1 && Math.max(...on) <= most, `up to ${Math.max(...on)} of ${most} on the edge at ${y}`);
-    assert.ok(Math.min(...on.slice(2, -2)) >= 1, 'no hole in it');
-    assert.ok(new Set(on).size >= 3, 'not a flat bar');
-    assert.equal(sum(tall), sum(on), 'nothing beside the window');
-    on.forEach((units, c) => {
-      if (c) assert.ok(Math.abs(units - on[c - 1]) <= 2, `a soft slope at column ${c}`);
-      if (c > 1) assert.ok(!(on[c - 2] === units && on[c - 1] !== units), `no single tooth or gap at column ${c - 1}`);
-    });
-  }
-  assert.equal(page.errors.length, 0);
-});
-
-test('it is soft from the first seconds on, not a fence of single columns', () => {
-  const page = open();
-  page.snow(); page.pass(5 * SECOND, SECOND);
-  for (let s = 10; s <= 25; s += 5) {
-    page.pass(5 * SECOND, SECOND);
-    const tall = page.tall(FLOOR), steps = tall.filter((units, c) => c && units !== tall[c - 1]).length;
-    assert.ok(sum(tall) > 0, `after ${s} seconds something lies`);
-    assert.ok(steps < tall.length / 9, `${steps} steps in ${tall.length} columns after ${s} seconds`);
+test('a shower lays snow on window tops and at the bottom, in soft hills, and nowhere else', () => {
+  for (const windows of [APART, {}]) {
+    const page = open(windows);
+    page.snow(); page.frame();
+    assert.deepEqual(page.heaps(), [], 'nothing lies yet');
+    page.pass(5 * MINUTE);
+    for (const [y, l, r, most] of windows === APART ? [[A[1], A[0], A[2], heights.window], [B[1], B[0], B[2], heights.window]] : [[FLOOR, 0, W, heights.floor]]) {
+      const tall = page.tall(y), on = tall.slice(l / S, r / S), open = on.filter(units => units > 0);
+      assert.ok(Math.max(...on) >= most / 4 && Math.max(...on) <= most, `up to ${Math.max(...on)} of ${most} on the edge at ${y}`);
+      if (y !== FLOOR) assert.ok(Math.min(...on.slice(16, -16)) >= 0.5, 'no hole in it (toward the ends it runs out)');
+      else assert.ok(open.length > on.length / 4 && open.length < 0.8 * on.length, `at the bottom ${open.length} of ${on.length} columns, with bare ground between them`);
+      assert.ok(new Set(on).size >= 5, 'not a flat bar');
+      assert.equal(sum(tall), sum(on), 'nothing beside the window');
+    }
+    assert.equal(page.errors.length, 0);
+    page.weather.destroy();
   }
 });
 
-test('its pixels: white on top, bluish inside, shaded under a step down to the right, a thin line where it lies', () => {
+// How many halves of a unit are drawn on each half of a column of the heap at height y.
+const fineAt = (page, y) => { const strip = page.heaps().find(([, , , , sh, , dy, , dh]) => sh > 1 && dy + dh === y + OVER * S / 2)?.at(-1), n = strip?.width ?? 0, tall = new Array(n).fill(0), high = (strip?.height ?? 0) / 2 - OVER; for (const [, x, row, wide] of strip?.ctx.log ?? []) if (row < high) for (let k = x; k < x + wide; k++) tall[k] = Math.max(tall[k], high - row); return tall; };
+test('the first of it is thin and comes in a few wide patches, and at any time its line is calm: no single point, no fence', () => {
+  for (const wall of [0, 23, 61, 100, 142].map(late => NOON + late * SECOND)) for (let page = open(APART, { wall }), s = 5; s <= 90; s += 5) {
+    if (s === 5) page.snow();
+    page.pass(5 * SECOND, 250);
+    for (const y of [A[1], B[1]]) {
+      const fine = fineAt(page, y), runs = [];
+      for (const tall of fine) if (runs.at(-1)?.tall === tall) runs.at(-1).n++; else runs.push({ tall, n: 1 });
+      if (s <= 20) assert.ok(Math.max(0, ...fine) <= 5, `up to ${Math.max(...fine)} halves after ${s} s`);
+      runs.forEach(({ tall, n }, i) => {
+        const [l, r] = [runs[i - 1]?.tall, runs[i + 1]?.tall];
+        if (l !== undefined && r !== undefined && ((tall > l && tall > r) || (tall < l && tall < r))) assert.ok(n >= mounds.least * mounds.fine, `${tall} halves over ${n}, between ${l} and ${r}, after ${s} s`);
+      });
+    }
+  }
+});
+
+test('its pixels: a hint of blue along the very top, white under it, bluish inside and the drift in front a little darker; it runs out toward the ends, never lower than the round corner of the window, and nothing else is under it', () => {
   const page = open();
-  page.snow(); page.pass(4 * MINUTE);
-  const [big, line] = page.heaps().filter(([, , , , , , , , , , strip]) => strip === page.heaps()[0].at(-1)), strip = big.at(-1), rows = strip.height;
-  const at = (c, row) => strip.ctx.log.find(([, x, y, wide]) => y === row && c >= x && c < x + wide)?.at(-1) ?? null;
-  const tall = Array.from({ length: strip.width }, (_, c) => { let units = 0; while (at(c, rows - 2 - units)) units++; return units; });
-  tall.forEach((units, c) => {
-    if (!units) return;
-    assert.equal(at(c, rows - 1), colors.deep);
-    assert.equal(at(c, rows - 1 - units), colors.top);
-    for (let k = 1; k < units; k++) assert.equal(at(c, rows - 1 - k), k === units - 1 && tall[c + 1] < units ? colors.shade : colors.body, `column ${c}, unit ${k} of ${units}`);
-  });
-  const [, , , , , , y, , high] = line;
-  assert.equal(y + high, big[6] + big[8], 'at the bottom of the heap');
-  assert.ok(high < S, 'thinner than a unit');
+  page.snow(); page.pass(4 * MINUTE, 250);
+  const strip = page.heaps()[0].at(-1), rows = strip.height / 2, high = rows - OVER, all = page.heaps().filter(one => one.at(-1) === strip), [big] = all;
+  const at = (k, row) => strip.ctx.log.find(([, x, y, wide]) => y === row && k >= x && k < x + wide)?.at(-1) ?? null, order = [colors.edge, colors.top, colors.body, colors.front];
+  const seen = new Set(), hangs = [];
+  for (let k = 0; k < strip.width; k++) {
+    const its = Array.from({ length: rows }, (_, row) => at(k, row)), first = its.findIndex(Boolean), tall = high - first;
+    if (first < 0) { assert.ok(k < 0.1 * strip.width || k > 0.9 * strip.width, `no snow on ${k}`); continue; }
+    assert.ok(tall > 0, `only over the edge on ${k}`);
+    const over = its.slice(high).filter(Boolean).length, shown = its.slice(first, high + over);
+    assert.ok(shown.every((color, i) => color && (!i || order.indexOf(color) >= order.indexOf(shown[i - 1]))), `no hole in column ${k}, and one color under the other: ${shown}`);
+    assert.equal(shown[0], tall === 1 ? colors.body : tall === 2 ? colors.top : colors.edge); assert.ok(shown.filter(color => color === colors.edge).length <= 1);
+    for (const color of shown) seen.add(color);
+    if (over) hangs.push(k);
+    // The drift in front, once more under it: never higher than the snow itself, and nothing where that isn't.
+    const front = Array.from({ length: rows }, (_, row) => at(k, rows + row));
+    assert.ok(front.findIndex(Boolean) >= first && front.every((color, row) => !color || color === its[row]), `in front on ${k}`);
+  }
+  assert.equal(seen.size, 4);
+  // (As far as the corner is round.)
+  const round = 2 * (mounds.corner / S + 1);
+  assert.ok(hangs.every(k => k < round || k >= strip.width - round), `over the edge at ${hangs} of ${strip.width}`);
+  assert.deepEqual([all.length, big[6] + big[8]], [1, A[1] + OVER * S / 2]);
+  const floor = page.heaps().find(([, , , , , , y, , tall]) => y + tall === FLOOR + OVER * S / 2).at(-1), low = floor.height / 2;
+  assert.ok(floor.ctx.log.length > 20 && floor.ctx.log.every(([, , row]) => row % low < low - OVER), 'at the bottom of the screen there is no edge to hang over');
 });
 
 test('at another scale of the screen everything is drawn at the same place of the page', () => {
@@ -200,11 +224,12 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
   }
   assert.ok(redrawn() > 6, 'it was seen growing');
   page.pass(4 * MINUTE + 40 * SECOND); page.play(20 * SECOND);           // (over, and the last flake down)
+  page.pass(4 * MINUTE);                                                 // (and settled)
   let strips = redrawn();
   page.play(MINUTE);
   assert.equal(redrawn(), strips, 'lying');
   assert.equal(page.weather.level(), 'still');
-  for (let left = 44 * MINUTE; left > 0; left -= 1900) page.frame(33, 1900);
+  for (let left = 40 * MINUTE; left > 0; left -= 1900) page.frame(33, 1900);
   strips = canvases.map(canvas => canvas.redrawn);
   page.play(3 * MINUTE);
   canvases.forEach((canvas, i) => assert.ok(canvas.redrawn - strips[i] <= 37, `${canvas.redrawn - strips[i]} times in 3 minutes`));
@@ -215,14 +240,14 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
 
 test('for a measurement it says how many flakes are in the air, how many heaps show, and how many pictures of them it made', () => {
   const page = open();
-  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0 }, 'before its first frame');
+  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0, big: false }, 'before its first frame');
   page.snow(); page.pass(2 * MINUTE); page.play(SECOND);
   const falls = page.weather.counts(), before = redrawn();
   assert.equal(falls.heaps, new Set(page.heaps().map(one => one.at(-1))).size); assert.ok(falls.heaps > 1);
   assert.ok(falls.flakes >= flakes(page) && flakes(page) > 0, `${falls.flakes} in the air, ${flakes(page)} of them in front`);
   page.play(5 * SECOND);
   assert.equal(page.weather.counts().strips - falls.strips, redrawn() - before, 'each picture is counted once');
-  page.pass(4 * MINUTE); page.play(20 * SECOND);
+  page.pass(4 * MINUTE); page.play(20 * SECOND); page.pass(4 * MINUTE);
   const lies = page.weather.counts();
   assert.deepEqual([lies.flakes, lies.heaps], [0, falls.heaps]);
   page.play(MINUTE);
@@ -232,17 +257,18 @@ test('for a measurement it says how many flakes are in the air, how many heaps s
 test('a window that comes in front takes the snow behind it out of the picture at once, and gives it back when it leaves', () => {
   const page = open();
   page.snow(); page.pass(4 * MINUTE);
-  const free = page.tall(A[1]), over = [300, 100, 500, 600];
+  // (The picture from before may be a moment old: a pixel of it, half a unit, may have changed since.)
+  const free = page.tall(A[1]), over = [300, 100, 500, 600], same = (now, was) => assert.ok(now.length === was.length && now.every((units, k) => Math.abs(units - was[k]) <= 0.5), `${now} and ${was}`);
   page.see({ ...APART, c: over }); page.frame();
   const behind = page.tall(A[1]), from = over[0] / S, to = over[2] / S;
   assert.equal(sum(behind.slice(from, to)), 0);
-  assert.deepEqual([behind.slice(0, from - 6), behind.slice(to + 6)], [free.slice(0, from - 6), free.slice(to + 6)]);
+  same(behind.slice(0, from - 6), free.slice(0, from - 6)); same(behind.slice(to + 6), free.slice(to + 6));
   page.see({ ...APART, c: [1450, 100, 1550, 300] }); page.frame();
-  assert.deepEqual(page.tall(A[1]), free);
+  same(page.tall(A[1]), free);
 });
 
-test('in front of a window that reaches down to the floor only 3 units are drawn, in mounds there, too', () => {
-  const page = open({ a: A, big: [600, 0, 1600, FLOOR] });
+test('in front of a window that reaches down to the floor only 3 units are drawn, in hills there, too', () => {
+  const page = open({ big: [600, 0, 1600, FLOOR] });
   page.snow(); page.pass(4.8 * MINUTE);
   const low = page.tall(FLOOR).slice(600 / S, 1600 / S - 2), free = page.tall(FLOOR).slice(0, 590 / S);
   assert.ok(Math.max(...low) <= heights.under && Math.max(...low) >= 2, `${Math.max(...low)}`);
@@ -254,18 +280,75 @@ test('who stands in the snow has its lowest row in front of the feet; somebody f
   const page = open(APART, { cast: [someone('bit', 300)] });
   page.snow(); page.pass(2 * MINUTE);
   const rows = page.layers.drawFeet;
-  assert.deepEqual(rows.map(([, , , , sh]) => sh), [1, 1], 'one row and the line of shadow');
+  assert.ok(rows.length >= 1 && rows.every(([, , , , sh]) => sh <= 2 * (Math.ceil(mounds.hides * 40 / S) + mounds.bowl) + OVER), 'up to its belly, and what hangs over the edge');
   for (const [, , , , , x, , wide] of rows) assert.ok(x > 300 - 24 - S && x + wide < 300 + 24 + S, 'only there');
-  assert.equal(rows[0][6] + rows[0][8], A[1]);
+  assert.ok(rows.every(([, , , , , , y, , tall]) => y + tall === A[1] + OVER * S / 2));
   page.cast = [someone('bit', 300, A[1] + 20)]; page.frame();
   assert.deepEqual(page.layers.drawFeet, [], 'in the air');
   const mother = someone('bit', 1000, B[1] - 90); mother.babies = [{ c: someone('bit', 1000, B[1]) }];
   page.cast = [mother]; page.frame();
-  assert.equal(page.layers.drawFeet.length, 2, 'a little one, too');
+  assert.equal(page.layers.drawFeet.length, 1, 'a little one, too');
+});
+
+test('without the bottom switched on nothing lies there, and the flakes fall on past it; switched on and off again it goes in a few seconds', () => {
+  const page = open({ a: A });
+  page.snow({ bottom: false }); page.pass(3 * MINUTE); page.play(2 * SECOND);
+  assert.ok(sum(page.tall(A[1])) > 50 && sum(page.tall(FLOOR)) === 0);
+  let past = 0;
+  for (let i = 0; i < 60; i++) { page.play(100); past += heightsOf(page).filter(y => y > FLOOR + 2 * S).length; }
+  assert.ok(past > 10, `${past} below it`);
+  page.weather.set({ kind: 'snow', often: ASKED, started: page.wall, bottom: true }); page.pass(4 * MINUTE); page.play(100);
+  const lay = sum(page.tall(FLOOR)), window = sum(page.tall(A[1]));
+  assert.ok(lay > 100);
+  page.weather.set({ kind: 'snow', often: ASKED, started: page.wall - 6 * MINUTE, bottom: false });
+  page.play(SECOND);
+  assert.ok(sum(page.tall(FLOOR)) > 0.5 * lay, 'not at once');
+  page.play(11 * SECOND);
+  assert.equal(sum(page.tall(FLOOR)), 0); assert.ok(sum(page.tall(A[1])) >= window - 5, 'the windows keep theirs');
+});
+
+test('pictures of it that the browser has lost are drawn again from what lies there, the snowball\'s and the snowmen\'s too', () => {
+  const page = open();
+  page.snow(); page.pass(3 * MINUTE); page.frame();
+  look();
+  const before = page.heaps().map(one => one.at(-1).ctx.log.slice()), drawn = page.weather.counts().strips;
+  assert.ok(before.length && before.some(log => log.length));
+  page.wall += 0;
+  for (const canvas of canvases) canvas.ctx.log = [];
+  assert.equal(look(), true);
+  const { wall } = page;
+  page.draw();
+  assert.equal(page.wall, wall);
+  assert.deepEqual(page.heaps().map(one => one.at(-1).ctx.log), before, 'the same as before, at once');
+  assert.ok(page.weather.counts().strips > drawn);
+});
+
+test('with less motion some lies there from the first picture on, when somebody asks for it and when a page opens in the middle of it', () => {
+  const first = more => { const page = open(APART, more); page.snow({ started: NOON }); page.frame(); return sum(page.tall(A[1])); };
+  assert.equal(first(), 0);
+  calmPage = true;
+  assert.ok(first() > 0);
+  const opened = first({ wall: NOON + 2 * MINUTE });
+  calmPage = false;
+  assert.ok(opened > 100, `${opened}`);
+  assert.ok(first({ wall: NOON + 2 * MINUTE }) > 100, 'as with any');
+});
+
+test('the flakes are the same whoever else throws dice on the page', () => {
+  const seen = [1, 2].map(seed => {
+    const page = open();
+    Math.random = seed === 1 ? () => 0.5 : randomFrom(seedOf('another'));
+    page.snow(); page.play(4 * SECOND);
+    const air = page.air().map(one => one.slice(0, -1));
+    page.weather.destroy();
+    return air;
+  });
+  assert.ok(seen[0].length > 20);
+  assert.deepEqual(seen[1], seen[0]);
 });
 
 // ---------- the flakes ----------
-const heightsOf = page => page.front().filter(([, , , , , , color]) => color === colors.under).map(([, , y]) => y);
+const heightsOf = page => page.air().filter(([, , , , , , color]) => color === colors.under).map(([, , y]) => y);
 
 test('a shower somebody asked for is there at once, all over the page; one by itself comes in from the top', () => {
   const asked = open({});
@@ -276,7 +359,7 @@ test('a shower somebody asked for is there at once, all over the page; one by it
   let t = NOON;
   while (!shower(t, 'often', 0) || shower(t - SECOND, 'often', 0)) t += SECOND;
   const own = open({}, { wall: t - 2 * SECOND });
-  own.weather.set({ kind: 'snow', often: 'often', started: 0 });
+  own.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true });
   own.play(SECOND);
   assert.equal(own.weather.level(), 'still', 'before it begins');
   own.play(5 * SECOND);
@@ -285,7 +368,7 @@ test('a shower somebody asked for is there at once, all over the page; one by it
   own.weather.destroy();
   // A page that opens in the middle of one joins it.
   const later = open({}, { wall: shower(t, 'often', 0).start + MINUTE });
-  later.weather.set({ kind: 'snow', often: 'often', started: 0 }); later.play(1200);
+  later.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true }); later.play(1200);
   assert.ok(Math.max(...heightsOf(later)) > H / 2);
 });
 
@@ -299,12 +382,12 @@ test('when it is over the flakes fall on for 15 seconds, then fade within 2; fro
   page.play(3 * SECOND);
   assert.ok(bright(page) < 0.9 * SNOW_WEATHER.flakes.faint && bright(page) > 0.05, `fading: ${bright(page)}`);
   page.play(1500);
-  assert.deepEqual(page.front(), []); assert.equal(page.weather.level(), 'still');
+  assert.deepEqual(page.air(), []); assert.equal(page.weather.level(), 'still');
   assert.ok(page.heaps().length, 'the snow lies');
 });
 
 test('after a gap (the computer slept) nothing falls on from before it: the flakes are those of now, and what came off a window is down', () => {
-  const chunks = page => page.front().filter(one => one[6] === colors.shade).length;
+  const chunks = page => page.air().filter(one => one[6] === colors.shade).length;
   const falling = () => {                                  // (in the middle of a shower, and a window was just dragged)
     const page = open();
     page.snow(); page.pass(30 * SECOND); page.play(SECOND);
@@ -316,7 +399,7 @@ test('after a gap (the computer slept) nothing falls on from before it: the flak
   for (const away of [10 * MINUTE, 24 * 60 * MINUTE]) {
     const { page } = falling();
     page.frame(33, away);                                  // (dry by now)
-    assert.deepEqual(page.front(), []); assert.equal(page.weather.level(), 'still'); assert.equal(hooks.weather.falling(), false);
+    assert.deepEqual(page.air(), []); assert.equal(page.weather.level(), 'still'); assert.equal(hooks.weather.falling(), false);
     page.weather.destroy();
   }
   // It still snows, or again: flakes all over the page, coming softly like the first ones.
@@ -346,10 +429,10 @@ test('everything falls by the time that goes by: the same with many frames, with
   const seen = [[16], [32], [64], [16, 112, 48, 80]].map(steps => {
     const page = open(), go = ms => { for (let t = 0, i = 0; t < ms; t += steps[i++ % steps.length]) page.frame(steps[i % steps.length]); };
     page.snow(); page.frame(0); go(2048);
-    const near = page.front().filter(([, , , wide, high, , color]) => color === colors.top && wide === S && high === S).map(([, x, y]) => [x, y]);
+    const near = page.air().filter(([, , , wide, high, , color]) => color === colors.top && wide === S && high === S).map(([, x, y]) => [x, y]);
     page.see({ a: [140, 300, 740, 700], b: B });
-    page.pass(30 * SECOND); page.see({ a: [180, 300, 780, 700], b: B }); page.frame(0); go(512);
-    const lumps = page.front().filter(one => one[6] === colors.shade).map(([, x, y]) => [x, y]);
+    page.pass(4 * MINUTE); page.see({ a: [180, 300, 780, 700], b: B }); page.frame(0); go(512);
+    const lumps = page.air().filter(one => one[6] === colors.shade).map(([, x, y]) => [x, y]);
     page.weather.destroy();
     return { near, lumps };
   });
@@ -361,16 +444,25 @@ test('everything falls by the time that goes by: the same with many frames, with
   }
 });
 
+test('the smallest near ones are one box each, the others have their shadow', () => {
+  const boxes = look => {
+    const one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, thin: 1, sizes: [{ ...SNOW_WEATHER.flakes.sizes.find(size => !size.far && size.look === look), share: 1 }] } }, ctx = env.ctx = new Canvas().ctx;
+    const field = createField(one, S, W, H, NOON), some = createFlakes(one, S, W, H);
+    startFlakes(some, 0, true, field, 1); stepFlakes(some, field, [], 67, 1000); ctx.log = []; drawNear(some);
+    return ctx.log.length / some.seen;
+  };
+  assert.ok(Math.abs(boxes('grain') - 1) < 0.02 && Math.abs(boxes('dot') - 2) < 0.02, `${boxes('grain')} and ${boxes('dot')}`);
+});
+
 test('no flake jitters: one that moves aside goes on that way for a while before it comes back', () => {
-  const one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, per: W * H, far: 0, crosses: 0, sparkles: 0 } };
+  const dot = SNOW_WEATHER.flakes.sizes.find(({ look }) => look === 'dot'), one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, per: W * H / S / S, thin: 1, sizes: [{ ...dot, share: 1 }] } };
   let turns = 0;
   for (let seed = 0; seed < 60; seed++) for (const ms of [67, 33]) {
-    Math.random = randomFrom(seedOf(`flake ${seed}`));
     const ctx = env.ctx = new Canvas().ctx, field = createField(one, S, W, H, NOON), flake = createFlakes(one, S, W, H), ways = [];
     ctx.now.imageSmoothingEnabled = false;
-    startFlakes(flake, (seed % 5 - 2) / 10, true); flake.y[0] = 0;
+    startFlakes(flake, (seed % 5 - 2) / 10, true, field, seed); assert.equal(flake.n, 1); flake.y[0] = 0;
     for (let t = 0, was = null; t < 12 * SECOND; t += ms) {
-      stepFlakes(flake, field, [], ms, 1000 + t); ctx.log = []; drawFlakes(flake, 1000 + t);
+      stepFlakes(flake, field, [], ms, 1000 + t); ctx.log = []; drawNear(flake);
       const x = ctx.log.find(entry => entry[6] === colors.top)?.[1];
       if (x === undefined) break;
       const aside = was === null ? 0 : Math.sign(x - was);
@@ -380,6 +472,21 @@ test('no flake jitters: one that moves aside goes on that way for a while before
     for (let i = 1; i < ways.length; i++) if (ways[i][1] !== ways[i - 1][1]) { turns++; assert.ok(ways[i][0] - ways[i - 1][0] >= 330, `there and back within ${ways[i][0] - ways[i - 1][0]} ms`); }
   }
   assert.ok(turns > 20, `${turns} turns seen`);
+});
+
+test('a flake sways as far aside as its kind says, and comes back, however long the frames are', () => {
+  const dot = SNOW_WEATHER.flakes.sizes.find(({ look }) => look === 'dot'), { swing } = SNOW_WEATHER.flakes, tall = 40000;      // (a page so tall that it never comes down)
+  const one = { ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, per: W * tall / S / S, thin: 1, pace: [1, 1], sizes: [{ ...dot, share: 1 }] } };
+  for (const ms of [16.7, 33, 67, 250]) for (const seed of [1, 2, 3]) {
+    const field = createField(one, S, W, tall, NOON), flake = createFlakes(one, S, W, tall);
+    startFlakes(flake, 0, true, field, seed); assert.equal(flake.n, 1); flake.y[0] = 0; flake.x[0] = W / 2;
+    const round = swing / flake.beat[0], wide = dot.sway * S / 1000 * round / Math.PI, at = [];
+    for (let t = 0; t < 2 * round; t += ms) { stepFlakes(flake, field, [], ms, 1000 + t); at.push(flake.x[0]); }
+    const goes = Math.max(...at) - Math.min(...at), left = at[Math.round(round / ms)] - at[0];
+    assert.ok(Math.abs(goes - wide) < 0.03 * wide, `frames of ${ms} ms: ${goes.toFixed(2)} px aside, not ${wide.toFixed(2)}`);
+    assert.ok(Math.abs(left) < 0.05 * wide, `frames of ${ms} ms: ${left.toFixed(2)} px from where it began, once round`);
+    assert.ok(Math.abs(flake.y[0] - at.length * ms / 1000 * dot.speed * S) < 1, 'and down as fast as it says');
+  }
 });
 
 test('a flake is always somewhere on the page: blown or swaying over an edge by a hair, and one that begins right at it', () => {
@@ -419,16 +526,16 @@ test('far ones pass behind windows, near ones end where the snow lies, and over 
   let veil = 0, open2 = 0, frames = 0;
   for (let i = 0; i < 400; i++) {
     page.play(200, 100); frames++;
-    for (const [, x, y, wide, high, , color] of page.front()) {
+    for (const [, x, y, wide, high, , color] of page.air()) {
       if (color !== colors.top) continue;
-      if (wide === half && high === half) assert.ok(!inside([A[0] + S, A[1] + S, A[2] - S, A[3] - S], x, y) || page.front().some(([, x2, y2, w2]) => w2 > half && Math.abs(x - x2) <= 2 * S && Math.abs(y - y2) <= 2 * S), `a far one in front of a window at ${x}, ${y}`);
+      if (wide === half && high === half) assert.ok(!inside([A[0] + S, A[1] + S, A[2] - S, A[3] - S], x, y) || page.air().some(([, x2, y2, w2]) => w2 > half && Math.abs(x - x2) <= 2 * S && Math.abs(y - y2) <= 2 * S), `a far one in front of a window at ${x}, ${y}`);
       if (wide !== S || high !== S) continue;
       assert.ok(!inside([A[0] + 2 * S, A[1] + S, A[2] - 2 * S, A[3]], x, y), `a near one below the window's top at ${x}, ${y}`);
       if (inside([800, 0, 1600, 280], x, y)) veil++; else if (inside([0, 0, 800, 280], x, y)) open2++;
     }
   }
-  const share = veil / open2;
-  assert.ok(share > 0.2 && share < 0.6, `${share.toFixed(2)} of them over ${frames} frames`);
+  const share = veil / open2, { veil: wanted } = SNOW_WEATHER.flakes;
+  assert.ok(share > 0.5 * wanted && share < 1.6 * wanted && wanted < 0.1, `${share.toFixed(3)} of them over ${frames} frames, ${wanted} wanted`);
 });
 
 const NONE = {
@@ -441,7 +548,7 @@ for (const [why, rule] of Object.entries(NONE)) test(`no flakes, and the snow st
   const page = open();
   rule(page);
   page.snow(); page.play(3 * SECOND);
-  assert.deepEqual(page.front(), []); assert.equal(page.weather.level(), 'still'); assert.equal(hooks.weather.falling(), false);
+  assert.deepEqual(page.air(), []); assert.equal(page.weather.level(), 'still'); assert.equal(hooks.weather.falling(), false);
   page.pass(MINUTE);
   assert.ok(sum(page.tall(A[1])) > 100);
   // In the middle of one: those in the air go, and come back.
@@ -451,10 +558,10 @@ for (const [why, rule] of Object.entries(NONE)) test(`no flakes, and the snow st
   assert.ok(flakes(other) && hooks.weather.falling());
   rule(other); other.play(1100);
   if (why.startsWith('nobody') || why.startsWith('a computer')) {
-    assert.deepEqual(other.front(), []);
+    assert.deepEqual(other.air(), []);
     Object.assign(other, { idle: 0, saving: false }); other.play(3 * SECOND);
     assert.ok(flakes(other));
-  } else assert.deepEqual(other.front(), []);
+  } else assert.deepEqual(other.air(), []);
 });
 
 test('a page whose frames take too long gets none for the rest of the shower, and some again in the next', () => {
@@ -462,62 +569,267 @@ test('a page whose frames take too long gets none for the rest of the shower, an
   page.snow(); page.play(6 * SECOND);
   assert.ok(flakes(page), 'just quick enough');
   page.busy = SNOW_WEATHER.without.slow + 1; page.play(5 * SECOND);
-  assert.deepEqual(page.front(), []);
+  assert.deepEqual(page.air(), []);
   page.busy = 1; page.play(10 * SECOND);
-  assert.deepEqual(page.front(), [], 'not in this one');
+  assert.deepEqual(page.air(), [], 'not in this one');
   page.pass(6 * MINUTE);
   page.snow(); page.play(3 * SECOND);
   assert.ok(flakes(page));
+});
+
+// ---------- a big snowfall ----------
+// (One asked for 100 ms after noon is one. Its flakes are a second set, drawn as strongly as there is of it: by that they are told from the others here.)
+const BIG = NOON + 100;
+const shares = page => [...new Set(page.air().filter(one => one[6] === colors.under).map(one => one[5]))].sort();
+const share = page => { const all = shares(page); assert.ok(all.length <= 2 && (!all.length || all.at(-1) === 1), `${all}`); return all.length === 2 ? all[0] : null; };
+test('a big snowfall begins like any other, has up to a third more flakes after 40 seconds, and calms down in its last 40', () => {
+  assert.ok(shower(BIG, ASKED, BIG).heavy && !shower(NOON, ASKED, NOON).heavy);
+  const few = open({}), count = { few: [], many: [] };
+  few.snow(); few.play(3 * SECOND);
+  const first = flakes(few);
+  few.play(57 * SECOND);
+  for (let i = 0; i < 60; i++) { few.play(500, 100); count.few.push(many(few)); }
+  few.weather.destroy();
+  const page = open({}, { wall: BIG }), strength = () => strengthAt(page.wall, ASKED, BIG);
+  page.snow(); page.play(3 * SECOND);
+  const now = page.air().filter(one => (one[6] === colors.under && one[5] === 1) || plain(one)).length;
+  assert.ok(Math.abs(now - first) <= 0.15 * first, `${now} flakes after three seconds, else ${first}`);
+  assert.ok(share(page) < 0.1, 'and the others hardly show');
+  // There is as much of it as there should be, and never a jump.
+  for (let was = share(page) ?? 0; page.wall < BIG + 39 * SECOND;) { page.frame(); const now = share(page) ?? was; assert.ok(Math.abs(now - was) <= 33 / 40000 + 1e-6, `from ${was} to ${now}`); assert.ok(Math.abs(now - strength()) < 0.01); was = now; }
+  page.play(21 * SECOND);
+  assert.deepEqual(shares(page), [1]);
+  for (let i = 0; i < 60; i++) { page.play(500, 100); count.many.push(many(page)); }
+  const times = sum(count.many) / sum(count.few);
+  assert.ok(times > 1.15 && times < 1.45, `${times} times as many`);
+  const made = more => createFlakes({ ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, ...more } }, S, W, H).n;
+  assert.ok(made() + made(SNOW_WEATHER.heavier) <= W * H / 500, 'one per 500 square pixels at most');
+  page.play(BIG + 4 * MINUTE + 40 * SECOND - page.wall);
+  assert.ok(Math.abs(share(page) - 0.5) < 0.01, `${share(page)} of it 20 seconds before the end`);
+  page.play(20 * SECOND);
+  assert.deepEqual(shares(page), [1], 'the ordinary ones fall on');
+  page.play(17 * SECOND);
+  assert.deepEqual(page.air(), []); assert.equal(page.weather.level(), 'still');
+});
+
+// (What they cost goes with how many there are: a frame moves and draws each of them.)
+test('a big snowfall adds a third as many flakes at most, on any page and with less motion, too, and larger and faster ones', () => {
+  const { flakes: plain, heavier, calmer, heavierCalm } = SNOW_WEATHER, calm = { ...plain, ...calmer };
+  const made = (own, of) => createFlakes({ ...SNOW_WEATHER, flakes: own }, ...of).n, pages = [[2, 1280, 720], [3, 1280, 720], [3, 1920, 1080], [6, 1920, 1080], [4, 3840, 2160]];
+  for (const of of pages) for (const [name, own, more] of [['with all motion', plain, { ...plain, ...heavier }], ['with less', calm, { ...plain, ...heavier, ...calmer, ...heavierCalm }]]) {
+    const few = made(own, of), added = made(more, of);
+    assert.ok(added > 0.25 * few && added <= few / 3 + 1, `${name}, ${of}: ${added} on top of ${few}`);
+  }
+  const near = own => own.sizes.filter(({ far }) => !far), mean = (own, what) => sum(near(own).map(one => one.share * what(one))) / sum(near(own).map(one => one.share)), pace = own => (own.pace[0] + own.pace[1]) / 2;
+  const large = one => (one.look === 'round' ? 1 : 0), fast = own => pace(own) * mean(own, one => one.speed);
+  assert.ok(mean(heavier, large) > 3 * mean(plain, large), 'large ones');
+  assert.ok(fast(heavier) > 1.5 * fast(plain), `${fast(heavier)} units a second, else ${fast(plain)}`);
+});
+
+test('a page that opens in the middle of one, or comes back to it, has all of it at once; one asked for in the middle of another, or on without that one, changes nothing at once', () => {
+  let t = NOON;
+  while (!shower(t, 'often', 0)?.heavy) t += MINUTE;
+  const { start, end } = shower(t, 'often', 0), middle = (start + end) / 2;
+  const own = () => { const page = open({}, { wall: middle - 30 * SECOND }); page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true }); page.play(1100); return page; };
+  const page = own();
+  assert.deepEqual(shares(page), [1]);
+  const all = flakes(page);
+  page.frame(33, 5 * SECOND);
+  assert.equal(shares(page).length, 1, 'they appear together'); page.play(1100);
+  assert.ok(shares(page).length === 1 && flakes(page) > 0.8 * all);
+  // An ordinary one is wanted now, and then one that is big itself.
+  for (const heavy of [false, true]) {
+    const other = own();
+    let started = other.wall;
+    while (!!shower(started, ASKED, started).heavy !== heavy) started++;
+    other.wall = started;
+    other.weather.set({ kind: 'snow', often: 'often', started, bottom: true });
+    let was = 1;
+    const calmly = () => { for (let i = 0; i < 600; i++) { other.frame(); const now = share(other) ?? was; assert.ok(Math.abs(now - was) <= 33 / 40000 + 1e-6, `from ${was} to ${now}`); was = now; } };
+    calmly();
+    assert.ok(flakes(other) > 0.75 * all, `${flakes(other)} of ${all}`);
+    // Only the one asked for from now on: there is less of it at once, and that shows by and by.
+    other.weather.set({ kind: 'snow', often: ASKED, started, bottom: true });
+    calmly();
+    assert.ok(Math.abs(was - (heavy ? 0.99 : 0.5)) < 0.02, `${was} after 20 seconds`);     // (a big one has grown as far itself by then)
+  }
+});
+
+test('where the frames take too long the flakes of a big one go within a second for the rest of it; if that isn\'t enough, all of them do', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(60 * SECOND);
+  const all = flakes(page);
+  // (It takes the average of two seconds: those in which it began to take long may be over in the middle of it.)
+  page.busy = SNOW_WEATHER.without.slow + 1;
+  for (let i = 0; i < 125 && share(page) === null; i++) page.frame();
+  assert.ok(share(page) > 0.9 && share(page) < 1, `they fade: ${share(page)}`);
+  page.busy = 1; page.play(1100);
+  assert.deepEqual(shares(page), [1]);
+  assert.ok(flakes(page) < 0.7 * all && flakes(page) > 0.4 * all, `${flakes(page)} of ${all} are left`);
+  page.play(30 * SECOND);
+  assert.ok(flakes(page) < 0.7 * all, 'not again in this one');
+  // The measuring begins again only when they are gone: a second for that, and two of frames that are still too long.
+  page.busy = SNOW_WEATHER.without.slow + 1; page.play(5.5 * SECOND);
+  assert.deepEqual(page.air(), []);
+  // The next one has them again.
+  page.busy = 1; page.pass(6 * MINUTE);
+  while (!shower(page.wall, ASKED, page.wall).heavy) page.wall++;
+  page.snow(); page.play(60 * SECOND);
+  assert.ok(flakes(page) > 0.8 * all, `${flakes(page)} of ${all}`);
+  // Too slow all along, from the middle of one on: two seconds until that is known, one in which they go, and only from then on two more for the ordinary ones.
+  const late = open({}, { wall: BIG + MINUTE, busy: SNOW_WEATHER.without.slow + 1 });
+  late.weather.set({ kind: 'snow', often: ASKED, started: BIG, bottom: true }); late.play(4.7 * SECOND);
+  assert.deepEqual(shares(late), [1], 'the ordinary ones are all there');
+  late.play(1.6 * SECOND);
+  assert.deepEqual(late.air(), []);
+  const slow = open({}, { wall: BIG, busy: SNOW_WEATHER.without.slow + 1 });
+  slow.snow(); slow.play(2500);
+  assert.ok(flakes(slow) > 0, 'an ordinary shower first');
+  slow.play(4 * SECOND);
+  assert.deepEqual(slow.air(), []);
+});
+
+// The near ones, small and large, by the shadow under each: [x, y].
+const under = (page, wide, high = wide) => page.air().filter(([, , , w, h, , color]) => color === colors.under && w === wide && h === high).map(([, x, y]) => [x, y]);
+test('in a big snowfall there are faster flakes than in any other, and gusts of wind that swell and drop blow all of them aside', () => {
+  // Every small near one that can be found again 198 ms later: how far aside and how far down it went, those as slow as only the ordinary ones are and those faster than these can be.
+  const at = wall => {
+    const page = open({}, { wall }), aside = { slow: [], fast: [] };
+    page.snow(); page.play(60 * SECOND);
+    let n = 0, fast = 0;
+    for (let i = 0; i < 24; i++) {                         // (a second each: three gusts)
+      const went = { slow: [0, 0], fast: [0, 0] };
+      for (let k = 0; k < 5; k++) {
+        const before = under(page, S);
+        page.play(198);
+        const now = under(page, S);
+        for (const [x, y] of before) {
+          const there = now.filter(([a, b]) => Math.abs(a - x) < 14 && b > y && b < y + 24);
+          if (there.length !== 1) continue;
+          const [[a, b]] = there, speed = (b - y) / 0.198, one = speed < 48 ? went.slow : speed > 62 ? went.fast : null;
+          n++; fast += speed > 62;
+          if (one) { one[0] += a - x; one[1] += b - y; }
+        }
+      }
+      for (const [name, [x, y]] of Object.entries(went)) if (y) aside[name].push(x / y);
+    }
+    page.weather.destroy();
+    const range = list => (list.length ? Math.max(...list) - Math.min(...list) : 0);
+    return { fast: fast / n, slow: range(aside.slow), quick: range(aside.fast) };
+  };
+  const ordinary = at(NOON), big = at(BIG);
+  assert.ok(ordinary.fast < 0.002, `${ordinary.fast}`);       // (now and then another one is taken for it)
+  assert.ok(big.fast > 0.1, `${big.fast} of them are faster`);
+  assert.ok(big.slow > 0.15 && big.slow > 1.8 * ordinary.slow, `the ordinary ones: ${big.slow} aside, else ${ordinary.slow}`);
+  assert.ok(big.quick > 0.15, `the others: ${big.quick}`);
+});
+test('more of them are large ones, too', () => {
+  const large = wall => { const page = open({}, { wall }); let small = 0, big = 0; page.snow(); page.play(60 * SECOND, 100); for (let i = 0; i < 100; i++) { page.play(600, 100); small += page.air().filter(plain).length; big += under(page, S).length + under(page, 3 * S / 2, S / 2).length; } page.weather.destroy(); return big / (big + small); };
+  const ordinary = large(NOON), big = large(BIG);
+  assert.ok(big > 1.08 * ordinary, `${big} of the near ones, else ${ordinary}`);
+});
+test('its flakes are made anew for another size of the companions, and gone at once where everything is held still', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(60 * SECOND);
+  env.S = 5; page.play(3 * SECOND);
+  assert.ok(under(page, 5).length > 20); assert.deepEqual(under(page, S), [], 'none is as large as before');
+  env.S = S;
+  const held = open({}, { wall: BIG });
+  held.snow(); held.play(60 * SECOND);
+  holdIdle(true); held.frame();
+  assert.deepEqual(held.air(), []);
+});
+
+test('switched off in the middle of a big one, all of them are gone within a second; and over a window that somebody reads few of them fall', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(50 * SECOND); page.off(); page.play(1100);
+  assert.deepEqual(page.air(), []);
+  const veil = wall => { const over = open({ full: [0, 0, W, FLOOR] }, { wall }); let n = 0; over.snow(); over.play(60 * SECOND, 100); for (let i = 0; i < 300; i++) { over.play(200, 100); n += flakes(over); } over.weather.destroy(); return n / 300; };
+  const ordinary = veil(NOON), big = veil(BIG);
+  assert.ok(big > ordinary && big < 1.4 * ordinary, `${big} on average, else ${ordinary}`);
+});
+
+test('switched off in the middle of a big one, and another size right after that: it is over all the same', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(50 * SECOND);
+  page.off(); page.frame(); env.S = 5; page.frame(); page.play(12 * SECOND);
+  env.S = S;
+  assert.equal(page.weather.over(), true);
+});
+
+test('with less motion a big one is a few more flakes, which fall straight down, no faster than any', () => {
+  calmPage = true;
+  const at = wall => {
+    const page = open({}, { wall }), columns = new Set();
+    let n = 0, fastest = 0;
+    page.snow(); page.play(60 * SECOND);
+    const places = () => page.air().filter(one => one[6] === colors.under && one[3] === S && one[4] === S).map(([, x, y]) => [x, y]);
+    for (let i = 0; i < 100; i++) {
+      const before = new Map(places());
+      page.play(198);
+      for (const [x, y] of places()) if (before.has(x) && y > before.get(x)) fastest = Math.max(fastest, (y - before.get(x)) / 0.198);
+      for (const [x] of places()) columns.add(x);
+      n += many(page);
+    }
+    page.weather.destroy();
+    return { n: n / 100, columns: columns.size, fastest };
+  };
+  const ordinary = at(NOON), big = at(BIG);
+  assert.ok(big.n > 1.2 * ordinary.n && big.n < 1.8 * ordinary.n, `${big.n} on average, else ${ordinary.n}`);
+  // (A flake keeps its column all the way down: hardly more columns than flakes that came.)
+  assert.ok(big.columns < 2 * ordinary.columns + 10, `${big.columns} columns, else ${ordinary.columns}`);
+  assert.ok(big.fastest <= 14 * 1.25 * S + 6, `${big.fastest} pixels a second`);
 });
 
 // ---------- what falls off a window ----------
 test('a dragged window loses most of its snow, which falls and comes to lie below; the frames are asked for until it is down', () => {
   const page = open({ a: [100, 300, 700, 600], b: B });
   page.snow(); page.pass(30 * SECOND); page.wall += 0;
-  page.weather.set({ kind: 'snow', often: ASKED, started: 0 }); page.play(20 * SECOND);        // (over, and the flakes gone)
+  page.weather.set({ kind: 'snow', often: ASKED, started: 0, bottom: true }); page.play(20 * SECOND);        // (over, and the flakes gone)
   assert.equal(page.weather.level(), 'still');
   const before = sum(page.tall(300)), floor = sum(page.tall(FLOOR));
-  assert.deepEqual(page.front(), []);
+  assert.deepEqual(page.air(), []);
   page.see({ a: [130, 300, 730, 600], b: B }); page.frame();
   assert.equal(page.weather.level(), 'active');
   page.play(100);
-  assert.ok(page.front().length > 20, 'it falls');
+  assert.ok(page.air().length > 20, 'it falls');
   assert.ok(sum(page.tall(300)) < 0.6 * before);
   page.play(4 * SECOND);
-  assert.deepEqual(page.front(), []); assert.equal(page.weather.level(), 'still');
+  assert.deepEqual(page.air(), []); assert.equal(page.weather.level(), 'still');
   assert.ok(sum(page.tall(FLOOR)) > floor, 'some of it lies on the floor now');
 });
 
-test('a computer set to less motion: far fewer flakes, which fall straight down and do not twinkle; also when that changes while it snows', () => {
-  const shapes = page => page.front().map(([, x, y, wide, high, , color]) => ({ x, y, wide, high, color })).filter(q => q.color === colors.top);
-  const ways = page => {                                     // how far aside flakes are after two seconds: the columns taken then and before
-    const before = new Set(shapes(page).map(q => q.x)); page.play(2 * SECOND);
+test('a computer set to less motion: far fewer flakes, which fall straight down; also when that changes while it snows', () => {
+  const shapes = page => page.air().map(([, x, y, wide, high, , color]) => ({ x, y, wide, high, color })).filter(q => q.color === colors.top);
+  const ways = page => {                                     // how far aside flakes are after a second: the columns taken then and before
+    const before = new Set(shapes(page).map(q => q.x)); page.play(SECOND);
     return shapes(page).filter(q => !before.has(q.x)).length / shapes(page).length;
   };
-  const page = open();
-  page.snow(); page.play(3 * SECOND);
-  const many = shapes(page).length;
+  const page = open({});                                   // (and none comes down on anything: it would lie there for a moment, in the middle of a column)
+  page.snow({ bottom: false }); page.play(3 * SECOND);
+  const all = many(page);
   assert.ok(ways(page) > 0.5, 'they drift');
   calmPage = true; page.play(3 * SECOND);
-  const few = shapes(page).length;
-  assert.ok(few > 0 && few < many / 2, `${few} of ${many}`);
+  const few = many(page);
+  assert.ok(few > 0 && few < all / 2, `${few} of ${all}`);
   assert.ok(hooks.weather.falling() && page.weather.level() === 'drift');
-  assert.ok(ways(page) < 0.2, 'they fall straight');
+  const aside = ways(page);
+  assert.ok(aside < 0.2, `they fall straight: ${aside} are elsewhere`);
   calmPage = false; page.play(3 * SECOND);
-  assert.ok(shapes(page).length > many / 2);
+  assert.ok(many(page) > all / 2);
 });
 
 test('the snow of a closed window hangs a moment, asking for frames, and falls; where everything is held still it is simply gone', () => {
   for (const calm of [false, true]) {
     const page = open({ a: A, b: B });
     page.snow(); page.pass(30 * SECOND);
-    page.weather.set({ kind: 'snow', often: ASKED, started: 0 }); page.play(20 * SECOND);
+    page.weather.set({ kind: 'snow', often: ASKED, started: 0, bottom: true }); page.play(20 * SECOND);
     holdIdle(calm);
     page.see({ b: B }); page.frame();
     assert.ok(sum(page.tall(A[1])) > 0, 'it hangs'); assert.equal(page.weather.level(), 'active');
     page.play(300);
     assert.equal(sum(page.tall(A[1])), 0);
-    assert.equal(page.front().length > 0, !calm);
+    assert.equal(page.air().length > 0, !calm);
     if (calm) assert.equal(page.weather.level(), 'still');
     page.weather.destroy(); holdIdle(false);
   }
@@ -525,40 +837,46 @@ test('the snow of a closed window hangs a moment, asking for frames, and falls; 
 
 test('a closed window without snow to be seen on it asks for no frames: it had none, or all of it was behind another one', () => {
   const page = open(), levels = () => { const seen = new Set(); for (let i = 0; i < 20; i++) { page.frame(); seen.add(page.weather.level()); } return [...seen]; };
-  page.weather.set({ kind: 'snow', often: ASKED, started: 0 }); page.frame();
+  page.weather.set({ kind: 'snow', often: ASKED, started: 0, bottom: true }); page.frame();
   page.see({ b: B });
   assert.deepEqual(levels(), ['still'], 'nothing has fallen yet');
   page.see({ a: A, b: B, c: [90, 200, 720, 720] }); page.frame();
   page.see({ a: A, b: B }); page.snow(); page.pass(MINUTE);
-  page.weather.set({ kind: 'snow', often: ASKED, started: 0 }); page.play(20 * SECOND);      // (over, and the flakes gone)
+  page.weather.set({ kind: 'snow', often: ASKED, started: 0, bottom: true }); page.play(20 * SECOND);      // (over, and the flakes gone)
   const before = sum(page.tall(A[1]));
   assert.ok(before > 100);
   page.see({ a: A, b: B, c: [90, 200, 720, 720] }); page.frame();
   assert.equal(sum(page.tall(A[1])), 0);
   page.see({ b: B, c: [90, 200, 720, 720] });
   assert.deepEqual(levels(), ['still'], 'nobody could see it fall');
-  assert.deepEqual(page.front(), []);
+  assert.deepEqual(page.air(), []);
 });
 
 // ---------- the choices ----------
 test('"how often" changed in the middle of a shower neither loses nor adds snow that fell before', () => {
   let t = NOON;
   while (!shower(t, 'often', 0) || shower(t, 'rarely', 0) || shower(t - SECOND, 'often', 0)) t += SECOND;
-  const page = open(APART, { wall: t });
-  page.weather.set({ kind: 'snow', often: 'often', started: 0 });
+  // What lies there after as long when nobody changes anything.
+  const still = open({}, { wall: t });
+  still.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true });
+  still.frame(); still.pass(6 * SECOND, SECOND); still.wall += 30 * SECOND; still.frame();
+  const whole = sum(still.tall(FLOOR));
+  still.weather.destroy();
+  const page = open({}, { wall: t });
+  page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true });
   page.frame(); page.pass(6 * SECOND, SECOND);
   const early = sum(page.tall(FLOOR));
   page.wall += 30 * SECOND;                                // (the computer slept, and the choice came before the next frame)
-  page.weather.set({ kind: 'snow', often: 'rarely', started: 0 });
+  page.weather.set({ kind: 'snow', often: 'rarely', started: 0, bottom: true });
   assert.equal(shower(page.wall, 'rarely', 0), null);
   page.frame();
   const grown = sum(page.tall(FLOOR));
-  assert.ok(grown > early + 300, `what fell meanwhile lies there, too: ${early}, then ${grown}`);
+  assert.ok(grown > early + 40 && Math.abs(grown - whole) < 10, `what fell meanwhile lies there, too: ${early}, then ${grown}, and ${whole} with nothing changed`);
   page.play(20 * SECOND);
-  assert.equal(sum(page.tall(FLOOR)), grown, 'and nothing comes on top');
+  assert.ok(Math.abs(sum(page.tall(FLOOR)) - grown) < 0.05 * grown, 'and nothing comes on top, it only settles');
   assert.equal(page.weather.level(), 'still', 'it ended like any other');
   page.wall += 30 * SECOND;
-  page.weather.set({ kind: 'snow', often: 'often', started: 0 }); page.frame();
+  page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true }); page.frame();
   assert.ok(sum(page.tall(FLOOR)) < grown + 30, 'what would have fallen with the new choice did not');
 });
 
@@ -568,7 +886,7 @@ test('switched off, the flakes are gone within a second and the snow within ten;
   page.off(); page.frame();
   assert.equal(page.weather.over(), false); assert.equal(page.weather.level(), 'active');
   page.play(SECOND);
-  assert.deepEqual(page.front(), []); assert.ok(page.heaps().length); assert.equal(page.weather.level(), 'active');
+  assert.deepEqual(page.air(), []); assert.ok(page.heaps().length); assert.equal(page.weather.level(), 'active');
   page.play(9500);
   assert.equal(page.weather.over(), true); assert.equal(page.weather.level(), 'still');
   assert.deepEqual(page.heaps(), []);
@@ -586,22 +904,28 @@ test('switched on again while it is cleared away, it goes on with what still lie
   const page = open();
   page.snow(); page.pass(4 * MINUTE); page.play(SECOND);
   const full = sum(page.tall(FLOOR));
-  page.off(); page.play(4 * SECOND);
+  page.off(); page.play(2 * SECOND);
   const left = sum(page.tall(FLOOR));
   assert.ok(left > 0 && left < full);
   page.snow(); page.play(2 * SECOND);
   assert.equal(page.weather.over(), false);
   assert.ok(flakes(page));
-  assert.ok(sum(page.tall(FLOOR)) >= left, `${sum(page.tall(FLOOR))} of ${left}`);
+  assert.ok(sum(page.tall(FLOOR)) >= 0.9 * left, `${sum(page.tall(FLOOR))} of ${left}`);
 });
 
-test('another size of the page or of the companions begins again, without snow', () => {
-  const page = open();
-  page.snow(); page.pass(MINUTE);
+test('another size of the page or of the companions begins again, with what fell since the shower began', () => {
+  const page = open({ a: [100, 300, 400, 700], b: [1200, 400, 1500, 750] });
+  page.snow(); page.pass(4 * MINUTE);
+  const lay = sum(page.tall(FLOOR));
   env.S = 5; page.frame();
-  assert.deepEqual(page.heaps(), []);
+  assert.equal(new Set(page.heaps().map(one => one.at(-1))).size, 3, 'on every edge');
   page.play(2 * SECOND);
   assert.ok(flakes(page), 'it still snows');
+  env.S = S; page.frame();
+  assert.ok(Math.abs(sum(page.tall(FLOOR)) - lay) < 0.25 * lay, `${sum(page.tall(FLOOR))} units, before it ${lay}`);
+  // Dry, there is nothing to begin with.
+  page.pass(6 * MINUTE); env.S = 5; page.frame();
+  assert.deepEqual(page.heaps(), []);
 });
 
 test('destroy gives everything back, also a second time, and leaves what isn\'t its own', () => {
@@ -643,23 +967,23 @@ test('a shower that begins by itself is told of once a flake can be seen, not wh
     for (const seed of ['one', 'two', 'three', 'four', 'five']) {
       const page = open({}, { wall: t - SECOND, cast: [napper('a')], ceiling }), watcher = someone('b');
       Math.random = randomFrom(seedOf(seed));
-      page.weather.set({ kind: 'snow', often: 'often', started: 0 });
+      page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true });
       for (let i = 0, told = false; !told; i++) {
         page.frame(); told = hooks.weather.falling();
-        const lowest = Math.max(-H, ...page.front().filter(one => one[5] > 0 && one[6] !== colors.under).map(([, , y]) => y)), what = `frame ${i}, the screen from ${ceiling}, the lowest flake at ${lowest}`;
-        assert.ok(told ? lowest >= ceiling : lowest <= ceiling, what);
+        const lowest = Math.max(-H, ...page.air().filter(one => one[5] > 0 && one[6] !== colors.under).map(([, , y]) => y)), what = `frame ${i}, the screen from ${ceiling}, the lowest flake at ${lowest}`;
+        assert.ok(told ? lowest >= ceiling : lowest < ceiling + 1.5 * S, what);      // (a large one reaches a little below the place where it is)
         assert.equal(page.cast[0].wakeRequest === true, told, what);
         if (!told) { assert.equal(hooks.weather.notice(watcher), null); if (page.weather.level() === 'drift') hidden++; }
       }
       page.weather.destroy();
     }
-    assert.ok(hidden > 5, `${hidden} frames with flakes in the air that nobody can see`);
+    if (ceiling) assert.ok(hidden > 5, `${hidden} frames with flakes in the air that nobody can see`);      // (there are so many that one is right at the top of the page)
   }
 });
 
 test('flakes behind a window are not seen: who naps sleeps on, and noticing begins when it is out of the way', () => {
-  const { flakes: rules } = SNOW_WEATHER, { far } = rules;
-  rules.far = 1;                                           // (all of them behind the windows)
+  const { flakes: rules } = SNOW_WEATHER, { sizes } = rules;
+  rules.sizes = [{ ...sizes[0], share: 1, far: true }];    // (all of them behind the windows)
   try {
     const page = open({ all: [0, 0, W, H] }, { cast: [napper('a')] }), others = ['b', 'c', 'd', 'e'].map(id => someone(id));
     page.snow();
@@ -673,7 +997,7 @@ test('flakes behind a window are not seen: who naps sleeps on, and noticing begi
     const early = others.filter(me => hooks.weather.notice(me)).length;
     page.play(20 * SECOND);
     assert.deepEqual([early, others.filter(me => hooks.weather.notice(me)).length], [0, 4], 'each at a moment of its own from then on');
-  } finally { rules.far = far; }
+  } finally { rules.sizes = sizes; }
 });
 
 test('nobody is woken when nobody was there for 5 minutes, or where no flakes are drawn, nor one that is awake or sleeps in a way of its own', () => {
@@ -718,6 +1042,11 @@ test('what it does then is catch a flake (moves.js), and an error in that is tol
 });
 
 // ---------- what it costs ----------
+test('a flake of a big snowfall costs a page no more to draw than one of an ordinary shower', () => {
+  const each = wall => { const page = open(APART, { wall }); let drawn = 0, n = 0; page.snow(); page.play(60 * SECOND, 100); for (let i = 0; i < 200; i++) { page.play(100, 100); drawn += page.air().length; n += flakes(page); } page.weather.destroy(); return { drawn: drawn / 200, per: drawn / n }; };
+  const ordinary = each(NOON), big = each(BIG);
+  assert.ok(big.per < 1.1 * ordinary.per && big.drawn < 2.1 * ordinary.drawn, `${big.drawn} drawings a frame, else ${ordinary.drawn}; ${big.per} a flake, else ${ordinary.per}`);
+});
 test('while snow only lies nothing is made that has to be cleaned up', () => {
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc'), page = open(APART, { cast: [someone('bit')] });
@@ -728,10 +1057,10 @@ test('while snow only lies nothing is made that has to be cleaned up', () => {
   const { weather } = page, quiet = frames => { for (let i = 0; i < frames; i++) { weather.step(at); weather.drawBehind(at); weather.drawFeet(at); weather.drawFront(at); } };
   const at = 1e6;                                          // (always the same moment: no number is made for it)
   quiet(20000);
-  // (The least of several tries: the compiler takes some now and then. What stays is a few times of day.)
+  // (The least of several tries: the compiler takes some now and then. What stays is a few times of day: 88 to 122 bytes, from one run to the next.)
   let each = Infinity;
-  for (let i = 0; i < 40 && each >= 120; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
-  assert.ok(each < 120, `${each.toFixed(0)} bytes a frame`);
+  for (let i = 0; i < 40 && each >= 140; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
+  assert.ok(each < 140, `${each.toFixed(0)} bytes a frame`);
 });
 
 test('it reads the world once a frame at most: what the runtime has just read is enough, also for a host that tells everything anew each time', () => {
@@ -742,6 +1071,23 @@ test('it reads the world once a frame at most: what the runtime has just read is
   asked = 0;
   page.play(60 * 33);
   assert.equal(asked, 60);
+});
+
+test('switched off and melted, it keeps no pictures of its heaps, whoever still holds on to it', async () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc'), page = open(APART, { cast: [someone('bit')] });
+  page.snow(); page.pass(5 * MINUTE); page.play(SECOND);
+  const pictures = page.heaps().map(([, , , , , , , , , , strip]) => new WeakRef(strip)), { weather } = page;
+  assert.ok(pictures.length >= 3 && weather.lies(page.cast[0]), 'on both windows and at the bottom');
+  page.off(); page.pass(MINUTE); page.play(SECOND);
+  assert.ok(weather.over());
+  weather.destroy();
+  canvases.length = 0; page.layers = {}; page.ctx.log = [];  // (what this page wrote down isn't the weather's)
+  await new Promise(done => setTimeout(done));
+  gc();
+  // (A companion that naps still has what it chose last, a trip into the snow, and with that the whole weather.)
+  assert.equal(typeof weather.step, 'function');
+  assert.equal(pictures.filter(picture => picture.deref()).length, 0);
 });
 
 test('a window that is gone is forgotten: nothing of the hundreds that come and go stays in memory', async () => {

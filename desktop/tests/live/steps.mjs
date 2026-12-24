@@ -23,6 +23,10 @@ export const TIMES = {
 // version, so that all of it stays under two hours with the build.
 export const TURNS = ['before', 'after', 'after', 'before'], IN_TURNS = { ...TIMES, life: 2, busy: 20 * SECOND };
 
+// Everybody at rest: nobody is at the computer, so all of them nap, and between two naps they do as little as can be chosen.
+// `after`: from the last input until it counts, as a nap begins 45 s after it.
+export const AT_REST = { flags: 'log,measure', settings: { activity: 'background' }, after: 75 * SECOND };
+
 // '1,5,20,50,all' as numbers, smallest first, for as many companions as there are.
 export function countsOf(list, all) {
   const counts = list.map(v => (v === 'all' ? all : /^[1-9]\d{0,4}$/.test(v) ? Math.min(Number(v), all) : NaN));
@@ -138,8 +142,8 @@ export function measuring({ startApp, windows, work, clock, computer = () => nul
 
 // ---------- playing it ----------
 // ids: everybody's, of whom cast.mjs mix() takes some; counts: countsOf(); tell(text): what goes on; turns: TURNS for two
-// versions, or null; the rest as measuring() takes it, and startApp gets { step: how many, or stepName(), version, ... }.
-// Returns { desk, zero, steps, rates, broke }:
+// versions, or null; resting: whether all of them are at rest (AT_REST) until the pointer moves, and not awake; the rest as measuring() takes it, and startApp gets { step: how many, or stepName(), version, ... }.
+// Returns { desk, zero, steps, resting, rates, broke }:
 //   desk    the name of the test's window in the app's world
 //   zero    { life, busy, samples } without the app; its samples have only the compositor. Null with two versions, which
 //           are compared with each other
@@ -153,7 +157,7 @@ export function measuring({ startApp, windows, work, clock, computer = () => nul
 export const stepName = ({ count, version, turn }) => (version ? `${count}-${turn}-${version}` : count);
 // The same in words.
 export const inWords = ({ count, version, turn }) => (version ? `with ${count}, ${version} (turn ${turn})` : `with ${count}`);
-export async function liveSteps({ ids: everybody, counts, tell = () => {}, turns = null, times = turns ? IN_TURNS : TIMES, ...given }) {
+export async function liveSteps({ ids: everybody, counts, tell = () => {}, turns = null, resting = false, times = turns ? IN_TURNS : TIMES, ...given }) {
   const { windows, work, clock: { now, sleep } } = given, run = measuring({ ...given, times }), { steps, place, part, quiet, composed } = run;
   let zero = null, broke = null;
 
@@ -178,7 +182,9 @@ export async function liveSteps({ ids: everybody, counts, tell = () => {}, turns
   });
 
   async function play(which) {
-    const { problems } = await run.live({ ...which, life: [], busy: [], samples: { life: [], busy: [] } }, { step: stepName(which), version: which.version, ids: mix(everybody, which.count) }, async ({ life, busy, samples }, { sample }) => {
+    const { problems } = await run.live({ ...which, life: [], busy: [], samples: { life: [], busy: [] } }, { step: stepName(which), version: which.version, ids: mix(everybody, which.count),
+      ...(resting && { flags: AT_REST.flags, settings: { ...SETTINGS, ...AT_REST.settings } }) }, async ({ life, busy, samples }, { sample }) => {
+      if (resting) { await windows.nudge(); await sleep(AT_REST.after); }   // (after the same input each time: how long ago it was decides, too)
       samples.life.push(sample());
       for (let i = 0; i < times.life; i++) { life.push(await quiet()); samples.life.push(sample()); }
       samples.busy.push(samples.life.at(-1));
@@ -204,5 +210,5 @@ export async function liveSteps({ ids: everybody, counts, tell = () => {}, turns
     if (!turns) await withoutTheApp();
     for (const which of counts.flatMap(count => turns?.map((version, i) => ({ count, version, turn: i + 1 })) ?? [{ count }])) await play(which);
   } catch (e) { broke = steps.length ? `${inWords(steps.at(-1))}: ${e.message}` : e.message; } finally { await windows.closeAll(); run.ended(); }
-  return { desk: run.desk()?.key ?? null, zero, steps, rates: run.rates, broke };
+  return { desk: run.desk()?.key ?? null, zero, steps, resting, rates: run.rates, broke };
 }

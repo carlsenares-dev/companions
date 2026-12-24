@@ -198,8 +198,11 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
-  one of its squares larger than what shows and 4 pixels more (Clicks, below). `draw` comes in each frame when
-  everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
+  one of its squares larger than what shows and 4 pixels more (Clicks, below). An entry with `exact: true` is a
+  thing's (Things that can be grabbed, below): its parts are what it takes clicks on, to the pixel's fraction, and
+  a host that rounds them rounds inwards. The list comes with each frame, and at once when a thing's boxes go
+  between two, also while paused. `draw` comes in each frame
+  when everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
@@ -542,6 +545,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: floor: { x1: 0, x2: 1000, y: 694, weight: 1.2, z: 20 } (z: what the floor lies on,
   // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
+  // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
 ```
@@ -569,6 +573,12 @@ its hat are below the ceiling (`clearsTop` in `engine/companion.js`, part of `fi
 counts). When a surface rises too close to it (a window zoomed or gone full screen), whoever is on it,
 walks along it or is on the way to it falls from where they are. Open air ends there too. A host
 whose screen starts at its top row gives `ceiling: 0`; without it nothing changes.
+
+`over` is what is no window to stand on or hide behind, but is meant by a press there: a palette or a small player that an app keeps in
+front of all windows. We are drawn over it, so its presses come to us. `overIn({ x, y, width, height })` in `engine/world.js` is true when one of
+them overlaps that box, and a thing that can be grabbed asks it to leave them their place. Only the desktop app on a Mac gives any (`desktop/README.md`,
+On macOS): on Windows such windows lie above our overlay and get their presses themselves, and in the preview and on a website there is nothing
+between the page and us.
 
 Companions that float (`airborne` in `engine/catalog.js`) fly around in open air now and then
 (`engine/wander.js`): wherever their whole body is on screen, between the floor's ends, above the
@@ -692,17 +702,24 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 ## Input, clocks and host extensions
 
 `input.subscribe(handler)` returns an unsubscribe function. Signals are `move`, `down`, `up`,
-`cancel` (with `x`, `y`, `pointerId`), `key`, `activity`, `idle` (with `ms`) and `out` (the
-pointer left this page or screen: none here until it moves again). A `move` also says what pointer
-it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
-`down` handler returns the companion's id when it hits one (else false); a browser/native adapter should then prevent
-the host click and retain capture until release or cancellation. Idle counters can come from the OS.
+`cancel` (with `x`, `y`, `pointerId`), `key`, `activity` (the wheel, then with `{ wheel: true, x, y }`, or a press anywhere, right before its `down`), `idle` (with `ms`) and `out` (the
+pointer left this page or screen: none here until it moves again). A host that knows the whole computer's input can give `worked` with `idle`: ms since the last
+input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. One whose window the host knows can say so (`window`: its id among the occluders; `typedIn` of `createBrowserInput`): only then may a snowball come down on that window's edge while somebody types (Weather). A `move` also says what pointer
+it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). One to where the pointer is already
+(less than a pixel away, and no button changed) may come at any time: the pointer rests on, and that is no input. A `down` can say which `button` it is, as the browser counts them (0: the
+left one, or a touch); only a thing that gives way (below) treats another one differently. A
+`down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below; with `over: true` the press is
+used up and nothing is in the hand), else false; a
+browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a
+companion can be handed to another screen. An input with `release(pointerId)` is asked to let go of a pointer
+whose button is still down, when the thing it held is taken out of the hand; it may be asked twice. A `move` of a pointer that holds something,
+with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
 companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
 button or purposeful move stops it at once. A touch can't hover, so touch moves start no play. Each
 signal updates a few numbers and a two-second trail, and resting companions do a few comparisons a
-frame: no extra frames are drawn while nobody plays. Only the pointer's position is used, never what
+frame: no extra frames are drawn while nobody plays. One thing comes closer to the pointer than a companion does: a snowball that bursts beside its tip (`engine/weather/teasing.js`), at most three times in a snowfall and only while the pointer rests and nobody works. Only the pointer's position is used, never what
 is under it. The desktop app sends the cursor to the page of the monitor it's on (with `pressed`, and
 a press or release even without movement) and `out` to the others, so a pointer on another monitor
 is out of this one's reach.
@@ -732,6 +749,8 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or
   down to the next one below. Only surfaces it can land on count (`landsOn` in `engine/companion.js`:
   it fits there, and there is room for it between the ends); that holds for every fall.
+  Whatever was in the hand is let go first. While the runtime is stopped nothing comes into the hand: it is dropped there, and `hold` gives false.
+- `drop(id, { x, y })`: let go at that point, as if it had been held there until now (its release came before it could be shown).
 - `remove(id)`: off screen at once, without a puff (handed to another runtime).
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
@@ -781,6 +800,60 @@ Known limits:
   thinking bubble, a prop. What a block arm holds (a spear, a shield) is part of the arm and takes them where it can
   be seen.
 
+## Things that can be grabbed
+
+A person can grab things that aren't companions, too: so far only the weather's (its `host.things`, Weather, below). `runtime/things.js` asks
+them, and `runtime/gesture.js` keeps what is in the hand. A click never lands on one by mistake, and no app underneath loses one.
+
+`things.add(thing)` and `things.remove(thing)`, a thing being `{ id, front, box(), down(pt) }`:
+
+- `id`: a name of its own. One added with the same id takes the other's place.
+- `front`: it is drawn in front of the companions. A press goes through them in the reverse of the order they are drawn in: things
+  in `front`, companions, the other things; of several the one added last. The host's own controls come before all of them.
+- `box()`: where it takes a press now, a rectangle `{ x, y, width, height }` or a few, within what is drawn; `null` when it can't be
+  grabbed. Asked once a frame, after everybody is drawn, and when it's let go. It isn't asked while it is in the hand, while the
+  runtime is paused, or with nobody on screen: then it has none, but in the hand it keeps the one it was grabbed by.
+- `down(pt)`: pressed there. It gives what happens then, `{ move(pt), up(pt), cancel() }`, or `null`: then the next one is asked.
+
+**The host has to know the boxes before a press comes,** since it decides whether we get the press or the program underneath. So only a
+box that was given out takes one, and the host's is never larger than the page's.
+
+- **A thing that is about to move or vanish by itself gives no box one frame before.** That is its own duty: `box()` answers `null`, and in the
+  first step in which `things.open(thing)` is false it may go. (`open`: whether a click can still come for it.) A press that was on its
+  way in that one frame is used up: nobody is asked, neither it nor what is below it. While it moves it gives none.
+- **One that comes to rest under the pointer** takes no press there until the pointer has left it and come back: the click is
+  meant for what was there before. The runtime sees to that, for `box()` can answer as ever.
+- Removed, switched off, after an error and while paused it has no box at once, before the next frame.
+
+**One that gives way.** A thing that lies long where people work is in the way of whoever wants what is behind it. With `lets: true` it lets them:
+
+- `things.lets(thing)` has it give way now. Its boxes are gone at once, so what lies behind gets the next press, and it takes none again until 10
+  seconds have gone and the pointer has been off it. It stays drawn, and the others of its owner stay as they are. Its owner calls that from
+  the `up` of a press that didn't move. (Told so while it is in the hand, it gives way when it is let go. From its own `box()` it can't be
+  told so: that answers `null` instead.)
+- The runtime does the same by itself for a turn of the wheel over it, when it would be the first to be asked for a press there, and for a press of another
+  button than the left: that one is used up, and its `down` isn't asked.
+- A press or a turn of the wheel that it gave way to was meant for what lies behind, so it counts as work (`resting()`, below).
+- Its part in `hitRegions` has `lets: true`, for a host that wants to be quicker while there is one (the desktop app is).
+- Take it away and add it again, and it has forgotten that it gave way.
+
+`placed()`, which any thing can have, is true while the person has just set it down where the pointer is. Then it doesn't wait for the pointer to leave, and
+can be taken again at once. (Not after it gave way.) It has to end soon: a thing that was behind a window and is there again when that closes takes the next click
+from whoever's pointer rests there.
+
+What is lost even so: the first notch of the wheel and the first press of the other button, which made it give way. Where two of them lie over each
+other it is one for each, so their boxes had better not.
+
+**One gesture at a time:** a press on a companion, on a thing, or a companion the host puts there (`hold`). A second press is refused before
+anybody is asked. It ends one way: first nothing is in the hand any more, then exactly one `up` or one `cancel`, then the pointer is let go. It's
+`cancel` when the thing is removed or replaced, the weather is switched off or fails, the runtime is paused (the desktop also pauses for a locked
+screen and full screen) or destroyed, the host puts a companion in the hand, or the system takes the pointer away. What comes for that
+pointer afterwards is dropped. A thing that is removed in its own `down`, or stops the runtime there, but gives a hand all the same: that hears one `cancel`,
+and the press is used up.
+
+An error in one of these functions ends the weather, as one in its own does. `node --test tools/things.test.mjs` checks all of this with a
+stand-in (`tools/lib/stand-in-thing.mjs`), `desktop/tests/regions.test.mjs` the way of the boxes to the app, and `desktop/tests/things.test.mjs` the app's page.
+
 ## Show me
 
 `runtime.showMe` makes a companion do one of its moves now, once, so the person can see what it
@@ -794,7 +867,7 @@ they still decide themselves.
   (`'party.host'`, `'party.join'`, `'basketball.throw'`, `'basketball.catch'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, and where the world has a home
   `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
-  with wherever the pointer is. `partner: true` when it needs another companion the person may pick: the
+  with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
   duel's foe, a catcher for its shots, a shooter for its catches, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
   for the actions that depend on them, its abilities: a host that brings companions later readies
@@ -814,7 +887,7 @@ they still decide themselves.
   over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
   for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
   (an error in it or its partner ended it, it failed too often and stays off, or it's a fight and the host
-  couldn't bring the fights). It throws for an
+  couldn't bring the fights, or snow and it couldn't bring the weather's module). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
@@ -877,35 +950,47 @@ in use).
 
 ## Weather
 
-A host that wants weather brings its module, as a function that loads it, and may say whether the computer saves power:
+A host that wants weather brings its module, as a function that loads it, and may say whether the computer saves power, and
+whether a hint of the host's own is still to come or being said (without them: no):
 
 ```js
-createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving: () => onBatterySaver });
+createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving: () => onBatterySaver,
+  hinting: () => tellingAboutTheSettings });
 ```
 
 Without `weather` there is none, and `runtime.hasWeather` is false. With it, the module is loaded the first time somebody
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-`setOptions({ weather: { kind, often, started } })` changes any of the three, and `getOptions().weather` gives them:
+`setOptions({ weather: { kind, often, started, balls, bottom } })` changes any of the five, and `getOptions().weather` gives them:
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
   are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
 - `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
   kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
+- `balls`: whether there are snowballs for the person to throw, `true` (the default) or `false`. Any other saved value stays
+  saved and counts as `true`.
+- `bottom`: whether snow comes to lie at the bottom of the screen, too, `true` or `false` (the default). Any other saved value
+  stays saved and counts as `false`. Without it nothing holds snow down there: flakes fall on, and what falls off a window bursts on the
+  floor. A snowball comes to lie there all the same, for as long as anywhere: it can be taken and thrown again, but takes no snow from the bare floor.
 
-They are saved as `weather.started`, `weather.often` and `weather`, in this order. A host with several pages passes on
+They are saved as `weather.started`, `weather.often`, `weather.balls`, `weather.bottom` and `weather`, in this order. A host with several pages passes on
 what another page saved, with the `started` that is stored, and every page has the same shower.
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
-now), `idle()` (ms since the last input, the whole computer's if the host knows it), `saving()` (whether the computer
-saves power now), `wallNow()` (the computer's time) and `report(error)` (puts an error in the console). It takes the rest
+now), `idle()` (ms since the last input, the whole computer's if the host knows it), `resting()` (ms since the person last
+worked: a key, the wheel, a drag, or a press that wasn't on a thing of ours or that one gave way to; moving the pointer isn't work: `runtime/work.js`), `saving()` (whether the computer
+saves power now), `wallNow()` (the computer's time), `report(error)` (puts an error in the console) and `things`: `add`, `remove`,
+`open` and `lets` for what a person can grab (Things that can be grabbed, above), `hittable(me)` and `strike(me, reaction)` for what
+hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started })`: right after it was made, and before the next step after each change. With the kind
-  `'off'` it melts quickly.
+- `set({ kind, often, started, balls, bottom })`: right after it was made, and before the next step after each change. With the kind
+  `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while
+  paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
+  on. Switched off and on again between two steps, either of them, it hears of both, in this order.
 - `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
-  have jumped, after a pause or while nobody was on screen.
+  have jumped, after a pause or while nobody was on screen. (Off, with nobody left on screen, it is destroyed at once.)
 - `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
 - `drawBehind(now)`: over the castle and the things that hang behind everything (a negative `layer`), under all other
   things and the companions. `drawFeet(now)`: over the companions, under what is drawn in front of them. `drawFront(now)`:
@@ -916,8 +1001,71 @@ from the engine, as an ability does. What it returns is called in this order:
   `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
 - `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
   the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
+- `lies(me)`: whether snow to play in lies where that companion is. A Show me asks for it with weather on, once its companion is
+  where it plays, and brings some when there is none and none falls. Left out, it always does.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
+
+It also exports `playInSnow(g, falls)`, what the Show me `'weather'` plays with a companion's run token: what only this one does in
+the snow (`"weather"` in its moves), or a snowman, or a snowball fight when it stands in snow with somebody free for it, else
+a snowball thrown up. First the companion goes where snow can lie, up onto a window if it isn't in such a place, and says so with `falls(me)`.
+For a Show me it snows as long as that lasts, also with weather off (with weather on
+only from then on, and only when none lies there and it doesn't snow anyway). More flakes come down on that one companion than elsewhere (`engine/weather/above.js`), so
+that it soon stands in some, and it waits for that. That is not saved, and `getOptions().weather` stays what
+the person chose; with weather off `set` hears `'snow'` for it and then `'off'` again. Where none can come to lie on the whole page its own and the snowball play without.
+
+What companions do of their own accord comes from `hooks.weather` (`engine/acts.js` asks it, for one whose action `weather`
+is on): `notice(me)` gives a script or null while one rests, `things(me)` what it could do next, as entries of `nextThings`.
+`fights(me, friend)` begins a snowball fight between two that stand in the snow (`engine/weather/fight.js`) and says whether it
+has; one that is going on ends when `on()` says that the weather is off.
+`mayFight()` says whether the Snowman may begin one of his own: he has them all year round, but while there is snow to play in they count among the four of a snowfall.
+Whoever stands where no snow lies goes up onto an edge with some, alone or with a friend for a fight or a snowman (`engine/weather/goingup.js`), one such way at a time on the page.
+For a snowman two go where there is room for one, also when they stand in the snow already and there is none (`placesFor` in `building.js` lists the places of an edge). When there is none anywhere, nobody looks again for a while.
+`node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
+
+Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): two of them one of three balls, or of two where there isn't room for that, one alone one of two. How a body does that, `builders.js` asks of its drawing: where a ball
+lies on its head, how close one comes to it, whether it holds a thing in a hand, its mouth or on its head. A new companion needs nothing for it; what says so in a design is `"head"`, `"mouths"`, `"beak"` or `"nose"`, `"arms"` and `"faces"`. While they do, all of it belongs to the
+snowman (`snowman.js`: the balls that are rolled and carried, the things for its face and its dress), and nothing to a companion, so it may end in any frame: with its head on it is finished and stands, before that it crumbles. What it is made of is
+taken from the lying snow and comes back when it falls apart: `ground.js` is the one place that takes it and puts it back. `manlook.js` draws it, and `gaze.js` says where its face looks: at the pointer when that comes within 250 points, its eyes first and its carrot after them, else at whoever stands about. It asks for no frames while it stands there or melts, and for
+those of `'drift'` only while the pointer moves near it.
+
+A snowball that the person lets go of on lying snow is a snowman of one ball from then on, and another one set on it, or tossed softly onto it, stays on that (`engine/weather/stacks.js`; `stacklook.js` draws it): up to three on one another, and three such stacks on the
+page. In the hand a ball is drawn to its place a little when it is near. One that comes down between two of them, or one of them and a wall, doesn't hang there: within about a second it goes onto the nearest that has room, or bursts. Where a window in front leaves
+too little room, nothing stays on a stack, and a ball rolls out from under it if that is near, else it bursts (`engine/weather/room.js`); at the bottom of the screen it lies before the windows. Where one bursts on snow, two fifths of the snow it took come back; the rest flies apart. With the second it gets a face, buttons and arms, and without its head it is only balls again. They stand, melt, are hit and fall as the companions' ones (`snowman.js`, which asks each for its
+`form`). The uppermost ball of each takes a press while snowballs are switched on, as things of their own (`snowman-1` to `snowman-3`), with boxes that keep 8 points away from every window in front and leave out what the world says lies `over` them; the companions' snowmen take none. They, and a ball that lies on a bare edge,
+give way (`lets`) to the wheel, to any other button, and to whoever clicks twice within 2 seconds on the same ball without taking it up: over the title bar of a window behind they can be in the way. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
+(`gift.js`): never while the person works or the pointer is near.
+
+Whoever presses into a hill of snow and drags has a snowball in the hand at once (`engine/weather/press.js`). For that up to four things of the weather's (`snow-1` to `snow-4`, always the same ones, with `lets: true`) have a box or two each within what is drawn of
+a hill. A place counts where 3 units and 12 points of snow are drawn (a point is `pixelScale` page pixels). The boxes keep away from what a person does at the edges of windows, in points: 6 above the own edge and 14 from its ends, 44 from the top of every other window and 8 from its other edges, and from what the
+world says lies `over` them. They are worked out once a second at most, stay as they are while something is in the hand, and there are none while a window moves and for half a second after, nor at the bottom of the screen while a window covers the page.
+A press that didn't move has that hill give way. Known limits:
+
+- A hill that gave way and is then cut in two (a window's edge or title bar now crosses it): one of the two is a new one, which takes a press again within the 10 seconds.
+- A stack of the person's and a hill on a window behind it can lie over each other: whoever wants what is behind both clicks once more, for each gives way by itself.
+- For 3 seconds after a ball was set down it can be taken again without the pointer having left it. Covered by a window and uncovered again within that time, under a pointer that rests there, it takes the next click.
+- A ball that has melted flat takes presses on a circle of its size, so also a little beside what is drawn of it.
+
+Where the snow is thinner than that, a person makes a snowball of their own by rubbing the pointer to and fro through it on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way
+and lies there like any other. While the pointer does that `level()` is `'fast'`; the strokes are read from where the pointer went, so a host that draws only a few frames while snow lies needs nothing else, as
+long as it reports the moves as they come. Going across the snow, along it once, or with a button down changes nothing.
+All that comes near the pointer (a ball held out or lobbed over beside it, one that bursts beside its tip) waits until the person hasn't worked for 3.5 seconds; the last kind never comes with less motion, nor from
+a companion whose `pointer` action the person has switched off. `host.typed()` gives `{ ago, owner }` of the last key whose window the host knew, or null.
+
+Abilities touch the lying snow through that: `hooks.weather?.depthAt?.(ledge, x)` says how many units (the person's
+art pixels) of it lie at x page pixels on a surface, `seenAt(ledge, x)` how many of them are drawn there (on the floor in
+front of a window that reaches down to it only a few), `mayLie(ledge, x)` how high it can get there (0 under something that catches it), `take(ledge, x, units)` takes some away and `put(ledge, x, units)`
+puts some there. Both give how much that really was, which is nothing on a surface without snow. `wades(g, units)` puts so
+much of what lies there in front of the companion with that run token, instead of only the lowest row, until that run ends or
+it says 0. What an ability needs for a scene in the snow is in `engine/abilities/insnow.js`. Whoever stands or walks in it leaves
+prints without being asked (`engine/weather/prints.js`): small dents that fill up again by themselves in a minute or so. However much is
+trodden on, some of it always stays. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`).
+
+How much snow comes down says the clock alone (`advance` in `engine/weather/field.js`): so many lots a second, each with a moment of its own, so that every page
+comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. Where a lot lies say the flakes: each tells the field where it came down.
+Without any (paused, a battery, too many companions) lots fall by themselves.
+What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. That only moves snow:
+what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
 While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.
@@ -929,9 +1077,47 @@ when somebody changes the choice or asks for a shower, and at the next start. Kn
 - An error in what companions call themselves (`hooks.weather`) counts as theirs, as in any other move.
 - What the module waits for by itself (a promise) it has to catch itself, and can `report`.
 
-The website has no weather yet: its script has an empty `runtime/weather.js` (`WITHOUT_WEATHER` in `web/build.mjs`).
+**The hint** says how to throw a snowball, until somebody has. `host.hintDue()` is true until then, but not while the host's own hint
+(`hinting`) is still to come or being said. `host.hintDone()` is for every throw that counts: it saves `weather.hinted`, and
+from then on it isn't due on any page. On the page where it was thrown it isn't even if that can't be saved, and
+the next throw tries again. Whatever a newer version saves there means that it's done, and stays.
 
-`node --test tools/weather-slot.test.mjs` checks this in Node, `desktop/tests/weather.test.mjs` with the app's pages.
+### Hitting a companion
+
+`host.hittable(me)` says whether something can hit it now (`runtime/strike.js`):
+
+- `'no'`: it isn't there for it. It's off screen, in the hand or just pressed, at home, riding along with something out of
+  sight, less than half to be seen, or the runtime is paused.
+- `'busy'`: it has something with others, which a reaction would end for all of them. It's in a group, a duel, a Show me (or waiting
+  for its part in one), dancing, the host of a party (`me.hosting` from its first step on), busy with the chat, or only visiting.
+- `'yes'`: a reaction can start.
+
+`host.strike(me, { start(g, contact), restore(me), keep })` starts a reaction. It asks `hittable` again, and unless that is `'yes'` it gives `false` and
+touches nobody. Otherwise it gives `true`, and what the companion was doing ends:
+
+1. At once, `contact` is taken: `x`, `y` (its feet, or where it hangs from), `jump` (how far above that it is drawn), `rot`, `rotAround`, `anchor` (the spot that
+   held it, or null), `along` (the surface it was walking along, or null), `asleep`, `hanging` and `inAir` (it was flying, falling, high in a jump or on
+   somebody's back; the little lift of a step or a short hop is none).
+2. In the next frame, when the run before has cleaned up, its body stops where it was: one that walked stands there, one in the air has
+   nothing under it (`anchor` null, `y` where it was drawn), one that hung is upright where its body was, without an anchor. With `keep: 'hanging'` it goes on
+   hanging and looks as it did. Pose, turn and size are as in any new action.
+3. `start(g, contact)` is the reaction, an action like any other (`g` is its run token).
+4. When it is over, however it ended, `restore(me)` is called, and the runtime puts everything else back: turn, sinking, height, size, transparency and
+   pose. With nothing under it, it falls (`fallDown`). One that was hanging goes on hanging with `keep: 'hanging'`, looking as it did, unless `start` let it go
+   (`turnDown`, `letGo`). Then it goes on with its life; hanging awake, it lets go by itself after a few seconds.
+
+**`restore` is called exactly once for each `strike` that gave `true`,** also when `start` never got its turn, and never by the reaction itself: when it's over; or, if something
+else begins for it, before that is settled; or at once when it leaves the screen, fails or gets a new design; or when the runtime goes, before `destroy()`. What has to be put back belongs
+there and not in a `finally` in `start`, which may come later. The pose, the turn and what it put on the stage (`props` with it as the owner) need no putting back; `pose.swap`, `pose.form`
+and what the module keeps do.
+
+An error in `start` or `restore` is the module's: the weather is over, the companion goes on. A reaction goes on when the weather ends.
+`node --test tools/strike.test.mjs` checks this.
+
+The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
+
+`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-man.test.mjs` the snowman, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
+much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
 
 ## The settings menu
 
