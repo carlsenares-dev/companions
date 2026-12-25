@@ -21,7 +21,7 @@ const TEAR = ['#BDE8FF', '#7FD0FF'], SMOKE = ['#C8C8C8', '#E5E5E5'];
 const noticed = me => { const at = pointerAt(); return !!at && distanceTo(me, at) < NEAR * me.s; };
 
 export default {
-  label: 'Gives you a meaningful look',
+  label: 'Serious look',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

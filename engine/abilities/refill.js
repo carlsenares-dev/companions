@@ -47,7 +47,7 @@ function potProp(me, side) {
 }
 
 export default {
-  label: 'Goes cold and grumpy, and gets a refill',
+  label: 'Gets refill',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     me.filledAt ??= clockNow();

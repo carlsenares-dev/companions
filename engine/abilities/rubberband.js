@@ -41,7 +41,7 @@ function hitches(len, hurry) {
 const thud = me => fx.burst(me.x, me.y - me.s * 0.5, me.s, DUST, 5, 5, 0, 280);
 
 export default {
-  label: 'Lags and catches up',
+  label: 'Lags behind',
 
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;

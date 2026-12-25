@@ -68,7 +68,7 @@ export function foldUp(g) {
 }
 
 export default {
-  label: 'Is startled by nothing',
+  label: 'Gets scared',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

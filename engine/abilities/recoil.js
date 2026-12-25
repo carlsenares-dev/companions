@@ -10,7 +10,7 @@ import { placeOn, settingOff, onSpot } from './footing.js';
 import { ringsProp, skyProp } from './skywaves.js';
 
 export default {
-  label: 'Flies off on its own scream',
+  label: 'Scream flight',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

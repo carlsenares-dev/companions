@@ -25,7 +25,7 @@ function crumbs(me, n = 10) {
 }
 
 export default {
-  label: 'Mends a bite with icing',
+  label: 'Fixes head',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

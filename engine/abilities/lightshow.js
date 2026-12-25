@@ -17,7 +17,7 @@ const COLORS = [['r', '#FF5A6E'], ['a', '#FFA94D'], ['y', '#FFE45C'], ['G', '#6C
 const SHOW = 3600;               // ms
 
 export default {
-  label: 'Puts on a light show',
+  label: 'Light show',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

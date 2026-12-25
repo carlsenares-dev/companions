@@ -260,7 +260,7 @@ function spotHere(F, spot) {
 }
 
 export default {
-  label: 'Sends out the little ones',
+  label: 'Little helpers',
   async idle(g) {
     const me = g.me;
     standHere(me);

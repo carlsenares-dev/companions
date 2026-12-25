@@ -13,7 +13,7 @@ import { groundOf } from './weapons.js';
 import { pictureProp, FRAME, UNDER } from './monaparts.js';
 
 export default {
-  label: 'Makes a still life of it',
+  label: 'Still life',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, { s } = me, dir = Math.sign(mite.x - me.x) || 1;

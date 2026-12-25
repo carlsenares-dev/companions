@@ -64,4 +64,4 @@ async function play(g, { shown }) {
   } finally { if (isCurrent(g)) Object.assign(p, { variant: null, eyes: 'center' }); }
 }
 
-export default { label: 'Finds out whether the pointer is a person', pointer: { play, again: [150, 320] } };
+export default { label: 'Tests pointer', pointer: { play, again: [150, 320] } };

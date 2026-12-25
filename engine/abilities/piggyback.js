@@ -39,6 +39,6 @@ export const SLOTH = {
 };
 
 export default {
-  label: 'Hitches a ride on a friend\'s head',
+  label: 'Rides on friend',
   idle: g => hitchhike(g, SLOTH),
 };

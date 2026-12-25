@@ -199,7 +199,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Calls, and they come',
+  label: 'Calls followers',
   async idle(g) {
     const me = g.me;
     standHere(me);
