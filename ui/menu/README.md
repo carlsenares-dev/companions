@@ -207,6 +207,17 @@ and the same whenever the same is set, or Undo takes it for a newer choice.
 - **Styles:** in `css/<page>.js`, each selector begins with `&` (the menu's own part). No color, type size, corner or time: they are values
   of `css/look.js` (`var(--ink)`), and a new one goes there, light and dark. `margin-inline-start`, not `margin-left`. A smaller window is
   `@container menu (width < 900px)`, a narrow one `(width < 700px)`.
+- **It's drawn from whole pixels, two of the screen's wide:** no round corner, and nothing but the quiet lines between rows is thinner. What has a ground of its
+  own (a button, a field, a tile, a note) is a plate, its corners taken off in two steps. Its class is in `PLATES` in `css/look.js`, and its
+  page says only the colors: `--fill` (the ground), `--frame` (its outermost pixels: `var(--ring)` for what is chosen), `--under` (a button's
+  lower edge), never `background`, which would cover the corners. A switch and a box to check are in `SMALL`: `--fill`, `--line`, `--middle`.
+  What goes down while it's pressed is in `PRESSED`. The ring of the keyboard lies outside a plate, or in it where there is no room; a
+  `clip-path` would cut it, so only pictures have one.
+- **Icons** are maps of 8 × 8 pixels in `icons.js` (6 × 6 for the small ones) and stand at 16 or 12 pixels, or twice that. While this menu is
+  open the parts it shares with others draw them, too (`drawIcons` in `ui/dom.js`).
+- **The faint squares** (`--stage-squares`) are only behind the big picture, once: the place draws them until the picture lives, then the
+  picture does (`maker/scene.css`), and not under a move that brings a sky. The name on it is as large as fits: `page.js` gives the number of
+  its letters (`--long`), and `--halo` keeps it readable over whatever plays.
 - **Texts:** in `texts/<page>.js`, each key begins with the page's name (`'looks.none'`), and `t('looks.none')` gives it. A sentence that
   `ui/strings.js` or another page has already is used from there. `tools/menu-css.test.mjs` holds all of that and the styles.
 - **Checks:** what can be tried without a browser gets a test in `tools/` (`menu-side.test.mjs` reads trees as plain objects,

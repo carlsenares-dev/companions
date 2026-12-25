@@ -6,7 +6,7 @@
 import { language } from '../../engine/i18n.js';
 import { createAround } from '../around.js';
 import { companionName } from '../content.js';
-import { nextIn } from '../dom.js';
+import { drawIcons, nextIn } from '../dom.js';
 import { createFocus, scrolls } from '../focus.js';
 import { whenLost } from '../lost.js';
 import { addStyles } from '../styles.js';
@@ -18,6 +18,7 @@ import { css } from './css/index.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
+import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
@@ -79,6 +80,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
     focus.lost(...keys);
   }
+  drawIcons(ICONS);                          // (what the older parts draw has them, too)
   const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
     show: id => choose(id),
     sees: page => !editor && !isCovered() && page === (place.page === 'one' ? place.id : place.page === 'make' && place.step?.name !== 'apps' ? 'make' : null),
@@ -512,6 +514,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     picture.destroy();
     sizes.disconnect();
     removeStyles();
+    drawIcons(null);
     container.remove();
   }
 
