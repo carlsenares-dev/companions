@@ -69,27 +69,8 @@ const METAL = { hi: '#E3E8EE', mid: '#B5BDC6', dark: '#8A939D', low: '#6B737C', 
 const WHITE = '#FFFFFF';
 const OTHER_WAY = { left: 'right', right: 'left' };
 
-// ---------- what a drawing takes from the clock ----------
-// Whatever in it moves by itself asks for that here, with a question of its own. Whoever keeps a drawing asks the same questions
-// again (rigOf in companion.js): as long as every answer is the one from before, the same design and pose give the same drawing.
-let answers = null;                                        // [question, answer, question, answer, ...] of the one being made, or null: nobody keeps it
-function ask(now, question) {
-  const answer = question(now);
-  answers?.push(question, answer);
-  return answer;
-}
-export function answersAsBefore(before, now) {
-  for (let i = 0; i < before.length; i += 2) if (before[i](now) !== before[i + 1]) return false;
-  return true;
-}
-// buildCompanion for whoever keeps it: { rig, answers }.
-export function buildToKeep(design, p, now) {
-  const before = answers, mine = answers = [];
-  try { return { rig: buildCompanion(design, p, now), answers: mine }; } finally { answers = before; }
-}
-
 export function buildCompanion(design, p, now) {
-  if (p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
+  if (p.pack === 'jetOld') return legacyJetpack(p, now);
   const side = p.view === 'side';
   // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
   // ("faces": "right", a 3/4 view). A pose says where its eyes look on the screen, so before
@@ -104,7 +85,7 @@ export function buildCompanion(design, p, now) {
   const hand = {};
   const limbs = [];                             // block limbs, placed at the end (clothes may dress them first)
 
-  for (const q of body.px) put(L0 + q[0], top + q[1], q[2], q[3]);
+  for (const [c, r, tag, ink] of body.px) put(L0 + c, top + r, tag, ink);
   for (const [c, r, tag] of body.extra || []) put(L0 + c, top + r, tag);   // what its skin adds (a pirate's hat and eye patch)
   for (const [c, r, tag, ink] of body.behind || []) putUnder(L0 + c, top + r, tag, ink);   // what hangs behind it (a cape)
   const eyes = body.eyes.map(([c, r]) => [L0 + c, top + r]);
@@ -119,7 +100,6 @@ export function buildCompanion(design, p, now) {
 
   // What hangs from it ("hanging": careful.js), behind it and behind its limbs.
   const hanging = body.hangs === false ? [] : hangingLimbs(design.body, body, p, now, L0, top);
-  if (hanging.length) ask(now, t => ((p.pace ?? 1) ? t : 0));   // (they swing all the time)
   limbs.push(...hanging);
 
   // Arms. Turned to the side, the front arm works as usual and the back arm hides behind.
@@ -204,9 +184,7 @@ export function buildCompanion(design, p, now) {
   // Clothes cover the body's pixels, or only the letters its design dresses ("dress": a
   // torso, not its wings or head); then those also set how wide a cape or a tie sits.
   const dress = design.body.dress && new Set(design.body.dress.map(k => '@' + k));
-  // (Only what it wears asks for them.)
-  const wears = p.outfit && (p.outfit.own || [p.outfit.body, p.outfit.head].some(on => on && on !== 'none'));
-  const bodyPx = wears ? body.px.filter(([, , tag]) => !dress || dress.has(tag)).map(([c, r]) => [L0 + c, top + r]) : [];
+  const bodyPx = body.px.filter(([, , tag]) => !dress || dress.has(tag)).map(([c, r]) => [L0 + c, top + r]);
   // On a picture of a play they are put on as on its main drawing, where that lies in the picture ("trunk" in artBody): as
   // wide and as long, so in a hop a cape ends as far above the ground as its feet are. (leg: how many rows come after the
   // body's last one down to there. With its knees bent they are fewer, or a cape would go into the ground.)
@@ -265,7 +243,7 @@ function bodyNow(design, p, now) {
   const bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
   if (design.body.kind !== 'art') {
     // (A picture of an animation is a drawing, whatever its body is.)
-    const picture = pictureFor(p.variant || flown(p, now));
+    const picture = pictureFor(p.variant || p.fly?.(now, p.view));
     if (!picture) return blockBody(p, bw, bh, design.body.ink?.drawings[p.view === 'side' ? 'side' : 'front']);
     design = picture.asDrawing(design);
   }
@@ -277,8 +255,6 @@ function bodyNow(design, p, now) {
   const whole = artBody(design, { ...p, breath: false }, Math.max(4, drawn.W), Math.max(2, drawn.H), now);
   return whole.px.length ? whole : drawn;
 }
-// The picture it shows in the air (pose.fly: plays.js), or null.
-const flown = (p, now) => (p.fly ? ask(now, t => p.fly(t, p.view)) : null);
 // Where a body of that size goes (bottom: its lowest row), and whether it's mirrored.
 function placeOf(p, { bw, bh }) {
   const L0 = -Math.floor(bw / 2), bottom = p.sit ? -1 : -1 - (p.leg ?? 1);
@@ -330,10 +306,10 @@ function artBody(design, p, bw, bh, now) {
   // into the picture can't open wide, so a design can have a look for that ("wide" in its eyes:
   // Glyph's "!"). Then the pictures somebody drew for it in the air (pose.fly, which resetPose
   // leaves alone too: plays.js).
-  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide), shown = asked || flown(p, now) || null;
+  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide), shown = asked || p.fly?.(now, p.view) || null;
   const under = !!shown && !!body.cycle?.under?.includes(shown);
   const cycle = (!shown || under) && body.cycle;
-  const frame = cycle ? ask(now, t => cycle.variants[Math.floor(t * (p.pace ?? 1) / cycle.every) % cycle.variants.length]) : null;
+  const frame = cycle ? cycle.variants[Math.floor(now * (p.pace ?? 1) / cycle.every) % cycle.variants.length] : null;
   const name = shown || frame;
   const variant = name && body.variants?.[name], picture = pictureFor(name);
   // Turned to the side, a variant comes from the side view's own variants, if it has them.
@@ -357,7 +333,7 @@ function artBody(design, p, bw, bh, now) {
   // Resized with care ("fit": careful.js): which rows and columns show, and where that puts everything. Or null.
   const fit = carefulFit(body, { profile, art, eyes: eyeAt, eyeDef, frames: cycle && (() => cycle.variants.map(drawn)), sized: own }, bw, bh);
   const sized = fit ? null : own, src = sized ? sized.art : art, SH = src.length, SW = src[0].length;
-  const blinkOff = body.blink && ask(now, t => Math.floor(t / body.blink.period) % 2 === 1);
+  const blinkOff = body.blink && Math.floor(now / body.blink.period) % 2 === 1;
   const shut = (p.blink || p.eyes === 'closed' || p.eyes === 'sleep') && body.eyes.closed;   // { letter: letter } while the eyes are shut
   const gaze = body.eyes.gaze?.[p.eyes];   // { letter: letter } while painted eyes look left or right
   // A picture of a play can have other colors around its eyes than the drawing: then its "lids" say which letters come
@@ -379,7 +355,7 @@ function artBody(design, p, bw, bh, now) {
   // A light of its own that flickers ("flicker": { "every": ms, "frames": [{ letter: letter }, ...] }
   // in its body: a jack-o'-lantern's candle): every `every` ms a frame picked at random draws some
   // of its letters as others, in every look (an empty frame: as drawn). pose.swap goes over it.
-  const fl = body.flicker, flicker = fl && ask(now, t => fl.frames[Math.floor(hash(Math.floor(t / fl.every), 7, 13) * fl.frames.length)]);
+  const fl = body.flicker, flicker = fl && fl.frames[Math.floor(hash(Math.floor(now / fl.every), 7, 13) * fl.frames.length)];
   // A number or a word on it ("reads" in its body: rows of its letters, left to right) is never
   // mirrored: those letters change places before the whole drawing is mirrored (Unread's number).
   const turned = body.reads && isMirrored(body, p) ? turnedRows(body.reads) : null;
@@ -407,7 +383,7 @@ function artBody(design, p, bw, bh, now) {
   // A clock's hands on its face (not on a side drawing of its own), showing the real time.
   // (On a picture of a play they are as long as ever, whatever its size, and go with the body.)
   const [dialW, dialH] = moved ? [W, H] : [body.art[0].length, body.art.length];
-  if (body.hands && !profile) px.push(...clockHands({ ...body.hands, at: byBody(body.hands.at) }, bw / dialW, bh / dialH, slide, fit, p.time ?? ask(now, () => Math.floor(Date.now() / 1000) * 1000)));
+  if (body.hands && !profile) px.push(...clockHands({ ...body.hands, at: byBody(body.hands.at) }, bw / dialW, bh / dialH, slide, fit, p.time));
   const to = fit?.places || evenPlaces(bw, bh, W, H);
   const eyeCell = ([c, r]) => [to.eye(c, slide), to.row(r)];
   const eyes = sized?.eyes || eyeAt.map(eyeCell);
@@ -521,7 +497,7 @@ function leftSide(side) {
 // resized; shift: how far its face slides when it's squeezed turning; fit: where its squares went, if
 // it's resized with care. The time comes from Date.now() rather than new Date(), so the gallery's
 // clock can set it.
-function clockHands({ at: [c, r], letter, hour, minute }, kx, ky, shift, fit, time) {
+function clockHands({ at: [c, r], letter, hour, minute }, kx, ky, shift, fit, time = Date.now()) {
   const d = new Date(time), min = d.getMinutes() + d.getSeconds() / 60, hr = (d.getHours() % 12) + min / 60;
   const cx = (c + 0.5) * kx - 0.5 + shift, cy = (r + 0.5) * ky - 0.5, tag = '@' + letter;
   // The pixel at dx, dy from the hub.
@@ -629,14 +605,13 @@ function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, 
 }
 
 // ---------- legs ----------
-const kickOf = now => ask(now, t => Math.floor(t / 90) % 2);   // which way they kick now: 0 or 1
 function drawLegs(p, { cols, bottom, leg, now, put }) {
   const mode = p.legs || 'stand';
   if (mode === 'none' || leg === 0 && !p.sit) return;
   if (p.sit) {                                 // legs hang over the edge and swing now and then
     cols.forEach((c, i) => {
       put(c, 0);
-      if (ask(now, t => Math.sin(t / 520 + i * 1.9) < 0.55)) put(c, 1);
+      if (Math.sin(now / 520 + i * 1.9) < 0.55) put(c, 1);
     });
     return;
   }
@@ -644,7 +619,7 @@ function drawLegs(p, { cols, bottom, leg, now, put }) {
   let feet = cols.map(() => 0);
   if (mode === 'walkB') feet = cols.map((_, i) => (i < half ? -1 : 1));
   else if (mode === 'spread') feet = cols.map((_, i) => (i < half ? -2 + i : 1 + i - Math.ceil(half)));
-  else if (mode === 'kick') feet = kickOf(now) ? cols.map((_, i) => (i < half ? -2 : 2)) : cols.map((_, i) => (i < half ? 1 : -1));
+  else if (mode === 'kick') feet = Math.floor(now / 90) % 2 ? cols.map((_, i) => (i < half ? -2 : 2)) : cols.map((_, i) => (i < half ? 1 : -1));
   for (let k = 1; k <= leg; k++) {
     const r = bottom + k, foot = k === leg;
     cols.forEach((c, i) => put(c + (foot ? feet[i] : 0), r));
@@ -742,7 +717,7 @@ export function itemArt(design, name, mirrored = false) {
 function legLimbs(p, { cols, bottom, leg, now, side, w, foot, footRows, splay, art, give, alike = false, key, grids }) {
   const mode = p.legs || 'stand';
   if (mode === 'none' || (leg === 0 && !p.sit && !splay)) return [];
-  const half = cols.length / 2, kick = mode === 'kick' ? kickOf(now) : 0, amp = side ? 0.5 : 0.12;
+  const half = cols.length / 2, kick = Math.floor(now / 90) % 2, amp = side ? 0.5 : 0.12;
   return cols.map((c0, i) => {
     let angle = 0, n = p.sit ? Math.max(1, leg) : leg, pivotY = p.sit ? 0 : bottom + 1;
     if (mode === 'walk' && !splay) angle = amp * Math.sin((p.stride || 0) + (i % 2) * Math.PI);
@@ -817,11 +792,11 @@ function exactCells(limb) {
   return approxCells(limb);
 }
 function approxCells(limb) {
-  return limb.px.map(q => { const at = cellAt(limb, q[0] + 0.5 + limb.ox, q[1] + 0.5 + limb.oy); return square(at[0], at[1], q[2], q[3]); });
+  return limb.px.map(([j, k, tag, ink]) => square(...cellAt(limb, j + 0.5 + limb.ox, k + 0.5 + limb.oy), tag, ink));
 }
 // Turned to face left: the limb flips around the body's middle and turns the other way.
 function mirrorLimb(limb) {
-  return { ...limb, pivot: [-limb.pivot[0], limb.pivot[1]], ox: -limb.ox - limb.w, angle: -limb.angle, px: limb.px.map(q => square(limb.w - 1 - q[0], q[1], q[2], q[3])) };
+  return { ...limb, pivot: [-limb.pivot[0], limb.pivot[1]], ox: -limb.ox - limb.w, angle: -limb.angle, px: limb.px.map(([j, k, t, ink]) => square(limb.w - 1 - j, k, t, ink)) };
 }
 
 // The head, turned at the neck by p.nod (0..1): every pixel in the head's areas (with whatever
@@ -851,7 +826,7 @@ function jetpack(p, now, { L0, top, bottom, put }) {
   put(L0, top + 1, METAL.strap); put(L0, bottom, METAL.strap);
   put(L0 - 3, bottom + 1, METAL.nozzle); put(L0 - 1, bottom + 1, METAL.nozzle);
   if (p.flame > 0) {
-    const t = ask(now, t => Math.floor(t / 70));
+    const t = Math.floor(now / 70);
     for (const c of [L0 - 3, L0 - 1]) {
       const len = clamp(p.flame - (hash(c, 7, t) < 0.5 ? 1 : 0), p.flame > 1 ? 1 : 0, 3);
       for (let k = 0; k < len; k++) put(c, bottom + 2 + k, FLAME[k]);

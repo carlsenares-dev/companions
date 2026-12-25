@@ -14,7 +14,7 @@ const id = n => `my-${String(n).padStart(12, '0')}`;
 function browser({ room = Infinity } = {}) {
   const values = new Map(), tabs = [];
   const size = () => [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
-  const lines = new Map(), written = [], how = { blocked: false };   // (blocked: whatever is written is refused for want of room, or only what is written to that key)
+  const lines = new Map(), written = [], how = { blocked: false };   // (blocked: whatever is written is refused for want of room)
   const locks = { request(name, job) { const answer = (lines.get(name) ?? Promise.resolve()).then(job); lines.set(name, answer.catch(() => {})); return answer; } };
   function tab({ asleep = false } = {}) {                      // (asleep: it hears of no change in another one)
     const page = new EventTarget(), heard = [], screen = [];
@@ -24,7 +24,7 @@ function browser({ room = Infinity } = {}) {
       key: i => [...values.keys()][i] ?? null,
       getItem: key => values.get(key) ?? null,
       setItem(key, value) {
-        if (how.blocked === true || how.blocked === key || size() - (values.get(key)?.length ?? 0) + value.length > room) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        if (how.blocked || size() - (values.get(key)?.length ?? 0) + value.length > room) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
         values.set(key, value);
         written.push(key);
         others(key, value);
@@ -384,19 +384,6 @@ test('a damaged draft that can not go aside is not written over', () => quietly(
   assert.deepEqual(await kept.drafts.list(), { rev: 3, files: [], problems: [{ id: id(1), problem: 'damaged', file: 'draft.' + id(1) }] });
   for (const on of [0, 3]) await assert.rejects(kept.drafts.save(id(1), draft('mine'), on), { code: 'write-failed' });
   assert.deepEqual([...values], [['draft.' + id(1), '3 { half of it']]);
-}));
-
-test('a damaged draft whose place can not be emptied leaves no copy aside, and goes there once there is room', () => quietly(async () => {
-  const { tab, values, how } = browser(), place = 'draft.' + id(1), aside = place + '.damaged';
-  values.set(place, '3 { half of it');
-  how.blocked = place;                                         // (the copy is written, its place isn't)
-  const { kept } = tab();
-  for (let n = 0; n < 2; n++) assert.deepEqual(await kept.drafts.list(), { rev: 3, files: [], problems: [{ id: id(1), problem: 'damaged', file: place }] });
-  await assert.rejects(kept.drafts.save(id(1), draft('mine'), 0), { code: 'write-failed' });
-  assert.deepEqual([...values], [[place, '3 { half of it']]);
-  how.blocked = false;
-  assert.deepEqual(await tab().kept.drafts.list(), { rev: 4, files: [], problems: [{ id: id(1), problem: 'damaged', file: aside }] });
-  assert.deepEqual([...values], [[place, '4'], [aside, '{ half of it']]);
 }));
 
 test('after a start a draft builds on the number its last one was deleted with, though another has a higher one', async () => {

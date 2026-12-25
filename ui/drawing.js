@@ -42,12 +42,11 @@ export function createDrawingMenu(ctx) {
 
   // ---------- the visit ----------
   // Its own: canChoose, nothing is there yet, so somebody may take a ready shape in it (leaving). way: which page of the first question
-  // it began from then, if any. opensWith: { source, name, begins (as in createEditor) }. whenKept: see openNew. (used: what it is as a
-  // companion now, whether it's opened from there or with what isn't finished.)
+  // it began from then, if any. opensWith: { source, name, begins (as in createEditor) }. whenKept: see openNew.
   const mine = visits.add({
     what: 'source',
     open: (v, on) => {
-      const { source, begins, name } = v.opensWith, editor = ctx.open(v.el, { source, begins, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(asChosen(runtime.inspect.all[v.id] ?? NEW), action), ...on });
+      const { source, begins, name } = v.opensWith, editor = ctx.open(v.el, { source, begins, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(asChosen(runtime.inspect.all[v.id] ?? NEW), action), ...on });
       v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
       return editor;
     },
