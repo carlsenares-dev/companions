@@ -1,12 +1,11 @@
 // Many fights by chance, without drawing them, and what can be counted in them. The same numbers give the same fights.
 //   node tools/fights/count.mjs --chance 100 --each 10 --from 0       fights of pairs picked by chance, and of each pair in FIXED
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
-//   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
 // Every fight is printed as a line of its own ("@fight {...}"), what they come to at the end.
 import { readFileSync, readdirSync } from 'node:fs';
 
 export const FIXED = [['ares', 'artemis'], ['bit', 'chrome'], ['clawd', 'cerberus'], ['snowman', 'jack-o-lantern'], ['bee', 'dino']];
-const args = process.argv.slice(2), WHO = args[0] === '--who', option = (name, or) => (args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : or);
+const args = process.argv.slice(2), option = (name, or) => (args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : or);
 const S = 6, W = 1920, H = 1080;                                     // a big screen at the usual size, twice as fine
 const win = (id, x1, x2, y, b, z) => ({ surface: { id: `${id}:top`, ownerId: id, kind: 'edge', x1: x1 + 4, x2: x2 - 4, y, weight: 2 }, occluder: { id, l: x1, r: x2, t: y, b, z } });
 const WINDOWS = [win('browser', 58, 1018, 270, 890, 1), win('writer', 1056, 1862, 390, 930, 2)];
@@ -14,7 +13,7 @@ const WINDOWS = [win('browser', 58, 1018, 270, 890, 1), win('writer', 1056, 1862
 // What it is doing, by its name alone ("quick: Swings at it, back").
 const moveOf = doing => String(doing).replace(/^(quick|big): /, '').replace(/, \w*$/, '');
 
-async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, { overlap }, { ability }, { attackStyle }, a, b, seed) {
+async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, { overlap }, { ability }, a, b, seed) {
   const rnd = randomFrom(seedOf(`place:${seed}:${a}:${b}`)), pickOf = list => list[Math.floor(rnd() * list.length)];
   const world = await live([a, b], { surfaces: WINDOWS.map(w => w.surface), occluders: WINDOWS.map(w => w.occluder), width: W, height: H, size: S, seed: `${a}:${b}:${seed}`, options: { gatherings: 'never' } });
   const r = { a, b, seed, ms: 0, frames: 0, over: 0, deep: 0, held: 0, wide: [], attacks: [], caught: 0, back: 0, winner: null, end: null, errors: 0 };
@@ -26,7 +25,7 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
     await world.play(300);
     const pair = [world.me(a), world.me(b)], [A, B] = pair, kinds = pair.map(rangeOf), seen = new Map(), t0 = world.now;
     r.kinds = kinds.join();
-    r.single = pair.filter(me => !ability(attackStyle(me.design))?.moves).map(me => me.design.id);
+    r.single = pair.filter(me => !ability(me.design.moves?.attack)?.moves).map(me => me.design.id);
     world.runtime.commands.startDuel(A, B);
     let D = null, n = 0, caught = null;
     const gap = () => (Math.abs(A.x - B.x) - (A.shapes.normal.bw * A.s + B.shapes.normal.bw * B.s) / 2) / S, level = () => Math.abs(A.y - B.y) < 8 * S;
@@ -42,7 +41,7 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
       D ??= duelOn(); n++;
       if (D) for (const me of pair) {
         const at = D.f.get(me).attack, foe = D.f.get(me === A ? B : A);
-        if (at && !seen.has(at)) { const one = { by: me.design.id, t: Math.round(world.now - t0), hit: false, dodged: false, gap: Math.round(gap()), move: moveOf(D.f.get(me).doing), own: moveOf(D.f.get(me).doing) === attackStyle(me.design) }; seen.set(at, one); r.attacks.push(one); }
+        if (at && !seen.has(at)) { const one = { by: me.design.id, t: Math.round(world.now - t0), hit: false, dodged: false, gap: Math.round(gap()), move: moveOf(D.f.get(me).doing), own: moveOf(D.f.get(me).doing) === me.design.moves?.attack }; seen.set(at, one); r.attacks.push(one); }
         if (at && foe.dodging) seen.get(at).dodged = true;
       }
       for (const [at, one] of seen) if (at.connected) one.hit = true;
@@ -96,25 +95,9 @@ function tell(fights) {
   for (const r of fights.filter(r => r.errors || r.end === 'never').slice(0, 12)) console.log('!!', r.a, r.b, r.seed, r.end, r.error ?? '');
 }
 
-async function who({ live, ids }, _, { plains, rangeOf }) {
-  const sets = new Map(), many = {};
-  for (let i = 0; i < ids.length; i += 8) {
-    const some = ids.slice(i, i + 8), world = await live(some, { size: S, width: W, height: H, seed: 'who' });
-    for (const me of some.map(world.me)) {
-      const own = plains(me, false).map(m => m.id), sh = me.shapes.normal;
-      console.log(`${me.design.id} ${sh.bw} by ${sh.bh + sh.leg}, ${rangeOf(me)}: ${own.join(', ')}`);
-      own.forEach(id => { many[id] = (many[id] || 0) + 1; });
-      const key = [...own].sort().join(', '); sets.set(key, (sets.get(key) || 0) + 1);
-    }
-    await world.close();
-  }
-  console.log(JSON.stringify(many), `${sets.size} different sets, the one most have: ${Math.max(...sets.values())}`);
-}
-
 if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
 else {
-  const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
-  if (WHO) { await who(...tools); process.exit(0); }
+  const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js'].map(f => import(f)));
   const [{ ids }, , , { randomFrom, seedOf }] = tools, from = option('from', 0), rnd = randomFrom(seedOf(`pairs:${from}`)), jobs = [], fights = [];
   for (const [a, b] of FIXED) for (let k = 0; k < option('each', 0); k++) jobs.push([a, b, from + k]);
   for (let k = 0; k < option('chance', 0); k++) { const a = ids[Math.floor(rnd() * ids.length)]; let b; do b = ids[Math.floor(rnd() * ids.length)]; while (b === a); jobs.push([a, b, 1000 + from + k]); }

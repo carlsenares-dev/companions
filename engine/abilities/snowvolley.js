@@ -10,40 +10,7 @@ import { setShape, pulse, handPoint } from '../companion.js';
 import { killMite, standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
-import snowball, { snowballProp, scoop, hurl, lob, splat, bigSnowball } from './snowball.js';
-
-// In a duel the other is far off, and a little snowball can't be seen from there: the same ball, as big as he can hold.
-const BIGGER = 2.6;              // its radius, his pixels
-function bigger(ball, me) {
-  const big = bigSnowball(me, { r: BIGGER });
-  props.delete(big);                                       // (only its drawing)
-  ball.drawFront = () => { const q = ball.held ? ball.held() : ball; Object.assign(big, { x: q.x, y: q.y + BIGGER * me.s }); big.drawFront(); };
-  return ball;
-}
-// Where the snow falls that is left of it.
-const groundUnder = mite => ({ x: mite.x, y: mite.foe ? mite.foe.y : mite.y });
-
-// One scooped up, patted round and thrown.
-const single = {
-  label: snowball.label,
-  async attack(g, mite) {
-    if (!mite.foe) return snowball.attack(g, mite);
-    const me = g.me, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
-    let ball = null;
-    try {
-      ball = bigger(await scoop(g), me);
-      await hurl(g, ball, () => ({ x: mite.x, y: mite.y }), dir);
-      mite.hit = 1;
-      splat(ball.x, ball.y, me.s, { ground: groundUnder(mite), power: 1.2 });
-      props.delete(ball); ball = null;
-      killMite(mite);
-      await wait(250, g);
-    } finally {
-      if (ball) props.delete(ball);
-      Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', eyes: 'center', grip: null });
-    }
-  },
-};
+import snowball, { snowballProp, lob, splat, bigSnowball } from './snowball.js';
 
 // A volley: three little snowballs, flicked one after another from the twig hand nearer the pest.
 const volley = {
@@ -58,7 +25,6 @@ const volley = {
         // Up comes a twig with a little snowball, and flick.
         p[arm] = 'up';
         ball = snowballProp(me, { size: 1, held: () => handPoint(me, hand) });
-        if (mite.foe) bigger(ball, me);
         await wait(170, g);
         p[arm] = 'hold';
         pulse(me, 'stretch');
@@ -68,10 +34,9 @@ const volley = {
         splat(ball.x, ball.y, s, { power: 0.6 });
         props.delete(ball); ball = null;
         p[arm] = 'side';
-        if (mite.missed) break;                            // (the other got out of the way: none after it)
         if (k < 2) { await wait(90, g); mite.hit = 0; }
       }
-      if (!mite.missed) splat(mite.x, mite.y - 2 * s, s, { ground: groundUnder(mite) });
+      splat(mite.x, mite.y - 2 * s, s, { ground: { x: mite.x, y: mite.y } });
       killMite(mite);
       await wait(250, g);
     } finally {
@@ -143,7 +108,7 @@ const bigball = {
 
 // Each move: how likely it is on a pest, and in a duel.
 export const MOVES = [
-  { id: 'throw', move: single, pest: 3, duel: 1.2 },
+  { id: 'throw', move: snowball, pest: 3, duel: 1.2 },
   { id: 'volley', move: volley, pest: 2, duel: 1.6 },
   { id: 'bigball', move: bigball, pest: 2, duel: 1 },
 ];
