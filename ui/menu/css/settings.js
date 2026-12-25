@@ -1,3 +1,17 @@
-// Settings: what only this page has.
+// Settings, and the rows a host has.
 export default `
+/* (a link that looks and is as large as the buttons above it) */
+& a.btn { color: inherit; text-decoration: none; }
+/* (a button stays where it is, however much the answer under the name says) */
+& .line:has(> .name > [role="status"]) > .btn { align-self: flex-start; flex: none; margin-top: calc((var(--line-high) - var(--control-low)) / 2); }
+/* (what belongs to a row that belongs to another one) */
+& .line.inner.deep { margin-inline-start: calc(2 * var(--indent)); }
+/* (an icon before a name, and the few words under the name, not under the icon) */
+& :is(.line, .grouprow) > .name:has(> .ic) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); }
+& :is(.line, .grouprow) > .name > .ic ~ small { grid-column: 2; }
+/* (a long name breaks, and what is said about its list gives way) */
+& .box > .grouprow > .name { flex: 0 1 auto; min-width: 0; padding-block: var(--space-1); line-height: 1.25; }
+& .grouprow > .name small { display: block; color: var(--ink-3); }
+& .box > .grouprow > .what { flex: 1 1 72px; }
+& .grouprow[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
 `;

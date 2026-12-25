@@ -32,7 +32,7 @@ async function once(id, foe, move, gap) {
 const write = process.argv[2] === '--write', only = write ? null : process.argv[2]?.split(',');
 for (const id of ids.filter(one => !only || only.includes(one))) {
   const foe = id === 'bit' ? 'chrome' : 'bit', style = attackStyle(designs[id]);
-  for (const move of ability(style)?.moves?.filter(m => m.duel !== 0).map(m => m.id) ?? [null]) {
+  for (const move of ability(style)?.moves?.map(m => m.id) ?? [null]) {
     const name = move ? `${style}.${move}` : style;
     if (times[name]) continue;
     try {

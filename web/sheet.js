@@ -5,7 +5,7 @@
 // to where it was. The menu is mounted the first time the sheet opens.
 import { addStyles } from '../ui/styles.js';
 import { mountSettings } from '../ui/panel.js';
-import { languageList } from '../ui/app-page.js';
+import { languageList } from '../ui/languages.js';
 import { THEME_CSS, readLook, applyTheme } from '../ui/theme.js';
 import { icon } from '../ui/dom.js';
 import { t } from '../ui/strings.js';

@@ -32,13 +32,13 @@ const opener = (does, key) => {
 const pop = (does, key, label, words, items) => does.lay(h('div', { class: cls('pop', words && 'words'), key: `pop ${key}`, role: 'menu', 'aria-label': label, 'data-opener': key }, items));
 
 // A value: the button says what is set, its menu in a few words what each choice means.
-// options: [value, its name, a few words], and null for a line between them.
+// options: [value, its name, a few words, the language of its name if that isn't the menu's], and null for a line between them.
 export function value(does, { focus, label, options, now, pick }) {
   const mine = options.find(option => option && option[0] === now), { open, props } = opener(does, focus);
   if (open) pop(does, focus, label, options.some(option => option?.[2]), options.map((option, i) => (option === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: String(option[0]), role: 'menuitemradio',
     'aria-checked': String(option === mine), tabindex: '-1', class: option === mine ? 'on' : null, onclick: () => { does.pop(null); if (option !== mine) pick(option[0]); } },
-  option === mine ? icon('check') : h('i'), h('b', {}, option[1]), option[2] ? h('span', {}, option[2]) : null))));
-  return h('button', { ...props, class: 'value', 'aria-label': `${label}: ${mine?.[1] ?? ''}` }, h('span', {}, mine?.[1] ?? ''), icon('choose'));
+  option === mine ? icon('check') : h('i'), h('b', { lang: option[3] }, option[1]), option[2] ? h('span', {}, option[2]) : null))));
+  return h('button', { ...props, class: 'value', 'aria-label': `${label}: ${mine?.[1] ?? ''}` }, h('span', { lang: mine?.[3] }, mine?.[1] ?? ''), icon('choose'));
 }
 // Three dots with what else can be done with one thing. items: [its name, what it does], null for a line.
 export function more(does, { focus, label, items }) {

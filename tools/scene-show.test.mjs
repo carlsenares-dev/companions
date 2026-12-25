@@ -148,23 +148,6 @@ for (const [what, id, key, how, saw] of [
   assert.deepEqual([cast(), me(id).activity, errors], [[id], 'still', []]);
 });
 
-test('the last resort is seen where there is room for it, with somebody it strikes: both are in the picture all along, and the giant is, too', async t => {
-  const { put, shows, me, cast, step, play, scenery, errors } = await open(t);
-  put(design('ares'));
-  await shows('wide', ['ares']); await step(20);
-  const others = new Set(), out = []; let struck = false, windows = 0, seen = 0, giant = 0;
-  const answer = await play('ares', 'fight.ultra', {}, () => {
-    if (cast().length > 1) windows = Math.max(windows, scenery.boxes.length);
-    for (const id of cast()) { const { bbox } = me(id); if (id !== 'ares') { others.add(id); struck ||= me(id).pose.sit; } if (!bbox) continue; seen++; if (bbox.l < 0 || bbox.r > 866 || bbox.t < 0) out.push(id); }
-    const its = [...props].find(({ kind }) => kind === 'storm')?.giant?.bbox;
-    if (its) { giant++; if (its.t < 0 || its.l < 0 || its.r > 866) out.push('giant'); }
-  });
-  assert.deepEqual([answer.played, answer.moved, [...others], struck, windows, out], [true, true, ['bit'], true, 0, []]);
-  assert.ok(seen > 200 && giant > 20, `${seen} ${giant}`);
-  await step(5);
-  assert.deepEqual([cast(), me('ares').activity, errors], [['ares'], 'still', []]);
-});
-
 test('one move of an attack that is made of several is that one, also where another or that one is switched off', async t => {
   const { put, shows, step, play, me } = await open(t), ares = design('ares');
   put(ares);

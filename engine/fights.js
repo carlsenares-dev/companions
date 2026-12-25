@@ -68,7 +68,7 @@ import { sprite, colorOf } from './pixels.js';
 import { BUG_SIZE } from './pests.js';
 import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
-import { can, attacksOn, attackStyle, walkStyle, ownTravel } from './catalog.js';
+import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
 import { carries } from './abilities/footing.js';
 import { inTurn } from './arms.js';
@@ -155,8 +155,6 @@ const groundOf = me => baseUnder(me) || (me.dest ? baseOf(me.dest) : surfaceBelo
 const goal = me => (me.moving && me.dest && spotPoint(me, me.dest)) || me;
 // The moves of an attack made of several ("moves" in its ability: Ares's), or null.
 const movesOf = me => ability(attackStyle(me.design))?.moves || null;
-// Those of them it uses: one that is switched off never comes in a duel either. (All of them when none is on. One alone has no switch.)
-const movesOn = me => { const on = attacksOn(me); return on.length ? on.map(({ move }) => move) : movesOf(me); };
 
 // How heavy it is, by how much of it there is (1: an ordinary one, about 12 by 12 pixels), and more when it takes its time.
 const weightOf = me => { const sh = me.shapes.normal; return clamp((sh.bw * (sh.bh + sh.leg)) / 170, 0.5, 1.7) * (me.design.moves?.pace < 1 ? 1.2 : 1); };
@@ -384,8 +382,8 @@ const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
 // ledges (what to stand on).
-export const duel = (gA, gB, opts = {}) => fightOut(newDuel(gA, gB, opts));
-async function fightOut(D) {
+export async function duel(gA, gB, opts = {}) {
+  const D = newDuel(gA, gB, opts);
   duelBegins(D);
   try {
     try {
@@ -453,7 +451,7 @@ async function fighter(D, me) {
   } catch (e) {
     if (!(e instanceof Cancelled)) D.over = true;                       // its fight failed: over for the other one too
     throw e;
-  } finally { me.hurry = false; if (!f.down || !isCurrent(D.raw.get(me))) me.tint = null; }   // (lying there it still shows the blow; taken away from there it doesn't)
+  } finally { me.hurry = false; if (!f.down) me.tint = null; }
 }
 
 // What to do next: [its name, the move, keep (not cut short by an attack it could get out of the way of)].
@@ -727,7 +725,7 @@ async function attackIt(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), o = fighterOf(D, foe), pays = f.counter; f.counter = null;
   const S = standIn(D, me, foe), quick = !!pays || !!o.attack;
   S.fate = fateOf(D, me, foe, S, quick);
-  const deciding = S.fate === 'hit' && !o.calm, m = pickMove(D, me, foe, null, quick ? 'quick' : deciding && o.hp <= Math.max(...(movesOn(me) ?? [{ own: true }]).map(powerOf)) ? 'big' : null);
+  const deciding = S.fate === 'hit' && !o.calm, m = pickMove(D, me, foe, null, quick ? 'quick' : deciding && o.hp <= Math.max(...(movesOf(me) ?? [{ own: true }]).map(powerOf)) ? 'big' : null);
   if (deciding && o.hp <= powerOf(m)) S.final = true;
   if (S.final && f.ultra && !D.ultra && chance(0.4)) return unleash(D, g);
   if (!quick && !S.final && rangeOf(me) === 'near' && rangeOf(foe) === 'near' && !f.flies && !o.flies && o.doing === 'measures' && chance(0.12)) return clash(D, g);
@@ -841,7 +839,7 @@ export const plains = (me, far) => blowsOf(me, weightOf(me), far).map(({ blow, w
 const ALL_BLOWS = [...BLOWS, ...SHOTS, push].map(blow => ({ id: blow.id, blow }));
 const powerOf = m => m.power ?? (m.blow ? PLAIN : m.own ? OWN : 1);
 function pickMove(D, me, foe, id = null, how = null) {
-  const f = fighterOf(D, me), moves = movesOn(me), far = rangeOf(me) === 'far', own = moves ?? [{ id: 'own', own: true, move: { attack: attackOf(me) } }];
+  const f = fighterOf(D, me), moves = movesOf(me), far = rangeOf(me) === 'far', own = moves ?? [{ id: 'own', own: true, move: { attack: attackOf(me) } }];
   const asked = id && [...own, ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id);
   if (asked) return asked;
   const gap = gapBetween(me, foe) / env.S, soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
@@ -898,7 +896,7 @@ function losing(D, me) {
 // ability calls strike(target) as its blast hits each one: a flash, and it goes down (and comes back
 // a little later: beaten); whoever it didn't reach is struck at its end. The other is beaten.
 async function unleash(D, g) {
-  const me = g.me, foe = foeOf(D, me), all = !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
+  const me = g.me, foe = foeOf(D, me), all = chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
   const U = D.ultra = { by: me, targets: [foe, ...all], struck: new Set(), on: true };
   cut(D, foe);
   const strike = target => {
@@ -1469,14 +1467,6 @@ export async function attackOnce(gA, gB, { move = null, area = null, ledges = nu
   if (ALL_BLOWS.some(m => m.id === move)) duelBegins(D);
   try { await both(blow().finally(() => { D.stop = true; }), fighter(D, B)); } finally { duelEnds(D); }
   return D.hits;
-}
-
-// A's ultra on B by itself (a Show me): a bow, A is as good as beaten and lets it loose at once, and B goes down and is helped up again. It strikes nobody
-// else (alone), and they are friends for that long, evil or not, so nobody is beaten.
-export function ultraOnce(gA, gB, opts = {}) {
-  const D = Object.assign(newDuel(gA, gB, { ...opts, hits: [1, 9] }), { alone: true, friendly: true });
-  fighterOf(D, gA.me).stands = true;
-  return fightOut(D);
 }
 
 // ---------- the end ----------
