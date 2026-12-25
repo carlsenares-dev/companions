@@ -1,70 +1,53 @@
 //! What a person made: their companions, and the kinds of files that come with later versions. One file each,
-//! `made/<id>.json` in the app's config folder.
+//! `made/<id>.json` in the app's config folder. How they are kept is `kept.rs`; here is what such a file is, and who hears
+//! of its changes.
 //!
 //! ```json
 //! { "format": "companion", "version": 1, "design": { … }, "source": { … } }
 //! ```
 //!
-//! - Only this module reads and writes there. A page names a file by its id (`my-` and 12 of `a-z0-9`), and a
-//!   file's name is built from nothing but an id that passed that test (`Id`).
 //! - `KINDS` says which files are this app's to touch: their `format`, up to which `version`, and which can be on
-//!   screen. One of another kind or from a newer version (`Newer`) stays exactly as it is, also among the deleted: not
-//!   loaded, never written over, set aside, deleted, removed at the start or brought back.
+//!   screen. One of another kind or from a newer version (`Newer`) stays exactly as it is.
 //! - Nothing else in a file is looked into (`examine`). Whether a companion's design can be used is for the pages to say:
 //!   one whose design can't stays in its place, and can be deleted and brought back. The overlays get a file without its
 //!   `source`, which is the editor's.
-//! - A file is written whole into a temporary file that then replaces it. `save` answers once it is in
-//!   place, or says why it isn't (`Refused`).
-//! - A damaged file is kept aside as `<id>.damaged.json` and the rest goes on. So is a companion without a design when a
-//!   save takes its place. Files with other names are none of ours.
-//! - Three limits: MAX_FILE, MAX_COUNT and MAX_TOTAL. Nothing beyond them is read into memory: at the start the files are
-//!   read in the order of their ids, each that still fits. The others are named (`problems`) and stay where they are, and
-//!   nothing is saved under their ids.
-//! - A deleted one goes to `made/deleted/`, from where `restore` brings it back, on screen too if it
-//!   was there. If its file was damaged or taken away while the app ran, the text in memory goes there:
-//!   what is deleted can always be brought back. At start, those that were deleted more than 30 days ago are removed, and
-//!   their settings with them (`clear_settings`).
-//! - Nothing here panics: a panic would end the whole app.
+//! - A companion without a design is kept aside like a damaged one when a save takes its place.
+//! - Three limits: MAX_FILE, MAX_COUNT and MAX_TOTAL.
+//! - One that is brought back is on screen again if it was there when it was deleted. When a start removes what was deleted
+//!   for good and nothing of an id is left, neither its file nor another deleted one, its settings go too
+//!   (`clear_settings`).
+//! - `made/drafts/` isn't this module's: the drawings a person still works on, with limits and numbers of their own
+//!   (`drafts.rs`).
 //!
-//! Every change has a number, `rev`, higher than that of every change before it, for all files
-//! together: one that is saved, deleted or brought back, and who is on screen (`panel::OnScreen`). The
-//! numbers count from the start of the app; its files get the first ones. Each event, each answer and
-//! the list a page starts with carry it, and a page takes only what has a higher number than what it has.
-//! So it doesn't matter in which order an answer and an event reach it: a long text's event comes well
-//! after its short answer. `save`, `delete` and `restore` name the number they build on, and are refused with `changed` if
-//! that isn't the newest.
+//! Who is on screen counts with the changes of the files: `panel::OnScreen` has a `rev` of the same count.
 //!
-//! Other programs can write there too. So `save` and `delete` look at the file first: when it isn't what was read or
-//! written here last, it is loaded and told as a change like any other, and what was asked for is refused with `changed`.
-//!
-//! Changes come one at a time, and the pages are told of each before the next one starts (`tell`). Who holds `Made::hold`
+//! The pages are told of each change before the next one starts. Who holds `Made::hold`
 //! keeps them from coming: that is how a companion is on every page before it is put on screen (`panel::set_on_screen`),
 //! and how a page that starts gets one consistent look. Lock order: `hold` first, then the overlays' or the
 //! settings window's; the list in memory is locked last and only for a moment.
 
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
 use std::fmt;
-use std::fs;
-use std::io::{self, Read};
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
-use std::time::{Duration, SystemTime};
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::SystemTime;
 
 use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
-use serde::Serialize;
-use serde_json::json;
 use serde_json::value::RawValue;
+use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::panel::{self, OnScreen};
-use crate::settings::{patiently, write_atomic, Log, Settings};
+use crate::kept::{self, Clock, Content, File, Limits, Store};
+pub(crate) use crate::kept::refused;
+pub use crate::kept::{is_id, Code, Deleted, Gone, Kept, Listing, Now, Problem, Refused, Saved};
+#[cfg(test)]
+pub(crate) use crate::kept::{Entry, Trouble, DELETED};
+use crate::panel;
+use crate::settings::{Log, Settings};
 use crate::Parts;
 
-/// The folder in the app's config folder, and the one in it for deleted files.
-const FOLDER: &str = "made";
-const DELETED: &str = "deleted";
-const TEMPORARY: &str = "saving.tmp";
+/// The folder in the app's config folder.
+pub(crate) const FOLDER: &str = "made";
 
 /// A kind of file this app may touch.
 #[derive(Debug, PartialEq, Eq)]
@@ -90,131 +73,10 @@ static KINDS: [Kind; 3] = [
 pub const MAX_FILE: u64 = 256 * 1024;
 pub const MAX_COUNT: usize = 200;
 pub const MAX_TOTAL: u64 = 16 * 1024 * 1024;
-/// How long a deleted file is kept.
-const KEEP_DELETED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-/// How many damaged files of one id are kept aside. One more stays where it is.
-const MAX_ASIDE: usize = 20;
 /// The settings that belong to one companion: these and its id (`runtime/index.js`, `app/store.js`).
 const OWN_SETTINGS: [&str; 2] = ["companion.", "desktop.clickOpens."];
 
-// ---------- answers ----------
-
-/// Why something was not done, for the page (`{ "code": "too-big", "message": "…" }`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Code {
-    /// Not the id of something a person made.
-    BadId,
-    /// The text is longer than MAX_FILE.
-    TooBig,
-    /// There are MAX_COUNT files already.
-    TooMany,
-    /// All files together would be longer than MAX_TOTAL.
-    TooMuch,
-    /// Not a JSON object with a format and a version, or with a key twice.
-    NotACompanion,
-    /// The text, or the file that is there, is of a kind or a version this app doesn't know.
-    Newer,
-    /// The disk said no.
-    WriteFailed,
-    /// The one code after which something has changed: who is on screen is as asked for, but that
-    /// could not be saved (`made_restore`, where the companion is back too, and `panel::set_on_screen`).
-    ListNotSaved,
-    /// Nothing there to delete, or to bring back.
-    NotFound,
-    /// What was asked for builds on a number that isn't the newest any more, or on a file that is another one now.
-    Changed,
-    /// Not asked by the settings window.
-    NotAllowed,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Refused {
-    pub code: Code,
-    /// In plain words, for the log.
-    pub message: String,
-    /// What is so now, where that is known: always with `changed` and `list-not-saved`. The page takes it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub now: Option<Now>,
-}
-
-/// What a refusal says is so now.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(untagged)]
-pub enum Now {
-    Companion(Kept),
-    Screen(OnScreen),
-}
-
-pub(crate) fn refused(code: Code, message: impl Into<String>) -> Refused {
-    Refused { code, message: message.into(), now: None }
-}
-
-fn newer_there() -> Refused {
-    refused(Code::Newer, "the file that is there is of a kind or a version this app doesn't know")
-}
-
-/// What is wrong with a file found at start.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Trouble {
-    /// It can't be used and was kept aside.
-    Damaged,
-    /// Of a kind or a version this app doesn't know: a newer one wrote it.
-    Newer,
-    /// Longer than MAX_FILE, so not from this version.
-    TooBig,
-    /// More than MAX_COUNT files: this one was not read.
-    TooMany,
-    /// With this one the files would be longer than MAX_TOTAL together: it was not read.
-    TooMuch,
-    /// It could not be read this time.
-    Unreadable,
-}
-
-/// A file found at start that wasn't loaded. All but the damaged ones are left exactly
-/// as they are. Without an id and a file (`{ "problem": "unreadable" }`) it is the whole folder that
-/// could not be read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Problem {
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub id: String,
-    pub problem: Trouble,
-    /// The file's name now.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub file: String,
-}
-
-/// A file as a page gets it when it starts. `rev`: the number of its last change.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Entry {
-    pub id: String,
-    pub rev: u64,
-    pub text: String,
-}
-
-/// All of them, and the number of the last change of any.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Listing {
-    pub rev: u64,
-    pub files: Vec<Entry>,
-}
-
-/// What is kept under an id since its last change, `rev`: its file's text, or none when it is gone.
-/// `rev` is 0 when there never was one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Kept {
-    pub id: String,
-    pub rev: u64,
-    pub text: Option<String>,
-}
-
-/// The same after a save. The page sent the text, so it isn't sent back.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Saved {
-    pub id: String,
-    pub rev: u64,
-}
+// ---------- a change ----------
 
 /// What changed, for the pages.
 #[derive(Debug, PartialEq, Eq)]
@@ -226,56 +88,7 @@ pub enum Change<'a> {
     Removed { id: &'a str, rev: u64 },
 }
 
-// ---------- an id ----------
-
-/// Whether this is the id of something a person made: `my-` and 12 of `a-z0-9`. (No companion of the app's
-/// own has such an id.)
-pub fn is_id(id: &str) -> bool {
-    id.strip_prefix("my-").is_some_and(|rest| rest.len() == 12 && rest.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
-}
-
-/// An id that passed the test: the only thing a file's name is built from.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Id(String);
-
-impl Id {
-    fn of(id: &str) -> Result<Id, Refused> {
-        if is_id(id) {
-            Ok(Id(id.to_string()))
-        } else {
-            Err(refused(Code::BadId, "not the id of a made companion"))
-        }
-    }
-
-    /// From a file's name, if it is one of ours.
-    fn of_file(name: &OsStr) -> Option<Id> {
-        Id::of(name.to_str()?.strip_suffix(".json")?).ok()
-    }
-
-    fn file(&self) -> String {
-        format!("{}.json", self.0)
-    }
-
-    /// The name of its damaged file: the first, the second, ...
-    fn damaged_file(&self, n: usize) -> String {
-        if n <= 1 {
-            format!("{}.damaged.json", self.0)
-        } else {
-            format!("{}.damaged-{n}.json", self.0)
-        }
-    }
-}
-
 // ---------- a text ----------
-
-/// What a text is.
-enum Content {
-    /// Of a kind and a version this app knows.
-    Good(Loaded),
-    /// Whole, but of a kind or a version this app doesn't know.
-    Newer,
-    Damaged(String),
-}
 
 /// A good text, as it is kept in memory.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -320,7 +133,7 @@ impl<'de> Deserialize<'de> for Members<'de> {
 
 /// The one test for every text, from a page or from a file: from the outside in, and no further than its format and
 /// its version.
-fn examine(text: &str) -> Content {
+fn examine(text: &str) -> Content<Loaded> {
     let members = match serde_json::from_str(text) {
         Ok(Members(members)) => members,
         Err(e) => return Content::Damaged(format!("not a JSON object: {e}")),
@@ -355,7 +168,7 @@ fn is_format(name: &str) -> bool {
 /// The value of a JSON number that is a whole one from 1 on, however it is written: `1.0` and `1e0` are 1. One too
 /// high to count with (`1e400`) is infinite. Any other JSON has none. JavaScript reads them the same (`wholeFromOne` in
 /// engine/made-file.js).
-fn whole_from_one(json: &str) -> Option<f64> {
+pub(crate) fn whole_from_one(json: &str) -> Option<f64> {
     json.parse::<f64>().ok().filter(|v| *v >= 1.0 && (v.is_infinite() || v.fract() == 0.0))
 }
 
@@ -373,238 +186,70 @@ fn without(text: &str, members: &[Member<'_>], place: usize) -> String {
     [&text[..from], &text[to..]].concat()
 }
 
-// ---------- the folder ----------
+impl File for Loaded {
+    const LOG: &'static str = "made";
+    const WRONG: Code = Code::NotACompanion;
+    const LIMITS: Limits = Limits { file: MAX_FILE, count: MAX_COUNT, total: Some(MAX_TOTAL) };
 
-/// What is at an id's place in the folder, or in the one for deleted files.
-enum Found {
-    Nothing,
-    Good(Loaded),
-    /// This many bytes of a kind or a version this app doesn't know.
-    Newer(u64),
-    /// It has more bytes than were to be read: at least this many.
-    TooLong(u64),
-    Damaged(String),
-    /// Something is there that can't be read: left alone. `for_now`: maybe a moment later, since
-    /// another program may hold it. It has this many bytes, as far as that is known.
-    Unreadable { why: String, for_now: bool, bytes: u64 },
-}
-
-impl Found {
-    fn may_pass(&self) -> bool {
-        matches!(self, Found::Unreadable { for_now: true, .. })
+    fn examine(text: &str) -> Content<Loaded> {
+        examine(text)
     }
 
-    /// What it takes of MAX_TOTAL at the start.
-    fn bytes(&self) -> u64 {
-        match self {
-            Found::Good(file) => file.text.len() as u64,
-            Found::Newer(bytes) | Found::Unreadable { bytes, .. } => *bytes,
-            // Not read, or on its way out of the folder.
-            Found::Nothing | Found::TooLong(_) | Found::Damaged(_) => 0,
-        }
+    fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The page that saves can't have seen what is in one without a design.
+    fn kept_aside_for(&self, next: &Loaded) -> Option<&'static str> {
+        (self.no_design && !next.no_design).then_some("it has no design")
+    }
+
+    fn notes(&self, before: Option<&Loaded>) -> Map<String, Value> {
+        Map::from_iter([("format".into(), json!(self.kind.format)), ("same_shown".into(), json!(self.is_shown_like(before)))])
     }
 }
 
-/// Looks at a file, and reads it if it has at most MAX_FILE bytes, and no more than `room`.
-fn look(path: &Path, room: u64) -> Found {
-    let most = MAX_FILE.min(room);
-    let never = |why: &str| Found::Unreadable { why: why.into(), for_now: false, bytes: 0 };
-    let not_now = |e: io::Error, bytes| Found::Unreadable { why: e.to_string(), for_now: true, bytes };
-    let length = match fs::metadata(path) {
-        Ok(about) if !about.is_file() => return never("not a file"),
-        Ok(about) => about.len(),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return if is_free(path) { Found::Nothing } else { never("a link to nothing") },
-        Err(e) => return not_now(e, 0),
-    };
-    if length > most {
-        return Found::TooLong(length);
-    }
-    // (It can have grown since: one byte more than it may have is enough to know.)
-    let mut bytes = Vec::new();
-    if let Err(e) = fs::File::open(path).and_then(|file| file.take(most + 1).read_to_end(&mut bytes)) {
-        return not_now(e, length);
-    }
-    let length = bytes.len() as u64;
-    if length > most {
-        return Found::TooLong(length);
-    }
-    let text = match String::from_utf8(bytes) {
-        Ok(text) => text,
-        Err(e) => return Found::Damaged(format!("not text: {e}")),
-    };
-    match examine(&text) {
-        Content::Good(file) => Found::Good(file),
-        Content::Newer => Found::Newer(length),
-        Content::Damaged(why) => Found::Damaged(why),
+impl Loaded {
+    /// Whether the overlays have nothing to hear when it takes the place of `before`.
+    fn is_shown_like(&self, before: Option<&Loaded>) -> bool {
+        before.is_some_and(|before| before.shown == self.shown)
     }
 }
 
-/// What is at the places of `ids`, in their order: each file is read that still fits into MAX_TOTAL. Those that can't be
-/// read just now keep their room and are tried again, all of them together: the start waits no longer for many than for
-/// one.
-fn look_at_all(dir: &Path, ids: &[Id]) -> Vec<Found> {
-    let mut all: Vec<Option<Found>> = ids.iter().map(|_| None).collect();
-    patiently(
-        || {
-            for (n, id) in ids.iter().enumerate() {
-                if all[n].as_ref().is_none_or(Found::may_pass) {
-                    all[n] = None;
-                    let taken: u64 = all.iter().flatten().map(Found::bytes).sum();
-                    all[n] = Some(look(&dir.join(id.file()), MAX_TOTAL.saturating_sub(taken)));
-                }
-            }
-            all.iter().flatten().any(Found::may_pass)
-        },
-        |some_are_held| *some_are_held,
-    );
-    all.into_iter().flatten().collect()
-}
-
-/// The ids whose files are in `dir`, sorted. Empty when the folder isn't there.
-fn ids_in(dir: &Path) -> io::Result<Vec<Id>> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e),
-    };
-    let mut ids: Vec<Id> = entries.flatten().filter_map(|entry| Id::of_file(&entry.file_name())).collect();
-    ids.sort();
-    Ok(ids)
-}
-
-/// Nothing at all has this name.
-fn is_free(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
-}
-
-/// Moves a damaged file out of the way, never over one kept before; returns its new name, or none
-/// when it stays where it is.
-fn set_aside(dir: &Path, id: &Id) -> Option<String> {
-    let name = (1..=MAX_ASIDE).map(|n| id.damaged_file(n)).find(|name| is_free(&dir.join(name)))?;
-    fs::rename(dir.join(id.file()), dir.join(&name)).ok()?;
-    Some(name)
-}
-
-/// Removes what was deleted from `dir` more than KEEP_DELETED before `now`, if it is this app's to touch or damaged. A
-/// file whose time can't be read, or is still to come, stays. Returns the ids that are gone for good by this: not one that
-/// was saved anew since.
-fn clear_deleted(dir: &Path, now: SystemTime, log: &Log) -> Vec<String> {
-    let mut gone = Vec::new();
-    for id in ids_in(&dir.join(DELETED)).unwrap_or_default() {
-        let path = dir.join(DELETED).join(id.file());
-        let deleted = fs::metadata(&path).and_then(|about| about.modified());
-        let age = deleted.ok().and_then(|at| now.duration_since(at).ok());
-        if age.is_some_and(|age| age > KEEP_DELETED) && matches!(look(&path, MAX_FILE), Found::Good(_) | Found::Damaged(_)) {
-            let error = fs::remove_file(&path).err().map(|e| e.to_string());
-            log(json!({ "kind": "made", "event": "cleared", "id": id.0, "error": error }));
-            if error.is_none() && is_free(&dir.join(id.file())) {
-                gone.push(id.0);
-            }
-        }
-    }
-    gone
-}
-
-// ---------- what is loaded ----------
-
-#[derive(Default)]
-struct Files {
-    loaded: BTreeMap<String, Loaded>,
-    /// The number of the last change of anything, and of each file's last one: also of those
-    /// that are gone.
-    rev: u64,
-    revs: BTreeMap<String, u64>,
-    problems: Vec<Problem>,
-    /// Those deleted since the app started while they were on screen: their place in the saved list
-    /// of who is (`cast::place`).
-    places: BTreeMap<String, usize>,
-}
-
-impl Files {
-    fn next_rev(&mut self) -> u64 {
-        self.rev += 1;
-        self.rev
-    }
-
-    /// `id` changed: the number of that. What was said about its place at the start is over.
-    fn changed(&mut self, id: &Id) -> u64 {
-        self.problems.retain(|p| p.id != id.0 || p.file != id.file());
-        let rev = self.next_rev();
-        self.revs.insert(id.0.clone(), rev);
-        rev
-    }
-
-    fn rev_of(&self, id: &str) -> u64 {
-        self.revs.get(id).copied().unwrap_or(0)
-    }
-
-    /// Whether its file was not read at the start because there was no room for it.
-    fn had_no_room(&self, id: &Id) -> bool {
-        self.problems.iter().any(|p| p.id == id.0 && matches!(p.problem, Trouble::TooMany | Trouble::TooMuch))
-    }
-
-    fn listing(&self, text: impl Fn(&Loaded) -> &String) -> Listing {
-        let files = self.loaded.iter().map(|(id, file)| Entry { id: id.clone(), rev: self.rev_of(id), text: text(file).clone() }).collect();
-        Listing { rev: self.rev, files }
-    }
-}
-
-fn load(dir: &Path, log: &Log) -> Files {
-    let mut files = Files::default();
-    // (Once it couldn't be read, "nobody there" isn't believed at once either: the folder may just be coming back.)
-    let mut barred = false;
-    let not_yet = |ids: &io::Result<Vec<Id>>| {
-        barred |= ids.is_err();
-        ids.as_ref().map_or(true, |ids| barred && ids.is_empty())
-    };
-    let ids = match patiently(|| ids_in(dir), not_yet) {
-        Ok(ids) => ids,
-        Err(e) => {
-            log(json!({ "kind": "made", "problem": "the folder can't be read", "error": e.to_string() }));
-            files.problems.push(Problem { id: String::new(), problem: Trouble::Unreadable, file: String::new() });
-            return files;
-        }
-    };
-    let mut found = look_at_all(dir, &ids[..ids.len().min(MAX_COUNT)]).into_iter();
-    for id in &ids {
-        let (problem, file, why) = match found.next() {
-            None => (Trouble::TooMany, id.file(), None),
-            Some(Found::Good(file)) => {
-                files.changed(id);
-                files.loaded.insert(id.0.clone(), file);
-                continue;
-            }
-            Some(Found::Nothing) => continue, // gone since the folder was read
-            Some(Found::Newer(_)) => (Trouble::Newer, id.file(), None),
-            Some(Found::TooLong(bytes)) => (if bytes > MAX_FILE { Trouble::TooBig } else { Trouble::TooMuch }, id.file(), None),
-            Some(Found::Damaged(why)) => (Trouble::Damaged, set_aside(dir, id).unwrap_or_else(|| id.file()), Some(why)),
-            Some(Found::Unreadable { why, .. }) => (Trouble::Unreadable, id.file(), Some(why)),
-        };
-        log(json!({ "kind": "made", "problem": problem, "id": id.0, "file": file, "error": why }));
-        files.problems.push(Problem { id: id.0.clone(), problem, file });
-    }
-    files
-}
+// ---------- what is kept ----------
 
 /// What a person made (`app.state::<Made>()`).
 pub struct Made {
-    dir: PathBuf,
-    /// Held during a change, from its first look at the folder until the pages have heard of it.
-    order: Mutex<()>,
-    files: Mutex<Files>,
-    /// Those whose deleted files were removed for good at this start.
+    store: Store<Loaded>,
+    /// Those of which nothing is left since this start removed their deleted files for good.
     cleared: Vec<String>,
-    log: Log,
+    /// Those deleted since the app started while they were on screen, by their id and the number of that change: their
+    /// place in the saved list of who is (`cast::place`).
+    places: Mutex<BTreeMap<(String, u64), usize>>,
+}
+
+/// A change of the store, as the pages hear of it.
+fn as_told(tell: impl FnOnce(Change<'_>)) -> impl FnOnce(kept::Change<'_, Loaded>) {
+    |change| {
+        tell(match change {
+            kept::Change::Saved { id, rev, file, before } => {
+                Change::Saved { id, rev, text: &file.text, shown: (!file.is_shown_like(before)).then_some(file.shown.as_str()) }
+            }
+            kept::Change::Removed { id, rev } => Change::Removed { id, rev },
+        })
+    }
 }
 
 impl Made {
     /// Reads the folder `made` in `config`, the app's config folder. It is made with the first save.
     pub fn open(config: &Path, log: Log) -> Made {
-        let dir = config.join(FOLDER);
-        let cleared = clear_deleted(&dir, SystemTime::now(), &log);
-        let files = load(&dir, &log);
-        log(json!({ "kind": "made", "event": "loaded", "files": files.loaded.len(), "problems": files.problems.len() }));
-        Made { dir, order: Mutex::new(()), files: Mutex::new(files), cleared, log }
+        Made::open_by(config, log, Arc::new(SystemTime::now))
+    }
+
+    /// The same with a clock of its own, for the tests.
+    pub(crate) fn open_by(config: &Path, log: Log, clock: Clock) -> Made {
+        let (store, cleared) = Store::open(config.join(FOLDER), log, clock);
+        Made { store, cleared, places: Mutex::default() }
     }
 
     /// Takes the settings of those that are gone for good since this start out of the store: it holds
@@ -617,293 +262,91 @@ impl Made {
         }
     }
 
-    fn files(&self) -> MutexGuard<'_, Files> {
-        self.files.lock().unwrap_or_else(|e| e.into_inner())
+    /// Where the files are: `made` in the app's config folder.
+    pub fn folder(&self) -> &Path {
+        self.store.folder()
     }
 
-    /// While this is held nothing a person made comes, changes or goes. Waits for a change under way.
-    /// Never on the main thread, and never while an overlays' or settings window's lock is held.
+    /// While this is held nothing a person made comes, changes or goes (`Store::hold`).
     pub fn hold(&self) -> MutexGuard<'_, ()> {
-        self.order.lock().unwrap_or_else(|e| e.into_inner())
+        self.store.hold()
     }
 
     /// Whether `id` is there now and of a kind that can be on screen: a companion a person made.
     pub fn is_companion(&self, id: &str) -> bool {
-        self.files().loaded.get(id).is_some_and(|file| file.kind.on_screen)
+        self.store.has(id, |file| file.kind.on_screen)
     }
 
     #[cfg(test)]
     pub fn has(&self, id: &str) -> bool {
-        self.files().loaded.contains_key(id)
+        self.store.has(id, |_| true)
     }
 
     #[cfg(test)]
     pub fn ids(&self) -> Vec<String> {
-        self.files().loaded.keys().cloned().collect()
+        self.whole().files.into_iter().map(|file| file.id).collect()
     }
 
     /// Each one's whole file, for the settings window.
     pub fn whole(&self) -> Listing {
-        self.files().listing(|file| &file.text)
+        self.store.listing(|file| &file.text)
     }
 
     /// Each one without its `source`, for the overlays.
     pub fn shown(&self) -> Listing {
-        self.files().listing(|file| &file.shown)
+        self.store.listing(|file| &file.shown)
     }
 
     /// What is kept for `id` now.
+    #[cfg(test)]
     pub fn now(&self, id: &str) -> Kept {
-        let files = self.files();
-        Kept { id: id.to_string(), rev: files.rev_of(id), text: files.loaded.get(id).map(|file| file.text.clone()) }
+        self.store.now(id)
     }
 
     /// The number for a change of who is on screen. The caller holds `hold`, as for every change.
     pub fn next_rev(&self) -> u64 {
-        self.files().next_rev()
+        self.store.next_rev()
     }
 
     /// The files found at start that were not loaded, as long as nothing else became of them.
     pub fn problems(&self) -> Vec<Problem> {
-        self.files().problems.clone()
+        self.store.problems()
     }
 
-    /// Saves `text` as the file of `id`. `on` is the number of what it builds on: that of its last change, 0 for one
-    /// there never was. Ok once the file is in place and `tell` has been called with the change. Refused, nothing on the
-    /// disk has changed but a damaged file that was kept aside, and `tell` isn't called, unless the file there was
-    /// another one than the one known here (`take_in`).
+    /// Saves `text` as the file of `id` (`Store::save`).
     pub fn save(&self, id: &str, text: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Saved, Refused> {
-        let id = Id::of(id)?;
-        if text.len() as u64 > MAX_FILE {
-            return Err(refused(Code::TooBig, format!("{} bytes are more than {MAX_FILE}", text.len())));
-        }
-        let file = match examine(text) {
-            Content::Good(file) => file,
-            Content::Newer => return Err(refused(Code::Newer, "the text is of a kind or a version this app doesn't know")),
-            Content::Damaged(why) => return Err(refused(Code::NotACompanion, why)),
-        };
-        let _order = self.hold();
-        let there = match self.look_again(&id) {
-            Found::Good(other) if !self.is_known(&id, &other) => return Err(self.take_in(&id, other, tell)),
-            there => there,
-        };
-        self.builds_on(&id, on).and_then(|()| self.put_in_place(&id, &file, there)).map_err(|e| self.as_it_is(&id, e))?;
-        let rev = self.arrived(&id, file, tell);
-        Ok(Saved { id: id.0, rev })
+        self.store.save(id, text, on, as_told(tell))
     }
 
-    /// What is at its place now decides, not what was there at start: a newer app may have been here, or somebody else.
-    fn look_again(&self, id: &Id) -> Found {
-        look(&self.dir.join(id.file()), MAX_FILE)
+    /// Moves the file of `id` to `made/deleted/` (`Store::delete`).
+    pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
+        self.store.delete(id, Some(on), false, as_told(tell))
     }
 
-    /// Whether this is the file as it was read or written here last.
-    fn is_known(&self, id: &Id, there: &Loaded) -> bool {
-        self.files().loaded.get(&id.0).is_some_and(|known| known.text == there.text)
+    /// Brings a deleted file back, the one that `which` names, or without it the one that was deleted last
+    /// (`Store::restore`).
+    pub fn bring_back(&self, id: &str, on: u64, which: Option<&str>, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
+        self.store.restore(id, Some(on), which, as_told(tell))
     }
 
-    /// Somebody else put this file there, or changed it. It is loaded like those at the start, the pages are told,
-    /// and what was asked for is refused: it was meant for what was there before. If there is no room for it, it stays
-    /// unread, and what is known here stays as it was.
-    fn take_in(&self, id: &Id, there: Loaded, tell: impl FnOnce(Change<'_>)) -> Refused {
-        let had = self.files().loaded.get(&id.0).map(|known| known.text.len() as u64);
-        let refusal = match self.room_for(id, there.text.len() as u64, had) {
-            Ok(()) => {
-                self.arrived(id, there, tell);
-                refused(Code::Changed, "somebody else has changed the file")
-            }
-            Err(no_room) => no_room,
-        };
-        self.as_it_is(id, refusal)
-    }
-
-    /// Whether `on` is the number of its last change.
-    fn builds_on(&self, id: &Id, on: u64) -> Result<(), Refused> {
-        let newest = self.files().rev_of(&id.0);
-        if newest == on {
-            return Ok(());
-        }
-        Err(refused(Code::Changed, format!("this builds on change {on}, and the newest is {newest}")))
-    }
-
-    /// Writes its file, if that may take the place of what is `there`.
-    fn put_in_place(&self, id: &Id, file: &Loaded, there: Found) -> Result<(), Refused> {
-        let bytes = file.text.len() as u64;
-        match there {
-            Found::Good(there) => {
-                self.room_for(id, bytes, Some(there.text.len() as u64))?;
-                // Somebody else left it there without a design. The page that saves can't have seen what is in it.
-                if there.no_design && !file.no_design {
-                    self.keep_aside(id, "it has no design")?;
-                }
-            }
-            Found::Nothing => self.room_for(id, bytes, None)?,
-            Found::Newer(_) | Found::TooLong(_) => return Err(newer_there()),
-            Found::Damaged(why) => {
-                self.room_for(id, bytes, None)?;
-                self.keep_aside(id, &why)?;
-            }
-            Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
-        }
-        self.write(&self.dir, id, &file.text)
-    }
-
-    /// Writes the file of `id` in `dir`, the folder or the one for deleted files.
-    fn write(&self, dir: &Path, id: &Id, text: &str) -> Result<(), Refused> {
-        write_atomic(dir, TEMPORARY, &id.file(), text).map_err(|e| {
-            let _ = fs::remove_file(dir.join(TEMPORARY)); // half of it, on a full disk
-            self.failed(id, &e.to_string())
-        })
-    }
-
-    /// The damaged file that is at its place goes out of the way.
-    fn keep_aside(&self, id: &Id, why: &str) -> Result<(), Refused> {
-        let file = set_aside(&self.dir, id);
-        (self.log)(json!({ "kind": "made", "problem": Trouble::Damaged, "id": id.0, "file": file, "error": why }));
-        match file {
-            Some(_) => Ok(()),
-            None => Err(refused(Code::WriteFailed, "the damaged file that is there can't be kept aside")),
-        }
-    }
-
-    /// Moves the file of `id` to `made/deleted/`, over an older one of the same id there. If it was damaged or taken away
-    /// since it was loaded, what is in memory goes there. `on` as for `save`; one that wasn't loaded because there was no
-    /// room for it has 0. Ok once that is done and `tell` has been called; refused, it is still there.
-    pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
-        let id = Id::of(id)?;
-        let _order = self.hold();
-        let there = match self.look_again(&id) {
-            Found::Good(other) if !self.is_known(&id, &other) && !self.files().had_no_room(&id) => return Err(self.take_in(&id, other, tell)),
-            there => there,
-        };
-        self.builds_on(&id, on).and_then(|()| self.take_away(&id, there)).map_err(|e| self.as_it_is(&id, e))?;
-        let rev = {
-            let mut files = self.files();
-            files.loaded.remove(&id.0);
-            files.changed(&id)
-        };
-        (self.log)(json!({ "kind": "made", "event": "deleted", "id": id.0, "rev": rev }));
-        tell(Change::Removed { id: &id.0, rev });
-        Ok(Kept { id: id.0, rev, text: None })
-    }
-
-    fn take_away(&self, id: &Id, there: Found) -> Result<(), Refused> {
-        let loaded = self.files().loaded.get(&id.0).map(|file| file.text.clone());
-        let deleted = self.dir.join(DELETED);
-        match (there, loaded) {
-            (Found::Newer(_) | Found::TooLong(_), _) => Err(newer_there()),
-            (Found::Unreadable { why, .. }, _) => Err(self.failed(id, &why)),
-            (Found::Nothing, None) => Err(refused(Code::NotFound, "there is no such file")),
-            // Somebody took the file away already: then it goes to the deleted ones too.
-            (Found::Nothing, Some(text)) => {
-                self.may_replace_deleted(id)?;
-                self.write(&deleted, id, &text)
-            }
-            (Found::Damaged(why), Some(text)) => {
-                self.may_replace_deleted(id)?;
-                self.write(&deleted, id, &text)?;
-                self.keep_aside(id, &why)
-            }
-            (Found::Good(_) | Found::Damaged(_), _) => {
-                self.may_replace_deleted(id)?;
-                self.move_to_deleted(id).map_err(|e| self.failed(id, &e.to_string()))
-            }
-        }
-    }
-
-    /// What was deleted under this id before gives way, unless it isn't this app's to touch.
-    fn may_replace_deleted(&self, id: &Id) -> Result<(), Refused> {
-        match look(&self.dir.join(DELETED).join(id.file()), MAX_FILE) {
-            Found::Nothing | Found::Good(_) | Found::Damaged(_) => Ok(()),
-            Found::Newer(_) | Found::TooLong(_) => {
-                Err(refused(Code::Newer, "among the deleted ones is a file with this id of a kind or a version this app doesn't know"))
-            }
-            Found::Unreadable { why, .. } => Err(self.failed(id, &format!("the deleted file with this id: {why}"))),
-        }
-    }
-
-    /// Brings a deleted file back. `on` is the number of its deletion, 0 when that was before the app started. Ok once it
-    /// is in place and `tell` has been called with it as saved; on an error nothing has changed.
+    /// The one that was deleted last.
+    #[cfg(test)]
     pub fn restore(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
-        let id = Id::of(id)?;
-        let _order = self.hold();
-        let file = self.builds_on(&id, on).and_then(|()| self.bring_back(&id)).map_err(|e| self.as_it_is(&id, e))?;
-        let text = file.text.clone();
-        let rev = self.arrived(&id, file, tell);
-        Ok(Kept { id: id.0, rev, text: Some(text) })
+        self.bring_back(id, on, None, tell)
     }
 
-    fn bring_back(&self, id: &Id) -> Result<Loaded, Refused> {
-        let (from, to) = (self.dir.join(DELETED).join(id.file()), self.dir.join(id.file()));
-        // (Also one whose file somebody took away: it is still in memory, and wasn't deleted here.)
-        if self.files().loaded.contains_key(&id.0) || !is_free(&to) {
-            return Err(refused(Code::NotFound, "it is there, so nothing was brought back"));
-        }
-        let file = match look(&from, MAX_FILE) {
-            Found::Good(file) => file,
-            Found::Nothing => return Err(refused(Code::NotFound, "nothing was deleted with this id")),
-            Found::Newer(_) | Found::TooLong(_) => return Err(newer_there()),
-            Found::Damaged(why) => return Err(refused(Code::NotACompanion, why)),
-            Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
-        };
-        self.room_for(id, file.text.len() as u64, None)?;
-        fs::rename(&from, &to).map_err(|e| self.failed(id, &e.to_string()))?;
-        Ok(file)
+    /// Those that were deleted and can be brought back (`Store::deleted`).
+    pub fn deleted(&self) -> Result<Deleted, Refused> {
+        self.store.deleted()
     }
 
-    /// A refusal with what is kept for `id`, as it is by now. Not when there is a file this app doesn't know: what that
-    /// says isn't known here.
-    fn as_it_is(&self, id: &Id, refused: Refused) -> Refused {
-        if refused.code == Code::Newer {
-            return refused;
-        }
-        Refused { now: Some(Now::Companion(self.now(&id.0))), ..refused }
+    /// What is saved under `id`, to go out as a file of its own (`Store::to_copy`): its format and its text.
+    pub fn to_copy(&self, id: &str, tell: impl FnOnce(Change<'_>)) -> Result<(&'static str, String), Refused> {
+        self.store.to_copy(id, as_told(tell)).map(|file| (file.kind.format, file.text))
     }
 
-    /// Whether the folder has room for a file of `bytes` as that of `id`, in the place of one that `had` so many. Every
-    /// file of ours in it counts, also those that weren't loaded, so all of them are read at the next start. (Not
-    /// the bytes of one longer than MAX_FILE: it is never read.) One that takes no more than the one before always has room.
-    fn room_for(&self, id: &Id, bytes: u64, had: Option<u64>) -> Result<(), Refused> {
-        let mut others = ids_in(&self.dir).map_err(|e| refused(Code::WriteFailed, e.to_string()))?;
-        others.retain(|other| other != id);
-        if had.is_none() && others.len() >= MAX_COUNT {
-            return Err(refused(Code::TooMany, format!("there are {} already", others.len())));
-        }
-        if bytes <= had.unwrap_or(0) {
-            return Ok(());
-        }
-        let lengths = others.iter().filter_map(|other| fs::metadata(self.dir.join(other.file())).ok()).filter(|about| about.is_file()).map(|about| about.len());
-        let together = bytes + lengths.filter(|length| *length <= MAX_FILE).sum::<u64>();
-        if together > MAX_TOTAL {
-            return Err(refused(Code::TooMuch, format!("together they would have {together} bytes, more than {MAX_TOTAL}")));
-        }
-        Ok(())
-    }
-
-    fn move_to_deleted(&self, id: &Id) -> io::Result<()> {
-        let from = self.dir.join(id.file());
-        // Its 30 days count from now, not from when it was last saved.
-        fs::File::options().write(true).open(&from)?.set_modified(SystemTime::now())?;
-        let deleted = self.dir.join(DELETED);
-        fs::create_dir_all(&deleted)?;
-        fs::rename(&from, deleted.join(id.file()))
-    }
-
-    /// Its file is in place: it is kept in memory and the pages hear of it. The number of this change.
-    fn arrived(&self, id: &Id, file: Loaded, tell: impl FnOnce(Change<'_>)) -> u64 {
-        let (rev, before) = {
-            let mut files = self.files();
-            (files.changed(id), files.loaded.insert(id.0.clone(), file.clone()))
-        };
-        let same_shown = before.is_some_and(|b| b.shown == file.shown);
-        (self.log)(json!({ "kind": "made", "event": "saved", "id": id.0, "format": file.kind.format, "rev": rev, "bytes": file.text.len(), "same_shown": same_shown }));
-        tell(Change::Saved { id: &id.0, rev, text: &file.text, shown: (!same_shown).then_some(file.shown.as_str()) });
-        rev
-    }
-
-    fn failed(&self, id: &Id, why: &str) -> Refused {
-        (self.log)(json!({ "kind": "made", "problem": "not done", "id": id.0, "error": why }));
-        refused(Code::WriteFailed, why)
+    fn places(&self) -> MutexGuard<'_, BTreeMap<(String, u64), usize>> {
+        self.places.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -924,13 +367,8 @@ fn announce(parts: &Parts<'_>, change: Change<'_>) {
             parts.panel.made_saved(id, rev, text);
         }
         Change::Removed { id, rev } => {
-            let place = panel::place_on_screen(parts, id);
-            {
-                let mut files = parts.made.files();
-                match place {
-                    Some(place) => files.places.insert(id.to_string(), place),
-                    None => files.places.remove(id),
-                };
+            if let Some(place) = panel::place_on_screen(parts, id) {
+                parts.made.places().insert((id.to_string(), rev), place);
             }
             // Its file is gone whatever comes of this. If the list can't be saved now, the settings
             // log it and try again, and an id that is gone is skipped at the next start.
@@ -947,16 +385,16 @@ pub(crate) fn save(parts: &Parts<'_>, id: &str, text: &str, on: u64) -> Result<S
 }
 
 /// Deletes one, takes it off the screen and tells the pages (`made_delete`).
-pub(crate) fn delete(parts: &Parts<'_>, id: &str, on: u64) -> Result<Kept, Refused> {
+pub(crate) fn delete(parts: &Parts<'_>, id: &str, on: u64) -> Result<Gone, Refused> {
     parts.made.delete(id, on, |change| announce(parts, change))
 }
 
 /// Brings one back, on screen too if it was there, and tells the pages (`made_restore`).
-pub(crate) fn restore(parts: &Parts<'_>, id: &str, on: u64) -> Result<Kept, Refused> {
+pub(crate) fn bring_back(parts: &Parts<'_>, id: &str, on: u64, which: Option<&str>) -> Result<Kept, Refused> {
     let mut not_listed = None;
-    let kept = parts.made.restore(id, on, |change| {
+    let kept = parts.made.bring_back(id, on, which, |change| {
         announce(parts, change);
-        let place = parts.made.files().places.remove(id);
+        let place = parts.made.places().remove(&(id.to_string(), on));
         // (What came back can be another kind of file than what was on screen: somebody else can write there.)
         if let Some(place) = place.filter(|_| parts.is_companion(id)) {
             not_listed = panel::put_on_screen(parts, id, true, Some(place)).err();
@@ -971,18 +409,34 @@ pub(crate) fn restore(parts: &Parts<'_>, id: &str, on: u64) -> Result<Kept, Refu
     }
 }
 
+/// The one that was deleted last.
+#[cfg(test)]
+pub(crate) fn restore(parts: &Parts<'_>, id: &str, on: u64) -> Result<Kept, Refused> {
+    bring_back(parts, id, on, None)
+}
+
+/// What goes out when one is saved as a file (`save_as.rs`). The pages are told when somebody else has changed it.
+pub(crate) fn to_copy(parts: &Parts<'_>, id: &str) -> Result<(&'static str, String), Refused> {
+    parts.made.to_copy(id, |change| announce(parts, change))
+}
+
 /// The app, if the settings window asks.
 pub(crate) fn asked_by_settings(window: &WebviewWindow) -> Result<AppHandle, Refused> {
     panel::check(window).map_err(|e| refused(Code::NotAllowed, e))?;
     Ok(window.app_handle().clone())
 }
 
-/// Off the threads the pages' commands share: this waits for the disk.
+/// Does what a command asks for.
 pub(crate) async fn on_disk<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&Parts<'_>) -> Result<T, Refused> + Send + 'static,
 ) -> Result<T, Refused> {
-    match tauri::async_runtime::spawn_blocking(move || work(&Parts::of(&app))).await {
+    off_thread(move || work(&Parts::of(&app))).await
+}
+
+/// Off the threads the pages' commands share: this waits for the disk.
+pub(crate) async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, Refused> + Send + 'static) -> Result<T, Refused> {
+    match tauri::async_runtime::spawn_blocking(work).await {
         Ok(done) => done,
         Err(e) => Err(refused(Code::WriteFailed, e.to_string())),
     }
@@ -996,28 +450,38 @@ pub async fn made_save(window: WebviewWindow, id: String, text: String, on: u64)
 
 /// Deletes it (`Made::delete`), and takes it off the screen if it is there. `on` as for a save.
 #[tauri::command]
-pub async fn made_delete(window: WebviewWindow, id: String, on: u64) -> Result<Kept, Refused> {
+pub async fn made_delete(window: WebviewWindow, id: String, on: u64) -> Result<Gone, Refused> {
     on_disk(asked_by_settings(&window)?, move |parts| delete(parts, &id, on)).await
 }
 
-/// Brings back what was deleted with the change `on` (`Made::restore`). It is on screen again if it was when it was
+/// Brings back what was deleted with the change `on` (`Made::bring_back`): the one that `which` names. It is on screen again if it was when it was
 /// deleted, as long as the app hasn't been started again since. The code `list-not-saved` means that it is
 /// back and on screen, but may not be on screen at the next start; the settings try again.
 #[tauri::command]
-pub async fn made_restore(window: WebviewWindow, id: String, on: u64) -> Result<Kept, Refused> {
-    on_disk(asked_by_settings(&window)?, move |parts| restore(parts, &id, on)).await
+pub async fn made_restore(window: WebviewWindow, id: String, on: u64, which: Option<String>) -> Result<Kept, Refused> {
+    on_disk(asked_by_settings(&window)?, move |parts| bring_back(parts, &id, on, which.as_deref())).await
+}
+
+/// Those that were deleted and can be brought back, the newest first (`Store::deleted`).
+#[tauri::command]
+pub async fn made_deleted(window: WebviewWindow) -> Result<Deleted, Refused> {
+    on_disk(asked_by_settings(&window)?, |parts| parts.made.deleted()).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::cast::SAVED_KEY;
+    use crate::kept::{is_free, Id, TEMPORARY};
     use crate::overlay::Overlays;
     use crate::panel::Panel;
     use crate::settings::testing::Locked;
     use crate::settings::Timing;
+    use std::fs;
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::time::{Duration, SystemTime};
 
     const A: &str = "my-aaaaaaaaaaaa";
     const B: &str = "my-b0b0b0b0b0b0";
@@ -1045,6 +509,11 @@ mod tests {
         }
         fn open(&self) -> Made {
             Made::open(&self.0, Arc::new(|_| {}))
+        }
+        /// A start that only notes what is too old, and the one a week later that removes it.
+        fn open_twice(&self) -> Made {
+            self.open();
+            Made::open_by(&self.0, Arc::new(|_| {}), Arc::new(|| SystemTime::now() + 7 * DAY))
         }
         /// The settings in the same folder. Nothing is saved but by `flush`.
         fn settings(&self) -> Settings {
@@ -1093,8 +562,20 @@ mod tests {
     fn file(id: &str) -> String {
         format!("{id}.json")
     }
+    /// The name that an older app gave it among the deleted.
     fn deleted(id: &str) -> String {
         format!("{DELETED}/{id}.json")
+    }
+    /// All of an id among the deleted, the oldest first.
+    fn all_gone(config: &Config, id: &str) -> Vec<String> {
+        let names = fs::read_dir(config.at(DELETED)).into_iter().flatten().map(|entry| entry.unwrap().file_name().into_string().unwrap());
+        let mut names: Vec<_> = names.filter(|name| name.starts_with(&format!("{id}."))).collect();
+        names.sort_by_key(|name| (name.len(), name.clone()));
+        names.into_iter().map(|name| format!("{DELETED}/{name}")).collect()
+    }
+    /// The one that was deleted last.
+    fn gone(config: &Config, id: &str) -> String {
+        all_gone(config, id).pop().expect("a deleted one")
     }
     fn id(n: usize) -> String {
         format!("my-{n:012}")
@@ -1109,6 +590,10 @@ mod tests {
     }
     fn restore(made: &Made, id: &str) -> Result<(), Code> {
         made.restore(id, made.now(id).rev, |_| {}).map(|_| ()).map_err(|e| e.code)
+    }
+    /// The number of a deletion.
+    fn gone_at(answer: Result<Gone, Refused>) -> Result<u64, Code> {
+        answer.map(|gone| gone.rev).map_err(|e| e.code)
     }
     fn entry(id: &str, rev: u64, text: &str) -> Entry {
         Entry { id: id.into(), rev, text: text.into() }
@@ -1311,7 +796,7 @@ mod tests {
         assert_eq!(delete(&made, &id(7)), Ok(()));
         assert_eq!(save(&made, &id(200), &text("{}", "")), Ok(()));
         assert_eq!(restore(&made, &id(7)), Err(Code::TooMany));
-        assert!(config.at(DELETED).join(file(&id(7))).exists(), "and stays among the deleted");
+        assert!(config.at(&gone(&config, &id(7))).exists(), "and stays among the deleted");
 
         // One more that somebody put there isn't read, and is left alone.
         config.write(&file(&id(201)), &text("{}", "theirs"));
@@ -1514,7 +999,7 @@ mod tests {
 
         // A save that comes after the delete doesn't bring it back, one that builds on the delete does.
         let answer = made.delete(A, 3, |_| {}).unwrap();
-        assert_eq!(json!(answer), json!({ "id": A, "rev": 4, "text": null }));
+        assert_eq!(json!(answer), json!({ "id": A, "rev": 4, "text": null, "which": answer.which }));
         for on in [0, 3] {
             let refused = made.save(A, &third, on, |_| panic!("nothing was saved")).unwrap_err();
             assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(kept(A, 4, None)))));
@@ -1602,26 +1087,26 @@ mod tests {
         let made = config.open();
         let first = text(r#"{"a":1}"#, "1");
         save(&made, A, &first).unwrap();
-        let deleted = format!("{DELETED}/{}", file(A));
         assert_eq!(delete(&made, A), Ok(()));
         assert!(!made.has(A) && !config.at(&file(A)).exists());
-        assert_eq!(config.read(&deleted), Some(first.clone()));
+        assert_eq!(config.read(&gone(&config, A)), Some(first.clone()));
         assert_eq!(delete(&made, A), Err(Code::NotFound));
 
         assert_eq!(restore(&made, A), Ok(()));
-        assert!(made.has(A) && !config.at(&deleted).exists());
+        assert!(made.has(A) && all_gone(&config, A).is_empty());
         assert_eq!(config.read(&file(A)), Some(first.clone()));
         assert_eq!(restore(&made, A), Err(Code::NotFound), "it is there");
 
         assert_eq!(delete(&made, A), Ok(()));
-        assert_eq!(config.read(&deleted), Some(first));
-        // Saved anew under the same id: that one stays, and deleted it takes the older one's place.
+        assert_eq!(config.read(&gone(&config, A)), Some(first.clone()));
+        // Saved anew under the same id: that one stays, and deleted it lies beside the older one.
         let second = text("{}", "2");
         save(&made, A, &second).unwrap();
         assert_eq!(restore(&made, A), Err(Code::NotFound));
         assert_eq!(config.read(&file(A)), Some(second.clone()));
         assert_eq!(delete(&made, A), Ok(()));
-        assert_eq!(config.read(&deleted), Some(second));
+        let both: Vec<_> = all_gone(&config, A).iter().map(|name| config.read(name)).collect();
+        assert_eq!(both, [Some(first), Some(second)]);
         assert_eq!(restore(&made, GONE), Err(Code::NotFound));
     }
 
@@ -1629,15 +1114,14 @@ mod tests {
     fn what_is_deleted_comes_back_also_when_its_file_was_damaged_or_taken_away_meanwhile() {
         let config = Config::new("delete-from-memory");
         let made = config.open();
-        let deleted = format!("{DELETED}/{}", file(A));
         let aside = Id::of(A).unwrap().damaged_file(1);
         // The third time an older one that was deleted before is there too: it never comes in its place.
         for (n, damage) in [None, Some("{ half of it"), None, Some("")].into_iter().enumerate() {
             let whole = text("{}", &n.to_string());
             save(&made, A, &whole).unwrap();
             if n == 2 {
-                config.write(&deleted, &text("{}", "older"));
-                config.set_age(&deleted, 29 * DAY);
+                config.write(&deleted(A), &text("{}", "older"));
+                config.set_age(&deleted(A), 29 * DAY);
             }
             match damage {
                 Some(damage) => config.write(&file(A), damage),
@@ -1645,20 +1129,21 @@ mod tests {
             }
             assert_eq!(delete(&made, A), Ok(()));
             assert!(!made.has(A) && is_free(&config.at(&file(A))) && is_free(&config.at(&format!("{DELETED}/{TEMPORARY}"))));
-            assert_eq!(config.read(&deleted), Some(whole.clone()));
-            assert!(fs::metadata(config.at(&deleted)).unwrap().modified().unwrap() > SystemTime::now() - DAY, "its days count from now");
+            let written = gone(&config, A);
+            assert_eq!(config.read(&written), Some(whole.clone()));
+            assert!(fs::metadata(config.at(&written)).unwrap().modified().unwrap() > SystemTime::now() - DAY, "its days count from now");
             if let Some(damage) = damage {
                 assert_eq!(config.read(&aside).as_deref(), Some(damage), "the damaged file is kept too");
                 fs::remove_file(config.at(&aside)).unwrap();
             }
             assert_eq!(restore(&made, A), Ok(()));
             assert_eq!((config.read(&file(A)), made.now(A).text), (Some(whole.clone()), Some(whole)));
-            assert!(is_free(&config.at(&deleted)));
+            assert!(is_free(&config.at(&written)));
         }
 
         // What can't be brought back isn't deleted.
         fs::remove_file(config.at(&file(A))).unwrap();
-        fs::remove_dir(config.at(DELETED)).unwrap();
+        fs::remove_dir_all(config.at(DELETED)).unwrap();
         fs::write(config.at(DELETED), "in the way").unwrap();
         assert_eq!(delete(&made, A), Err(Code::WriteFailed));
         assert!(made.has(A));
@@ -1676,8 +1161,8 @@ mod tests {
         config.write(&old, &text("{}", ""));
         config.set_age(&old, 31 * DAY);
         config.write(&recent, &text("{}", ""));
-        config.set_age(&recent, 29 * DAY);
-        let made = config.open();
+        config.set_age(&recent, 22 * DAY);
+        let made = config.open_twice();
         assert!(!config.at(&old).exists());
         assert!(config.at(&recent).exists());
         assert_eq!(restore(&made, A), Ok(()));
@@ -1697,7 +1182,7 @@ mod tests {
         settings.set("activity", "calm").unwrap();
         settings.flush().unwrap();
         // GONE was deleted long ago, and so was A, but A was saved anew since. B went lately.
-        for (id, days) in [(GONE, 31), (A, 31), (B, 29)] {
+        for (id, days) in [(GONE, 31), (A, 31), (B, 22)] {
             let deleted = format!("{DELETED}/{}", file(id));
             config.write(&deleted, &text("{}", ""));
             config.set_age(&deleted, days * DAY);
@@ -1705,7 +1190,7 @@ mod tests {
         config.write(&file(A), &text("{}", ""));
 
         let settings = config.settings();
-        config.open().clear_settings(&settings);
+        config.open_twice().clear_settings(&settings);
         settings.flush().unwrap();
         for settings in [settings, config.settings()] {
             for key in own(GONE) {
@@ -1835,8 +1320,8 @@ mod tests {
 
     #[test]
     fn answers_and_problems_reach_the_page_as_words() {
-        let codes = [Code::BadId, Code::TooBig, Code::TooMany, Code::TooMuch, Code::NotACompanion, Code::Newer, Code::WriteFailed, Code::ListNotSaved, Code::NotFound, Code::Changed, Code::NotAllowed];
-        let words = ["bad-id", "too-big", "too-many", "too-much", "not-a-companion", "newer", "write-failed", "list-not-saved", "not-found", "changed", "not-allowed"];
+        let codes = [Code::BadId, Code::TooBig, Code::TooMany, Code::TooMuch, Code::NotACompanion, Code::NotADraft, Code::Newer, Code::WriteFailed, Code::ListNotSaved, Code::NotFound, Code::Changed, Code::NotAllowed];
+        let words = ["bad-id", "too-big", "too-many", "too-much", "not-a-companion", "not-a-draft", "newer", "write-failed", "list-not-saved", "not-found", "changed", "not-allowed"];
         assert_eq!(json!(codes), json!(words));
         assert_eq!(json!(refused(Code::TooBig, "why")), json!({ "code": "too-big", "message": "why" }));
         let troubles = [Trouble::Damaged, Trouble::Newer, Trouble::TooBig, Trouble::TooMany, Trouble::TooMuch, Trouble::Unreadable];
@@ -1893,13 +1378,15 @@ mod tests {
         WORDS.into_iter().find(|word| body(word) == *text).expect("one of the texts")
     }
 
-    /// What lies there: in `made/`, in `made/deleted/`, and what was kept aside.
+    /// What lies there: in `made/`, in `made/deleted/`, the oldest first, and what was kept aside.
     fn lies(config: &Config) -> String {
         let aside = match seen(config, &format!("{A}.damaged.json")) {
             "nothing" => String::new(),
             aside => format!(" + {aside} aside"),
         };
-        format!("{}, {}{aside}", seen(config, &file(A)), seen(config, &deleted(A)))
+        let gone: Vec<_> = all_gone(config, A).iter().map(|name| seen(config, name)).collect();
+        let gone = if gone.is_empty() { "nothing".into() } else { gone.join(" and ") };
+        format!("{}, {gone}{aside}", seen(config, &file(A)))
     }
 
     /// Asks for one change of A on its newest number, and says how it was answered: `ok`, or the code and what is said to
@@ -2076,22 +1563,22 @@ mod tests {
         }
     }
 
-    /// The same for what lies among the deleted ones. A delete finds its file, or it is gone since, or damaged since, and
+    /// The same for what an older app left among the deleted ones: nothing takes its place. A delete finds its file, or it is gone since, or damaged since, and
     /// what is in memory goes there. The undo is one after the next start; `days` is what a start leaves of it after 30 days.
     #[test]
     fn the_contract_of_what_was_deleted_before() {
         for line in table(
             "
-            // there      | delete                                      | delete, gone since                       | delete, damaged since                        | undo                                       | days
-            nothing       | ok > nothing, good                          | ok > nothing, good                       | ok > nothing, good + damaged aside           | not-found (nothing) > nothing, nothing     | nothing
-            old           | ok > nothing, good                          | ok > nothing, good                       | ok > nothing, good + damaged aside           | ok > old, nothing                          | nothing
-            skin          | ok > nothing, good                          | ok > nothing, good                       | ok > nothing, good + damaged aside           | ok > skin, nothing                         | nothing
-            animation     | ok > nothing, good                          | ok > nothing, good                       | ok > nothing, good + damaged aside           | ok > animation, nothing                    | nothing
-            damaged       | ok > nothing, good                          | ok > nothing, good                       | ok > nothing, good + damaged aside           | not-a-companion (nothing) > nothing, damaged | nothing
-            unknown       | newer > good, unknown                       | newer > nothing, unknown                 | newer > damaged, unknown                     | newer > nothing, unknown                   | unknown
-            later         | newer > good, later                         | newer > nothing, later                   | newer > damaged, later                       | newer > nothing, later                     | later
-            too-big       | newer > good, too-big                       | newer > nothing, too-big                 | newer > damaged, too-big                     | newer > nothing, too-big                   | too-big
-            unreadable    | write-failed (good) > good, unreadable      | write-failed (good) > nothing, unreadable | write-failed (good) > damaged, unreadable   | write-failed (nothing) > nothing, unreadable | unreadable
+            // there   | delete                            | delete, gone since                | delete, damaged since                             | undo                                         | days
+            nothing    | ok > nothing, good                | ok > nothing, good                | ok > nothing, good + damaged aside                | not-found (nothing) > nothing, nothing       | nothing
+            old        | ok > nothing, old and good        | ok > nothing, old and good        | ok > nothing, old and good + damaged aside        | ok > old, nothing                            | nothing
+            skin       | ok > nothing, skin and good       | ok > nothing, skin and good       | ok > nothing, skin and good + damaged aside       | ok > skin, nothing                           | nothing
+            animation  | ok > nothing, animation and good  | ok > nothing, animation and good  | ok > nothing, animation and good + damaged aside  | ok > animation, nothing                      | nothing
+            damaged    | ok > nothing, damaged and good    | ok > nothing, damaged and good    | ok > nothing, damaged and good + damaged aside    | not-a-companion (nothing) > nothing, damaged | nothing
+            unknown    | ok > nothing, unknown and good    | ok > nothing, unknown and good    | ok > nothing, unknown and good + damaged aside    | newer > nothing, unknown                     | unknown
+            later      | ok > nothing, later and good      | ok > nothing, later and good      | ok > nothing, later and good + damaged aside      | newer > nothing, later                       | later
+            too-big    | ok > nothing, too-big and good    | ok > nothing, too-big and good    | ok > nothing, too-big and good + damaged aside    | newer > nothing, too-big                     | too-big
+            unreadable | ok > nothing, unreadable and good | ok > nothing, unreadable and good | ok > nothing, unreadable and good + damaged aside | write-failed (nothing) > nothing, unreadable | unreadable
             ",
         ) {
             let [there, deletes @ .., undo, days] = &line[..] else { panic!("{line:?}") };
@@ -2102,7 +1589,7 @@ mod tests {
                 let made = config.open();
                 put(&config, &file(A), since);
                 assert_eq!(format!("{} > {}", answer(&made, "delete"), lies(&config)), *wanted, "{there} among the deleted, and {since} in its place");
-                assert_eq!(made.has(A), !wanted.starts_with("ok"), "what isn't deleted is still there for the pages");
+                assert!(!made.has(A));
                 let before = everything(&config);
                 drop(made);
                 config.open();
@@ -2116,14 +1603,14 @@ mod tests {
 
             let config = Config::new("contract-days");
             put(&config, &deleted(A), there);
-            for (age, left) in [(29 * DAY, there), (31 * DAY, days)] {
+            for (age, left) in [(22 * DAY, there), (31 * DAY, days)] {
                 match *there {
                     "nothing" => {}
                     // (Windows doesn't open a folder.)
                     "unreadable" => drop(fs::File::open(config.at(&deleted(A))).and_then(|dir| dir.set_modified(SystemTime::now() - age))),
                     _ => config.set_age(&deleted(A), age),
                 }
-                let made = config.open();
+                let made = config.open_twice();
                 assert_eq!(seen(&config, &deleted(A)), *left, "{there}, after {} days", age.as_secs() / DAY.as_secs());
                 assert_eq!(made.cleared, if there == left { Vec::new() } else { vec![A.to_string()] }, "{there}: its settings go with it");
             }
@@ -2147,7 +1634,7 @@ mod tests {
         for on in [0, 1, 2, 4] {
             refuses(made.delete(A, on, quiet).map(|_| ()), kept(A, 3, Some(&body("other"))));
         }
-        assert_eq!(made.delete(A, 3, |_| {}), Ok(kept(A, 4, None)));
+        assert_eq!(gone_at(made.delete(A, 3, |_| {})), Ok(4));
         for on in [0, 3, 5] {
             refuses(made.restore(A, on, quiet).map(|_| ()), kept(A, 4, None));
         }
@@ -2156,7 +1643,7 @@ mod tests {
         // Brought back, changed and deleted again: an undo of the first deletion would bring back something else.
         assert_eq!(made.restore(A, 4, |_| {}), Ok(kept(A, 5, Some(&body("other")))));
         save(&made, A, &body("new")).unwrap();
-        assert_eq!(made.delete(A, 6, |_| {}), Ok(kept(A, 7, None)));
+        assert_eq!(gone_at(made.delete(A, 6, |_| {})), Ok(7));
         refuses(made.restore(A, 4, quiet).map(|_| ()), kept(A, 7, None));
         assert_eq!(lies(&config), "nothing, new");
 
@@ -2189,8 +1676,8 @@ mod tests {
         // An old number is refused with what is really there, too.
         config.write(&file(A), &body("skin"));
         assert_eq!(made.save(A, &body("good"), 1, |_| {}).unwrap_err().now, Some(Now::Companion(kept(A, 5, Some(SKIN)))));
-        assert_eq!(made.delete(A, 5, |_| {}), Ok(kept(A, 6, None)));
-        assert_eq!(config.read(&deleted(A)).as_deref(), Some(SKIN));
+        assert_eq!(gone_at(made.delete(A, 5, |_| {})), Ok(6));
+        assert_eq!(config.read(&gone(&config, A)).as_deref(), Some(SKIN));
     }
 
     #[test]
@@ -2216,7 +1703,7 @@ mod tests {
         assert_eq!(delete(&made, A), Ok(()));
         assert_eq!(save(&made, B, SKIN), Ok(()));
         assert_eq!(restore(&made, A), Err(Code::TooMuch));
-        assert_eq!(config.read(&deleted(A)).as_deref(), Some(SKIN));
+        assert_eq!(config.read(&gone(&config, A)).as_deref(), Some(SKIN));
         assert_eq!(delete(&made, B), Ok(()));
         assert_eq!(restore(&made, A), Ok(()));
         let made = config.open();
@@ -2310,7 +1797,7 @@ mod tests {
         super::save(&parts, A, &body("good"), made.now(A).rev).unwrap();
         panel::switch(&parts, A, true).unwrap();
         super::delete(&parts, A, made.now(A).rev).unwrap();
-        config.write(&deleted(A), SKIN);
+        config.write(&gone(&config, A), SKIN);
         super::restore(&parts, A, made.now(A).rev).unwrap();
         assert!(made.has(A));
         assert_eq!(overlays.cast(), ["bit"]);
@@ -2321,5 +1808,199 @@ mod tests {
         super::delete(&parts, A, made.now(A).rev).unwrap();
         super::restore(&parts, A, made.now(A).rev).unwrap();
         assert_eq!(overlays.cast(), ["bit", A]);
+    }
+
+    // ---------- the deleted ones, listed ----------
+
+    fn listed(made: &Made) -> Vec<(String, u64, String)> {
+        made.deleted().unwrap().all.into_iter().map(|one| (one.id, one.rev, one.text)).collect()
+    }
+    fn ms(at: SystemTime) -> u64 {
+        at.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() as u64
+    }
+
+    #[test]
+    fn what_was_deleted_is_listed_the_newest_first_and_comes_back_on_its_number() {
+        let config = Config::new("deleted-list");
+        assert_eq!(json!(config.open().deleted().unwrap()), json!({ "all": [], "more": false }), "no folder yet");
+        // Two from before this start, whatever order their ids have.
+        config.write(&deleted(A), SKIN);
+        config.set_age(&deleted(A), 3 * DAY);
+        config.write(&deleted(B), &body("old"));
+        config.set_age(&deleted(B), 2 * DAY);
+        // Last saved long ago and deleted now: from now on its days count, not from then.
+        config.write(&file(GONE), &body("good"));
+        config.set_age(&file(GONE), 60 * DAY);
+        let made = config.open();
+        let before = SystemTime::now();
+        let which = made.delete(GONE, 1, |_| {}).unwrap().which.unwrap();
+        let list = made.deleted().unwrap();
+        assert_eq!(listed(&made), [(GONE.into(), 2, body("good")), (B.into(), 0, body("old")), (A.into(), 0, SKIN.into())], "whole, with the source");
+        assert!(list.all[0].at + 2000 >= ms(before) && list.all[0].at <= ms(SystemTime::now()), "{} and {}", list.all[0].at, ms(before));
+        for one in &list.all {
+            let changed = fs::metadata(config.at(&gone(&config, &one.id))).unwrap().modified().unwrap();
+            assert_eq!(one.at, ms(changed), "the time that the start looks at");
+        }
+        let first = &json!(list)["all"][0];
+        assert_eq!(*first, json!({ "id": GONE, "rev": 2, "text": body("good"), "at": list.all[0].at, "which": which }));
+        assert!(!list.more);
+        // Every one of them comes back, and isn't listed any more.
+        for (n, one) in list.all.iter().enumerate() {
+            assert_eq!(made.restore(&one.id, one.rev, |_| {}).unwrap().text.as_ref(), Some(&one.text));
+            assert_eq!(listed(&made).len(), 2 - n);
+        }
+    }
+
+    #[test]
+    fn a_number_from_the_list_is_refused_once_something_has_become_of_its_id() {
+        let config = Config::new("deleted-changed");
+        config.write(&deleted(A), &body("old"));
+        let made = config.open();
+        let first = made.deleted().unwrap().all.remove(0);
+        // Something new has its id now...
+        save(&made, A, &body("new")).unwrap();
+        let refused = made.restore(A, first.rev, |_| panic!("nothing came back")).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(kept(A, 1, Some(&body("new")))))));
+        assert!(listed(&made).is_empty());
+        // ...and was deleted too: the last one is another one than the person saw in the list.
+        delete(&made, A).unwrap();
+        assert_eq!(made.restore(A, first.rev, |_| panic!("nothing came back")).unwrap_err().code, Code::Changed);
+        assert_eq!(listed(&made), [(A.into(), 2, body("new")), (A.into(), 0, body("old"))]);
+        assert_eq!(made.restore(A, 2, |_| {}), Ok(kept(A, 3, Some(&body("new")))));
+    }
+
+    #[test]
+    fn what_cannot_be_brought_back_is_not_listed() {
+        let config = Config::new("deleted-left-out");
+        for (n, word) in ["unknown", "later", "damaged", "too-big", "unreadable", "good"].into_iter().enumerate() {
+            put(&config, &deleted(&id(n)), word);
+        }
+        config.write("deleted/notes.txt", "not ours");
+        config.write(&format!("{DELETED}/{A}.damaged.json"), &body("good"));
+        // Their ids are there again: loaded, there but not usable, and taken away though the app still has it.
+        for n in 6..9 {
+            config.write(&deleted(&id(n)), &body("old"));
+        }
+        config.write(&file(&id(6)), &body("good"));
+        config.write(&file(&id(7)), LATER);
+        config.write(&file(&id(8)), &body("good"));
+        let made = config.open();
+        fs::remove_file(config.at(&file(&id(8)))).unwrap();
+        let before = everything(&config);
+        assert_eq!(listed(&made), [(id(5), 0, body("good"))]);
+        assert!(!made.deleted().unwrap().more);
+        assert_eq!(everything(&config), before, "looking changes nothing");
+        // Another program put one there that isn't known here yet.
+        config.write(&file(&id(5)), SKIN);
+        assert!(listed(&made).is_empty());
+        // When nobody can say what was deleted, it isn't said that there is nothing.
+        let config = Config::new("deleted-in-the-way");
+        config.write(DELETED, "in the way");
+        assert_eq!(config.open().deleted().unwrap_err().code, Code::WriteFailed);
+    }
+
+    #[test]
+    fn the_fifty_newest_and_four_mib_are_listed() {
+        let config = Config::new("deleted-many");
+        let put = |n: usize, text: &str, days: usize| {
+            config.write(&deleted(&id(n)), text);
+            config.set_age(&deleted(&id(n)), days as u32 * DAY / 2);
+        };
+        // The higher the id, the longer ago. Damaged ones between them take no place.
+        for n in 0..50 {
+            put(n, SKIN, n);
+        }
+        put(100, "{ half of it", 0);
+        put(101, UNKNOWN, 60);
+        let made = config.open();
+        let ids = |made: &Made| made.deleted().unwrap().all.into_iter().map(|one| one.id).collect::<Vec<_>>();
+        assert_eq!(ids(&made), (0..50).map(id).collect::<Vec<_>>());
+        assert!(made.deleted().unwrap().more, "what lies beyond isn't looked into, so nobody knows that it's no use");
+        fs::remove_file(config.at(&deleted(&id(101)))).unwrap();
+        assert!(!made.deleted().unwrap().more, "exactly fifty");
+        put(50, SKIN, 59);
+        assert_eq!((ids(&made).len(), made.deleted().unwrap().more), (50, true));
+        assert!(!ids(&made).contains(&id(50)));
+
+        // Sixteen of the longest are 4 MiB. The next one, however short, isn't read.
+        let config = Config::new("deleted-long");
+        for n in 0..16 {
+            config.write(&deleted(&id(n)), &text_of(LONGEST));
+            config.set_age(&deleted(&id(n)), DAY);
+        }
+        let made = config.open();
+        assert_eq!((made.deleted().unwrap().all.len(), made.deleted().unwrap().more), (16, false));
+        config.write(&deleted(A), SKIN);
+        config.set_age(&deleted(A), 2 * DAY);
+        assert_eq!((made.deleted().unwrap().all.len(), made.deleted().unwrap().more), (16, true));
+        // A newer short one takes the room of the oldest long one.
+        config.set_age(&deleted(A), Duration::ZERO);
+        let list = made.deleted().unwrap();
+        assert_eq!((list.all.len(), list.all[0].id.as_str(), list.more), (16, A, true));
+    }
+
+    #[test]
+    fn what_goes_out_as_a_file_is_what_is_saved() {
+        let config = Config::new("to-copy");
+        let made = config.open();
+        let whole = text(r#"{ "name": "Ü", "z": 1.10, "a": [1e2] }"#, "me");
+        let quiet = |_: Change<'_>| panic!("nothing has changed");
+        save(&made, A, &whole).unwrap();
+        assert_eq!(made.to_copy(A, quiet), Ok(("companion", whole.clone())), "to the letter, with its source");
+        save(&made, B, SKIN).unwrap();
+        assert_eq!(made.to_copy(B, quiet), Ok(("companion-skin", SKIN.into())));
+        // Whatever else is in one of today's version: this app doesn't know the field, and it goes out as it is.
+        let unknown = r#"{"format":"companion","version":1.0,"later":[1.10,"\u0041"],"design":{"name":"Fern","later":{}},"design2":null}"#;
+        config.write(&file(GONE), unknown);
+        assert_eq!(config.open().to_copy(GONE, quiet), Ok(("companion", unknown.into())));
+        fs::remove_file(config.at(&file(GONE))).unwrap();
+        // Another program changed it: the pages hear of it, and nobody gets what they haven't seen.
+        config.write(&file(A), &body("other"));
+        let mut pages = Vec::new();
+        let refused = made.to_copy(A, heard(&mut pages)).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(kept(A, 3, Some(&body("other")))))));
+        assert_eq!(pages, [format!("3 saved {A} {}", shown(r#"{ "name": "Other" }"#))]);
+        assert_eq!(made.to_copy(A, quiet), Ok(("companion", body("other"))));
+        // Damaged or taken away meanwhile: what the app still has can be the last whole one.
+        config.write(&file(A), "{ half of it");
+        assert_eq!(made.to_copy(A, quiet), Ok(("companion", body("other"))));
+        assert_eq!(config.read(&file(A)).as_deref(), Some("{ half of it"), "and nothing is set aside for that");
+        fs::remove_file(config.at(&file(A))).unwrap();
+        assert_eq!(made.to_copy(A, quiet), Ok(("companion", body("other"))));
+        // What this app can't read whole never goes out.
+        let refuses = |made: &Made, id: &str| made.to_copy(id, |_| panic!("nothing has changed")).unwrap_err().code;
+        for word in ["later", "unknown", "too-big"] {
+            put(&config, &file(A), word);
+            assert_eq!(refuses(&made, A), Code::Newer, "{word}");
+        }
+        for (word, code) in [("nothing", Code::NotFound), ("damaged", Code::NotACompanion), ("unreadable", Code::WriteFailed)] {
+            put(&config, &file(GONE), word);
+            assert_eq!(refuses(&made, GONE), code, "{word}, and never loaded");
+        }
+        assert_eq!(refuses(&made, "../made"), Code::BadId);
+        // Nor what wasn't read for want of room: no page knows what is in it.
+        let config = Config::new("to-copy-many");
+        (0..MAX_COUNT).for_each(|n| config.write(&file(&id(n)), SKIN));
+        config.write(&file(A), &body("good"));
+        assert_eq!(refuses(&config.open(), A), Code::TooMany);
+    }
+
+    #[test]
+    fn an_animation_goes_out_as_a_file_to_the_letter() {
+        let config = Config::new("to-copy-play");
+        let made = config.open();
+        let quiet = |_: Change<'_>| panic!("nothing has changed");
+        save(&made, A, PLAY).unwrap();
+        assert_eq!(made.to_copy(A, quiet), Ok(("companion-animation", PLAY.into())));
+        // With whatever a newer app wrote into it, also after a start; and not one of a version this app doesn't know.
+        let more = r#"{ "format": "companion-animation", "version": 1, "for": "bit", "play": { "id": "my-b0b0b0b0b0b0", "name": "Hop", "ms": 1.10 }, "later": [1e2] }"#;
+        config.write(&file(B), more);
+        let again = config.open();
+        assert_eq!(again.to_copy(B, quiet), Ok(("companion-animation", more.into())));
+        config.write(&file(B), r#"{ "format": "companion-animation", "version": 2 }"#);
+        assert_eq!(again.to_copy(B, quiet).unwrap_err().code, Code::Newer);
+        // One that was deleted doesn't go out.
+        delete(&again, A).unwrap();
+        assert_eq!(again.to_copy(A, quiet).unwrap_err().code, Code::NotFound);
     }
 }

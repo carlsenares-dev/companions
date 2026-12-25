@@ -33,11 +33,10 @@ import { OUTFITS } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
 import { ACTIVITY, OWN_LEVELS } from '../engine/activity.js';
+import { GROUP_ORDER, groupOf } from './groups.js';
 
-// The order the groups are listed in (a design's "group"; others last), and companions in it. Yours are
-// the ones a person made.
-export const GROUP_ORDER = ['Yours', 'Originals', 'Critters', 'Monsters', 'Objects', 'Holidays', 'Apps', 'Mascots', 'Classics', 'Mythology'];
-export const groupOf = design => design.group || 'Others';
+// Companions in the order of their groups.
+export { GROUP_ORDER, groupOf };
 const rank = me => GROUP_ORDER.indexOf(groupOf(me.design)) + 1 || GROUP_ORDER.length + 1;
 export const inListOrder = companions => [...companions].sort((a, b) => rank(a) - rank(b));
 
@@ -62,6 +61,7 @@ export const attackName = design => styleName('attack', attackStyle(design), ATT
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;
+  if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
 export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);

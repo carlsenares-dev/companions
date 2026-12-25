@@ -96,10 +96,10 @@ export const MADE_MOVES = {
   bananapeel: { as: ['attack'], more: true, uses: { side: true } },
   blownkiss: { as: ['attack'], more: true, uses: { arms: 'block', side: true } },
 
-  // With the person's pointer, while it's calm.
-  nekochase: { as: ['pointer'], more: true, uses: { arms: true } },
-  pointertag: { as: ['pointer'], more: true, uses: { arms: true } },
-  fetchball: { as: ['pointer'], more: true, uses: { side: true, marks: ['tail'] } },
+  // With the person's pointer, while it's calm: one of them, instead of the play everyone has (pointer.js).
+  nekochase: { as: ['pointer'], uses: { arms: true } },
+  pointertag: { as: ['pointer'], uses: { arms: true } },
+  fetchball: { as: ['pointer'], uses: { side: true, marks: ['tail'] } },
 
   // Now and then, while it rests.
   peekaboo: { as: ['idle'], mood: 'funny' },
@@ -126,6 +126,8 @@ export const MADE_MOVES = {
   softshoe: { as: ['idle'], mood: 'funny', more: true, uses: { side: true, looks: ['sing'] } },
   mirrortwin: { as: ['idle'], mood: 'funny', more: true },
   meltdown: { as: ['idle'], mood: 'funny', more: true },
+  redbadge: { as: ['idle'], mood: 'funny', more: true },
+  jiggle: { as: ['idle'], mood: 'funny', more: true },
   constellation: { as: ['idle'], mood: 'magic', more: true },
   rainbow: { as: ['idle'], mood: 'magic', more: true, uses: { looks: ['nobrush'] } },
   rainbowribbon: { as: ['idle'], mood: 'magic', more: true, uses: { side: true } },

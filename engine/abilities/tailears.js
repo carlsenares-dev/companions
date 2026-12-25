@@ -19,7 +19,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
 import { drawCopy } from './superposition.js';
-import { topOf, onFours } from './bluedye.js';
+import { topOf, undyed, onFours } from './bluedye.js';
 import { tailHand, goes, waves, goesHome, homeOf, crownOf, RISE } from './tailhand.js';
 
 const AGAIN = 4 * 60000;         // with a friend at most once in this long (ms), at normal activity
@@ -61,7 +61,7 @@ function pictureProp(me, F) {
     ctx.fillStyle = '#E3B65A'; ctx.fillRect(L, Y - 2 * u, w * u, 2 * u);
     ctx.beginPath(); ctx.rect(L, T, w * u, h * u); ctx.clip();
     // The two fingers, behind the friend.
-    ctx.fillStyle = me.look.dyeOver ? me.look.dyeOver.own.color('@H', 0, 0, now) : me.look.color('@H', 0, 0, now);
+    ctx.fillStyle = undyed(me).color('@H', 0, 0, now);
     const fx0 = Math.round(X + xf * u), top = Math.round(Y - u - tall(F) * u);
     for (const c of [-3, 1]) ctx.fillRect(fx0 + c * u, top - 4 * u, 2 * u, 6 * u);
     const still = { eyes: 'closed', blink: false, legs: 'stand', armL: 'side', armR: 'side' };

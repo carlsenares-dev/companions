@@ -32,6 +32,8 @@ export const ownTravel = design => design.moves?.travel || [];
 export const ownIdle = design => design.moves?.idle || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
 export const sleepStyle = design => design.moves?.sleep || (design.bed ? 'bed' : 'sit');
+// One that ever walks. (Not one that floats, nor Corner, which stands on the ground and has only its own way to get about.)
+export const walks = design => walkStyle(design) !== 'none';
 // One that floats: it hovers above the ground (legs "none" with a length) and can't walk, so it
 // gets around through the air (Moby Dock). It flies around in open air now and
 // then (wander.js) and rests hovering, never lounging.
@@ -68,6 +70,8 @@ export const ACTIONS = [
   // Pointer play (pointer.js): when the pointer idles near it, it plays with it its own way ("pointer"
   // in its "moves") or the shared one. On only where it fits ("does" in the design: Neko, Cursor, ...).
   { id: 'pointer', group: 'idle', label: 'Plays with the pointer', on: false },
+  // Everything it does because of snow, where the host has weather (engine/weather/moves.js): catching a flake, snowballs.
+  { id: 'weather', group: 'idle', label: 'Plays in the snow' },
 
   { id: 'nap', group: 'sleep', label: 'Naps when you\'re away' },
   { id: 'bed', group: 'sleep', label: 'Sleeps in a bed', needs: design => sleepStyle(design) === 'bed' || !!ability(sleepStyle(design))?.bed },   // or its own way of sleeping uses one (a cat curls up on it)

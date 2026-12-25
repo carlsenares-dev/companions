@@ -3,12 +3,14 @@
 // jackalpack, crowncurl). Not an ability itself.
 
 import { clockNow } from '../clock.js';
-import { env, animate, wait, rand, hash } from '../core.js';
+import { env, animate, wait, rand, hash, readable } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { aboveHead } from '../companion.js';
 import { evilLook } from '../skins.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
+import { inked } from '../ink.js';
+import { layOver, takeOff } from '../look-over.js';
 import { drawText, textWidth } from '../pixelfont.js';
 import { spoken } from '../speech.js';
 import * as fx from '../particles.js';
@@ -23,17 +25,20 @@ const ART = ['c.c.c', 'c.C.c', 'cCrcc', 'CCCCC'];
 
 // Draws letters of him as others from now on: letterOf(letter, c, r) gives the one to draw, or null for
 // nothing. Only how he's drawn: his skin and his settings stay as they are. Returns what ends it.
-export function redyed(me, letterOf) {
-  const own = me.look.dyeOver?.own || me.look, look = Object.create(own);
-  look.dyeOver = { own };
-  look.color = (tag, c, r, now) => {
-    if (tag[0] !== '@') return own.color(tag, c, r, now);
-    const letter = tag[tag.length - 1], to = letterOf(letter, c, r);
-    return to === null ? NONE : own.color(to === letter ? tag : '@' + to, c, r, now);
-  };
-  me.look = look;
-  return () => { if (me.look === look) me.look = own; };
+export const redyed = (me, letterOf) => dyed(me, own => (tag, c, r, now, ink) => {
+  if (tag[0] !== '@') return own.color(tag, c, r, now, ink);
+  const letter = tag[tag.length - 1], to = letterOf(letter, c, r);
+  return to === null ? NONE : own.color(to === letter ? tag : '@' + to, c, r, now, inked(ink, to === letter));
+});
+// The same with any colors: colorIn(own) gives the color function, from his look without it.
+export function dyed(me, colorIn) {
+  const dye = { own: null, make: own => { dye.own = own; return Object.assign(Object.create(own), { dyeOver: dye, color: colorIn(own) }); } };
+  if (me.look.dyeOver) takeOff(me, me.look.dyeOver);
+  layOver(me, dye);
+  return () => takeOff(me, dye);
 }
+// His look without it.
+export const undyed = me => me.look.dyeOver?.own || me.look;
 export const noCrown = letter => (CROWN.has(letter) ? null : letter);
 
 // Whether it's his own crown he has on, and no other hat.
@@ -44,11 +49,10 @@ export const topOf = o => (o.bbox ? aboveHead(o) || { x: (o.bbox.l + o.bbox.r) /
 
 // His crown on its own: at (x, y) on screen (its middle), turned by rot. `on`: a companion whose head it sits on.
 export function crownProp(me) {
-  const own = me.look.dyeOver?.own || me.look;
   const px = ART.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - 2, '@' + ch]])));
   const crown = { kind: 'crown', owner: me, x: me.x, y: me.y, rot: 0, on: null, drawFront(now) {
     if (crown.on) { const q = crown.on(); if (!q) return; crown.x = q.x; crown.y = q.y; }
-    drawTurned(px, crown.x, crown.y, me.s, crown.rot, own, now);
+    drawTurned(px, crown.x, crown.y, me.s, crown.rot, undyed(me), now);
   } };
   props.add(crown);
   return crown;
@@ -62,7 +66,7 @@ export function drawJackal(me, now, { x, y, s = me.s, face = 1, stride = 0, bob 
   const look = { color: (tag, c, r) => {
     const letter = tag[tag.length - 1];
     if (CROWN.has(letter)) return NONE;
-    return tag[0] === '@' ? design.body.palette[(tone ? { ...UNDYED, I: 'j', i: 'j', p: 'j', h: 'J' } : UNDYED)[letter] || letter] || own.color(tag, c, r, now) : design.body.eyes.iris;
+    return tag[0] === '@' ? design.body.palette[(tone ? { ...UNDYED, I: 'j', i: 'j', p: 'j', h: 'J' } : UNDYED)[letter] || letter] || own.color(tag, c, r, now, '.') : design.body.eyes.iris;   // ('.': the others don't wear what is painted on him)
   } };
   const ctx = env.ctx, a = ctx.globalAlpha;
   ctx.globalAlpha = a * alpha;
@@ -72,7 +76,7 @@ export function drawJackal(me, now, { x, y, s = me.s, face = 1, stride = 0, bob 
 
 // Drops of dye flying off him.
 export function drops(me, n, power, letters = 'Iil', y = 8) {
-  const s = me.s, own = me.look.dyeOver?.own || me.look, now = clockNow();
+  const s = me.s, own = undyed(me), now = clockNow();
   for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - rand(1, y) * s, vx: rand(-1, 1) * power * s, vy: -rand(0.3, 1) * power * s,
     g: 62 * s, life: rand(380, 720), size: rand(0.5, 1.1), color: own.color('@' + letters[i % letters.length], 0, 0, now), fade: 1 });
 }
@@ -90,7 +94,7 @@ export function howlRings(me, x, y, dir, color = '#8A93C8') {
 export async function farHowl(g, side, ms = 1300) {
   const me = g.me, text = spoken('Awoooo...').toUpperCase(), t0 = clockNow();
   const far = { kind: 'farHowl', owner: me, drawFront(now) {
-    const t = Math.min(1, (now - t0) / ms), u = Math.max(1, Math.floor(env.S * 0.4)), w = textWidth(text) * u;
+    const t = Math.min(1, (now - t0) / ms), u = Math.max(1, Math.floor(readable() * 0.4)), w = textWidth(text) * u;
     const x = Math.max(4, Math.min(env.W - w - 4, me.x + side * 26 * me.s - w / 2)), y = Math.max(4, me.y - (31 + 3 * t) * me.s);
     env.ctx.globalAlpha = Math.sin(Math.PI * t) * 0.9;
     [...text].forEach((ch, i) => { const k = textWidth(text.slice(0, i)) + (i ? 1 : 0); drawText(env.ctx, ch, x + k * u, y + Math.round(Math.sin(t * 9 - i * 0.9)) * u, u, '#6C74A8'); });

@@ -4,6 +4,7 @@
 // tools/webkit/stage.js:
 //   walk     the tour of three companions in three sizes: they get about and stay in the picture
 //   change   a design that changes all the time, hats, backgrounds, moves that are asked for, other sizes
+//   loop     a hop, a walk and a bug that somebody made, each over and over, also while its design changes
 //   fail     designs that throw or are refused: named, and the one before comes back
 //   stuck    a frame that stops answering is loaded again
 //   rights   the app's functions, other addresses, messages from strangers
@@ -23,7 +24,7 @@ import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 240000, run = promisify(execFile);
-const PAGE = '/tools/webkit/stage.html', SCRIPT = '/tools/webkit/stage.js', PARTS = ['walk', 'change', 'fail', 'stuck', 'rights', 'rest', 'close'];
+const PAGE = '/tools/webkit/stage.html', SCRIPT = '/tools/webkit/stage.js', PARTS = ['walk', 'change', 'loop', 'fail', 'stuck', 'rights', 'rest', 'close'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }
@@ -64,7 +65,7 @@ const ENGINES = {
     return (await run(join(work, 'page'), [page, join(root, SCRIPT)], { timeout: LIMIT })).stdout;
   }),
   Chrome: CHROME && (async work => {
-    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
       '--window-size=1040,840', `${page}&run=${SCRIPT}`], { stdio: 'ignore' });
     const closed = new Promise(done => { child.on('close', done); child.on('error', done); });

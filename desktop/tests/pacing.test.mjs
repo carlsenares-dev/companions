@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS } from '../app/pacing.js';
+import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED } from '../app/pacing.js';
 import { createClock } from '../../runtime/clock.js';
 
 // Timers at their time, display frames at every vsync while one is asked for.
@@ -150,7 +150,7 @@ const companion = (over = {}) => ({ x: 100, y: 500, s: 5, jump: 0, bob: 0, pose:
   view: 'front', face: 1, rot: 0, alpha: 1, chute: 0, sink: 0, babies: [], look: {}, design: { body: {} }, ...over });
 
 // The runtime's clock runs `offset` behind the page's here (it excludes paused time).
-function watching(cast, props = [], effects = () => 0, offset = 0, weather = undefined) {
+function watching(cast, props = [], effects = () => null, offset = 0, weather = undefined) {
   let t = 0;
   const level = createMotion({ inspect: { cast, props }, effects, weather, now: () => t, clock: () => t - offset });
   return { level, at: ms => { t = ms; return level(); } };
@@ -163,13 +163,26 @@ test('resting is still once nothing changed for a moment; a glance shows promptl
   assert.equal(w.at(100), 'active');
   assert.equal(w.at(SETTLE_MS + 100), 'still');
   me.pose.eyes = 'left';
-  assert.equal(w.at(SETTLE_MS + 400), 'active', 'a glance');
+  assert.equal(w.at(SETTLE_MS + 400), 'drift', 'a glance');
   assert.equal(w.at(4 * SETTLE_MS + 400), 'still');
+});
+
+test('one change is a glance, one after another is an animation: active from the second on', () => {
+  const me = companion(), w = watching([me]);
+  w.at(0); w.at(1000);
+  me.pose.armR = 0.1;
+  assert.equal(w.at(1033), 'drift');
+  me.pose.armR = 0.2;
+  assert.equal(w.at(1100), 'active');
+  assert.equal(w.at(1133), 'active', 'for a moment after it too');
+  assert.equal(w.at(1100 + SETTLE_MS), 'still');
+  me.pose.armR = 0.3;
+  assert.equal(w.at(1100 + ALONE_MS), 'drift', 'and the next one is alone again');
 });
 
 test('a blink is two frames: its eyes close with a beat, and open again when it ends', () => {
   const me = companion({ nextBlink: 1990 });
-  const w = watching([me], [], () => 0, 500);
+  const w = watching([me], [], () => null, 500);
   w.at(0); w.at(1000);
   assert.ok(w.level.due() > 2500 && w.level.due() < 2502, `${w.level.due()}: the first beat after its time (2000 on the runtime's clock)`);
   me.nextBlink = 2000;
@@ -216,33 +229,208 @@ test('with many on screen only the hand gets the fast rate', () => {
   }
 });
 
-test('moving skins, parties and effects keep it active; the z over sleepers are calm', () => {
-  const me = companion({ look: { fx: 'rainbow' } });
-  const w = watching([me]);
+test('moving skins, parties and effects keep it active', () => {
+  const me = companion({ look: { fx: 'rainbow' } }), props = [];
+  let flying = null;
+  const w = watching([me], props, () => flying);
   w.at(0);
   assert.equal(w.at(5000), 'active');
   me.look = {};
   assert.equal(w.at(10000), 'still');
-  const props = [{ kind: 'bed', x: 90, y: 500, s: 5, reveal: 14, breathIn: false }];
-  let alive = 0;
-  const sleeper = companion({ sleeping: true });
-  const w2 = watching([sleeper], props, () => alive);
-  w2.at(0);
-  assert.equal(w2.at(5000), 'still', 'a bed is a still prop');
-  alive = 1;
-  assert.equal(w2.at(6000), 'calm', 'the z over a sleeper drift slowly');
-  sleeper.sleeping = false;
-  assert.equal(w2.at(7000), 'active', 'an effect while awake');
-  alive = 0;
+  flying = 'active';
+  assert.equal(w.at(11000), 'active', 'sparks');
+  flying = null;
   props.push({ kind: 'speaker', x: 0, y: 0, s: 5 });
-  assert.equal(w2.at(12000), 'active', 'a party prop draws over time');
-  assert.deepEqual(Object.keys(w2.level.reasons()).sort(), ['arrived', 'effects', 'props', 'z']);
+  assert.equal(w.at(12000), 'active', 'a party prop draws over time');
+  assert.deepEqual(Object.keys(w.level.reasons()).sort(), ['animated', 'effects', 'props']);
+});
+
+test('effects are drawn as often as they ask for: over sleepers calm, whoever else is awake; embers drift', () => {
+  const one = companion({ sleeping: true }), two = companion({ sleeping: true });
+  let flying = 'calm';
+  const w = watching([one, two], [], () => flying);
+  w.at(0);
+  assert.equal(w.at(5000), 'calm', 'z over sleepers');
+  two.sleeping = false;
+  w.at(6000);
+  assert.equal(w.at(7000), 'calm', 'and beside one who is awake');
+  flying = 'drift';
+  assert.equal(w.at(8000), 'drift');
+  flying = 'active';
+  assert.equal(w.at(9000), 'active', 'sparks while one is awake');
+  two.sleeping = true;
+  w.at(10000);
+  assert.equal(w.at(11000), 'drift', 'and while everybody sleeps');
+});
+
+test('letters that a function draws as others count as its drawing, and a look that says it moves as one that does', () => {
+  const me = companion(), w = watching([me], []);
+  let letters = null;
+  me.pose.swap = () => letters;
+  w.at(0);
+  assert.equal(w.at(5000), 'still');
+  letters = { a: 'b' };
+  assert.equal(w.at(6000), 'drift', 'once');
+  letters = { a: 'c' };
+  assert.equal(w.at(6067), 'active', 'and again');
+  assert.equal(w.at(8000), 'still');
+  me.look = { ...me.look, moves: true };
+  assert.equal(w.at(9000), 'active');
+});
+
+test('effects that say something else than a level are drawn as ones that fly', () => {
+  for (const [sleeping, level] of [[false, 'active'], [true, 'drift']]) {
+    const w = watching([companion({ sleeping })], [], () => 3);
+    w.at(0);
+    assert.equal(w.at(5000), level);
+  }
+});
+
+test('the engine says how often its effects have to be drawn: as the quickest of them asks', () => {
+  assert.equal(effects.redraws(), null);
+  try {
+    effects.zed(0, 0, 5);
+    assert.equal(effects.redraws(), 'calm');
+    effects.emit({ kind: 'square', x: 0, y: 0, life: 500, color: '#FFFFFF', redraw: 'drift' });
+    assert.equal(effects.redraws(), 'drift');
+    effects.puff(0, 0, 5);
+    assert.equal(effects.redraws(), 'active');
+  } finally { effects.clear(); }
+});
+
+test('what a sleeper has with it drifts, and what one who is awake has is active', () => {
+  const one = companion({ sleeping: true }), two = companion({ sleeping: true }), lamp = { kind: 'lamp', owner: one, x: 0, y: 0, s: 5, draw() {} }, props = [lamp];
+  const w = watching([one, two], props);
+  w.at(0);
+  assert.equal(w.at(5000), 'drift', 'everybody sleeps');
+  two.sleeping = false;
+  w.at(6000);
+  assert.equal(w.at(7000), 'drift', 'somebody else is up');
+  one.sleeping = false;
+  assert.equal(w.at(8000), 'active', 'its owner is');
+  one.sleeping = two.sleeping = true; delete lamp.owner;
+  w.at(9000);
+  assert.equal(w.at(10000), 'drift', "nobody's, while everybody sleeps");
+  const empty = watching([], [lamp]);
+  empty.at(0);
+  assert.equal(empty.at(5000), 'active', 'nobody sleeps on an empty screen');
+});
+
+test('a thing says how often it has to be drawn: by a level, while its own numbers and words stay as they are', () => {
+  for (const [sleeping, settling] of [[false, 'active'], [true, 'drift']]) {
+    const me = companion({ sleeping }), bed = { kind: 'bed', redraw: 'still', owner: me, x: 90, y: 500, s: 5, reveal: 0, breathIn: false }, w = watching([me], [bed]);
+    w.at(0);
+    assert.equal(w.at(1000), 'still');
+    bed.reveal = 3;
+    assert.equal(w.at(1033), settling, 'it unfolds');
+    assert.equal(w.at(1033 + SETTLE_MS), 'still');
+    bed.breathIn = true;
+    assert.equal(w.at(2000), settling, 'the blanket rises');
+    assert.equal(w.at(3000), 'still');
+  }
+  for (const redraw of LEVELS) {
+    const w = watching([companion()], [{ kind: 'lamp', redraw, x: 0, y: 0, s: 5 }]);
+    w.at(0);
+    assert.equal(w.at(1000), redraw);
+  }
+});
+
+test('a thing that comes or goes shows without waiting for a resting frame', () => {
+  const me = companion(), props = [], w = watching([me], props), chair = { kind: 'chair', redraw: 'still', owner: me, x: 90, y: 500, s: 5 };
+  w.at(0); w.at(1000);
+  props.push(chair);
+  assert.equal(w.at(1033), 'active');
+  assert.equal(w.at(2000), 'still');
+  props.pop();
+  assert.equal(w.at(2033), 'active');
+});
+
+test('or by a function of the time; anything but a level counts as a thing that says nothing', () => {
+  const me = companion({ sleeping: true }), heap = { kind: 'nest', owner: me, x: 90, y: 500, s: 5, breath: 0 };
+  heap.redraw = now => me.sleeping && (now < 3000 ? 'calm' : 'still');
+  const w = watching([me], [heap]);
+  w.at(0);
+  heap.breath = 0.1;
+  assert.equal(w.at(1000), 'calm', 'whatever its numbers do');
+  assert.equal(w.at(3000), 'still');
+  me.sleeping = false;
+  assert.equal(w.at(4000), 'active');
+  heap.redraw = () => 'hurried';
+  assert.equal(w.at(5000), 'active');
+  me.sleeping = true;
+  w.at(6000);
+  assert.equal(w.at(7000), 'drift');
+});
+
+test('a thing that is moved quickly is active, asleep and awake; slowly beside a sleeper it is not', () => {
+  const step = (o, speed, ms = 33) => { o.x += speed * o.s * ms / 1000; };   // (speed: art pixels a second)
+  for (const [sleeping, speed, expected] of [[false, 1, 'active'], [true, SLOW_SPEED + 3, 'active'], [true, SLOW_SPEED - 3, 'drift']]) {
+    const me = companion({ sleeping }), bird = { kind: 'bird', redraw: 'still', owner: me, x: 90, y: 500, s: 5 }, w = watching([me], [bird]);
+    w.at(0); w.at(1000);
+    step(bird, speed);
+    assert.equal(w.at(1033), expected, `asleep: ${sleeping}, ${speed} pixels a second`);
+  }
+});
+
+test('a sleeper that sways drifts, quicker it is active, and what goes a pixel a frame at most is calm', () => {
+  const swaying = (key, by) => {
+    const me = companion({ sleeping: true }), w = watching([me]), seen = [];
+    w.at(0); w.at(1000);
+    for (let k = 1; k <= 3; k++) { me[key] += by; seen.push(w.at(1000 + k * 100)); }
+    assert.equal(new Set(seen).size, 1, `${seen}`);
+    assert.equal(w.at(2000), 'still', 'and then it lies still');
+    return seen[0];
+  };
+  assert.equal(swaying('jump', SLOW_SPEED * 5 * 0.1 * 0.8), 'drift');
+  assert.equal(swaying('jump', SLOW_SPEED * 5 * 0.1 * 1.2), 'active');
+  assert.equal(swaying('jump', RATES.mains.calm * 0.1 * 0.8), 'calm');
+  // (55 screen pixels tall: how far it's sunk in and how far its top goes round.)
+  assert.equal(swaying('sink', 0.02), 'drift');
+  assert.equal(swaying('sink', 0.005), 'calm');
+  assert.equal(swaying('rot', 0.02), 'drift');
+  assert.equal(swaying('sink', 0.007), 'calm');
+  assert.equal(swaying('rot', 0.007), 'drift', 'turned, it does not lie on whole pixels');
+  assert.equal(swaying('rot', 0.003), 'calm', 'half a pixel a frame');
+  assert.equal(swaying('rot', 0.2), 'active');
+});
+
+test('the breath of a sleeper comes with the next frame, another pose with a few more', () => {
+  const me = companion({ sleeping: true }), w = watching([me]);
+  w.at(0); w.at(1000);
+  me.pose.breath = true;
+  assert.equal(w.at(2000), 'still');
+  me.pose.variant = 'curl';
+  assert.equal(w.at(3000), 'drift');
+  me.pose.variant = null;
+  assert.equal(w.at(3067), 'drift', 'one after another too');
+  me.pose.armR = 0.1; w.at(3100);
+  me.pose.armR += 0.01;
+  assert.equal(w.at(3133), 'drift', 'an arm that sinks');
+  me.pose.armR += 0.4;
+  assert.equal(w.at(3166), 'active', 'one that jerks');
+  me.sleeping = false;
+  assert.equal(w.at(4000), 'drift', 'it wakes up');
+});
+
+test('asked again between two frames, it says the same of what moves', () => {
+  const me = companion({ sleeping: true });
+  let t = 0, frame = 0;
+  const level = createMotion({ inspect: { cast: [me], props: [] }, now: () => t, clock: () => t, drawnAt: () => frame });
+  const drawn = ms => { t = frame = ms; return level(); }, between = ms => { t = ms; return level(); };
+  drawn(0); drawn(1000);
+  me.jump += 2;
+  assert.equal(drawn(1100), 'drift');
+  assert.equal(between(1110), 'drift');
+  assert.equal(between(1160), 'drift');
+  me.jump += 2;
+  assert.equal(drawn(1200), 'drift', 'no quicker than it is');
+  assert.equal(drawn(1300), 'still');
 });
 
 test('weather asks for its own level, over whatever the companions need', () => {
   const me = companion();
   let falling = 'still';
-  const w = watching([me], [], () => 0, 0, () => falling);
+  const w = watching([me], [], () => null, 0, () => falling);
   w.at(0); w.level.reasons();
   assert.equal(w.at(1000), 'still', 'snow that only lies costs no frames');
   falling = 'active';
@@ -258,7 +446,7 @@ test('weather asks for its own level, over whatever the companions need', () => 
 });
 
 test('a level this version does not know keeps the weather moving', () => {
-  const w = watching([companion()], [], () => 0, 0, () => 'hurricane');
+  const w = watching([companion()], [], () => null, 0, () => 'hurricane');
   assert.equal(w.at(0), 'active');
   assert.equal(w.at(5000), 'active');
 });
@@ -296,20 +484,25 @@ test('a frame due earlier comes earlier; a boost to active lifts a resting overl
 
 // ---------- drawings that change in steps ----------
 
-// The engine's own drawing on a canvas that notes what is painted: the same words are the same picture.
-let painted = [];
-const note = (known, name) => (...a) => { painted.push(name, name === 'fillRect' ? known.fillStyle : '', known.globalAlpha, a.filter(v => typeof v === 'number')); };
-const paint = new Proxy({ globalAlpha: 1 }, { get: (known, name) => known[name] ?? note(known, name), set: (known, name, value) => { known[name] = value; return true; } });
-globalThis.document = { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => paint }), addEventListener() {} };
+// The engine's own drawing on canvases that note what is painted: the same words are the same picture. One placed on
+// another counts with what is on it, whenever that was painted (a limb's picture is kept: engine/companion.js).
+function noting() {
+  let painted = [];
+  const note = (known, name) => (...a) => { painted.push(name, name === 'fillRect' ? known.fillStyle : '', known.globalAlpha, a.map(v => (typeof v === 'number' ? v : v?.words?.() ?? ''))); };
+  const paint = new Proxy({ globalAlpha: 1 }, { get: (known, name) => known[name] ?? note(known, name), set: (known, name, value) => { known[name] = value; return true; } });
+  return { style: {}, height: 0, get width() { return 0; }, set width(w) { painted = []; }, getContext: () => paint, words: () => painted.join(' ') };   // (a new width empties it)
+}
+globalThis.document = { createElement: noting, addEventListener() {} };
 globalThis.window = globalThis;
 const { drawCompanion, makeCompanion } = await import('../../engine/companion.js');
 const { env: stage } = await import('../../engine/core.js');
 const { nextStep } = await import('../../runtime/steps.js');
+const effects = await import('../../engine/particles.js');
 const read = file => JSON.parse(readFileSync(new URL(`../../companions/${file}`, import.meta.url), 'utf8'));
 const byItself = read('index.json').map(id => read(`${id}/design.json`)).filter(({ body }) => body.cycle || body.flicker || body.blink || body.bob);
 
 const AT = { x: 400, y: 500, nextBlink: -1e9 };       // (none of them blinks)
-function picture(me, now) { painted = []; stage.ctx = paint; drawCompanion(me, now); return painted.join(' '); }
+function picture(me, now) { const canvas = noting(); stage.ctx = canvas.getContext(); drawCompanion(me, now); return canvas.words(); }
 // Everyone of `cast` resting for `ms`, with the frames the pacer asks for; the runtime's clock runs `BEHIND` the page's.
 const BEHIND = 417;
 function resting(cast, ms) {

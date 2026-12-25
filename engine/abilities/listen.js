@@ -21,7 +21,7 @@ export function noteUp(me, color, size = 0.6) {
   const s = me.s, top = me.bbox ? me.bbox.t : me.y - 14 * s;
   const art = pick(NOTES).map(([c, r]) => [c, r, color]);
   fx.emit({ kind: 'sprite', art, x: me.x + rand(-6, 3) * s, y: top - 3 * s, vx: rand(-3, 3) * s, vy: -8 * s,
-    life: 1500, scale: Math.max(1, Math.round(s * size)), wobble: true });
+    life: 1500, scale: Math.max(1, Math.round(s * size)), wobble: true, redraw: 'drift' });
 }
 
 const has = (me, look) => !!me.design.body.variants?.[look];

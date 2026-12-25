@@ -9,15 +9,16 @@ import { loadAbilities } from './lib/idle-recording.mjs';   // (it also stands i
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, wait, Cancelled } = await import('../engine/core.js');
-const { useClock } = await import('../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, handPoint, cast } = await import('../engine/companion.js');
-const { initWorld, FLOOR } = await import('../engine/world.js');
-const { arrive } = await import('../engine/travel.js');
+const { useClock, clockNow } = await import('../engine/clock.js');
+const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, handPoint, reachOf, cast } = await import('../engine/companion.js');
+const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
+const { arrive, baseOf } = await import('../engine/travel.js');
 const { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const { toLab } = await import('../engine/color.js');
 const { ability } = await import('../engine/abilities.js');
 const { makePest, BUG_LOOKS, GLITCH_SCHEMES } = await import('../engine/pests.js');
 const fights = await import('../engine/fights.js');
+const { duelOn } = await import('../engine/duel.js');
 const fx = await import('../engine/particles.js');
 
 const read = async path => JSON.parse(await readFile(new URL(`../companions/${path}`, import.meta.url)));
@@ -72,7 +73,7 @@ async function play(ids, at, script, onFrame = () => {}, s = 4) {
 }
 
 test('beaten, everyone sits down and pops: short, upright and in place, and nothing of it stays', async () => {
-  const everyone = Object.keys(designs).map(id => [id, 4]), sizes = ['clawd', 'krampus', 'ghost'].flatMap(id => [[id, 2], [id, 8]]);
+  const everyone = Object.keys(designs).map(id => [id, 4]), sizes = ['clawd', 'koro', 'ghost'].flatMap(id => [[id, 2], [id, 8]]);
   for (const [id, s] of [...everyone, ...sizes]) {
     let lean = 0, x0 = null, moved = 0, sat = false;
     const ms = await play([id], [100], ([g]) => fights.goDown(g), (t, [me]) => {
@@ -183,5 +184,101 @@ test('one that is knocked flying in a duel is hit once, not again as it comes do
   for (const id of throwers) {
     const blows = await blowsOf(id);
     assert.ok(blows.length > 0 && blows.every(n => n === 1), `${id}: its attacks that hit land ${blows.join(', ') || 'no'} blows`);
+  }
+});
+
+test('a duel that is out of time is over for both, also when a blow still under way lands after one of them has stopped', async () => {
+  let late = null, stopped = 0;
+  await play(['ares', 'duck'], [90, 115], ([a, b]) => fights.duel(a, b, { hits: [7, 3], ledges: () => [FLOOR] }), t => {
+    const D = duelOn();
+    if (!D || D.endAt === Infinity) return;
+    const [ares, duck] = D.fighters.map(me => D.f.get(me));
+    // Its time runs out in the middle of the duck's attack, and neither is losing.
+    if (duck.attack && D.endAt > clockNow()) { D.endAt = clockNow(); ares.hp = 7; duck.hp = 3; }
+    if (D.endAt > clockNow() || late !== null) return;
+    stopped = !ares.act && duck.attack ? stopped + 1 : 0;
+    if (stopped === 3) { late = t; ares.hp = 2; }           // (with so few left it would be losing, and has its ultra to come)
+  });
+  assert.ok(late !== null, 'the one stopped while the other was still at it');
+});
+
+test('in a duel at the end of the screen all of a wide one stays on it: its wings, too', async () => {
+  const wide = ['pegasus', 'anansi', 'fox'];
+  for (const id of wide) for (const [at, other] of [[20, 38], [280, 262]]) {
+    let stood = 0, reach = 0, past = 0;
+    await play([id, 'duck'], [at, other], ([a, b]) => fights.duel(a, b, { hits: [9, 9], ledges: () => [FLOOR] }), (t, [me]) => {
+      if (!duelOn() || !me.anchor || me.moving) return;
+      reach = reachOf(me) * me.s; stood++;
+      past = Math.max(past, reach - me.x, me.x + reach - env.W);
+    });
+    assert.ok(stood > 100 && past <= 0.5, `${id} from ${at}: it stood ${stood} frames, and up to ${past} px of its ${reach} to a side were past the end`);
+  }
+});
+
+test('one attack by itself is over once the other is there again and on its feet, whatever was done to it', async () => {
+  let taken = 0;
+  for (const id of Object.keys(designs)) {
+    let away = false;
+    await play([id, 'bit'], [130, 152], async ([a, b]) => {
+      await fights.attackOnce(a, b, { ledges: () => [FLOOR] });
+      assert.ok(b.me.alpha === 1 && b.me.anchor && !b.me.moving, `${id}: after its attack the other is ${b.me.alpha < 1 ? 'gone' : 'still in the air'}`);
+    }, (t, [, me]) => { away ||= me.alpha < 0.5; });
+    taken += away;
+  }
+  assert.ok(taken > 3, `only ${taken} take the other away`);
+});
+
+test('one attack by itself can be a move that is asked for by its name', async () => {
+  for (const id of ['ares', 'zeus', 'odd-sock']) {
+    const moves = ability(designs[id].moves.attack).moves ?? [], usual = moves.map(m => m.move);
+    const played = async move => {
+      const seen = [];
+      moves.forEach((m, i) => { m.move = { ...usual[i], attack: (...given) => { seen.push(m.id); return usual[i].attack(...given); } }; });
+      try {
+        let blows = 0;
+        await play([id, 'bit'], [moves.length ? 120 : 138, 160], async ([a, b]) => { blows = await fights.attackOnce(a, b, { move, ledges: () => [FLOOR] }); });
+        return [seen, blows];
+      } finally { moves.forEach((m, i) => { m.move = usual[i]; }); }
+    };
+    for (const { id: move } of moves) assert.deepEqual((await played(move))[0], [move], `${id}'s ${move}`);
+    // (One it doesn't have, or one with a single attack: what it does by itself.)
+    const [seen, blows] = await played('no such move');
+    assert.ok(moves.length ? seen.length === 1 : blows > 0, `${id} does what it would do`);
+  }
+});
+
+// The two stand on a window's edge, high over the floor; run(tokens, the edge).
+const onWindow = (id, run, onFrame) => play([id, 'bit'], [130, 155], tokens => {
+  const y = 50 * env.S;
+  initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces: [{ id: 'win', kind: 'edge', x1: 20, x2: env.W - 20, y }], floor: { y: 90 * env.S }, occluders: [] }) });
+  const win = discoverLedges().find(l => l.id === 'win');
+  for (const { me } of tokens) { arrive(me, { ledge: win, dx: me.x - win.geom().x1, rest: 'stand' }); snapShape(me); }
+  return run(tokens, win);
+}, onFrame);
+
+test('on a window, whoever is set down after an attack stands on it again and doesn\'t drop through it', async () => {
+  for (const [id, move] of [['poseidon', 'quake'], ['athena', 'olivestrike'], ['raccoon', 'peel'], ['robot', 'magnet'], ['hamster'], ['kasa-obake']]) {
+    await onWindow(id, async ([a, b], win) => {
+      await fights.attackOnce(a, b, { move, ledges: () => [win] });
+      assert.equal(baseOf(b.me.anchor).id, 'win', `${id} ${move ?? ''}`);
+    });
+  }
+  // The last blow of a duel as well: it goes down where it stood.
+  for (const id of ['hamster', 'kasa-obake']) {
+    let at = null, last = null, D = null;
+    await onWindow(id, ([a, b], win) => fights.duel(a, b, { hits: [99, 1], ledges: () => [win] }), (t, [, me]) => {
+      D ??= duelOn();
+      if (D?.over && at !== 'gone') at = me.alpha >= 0.5 ? me.y / env.S : at === null ? null : 'gone';
+      if (typeof at === 'number') last = at;
+    });
+    assert.ok(Math.abs(last - 50) < 1, `${id}: beaten at ${last}, the window's edge is at 50`);
+  }
+  // And when the duel ends because the other one goes, in the middle of its attack.
+  for (const id of ['hamster', 'raccoon', 'robot']) {
+    let off = false;
+    await onWindow(id, async ([a, b], win) => {
+      await fights.duel(a, b, { hits: [99, 99], ledges: () => [win] });
+      assert.deepEqual([off, baseOf(b.me.anchor).id], [true, 'win'], id);
+    }, (t, [a, b]) => { if (!off && duelOn() && b.alpha >= 0.5 && b.y / env.S > 52) { off = true; a.gen++; } });
   }
 });

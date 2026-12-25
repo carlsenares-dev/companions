@@ -51,6 +51,7 @@ pub(super) fn spots_of(cells: &[(i32, Rect)], windows: &[AppWindow], always: boo
                 bar: None,
                 line: None,
                 stand_only: false,
+                by_hand: false,
                 weight,
                 app: app.0.to_string(),
                 app_name: app.1.to_string(),

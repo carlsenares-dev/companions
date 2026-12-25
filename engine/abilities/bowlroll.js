@@ -50,12 +50,12 @@ export const swims = (now = clockNow(), pile = '', ms = 105) => 'swim' + pile + 
 
 // Air going in at the opening while it's under water: bubbles that rise through the water, moving with the bowl.
 function air(me) {
-  const list = [], surface = 14, prop = { kind: 'bowlair', owner: me, alpha: 1, last: 0, drawFront(now) {
+  const list = [], surface = 10, prop = { kind: 'bowlair', owner: me, alpha: 1, last: 0, drawFront(now) {
     const s = me.s, ctx = env.ctx, y0 = me.y - me.jump;
     if (Math.cos(me.rot) < 0 && now - prop.last > 120) {
       prop.last = now;
       const a = me.rot;
-      list.push({ x: Math.sin(a) * 9 + rand(-1.5, 1.5), y: 10 + Math.cos(a) * 8, t: now, big: chance(0.4) });
+      list.push({ x: Math.sin(a) * 6 + rand(-1.5, 1.5), y: 6.5 + Math.cos(a) * 5, t: now, big: chance(0.4) });
     }
     const [white, light] = waterIn(me);
     for (let i = list.length - 1; i >= 0; i--) {
@@ -80,8 +80,8 @@ export async function slosh(g, dir = 1) {
 
 // Her by herself, out of the water: a prop at x, y (her middle), turned by `angle`, nose toward `dir`.
 const FISH = [
-  ['......dd....', 'd....dddd...', 'dd..FFPPFF..', '.dd.FPPFFFF.', '.ddFFFFFeFFF', '.ddFFFFFeFFm', 'dd.FffFFFFF.', 'd...ffffff..', '....dd......'],
-  ['......dd....', '.....dddd...', '.d..FFPPFF..', '.dd.FPPFFFF.', '..dFFFFFeFFF', '..dFFFFFeFFm', '.ddFffFFFFF.', '.d..ffffff..', '.....dd.....'],
+  ['.....dd...', 'd...FPPF..', 'dd.FPPxeFF', '.ddFFFeeFF', '.ddFFFeeFm', 'dd.FffFFF.', 'd...ffff..'],
+  ['.....dd...', '....FPPF..', '.d.FPPxeFF', '.ddFFFeeFF', '..dFFFeeFm', '.ddFffFFF.', '.d..ffff..'],
 ];
 export function fishProp(me, more = {}) {
   const prop = { kind: 'goldfish', owner: me, x: me.x, y: me.y, s: me.s, dir: me.face || 1, angle: 0, alpha: 1, every: 110, ...more, drawFront(now) {
@@ -92,7 +92,7 @@ export function fishProp(me, more = {}) {
     if (prop.angle) ctx.rotate(prop.angle);
     for (const [r, row] of art.entries()) for (const [i, k] of [...row].entries()) if (k !== '.') {
       ctx.fillStyle = me.look.color('@' + k, i, r, now);
-      ctx.fillRect((prop.dir > 0 ? i - 6 : 5 - i) * s, (r - 5) * s, s, s);
+      ctx.fillRect((prop.dir > 0 ? i - 5 : 4 - i) * s, (r - 3) * s, s, s);
     }
     ctx.restore();
   } };

@@ -13,7 +13,7 @@ import blownkiss, { kissFrom } from './blownkiss.js';
 import eros from './eros.js';
 import thornvine from './thornvine.js';
 
-const LIPS = [11, 11];              // her fingertips at her lips, in her side view
+const LIPS = [9, 8];                // her fingertips at her lips, in her side view
 
 // Each move: how likely it is on a pest close by (near) and further off (far: more than `FAR` of
 // her pixels away), and in a duel (duel: the special and big ones more than the dazzle). In a duel

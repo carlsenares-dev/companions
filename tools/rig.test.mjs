@@ -710,7 +710,7 @@ test('they are colored by the palette and not dressed', () => {
 
 test('the room it asks for holds at their widest turn, and a picture of it shows them still', async () => {
   let turns = 0;
-  const canvas = () => { const c = { width: 1, height: 1 }, ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), rotate: () => { turns++; } }, { get: (o, k) => (k in o ? o[k] : () => {}) }); return { ...c, getContext: () => ctx, setAttribute() {} }; };
+  const canvas = () => { const c = { width: 1, height: 1, addEventListener() {} }, ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), rotate: () => { turns++; } }, { get: (o, k) => (k in o ? o[k] : () => {}) }); return { ...c, getContext: () => ctx, setAttribute() {} }; };
   globalThis.document ??= { createElement: () => new BoundsCanvas() };
   globalThis.window ??= { devicePixelRatio: 1 };
   const { makeCompanion, heightOf, reachOf, drawCompanion, holdIdle } = await import('../engine/companion.js'), { env } = await import('../engine/core.js');
@@ -730,7 +730,7 @@ test('the room it asks for holds at their widest turn, and a picture of it shows
     drawCompanion(me, 700); assert.ok(turns > 0);
     turns = 0; holdIdle(true); drawCompanion(me, 700); holdIdle(false); assert.equal(turns, 0);
     document.createElement = canvas;
-    const { sprite, drawPortrait } = await import('../ui/portrait.js');
+    const { sprite } = await import('../ui/portrait.js'), { drawPortrait } = await import('../ui/draw-portrait.js');
     sprite(d, me.look); drawPortrait(Object.assign(one, { width: 90, height: 90 }), me); assert.equal(turns, 0);
   } finally { document.createElement = make; env.ctx = own; }
 });

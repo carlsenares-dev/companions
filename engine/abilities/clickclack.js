@@ -13,6 +13,7 @@ import * as fx from '../particles.js';
 import { roomBeside } from './roombeside.js';
 import { designOf, drawTurned } from './weapons.js';
 import { shutter } from './diskparts.js';
+import { inkAt } from '../ink.js';
 
 const W = 8, H = 5;                        // its shutter, in its pixels
 const HOME = [-0.5, -2.5];                 // the middle of it where it belongs, from its feet
@@ -20,8 +21,8 @@ const HOME = [-0.5, -2.5];                 // the middle of it where it belongs,
 // Its shutter on its own: x, y (its middle, on screen), rot.
 export function loose(me) {
   const prop = { kind: 'diskshutter', owner: me, x: me.x + HOME[0] * me.s, y: me.y + HOME[1] * me.s, rot: 0, done: () => props.delete(prop), drawFront(now) {
-    const look = me.evil ? evilLook(me.design, me.look) : me.look, art = designOf(me).body.variants.shutter.art;
-    const px = art.flatMap((row, r) => [...row].map((ch, c) => [c - W / 2, r - (H - 1) / 2, '@' + ch]));
+    const look = me.evil ? evilLook(me.design, me.look) : me.look, { body } = designOf(me), art = body.variants.shutter.art;
+    const px = art.flatMap((row, r) => [...row].map((ch, c) => [c - W / 2, r - (H - 1) / 2, '@' + ch, inkAt(body, 'front.shutter', c, r)]));
     drawTurned(px, prop.x, prop.y, me.s, prop.rot, look, now);
   } };
   props.add(prop);

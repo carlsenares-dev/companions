@@ -15,14 +15,14 @@ const RING = [[1, 0], [0, 1], [2, 1], [1, 2]];
 // A bubble up from the tower, out at the top and on.
 function bubble(me) {
   const color = me.look.color('@s', 0, 0, clockNow()), s = me.s;
-  fx.emit({ kind: 'sprite', art: RING.map(([c, r]) => [c, r, color]), x: me.x - 5 * s, y: me.y - 12 * s, vx: 2.2 * s, vy: -7 * s, life: rand(1600, 2100), scale: Math.max(1, Math.round(s * 0.8)), wobble: true });
+  fx.emit({ kind: 'sprite', art: RING.map(([c, r]) => [c, r, color]), x: me.x - 5 * s, y: me.y - 9 * s, vx: 2.2 * s, vy: -7 * s, life: rand(1600, 2100), scale: Math.max(1, Math.round(s * 0.8)), wobble: true, redraw: 'drift' });
 }
 
 export default {
   label: 'Sleeps in the castle, as far as it goes',
   sleep: {
     // A bubble instead of every other z.
-    zeds(me) { me.blubs = !me.blubs; if (me.blubs) { bubble(me); return false; } return { x: me.x - 3 * me.s, y: me.y - 22 * me.s }; },
+    zeds(me) { me.blubs = !me.blubs; if (me.blubs) { bubble(me); return false; } return { x: me.x - 3 * me.s, y: me.y - 14 * me.s }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       setShape(me, 'side', 'side', -1);
@@ -57,7 +57,7 @@ export default {
         p.eyes = 'center';
         await wait(420, g);
         p.variant = 'back1';
-        await discover(g, 'castle', () => ({ x: me.x - 6 * me.s, y: me.y - 8 * me.s }));
+        await discover(g, 'castle', () => ({ x: me.x - 5 * me.s, y: me.y - 5 * me.s }));
       } finally { upright(me); p.variant = null; }
       setShape(me, 'normal', 'front');
       await wait(200, g);

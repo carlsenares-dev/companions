@@ -19,7 +19,7 @@ const SHOE = ['.KYK.', 'KKKKK'];
 const LAST = ['.iII.', '..I..', '.iII.'];
 const px = (rows, up) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - rows.length - up, C[ch]]])));
 const SHOE_PX = px(SHOE, 0), LAST_PX = px(LAST, 0), ON_LAST = px(SHOE, LAST.length);
-const RAISED = [Math.PI * 0.42, Math.PI * 0.35], STRUCK = [Math.PI * 0.42, Math.PI * 0.74];   // his arm out in front, the hammer up, and down on the shoe
+const RAISED = [Math.PI * 0.6, Math.PI * 0.2], STRUCK = [Math.PI * 0.6, Math.PI * 0.62];   // his arm out in front, the hammer up, and down on the shoe
 const SPARKS = ['#FFF6C8', '#FFD23F', '#FFFFFF'];
 
 export default {
@@ -28,7 +28,7 @@ export default {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     standHere(me);
-    const at = { x: me.x + dir * 9 * s, y: me.y };
+    const at = { x: me.x + dir * 8 * s, y: me.y };
     let stuck = null;
     const bench = { kind: 'last', owner: me, alpha: 1, held: false, turned: false, drawFront(now) {
       const flip = q => (bench.turned !== (dir < 0) ? q.map(([c, r, col]) => [-1 - c, r, col]) : q);
@@ -36,7 +36,7 @@ export default {
       else { const h = handPoint(me, 'R'); blit(LAST_PX, at.x - s / 2, at.y, s, now, null); blit(flip(SHOE_PX), h.x - s / 2, h.y - s, s, now, null); }
     } };
     try {
-      stuck = await plantSpear(g, -dir * 11);
+      stuck = await plantSpear(g, -dir * 8);
       turnTo(me, dir);
       await wait(200, g);
       props.add(bench);

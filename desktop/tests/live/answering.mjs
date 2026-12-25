@@ -13,8 +13,9 @@ const ENV = { COMPANIONS_DEBUG_COMPANIONS: 'bit', COMPANIONS_DEBUG_APPS: '0' };
 
 // startApp(state, { settings, env, start }) → app.mjs startApp(), for each state in a folder of its own; skin: cast.mjs
 // writeSkin(); small: { id, name } of the other companion; clock { now(), sleep(ms) }.
-// Returns [{ state, page, opening, round, ms, drawn }], ms as answers-page.js says it, and gives each to `tell` at once.
-export async function measure({ startApp, skin, small, rounds, clock, tell = () => {} }) {
+// Returns [{ state, page, opening, round, ms, drawn }], ms as answers-page.js says it, and gives each to `tell` at once. note(text):
+// what else the report should say.
+export async function measure({ startApp, skin, small, rounds, clock, tell = () => {}, note = () => {} }) {
   let app = null;
   const { until, ask, openSettings, dropSkin, quit } = driving({ clock, running: () => app });
   const found = [], ids = {}, starts = { before: 0, after: 0 };
@@ -27,7 +28,8 @@ export async function measure({ startApp, skin, small, rounds, clock, tell = () 
       const ready = app.log.last('ready');
       if (ready.ms === null) throw new Error(`${state}: the settings window: ${ready.why}`);
       await what(ready);
-      await quit();
+      const held = await quit();
+      if (held) note(`${state}: ${held}`);
     } finally { await app.end(); }
   }
   // (Each state makes the companion itself: its file is what that state writes.)

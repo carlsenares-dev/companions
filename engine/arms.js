@@ -10,7 +10,10 @@
 //   "side":  the same fields as "right" for the arm painted for the side view ("sideArt").
 // Turned to the side one arm shows, the near one: facing right the left one, facing left the right one, or the one there is.
 // It moves as armR in a pose says. Without these three fields the near one is the right one both ways, as it always was.
-// A painted "sideArt" is used both ways.
+// A painted "sideArt" is used both ways. Where it hangs there: nearColumn.
+//
+// "lift": true (block arms; in "right" and "side" too, where false counts as well) says that an arm was drawn going up from
+// the body, with its hand at the bottom. It never turns away from how it is at rest: a pose lifts it (liftOf).
 
 const FULL = { width: 2, length: 4, sleeve: 2 };
 // The colors of the right arm and its hand have names of their own where it's described by itself; a skin that says
@@ -41,16 +44,20 @@ export function fitsArm(rows, { width, length }, arms) {
 }
 
 // One arm, `which` of 'L', 'R' and 'side' (the painted one), with all it doesn't say itself filled in. rows: its drawing,
-// the inner side first, or undefined: a plain bar, in the colors `tag` and `handTag` name. missing: it has none there.
+// the inner side first, or undefined: a plain bar, in the colors `tag` and `handTag` name. key: which drawing that is, as
+// paint names it (ink.js), or undefined. missing: it has none there.
 export function armOf(arms, which) {
   const own = which === 'R' ? !arms.only && arms.right : which === 'side' ? arms.side : null;
-  const { row, at, width, length, sleeve, color, hand, rest } = { ...FULL, ...arms, ...own }, R = which === 'R' && !!own;
-  const arm = { which, row, at, width, length, sleeve, color, hand, rest, tag: R ? '@armsR' : '@arms', handTag: R ? '@handsR' : '@hands', missing: !!arms.only && which === (arms.only === 'left' ? 'R' : 'L') };
+  const { row, at, width, length, sleeve, color, hand, rest, lift } = { ...FULL, ...arms, ...own }, R = which === 'R' && !!own;
+  const arm = { which, row, at, width, length, sleeve, color, hand, rest, lift, tag: R ? '@armsR' : '@arms', handTag: R ? '@handsR' : '@hands', missing: !!arms.only && which === (arms.only === 'left' ? 'R' : 'L') };
   arm.rows = which === 'side' ? arms.sideArt : which === 'L' || arms.only ? arms.art : !own ? arms.artR || arms.art : [arms.artR, arms.art].find(rows => rows && fitsArm(rows, arm, arms));
+  arm.key = !arm.rows ? undefined : which === 'side' ? 'armSide' : which === 'R' && !arms.only && arm.rows === arms.artR ? 'armR' : 'arm';
   return arm;
 }
 // The arms it has from the front.
 export const eachArm = arms => ['L', 'R'].map(which => armOf(arms, which)).filter(arm => !arm.missing);
+// What is drawn of them there, for counting colors: a list of drawings. (Of two that are alike the one drawing once.)
+export const armDrawings = arms => (differ(arms) ? eachArm(arms).map(arm => arm.rows) : [arms?.art, arms?.artR]).filter(Boolean);
 // The painted one for the side view, or null.
 export function sideArm(arms) {
   const arm = arms.style === 'block' && arms.sideArt ? armOf(arms, 'side') : null;
@@ -58,18 +65,35 @@ export function sideArm(arms) {
 }
 
 // Whose arm each arm of a pose (armL, armR) moves: { L, R }. From the front the left and the right one's; turned, R is the
-// near one and L the one behind it. face: 1 right, -1 left.
+// near one and L the one behind it. face: 1 right, -1 left. of: whose hand the painted one's is there, 'L' or 'R'.
 export function armsInView(arms, side, face) {
   const L = armOf(arms, 'L'), R = armOf(arms, 'R');
   if (!side) return { L, R };
   const right = arms.only ? arms.only === 'right' : !arms.right || face < 0;
-  return { L: right ? L : R, R: sideArm(arms) || (right ? R : L) };
+  const [near, far] = right ? [R, L] : [L, R], painted = sideArm(arms);
+  return { L: far, R: painted ? { ...painted, of: near.which } : near };
 }
 // The row an arm starts at. armRow: where the side view says its arm is, if it does. The right one stays as much
 // higher or lower there as it is from the front.
 export function rowOfArm(arms, arm, armRow) {
   if (armRow === undefined || (arm.which === 'side' && arms.side?.row !== undefined)) return arm.row;
   return arm.row === arms.row ? armRow : armRow + arm.row - arms.row;
+}
+// The column of a side view the near arm begins at, or undefined where that view says none. "armCol" there is the first arm's,
+// counted from the drawing's back edge, whichever way it looks. One of another width has the same middle, on whole squares. The
+// right one can have a place of its own, "armColR", said as if it were as wide as the first. An arm painted for the side, and
+// one with a left side of its own, go by "armCol" alone. to: where a column goes in a drawing that is resized.
+export function nearColumn(arms, arm, { armCol, armColR, left }, to = c => c) {
+  if (arm.which === 'side') return armCol === undefined ? undefined : to(armCol);
+  const col = (arm.which === 'R' && arms.right && !arms.only && !left ? armColR : undefined) ?? armCol;
+  return col === undefined ? undefined : to(col) + Math.floor(((arms.width ?? FULL.width) - arm.width) / 2);
+}
+// How many rows a pose lifts an arm that never turns ("lift"): three for half a turn away from how it is at rest, fewer in
+// proportion below that. angle: how far out the pose turns others, rest: how far out it is itself at rest.
+const LIFT = 3, TURN = 2 * Math.PI;
+export function liftOf(angle, rest) {
+  const off = Math.abs(angle - rest) % TURN;
+  return Math.round(LIFT * Math.min(off, TURN - off) / Math.PI);
 }
 // How many rows above a drawing of so many rows (below 0) or below it a row is. An arm that differs stays so far out
 // however its body is resized, as it keeps its own size. (16 is the furthest a place may be: OUTSIDE in design-check.js.)

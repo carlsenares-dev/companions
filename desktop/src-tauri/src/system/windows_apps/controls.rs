@@ -170,13 +170,13 @@ pub(super) fn role(kind: i32) -> Role {
         UIA_RadioButtonControlTypeId,
         UIA_HyperlinkControlTypeId,
         UIA_MenuItemControlTypeId,
-        UIA_SliderControlTypeId,
         UIA_SpinnerControlTypeId,
         UIA_TabItemControlTypeId,
         UIA_HeaderItemControlTypeId,
-        UIA_ProgressBarControlTypeId,
     ]) {
         Role::Control
+    } else if is(&[UIA_SliderControlTypeId, UIA_ProgressBarControlTypeId]) {
+        Role::Track
     } else if is(&[UIA_ListItemControlTypeId, UIA_TreeItemControlTypeId, UIA_DataItemControlTypeId]) {
         Role::Item
     } else if is(&[UIA_ImageControlTypeId]) {
@@ -246,7 +246,8 @@ mod tests {
             (UIA_CheckBoxControlTypeId, Control),
             (UIA_HyperlinkControlTypeId, Control),
             (UIA_TabItemControlTypeId, Control),
-            (UIA_ProgressBarControlTypeId, Control),
+            (UIA_ProgressBarControlTypeId, Track),
+            (UIA_SliderControlTypeId, Track),
             (UIA_ListItemControlTypeId, Item),
             (UIA_TreeItemControlTypeId, Item),
             (UIA_DataItemControlTypeId, Item),

@@ -95,8 +95,8 @@ export async function lookingFor([g, gF]) {
       big.eyes = 'center'; await wait(450, g);
     } else {
       // Up and round, and onto its own head.
-      await slipOut(g, set, -11, 0, { high: 14, ms: 420 });
-      await score(g, [set.leap(PIP, 120, 0, -19, { high: 5, ms: 480 })]);
+      await slipOut(g, set, -9, 0, { high: 14, ms: 420 });
+      await score(g, [set.leap(PIP, 120, 0, -15, { high: 5, ms: 480 })]);
       Object.assign(pip, { x: 0, y: 0, on: 0 });
       await wait(260, g);
       big.eyes = 'center'; await wait(500, g);
@@ -108,17 +108,17 @@ export async function lookingFor([g, gF]) {
         me.jump = 0; pip.y = 0;
         await wait(60, g);
       }
-      fx.star(me.x, me.y - 20 * s, 320);
+      fx.star(me.x, me.y - 16 * s, 320);
       big.eyes = 'up'; await wait(600, g);
       pip.eyes = 'down'; await wait(500, g);
       // Oh. There.
       big.eyes = 'closed';
       const at = set.at(PIP);
       Object.assign(pip, { on: null, x: at.x, y: at.y });
-      await score(g, [set.leap(PIP, 0, 0, -41, { high: 1, ms: 330 }), set.lidUp(0, 120, 9, 160)]);
-      await score(g, [set.leap(PIP, 0, 12, -22, { high: 2, ms: 200 }), set.lidUp(0, 0, 15, 120), set.into(PIP, 0, 205, { high: 1, ms: 330 }), set.lidDown(0, 560, 170)]);
+      await score(g, [set.leap(PIP, 0, 0, -35, { high: 1, ms: 330 }), set.lidUp(0, 120, 9, 160)]);
+      await score(g, [set.leap(PIP, 0, 10, -18, { high: 2, ms: 200 }), set.lidUp(0, 0, 15, 120), set.into(PIP, 0, 205, { high: 1, ms: 330 }), set.lidDown(0, 560, 170)]);
       Object.assign(pip, { home: true, behind: null, x: 0, y: 0, eyes: 'center' });
-      fx.heart(me.x, me.y - 21 * s, s);
+      fx.heart(me.x, me.y - 17 * s, s);
       await wait(500, g);
       big.eyes = 'center'; await wait(250, g);
     }

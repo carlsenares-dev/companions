@@ -31,7 +31,7 @@ export default {
       if (now - nap.t0 >= ROUND) { nap.t0 = now; nap.n = 0; }
       const t = now - nap.t0, next = SNORES[nap.n];
       if (next && t >= next[0]) {
-        fx.zed(me.x + (6 - nap.n) * s, me.y - (nap.n ? 11 : 19) * s, s * next[1]);
+        fx.zed(me.x + (5 - nap.n) * s, me.y - (nap.n ? 9 : 15) * s, s * next[1]);
         nap.n++;
       }
       // The big one's lid goes up with its own snore; the others only make it jump a little.

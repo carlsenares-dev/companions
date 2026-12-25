@@ -17,6 +17,7 @@ import { hoverBob } from '../companion.js';
 import { blendHex, mixHex } from '../color.js';
 import { props } from '../stage.js';
 import { evilLook } from '../skins.js';
+import { inkAt } from '../ink.js';
 
 export const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 
@@ -27,10 +28,15 @@ export function cubeOf(me) {
   return { F, D: W - F, W };
 }
 
-// A color of its drawing where the art has letter-at (c, r), in its look now (the top's, the side's).
+// The color of a whole face of it (the top, the side), in its look now: that of the letter its drawing has at (c, r), or
+// the paint that most of the squares with that letter have. A single painted square doesn't color the face.
 function colorAt(me, look, c, r, now) {
-  const art = (look.design || me.design).body.art, ch = art[r]?.[c];
-  return look.color('@' + (ch && ch !== '.' ? ch : me.design.body.main), c, r, now);
+  const { body } = me.look.design || me.design, ch = body.art[r]?.[c], ink = inkAt(body, 'front', c, r);
+  if (!ch || ch === '.') return look.color('@' + me.design.body.main, c, r, now);
+  if (ink === undefined) return look.color('@' + ch, c, r, now);
+  const inks = body.art.flatMap((row, y) => [...row].flatMap((letter, x) => (letter === ch ? [inkAt(body, 'front', x, y)] : []))), count = new Map();
+  for (const one of inks) count.set(one, (count.get(one) || 0) + 1);
+  return look.color('@' + ch, c, r, now, [...count.keys()].find(one => count.get(one) > inks.length / 2) ?? '.');
 }
 
 // Where its front face's corners are on screen as it's drawn now (turned by me.rot about its feet,

@@ -5,36 +5,70 @@
 //   { "plan": "free", "by": 1,
 //     "kind": "legs" | "noLegs" | "floats",  "height": 1-12 (only floats: rows above the ground),
 //     "firm": true (or missing: it squashes and stretches),  "faces": "right" (or missing: it looks at you),
+//     "icon": true (or missing: it wasn't made from an app's icon),
 //     "colors": { letter: "#rrggbb" },
+//     "names": { letter: name }, or missing: for letters of "colors", which thing it is (made-name.js). A letter can go to something
+//              else once nothing has it any more, and that gets a name nothing else ever had. So a letter with the same name is the
+//              same thing for good, whatever color it has by now, and one without a name is what had that letter first,
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
-//     "picks": { "walk", "hop", "sleep", "attack": name, "travel", "idle", "no": [names] } }   only what a person chose
+//     "skins": [SKIN], or missing: those somebody made for it, in the order they came in,
+//     "plays": [PLAY], or missing: the animations somebody drew for it, in the order they came in,
+//     "follows": { letter: letter or limb }, or missing: for the pictures of all plays together,
+//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "travel", "idle", "no": [names] } }   only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
-//            "mouth": BOX or missing, "head": { "cols": [c, c], "top": r } or missing }
+//            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
+//              or missing (nothing is known of it), "head": { "cols": [c, c], "top": r } or missing }
 //   PART = { "how": "none" }
 //        | { "how": "auto" | "painted", "boxes": [BOX] }   auto: found in the drawing, painted: marked by a person.
 //              Eyes also "keep": true (stay as painted), arms also "turn": for each box the point it turns at
 //              or null, [x, y] in half squares from the drawing's top left corner (1 is the middle of the first square)
 //        | { "how": "added", ... }                         not in the drawing: the engine's own fields (ADDED below)
 //   BOX  = [first column, first row, last column, last row], both ends included, [0, 0] top left
+//   SKIN = as in a skin's own file (own-file.js), but never with "from", and with "of" where letters have names. It holds the companion as it was when it was colored,
+//            and stays as it is whatever becomes of the drawing: the build step fits it to that (maker/plans/skins.js).
+//            Its id counts only in here: a copy of the companion has skins with the same ids
+//   PLAY = as in an animation's own file (own-file.js), its pictures in letters of "colors". They stay as they were painted
+//            whatever becomes of the drawing: the build step lays those that are picked into the design as long as they fit it
+//            (maker/plans/plays.js). Its id counts only in here, too, and no skin has the same one
+//   "follows": what a letter in the pictures was on the companion when it was painted: the letter of "colors", or the limb
+//            ("arms", "hands", "armsR", "handsR", "legs", "feet"). In a skin it has the color of that one. A letter without an
+//            entry keeps its own color, unless something on the companion has the very same: then it goes along with that. There
+//            is one map because a letter can say only one thing, whichever play it is in.
+//            The letters that only a design has (the build step gives some to painted eyes) are never in it: another
+//            drawing has others
+//   "picks": beside a move's name, "walk", "sleep" and "attack" can have the id of a play, "fly" has nothing else, and "idle" can have
+//            both. One waits there, and nothing is wrong with the file: when no play has that id, when it's for another
+//            moment, and when it can't be laid in
+//
+// How much there can be, and what becomes of the rest: MOST.skins skins, MOST.plays plays, MOST.idle names or ids in "idle". A play
+// comes whole or not at all, and of two with one id it's the first. What is too many, isn't right or isn't known is left out
+// alone, and as something is missing then, made-file.js locks the file: no version writes over what it can't read. So
+// what this one lets in has to open for good.
 //
 // The drawing is as it was painted, with its limbs and eyes in it; "." is nothing.
+//
+// "icon" is a mark: the drawing began as the icon of an app, which is somebody else's picture, so the companion isn't saved as a
+// file to hand on (saveFile in maker/companions.js). It goes along with whatever is done to the drawing, and nothing takes it
+// away. The design doesn't have it. (A version from before the mark locks such a file, as with anything it doesn't know.)
 //
 // "by" goes up when the same source would mean something else. A source with a higher one, or with anything in
 // it that isn't known here, would lose something if this version wrote it again: made-file.js locks such a file.
 
 import { MADE_MOVES } from './made-moves.js';
-import { NAMES, cleanDesign } from './design-check.js';
+import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
+import { isMadeId } from './made-name.js';
+import { LIMBS, cleanOwnSkin, cleanPlay, followsOf, namesOf } from './own-file.js';
 
 export const FREE_BY = 1;
 export const KINDS = ['legs', 'noLegs', 'floats'];
 export const PARTS = ['eyes', 'legs', 'arms', 'hanging'];
-export const MOST = { colors: 64, eyes: 8, legs: 12, arms: 2, hanging: 8, height: 12 };
+export const MOST = { colors: 64, eyes: 8, mouth: 1, legs: 12, arms: 2, hanging: 8, height: 12, skins: 12, plays: 16, idle: 12 };
 export const SMALLEST = 4, LARGEST = 48;         // squares a side of a drawing
 
-// The letters a drawing's colors get, in this order. All are in the check's list (COLOR_LETTERS); the rest of
-// that list is for what the build step adds.
-export const PAINT_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\u00C0\u00C1';
+// The letters a drawing's colors get, in this order. The rest of the check's list (COLOR_LETTERS) is for what the
+// build step adds.
+export { PAINT_LETTERS };
 
 // The engine's fields an added part can have (README.md, "design.json"): without those that are about painted
 // eyes, about things it holds, and without marks of their own.
@@ -45,8 +79,8 @@ export const ADDED = {
   hanging: ['parts', 'turn', 'every'],
 };
 
-const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isWhole = (value, lo, hi) => Number.isInteger(value) && value >= lo && value <= hi;
+export const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isWhole = (value, lo, hi) => Number.isInteger(value) && value >= lo && value <= hi;
 const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 // At most the first `most` of a list: how long one in a file is says nothing about how long it may be.
 const listOf = (value, most) => (Array.isArray(value) ? value.slice(0, most) : []);
@@ -63,12 +97,33 @@ export function cleanSource(json) {
 }
 function sourceOf(json) {
   if (!isObject(json) || json.plan !== 'free' || json.by !== FREE_BY || !KINDS.includes(json.kind)) return null;
-  const colors = colorsOf(json.colors);
+  const colors = colorsOf(json.colors), names = colors && namesOf(json.names, ch => Object.hasOwn(colors, ch));
   const front = colors && viewOf(json.front, colors);
   if (!front) return null;
-  const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors);
+  const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors), skins = Array.isArray(json.skins) ? skinsOf(json.skins) : null;
   return { plan: 'free', by: FREE_BY, kind: json.kind, ...(json.kind === 'floats' && { height: isWhole(json.height, 1, MOST.height) ? json.height : 2 }),
-    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), picks: picksOf(json.picks) };
+    ...(json.firm === true && { firm: true }), ...(json.icon === true && { icon: true }), ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
+    ...(Array.isArray(json.plays) && { plays: playsOf(json.plays, colors, skins ?? []) }), ...(isObject(json.follows) && { follows: followsOf(json.follows, colors, { ...colors, ...Object.fromEntries(LIMBS.map(name => [name, true])) }) }), picks: picksOf(json.picks) };
+}
+
+// Those that are right, as many as there may be. Of two with the same id it's the first.
+function skinsOf(json) {
+  const skins = new Map();
+  for (const one of json) {
+    if (skins.size === MOST.skins) break;
+    const skin = cleanOwnSkin(one, { inFile: false })?.skin;
+    if (skin && !skins.has(skin.id)) skins.set(skin.id, skin);
+  }
+  return [...skins.values()];
+}
+function playsOf(json, colors, skins) {
+  const plays = new Map(), taken = new Set(skins.map(({ id }) => id));
+  for (const one of json) {
+    if (plays.size === MOST.plays) break;
+    const play = cleanPlay(one, colors)?.play;
+    if (play && !plays.has(play.id) && !taken.has(play.id)) plays.set(play.id, play);
+  }
+  return [...plays.values()];
 }
 
 function colorsOf(json) {
@@ -89,7 +144,7 @@ function viewOf(json, colors) {
   const { art } = json, h = art.length, w = art[0]?.length;
   if (!isWhole(w, SMALLEST, LARGEST) || !isWhole(h, SMALLEST, LARGEST)) return null;
   if (!art.every(row => typeof row === 'string' && row.length === w && [...row].every(ch => ch === '.' || Object.hasOwn(colors, ch)))) return null;
-  const view = { art: [...art] }, mouth = boxOf(json.mouth, w, h), head = headOf(json.head, w, h);
+  const view = { art: [...art] }, mouth = mouthOf(json.mouth, w, h), head = headOf(json.head, w, h);
   for (const part of PARTS) view[part] = cleanPart(part, json[part], view.art, colors) || { how: 'none' };
   if (mouth) view.mouth = mouth;
   if (head) view.head = head;
@@ -102,6 +157,16 @@ export function boxOf(json, w, h) {
   const box = [Math.max(0, json[0]), Math.max(0, json[1]), Math.min(w - 1, json[2]), Math.min(h - 1, json[3])];
   return box[0] <= box[2] && box[1] <= box[3] ? box : null;
 }
+
+// What a view says of its mouth, or null when that isn't right.
+export function mouthOf(json, w, h) {
+  if (!isObject(json)) return boxOf(json, w, h);
+  if (json.how === 'none') return { how: 'none' };
+  const box = json.how === 'auto' ? boxOf(listOf(json.boxes, 1)[0], w, h) : null;
+  return box && { how: 'auto', boxes: [box] };
+}
+// Any part of a view as a PART, also its mouth, which is written shorter.
+export const partIn = (view, part) => (part !== 'mouth' ? view[part] : Array.isArray(view.mouth) ? { how: 'painted', boxes: [view.mouth] } : view.mouth ?? { how: 'auto', boxes: [] });
 
 export function headOf(json, w, h) {
   const box = isObject(json) && Array.isArray(json.cols) && json.cols.length === 2 ? boxOf([json.cols[0], json.top, json.cols[1], json.top], w, h) : null;
@@ -138,12 +203,17 @@ function addedOf(part, json, art, colors) {
   return got && there[part](got) ? { how: 'added', ...got } : null;
 }
 
-const ONE = ['walk', 'hop', 'sleep', 'attack'], SOME = ['travel', 'idle'];
+// The places in "moves" that have one move, and those that have several. And those that can have an animation of its own:
+// "fly" has nothing else, since how one that floats goes by itself has no name.
+export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'], PLAYED = ['walk', 'fly', 'sleep', 'attack', 'idle'];
+// Whether that place can have a move of this name.
 export const mayPick = (as, name) => (as === 'no' ? NAMES.actions.includes(name) : typeof name === 'string' && Object.hasOwn(MADE_MOVES, name) && MADE_MOVES[name].as.includes(as));
+// The id of an animation stays in any place that can have one, whether there is one with that id or not.
+const mayStay = (as, name) => mayPick(as, name) || (PLAYED.includes(as) && isMadeId(name));
 export function picksOf(json) {
   const picks = {};
   if (!isObject(json)) return picks;
-  for (const as of ONE) if (Object.hasOwn(json, as) && mayPick(as, json[as])) picks[as] = json[as];
-  for (const as of [...SOME, 'no']) if (Array.isArray(json[as])) picks[as] = [...new Set(listOf(json[as], 64))].filter(name => mayPick(as, name)).slice(0, as === 'no' ? 64 : 12);
+  for (const as of [...ONE, 'fly']) if (Object.hasOwn(json, as) && mayStay(as, json[as])) picks[as] = json[as];
+  for (const as of [...SOME, 'no']) if (Array.isArray(json[as])) picks[as] = [...new Set(listOf(json[as], 64))].filter(name => mayStay(as, name)).slice(0, as === 'no' ? 64 : MOST.idle);
   return picks;
 }

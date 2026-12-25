@@ -7,13 +7,14 @@
 
 use std::cell::Cell;
 use std::ffi::{c_void, CStr};
+use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use objc2_app_kit::NSRunningApplication;
 use objc2_application_services::{AXCopyMultipleAttributeOptions, AXError, AXUIElement, AXValue, AXValueType};
-use objc2_core_foundation::{CFArray, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize, Type};
 
 use super::super::super::Rect;
 use super::super::display::rect;
@@ -31,6 +32,10 @@ pub(super) enum Name {
     Position,
     Size,
     Children,
+    /// Of a table or an outline, its rows on screen; of a list, what of it is.
+    VisibleRows,
+    VisibleChildren,
+    Parent,
     Windows,
     VisibleCharacterRange,
     /// Parameterized: the line a character index is on.
@@ -39,6 +44,8 @@ pub(super) enum Name {
     RangeForLine,
     /// Parameterized: where a character range is drawn.
     BoundsForRange,
+    /// Parameterized: the elements of a web area that a search finds (`on_screen`).
+    ElementsForSearch,
 }
 
 impl Name {
@@ -49,11 +56,15 @@ impl Name {
             Name::Position => "AXPosition",
             Name::Size => "AXSize",
             Name::Children => "AXChildren",
+            Name::VisibleRows => "AXVisibleRows",
+            Name::VisibleChildren => "AXVisibleChildren",
+            Name::Parent => "AXParent",
             Name::Windows => "AXWindows",
             Name::VisibleCharacterRange => "AXVisibleCharacterRange",
             Name::LineForIndex => "AXLineForIndex",
             Name::RangeForLine => "AXRangeForLine",
             Name::BoundsForRange => "AXBoundsForRange",
+            Name::ElementsForSearch => "AXUIElementsForSearchPredicate",
         })
     }
 }
@@ -74,6 +85,11 @@ thread_local! {
 
 pub(super) fn take_tally() -> Tally {
     TALLY.with(|t| t.replace(Tally::default()))
+}
+
+/// The calls on this thread since the last `take_tally`, and the time in them.
+pub(super) fn tally() -> (u32, Duration) {
+    TALLY.with(|t| (t.get().calls, t.get().time))
 }
 
 /// Runs one call into another process, counted and timed.
@@ -163,6 +179,21 @@ pub(super) fn param(el: &AXUIElement, name: Name, parameter: &CFType) -> Result<
     NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) }).ok_or(AXError::NoValue)
 }
 
+/// The elements of a web area that are on screen, in the page's order, `most` of them at most. One call.
+pub(super) fn on_screen(area: &AXUIElement, most: usize) -> Result<Vec<Element>, AXError> {
+    let text = CFString::from_static_str;
+    let (any, next, most) = (text("AXAnyTypeSearchKey"), text("AXDirectionNext"), number(most as isize));
+    let (yes, no) = (CFBoolean::new(true), CFBoolean::new(false));
+    let keys = ["AXSearchKey", "AXDirection", "AXResultsLimit", "AXVisibleOnly", "AXImmediateDescendantsOnly"].map(text);
+    let values: [&CFType; 5] = [&any, &next, &most, yes, no];
+    let search = CFDictionary::from_slices(&keys.each_ref().map(|k| &**k), &values);
+    match param(area, Name::ElementsForSearch, &search) {
+        Ok(found) => Ok(elements(Some(&found))),
+        Err(AXError::NoValue) => Ok(Vec::new()),
+        Err(e) => Err(e),
+    }
+}
+
 fn is_error(v: &CFType) -> bool {
     // SAFETY: reading the type of an AXValue.
     v.downcast_ref::<AXValue>().is_some_and(|a| unsafe { a.r#type() } == AXValueType::AXError)
@@ -209,6 +240,11 @@ pub(super) fn string(v: Option<&CFType>) -> String {
 
 pub(super) fn integer(v: &CFType) -> Option<isize> {
     v.downcast_ref::<CFNumber>()?.as_isize()
+}
+
+/// The element a value is (a parent).
+pub(super) fn element(v: &CFType) -> Option<Element> {
+    v.downcast_ref::<AXUIElement>().map(|e| e.retain())
 }
 
 /// The elements of an array value (children, windows).
@@ -267,6 +303,8 @@ pub(super) fn window_id(el: &AXUIElement) -> Option<u32> {
 pub(super) struct Program {
     pub bundle: String,
     pub name: String,
+    /// Where its bundle is.
+    pub path: PathBuf,
 }
 
 pub(super) fn program(pid: u32, exe: impl FnOnce() -> String) -> Program {
@@ -274,9 +312,10 @@ pub(super) fn program(pid: u32, exe: impl FnOnce() -> String) -> Program {
         let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as libc::pid_t);
         let bundle = app.as_ref().and_then(|a| a.bundleIdentifier()).map(|s| s.to_string()).filter(|s| !s.is_empty());
         let name = app.as_ref().and_then(|a| a.localizedName()).map(|s| s.to_string()).filter(|s| !s.is_empty());
+        let path = app.as_ref().and_then(|a| a.bundleURL()?.path()).map(|s| PathBuf::from(s.to_string())).unwrap_or_default();
         let bundle = bundle.unwrap_or_else(exe);
         let name = name.unwrap_or_else(|| bundle.clone());
-        Program { bundle, name }
+        Program { bundle, name, path }
     })
 }
 

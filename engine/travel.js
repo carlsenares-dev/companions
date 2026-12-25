@@ -12,8 +12,8 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, walkStyle, ownTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
-import { flying, playNow, walkIn } from './plays.js';
-import { skyWindowsTo, skyBusy } from './skywindows.js';
+import { playsFor } from './plays-here.js';
+import { skyWindowsTo, skyBusy, skyReady } from './skywindows.js';
 
 export { arrive, baseOf } from './companion.js';
 
@@ -83,7 +83,10 @@ export async function travelTo(spot, g, how) {
 export const wayBack = spot => spot && { ...spot, back: true };
 
 // One of its own ways to travel, with the pictures somebody drew for it in the air, if there are any (plays.js).
-export const ownTrip = (way, spot, g, from) => flying(g.me, () => ability(way).travel(spot, g, from));
+export function ownTrip(way, spot, g, from) {
+  const trip = () => ability(way).travel(spot, g, from), plays = playsFor(g.me.design);
+  return plays ? plays.flying(g.me, trip) : trip();
+}
 
 // For a way on which it's out of sight (alpha 0) for longer than a moment, every frame of that: the point it is going
 // to, or null when that's gone. Then it shows again where it is, and so it falls, which nobody does while they can't be
@@ -119,8 +122,10 @@ function longWay(me, goal) {
   }
   const usable = opts.filter(([way]) => can(me, way));
   // While someone else's sky windows are open it takes another way, if it has one.
-  const now = skyBusy(me) && usable.length > 1 ? usable.filter(([way]) => way !== 'skywindows') : usable;
-  return weighted(now, o => o[1])?.[0] || 'hop';
+  const others = usable.filter(([way]) => way !== 'skywindows'), pick = from => weighted(from, o => o[1])?.[0] || 'hop';
+  const way = pick(skyBusy(me) && others.length ? others : usable);
+  // (Where they come later: another way until they are here.)
+  return way !== 'skywindows' || skyReady() ? way : pick(others);
 }
 
 // A way that only goes down (the baby dragon fluttering), asked to go up, takes the general way up
@@ -150,8 +155,8 @@ async function movingOn(me, ledge, move) {
 // stayTurned: it doesn't turn back to face you.
 export const walkOn = (ledge, toX, g, options) => movingOn(g.me, ledge, () => walk(ledge, toX, g, options));
 async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
-  const me = g.me, play = style ? null : playNow(me, 'walk');
-  if (play) return walkIn(play, ledge, toX, g, { stayTurned });
+  const me = g.me, plays = style ? null : playsFor(me.design), play = plays?.playNow(me, 'walk');
+  if (play) return plays.walkIn(play, ledge, toX, g, { stayTurned });
   style ??= walkStyle(me.design);
   let geo = ledge.geom();
   if (!geo) return false;
@@ -513,7 +518,7 @@ export async function hookTo(spot, g) {
   gun.sag = 0;
   if (down) {
     // Lowered down to it: a hop off, out and down along the rope, and a soft landing on the hook.
-    Object.assign(p, { ...(!me.design.body.arms?.only && { [otherKey]: 'up' }), legs: 'spread' });   // (one arm has the gun)
+    Object.assign(p, { ...(!(me.look.design || me.design).body.arms?.only && { [otherKey]: 'up' }), legs: 'spread' });   // (one arm has the gun)
     pulse(me, 'squash'); await wait(90, g);
     setShape(me, 'stretch');
     me.rotAround = 'center';

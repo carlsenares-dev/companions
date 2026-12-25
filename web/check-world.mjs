@@ -450,13 +450,13 @@ async function timing(cdp, base) {
       const markCost = (performance.now() - t0) / 2000;
       for (let i = 0; i < 60; i++) {
         scrollBy(0, i < 30 ? 120 : -120); await frame();
-        const found = w.stats(); candidates = Math.max(candidates, found.owners + found.blocks);
+        const found = w.stats(); candidates = Math.max(candidates, found.owners.length + found.blocks.length);
         t0 = performance.now();
         for (let k = 0; k < 200; k++) { document.dispatchEvent(mark); w.snapshot(); }
         per.push((performance.now() - t0) / 200 - markCost);
       }
       per.sort((a, b) => a - b);
-      const snap = w.snapshot(), stats = w.stats();
+      const snap = w.snapshot(), stats = { ms: w.stats().ms };
       // A poem of 3,000 lines ahead of it all: a frame somewhere in it, and the one after a discovery, when all of it is measured.
       const poem = document.createElement('p'), median = list => list.sort((a, b) => a - b)[list.length >> 1], lines = [], measured = [];
       for (let i = 0; i < 3000; i++) poem.append(`Line ${i} of it`, document.createElement('br'));
@@ -488,7 +488,8 @@ async function timing(cdp, base) {
     const problems = [];
     if (!(r.median < 0.5)) problems.push(`a snapshot takes ${r.median.toFixed(3)} ms (median; budget 0.5)`);
     if (!(r.p95 < 1)) problems.push(`95% of snapshots take up to ${r.p95.toFixed(3)} ms (budget 1)`);
-    if (!(r.line < 2 && r.measured < 16 && r.poemLines > 10)) problems.push(`in a text of 3,000 lines a snapshot takes ${r.line.toFixed(2)} ms (budget 2), after a discovery ${r.measured.toFixed(1)} ms (budget 16), with ${r.poemLines} seats`);
+    const most = process.env.CI ? 24 : 16;               // ms: GitHub's computers are slower than a person's, and shared
+    if (!(r.line < 2 && r.measured < most && r.poemLines > 10)) problems.push(`in a text of 3,000 lines a snapshot takes ${r.line.toFixed(2)} ms (budget 2), after a discovery ${r.measured.toFixed(1)} ms (budget ${most}), with ${r.poemLines} seats`);
     if (!r.known || r.onWords) problems.push(`${r.onWords} seats on the words of a text that is too long to be known whole (${r.known} looks)`);
     if (!(r.candidates >= 80)) problems.push(`only ${r.candidates} candidates: the timing page is too small`);
     return { page: 'timing', size: 'desktop', problems: problems.concat(t.errors), info: r };
@@ -518,8 +519,8 @@ const GLYPH_SPOTS = [
   ['tux', '#g-nav', ':h', 0.5, 'stand'],
   ['cerberus', '#g-wide1', ':t0', 0, 'sit'],                 // wide bodies at line ends
   ['docker', '#g-wide2', ':t0', 0, 'sit'],
-  ['byte', '#g-wide3', ':t0', 0, 'sit'],
-  ['krampus', '#g-wide4', ':t0', 0, 'sit'],                  // the widest
+  ['almost', '#g-wide3', ':t0', 0, 'sit'],
+  ['nessie', '#g-wide4', ':t0', 0, 'sit'],                   // the widest
 ];
 async function glyphs(cdp, base, size) {
   const ids = [...new Set(GLYPH_SPOTS.map(s => s[0]))].join(',');

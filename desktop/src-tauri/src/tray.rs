@@ -206,7 +206,8 @@ pub fn switch_pause(app: &AppHandle) {
 }
 
 /// Quit Companions, from the tray's menu or with Cmd+Q (`macos::menu`). What is typed in the open settings
-/// window is saved first (`panel::quit_waits`); asked a second time, the app quits at once.
+/// window is saved first (`panel::quit_waits`). What can't be saved keeps the app running once, and that window
+/// says so: nothing of quitting has begun by then. Asked a second time, the app quits.
 pub fn quit_app(app: &AppHandle) {
     if !panel::quit_waits(app) {
         quit_now(app);

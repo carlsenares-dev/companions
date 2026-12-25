@@ -4,9 +4,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
-import { readMade, writeMade } from '../../engine/made-file.js';
+import { readMade, withId, writeMade } from '../../engine/made-file.js';
+import { writeAnimation, writeSkin } from '../../engine/own-file.js';
 import { applyPlan } from '../../engine/plans.js';
 import { encodePng } from '../../maker/skin/index.js';
+import { ANIMATION, SKIN } from '../../tools/lib/own-files.mjs';
 import { TEST_SKINS } from '../../tools/skin/test-skins.mjs';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
@@ -323,8 +325,8 @@ test('files that can not be used cost the others nothing, and the menu names the
 });
 
 test('a skin and an animation are kept beside the companions, and no page shows them or says a word about them', { timeout: 60000 }, async () => {
-  const files = await twoFiles(), [one] = files.keys(), { design } = JSON.parse(files.get(one));
-  const others = ['companion-skin', 'companion-animation'].map((format, i) => [`my-other000000${i}`, JSON.stringify({ format, version: 1, for: 'bit', design })]);
+  const files = await twoFiles(), [one] = files.keys();
+  const others = [writeSkin(SKIN), writeAnimation(ANIMATION)].map((text, i) => [`my-other000000${i}`, withId(text, `my-other000000${i}`)]);
   const app = await start({ files: new Map([...files, ...others]), cast: ['bit', ...files.keys(), ...others.map(([id]) => id)] });
   await same(app, 'at the start');
   assert.deepEqual((await app.where()).flat().sort(), ['bit', ...files.keys()].sort());
@@ -442,12 +444,55 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   assert.equal(app.timeWasUp, undefined, 'the page answered in time, each time');
   assert.equal(await app.closeSettings(), true);
   delete app.gates.made_save;
+  // Quit: one that is only slow is waited for. One that isn't through by then holds it, and the page says how to quit all the same.
+  settings = await page();
+  app.gates.made_save = sleep(1100);
+  await type(settings, 'Finn');
+  assert.equal(await app.closeSettings({ quits: true }), true);
+  assert.equal(nameKept(), 'Finn');
+  let saves;
+  settings = await page();
+  app.gates.made_save = new Promise(done => { saves = done; });
+  await type(settings, 'Gwen');
+  assert.equal(await app.closeSettings({ quits: true }), false);
+  const quitting = what => settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(what)})`, what);
+  await quitting(`${STRINGS['closing.notYet']} ${STRINGS['closing.quitAgain']}`);
+  saves();
+  await quitting(STRINGS['closing.saved']);
+  assert.deepEqual([nameKept(), app.stayed], ['Gwen', false]);
+  assert.equal(await app.closeSettings({ quits: true }), true);
+  delete app.gates.made_save;
+  assert.equal(app.timeWasUp, undefined, 'the page answered in time, each time');
   // A page that never answers.
   await page();
   app.gates.settings_sent = new Promise(() => {});
   assert.equal(await app.closeSettings(), true);
   assert.equal(app.timeWasUp, true);
   await app.close();
+});
+
+test('saved as a file: to the letter, and nothing waits while the system asks where', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit', id] });
+  const { settings } = app;
+  await click(settings, `roster:${id}`);
+  await settings.until(`!!${node('made:save')}`, 'its page');
+  await click(settings, 'made:save');
+  await settings.until(`document.body.textContent.includes(${JSON.stringify(STRINGS['made.fileSaved'])})`, 'it says so');
+  assert.deepEqual(app.savedAs, [app.kept.files.get(id)]);
+  // Its window is open: the name changes all the same, and the settings close.
+  let answer;
+  app.gates.save_as_file = new Promise(done => { answer = done; });
+  await click(settings, 'made:save');
+  for (const end = Date.now() + 5000; app.asked.filter(({ command }) => command === 'save_as_file').length < 2; await sleep(20)) if (Date.now() > end) assert.fail('never asked');
+  await type(settings, 'Ada');
+  await settings.until(`${title} === 'Ada'`, 'the new name');
+  await same(app, 'renamed meanwhile');
+  assert.equal(await app.closeSettings(), true);
+  assert.equal(app.timeWasUp, undefined, 'it closed by itself, not because its time was up');
+  answer();
+  app.settings = await app.openSettings();
+  await same(app, 'opened again');
+  await clean(app);
 });
 
 test('changed, deleted or brought back on its way to the other monitor: there is one of it', { timeout: 120000 }, async () => {
@@ -508,7 +553,8 @@ test('replaced or deleted while it is held: it is let go, and the app hears that
   const files = await twoFiles(), [id] = files.keys();
   const app = await start({ files, cast: ['bit', id] }), overlay = app.windows['overlay-0'];
   const letGo = () => app.asked.filter(a => a.command === 'set_capture' && !a.args.active && a.args.companion === id).length;
-  const hold = () => overlay.send({ type: 'hold', id, x: 400, y: 200 }), held = `__companions.runtime.inspect.all['${id}']?.held`;
+  let grab = 0;
+  const hold = () => overlay.send({ type: 'hold', id, x: 400, y: 200, grab: ++grab, turn: 1 }), held = `__companions.runtime.inspect.all['${id}']?.held`;
   hold();
   await overlay.until(held, 'it is held');
   await app.settings.evaluate(`__companions.made.change('${id}', { eyes: 'none' })`);
@@ -520,7 +566,7 @@ test('replaced or deleted while it is held: it is let go, and the app hears that
   await app.settings.evaluate(`__companions.made.remove('${id}')`);
   await overlay.until(`!__companions.runtime.inspect.all['${id}']`, 'it is gone');
   await sleep(50);
-  assert.equal(letGo(), 2);
+  assert.equal(letGo(), 1, 'the app took it off the screen itself: it knows');
   await same(app, 'deleted while it was held');
   await clean(app);
 });

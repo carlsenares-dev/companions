@@ -1,15 +1,17 @@
-// What can be found in a painted drawing without asking: its eyes from one tap, its legs, arms and hanging
-// parts, and where a hat sits. Each says whether it's sure; an editor only asks when it isn't, and everything
+// What can be found in a painted drawing without asking: its eyes from one tap, its mouth, its legs, arms and
+// hanging parts, and where a hat sits. Each says whether it's sure; an editor only asks when it isn't, and everything
 // can be corrected (source.js). Boxes are [first column, first row, last column, last row], both ends included.
 // Pure: an art is a list of rows of letters, "." is nothing.
 //
 // How often they are right, on the companions of companions/ with their limbs and eyes painted in
 // (node tools/lib/painted-companions.mjs; "near": all of it within one square):
-//   eyes from one tap   of 123: 74 right, 35 near, 14 wrong. Sure 113 times, 106 of them right or near
-//   legs                of 90: 85 right, 5 wrong. Always sure. (Of 44 without legs 9 have something that looks like
+//   eyes from one tap   of 133: 79 right, 34 near, 20 wrong. Sure 121 times, 110 of them right or near
+//   mouth               of 76 with two eyes: 15 right, none wrong, 61 not found. Of 50 with two eyes and no mouth 2 get
+//                       one. (It says nothing rather than something wrong: a nose and a mouth look alike.)
+//   legs                of 97: 89 right, 8 wrong. Always sure. (Of 48 without legs 11 have something that looks like
 //                       some: tentacles, a skirt. It's only asked for a drawing that should have legs.)
-//   arms                of 42: 16 right, 7 near, 1 wrong, 18 not found. Of 92 without arms at their sides 3 get some
-//   where a hat sits    of 123: 53 right, 51 near, 19 wrong (its middle and its row). Sure 69 times, 62 right or near
+//   arms                of 48: 21 right, 6 near, 1 wrong, 20 not found. Of 97 without arms at their sides 2 get some
+//   where a hat sits    of 135: 61 right, 57 near, 17 wrong (its middle and its row). Sure 79 times, 72 right or near
 // Hanging parts have nothing there to compare with.
 
 import { MOST } from '../engine/made-source.js';
@@ -29,6 +31,19 @@ const widthOf = ([a, b]) => b - a + 1;
 const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 const widest = row => runs(row).reduce((best, run) => (!best || widthOf(run) > widthOf(best) ? run : best), null);
 const touches = ([a, b], [c, d]) => a <= d && c <= b;
+export const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+// The spots of a drawing, [[column, row], ...] each: squares of one color that touch, at a corner too.
+export function spotsOf(cells) {
+  const left = cells.map(row => [...row]), spots = [];
+  left.forEach((row, r) => row.forEach((ch, c) => {
+    if (!SOLID(ch)) return;
+    const squares = [], take = (x, y) => { if (left[y]?.[x] === ch) { left[y][x] = '.'; squares.push([x, y]); } };
+    take(c, r);
+    for (const [x, y] of squares) for (const [dx, dy] of AROUND) take(x + dx, y + dy);
+    spots.push(squares);
+  }));
+  return spots;
+}
 
 // ---------- eyes ----------
 const SMALL = 0.08;                                            // an eye's colors each cover less than this of what is painted
@@ -49,6 +64,8 @@ function readEyes(art) {
 export const eyeAt = (art, [c, r]) => (SOLID(art[r]?.[c]) ? eyeIn(readEyes(art), c, r) : null);
 // Whether a square could be one at all: its color covers little enough of the drawing. One of the body couldn't.
 export const couldBeEye = (art, [c, r]) => SOLID(art[r]?.[c]) && readEyes(art).small.has(art[r][c]);
+// Whether any square could.
+export const couldHaveEyes = art => readEyes(art).small.size > 0;
 function eyeIn({ W, H, squares, small }, c, r) {
   const start = r * W + c, alone = { box: [c, r, c, r], twin: null, sure: false };
   if (!small.has(squares[start])) return alone;
@@ -94,6 +111,35 @@ function eyeIn({ W, H, squares, small }, c, r) {
   return pair ? { ...pair, sure: true } : { ...alone, box: single ?? alone.box };
 }
 
+// ---------- mouth ----------
+const UNDER = 0.4;                                             // how far under its eyes it's looked for, for each column they reach over
+// The last row where a face with these eyes (their boxes) can have its mouth.
+export const lowestMouth = eyes => Math.max(...eyes.map(q => q[3])) + 1 + Math.round(UNDER * (Math.max(...eyes.map(q => q[2])) - Math.min(...eyes.map(q => q[0])) + 1));
+
+// Its mouth, one box, or null when that isn't certain. eyes: their boxes. It is the one spot of a color that covers little
+// of the drawing right in the middle under two eyes: wider than one square and not higher than wide, with nothing but the
+// large colors around it. Null when a second spot is in the middle too, or another one close under it: then it may be a nose.
+export function mouthIn(art, eyes) {
+  if (eyes.length !== 2) return null;
+  const [left, right] = [...eyes].sort((a, b) => a[0] - b[0]), low = Math.max(left[3], right[3]), twice = left[0] + right[2];   // (twice the column in their middle)
+  if (left[2] >= right[0] || left[1] > right[3] || right[1] > left[3]) return null;
+  const { small } = readEyes(art), spots = [], wide = right[2] - left[0] + 1, top = Math.min(left[1], right[1]), bottom = lowestMouth(eyes);
+  const isEye = (c, r) => eyes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1), cells = art.map((row, r) => [...row].map((ch, c) => (isEye(c, r) ? null : ch)));
+  for (const all of spotsOf(cells)) {
+    const [c, r] = all[0], ch = cells[r][c];
+    if (!small.has(ch) || !all.some(([x, y]) => x >= left[0] && x <= right[2] && y >= top && y <= bottom)) continue;
+    const next = all.flatMap(([x, y]) => AROUND.map(([dx, dy]) => (cells[y + dy] ?? [])[x + dx])), cs = all.map(q => q[0]), rs = all.map(q => q[1]);
+    if (next.some(is => is === '.' || is === undefined)) continue;                 // (a stripe across it, or what is at its edge, is no mouth and no nose)
+    // (plain: only large colors are around it)
+    spots.push({ box: [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)], plain: next.every(is => is === ch || !small.has(is)) });
+  }
+  const [mouth, second] = spots.filter(({ box }) => 2 * box[0] <= twice && 2 * box[2] >= twice);
+  if (!mouth?.plain || second) return null;
+  const [c0, r0, c1, r1] = mouth.box, under = [c0 - 1, r1 + 1, c1 + 1, r1 + 2];
+  if (c0 + c1 !== twice || c0 < left[0] || r0 <= low || c0 === c1 || r1 - r0 > c1 - c0 || r1 - r0 >= Math.max(2, wide / 5)) return null;
+  return spots.some(({ box }) => box !== mouth.box && touches([box[0], box[2]], [under[0], under[2]]) && touches([box[1], box[3]], [under[1], under[3]])) ? null : mouth.box;
+}
+
 // ---------- what hangs down ----------
 // The narrow stretches from the bottom up to the row where they join, or where one gets much wider than it is at its
 // end. `later`: how many rows above the bottom another one may end.
@@ -130,7 +176,9 @@ export function hangingIn(art) {
 }
 
 // ---------- arms ----------
-// What sticks out on both sides at the same height, and only that: { boxes, sure }, no boxes when it isn't clear.
+// What sticks out on both sides, and only that: { boxes, sure }, no boxes when it isn't clear. First what is as high and as large
+// on both; without such a pair the one thing there is on each side, whatever it looks like. (On one side alone it's a tail, a pack or
+// a nose as often as an arm.)
 export function armsIn(art) {
   const none = { boxes: [], sure: false }, w = art[0].length, h = art.length, ends = art.map(row => { const all = runs(row); return all.length ? [all[0][0], all.at(-1)[1]] : null; });
   // On one side, `at(r)` how far in row r begins: the rows from r0 to r1 go at least two squares further out than the
@@ -148,9 +196,9 @@ export function armsIn(art) {
     return found.filter(q => q.to - q.from + 1 <= Math.max(3, w / 4) && q.r1 - q.r0 + 1 <= Math.max(1, h / 2));
   };
   const left = sticking(r => ends[r]?.[0] ?? NaN), right = sticking(r => (ends[r] ? w - 1 - ends[r][1] : NaN));
-  const pairs = left.flatMap(a => right.filter(b => a.r0 === b.r0 && a.r1 === b.r1 && a.to - a.from === b.to - b.from).map(b => [a, b]));
   // (A round body has some too, with its arms on them: the innermost.)
-  const inner = pairs.filter(([a]) => !pairs.some(([b]) => b !== a && b.r0 >= a.r0 && b.r1 <= a.r1));
+  const innermost = all => all.filter(a => !all.some(b => b !== a && b.r0 >= a.r0 && b.r1 <= a.r1)), pairs = left.flatMap(a => right.filter(b => a.r0 === b.r0 && a.r1 === b.r1 && a.to - a.from === b.to - b.from).map(b => ({ ...a, two: [a, b] })));
+  const inner = pairs.length ? innermost(pairs).map(q => q.two) : innermost(left).flatMap(a => innermost(right).map(b => [a, b]));
   if (inner.length !== 1) return none;
   const [[a, b]] = inner;
   return { boxes: [[a.from, a.r0, a.to, a.r1], [w - 1 - b.to, b.r0, w - 1 - b.from, b.r1]], sure: true };
@@ -167,6 +215,35 @@ export function headOf(art, eyes = []) {
   while (top < end && wide(top) < most / 2) top++;
   const a = widest(art[top]) || [0, art[0].length - 1], b = widest(art[top + 1] || '') || a;
   return { cols: [Math.min(a[0], b[0]), Math.max(a[1], b[1])], top, sure: eyes.length > 0 && top - first <= 1 };
+}
+
+// ---------- a body under a head ----------
+// The body's stretch in each row: the one in the middle (a column) of all that is colored, since a row can have several (a tail beside
+// it), else the widest one, or of two as wide the one nearer the middle.
+export function trunkOf(art, middle) {
+  const off = ([a, b]) => Math.abs((a + b) / 2 - middle);
+  return art.map(row => { const all = runs(row); return all.find(([a, b]) => a - 0.5 <= middle && middle <= b + 0.5) ?? all.sort((p, q) => widthOf(q) - widthOf(p) || off(p) - off(q))[0]; });
+}
+// Whether row r is under a head (widths: how wide each row of a trunk is): at least two columns narrower than the widest row above
+// it. A round body gets narrower too, but goes on with it to the bottom. So under a head it either
+//   isNotch     gets narrower at once (the row over it has at most two columns less than the head: a bowl and a balloon get
+//               narrower bit by bit) and by more than any round body: by two columns less than a straight line from the head to
+//               a row further down, or
+//   isStraight  stays as wide from there on: at least four rows, no fewer than it took from the head to there, and at most a
+//               quarter of all from there on are narrower again.
+export function isUnderHead(widths, r) {
+  const wide = widths[r], last = widths.findLastIndex(Boolean), head = range(0, r - 1).reduce((a, b) => (widths[b] >= widths[a] ? b : a), 0);   // (the last row of the widest above r)
+  if (!wide || wide > widths[head] - 2) return false;
+  const isNotch = widths[r - 1] >= widths[head] - 2 && range(r + 1, last).some(b => (widths[head] * (b - r) + widths[b] * (r - head)) / (b - head) - wide >= 2);
+  const under = widths.slice(r, last + 1), less = under.filter(n => n < wide).length;
+  return isNotch || under.length - less >= Math.max(4, r - head, 3 * less);
+}
+// The first row of the body under a head whose face goes down to row `face`. A chin that goes on getting narrower in the next rows is
+// the head's. Without a body it's all head: a creature that is one round thing with a face on it.
+export function bodyUnder(art, face) {
+  const all = art.flatMap(runs).flat(), widths = trunkOf(art, (Math.min(...all) + Math.max(...all)) / 2).map(run => (run ? widthOf(run) : 0));
+  const under = range(face + 1, art.length - 1).filter(r => isUnderHead(widths, r));
+  return under.find(r => widths.slice(r, r + 4).every(n => !n || n >= widths[r])) ?? under[0] ?? art.length;
 }
 
 // ---------- after a change ----------

@@ -14,9 +14,10 @@ export function createGesture() {
     holds: what => held?.what === what,
     // `release`: lets go of the pointer when it doesn't end by itself (take).
     begin(pointer, what, hand, at, release = () => {}) { held = { pointer, what, hand, at, release }; },
-    move(pointer, pt) { if (held?.pointer === pointer) { held.at = pt; held.hand.move(pt); } },
+    // (A host needn't say which pointer moves. Nothing held is nobody's then, too.)
+    move(pointer, pt) { if (held && held.pointer === pointer) { held.at = pt; held.hand.move(pt); } },
     // The person's end (`up`) or the system's (`cancel`): whoever hears that pointer has let go of it already.
-    finish(pointer, how, pt) { if (held?.pointer === pointer) end(how, pt); },
+    finish(pointer, how, pt) { if (held && held.pointer === pointer) end(how, pt); },
     // Taken out of the hand: `what`, if it's in there (without it, whatever is).
     take(what = held?.what) {
       if (!held || held.what !== what) return;

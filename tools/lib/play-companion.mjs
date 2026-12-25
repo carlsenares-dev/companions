@@ -7,12 +7,17 @@ import { setImmediate } from 'node:timers/promises';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 import { BoundsCanvas, BoundsContext } from './bounds-canvas.mjs';
 
-// Everything painted, in its order: which color where, also on the spare canvases a turned limb is drawn on.
-let painted = null;
+// Everything painted on the screen's canvas, in its order: which color where. A canvas placed on it counts with what is on it
+// then, whenever that was painted (a limb's picture is kept: engine/companion.js).
+let painted = null, screen = null;
+const on = new WeakMap();                                    // another canvas's context -> what was painted on it since it was emptied
+const { reset } = BoundsContext.prototype;
+BoundsContext.prototype.reset = function () { on.set(this, []); return reset.call(this); };
 for (const name of ['fillRect', 'drawImage']) {
   const paint = BoundsContext.prototype[name];
   BoundsContext.prototype[name] = function (...args) {
-    painted?.update([name, this.fillStyle, this.globalAlpha, ...this.matrix, ...args.filter(v => typeof v === 'number')].join());
+    const what = [name, this.fillStyle, this.globalAlpha, ...this.matrix, ...args.map(v => (typeof v === 'number' ? v : on.get(v.getContext('2d')).join(' ')))].join();
+    if (this !== screen) on.get(this).push(what); else painted?.update(what);
     return paint.apply(this, args);
   };
 }
@@ -49,7 +54,7 @@ export async function play(design, { skin = 'original' } = {}) {
   props.clear(); fx.clear();
   painted = createHash('sha256');
   const canvas = new BoundsCanvas(), me = makeCompanion(design, S);
-  env.ctx = canvas.getContext('2d');
+  env.ctx = screen = canvas.getContext('2d');
   me.look = lookFor(design, skin);
   arrive(me, { ledge: FLOOR, dx: 800 - FLOOR.geom().x1, rest: 'stand' });
   snapShape(me);

@@ -14,44 +14,38 @@ import { EMPTY, designOf } from './weapons.js';
 // The armchair from the front, its bottom middle at (0, 0): green velvet (G, its shade g and sheen
 // h), gold piping (Y) and wooden feet (W, w). Its seat is SEAT of its pixels up.
 const ART = [
-  '......gGGGGGGGGGGGGGg......',
-  '.....gGGhGGGGGGGGGGhGg.....',
-  '....gGGhGGGGGGGGGGGGhGg....',
-  '..ggGGhGGGGGGGGGGGGGGhGgg..',
-  '.gGGGGhGGGGGGGGGGGGGGhGGGg.',
-  '.gGGGGhGGGGGGGGGGGGGGGGGGg.',
-  '.gGGGGGGGGGGGGGGGGGGGGGGGg.',
-  '.gGGGgGGGGGGGGGGGGGGGgGGGg.',
-  '.gGGGgGGGGGGGGGGGGGGGgGGGg.',
-  '.gGGGgGGGGGGGGGGGGGGGgGGGg.',
-  '.gGGGgGGGGGGGGGGGGGGGgGGGg.',
-  'YYYYYgGGGGGGGGGGGGGGGgYYYYY',
-  'GGGGGYgGGGGGGGGGGGGGgYGGGGG',
-  'GhGGGYgGGGGGGGGGGGGGgYGGhGG',
-  'GhGGGYYYYYYYYYYYYYYYYYGGhGG',
-  'GhGGGYGGGGGGGGGGGGGGGYGGhGG',
-  'GhGGGYGGGGGGGGGGGGGGGYGGhGG',
-  'gGGGGYYYYYYYYYYYYYYYYYGGGGg',
-  'ggggggggggggggggggggggggggg',
-  '.WW.....................WW.',
-  '.ww.....................ww.',
+  '....gGGGGGGGGGg....',
+  '...gGhGGGGGGGhGg...',
+  '..gGhGGGGGGGGGhGg..',
+  '.gGGhGGGGGGGGGhGGg.',
+  '.gGGGGGGGGGGGGGGGg.',
+  '.gGGgGGGGGGGGGgGGg.',
+  '.gGGgGGGGGGGGGgGGg.',
+  '.gGGgGGGGGGGGGgGGg.',
+  'YYYYgGGGGGGGGGgYYYY',
+  'GGGGYGGGGGGGGGYGGGG',
+  'GhGGYYYYYYYYYYYGGhG',
+  'GhGGYGGGGGGGGGYGGhG',
+  'gGGGYYYYYYYYYYYGGGg',
+  'ggggggggggggggggggg',
+  '.WW.............WW.',
 ];
 const COLORS = { G: '#2E6B45', g: '#1E4A30', h: '#3F8A5C', Y: '#E8B84A', W: '#7A4A26', w: '#5A3418' };
-const SEAT = 6;                  // how high he sits (his pixels)
-const SITTER = 20;               // up to this wide and tall it's the chair as it's drawn
+const SEAT = 4;                  // how high he sits (his pixels)
+const SITTER = [12, 14];         // up to this wide and tall it's the chair as it's drawn
 // Its size for `me`, and its pixels at that size.
 function sizeFor(me) {
   const { bw, bh } = me.shapes.normal;
-  return { w: ART[0].length + Math.round(Math.max(0, bw - SITTER) * 1.5), h: ART.length + Math.round(Math.max(0, bh - SITTER) * 2.5) };
+  return { w: ART[0].length + Math.round(Math.max(0, bw - SITTER[0]) * 1.25), h: ART.length + Math.round(Math.max(0, bh - SITTER[1]) * 2) };
 }
-const pxOf = ({ w, h }) => fitArt(ART, w, h, { row: 8 }).flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - (w >> 1), r - h, COLORS[ch]]])));
+const pxOf = ({ w, h }) => fitArt(ART, w, h, { row: 6 }).flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - (w >> 1), r - h, COLORS[ch]]])));
 const FOLD = -0.55;              // his hands folded on his belly (an arm's angle in from hanging down)
 const SPARKLE = ['#FFFFFF', '#FFF3B0', '#FFE27A'];
 const chairs = new WeakMap();    // his armchair, while he dozes in it
 
 // The armchair behind him as a prop, risen `up` (0..1) out of the ground.
 function chairProp(me, x, y) {
-  const size = sizeFor(me), px = pxOf(size), c = { kind: 'armchair', owner: me, x, y, up: 0, alpha: 1, size };
+  const size = sizeFor(me), px = pxOf(size), c = { kind: 'armchair', redraw: 'still', owner: me, x, y, up: 0, alpha: 1, size };
   c.draw = now => {
     const s = me.s, ctx = env.ctx;
     ctx.save();
@@ -97,7 +91,7 @@ export default {
     // His head bobs slowly as he breathes.
     sleeping(me, now) { me.bob = Math.round((1 + Math.sin(now / 800)) * 0.5 * me.s); },
     // His z's rise beside his hat.
-    zeds: me => ({ x: me.x + 7 * me.s, y: (me.bbox ? me.bbox.t : me.y - 30 * me.s) + 4 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 19 * me.s) + 3 * me.s }),
     async wakeUp(g) {
       const me = g.me, p = me.pose, chair = chairs.get(me);
       me.bob = 0;

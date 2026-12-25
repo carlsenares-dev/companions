@@ -51,6 +51,30 @@ test('raised, held out and reaching toward you each arm turns at its own shoulde
   assert.deepEqual(rests, { ...LEFT_REST, c: '3,-3', d: '4,-3', e: '3,-2', f: '4,-2' });
 });
 
+// "lift": its left arm, one square wide and two long, held out at rest and never turned.
+const RISEN = { a: '-4,-4', b: '-5,-4' }, higher = (at, by) => Object.fromEntries(Object.entries(at).map(([key, cell]) => { const [c, r] = cell.split(',').map(Number); return [key, `${c},${r - by}`]; }));
+test('an arm that was drawn going up is lifted by whole rows in every pose, and keeps how it is at rest', () => {
+  const drawn = (pose, more) => draw(design({ art: ['a', 'b'], only: 'left', lift: true, rest: 'hold' }), { armL: pose, armR: 'none', ...more });
+  for (const [pose, by] of Object.entries({ side: 0, down: 0, crossed: 0, hold: 0, forward: 0, reach: 1, up: 2 })) assert.deepEqual(cells(drawn(pose)), higher(RISEN, by), pose);
+  for (const pose of ['none', 'back']) assert.deepEqual(cells(drawn(pose)), {}, pose);
+  // One that hangs at rest: three rows for a half turn, fewer in proportion below that, never more, whichever way it turns.
+  const hangs = pose => draw(design({ art: ['a', 'b'], only: 'left', lift: true }), { armL: pose, armR: 'none' });
+  for (const [pose, by] of [[0, 0], [QUARTER / 4, 0], [QUARTER, 2], [-QUARTER, 2], [Math.PI, 3], [3 * QUARTER, 2], [2 * QUARTER + 0.1, 3], [4 * QUARTER, 0], ['up', 3], ['head', 3]]) assert.deepEqual(cells(hangs(pose)), higher(LEFT_REST, by), String(pose));
+  // Its hand, and so what it holds, goes with it.
+  assert.deepEqual([drawn('side').hand.L, drawn('up').hand.L], [[-5, -4], [-5, -6]]);
+  // It doesn't swing while it walks.
+  for (const stride of [1, 2, 4]) assert.deepEqual(cells(drawn('side', { legs: 'walk', stride })), RISEN);
+});
+test('each arm is lifted or turns by itself: the right one, and the one painted for the side', () => {
+  const up = arms => cells(draw(design({ ...TWO, ...arms }), { armL: 'up', armR: 'up' })), turned = up({});
+  const mine = (all, keys) => Object.fromEntries([...keys].map(key => [key, all[key]]));
+  assert.deepEqual(up({ right: { ...RIGHT, lift: true } }), { ...mine(turned, 'ab'), ...higher(RIGHT_REST, 3) });
+  assert.deepEqual(up({ lift: true, right: { ...RIGHT, lift: false } }), { ...higher(LEFT_REST, 3), ...mine(turned, 'cdefgh') });
+  assert.deepEqual(up({ lift: true }), { ...higher(LEFT_REST, 3), ...higher(RIGHT_REST, 3) }, 'what the right one doesn\'t say is the left one\'s');
+  const aside = more => pose => cells(draw(design({ art: ['a', 'b'], sideArt: ['s', 't'], ...more }, { side }), { view: 'side', armR: pose })), lifts = aside({ side: { lift: true } }), turns = aside({ lift: true, side: { lift: false } });
+  assert.deepEqual([lifts('up'), turns('up')], [higher(lifts('side'), 3), aside({})('up')]);
+});
+
 test('squashed and stretched each arm keeps its size and stays at its own height', () => {
   const d = { ...design(TWO), shapes: { normal: { bw: 6, bh: 4, leg: 1 }, squash: { bw: 7, bh: 3, leg: 1 }, tall: { bw: 6, bh: 8, leg: 1 } } };
   assert.deepEqual(cells(draw(d, {}, 'squash')), { a: '-4,-3', b: '-4,-2', c: '4,-2', d: '5,-2', e: '4,-1', f: '5,-1', g: '4,0', h: '5,0' });
@@ -90,6 +114,18 @@ test('from the side the near arm shows: the left one facing right, the right one
   assert.deepEqual([seen(alike, 1), seen(alike, -1)], ['cd', 'cd']);
   // Without a side view of its own too.
   assert.deepEqual([1, -1].map(face => Object.keys(cells(draw(design(TWO), { view: 'side', face }))).join('')), ['ab', 'cdefgh']);
+});
+
+test('from the side the right arm can hang in a column of its own', () => {
+  const at = (more, face, arms = TWO) => cells(draw(design(arms, { side: { ...side, ...more } }), { view: 'side', face }));
+  const usual = { L: at({}, 1), R: at({}, -1) }, across = (from, by) => Object.fromEntries(Object.entries(from).map(([key, cell]) => { const [c, r] = cell.split(',').map(Number); return [key, `${c + by},${r}`]; }));
+  assert.deepEqual([at({ armColR: 4 }, 1), at({ armColR: 4 }, -1)], [usual.L, across(usual.R, -2)]);   // (two further to the front: it looks left)
+  // Not where the arms are alike, nor on a left side with drawings of its own, nor for an arm painted for the side.
+  for (const [arms, more] of [[{ art: ['a', 'b'] }, {}], [TWO, { left: { art: BODY } }], [{ ...TWO, sideArt: ['s', 't'] }, {}], [{ ...TWO, only: 'left' }, {}]]) assert.deepEqual(at({ ...more, armColR: 4 }, -1, arms), at(more, -1, arms), JSON.stringify(arms));
+  // Resized it goes along with its own column.
+  const wide = (more, face) => cells(draw({ ...design(TWO, { side: { ...side, ...more } }), shapes: { side: { bw: 12, bh: 4, leg: 1 } } }, { view: 'side', face }));
+  assert.deepEqual([wide({ armColR: 4 }, 1), wide({ armColR: 2 }, -1)], [wide({}, 1), wide({}, -1)]);
+  assert.deepEqual(wide({ armColR: 4 }, -1), across(wide({ armCol: 4 }, -1), 0));
 });
 
 test('an arm painted for the side has a size, a row and a column of its own, both ways', () => {
@@ -162,6 +198,12 @@ test('a sword is in the one hand, turns with it, and what each hand always carri
   assert.deepEqual([carried({ grip: 'sword', gripL: 'shield' }, { view: 'side' }), carried({ grip: 'sword', gripL: 'shield' }, { view: 'side', face: -1 })], ['K', 'K'], 'two alike: as before');
   assert.deepEqual([carried({ grip: 'sword', gripL: 'shield', only: 'left' }), carried({ grip: 'sword', gripL: 'shield', only: 'right' })], ['S', 'K']);
   for (const only of ['left', 'right']) for (const pose of [{}, { view: 'side' }, { view: 'side', face: -1 }]) assert.equal(carried({ grip: 'sword', only }, pose), 'K', `${only} ${JSON.stringify(pose)}`);
+  // One painted for the side view is the near hand's too: it shows both ways, and what is in it is that hand's.
+  const painted = arms => [1, -1].map(face => carried({ side: { width: 1 }, sideArt: ['s', 't'], ...arms }, { view: 'side', face }));
+  assert.deepEqual(painted(both), ['S', 'K']);
+  assert.deepEqual(painted({ ...TWO, grip: 'sword' }), ['', 'K'], 'the left hand has nothing');
+  assert.deepEqual([painted({ grip: 'sword', gripL: 'shield', only: 'left' }), painted({ grip: 'sword', gripL: 'shield', only: 'right' })], [['S', 'S'], ['K', 'K']]);
+  assert.deepEqual([painted({ grip: 'sword', only: 'left' }), painted({ grip: 'sword', gripL: 'shield' })], [['K', 'K'], ['K', 'K']]);
   // A move's own sword is in the near hand, whichever that is.
   for (const face of [1, -1]) assert.equal(carried(TWO, { view: 'side', face, grip: 'sword', armR: 1 }), 'K');
 });
@@ -210,6 +252,10 @@ test('the right arm in one color has its own, and a skin that names the arms col
   assert.deepEqual(colors(d, 'each'), ['#111111', '#00AA00', '#333333', '#444444']);
   assert.equal(evilLook(d, lookFor(d, 'original')).color('@armsR', 0, 0, 0), '#FF0000');
   assert.deepEqual(colors(d, 'thin').map(hex => hex.length), [9, 7, 9, 9]);
+  // Also a right arm that only the skin has: in the left one's color, and as see-through as the skin says.
+  const own = design({}, {}, { skins: { own: { label: 'Own', body: { arms: { right: RIGHT } }, opacity: { armsR: 0.5, hands: 0.25 } } } });
+  assert.deepEqual(colors(own, 'own'), ['#AA0000', '#00AA0040', '#AA000080', '#00AA0040']);
+  assert.deepEqual(colors(own, 'original').map(hex => hex.length), [7, 7, 7, 7]);
   // The falling code of "matrix" leaves both arms out.
   const rain = lookFor(d, 'rain');
   for (let i = 0; i < 400; i++) assert.equal(rain.color('@armsR', i % 9, -(i % 7), i * 97), '#0000AA');
@@ -256,6 +302,20 @@ test('the check keeps two arms that differ, and one arm', () => {
   stays(made(painted, { side }));
   assert.deepEqual(clean(made(painted, { side: { ...side, left: { art: art(10, 10), arm: art(5, 6) } } })).notes, []);
   loses(made(painted, { side: { ...side, left: { art: art(10, 10), arm: art(2, 4) } } }), ['body.side.left.arm']);
+});
+
+test('the check keeps an arm that is lifted and the right one\'s column, and leaves out what isn\'t right for them', () => {
+  const view = { art: art(10, 10), armCol: 3 }, lifted = { ...COLOR, lift: true, right: { row: 2, lift: false }, sideArt: art(2, 4), side: { lift: false } };
+  stays(made(lifted, { side: { ...view, armColR: 9 } })); stays(made({ ...COLOR, right: {} }, { side: { ...view, armColR: 0 } }));
+  for (const value of [null, 1, 'yes', [], {}, 'x'.repeat(1000)]) for (const at of ['', 'right.', 'side.']) loses(change(made(lifted), `body.arms.${at}lift`, value), [`body.arms.${at}lift`], `${at}${String(value).slice(0, 9)}`);
+  for (const value of [null, 1.5, -99, 99, 1e9, '2', [], {}, true]) loses(change(made({ ...COLOR, right: {} }, { side: { ...view, armColR: 4 } }), 'body.side.armColR', value), ['body.side.armColR'], String(value));
+  // Only a right arm that is described by itself has one, and thin arms have no way of their own.
+  loses(made(COLOR, { side: { ...view, armColR: 4 } }), ['body.side.armColR']);
+  loses(plain({ more: { arms: { row: 4, color: '#123456', lift: true } } }), ['body.arms.lift']);
+  loses(plain({ more: { arms: { row: 4, color: '#123456', right: { row: 5, lift: true } } } }), ['body.arms.right.lift']);
+  // A skin that takes the right arm away leaves the column to the design.
+  const skins = { alike: { label: 'Alike', body: { arms: { right: null } } }, hangs: { label: 'Hangs', body: { arms: { lift: false } } } }, { out, notes } = clean(made({ ...COLOR, lift: true, right: { row: 2 } }, { side: { ...view, armColR: 4 } }, { skins }));
+  assert.deepEqual([notes, out.skins, out.body.side.armColR], [[], skins, 4]);
 });
 
 test('a drawing that isn\'t one of its own arm goes, it is never repeated or cut off', () => {

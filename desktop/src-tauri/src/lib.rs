@@ -6,8 +6,15 @@
 
 mod autostart;
 mod cast;
+mod drafts;
 mod geometry;
 mod identity;
+mod installed;
+mod kept;
+#[cfg(test)]
+mod deleted_tests;
+#[cfg(test)]
+mod kept_outside_tests;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
@@ -15,12 +22,15 @@ mod made;
 mod made_kinds_outside;
 #[cfg(test)]
 mod made_outside_tests;
+mod mistakes;
 mod overlay;
 mod panel;
 mod places;
+mod save_as;
 mod settings;
 mod starts;
 mod system;
+mod take_down;
 mod test_commands;
 mod texts;
 mod tray;
@@ -36,9 +46,12 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, RunEvent};
 
+use crate::drafts::Drafts;
 use crate::identity::Identity;
+use crate::installed::Installed;
 use crate::made::Made;
 use crate::overlay::Overlays;
+use crate::save_as::SaveAs;
 use crate::settings::Settings;
 
 /// The id of every companion that comes with the app (`companions/index.json`, served with the
@@ -66,9 +79,11 @@ impl Companions {
 /// that save memory (measured): the network service runs inside the browser process instead of
 /// a process of its own (about 40 MB), and pages of one site share a renderer, so a second
 /// monitor's overlay or the settings window doesn't start another one (about 40 MB each).
+/// The place for what a page makes and soon throws away gets at most 8 MB for each half of it: it
+/// grows by itself otherwise and stays that large, and a page that draws makes something in every frame.
 /// Other systems ignore them.
 pub(crate) const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-    --enable-features=NetworkServiceInProcess2 --process-per-site";
+    --enable-features=NetworkServiceInProcess2 --process-per-site --js-flags=--max-semi-space-size=8";
 
 /// What the app keeps, as far as a change of who there is, or of who is on screen, touches it. A
 /// command takes it from the app; a test brings its own.
@@ -121,6 +136,7 @@ fn config_dir(app: &AppHandle) -> PathBuf {
 struct Watching(Mutex<Option<overlay::Running>>);
 
 pub fn run() {
+    mistakes::end_the_app();
     let mut context = tauri::generate_context!();
     // Which copy this is, decided once and first: a copy that isn't installed gets an identifier
     // of its own here, before anything reads it (the single-instance lock, folders, webviews).
@@ -131,6 +147,14 @@ pub fn run() {
     // macOS: starting never takes the keyboard from the app you are in.
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(false).menu(macos::menu::create);
+    // macOS: the process of a window's page ended: it loads again, and what an overlay's page held is let go
+    // at once. (Windows: `overlay/windows.rs`.)
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        if webview.state::<Overlays>().page_ended(webview.label()) {
+            let _ = webview.reload();
+        }
+    });
     let app = builder
         // First, so a second launch exits before anything else starts: it opens the settings
         // window of the running app instead.
@@ -141,6 +165,8 @@ pub fn run() {
         .manage(Overlays::new(overlay::Config::from_env()))
         .manage(panel::Panel::default())
         .manage(places::Places::default())
+        .manage(SaveAs::default())
+        .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
             overlay::attach,
             overlay::set_hit_regions,
@@ -153,12 +179,21 @@ pub fn run() {
             made::made_save,
             made::made_delete,
             made::made_restore,
+            made::made_deleted,
+            drafts::draft_save,
+            drafts::draft_delete,
+            drafts::draft_restore,
+            drafts::draft_deleted,
+            save_as::save_as_file,
             panel::settings_attach,
             panel::settings_sent,
             panel::set_on_screen,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
+            installed::installed_apps,
+            installed::installed_app_icon,
+            panel::open_source,
             panel::show_me,
             #[cfg(target_os = "macos")]
             macos::accessibility::accessibility_state,
@@ -189,7 +224,8 @@ pub fn run() {
             });
             let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
             // What a person made is known before who is on screen is restored.
-            let made = Made::open(&dir, report);
+            let made = Made::open(&dir, Arc::clone(&report));
+            let drafts = Drafts::open(&dir, report);
             made.clear_settings(&opened.settings);
             let companions = Companions::of(handle);
             let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
@@ -204,6 +240,7 @@ pub fn run() {
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
             app.manage(opened.settings);
             app.manage(made);
+            app.manage(drafts);
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
@@ -260,8 +297,8 @@ pub fn run() {
     });
 }
 
-/// The app may end now: writes the settings, and waits for a made companion that is still being saved, deleted
-/// or brought back. Not for longer than `Panel::quit_by` says, whatever the disk does.
+/// The app may end now: writes the settings, and waits for a made companion or a draft that is still being saved,
+/// deleted or brought back. Not for longer than `Panel::quit_by` says, whatever the disk does.
 pub(crate) fn save_all(app: &AppHandle) {
     save_with(app, |settings| {
         let _ = settings.flush(); // (what goes wrong is logged there)
@@ -273,6 +310,12 @@ fn save_with(app: &AppHandle, write: fn(&Settings)) {
     let saving = app.clone();
     let save = move || {
         write_all(saving.try_state::<Settings>().as_deref(), saving.try_state::<Made>().as_deref(), write);
+        // Last: a draft that hangs keeps neither the settings nor a companion waiting.
+        if let Some(drafts) = saving.try_state::<Drafts>() {
+            drafts.finish();
+        }
+        // And what a person just said where to save: the thing itself is kept here all the same.
+        saving.state::<SaveAs>().finish();
     };
     match within(app.state::<panel::Panel>().quit_by(), save.clone()) {
         Ok(true) => {}

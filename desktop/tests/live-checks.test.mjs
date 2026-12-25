@@ -3,14 +3,16 @@
 // app can't help is "not tested", never a pass and never its fault.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { liveTest } from './live/checks.mjs';
+import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
+import { liveTest, PICK } from './live/checks.mjs';
 import { desktop } from './live-desktop.mjs';
 import { CORNERS, RIBBONS } from './live/cast.mjs';
 
 async function run(wrong = [], { system, only } = {}) {
-  const pictures = [], { results, notes } = await liveTest({ ...desktop({ wrong, system }), ...(only ? { only } : {}), picture: (part, name) => pictures.push(name) });
+  const pictures = [], traced = [], there = desktop({ wrong, system });
+  const { results, notes } = await liveTest({ ...there, ...(only ? { only } : {}), picture: (part, name) => pictures.push(name), trace: text => traced.push(text) });
   const of = status => results.filter(r => r.status === status);
-  return { results, notes, pictures, failed: of('FAIL'), open: of('not tested'), one: name => results.find(r => r.name.includes(name)) };
+  return { results, notes, pictures, traced, left: there.saving(), failed: of('FAIL'), open: of('not tested'), one: name => results.find(r => r.name.includes(name)) };
 }
 const names = list => list.map(r => r.name);
 const only = (list, ...parts) => { assert.equal(list.length, parts.length, names(list).join(' | ') || 'none'); parts.forEach((part, i) => assert.ok(list[i].name.includes(part), `${list[i].name}: not ${part}`)); };
@@ -107,6 +109,75 @@ test("a Show me from the settings window counts only when the window's page got 
   only(deaf.failed, 'Show me in the settings window');
   assert.match(deaf.failed[0].detail, /never got an answer/);
 });
+test('a settings window that is closed gives the memory of its page back: only a process that stays fails', async () => {
+  const ENDS = 'the process of its page ends', windows = (wrong, system) => run(wrong, { only: ['windows'], system });
+  const good = await windows([]);
+  only(good.failed); only(good.open);
+  assert.match(good.one(ENDS).detail, /^90 MB, gone [12] s after it closed$/);
+  const stays = await windows(['closed windows stay']);
+  only(stays.failed, ENDS);
+  assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
+  const shared = await windows(['its page has no process of its own']);
+  only(shared.failed); only(shared.open, ENDS);
+  // (All pages of the app are in one there, which stays.)
+  assert.equal((await windows(['closed windows stay'], 'Windows')).one(ENDS), undefined);
+});
+
+// ---------- what isn't saved when the window closes or the app quits ----------
+const unsaved = wrong => run([].concat(wrong), { only: ['unsaved'] });
+const CLOSED = 'closed while the app can not keep it', QUIT = 'Quit while the app can not keep it';
+test('what the app can not keep is named when the window closes and when the app quits, in less than a minute', async () => {
+  const r = await unsaved([]);
+  only(r.failed); only(r.open);
+  assert.match(r.one(QUIT).detail, /^the second one took \d+ ms$/);
+  assert.ok(r.results.reduce((sum, { seconds }) => sum + seconds, 0) < 60);
+  assert.ok(!r.notes.some(n => n.includes('held')));
+});
+
+test('a window that closes and an app that quits without a word fail, each for itself', async () => {
+  const closes = await unsaved('closes though something is not saved');
+  only(closes.failed, CLOSED);
+  assert.equal(closes.failed[0].detail, 'the settings window closed and said nothing');
+  const quits = await unsaved('quits though something is not saved');
+  only(quits.failed, QUIT);
+  assert.match(quits.failed[0].detail, /the app is gone \(exit code 0\)/);
+});
+
+test('both have to be named, with how to go on', async () => {
+  const one = await unsaved('names only the last');
+  only(one.failed, CLOSED, QUIT);
+  assert.match(one.failed[0].detail, /but \["Waves: This isn’t saved yet\. Close the window again/);
+  const how = await unsaved('after Quit it says how to close');
+  only(how.failed, QUIT);
+  assert.match(how.failed[0].detail, /and "Quit again to quit anyway, /);
+});
+
+test('a held Quit that ends the app all the same later, and one that can not be asked for again, fail', async () => {
+  const later = await unsaved('a held Quit goes on');
+  only(later.failed, QUIT);
+  assert.match(later.failed[0].detail, /the app ended by itself/);
+  const never = await unsaved('each Quit is held');
+  only(never.failed, QUIT);
+  assert.match(never.failed[0].detail, /it still ran 15 s after Quit/);
+});
+
+test('what was asked for meanwhile has to be there later', async () => {
+  const lost = await unsaved('what waited is lost');
+  only(lost.failed, CLOSED);
+  assert.match(lost.failed[0].detail, /^both are kept: after 20 s there is Sunset, Waves$/);
+});
+
+test('an app that keeps everything all the while had nothing to say', async () => {
+  const r = await unsaved('the app keeps things all the while');
+  only(r.failed);
+  only(r.open, CLOSED, QUIT);
+});
+
+test('a Quit that is held for nothing is asked for again, and the report says so', async () => {
+  const r = await run(['Quit is held for nothing'], { only: ['start'] });
+  only(r.failed);
+  assert.deepEqual(r.notes.filter(n => n.includes('held')), ["start: Quit was held, since something wasn't saved, and asked for a second time"]);
+});
 
 // ---------- a companion somebody makes ----------
 const making = wrong => run([].concat(wrong), { only: ['made'] });
@@ -132,6 +203,37 @@ test('a dropped skin that becomes no companion, or another one, fails there, and
   assert.equal((await making('stays off the screen')).failed[0].name, 'a skin file dropped on the settings window becomes a companion, saved and on its page there');
 });
 
+test('animations without their pictures fail, and nothing else', async () => {
+  const none = await making('no worker starts');
+  only(none.failed, 'have their pictures');
+  assert.equal(none.failed[0].detail, '0 of 6 have one');
+  only(none.open);
+});
+
+test('a picked animation that is lost on its way to the screen fails, says where, and nothing later is blamed', async () => {
+  const good = await making([]);
+  assert.match(good.one('"Use it"').detail, /^tailchase, 5400 ms$/);
+  assert.deepEqual(good.notes, []);
+  for (const [wrong, why] of [
+    ["the pick isn't saved", /its file does not say that tailchase was picked/],
+    ['"Use it" saves the old one', /in its file it does peekaboo, topple, colorcycle, without tailchase/],
+    ['the screen has the old one', /it looks different \(peekaboo,topple,colorcycle, not peekaboo,topple,colorcycle,tailchase\)/],
+    ['the old move plays', /it was peekaboo that played, not tailchase/],
+    ['the move is cut short', /tailchase was over after 900 ms/],
+    ['nothing plays', /tailchase did not play: unknown/],
+  ]) {
+    const r = await making(wrong);
+    only(r.failed, 'an animation picked in the editor');
+    assert.match(r.failed[0].detail, why, wrong);
+    assert.deepEqual([names(r.open), r.notes], [[], []], wrong);
+  }
+});
+
+test('the animation that is picked is one to pick at once, which a companion from a ready shape does not do by itself', () => {
+  const { as, more, needs } = MADE_MOVES[PICK.move];
+  assert.deepEqual([as.includes(PICK.as), more, needs, MADE_DEFAULTS.legs[PICK.as].includes(PICK.move)], [true, undefined, undefined, false]);
+});
+
 test('one that is not back as it was after a restart fails', async () => {
   for (const wrong of ['gone after a restart', 'off the screen after a restart']) {
     const r = await making(wrong);
@@ -150,6 +252,38 @@ test('a name that is lost or late when the window closes fails', async () => {
   const late = await making('a typed name comes late');
   only(late.failed, 'saved in time');
   assert.match(late.failed[0].detail, /it took 2[78]\d\d ms/);
+});
+
+test('a skin that is lost when the window closes over it fails, and so does one that is not saved without a word', async () => {
+  const lost = await making('an unfinished skin is lost');
+  only(lost.failed, 'still being colored');
+  assert.match(lost.failed[0].detail, /0 are kept, not one/);
+  only((await making('an unfinished skin is not on the page')).failed, 'still being colored');
+  const silent = await making('does not say that the skin is not saved');
+  only(silent.failed, 'one that can not be saved then');
+  assert.match(silent.failed[0].detail, /does not say what is not saved/);
+  only((await making('closes though it can not save the skin')).failed, 'one that can not be saved then');
+  only((await making('the last color is lost')).failed, 'one that can not be saved then');
+});
+
+test('apps that are not listed, have no icon or become no companion fail, and nothing later is blamed', async () => {
+  const good = await making([]);
+  assert.match(good.one('apps on this computer').detail, /^40 apps; 11 icons and 1 without one after \d+ ms; 2 to choose from$/);
+  assert.match(good.one('an app dropped').detail, /^(Safari|Microsoft Edge), one of 3, on /);
+  for (const [wrong, which, why] of [
+    ['the apps can not be listed', 'apps on this computer', /there are none after/],
+    ['no app has its icon', 'apps on this computer', /40 apps, and after \d+ ms 0 have their icon and 40 have none/],
+    ['a dropped app is not known', 'an app dropped', /its page did not open/],
+    ["an app's companion is not saved", 'an app dropped', /the app saved no companion/],
+    ["an app's companion has another name", 'an app dropped', /it is called Companion, not/],
+    ["an app's companion looks different on the screen", 'an app dropped', /it looks different/],
+  ]) {
+    const r = await making(wrong);
+    only(r.failed, which);
+    assert.match(r.failed[0].detail, why, wrong);
+    assert.deepEqual([names(r.open), r.notes], [[], []], wrong);
+  }
+  assert.equal((await making('nothing is made of an icon')).failed.length, 2);
 });
 
 test('a name that is lost when the app quits fails', async () => {
@@ -187,19 +321,160 @@ test('a change that Quit loses fails, and so does an app that ends badly', async
   only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
 });
 
+// ---------- "Save as a file" ----------
+const filing = (wrong, system) => run([].concat(wrong), { only: ['files'], system });
+const OPENS = 'opens one window of the system', EMPTY = 'confirmed into an empty folder', CANCELLED = 'cancelled, there is no file', TAKEN = 'over a file that is there',
+  TWICE = 'pressed twice quickly', MEANWHILE = 'while it is open the companions go on', LOCKED = 'where nothing can be written', CLOSES = 'when the settings window closes with',
+  QUITS = "Quit with the system's window open", BIN = 'among the deleted ones', ALL = [OPENS, CANCELLED, EMPTY, TAKEN, TWICE, MEANWHILE, LOCKED, CLOSES, QUITS];
+const NOTHING = { open: 0, question: null, documents: [], locked: [] };
+test('saving as a file: three starts, each check says what it saw, and nothing of it stays', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await filing([], system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    assert.equal(r.results.filter(x => x.name.startsWith('the app starts')).length, 3);
+    assert.equal(new Set(names(r.results)).size, r.results.length, 'no two have the same name');
+    assert.equal(said(OPENS), 'Nova.companion.json, in front of it');
+    assert.match(said(EMPTY), /^\d+ bytes$/);
+    assert.match(said(TAKEN), /Replace it\?$/);
+    assert.match(said(MEANWHILE), /^Bit went \d+ px/);
+    assert.match(said(CLOSES), /^closed after \d+ ms, the system's window went with it$/);
+    assert.match(said(QUITS), /^\d+ ms$/);
+    assert.match(said(BIN), /^Ada \(my-.*, once it was switched on$/);
+    assert.deepEqual(r.notes, system === 'macOS' ? ['into the Documents folder: macOS asks nothing, and the app says "saved"'] : []);
+    assert.deepEqual(r.left, NOTHING);
+  }
+});
+
+test('each thing that can go wrong with saving fails its own check, and leaves nothing open', async () => {
+  for (const [wrong, why, ...failed] of [
+    ['the window for saving opens behind', /the settings window is in front of it$/, OPENS],
+    ['it proposes another name', /the app proposes companion\.companion\.json, not Nova\.companion\.json/, OPENS],
+    ['it writes other bytes', /has another text, (\d+) bytes and not \1, and differs from byte 9 on/, EMPTY, TAKEN],
+    ['something half written stays beside it', /the folder has \.companions-1-1\.tmp, companions-live-test\.companion\.json, not just companions-live-test\.companion\.json$/, EMPTY, TAKEN, CLOSES],
+    ['the page does not say that it is saved', /the page does not say "Saved as a file"/, EMPTY],
+    ['cancelled, it writes all the same', /the folder has companions-live-test\.companion\.json, not none/, CANCELLED],
+    ['cancelled, the page says something', /the page says .*oops/, CANCELLED],
+    ['cancelled, it says that it is saved', /^the page says "Saved as a file", and nothing was ever saved$/, CANCELLED],
+    ['the system never asks first', /nobody was asked first, and the app says "saved"/, TAKEN],
+    ['it writes before the answer', /^before the answer companions-live-test\.companion\.json has another text, 3 bytes and not 22/, TAKEN],
+    ['its question goes away by itself', /^its question went away before anybody answered it, and the app says "saved"$/, TAKEN, LOCKED],
+    ['it leaves the old text there', /companions-live-test\.companion\.json has another text, 22 bytes/, TAKEN],
+    ['a second press opens a second window', /another one comes when the first is closed/, TWICE],
+    ['the window for saving stops everyone', /^Bit was sent somewhere: after 60 s/, MEANWHILE],
+    ['a name typed meanwhile is lost', /^the new name: after 5 s in its file/, MEANWHILE],
+    ['the page does not say why it is not saved', /the page does not say "Nothing can be saved in that folder/, LOCKED],
+    ['it writes where it may not', /companions-live-test\.companion\.json has another text, \d+ bytes and not 22/, LOCKED],
+    ['the settings window hangs while it is open', /the settings window closes: after 10 s it is still open/, CLOSES],
+    ['nothing can be saved after that', /no window comes, and the app says "closed"/, CLOSES, QUITS],
+    ['Quit waits for the window for saving', /^it took 6\d\d\d ms, and should take 4000 at most$/, QUITS],
+    ['the system notes a hang', /the system noted companions\.hang/, QUITS],
+    ['a deleted one is not in the list', /there is no made:bin/, BIN],
+    ['its file comes back different', /its file is another one/, BIN],
+    ['brought back, it can not be switched on', /^it was switched on: after 60 s /, BIN],
+  ]) {
+    const r = await filing(wrong);
+    only(r.failed, ...failed);
+    assert.match(r.failed[0].detail, why, wrong);
+    only(r.open);
+    assert.deepEqual(r.left, NOTHING, wrong);
+  }
+  // (Windows shows both at once.)
+  const both = await filing('a second press opens a second window', 'Windows');
+  only(both.failed, TWICE);
+  assert.match(both.failed[0].detail, /there are 2 windows/);
+});
+
+test('one that is on the screen by itself when it is brought back stays there', async () => {
+  const r = await filing('brought back, it is on the screen by itself');
+  only(r.failed); only(r.open);
+  assert.match(r.one(BIN).detail, /, without being switched on$/);
+});
+
+test('a file that is said to be saved and is not where it was typed fails, with the place where it is instead, and is taken away there', async () => {
+  const elsewhere = await filing('what is typed there does not count', 'Windows'), nowhere = await filing('it says "saved" and writes nothing', 'Windows');
+  only(elsewhere.failed, EMPTY);
+  assert.equal(elsewhere.failed[0].detail, 'the app says "saved", and the folder has no file, not just companions-live-test.companion.json. Instead there is Nova.companion.json in /documents, to the byte what the app keeps');
+  assert.deepEqual(elsewhere.notes, ['"Save as a file": a file went to /documents/Nova.companion.json, and was taken away there']);
+  only(nowhere.failed, EMPTY);
+  assert.equal(nowhere.failed[0].detail, 'the app says "saved", and the folder has no file, not just companions-live-test.companion.json. There is no new one either in /documents');
+  // (What comes later would go there again, perhaps over a file of somebody's.)
+  for (const r of [elsewhere, nowhere]) {
+    only(r.open, TAKEN, LOCKED, CLOSES);
+    for (const { detail } of r.open) assert.equal(detail, 'no file has gone yet where this test typed it');
+    assert.deepEqual(r.left, NOTHING);
+  }
+  const onMac = await filing('it says "saved" and writes nothing', 'macOS');
+  assert.match(onMac.failed[0].detail, /There is no new one either in any other folder this test may look into$/);
+  assert.deepEqual(onMac.notes, ['into the Documents folder: not tried: no file has gone yet where this test typed it']);
+});
+
+test("what the system asks is answered once all of it is there, and each step can be followed afterwards", async () => {
+  const r = await filing('its question is built slowly', 'Windows');
+  only(r.failed); only(r.open);
+  const from = r.traced.findIndex(text => text.includes(TAKEN)), steps = r.traced.slice(from, r.traced.findIndex(text => text.includes(TWICE)));
+  assert.deepEqual(steps.map(text => text.replace(/^(the (?:app's log|system's windows)): .*?("asks":(?:null|\{"text)|"proposed"|"done"|"open":\[\]).*$/, '$1 $2')).slice(1), [
+    `the app's log "proposed"`, `the system's windows "asks":null`, 'types companions-live-test.companion.json in /saved/taken', 'done', 'presses "save"', 'done',
+    `the system's windows "asks":{"text`, `the system's windows "asks":{"text`, 'presses "yes"', 'done', `the system's windows "open":[]`, `the app's log "done"`]);
+});
+
+test("the parts of the system's question come in any order on macOS: it's the same question all the same", async () => {
+  const r = await filing([], 'macOS');
+  only(r.failed); only(r.open);
+  const from = r.traced.findIndex(text => text.includes(TAKEN)), steps = r.traced.slice(from, r.traced.findIndex(text => text.includes(TWICE)));
+  assert.equal(steps.filter(text => text.startsWith("the system's windows: ") && text.includes('replaces')).length, 1, 'noted once, as it stays the same');
+});
+
+test('a window for saving that never comes fails once, and nothing more is asked of it', async () => {
+  const r = await filing('the window for saving never comes');
+  only(r.failed, OPENS);
+  assert.match(r.failed[0].detail, /after 20 s it is not there$/);
+  only(r.open, ...ALL.slice(1));
+  assert.match(r.notes[0], /not tried: /);
+});
+
+test("what the system does not let the test do, or refuses itself, is not tested: no failure, and no pass", async () => {
+  for (const system of ['macOS', 'Windows']) {
+    for (const [wrong, why, ...open] of [
+      ['other programs can not be looked at', /^made up$/, ...ALL],
+      ['the window for saving looks unknown', /it is not there, only a sheet with 3 parts$/, ...ALL],
+      ['nothing can be typed there', /^made up$/, CANCELLED, EMPTY, TAKEN, LOCKED, CLOSES],
+      ['the system refuses the folder itself', /^the system says: You may not save there\.$/, LOCKED],
+      ['every folder can be written to', /^here everything can be written to$/, LOCKED],
+      ['its question stays after "yes"', /^after "yes": after 5 s it still asks: companions-live-test\.companion\.json is there already\. Replace it\?$/, TAKEN, LOCKED],
+    ]) {
+      const r = await filing(wrong, system);
+      only(r.failed);
+      only(r.open, ...open);
+      assert.match(r.open[0].detail, why, wrong);
+      assert.deepEqual(r.left, NOTHING, wrong);
+    }
+  }
+});
+
+test("a window for saving may outlive the settings window, and macOS may ask about the documents: both are only said", async () => {
+  const stays = await filing('the window for saving stays');
+  only(stays.failed); only(stays.open);
+  assert.match(stays.one(CLOSES).detail, /stayed, until it was cancelled$/);
+  const asks = await filing('macOS asks about the documents');
+  only(asks.failed); only(asks.open);
+  assert.deepEqual(asks.notes, ['into the Documents folder: macOS asks "It would like to access your Documents folder.", answered with no, and the app says no-rights (made up)']);
+  assert.deepEqual(asks.left.question, null);
+  assert.deepEqual(asks.left.documents, []);
+});
+
 // ---------- where clicks go ----------
 const clicking = (wrong, system) => run([].concat(wrong), { only: ['clicks'], system });
-const STILL = 'under a still pointer', ONE_PLACE = 'goes to one place only', GAP = 'a click in a gap', BODY = 'a click on what can be seen', DRAG = 'a drag that starts there';
+const STILL = 'under a still pointer', ONE_PLACE = 'goes to whoever is there by the log', GAP = 'a click in any gap', BODY = 'a click on each part that can be seen', DRAG = 'a drag that starts there';
 test('where clicks go: every check says the place, what is there by the log, and who got it', async () => {
   for (const system of ['macOS', 'Windows']) {
     const r = await clicking([], system), said = name => r.one(name).detail;
     only(r.failed); only(r.open);
     assert.match(said(STILL), /^at 752,756, where by the log a part of my-ribbons00001 is there, it takes clicks/);
     assert.match(said(ONE_PLACE), /^at 752,756, where by the log a part of my-ribbons00001 is there, it went to my-ribbons00001$/);
-    assert.match(said(GAP), /^at 300,708, where by the log nothing of anyone is there \(my-corners00001 has 4 parts, \d+ away, my-ribbons00001 has 1 part, \d+ away\), it went to the window behind \(1 down, 1 up\)$/);
-    assert.match(said(BODY), /^at 366,642, where by the log a part of my-corners00001 is there, it went to my-corners00001$/);
+    assert.match(said(GAP), /^at 300,708, where by the log nothing of anyone is there \(my-corners00001 has 4 parts, \d+ away, my-ribbons00001 has 1 part, \d+ away\), it went to the window behind \(1 down, 1 up\), and so at 8 more places$/);
+    assert.match(said(BODY), /^at 366,642, where by the log a part of my-corners00001 is there, it went to my-corners00001, and so at 3 more places$/);
     assert.match(said(DRAG), /^160 px, and it landed on floor$/);
-    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 90, 'it takes less than a minute and a half');
+    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 100, 'it takes a minute and a half');
   }
 });
 
@@ -208,10 +483,13 @@ test('each thing that can go wrong with clicks fails its own check, and no other
     ['does not stay where it is', 'two companions somebody made rest', /my-corners00001 stays where it is: after 40 s it has rested for \d\.\d s only/],
     ['the window flickers', STILL, /^at 752,756, where by the log a part of my-ribbons00001 is there, it changed \d\d times in 2\d s, after 0\.0, 0\.\d/],
     ['a click at an edge goes to both', ONE_PLACE, /a part of my-ribbons00001 is there, it went to the window behind \(1 down, 1 up\) and my-ribbons00001$/],
-    ['the whole box takes clicks', GAP, /^at 300,708, where by the log a part of my-corners00001 is there, it went to my-corners00001$/],
-    ['a gap takes clicks for nobody', GAP, /nothing of anyone is there .*, it went to the app's window, which had nobody there$/],
-    ['nothing takes clicks', BODY, /nothing of anyone is there \(nobody takes clicks anywhere\), it went to the window behind \(1 down, 1 up\)$/, STILL, DRAG],
-    ['a click on a companion goes to both', BODY, /it went to the window behind \(1 down, 1 up\) and my-corners00001$/, DRAG],
+    ['the whole box takes clicks', GAP, /^at 300,708, where by the log a part of my-corners00001 is there, it went to my-corners00001;/],
+    ['a place beside it takes clicks', GAP, /^at 204,642, where by the log a part of my-corners00001 is there, it went to my-corners00001$/],
+    ['one of its squares takes no clicks', BODY, /^at 234,774, where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/, DRAG],
+    ['a click at an edge is lost half way', ONE_PLACE, /a part of my-ribbons00001 is there, it went to the window behind \(1 down, 0 up\)$/],
+    ['a gap takes clicks for nobody', GAP, /nothing of anyone is there .*, it went to the app's window, which had nobody there(;|$)/],
+    ['nothing takes clicks', BODY, /nothing of anyone is there \(nobody takes clicks anywhere\), it went to the window behind \(1 down, 1 up\)(;|$)/, STILL, DRAG],
+    ['a click on a companion goes to both', BODY, /it went to the window behind \(1 down, 1 up\) and my-corners00001(;|$)/, DRAG],
     ['a drag leaves it behind', DRAG, /it goes with the pointer: after 5 s nobody holds it\. The press at 366,642, where .* it went to my-corners00001$/],
   ]) {
     const r = await clicking(wrong);
@@ -229,7 +507,131 @@ test('two that stand too close to each other are sent apart, and a pointer that 
   const stuck = await clicking('the pointer can not be moved');
   only(stuck.failed);
   only(stuck.open, STILL, ONE_PLACE, GAP, BODY, DRAG);
-  assert.match(stuck.open[0].detail, /^the pointer was put at \d+,\d+ but is at 600,100: made up$/);
+  assert.equal(stuck.open[0].detail, 'made up');
+});
+
+test('taking clicks begins at the edge: a window that only stops taking them there has it the wrong way round', async () => {
+  const r = await clicking('it takes clicks beside an edge and none at it');
+  only(r.failed, STILL, ONE_PLACE);
+  assert.match(r.one(STILL).detail, /a part of my-ribbons00001 is there, it stopped taking clicks when the pointer came/);
+  assert.match(r.one(ONE_PLACE).detail, /it went to the window behind \(1 down, 1 up\)$/);
+});
+
+test('a place where another window is in front, or a button that can not be pressed, is not tested and no failure', async () => {
+  const covered = await clicking('another window is in front there');
+  only(covered.failed); only(covered.open, GAP, BODY, DRAG);
+  assert.match(covered.one(GAP).detail, /^at 366,708 the test's window is not in front: a window of somebody; at /);
+  // What is wrong at another place is found all the same.
+  const both = await clicking(['another window is in front there', 'a place beside it takes clicks']);
+  only(both.failed, GAP);
+  assert.match(both.one(GAP).detail, /^at 204,642, where by the log a part of my-corners00001 is there, it went to my-corners00001$/);
+  // (The pointer is where it should be. Only the system's own answer says that nothing of the press will come.)
+  const refused = await clicking('its button can not be pressed');
+  only(refused.failed); only(refused.open, STILL, ONE_PLACE, GAP, BODY, DRAG);
+});
+
+// ---------- snowballs ----------
+const snowing = (wrong, system) => run([].concat(wrong), { only: ['snow'], system });
+const COMES = 'one of them makes a snowball', TAKES = 'a press on it takes it', FALLS = 'let go standing still', STANDS = 'let go on one that stands in the snow', RIGHT_BESIDE = 'a click right beside it', ACROSS = 'goes across it and a companion',
+  OVER_ONE = 'let go over a companion', OVER_TOP = 'let go over the top of the screen', FLIES = 'it flies the way it was flung', HITS = 'thrown at a companion', HILL = 'pulled out of a hill of snow', NO_SNOW = 'when the snow is switched off';
+const BALLS = [TAKES, FALLS, STANDS, RIGHT_BESIDE, ACROSS, OVER_ONE, OVER_TOP, FLIES, HITS, HILL, NO_SNOW];
+test('a snowball: every check says what became of it, and the next click on the window behind arrives', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await snowing([], system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    assert.match(said(COMES), /^offered at 772,\d+ after \d+ s$/);
+    assert.match(said(TAKES), /^at 120,768, where by the log a part of snowball is there, it went to snowball$/);
+    assert.match(said(FALLS), /^48 px down$/);
+    assert.match(said(STANDS), /^on it \d\d px higher, and off again$/);
+    assert.match(said(RIGHT_BESIDE), /where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/);
+    assert.match(said(ACROSS), /it went to the window behind \(1 down, 1 up\)$/);
+    assert.match(said(FLIES), /^flung left and up, it left with -\d+,-\d+ px a second, \d° off, and got \d{3} px further; then it was gone$/);
+    assert.match(said(HITS), /^bit turned by 0\.2$/);
+    assert.match(said(HILL), /^one of 24 px came out at 550,\d+, and is \w+; the title bar 12 px under the hill got its press$/);
+    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 120, 'it takes less than two minutes');
+  }
+});
+
+test('a ball that rolled together on the edge of a window, where nothing of the test is behind it, is one like any other', async () => {
+  for (const which of ['odd', 'even']) for (const system of ['macOS', 'Windows']) {
+    const r = await snowing(`every ${which} ball rolls together on the window`, system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    if (which === 'odd') assert.match(said(COMES), /^lying at 300,\d+/);
+    assert.match(said(RIGHT_BESIDE), /where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/);
+  }
+});
+
+test('without any snow on the floor, which the window in front of it keeps bare, there are balls all the same', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await snowing('no snow lies on the floor', system);
+    only(r.failed); only(r.open);
+  }
+});
+
+test('a hill is pressed where nobody stands', async () => {
+  const r = await snowing('somebody stands at the middle of a hill');
+  only(r.failed); only(r.open);
+  assert.match(r.one(HILL).detail, /^one of 24 px came out at 6\d\d,\d+/);
+});
+
+test('each thing that can go wrong with a snowball fails its own check, and no other', async () => {
+  for (const [wrong, name, why, ...open] of [
+    ['no ball ever comes', COMES, /^there was none within 90 s$/],
+    ['a ball falls off the one it is set on', STANDS, /^it stands on the other one: after 5 s the uppermost one there is at \d+,\d+, and the first was at \d+,\d+$/],
+    ['what stands in the snow takes no clicks', STANDS, /^the first one takes clicks: after 5 s it does not$/],
+    ['two on one another take no clicks', STANDS, /^it stands on the other one: after 5 s the uppermost one there is gone, and the first was at/],
+    ['no hill takes a press', HILL, /^a hill on the window can be pressed into: after 120 s there is none$/],
+    ['a hill takes the title bar too', HILL, /got 0 of 1 press, where by the log a part of snow-1 is there; it went to snowball$/],
+    ['nothing comes out of a hill', HILL, /^no ball came out of the hill\. The press at /],
+    ['a click beside a ball is taken', RIGHT_BESIDE, /a part of snowball is there, it went to snowball$/],
+    ['a ball takes a press that began elsewhere', ACROSS, /it went to the window behind \(1 down, 0 up\) and snowball$/],
+    ['a ball flies through everybody', HITS, /^it went through bit, and is gone at/],
+    ['nobody minds a hit', HITS, /^it hit bit, which only turned by 0\.01/],
+    ['a ball stays in the hand without snow', NO_SNOW, /^the snow is switched off: after 3 s the ball is inHand$/],
+    ['the window gets the end of a press on a ball', NO_SNOW, /it went to the window behind \(0 down, 1 up\) and snowball$/],
+  ]) {
+    const r = await snowing(wrong);
+    only(r.failed, name);
+    assert.match(r.failed[0].detail, why, wrong);
+    only(r.open, ...open);
+    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 210, `${wrong}: it takes less than three and a half minutes`);
+  }
+});
+
+test('what goes wrong with every ball, or after it, fails wherever it matters', async () => {
+  const both = await snowing('a press on a ball goes to both');
+  only(both.failed, TAKES, FALLS, STANDS, OVER_ONE, HITS);       // (the others take one that is above the window, as a hill is)
+  for (const { detail } of both.failed) assert.match(detail, /it went to the window behind \(\d down, 1 up\) and snowball$/);
+  const hangs = await snowing('a ball hangs in the air'), others = BALLS.filter(name => name !== TAKES && name !== HILL);
+  only(hangs.failed, TAKES, HILL);
+  for (const { detail } of hangs.failed) assert.match(detail, /^the ball comes to an end: after 10 s it is flying at \d+,\d+$/);
+  only(hangs.open, ...others);
+  const sticks = await snowing('a ball sticks to the pointer at the top');
+  only(sticks.failed, OVER_TOP, HILL);
+  assert.match(sticks.failed[0].detail, /^the ball leaves the hand: after 3 s it is still in it$/);
+  only(sticks.open, FLIES, HITS);
+  const drops = await snowing('a throw is a drop');
+  only(drops.failed, FLIES, HITS);
+  assert.match(drops.failed[0].detail, /^swung 224 px in \d+ ms and let go, it was dropped, not thrown$/);
+  const wrongWay = await snowing('a ball flies the wrong way');
+  only(wrongWay.failed, FLIES);
+  assert.match(wrongWay.failed[0].detail, /127° off, and got 0 px further$/);
+  only(wrongWay.open, HITS);
+  assert.match(wrongWay.open[0].detail, /^it flew past bit 3 times$/);
+  const stops = await snowing('clicks stop after a throw');
+  only(stops.failed, FLIES, HITS, HILL, NO_SNOW);
+  assert.match(stops.failed.find(({ name }) => name.includes(HILL)).detail, /got 0 of 1 press, .*; the app's window got it, which had nobody there$/);
+  for (const { detail } of stops.failed.filter(({ name }) => !name.includes(HILL))) assert.match(detail, /But of the next click: at \d+,671, where .*, it went to the app's window, which had nobody there$/);
+});
+
+test('without another ball, or with a pointer that can not be moved, the rest is not tested', async () => {
+  const one = await snowing('only one ball ever comes');
+  only(one.failed);
+  only(one.open, ...BALLS.slice(2).filter(name => name !== HILL));       // (the first one is lying there for the next check; the hill's comes out of the snow)
+  assert.match(one.open[0].detail, /^nobody made another ball within 60 s; the last one is (put|lying)$/);
+  const stuck = await snowing('the pointer can not be moved');
+  only(stuck.failed);
+  only(stuck.open, COMES);
 });
 
 // ---------- the settings window while nobody can see it ----------
@@ -343,9 +745,12 @@ test('Show me: no room is not tested with only the floor, and fails with a windo
 });
 
 // ---------- the rest ----------
-test('a crash on quitting and a busy app at rest fail', async () => {
+test('a crash on quitting, a busy app at rest and a browser that stays away fail', async () => {
   const crash = await run(['crashes on quit'], { only: ['start'] });
   only(crash.failed, 'quits cleanly');
   assert.match(crash.failed[0].detail, /exit code 3/);
   only((await run(['busy at rest'], { only: ['rest'] })).failed, 'resting, it uses less than 20 %');
+  const closed = (await run(['no browser opens'], { only: ['rest'] })).failed;
+  only(closed, '"Source code" opens the page with the code in the browser');
+  assert.match(closed[0].detail, /it is not there/);
 });

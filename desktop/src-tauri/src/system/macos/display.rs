@@ -303,19 +303,29 @@ fn read_dock_prefs() -> DockPrefs {
     }
 }
 
-static DESKTOP_HIDDEN: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+/// What the settings say about the desktop's icons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Icons {
+    Show,
+    /// Stage Manager is on and hides them, until somebody clicks the wallpaper: whether they show just now the window
+    /// list tells (`Desktop::icons_hidden`).
+    HiddenInStage,
+    Hidden,
+}
+
+static ICONS: Mutex<Option<(Instant, Icons)>> = Mutex::new(None);
 
 /// Whether a setting hides the desktop's icons: Finder draws none (`CreateDesktop` false), Stage
 /// Manager hides them while it is on (`HideDesktop`: Desktop & Dock > Show Items > On Desktop
-/// switched off for Stage Manager), or they are hidden without it (`StandardHideDesktopIcons`).
-/// Finder's desktop window stays on screen meanwhile, so the window list can't tell. Read again
-/// when the last reading is `FRESH` old (any thread). Revealing the desktop for a moment (a click
-/// on the wallpaper) shows them; that isn't seen.
-pub(super) fn desktop_icons_hidden() -> bool {
-    let mut kept = DESKTOP_HIDDEN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((at, hidden)) = *kept {
+/// switched off for Stage Manager), or they are hidden without it (`StandardHideDesktopIcons`;
+/// that a click on the wallpaper shows them then, too, isn't seen).
+/// Finder's desktop window stays on screen meanwhile. Read again when the last reading is `FRESH`
+/// old (any thread).
+pub(super) fn desktop_icons() -> Icons {
+    let mut kept = ICONS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, icons)) = *kept {
         if at.elapsed() < FRESH {
-            return hidden;
+            return icons;
         }
     }
     let finder = CFString::from_static_str("com.apple.finder");
@@ -325,25 +335,25 @@ pub(super) fn desktop_icons_hidden() -> bool {
     let value = |key: &'static str, app: &CFString| {
         CFPreferencesCopyAppValue(&CFString::from_static_str(key), app).as_deref().and_then(flag)
     };
-    let hidden = icons_hidden(
+    let icons = icons_by(
         value("CreateDesktop", &finder),
         value("GloballyEnabled", &manager),
         value("HideDesktop", &manager),
         value("StandardHideDesktopIcons", &manager),
     );
-    *kept = Some((Instant::now(), hidden));
-    hidden
+    *kept = Some((Instant::now(), icons));
+    icons
 }
 
-/// `desktop_icons_hidden` from the settings (absent: macOS's defaults).
-pub(super) fn icons_hidden(create_desktop: Option<bool>, stage_manager: Option<bool>, hide_in_stage: Option<bool>, hide_standard: Option<bool>) -> bool {
+/// `desktop_icons` from the settings (absent: macOS's defaults).
+pub(super) fn icons_by(create_desktop: Option<bool>, stage_manager: Option<bool>, hide_in_stage: Option<bool>, hide_standard: Option<bool>) -> Icons {
     if create_desktop == Some(false) {
-        return true;
+        return Icons::Hidden;
     }
-    if stage_manager.unwrap_or(false) {
-        hide_in_stage.unwrap_or(false)
-    } else {
-        hide_standard.unwrap_or(false)
+    match (stage_manager.unwrap_or(false), hide_in_stage.unwrap_or(false), hide_standard.unwrap_or(false)) {
+        (true, true, _) => Icons::HiddenInStage,
+        (false, _, true) => Icons::Hidden,
+        _ => Icons::Show,
     }
 }
 

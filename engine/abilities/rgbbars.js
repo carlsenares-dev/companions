@@ -18,6 +18,7 @@ import { env, animate, lerp, clamp } from '../core.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { evilLook } from '../skins.js';
+import { inkAt, inked } from '../ink.js';
 import { dim } from './sleepmode.js';
 
 const N = 3;
@@ -43,15 +44,15 @@ export const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 // Bar i's pixels from its top left, w by h of its pixels (resized by whole rows and columns, the
 // way the rig does), its letters swapped for `mix`, with its eyes.
 function barPixels(me, i, { mix, eyes, w, h }, look) {
-  const art = (look.design || me.design).body.art, H = art.length, col0 = i * (W + GAP);
+  const { body } = look.design || me.design, { art } = body, H = art.length, col0 = i * (W + GAP);
   const swap = mix ? Object.fromEntries(OWN[i].map((k, j) => [k, MIXES[mix][j]])) : null;
   const px = [];
   for (let r = 0; r < h; r++) {
-    const row = art[Math.min(H - 1, Math.floor((r + 0.5) * H / h))];
+    const from = Math.min(H - 1, Math.floor((r + 0.5) * H / h)), row = art[from];
     for (let c = 0; c < w; c++) {
-      const ch = row[col0 + Math.min(W - 1, Math.floor((c + 0.5) * W / w))];
+      const at = col0 + Math.min(W - 1, Math.floor((c + 0.5) * W / w)), ch = row[at], shown = swap?.[ch] || ch;
       if (!ch || ch === '.') continue;
-      px.push([c, r, '@' + (swap?.[ch] || ch)]);
+      px.push([c, r, '@' + shown, inked(inkAt(body, 'front', at, from), shown === ch)]);
     }
   }
   // Its eyes, where the drawing has them (scaled with it).
@@ -72,12 +73,14 @@ const LOOK = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 // columns), its letters swapped by `letters` (to draw it in someone else's colors). Its eyes are
 // shut happily as drawn, or open (eyes: 'open', 'left', 'right', 'up'), big like Bit's.
 function pixelPixels(me, look, letters, eyes) {
-  const art = ((look.design || me.design).body.variants?.pixel || me.design.body.variants.pixel).art, px = [];
+  const { body } = look.design || me.design, art = (body.variants?.pixel || me.design.body.variants.pixel).art, px = [];
   const open = eyes && eyes !== 'shut';
-  art.forEach((row, r) => [...row].forEach((ch, c) => {
-    if (ch === '.') return;
+  art.forEach((row, r) => [...row].forEach((drawn, c) => {
+    if (drawn === '.') return;
+    let ch = drawn;
     if (open && r === SHUT_ROW && ch === 'm') ch = 'W';                 // (its shut eyes' lines)
-    px.push([c - 1, r, '@' + (letters?.[ch] || ch)]);
+    ch = letters?.[ch] || ch;
+    px.push([c - 1, r, '@' + ch, inked(inkAt(body, 'front.pixel', c, r), ch === drawn)]);
   }));
   if (open) {
     const e = look.eyes || {}, [dx, dy] = LOOK[eyes] || [0, 0];

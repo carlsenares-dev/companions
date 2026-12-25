@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { KINDS, LIMITS } from '../../engine/made-file.js';
+import { KINDS, LIMITS, THING } from '../../engine/made-file.js';
 
-const rust = readFileSync(new URL('../src-tauri/src/made.rs', import.meta.url), 'utf8');
+const read = file => readFileSync(new URL(`../src-tauri/${file}`, import.meta.url), 'utf8');
+const rust = read('src/made.rs');
 
 test('the app and the pages know the same kinds of files', () => {
   const [, count, table] = rust.match(/^static KINDS: \[Kind; (\d+)\] = \[\n([\s\S]*?)^\];$/m);
@@ -21,4 +22,39 @@ test('the app and the pages know the same kinds of files', () => {
 test('and the same limits', () => {
   const value = name => rust.match(new RegExp(`^pub const ${name}: \\w+ = ([\\d *]+);$`, 'm'))[1].split('*').reduce((all, n) => all * Number(n), 1);
   assert.deepEqual({ file: value('MAX_FILE'), count: value('MAX_COUNT'), together: value('MAX_TOTAL') }, LIMITS);
+});
+
+test('and where the name stands in each kind of file', () => {
+  const [, count, table] = read('src/save_as.rs').match(/^const THINGS: \[\(&str, &str\); (\d+)\] = \[(.*)\];$/m);
+  const things = [...table.matchAll(/\("([a-z-]+)", "([a-z]+)"\)/g)].map(([, format, thing]) => [format, thing]);
+  assert.equal(things.length, Number(count));
+  assert.deepEqual(Object.fromEntries(things), THING);
+});
+
+test('the page promises the days that the app keeps what was deleted', () => {
+  const [, seconds] = read('src/kept.rs').match(/^pub\(crate\) const KEEP_DELETED: Duration = Duration::from_secs\(([\d *]+)\);$/m);
+  const days = seconds.split('*').reduce((all, n) => all * Number(n), 1) / (24 * 60 * 60);
+  const host = readFileSync(new URL('../app/made-host.js', import.meta.url), 'utf8');
+  const [, said] = host.match(/\bkeepsDeleted: (\w+),/), promised = /^\d+$/.test(said) ? said : host.match(new RegExp(`^const ${said} = (\\d+);`, 'm'))[1];
+  assert.equal(Number(promised), days);
+});
+
+test('the settings window alone may ask what was deleted, and save a file somewhere else', () => {
+  const allowed = JSON.parse(read('capabilities/settings.json')).permissions, overlay = read('capabilities/overlay.json');
+  for (const [module, command] of [['made', 'made_deleted'], ['drafts', 'draft_deleted'], ['save_as', 'save_as_file']]) {
+    const permission = `allow-${command.replaceAll('_', '-')}`;
+    assert.ok(allowed.includes(permission) && !overlay.includes(permission), command);
+    assert.ok(read('build.rs').includes(`"${command}"`), command);
+    assert.ok(read('src/lib.rs').includes(`${module}::${command},`), command);
+    assert.match(read(`src/${module}.rs`), new RegExp(`pub async fn ${command}\\(window: WebviewWindow.*\\{\n.*asked_by_settings\\(&window\\)\\?`), command);
+  }
+});
+
+test('the settings window alone may open the page with the source code, and only that page', () => {
+  assert.ok(JSON.parse(read('capabilities/settings.json')).permissions.includes('allow-open-source') && !read('capabilities/overlay.json').includes('open-source'));
+  assert.ok(read('build.rs').includes('"open_source"') && read('src/lib.rs').includes('panel::open_source,'));
+  assert.match(read('src/panel.rs'), /pub async fn open_source\(window: WebviewWindow, overlays: tauri::State<'_, Overlays>\) -> Result<\(\), String> \{\n    check\(&window\)\?;/);
+  // (From Cargo.toml: the bundle's homepage in tauri.conf.json isn't in the built app.)
+  assert.match(read('Cargo.toml'), /^homepage = "https:\/\/github\.com\/carlsenares-dev\/companions"$/m);
+  assert.ok(read('src/panel.rs').includes('let page = env!("CARGO_PKG_HOMEPAGE");'));
 });

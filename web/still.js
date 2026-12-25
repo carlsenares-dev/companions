@@ -10,11 +10,12 @@
 // - The bottom of the window only where nothing passes under it (floor.rest), as the last resort.
 //   With no free spot at all it waits out of sight, and comes back when one is free.
 // - Picked up and let go, it goes straight to the spot nearest to where it was dropped (no fall).
+// - Of two that stand over each other one appears beside the other, where there is room on that same spot.
 //
 // The runtime asks the host where to put companions it would otherwise move (options.place); this
 // answers while Still is on, and the host passes its frames and the page's scrolling on to it.
 import { tick, animate } from '../engine/core.js';
-import { chooseSpot, restless } from '../engine/acts.js';
+import { chooseSpot, placeAside, restless } from '../engine/acts.js';
 import { arrive, baseOf } from '../engine/travel.js';
 import { FLOOR, visibleOn } from '../engine/world.js';
 import { cast, fits, spotPoint } from '../engine/companion.js';
@@ -90,6 +91,11 @@ export function createStill({ on, ride = false }) {
         const spot = spotFor(me, { x: me.x, y: me.y });
         if (spot) { away.delete(me); arrive(me, spot); } else hide(me);
         return true;
+      }
+      if (why === 'over') {                                  // beside the other one, where there is room on what it is on
+        const spot = placeAside(me);
+        if (spot) put(me, spot);
+        return !!spot;
       }
       if (why === 'new') { placeAll([me], { near: () => null }); return true; }
       hide(me);                                              // lost: back once the page is quiet

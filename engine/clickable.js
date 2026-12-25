@@ -26,12 +26,12 @@ const ROOM = 4;               // pixels on the screen
 const HOLD = 12000;           // ms: what one of ours does in its place shows a cell again after 10.5 seconds at the latest
 const NEAR = 4;               // a cell that took clicks before takes them no further than so many cells from what is seen now
 
-// Whether a square ([column, row, tag]) can be seen in this look.
-export const canSee = (look, now) => ([c, r, tag]) => opaque(colorOf(tag, c, r, now, look)) >= SEEN;
+// Whether a square ([column, row, tag, ink]) can be seen in this look.
+export const canSee = (look, now) => ([c, r, tag, ink]) => opaque(colorOf(tag, c, r, now, look, ink)) >= SEEN;
 
 const grid = new Uint8Array(N * N);   // 1: seen now, 2: in a gap, or it took clicks before. Empty between two companions
 
-// What takes clicks of a companion drawn with these squares ([column, row, tag]) at `place`:
+// What takes clicks of a companion drawn with these squares ([column, row, tag, ink]) at `place`:
 //   x, y    where its own (0, 0) was put on the screen, and `lift` how many squares further down it was drawn than that (its bob)
 //   s, rot, pivot   how large its squares are, how far it was turned, and how far down the screen the point is it was turned around (at x)
 //   floor   below this nothing of it was painted (dug into the ground)
@@ -122,6 +122,16 @@ export function takesClick(at, x, y) {
   const c = dx * cos + dy * sin, r = dy * cos - dx * sin + pivot - at.y;
   return y <= at.floor + ROOM && at.parts.some(q => c >= q[0] * s - ROOM && c <= q[2] * s + ROOM && r >= q[1] * s - ROOM && r <= q[3] * s + ROOM);
 }
+// How far it is from a point of the screen: the nearest of the parts themselves.
+export function distanceFrom(at, x, y) {
+  const { s, rot, pivot } = at, cos = Math.cos(rot), sin = Math.sin(rot), dx = x - at.x, dy = y - pivot;
+  const c = dx * cos + dy * sin, r = dy * cos - dx * sin + pivot - at.y;
+  let least = Infinity;
+  for (const [l, t, right, b] of at.parts) least = Math.min(least, Math.hypot(Math.max(l * s - c, 0, c - right * s), Math.max(t * s - r, 0, r - b * s)));
+  return least;
+}
+// Whether something round of that radius at a point of the screen touches it.
+export const meetsRound = (at, x, y, radius) => y - radius <= at.floor && distanceFrom(at, x, y) <= radius;
 // The same as rectangles on the screen, [{ x, y, width, height }], each with its room. Of a turned one the box
 // around each turned part, which takes in a little more.
 export function clickBoxes(at) {

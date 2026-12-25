@@ -8,7 +8,7 @@ import { setShape, spotPoint, spotScale, pulse } from '../companion.js';
 import { goalOrShow } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { redyed, onFours } from './bluedye.js';
+import { dyed, undyed, onFours } from './bluedye.js';
 
 const HIGH = 9, HALF = 11;       // the vat: its rows above the ground, and half its width
 const CLAY = ['#D58A5A', '#B5643C', '#8A4527'], DOTS = '#F1D9B0';
@@ -20,7 +20,7 @@ const OTHERS = [
 ];
 
 function vatProp(me, x, y, s, other) {
-  const own = me.look.dyeOver?.own || me.look, dye = k => (other ? other[k] : own.color('@' + k, 0, 0, clockNow()));
+  const dye = k => (other ? other[k] : undyed(me).color('@' + k, 0, 0, clockNow()));
   const vat = { kind: 'vat', owner: me, x, y, s, up: 0, bubbles: [], dye };
   const box = (c, r, w, h, color) => { env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(vat.x) + c * vat.s, Math.round(vat.y) + r * vat.s, w * vat.s, h * vat.s); };
   const top = () => -Math.round(HIGH * vat.up);
@@ -97,7 +97,7 @@ export default {
       for (let k = 0; k < 3; k++) { blub(there); await animate(130, g, under); }
       if (other) {
         // Oh. That was the wrong one.
-        coat = redyed(me, letter => letter); me.look.color = wrong(me, other);
+        coat = dyed(me, own => wrong(own, other));
         onFours(me); p.eyes = 'closed'; me.sink = 1; me.alpha = 1;
         splash(there, 14, 20);
         await animate(300, g, t => { me.sink = 1 - t; me.jump = Math.round(3 * t) * me.s; });
@@ -131,7 +131,6 @@ export default {
   },
 };
 // His colors out of somebody else's vat: his fur, but not his crown, his nose and the tip of his tail.
-function wrong(me, other) {
-  const own = me.look.dyeOver.own;
-  return (tag, c, r, now) => { const k = tag[0] === '@' ? tag[tag.length - 1] : ''; return other[k === 'p' ? 'I' : k] || own.color(tag, c, r, now); };
+function wrong(own, other) {
+  return (tag, c, r, now, ink) => { const k = tag[0] === '@' ? tag[tag.length - 1] : ''; return other[k === 'p' ? 'I' : k] || own.color(tag, c, r, now, ink); };
 }

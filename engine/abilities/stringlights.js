@@ -14,7 +14,7 @@ import * as fx from '../particles.js';
 import { lightsProp } from './lightslide.js';
 import { jingle } from './jingle.js';
 
-const SWAG = 10, SWAGS = 3;      // how wide each swag is (its pixels), and how many
+const SWAG = 8, SWAGS = 3;       // how wide each swag is (its pixels), and how many
 
 export default {
   label: 'Strings up Christmas lights',
@@ -61,7 +61,7 @@ export default {
       }
       swags.forEach(L => { L.chase = 1; });
       Object.assign(p, { armL: 'side', armR: 'side', variant: 'cheer', eyes: 'closed' });
-      fx.heart(me.x, me.y - 22 * s, s);
+      fx.heart(me.x, me.y - 16 * s, s);
       jingle(me, 2);
       await wait(2600, g);
       // Off they go.

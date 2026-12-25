@@ -3,7 +3,8 @@
 //! looked into (`order`: the foreground one, then those that show the most), how often they are
 //! looked for (`AppsPace`, `Cadence`, `backoff`), the geometry of where a companion fits (`free`)
 //! and of lines of text (`merge_lines`, `line_seats`), and what in a window can be stood on
-//! (`window_spots`: the tops of fields and every other free edge, from a window's `Part`s).
+//! (`window_spots`: the tops of fields and every other free edge, and the clear lines a person may
+//! put a companion on although it covers something there, from a window's `Part`s).
 //! Pure; the system modules find the elements (`windows_apps/`) and say what each one is
 //! (`Role`).
 
@@ -28,10 +29,34 @@ pub enum AppsPace {
     Saver,
 }
 
+/// What draws the web content of a program.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Engine {
+    /// Chrome's and Edge's, and that of apps made with Electron, CEF or WebView2.
+    #[default]
+    Chromium,
+    /// Safari's, and what other Mac apps show of the web in a window of their own (a mail).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    WebKit,
+}
+
+impl Engine {
+    /// Whether a program's pages are read until its person says otherwise (what they chose is kept
+    /// either way, `SpotRules`). Reading a page turns on the app's own accessibility until it quits,
+    /// which costs Chromium's memory and processor time for every page it has open.
+    pub const fn pages_on(self) -> bool {
+        match self {
+            Engine::Chromium => false,
+            Engine::WebKit => true,
+        }
+    }
+}
+
 /// Where companions may go: the user's switches ("Where companions go" in the settings window,
 /// read from the settings by `places.rs`). The one place these rules live: the finder reads
 /// nothing they leave out, and `choose` keeps nothing they leave out. All on by default, but the
-/// pages of apps that show web content: those are off until switched on one by one (`page_on`).
+/// pages of Chromium's programs: those are off until switched on one by one (`page_on`).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SpotRules {
     /// Desktop icons (`On::Desktop`).
@@ -41,17 +66,20 @@ pub struct SpotRules {
     /// Inside apps' windows (`On::Window`: boxes and the ends of lines), for every program but
     /// those in `off_apps`.
     pub apps: bool,
+    /// Clear lines inside apps where a companion covers something (`Spot::by_hand`): a person may
+    /// put one there, nobody goes there on its own.
+    pub by_hand: bool,
     /// Programs (`Spot::app` as `app_key` gives it) whose windows are left alone, sorted.
     off_apps: Vec<String>,
-    /// Programs whose web page is read (`page_on`), sorted. Reading a page turns on the app's own
-    /// accessibility until it quits, which costs it memory and processor time, so it is the
-    /// user's choice for each app.
+    /// Programs whose web pages the user switched on, and off (`page_on`), sorted. For any other
+    /// its engine decides (`Engine::pages_on`).
     pages: Vec<String>,
+    pages_off: Vec<String>,
 }
 
 impl Default for SpotRules {
     fn default() -> Self {
-        SpotRules { icons: true, taskbar: true, apps: true, off_apps: Vec::new(), pages: Vec::new() }
+        SpotRules { icons: true, taskbar: true, apps: true, by_hand: true, off_apps: Vec::new(), pages: Vec::new(), pages_off: Vec::new() }
     }
 }
 
@@ -70,12 +98,24 @@ fn keys<S: AsRef<str>>(apps: impl IntoIterator<Item = S>) -> Vec<String> {
 
 impl SpotRules {
     pub fn new<S: AsRef<str>>(icons: bool, taskbar: bool, apps: bool, off_apps: impl IntoIterator<Item = S>) -> SpotRules {
-        SpotRules { icons, taskbar, apps, off_apps: keys(off_apps), pages: Vec::new() }
+        SpotRules { icons, taskbar, apps, off_apps: keys(off_apps), ..SpotRules::default() }
+    }
+
+    /// The same rules with the places by hand switched on or off.
+    pub fn with_by_hand(mut self, on: bool) -> SpotRules {
+        self.by_hand = on;
+        self
     }
 
     /// The same rules with these programs' pages switched on.
     pub fn with_pages<S: AsRef<str>>(mut self, pages: impl IntoIterator<Item = S>) -> SpotRules {
         self.pages = keys(pages);
+        self
+    }
+
+    /// The same rules with these programs' pages switched off (whatever `with_pages` says of them).
+    pub fn with_pages_off<S: AsRef<str>>(mut self, pages: impl IntoIterator<Item = S>) -> SpotRules {
+        self.pages_off = keys(pages);
         self
     }
 
@@ -89,16 +129,25 @@ impl SpotRules {
         !self.off_apps.is_empty() && self.off_apps.binary_search(&app_key(app)).is_ok()
     }
 
-    /// Whether this program's web page may be read: its page switched on, and companions allowed
-    /// inside it at all. Off by default; a browser's own controls (its address bar) follow
-    /// `app_on` alone.
-    pub fn page_on(&self, app: &str) -> bool {
-        self.app_on(app) && self.page_chosen(app)
+    /// Whether this program's web pages may be read: they are switched on, or nobody chose and its
+    /// engine's are read then, and companions are allowed inside it at all. A browser's own
+    /// controls (its address bar) follow `app_on` alone.
+    pub fn page_on(&self, app: &str, engine: Engine) -> bool {
+        self.app_on(app) && self.page_chosen(app).unwrap_or(engine.pages_on())
     }
 
-    /// Whether this program's page is switched on (whatever the other switches say).
-    pub fn page_chosen(&self, app: &str) -> bool {
-        !self.pages.is_empty() && self.pages.binary_search(&app_key(app)).is_ok()
+    /// What the user chose for this program's pages, if anything (whatever the other switches say).
+    pub fn page_chosen(&self, app: &str) -> Option<bool> {
+        if self.pages.is_empty() && self.pages_off.is_empty() {
+            return None;
+        }
+        let key = app_key(app);
+        let listed = |list: &Vec<String>| list.binary_search(&key).is_ok();
+        if listed(&self.pages_off) {
+            Some(false)
+        } else {
+            listed(&self.pages).then_some(true)
+        }
     }
 
     /// Whether any program is switched off on its own (then each window's program is asked).
@@ -112,7 +161,7 @@ impl SpotRules {
         match spot.on {
             On::Desktop => self.icons,
             On::Taskbar(_) => self.taskbar,
-            On::Window(_) => self.app_on(&spot.app),
+            On::Window(_) => self.app_on(&spot.app) && (self.by_hand || !spot.by_hand),
         }
     }
 
@@ -129,53 +178,98 @@ pub struct AppsControl(Arc<Control>);
 
 #[derive(Default)]
 struct Control {
-    state: Mutex<(AppsPace, SpotRules)>,
+    state: Mutex<Wanted>,
     /// The finder's wake-up, while it runs.
     waker: Mutex<Option<Box<dyn Fn() + Send>>>,
 }
 
+#[derive(Debug)]
+struct Wanted {
+    pace: AppsPace,
+    rules: SpotRules,
+    /// The smallest size a companion on screen has (`Measure::size`).
+    size: f64,
+    /// Where the companions are, in desktop coordinates.
+    bodies: Vec<Rect>,
+}
+
+impl Default for Wanted {
+    fn default() -> Self {
+        Wanted { pace: AppsPace::default(), rules: SpotRules::default(), size: super::DEFAULT_SIZE, bodies: Vec::new() }
+    }
+}
+
 impl std::fmt::Debug for AppsControl {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (pace, rules) = &*self.0.state.lock().unwrap_or_else(|e| e.into_inner());
-        f.debug_struct("AppsControl").field("pace", pace).field("rules", rules).finish()
+        f.debug_tuple("AppsControl").field(&*self.state()).finish()
     }
 }
 
 impl AppsControl {
-    fn state(&self) -> std::sync::MutexGuard<'_, (AppsPace, SpotRules)> {
+    fn state(&self) -> std::sync::MutexGuard<'_, Wanted> {
         self.0.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn wake(&self) {
+        if let Some(wake) = self.0.waker.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            wake();
+        }
     }
 
     /// Sets the pace; true when it changed.
     pub fn set_pace(&self, pace: AppsPace) -> bool {
         let mut c = self.state();
-        let changed = c.0 != pace;
-        c.0 = pace;
+        let changed = c.pace != pace;
+        c.pace = pace;
         changed
     }
 
     pub fn pace(&self) -> AppsPace {
-        self.state().0
+        self.state().pace
+    }
+
+    /// Sets the smallest size a companion on screen has (never below `SMALLEST`) and wakes the
+    /// finder, so the places are measured with it; true when it changed.
+    pub fn set_size(&self, size: f64) -> bool {
+        let size = if size.is_finite() { size.max(SMALLEST) } else { super::DEFAULT_SIZE };
+        let changed = std::mem::replace(&mut self.state().size, size) != size;
+        if changed {
+            self.wake();
+        }
+        changed
+    }
+
+    pub fn size(&self) -> f64 {
+        self.state().size
+    }
+
+    /// Where the companions are now (what of them takes clicks).
+    pub fn set_bodies(&self, bodies: Vec<Rect>) {
+        self.state().bodies = bodies;
+    }
+
+    /// Whether one of them is there.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn anyone_in(&self, place: &Rect) -> bool {
+        self.state().bodies.iter().any(|b| b.intersect(place).is_some())
     }
 
     /// Sets the rules and wakes the finder, so it follows at once; true when they changed.
     pub fn set_rules(&self, rules: SpotRules) -> bool {
         let changed = {
             let mut c = self.state();
-            let changed = c.1 != rules;
-            c.1 = rules;
+            let changed = c.rules != rules;
+            c.rules = rules;
             changed
         };
         if changed {
-            if let Some(wake) = self.0.waker.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-                wake();
-            }
+            self.wake();
         }
         changed
     }
 
     pub fn rules(&self) -> SpotRules {
-        self.state().1.clone()
+        self.state().rules.clone()
     }
 
     /// The finder's thread: how to wake it when the rules change (None when it stops).
@@ -186,21 +280,29 @@ impl AppsControl {
 
 // ---------- which spots are kept ----------
 
-/// At most this many of a kind on one window (or on the desktop, or one taskbar): a handful of
-/// good spots, like the website's pages.
+/// At most this many of a kind on one window (or one taskbar): a handful of good spots, like the
+/// website's pages.
 pub const MAX_EDGES: usize = 6;
 pub const MAX_LINES: usize = 10;
 pub const MAX_ICONS: usize = 16;
 pub const MAX_BARS: usize = 2;
+/// Lines by hand (`Spot::by_hand`) on one window: a person looks for the line, not the app, so
+/// there are many more of them.
+pub const MAX_BY_HAND: usize = 40;
+/// The desktop's icons are all kept: somebody who lets go of a companion above one expects it to
+/// land there. The limit is for a desktop that is full of them several times over.
+pub const MAX_DESKTOP_ICONS: usize = 200;
 
 /// The one place that decides which spots are kept, whatever found them: none the user switched
 /// off (`SpotRules::keeps`), and at most so many of a kind per window, desktop or taskbar (edges
 /// and bars by weight; line seats spread over the lines, so they aren't all at the top; desktop
-/// icons in order, a taskbar's icons spread along it). Keeps the given order otherwise.
-pub fn choose(spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
+/// icons in order, a taskbar's icons spread along it). An edge in a window that is one too many
+/// stays as a place by hand, and of those the first so many are kept. Keeps the given order
+/// otherwise.
+pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
     let mut groups: HashMap<(On, u8), Vec<usize>> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
-        if rules.keeps(s) {
+        if rules.keeps(s) && !s.by_hand {
             groups.entry((s.on, kind_key(s.kind))).or_default().push(i);
         }
     }
@@ -208,7 +310,8 @@ pub fn choose(spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
     for ((on, _), mut members) in groups {
         let kind = spots[members[0]].kind;
         let cap = match (on, kind) {
-            (On::Desktop, _) | (On::Taskbar(_), SpotKind::Edge) => MAX_ICONS,
+            (On::Desktop, _) => MAX_DESKTOP_ICONS,
+            (On::Taskbar(_), SpotKind::Edge) => MAX_ICONS,
             (_, SpotKind::Edge) => MAX_EDGES,
             (_, SpotKind::Line) => MAX_LINES,
             (_, SpotKind::Bar) => MAX_BARS,
@@ -222,13 +325,26 @@ pub fn choose(spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
                 _ => {
                     let mut by_weight = members.clone();
                     by_weight.sort_by(|a, b| spots[*b].weight.total_cmp(&spots[*a].weight));
-                    by_weight.truncate(cap);
+                    let more = by_weight.split_off(cap);
+                    if kind == SpotKind::Edge && matches!(on, On::Window(_)) {
+                        for i in more {
+                            (spots[i].by_hand, spots[i].weight) = (true, 0.0);
+                        }
+                    }
                     by_weight
                 }
             };
         }
         for i in members {
             keep[i] = true;
+        }
+    }
+    let mut by_hand: HashMap<On, usize> = HashMap::new();
+    for (i, s) in spots.iter().enumerate() {
+        if s.by_hand && rules.keeps(s) {
+            let n = by_hand.entry(s.on).or_default();
+            *n += 1;
+            keep[i] = *n <= MAX_BY_HAND;
         }
     }
     spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect()
@@ -268,6 +384,13 @@ pub fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> b
     rest.sort_by(|a, b| b.1.cmp(&a.1));
     out.extend(rest.into_iter().take(back).map(|(w, _)| w));
     out
+}
+
+/// Whether about a third of a window shows, or more: on the Mac the edges in windows behind the one in
+/// front are looked for only then.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn shows_a_third(w: &AppWindow, windows: &[AppWindow]) -> bool {
+    shown_area(w, windows) * 3 >= w.bounds.width() as i64 * w.bounds.height() as i64
 }
 
 /// Roughly how much of a window shows (a grid of points not under a window in front).
@@ -429,6 +552,42 @@ pub fn backoff(strikes: u32) -> Duration {
 
 // ---------- where a companion fits ----------
 
+/// The smallest size places are measured with: what a smaller companion fits on isn't looked for.
+pub const SMALLEST: f64 = 3.0;
+
+/// What the places in a window are measured with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Measure {
+    /// Desktop units per pixel of the screen at 100 %.
+    pub unit: f64,
+    /// The smallest size a companion on screen has (pixels of the screen at 100 % per pixel of
+    /// its drawing). Each place says how much room it has (`Spot::room`), so a larger companion
+    /// stands only where it has that much (`fits` in engine/companion.js).
+    pub size: f64,
+}
+
+impl Measure {
+    /// Desktop units per pixel of that companion.
+    fn s(&self) -> f64 {
+        self.unit * self.size
+    }
+
+    /// `px` pixels of the screen at 100 %, in desktop units.
+    fn px(&self, px: f64) -> i32 {
+        (px * self.unit).round() as i32
+    }
+
+    /// How far legs hang over an edge: at least those of a companion at the default size.
+    fn legs(&self) -> i32 {
+        (LEGS * self.unit * self.size.max(super::DEFAULT_SIZE)).ceil() as i32
+    }
+
+    /// How far up the room above a place is measured.
+    fn cap(&self) -> f64 {
+        ROOM_CAP * self.unit * super::DEFAULT_SIZE
+    }
+}
+
 // Sizes in a companion's pixels (as the website's page world, web/page-world.js).
 pub const MIN_BODY: f64 = 7.0;
 pub const ROOM_CAP: f64 = 40.0;
@@ -441,9 +600,10 @@ pub const LINE_PER_SCALE: f64 = 6.0;
 
 /// The part of [x1, x2] where a companion standing at y covers none of `cuts` (the widest
 /// piece), within `clip`, and the free height above it. `s`: desktop units per pixel of a
-/// companion; `legs`: how far below y it reaches, in its pixels. `web/page-world.js`'s `free`,
-/// simplified.
-pub fn free(x1: i32, x2: i32, y: i32, s: f64, legs: f64, cuts: &[Rect], clip: &Rect) -> Option<(i32, i32, i32)> {
+/// companion; `legs`: how far below y it reaches, in its pixels; `cap`: how far up the height is
+/// measured, in desktop units. `web/page-world.js`'s `free`, simplified.
+#[allow(clippy::too_many_arguments)]
+pub fn free(x1: i32, x2: i32, y: i32, s: f64, legs: f64, cap: f64, cuts: &[Rect], clip: &Rect) -> Option<(i32, i32, i32)> {
     let (x1, x2) = (x1.max(clip.left), x2.min(clip.right));
     let low = y as f64 - MIN_BODY * s;
     let bottom = y as f64 + legs * s;
@@ -455,7 +615,7 @@ pub fn free(x1: i32, x2: i32, y: i32, s: f64, legs: f64, cuts: &[Rect], clip: &R
         }
         if (q.bottom as f64) > low && (q.top as f64) < bottom {
             pieces = without(&pieces, q.left as f64, q.right as f64);
-        } else if q.bottom <= y + 1 && (q.bottom as f64) > y as f64 - ROOM_CAP * s {
+        } else if q.bottom <= y + 1 && (q.bottom as f64) > y as f64 - cap {
             above.push(*q);
         }
     }
@@ -463,7 +623,7 @@ pub fn free(x1: i32, x2: i32, y: i32, s: f64, legs: f64, cuts: &[Rect], clip: &R
     if b - a < MIN_SPAN * s {
         return None;
     }
-    let mut room = ROOM_CAP * s;
+    let mut room = cap;
     for q in &above {
         if (q.right as f64) > a && (q.left as f64) < b {
             room = room.min((y - q.bottom) as f64);
@@ -544,7 +704,7 @@ pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generati
             continue;
         }
         let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| *r).collect();
-        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, &others, doc) else { continue };
+        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, doc) else { continue };
         if a > end + 1 {
             continue; // something right after the line's end
         }
@@ -563,6 +723,7 @@ pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generati
             bar: None,
             line: Some(q.height()),
             stand_only: false,
+            by_hand: false,
             weight: WEIGHT_LINE,
             app: app.0.to_string(),
             app_name: app.1.to_string(),
@@ -573,6 +734,7 @@ pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generati
 
 pub const WEIGHT_SEARCH: f64 = 3.0;
 pub const WEIGHT_FIELD: f64 = 2.0;
+#[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has a search box in its taskbar
 pub const WEIGHT_BAR: f64 = 1.4;
 pub const WEIGHT_LINE: f64 = 0.8;
 /// Shared by the desktop's icons that show, at most 1.2 each.
@@ -599,8 +761,11 @@ pub enum Role {
     Field,
     Button,
     /// Something else people click or read at a glance: a check box, a radio button, a link, a
-    /// tab, a menu item, a slider, a progress bar, a column's header.
+    /// tab, a menu item, a column's header.
     Control,
+    /// A slider or a progress bar: a thin line drawn in the middle of its element
+    /// (`Part::line`), however tall that is.
+    Track,
     /// A row or tile of a list, tree or grid.
     Item,
     Image,
@@ -641,6 +806,15 @@ impl Part {
     fn shown(&self) -> bool {
         !self.hidden && !self.rect.is_empty()
     }
+
+    /// The line it is stood on: its top; of a track the top of the bar drawn in its middle, as
+    /// far as its frame tells (a bar 6 px high; a thinner element is drawn whole).
+    fn line(&self, m: Measure) -> i32 {
+        match self.role {
+            Role::Track => self.rect.top.max(self.rect.top + self.rect.height() / 2 - m.px(TRACK / 2.0)),
+            _ => self.rect.top,
+        }
+    }
 }
 
 /// Which spots inside a window to find.
@@ -650,31 +824,36 @@ pub struct Find {
     pub fields: bool,
     /// Every other free top edge (`edge_spots`).
     pub edges: bool,
+    /// Of either kind also the lines where a companion covers something (`by_hand`).
+    pub by_hand: bool,
 }
 
 /// The spots inside one window, best first: the tops of its fields and its other free edges
-/// (an edge on the same line as a field's box is that box's). `s`: desktop units per pixel of a
-/// companion at the default size; `app`: the program and its name for people.
-pub fn window_spots(parts: &[Part], window: &Rect, s: f64, app: (&str, &str), find: Find) -> Vec<Spot> {
-    let unit = s / super::DEFAULT_SIZE;
-    let title = Rect::new(window.left, window.top, window.right, window.top + (TITLE * unit).round() as i32);
+/// (an edge on the same line as a field's box is that box's), then the lines by hand. `app`: the
+/// program and its name for people.
+pub fn window_spots(parts: &[Part], window: &Rect, m: Measure, app: (&str, &str), find: Find) -> Vec<Spot> {
+    let title = Rect::new(window.left, window.top, window.right, window.top + m.px(TITLE));
     let tree = Tree::new(parts, title);
-    let mut spots = if find.fields { field_spots(&tree, window, s, app) } else { Vec::new() };
+    let mut spots = if find.fields { field_spots(&tree, window, m, app) } else { Vec::new() };
     if find.edges {
         let fields = spots.len();
-        for e in edge_spots(&tree, window, s, app) {
+        for e in edge_spots(&tree, window, m, app) {
             if !spots[..fields].iter().any(|f| same_line(f, &e)) {
                 spots.push(e);
             }
         }
     }
     spots.sort_by(|p, q| q.weight.total_cmp(&p.weight));
+    if find.by_hand {
+        let lines = by_hand(&tree, window, m, app, find, &spots);
+        spots.extend(lines);
+    }
     spots
 }
 
 /// A window's own parts and the parts of a web page inside it, as one window for `window_spots`
 /// (a browser's toolbar and the page under it: neither is covered by what is found in the other).
-/// The page's parts keep their order; its root hangs from the window's first part (the window
+/// The page's parts keep their order; its root hangs from the window's part `holder` (0: the window
 /// itself), or from nothing when no part of the window was read. Pages report what they show
 /// differently from apps in a few ways, all left to the shared rules: a box drawn by the page
 /// around a field (a chat's message box) is often not reported, so the field's own top is its
@@ -682,9 +861,9 @@ pub fn window_spots(parts: &[Part], window: &Rect, s: f64, app: (&str, &str), fi
 /// part whose inside wasn't read (the read is capped) is `Role::Other`: kept free, never a top;
 /// and no companion reaches above the page's top (`document_top`), where nothing may have been
 /// read (an app's own menu bar).
-pub fn join_page(window: &[Part], page: &[Part]) -> Vec<Part> {
+pub fn join_page(window: &[Part], page: &[Part], holder: usize) -> Vec<Part> {
     let base = window.len();
-    let root = (base > 0).then_some(0);
+    let root = (base > 0).then_some(holder);
     window
         .iter()
         .cloned()
@@ -740,7 +919,7 @@ impl<'a> Tree<'a> {
     fn covers(&self, i: usize) -> bool {
         let p = &self.parts[i];
         match p.role {
-            Role::Field | Role::Button | Role::Control | Role::Item | Role::Image | Role::Label | Role::Document => true,
+            Role::Field | Role::Button | Role::Control | Role::Track | Role::Item | Role::Image | Role::Label | Role::Document => true,
             Role::Container | Role::Bar | Role::Other => p.text || (!self.holds[i] && p.rect.top >= self.title.bottom),
         }
     }
@@ -757,6 +936,7 @@ impl<'a> Tree<'a> {
         match p.role {
             Role::Image => Some(Top::Media),
             Role::Button => Some(Top::Button),
+            Role::Track if p.rect.width() > p.rect.height() => Some(Top::Track),
             Role::Item => Some(Top::Item),
             Role::Container | Role::Bar if p.text || !self.holds[i] => Some(Top::Media),
             Role::Container | Role::Bar => Some(Top::Holder),
@@ -766,9 +946,9 @@ impl<'a> Tree<'a> {
 
     /// Whether what `parts[i]` holds starts within `near` below its top (or at it). For a box
     /// that holds others (`Top::Holder`): its own top isn't in `first`, it covers nothing itself.
-    fn starts_near(&self, i: usize, near: f64) -> bool {
+    fn starts_near(&self, i: usize, near: i32) -> bool {
         let top = self.parts[i].rect.top;
-        self.first[i].is_some_and(|t| ((t - top) as f64) <= near)
+        self.first[i].is_some_and(|t| t - top <= near)
     }
 }
 
@@ -797,19 +977,17 @@ fn descends(parts: &[Part], i: usize, ancestor: usize) -> bool {
 /// The tops of search and address boxes and text fields: the free part of the box's top
 /// (nothing a companion would cover above it) and how much room there is. Stand only: legs over
 /// the edge would cover the field's text.
-fn field_spots(tree: &Tree, window: &Rect, s: f64, app: (&str, &str)) -> Vec<Spot> {
+fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<Spot> {
     let parts = tree.parts;
-    let unit = s / super::DEFAULT_SIZE;
     let cuts: Vec<usize> = (0..parts.len()).filter(|&k| tree.covers(k) && parts[k].shown()).collect();
     let mut spots = Vec::new();
     for (i, e) in parts.iter().enumerate() {
-        let (h, w) = (e.rect.height() as f64, e.rect.width() as f64);
-        if e.role != Role::Field || e.hidden || e.password || !(16.0 * unit..=64.0 * unit).contains(&h) || w < 100.0 * unit {
+        if !is_field(e, m) || e.hidden || e.password || e.rect.width() < m.px(100.0) {
             continue;
         }
         // A field drawn inside a box of its own (a browser's address bar): the box's top.
         let shown = visible_box(parts, i);
-        if shown.top < window.top + (6.0 * unit).round() as i32 || !window.contains(&shown) {
+        if shown.top < window.top + m.px(APART) || !window.contains(&shown) {
             continue;
         }
         // What it may cover: not itself, its own parts, what holds it, or what lies behind it
@@ -820,12 +998,27 @@ fn field_spots(tree: &Tree, window: &Rect, s: f64, app: (&str, &str)) -> Vec<Spo
         if let Some(top) = document_top(parts, i) {
             others.push(Rect::new(shown.left, top - 1, shown.right, top));
         }
-        let inset = (4.0 * unit).round() as i32;
-        let Some((a, b, room)) = free(shown.left + inset, shown.right - inset, shown.top, s, 0.0, &others, window) else { continue };
+        let inset = m.px(INSET);
+        let Some((a, b, room)) = free(shown.left + inset, shown.right - inset, shown.top, m.s(), 0.0, m.cap(), &others, window) else { continue };
         let weight = if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD };
-        spots.push(edge(format!("field{:x}", e.id), a, b, shown.top, room, true, weight, app));
+        spots.push(edge(field_id(e), a, b, shown.top, room, true, weight, app));
     }
     spots
+}
+
+/// A box to type into as tall as one, not a whole page of text.
+fn is_field(e: &Part, m: Measure) -> bool {
+    e.role == Role::Field && (m.px(16.0)..=m.px(64.0)).contains(&e.rect.height())
+}
+
+/// A field's place, free or by hand.
+fn field_id(e: &Part) -> String {
+    format!("field{:x}", e.id)
+}
+
+/// Any other part's place, free or by hand.
+fn edge_id(e: &Part) -> String {
+    format!("edge{:x}", e.id)
 }
 
 /// The top of the document `parts[i]` is in, if any (a web page, a page of a document): what it
@@ -848,20 +1041,39 @@ fn document_top(parts: &[Part], i: usize) -> Option<i32> {
 }
 
 /// The box a field is drawn in: its parent when that wraps it closely (a little taller and
-/// wider, as a browser's address bar holds its text field and icons), else the field itself.
+/// wider, as a browser's address bar holds its text field and icons), else the row of buttons and
+/// icons drawn in one box with it (Safari's address field: its group is as tall as the toolbar,
+/// and only the buttons inside its rounded box show where that is), else the field itself.
 fn visible_box(parts: &[Part], i: usize) -> Rect {
     let e = &parts[i];
-    let Some(p) = parent(parts, i).map(|k| &parts[k]) else { return e.rect };
+    let Some(holder) = parent(parts, i) else { return e.rect };
+    let p = &parts[holder];
     let container = matches!(p.role, Role::Container | Role::Field);
     let wraps = p.rect.contains(&e.rect)
         && p.rect.height() <= e.rect.height() * 9 / 5
         && p.rect.width() <= e.rect.width() * 3 / 2
         && e.rect.top - p.rect.top <= e.rect.height() / 2;
     if container && wraps {
-        p.rect
-    } else {
-        e.rect
+        return p.rect;
     }
+    // Buttons and icons beside it in its row, no taller than it: a box around them all only
+    // when one of them lies over the field (an icon drawn inside it), not a field with a button.
+    let r = e.rect;
+    let row: Vec<Rect> = parts
+        .iter()
+        .enumerate()
+        .filter(|(k, q)| *k != i && q.shown() && q.parent == Some(holder) && matches!(q.role, Role::Button | Role::Image))
+        .map(|(_, q)| q.rect)
+        .filter(|q| (r.top..=r.bottom).contains(&((q.top + q.bottom) / 2)) && q.height() <= r.height() * 3 / 2)
+        .collect();
+    if !row.iter().any(|q| q.intersect(&r).is_some()) {
+        return r;
+    }
+    let mut b = r;
+    while let Some(q) = row.iter().find(|q| !b.contains(q) && q.left <= b.right + r.height() && q.right >= b.left - r.height()) {
+        b = Rect::new(b.left.min(q.left), b.top.min(q.top), b.right.max(q.right), b.bottom.max(q.bottom));
+    }
+    b
 }
 
 /// What an edge is the top of.
@@ -871,6 +1083,8 @@ enum Top {
     Media,
     /// A button: legs over it would cover its label.
     Button,
+    /// A slider's or progress bar's drawn line: legs over it would cover it.
+    Track,
     /// A row or tile of a list or tree.
     Item,
     /// A box holding others, where what it holds starts right under its top (a card's title, a
@@ -878,12 +1092,31 @@ enum Top {
     Holder,
 }
 
-/// How far below a box's top what it holds may start for that top to count (`Top::Holder`), in
-/// a companion's pixels.
-const NEAR: f64 = 6.0;
-/// A window's title bar, in its pixels at 100 % (96 dpi): what is under it is too close to the
-/// window's top (which is a place of its own).
+impl Top {
+    /// What it weighs as a place.
+    fn weight(self) -> f64 {
+        match self {
+            Top::Media => WEIGHT_MEDIA,
+            Top::Button => WEIGHT_BUTTON,
+            Top::Holder | Top::Track => WEIGHT_TOP,
+            Top::Item => WEIGHT_ITEM,
+        }
+    }
+}
+
+// Sizes in pixels of the screen at 100 % (96 dpi).
+/// How far below a box's top what it holds may start for that top to count (`Top::Holder`).
+const NEAR: f64 = 30.0;
+/// A window's title bar: what is under it is too close to the window's top (which is a place of
+/// its own).
 const TITLE: f64 = 32.0;
+/// How tall the bar of a slider or progress bar is taken to be drawn (`Part::line`).
+const TRACK: f64 = 6.0;
+/// Lines closer than this to each other are one line for a person who puts a companion there; a
+/// line this close to the window's top is that top.
+const APART: f64 = 6.0;
+/// Left out at both ends of an edge (rounded corners).
+const INSET: f64 = 4.0;
 /// A box that ends this close above an edge is stacked on it. Desktop units.
 const STACKED: i32 = 2;
 /// Rows of one list kept, the topmost: rows spaced apart, never a staircase of every row.
@@ -897,25 +1130,29 @@ const LONG: f64 = 80.0;
 /// nothing (`free`: no content, no other box, not the title bar) and has room above. One general
 /// rule by kind, size and position, never per app. Stand only where legs over the edge would
 /// cover what is right under it. A few per window: `choose` keeps the heaviest.
-fn edge_spots(tree: &Tree, window: &Rect, s: f64, app: (&str, &str)) -> Vec<Spot> {
+fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<Spot> {
     let parts = tree.parts;
-    let unit = s / super::DEFAULT_SIZE;
-    let inset = (4.0 * unit).round() as i32;
+    let (s, inset) = (m.s(), m.px(INSET));
     // Each with the list it is a row of.
     let mut found: Vec<(Option<usize>, Spot)> = Vec::new();
     for (i, e) in parts.iter().enumerate() {
         let Some(top) = tree.top(i) else { continue };
-        let r = e.rect;
-        let y = r.top;
-        if !e.shown() || y <= window.top || y >= window.bottom || (r.height() as f64) < 16.0 * unit || (r.width() as f64) < MIN_SPAN * s {
+        let y = e.line(m);
+        let r = Rect { top: y, ..e.rect };
+        if !e.shown() || y <= window.top || y >= window.bottom || (top != Top::Track && r.height() < m.px(16.0)) || (r.width() as f64) < MIN_SPAN * s {
             continue;
         }
         // Its own top, below its parent's: else it is its parent's top (or scrolled under it).
-        let holder = parent(parts, i);
-        if holder.is_some_and(|p| y <= parts[p].rect.top + 1) {
+        // A track's boxes are often drawn no taller than it: what holds it starts further up.
+        let mut holder = parent(parts, i);
+        if top == Top::Track {
+            while let Some(p) = holder.filter(|p| parts[*p].rect.top > y - m.px(APART)) {
+                holder = parent(parts, p);
+            }
+        } else if holder.is_some_and(|p| y <= parts[p].rect.top + 1) {
             continue;
         }
-        if top == Top::Holder && !tree.starts_near(i, NEAR * s) {
+        if top == Top::Holder && !tree.starts_near(i, m.px(NEAR)) {
             continue;
         }
         // What a companion standing there would cover: anything to keep free, and any other box
@@ -961,23 +1198,16 @@ fn edge_spots(tree: &Tree, window: &Rect, s: f64, app: (&str, &str)) -> Vec<Spot
                 }
             }
         }
-        let Some((a, b, room)) = free(r.left + inset, r.right - inset, y, s, 0.0, &cuts, window) else { continue };
+        let Some((a, b, room)) = free(r.left + inset, r.right - inset, y, s, 0.0, m.cap(), &cuts, window) else { continue };
         // Legs over the edge would cover what is right under it: the label of a button or a row,
         // the text at the top of a box, a bar's controls.
-        let legs = y + (LEGS * s).ceil() as i32;
+        let legs = y + m.legs();
         let under = parts.iter().enumerate().any(|(k, q)| {
             k != i && q.shown() && q.rect.top < legs && q.rect.bottom > y && q.rect.left < b && q.rect.right > a && !q.rect.contains(&r) && !descends(parts, i, k) && tree.covers(k)
         });
-        let stand_only = under || (matches!(top, Top::Button | Top::Item) && !tree.holds[i]);
-        let base = match top {
-            Top::Media => WEIGHT_MEDIA,
-            Top::Button => WEIGHT_BUTTON,
-            Top::Holder => WEIGHT_TOP,
-            Top::Item => WEIGHT_ITEM,
-        };
-        let weight = base * (0.75 + 0.5 * ((b - a) as f64 / s / LONG).min(1.0));
+        let stand_only = under || top == Top::Track || (matches!(top, Top::Button | Top::Item) && !tree.holds[i]);
         let list = if top == Top::Item { holder } else { None };
-        found.push((list, edge(format!("edge{:x}", e.id), a, b, y, room, stand_only, weight, app)));
+        found.push((list, edge(edge_id(e), a, b, y, room, stand_only, top.weight() * by_length(b - a, s), app)));
     }
     // Rows: the topmost few of each list.
     found.sort_by_key(|(_, s)| (s.y, s.x1));
@@ -1002,6 +1232,97 @@ fn edge_spots(tree: &Tree, window: &Rect, s: f64, app: (&str, &str)) -> Vec<Spot
     out
 }
 
+/// What a place's length does to its weight: 0.75 for a short one up to 1.25 from `LONG` on.
+fn by_length(width: i32, s: f64) -> f64 {
+    0.75 + 0.5 * (width as f64 / s / LONG).min(1.0)
+}
+
+/// The clear lines in a window where a companion would cover something (behind it, or above the
+/// line), what a person sees as a line all the same: the top of a bar, a field, a picture, a
+/// button or a box whose content starts right under it (a card, a list), the track of a slider or
+/// progress bar. Nobody goes there on its own (weight 0, no room: `chooseSpot` and `fits` in the
+/// engine), but whoever is put there stands there. What is `free` already is left out of them,
+/// and lines closer than `APART` count once: first what surely draws its line (a picture, a
+/// track, a field, a bar), then the longer one. The most telling ones, `MAX_BY_HAND` at most.
+/// Stand only: legs would cover more.
+fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find, free: &[Spot]) -> Vec<Spot> {
+    struct Line {
+        id: String,
+        x1: i32,
+        x2: i32,
+        y: i32,
+        drawn: bool,
+        weight: f64,
+    }
+    let parts = tree.parts;
+    let (inset, apart) = (m.px(INSET), m.px(APART));
+    let long = |width: i32| width as f64 >= MIN_SPAN * m.s();
+    let mut lines: Vec<Line> = Vec::new();
+    let mut rows: HashMap<usize, Vec<i32>> = HashMap::new();
+    for (i, e) in parts.iter().enumerate() {
+        if !e.shown() || e.password {
+            continue;
+        }
+        let (rect, drawn, weight) = if find.fields && is_field(e, m) {
+            (visible_box(parts, i), true, if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD })
+        } else if find.edges {
+            let top = match (tree.top(i), e.role) {
+                (Some(top), _) => top,
+                (None, Role::Document) => Top::Holder, // where a page begins under a window's own bar
+                _ => continue,
+            };
+            let bar = matches!(e.role, Role::Bar | Role::Document);
+            if (top != Top::Track && e.rect.height() < m.px(16.0)) || (top == Top::Holder && !bar && !tree.starts_near(i, m.px(NEAR))) {
+                continue;
+            }
+            // The rows of a list: its topmost lines.
+            if let (Top::Item, Some(list)) = (top, parent(parts, i)) {
+                let seen = rows.entry(list).or_default();
+                if !seen.contains(&e.rect.top) {
+                    seen.push(e.rect.top);
+                }
+                if seen.len() > ITEMS_PER_LIST {
+                    continue;
+                }
+            }
+            (Rect { top: e.line(m), ..e.rect }, bar || matches!(top, Top::Media | Top::Track), top.weight())
+        } else {
+            continue;
+        };
+        let (x1, x2) = ((rect.left + inset).max(window.left), (rect.right - inset).min(window.right));
+        if !long(x2 - x1) || rect.top < window.top + apart || rect.top > window.bottom - apart {
+            continue;
+        }
+        let id = if e.role == Role::Field { field_id(e) } else { edge_id(e) };
+        lines.push(Line { id, x1, x2, y: rect.top, drawn, weight: weight * by_length(x2 - x1, m.s()) });
+    }
+    lines.sort_by_key(|l| (!l.drawn, l.x1 - l.x2));
+    // What is taken already on each line.
+    let mut taken: Vec<(i32, i32, i32)> = free.iter().map(|s| (s.y, s.x1, s.x2)).collect();
+    let mut out: Vec<(f64, Spot)> = Vec::new();
+    for l in lines {
+        let mut pieces = vec![(l.x1 as f64, l.x2 as f64)];
+        for &(_, a, b) in taken.iter().filter(|(y, ..)| (y - l.y).abs() < apart) {
+            pieces = without(&pieces, a as f64, b as f64);
+        }
+        // A line that is free elsewhere along it keeps that place's id for that place.
+        let mut names = usize::from(free.iter().any(|s| s.id == l.id));
+        for (a, b) in pieces {
+            let (a, b) = (a as i32, b as i32);
+            if !long(b - a) {
+                continue;
+            }
+            let id = if names == 0 { l.id.clone() } else { format!("{}+{names}", l.id) };
+            names += 1;
+            taken.push((l.y, a, b));
+            out.push((l.weight, Spot { by_hand: true, ..edge(id, a, b, l.y, 0, true, 0.0, app) }));
+        }
+    }
+    out.sort_by(|p, q| q.0.total_cmp(&p.0));
+    out.truncate(MAX_BY_HAND);
+    out.into_iter().map(|(_, s)| s).collect()
+}
+
 /// Two edges on one line (a box and a box inside it, a field and its box).
 fn same_line(p: &Spot, q: &Spot) -> bool {
     (p.y - q.y).abs() <= STACKED && p.x1 < q.x2 && q.x1 < p.x2
@@ -1020,6 +1341,7 @@ fn edge(id: String, x1: i32, x2: i32, y: i32, room: i32, stand_only: bool, weigh
         bar: None,
         line: None,
         stand_only,
+        by_hand: false,
         weight,
         app: app.0.to_string(),
         app_name: app.1.to_string(),
@@ -1042,6 +1364,7 @@ mod tests {
             bar: None,
             line: None,
             stand_only: false,
+            by_hand: false,
             weight,
             app: app.into(),
             app_name: app.into(),
@@ -1058,7 +1381,7 @@ mod tests {
         for i in 0..25 {
             spots.push(spot(&format!("l{i}"), w, SpotKind::Line, 0.8, "a.exe"));
         }
-        for i in 0..20 {
+        for i in 0..230 {
             spots.push(spot(&format!("i{i}"), On::Desktop, SpotKind::Edge, 0.5, "explorer.exe"));
         }
         spots.push(spot("x", On::Window(8), SpotKind::Edge, 3.0, "B.EXE"));
@@ -1067,14 +1390,17 @@ mod tests {
         }
         let kept = choose(spots.clone(), &SpotRules::default());
         let ids = |kind: char| kept.iter().filter(|s| s.id.starts_with(kind)).map(|s| s.id.clone()).collect::<Vec<_>>();
-        // Edges: the six heaviest, in their original order.
-        assert_eq!(ids('e'), ["e3", "e4", "e5", "e6", "e7", "e8"]);
+        // Edges: the six heaviest, in their original order; the others are left to a person's hand.
+        let edges = |by_hand: bool| kept.iter().filter(|s| s.id.starts_with('e') && s.by_hand == by_hand).map(|s| s.id.as_str()).collect::<Vec<_>>();
+        assert_eq!((edges(false), edges(true)), (vec!["e3", "e4", "e5", "e6", "e7", "e8"], vec!["e0", "e1", "e2"]));
+        assert!(kept.iter().all(|s| !s.by_hand || s.weight == 0.0));
         // Lines: ten spread over all 25, from the first.
         let lines = ids('l');
         assert_eq!(lines.len(), MAX_LINES);
         assert_eq!((lines[0].as_str(), lines[9].as_str()), ("l0", "l22"));
-        // Icons: the first sixteen.
-        assert_eq!(ids('i').len(), MAX_ICONS);
+        // The desktop's icons: all of them, up to two hundred.
+        let icons = ids('i');
+        assert_eq!((icons.len(), icons[0].as_str(), icons[199].as_str()), (MAX_DESKTOP_ICONS, "i0", "i199"));
         // A taskbar's icons (the Dock's): sixteen, spread along it.
         let dock = ids('d');
         assert_eq!(dock.len(), MAX_ICONS);
@@ -1084,7 +1410,9 @@ mod tests {
         let rules = SpotRules::new(true, false, true, ["b.exe"]);
         let kept = choose(spots, &rules);
         assert!(!kept.iter().any(|s| s.id == "x" || s.id.starts_with('d')));
-        assert_eq!(kept.len(), 6 + 10 + 16);
+        assert_eq!(kept.len(), 6 + 3 + 10 + 200);
+        // Without those by hand they are gone.
+        assert_eq!(choose(kept, &rules.with_by_hand(false)).len(), 6 + 10 + 200);
     }
 
     #[test]
@@ -1156,11 +1484,11 @@ mod tests {
         let window = Rect::new(0, 0, 1000, 800);
         // A button right above the left part, a label far above the right part.
         let cuts = [Rect::new(100, 170, 300, 200), Rect::new(600, 20, 700, 60)];
-        let (a, b, room) = free(50, 950, 200, 5.0, 0.0, &cuts, &window).unwrap();
+        let (a, b, room) = free(50, 950, 200, 5.0, 0.0, 200.0, &cuts, &window).unwrap();
         assert_eq!((a, b), (300, 950));
         assert_eq!(room, 140);
         // Too narrow once the button is out.
-        assert!(free(50, 380, 200, 5.0, 0.0, &cuts, &window).is_none());
+        assert!(free(50, 380, 200, 5.0, 0.0, 200.0, &cuts, &window).is_none());
     }
 
     #[test]
@@ -1220,11 +1548,12 @@ mod tests {
     }
 
     const S: f64 = 5.0;
+    const AT_5: Measure = Measure { unit: 1.0, size: 5.0 };
     const WINDOW: Rect = Rect::new(0, 0, 1000, 800);
-    const ALL: Find = Find { fields: true, edges: true };
+    const ALL: Find = Find { fields: true, edges: true, by_hand: false };
 
     fn spots_of(parts: &[Part]) -> Vec<Spot> {
-        window_spots(parts, &WINDOW, S, ("app.exe", "App"), ALL)
+        window_spots(parts, &WINDOW, AT_5, ("app.exe", "App"), ALL)
     }
 
     fn by_id<'a>(spots: &'a [Spot], id: &str) -> Option<&'a Spot> {
@@ -1406,9 +1735,9 @@ mod tests {
         assert!(by_id(&spots, "edge4").is_none() && by_id(&spots, "field6").is_none());
         assert_eq!(spots[0].id, "field5");
         // Fields only, or edges only.
-        let fields = window_spots(&parts, &WINDOW, S, ("a", "A"), Find { fields: true, edges: false });
+        let fields = window_spots(&parts, &WINDOW, AT_5, ("a", "A"), Find { edges: false, ..ALL });
         assert!(fields.iter().all(|s| s.id.starts_with("field")) && !fields.is_empty());
-        let edges = window_spots(&parts, &WINDOW, S, ("a", "A"), Find { fields: false, edges: true });
+        let edges = window_spots(&parts, &WINDOW, AT_5, ("a", "A"), Find { fields: false, ..ALL });
         assert!(edges.iter().all(|s| s.id.starts_with("edge")) && by_id(&edges, "edge1").is_some());
     }
 
@@ -1445,7 +1774,7 @@ mod tests {
             .collect();
         let found: Vec<Spot> = spots_of(&many).into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
         assert_eq!(found.len(), 9);
-        assert_eq!(choose(found, &SpotRules::default()).len(), MAX_EDGES);
+        assert_eq!(choose(found, &SpotRules::default()).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
     }
 
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
@@ -1471,6 +1800,13 @@ mod tests {
         // the next; they still cover what is behind them (4 stays hidden behind 3).
         assert_eq!(ids(2, &|w| w.id != 3 && w.id != 2), [1, 5]);
 
+        // Behind another one that leaves three eighths of it, and a quarter.
+        let behind = |right: i32| {
+            let windows = [win(1, 2, Rect::new(0, 0, right, 800)), win(2, 1, Rect::new(0, 0, 1000, 800))];
+            (shows_a_third(&windows[0], &windows), shows_a_third(&windows[1], &windows))
+        };
+        assert_eq!((behind(600), behind(700)), ((true, true), (true, false)));
+
         // A Mac screen (points): the foreground window first, then 2 (big) before 1 (small).
         let windows = vec![
             win(1, 5, Rect::new(0, 0, 400, 300)),
@@ -1491,22 +1827,287 @@ mod tests {
         assert_eq!(order(&ours, 4, |_| true).iter().map(|w| w.id).collect::<Vec<_>>(), [2, 1]);
     }
 
+    // ---------- lines by hand, tracks and sizes, on pages like people have open ----------
+
+    const EVERY: Find = Find { fields: true, edges: true, by_hand: true };
+    const SMALL: Measure = Measure { unit: 1.0, size: 3.0 };
+
+    fn small_spots(parts: &[Part]) -> Vec<Spot> {
+        window_spots(parts, &WINDOW, SMALL, ("app.exe", "App"), EVERY)
+    }
+
+    /// The places on the line of an element, free ones first: from, to, height, by hand.
+    fn on_line(spots: &[Spot], id: &str) -> Vec<(i32, i32, i32, bool)> {
+        let mut on: Vec<&Spot> = spots.iter().filter(|s| s.id == id || s.id.starts_with(&format!("{id}+"))).collect();
+        on.sort_by_key(|s| (s.by_hand, s.x1));
+        on.iter().map(|s| (s.x1, s.x2, s.y, s.by_hand)).collect()
+    }
+
+    #[test]
+    fn a_music_page_has_its_picture_its_list_its_bar_its_track_and_its_search_field() {
+        use Role::*;
+        let mut parts = window(&[
+            (Container, None, [0, 0, 1000, 800]),         // 0 the window
+            (Bar, Some(0), [0, 40, 1000, 90]),            // 1 the browser's toolbar
+            (Field, Some(1), [200, 50, 800, 80]),         // 2 its address field
+            (Document, Some(0), [0, 90, 1000, 800]),      // 3 the page
+            (Field, Some(3), [60, 104, 440, 136]),        // 4 the page's search field
+            (Container, Some(3), [0, 150, 1000, 700]),    // 5 what is under it
+            (Image, Some(5), [30, 180, 270, 420]),        // 6 the big picture
+            (Label, Some(5), [300, 190, 500, 220]),       // 7
+            (Button, Some(5), [300, 380, 400, 420]),      // 8 "Play"
+            (Label, Some(5), [30, 452, 90, 472]),         // 9 the list's column headers
+            (Label, Some(5), [500, 452, 560, 472]),       // 10
+            (Container, Some(5), [30, 480, 970, 700]),    // 11 the list
+            (Item, Some(11), [30, 480, 970, 540]),        // 12 its songs
+            (Item, Some(11), [30, 540, 970, 600]),        // 13
+            (Item, Some(11), [30, 640, 970, 700]),        // 14
+            (Bar, Some(3), [0, 700, 1000, 800]),          // 15 the bar at the bottom
+            (Button, Some(15), [480, 712, 520, 752]),     // 16 play and pause
+            (Label, Some(15), [230, 766, 290, 782]),      // 17 the times beside...
+            (Track, Some(15), [300, 764, 700, 784]),      // 18 ...the song's progress
+            (Label, Some(15), [710, 766, 770, 782]),      // 19
+        ]);
+        parts[4].search = true;
+        let spots = small_spots(&parts);
+        // The picture: free, with room up to the top of what holds it.
+        assert_eq!(on_line(&spots, "edge6"), [(34, 266, 180, false)]);
+        assert_eq!(by_id(&spots, "edge6").unwrap().room, Some(30));
+        // The search field is 14 px under the browser's toolbar: by hand.
+        assert_eq!(on_line(&spots, "field4"), [(64, 436, 104, true)]);
+        // The line above the first song: free but where a column's header stands right above it.
+        assert_eq!(on_line(&spots, "edgeb"), [(560, 966, 480, false), (34, 560, 480, true)]);
+        // The bar at the bottom: the songs reach down to it, so by hand, from side to side.
+        assert_eq!(on_line(&spots, "edgef"), [(4, 996, 700, true)]);
+        // The progress: on the drawn line in its element's middle, free on one side of the button
+        // over it, by hand under it and on the other.
+        assert_eq!(on_line(&spots, "edge12"), [(520, 696, 771, false), (304, 520, 771, true)]);
+        // By hand means: nobody is drawn there (no weight), nobody fits there on its own (no room).
+        let bar = by_id(&spots, "edgef").unwrap();
+        assert_eq!((bar.weight, bar.room, bar.stand_only, bar.kind), (0.0, Some(0), true, SpotKind::Edge));
+        assert!(spots.iter().all(|s| s.by_hand == (s.weight == 0.0)));
+        // The free ones come first, whatever else there is.
+        assert!(spots.windows(2).all(|w| w[0].by_hand <= w[1].by_hand));
+        // Without the switch there is nothing by hand, and the free ones are the same.
+        let free: Vec<Spot> = window_spots(&parts, &WINDOW, SMALL, ("app.exe", "App"), Find { by_hand: false, ..EVERY });
+        assert_eq!(free, spots.iter().filter(|s| !s.by_hand).cloned().collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_chat_has_its_message_box_and_the_line_under_its_header() {
+        use Role::*;
+        let parts = window(&[
+            (Container, None, [0, 0, 1000, 800]),       // 0
+            (Container, Some(0), [240, 0, 1000, 800]),  // 1 the chat beside the channels
+            (Bar, Some(1), [240, 40, 1000, 90]),        // 2 its header
+            (Label, Some(2), [260, 55, 400, 75]),       // 3
+            (Container, Some(1), [240, 90, 1000, 720]), // 4 the messages
+            (Item, Some(4), [240, 90, 1000, 200]),      // 5
+            (Label, Some(5), [300, 100, 900, 190]),     // 6
+            (Item, Some(4), [240, 600, 1000, 715]),     // 7
+            (Label, Some(7), [300, 610, 900, 700]),     // 8
+            (Field, Some(1), [260, 735, 980, 775]),     // 9 the message box
+        ]);
+        let spots = small_spots(&parts);
+        // The last message ends 20 px above the box: too tight to go there, not to be put there.
+        assert_eq!(on_line(&spots, "field9"), [(264, 976, 735, true)]);
+        // The line under the header, where the messages begin.
+        assert_eq!(on_line(&spots, "edge4"), [(244, 996, 90, true)]);
+    }
+
+    #[test]
+    fn a_mail_list_is_no_staircase_by_hand_either() {
+        use Role::*;
+        let mut rows = vec![
+            (Container, None, [0, 0, 1000, 800]),
+            (Bar, Some(0), [0, 40, 1000, 90]),
+            (Container, Some(0), [0, 90, 1000, 790]),
+        ];
+        rows.extend((0..10).map(|k| (Item, Some(2), [0, 100 + 60 * k, 1000, 160 + 60 * k])));
+        let spots = small_spots(&window(&rows));
+        // The line above the first mail, and the topmost two rows.
+        let lines: Vec<i32> = spots.iter().filter(|s| s.by_hand).map(|s| s.y).collect();
+        assert_eq!((lines.contains(&90), lines.contains(&100), lines.contains(&160), lines.contains(&220)), (true, true, true, false), "{lines:?}");
+    }
+
+    #[test]
+    fn a_shop_has_every_card_in_a_row() {
+        use Role::*;
+        // Four cards side by side with their pictures right at the top, a second row under them.
+        let mut parts = vec![(Container, None, [0, 0, 1000, 800]), (Container, Some(0), [20, 200, 980, 780])];
+        for (k, y) in [(0, 200), (1, 200), (2, 200), (3, 200), (0, 500), (1, 500)] {
+            let (card, x) = (parts.len(), 20 + 245 * k);
+            parts.push((Item, Some(1), [x, y, x + 225, y + 280]));
+            parts.push((Image, Some(card), [x, y + 10, x + 225, y + 200]));
+            parts.push((Label, Some(card), [x + 10, y + 220, x + 200, y + 240]));
+        }
+        let spots = small_spots(&window(&parts));
+        let at = |x: i32, y: i32| spots.iter().any(|s| (s.y - y).abs() <= 10 && s.x1 <= x && x <= s.x2);
+        for (x, y) in [(130, 200), (375, 200), (620, 200), (865, 200), (130, 500), (375, 500)] {
+            assert!(at(x, y), "the card at {x}, {y}");
+        }
+    }
+
+    #[test]
+    fn an_article_has_its_pictures_but_no_lines_through_its_text() {
+        use Role::*;
+        let parts = window(&[
+            (Document, None, [0, 40, 1000, 800]),     // 0 the page
+            (Container, Some(0), [200, 60, 800, 800]), // 1 the column
+            (Label, Some(1), [200, 80, 800, 200]),     // 2 a paragraph
+            (Image, Some(1), [200, 260, 800, 500]),    // 3 a picture with room above
+            (Label, Some(1), [200, 510, 800, 640]),    // 4 its caption and text
+            (Image, Some(1), [200, 645, 800, 790]),    // 5 a picture right under text
+        ]);
+        let spots = small_spots(&parts);
+        assert_eq!(on_line(&spots, "edge3"), [(204, 796, 260, false)]);
+        assert_eq!(by_id(&spots, "edge3").unwrap().room, Some(60));
+        assert_eq!(on_line(&spots, "edge5"), [(204, 796, 645, true)]);
+        // Text is no line to stand on.
+        assert!(!spots.iter().any(|s| s.id == "edge2" || s.id == "edge4"), "{spots:?}");
+    }
+
+    #[test]
+    fn a_track_is_stood_on_where_its_bar_is_drawn_however_tall_its_element_is() {
+        use Role::*;
+        let line = |rect: [i32; 4]| window(&[(Track, None, rect)])[0].line(AT_5);
+        assert_eq!(line([100, 400, 500, 420]), 407);
+        assert_eq!(line([100, 400, 500, 418]), 406);
+        // One no thicker than its bar: its own top.
+        assert_eq!((line([100, 400, 500, 406]), line([100, 400, 500, 403])), (400, 400));
+        // At 200 % the bar is twice as thick.
+        assert_eq!(window(&[(Track, None, [100, 400, 500, 440])])[0].line(Measure { unit: 2.0, size: 3.0 }), 414);
+        // A thin one in a box of its own no taller than it: free all the same, with room up to
+        // what holds that box. Not one that stands upright.
+        let parts = window(&[
+            (Container, None, [0, 0, 1000, 800]),
+            (Container, Some(0), [100, 300, 900, 600]),
+            (Container, Some(1), [200, 400, 800, 404]),
+            (Track, Some(2), [200, 400, 800, 404]),
+            (Track, Some(1), [850, 400, 870, 590]),
+        ]);
+        let spots = small_spots(&parts);
+        let bar = by_id(&spots, "edge3").expect("the bar");
+        assert_eq!((bar.x1, bar.x2, bar.y, bar.room, bar.stand_only, bar.by_hand), (204, 796, 400, Some(100), true, false));
+        assert!(by_id(&spots, "edge4").is_none());
+    }
+
+    #[test]
+    fn places_are_measured_with_the_smallest_on_screen_and_say_how_much_room_they_have() {
+        use Role::*;
+        // 25 px between a text and the picture under it; the page's column is 100 px wide.
+        let parts = window(&[
+            (Container, None, [0, 0, 1000, 800]),
+            (Label, Some(0), [100, 200, 200, 275]),
+            (Image, Some(0), [100, 300, 200, 400]),
+        ]);
+        let at = |size: f64| window_spots(&parts, &WINDOW, Measure { unit: 1.0, size }, ("a", "A"), EVERY);
+        // Size 3 fits (21 px tall, 54 px wide): a place, with the room it really has.
+        let small = at(3.0);
+        assert_eq!(on_line(&small, "edge2"), [(104, 196, 300, false)]);
+        assert_eq!(by_id(&small, "edge2").unwrap().room, Some(25));
+        // Size 5 is too tall for it (35 px): by hand only. Size 6 is too wide, too (108 px).
+        assert_eq!(on_line(&at(5.0), "edge2"), [(104, 196, 300, true)]);
+        assert!(at(6.0).is_empty());
+        // On a screen at 200 % everything is twice as big: the same answer.
+        let twice: Vec<Part> = parts.iter().map(|p| Part { rect: Rect::new(p.rect.left * 2, p.rect.top * 2, p.rect.right * 2, p.rect.bottom * 2), ..p.clone() }).collect();
+        let big = window_spots(&twice, &Rect::new(0, 0, 2000, 1600), Measure { unit: 2.0, size: 3.0 }, ("a", "A"), EVERY);
+        assert_eq!(on_line(&big, "edge2"), [(208, 392, 600, false)]);
+        // What is a line to people doesn't depend on who is on screen: a card whose title starts
+        // 25 px under its top.
+        let card = window(&[(Container, None, [0, 0, 1000, 800]), (Container, Some(0), [100, 300, 900, 500]), (Label, Some(1), [120, 325, 400, 345])]);
+        assert!(by_id(&small_spots(&card), "edge1").is_some());
+        // Nor does how far legs may hang: at size 3 a taller one may still come and sit there.
+        let close = window(&[(Container, None, [0, 0, 1000, 800]), (Container, Some(0), [100, 300, 900, 500]), (Label, Some(1), [120, 312, 400, 332])]);
+        assert!(by_id(&small_spots(&close), "edge1").unwrap().stand_only);
+    }
+
+    #[test]
+    fn lines_close_together_count_once_and_the_window_keeps_its_own_top() {
+        use Role::*;
+        let parts = window(&[
+            (Container, None, [0, 0, 1000, 800]),       // 0
+            (Label, Some(0), [0, 270, 1000, 295]),      // 1 right above all of it
+            (Container, Some(0), [0, 300, 1000, 500]),  // 2 a box
+            (Container, Some(2), [10, 303, 990, 490]),  // 3 a box in it, 3 px down
+            (Image, Some(3), [20, 305, 420, 480]),      // 4 a picture 5 px down
+            (Button, Some(3), [500, 306, 700, 330]),    // 5 a button 6 px down
+            (Container, Some(0), [0, 4, 1000, 30]),     // 6 the window's top is 4 px above it
+            (Label, Some(6), [10, 8, 200, 24]),         // 7
+        ]);
+        let mut lines: Vec<(String, i32, i32, i32)> = small_spots(&parts).into_iter().filter(|s| s.by_hand).map(|s| (s.id, s.x1, s.x2, s.y)).collect();
+        lines.sort_by_key(|l| (l.3, l.1));
+        // The picture surely draws its line, so it stands for the stretch it covers; the longer
+        // box has the rest. The box in it and the button lie less than 6 px from one of them,
+        // the button's top exactly 6 px from the box's: a line of its own.
+        let ids: Vec<(&str, i32, i32, i32)> = lines.iter().map(|(id, a, b, y)| (id.as_str(), *a, *b, *y)).collect();
+        assert_eq!(ids, [("edge2", 416, 996, 300), ("edge4", 24, 416, 305), ("edge5", 504, 696, 306)]);
+    }
+
+    #[test]
+    fn forty_lines_by_hand_are_kept_on_a_window_and_what_is_one_place_too_many() {
+        use Role::*;
+        // A wall of pictures: ten rows of ten, each row right under the one above.
+        let mut parts = vec![(Container, None, [0, 0, 1000, 800])];
+        for k in 0..100 {
+            let (x, y) = (100 * (k % 10), 60 + 72 * (k / 10));
+            parts.push((Image, Some(0), [x, y, x + 100, y + 70]));
+        }
+        let found = small_spots(&window(&parts));
+        assert_eq!(found.iter().filter(|s| s.by_hand).count(), MAX_BY_HAND);
+        // The first row has room above: ten free places of which a window keeps six; the other
+        // four stay as places by hand, with the room they have.
+        let on: Vec<Spot> = found.into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
+        assert_eq!(on.iter().filter(|s| !s.by_hand).count(), 10);
+        let kept = choose(on.clone(), &SpotRules::default());
+        let (hand, free): (Vec<&Spot>, Vec<&Spot>) = kept.iter().partition(|s| s.by_hand);
+        assert_eq!((free.len(), hand.len()), (MAX_EDGES, MAX_BY_HAND));
+        let over: Vec<&&Spot> = hand.iter().filter(|s| s.y == 60).collect();
+        assert_eq!(over.len(), 4);
+        assert!(over.iter().all(|s| s.weight == 0.0 && s.room != Some(0)));
+        // Switched off: the six, and nothing by hand.
+        let kept = choose(on, &SpotRules::default().with_by_hand(false));
+        assert!(kept.len() == MAX_EDGES && kept.iter().all(|s| !s.by_hand));
+    }
+
+    #[test]
+    fn the_smallest_size_wakes_the_finder_only_when_it_changes_and_never_goes_below_three() {
+        let control = AppsControl::default();
+        let woken = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = Arc::clone(&woken);
+        control.set_waker(Some(Box::new(move || {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        })));
+        assert_eq!(control.size(), 5.0);
+        assert!(control.set_size(4.0) && !control.set_size(4.0));
+        assert!(control.set_size(1.0));
+        assert_eq!(control.size(), SMALLEST);
+        assert!(!control.set_size(2.0), "still three");
+        assert!(control.set_size(f64::NAN), "nobody on screen: the default");
+        assert_eq!((control.size(), woken.load(std::sync::atomic::Ordering::SeqCst)), (5.0, 3));
+    }
+
     // ---------- web pages ----------
 
     #[test]
     fn pages_are_off_until_switched_on_one_by_one() {
         let rules = SpotRules::default();
-        assert!(rules.app_on("discord.exe") && !rules.page_on("discord.exe") && !rules.page_chosen("discord.exe"));
+        assert!(rules.app_on("discord.exe") && !rules.page_on("discord.exe", Engine::Chromium) && rules.page_chosen("discord.exe").is_none());
         let rules = SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["Discord.exe ", "chrome.exe", " ", "discord.exe"]);
-        assert!(rules.page_on("DISCORD.EXE"));
+        assert!(rules.page_on("DISCORD.EXE", Engine::Chromium));
         // The app's own switch wins over its page's, and "Inside apps" over both.
-        assert!(rules.page_chosen("chrome.exe") && !rules.page_on("chrome.exe"));
+        assert!(rules.page_chosen("chrome.exe") == Some(true) && !rules.page_on("chrome.exe", Engine::Chromium));
         let inside_off = SpotRules::new(true, true, false, Vec::<String>::new()).with_pages(["discord.exe"]);
-        assert!(!inside_off.page_on("discord.exe"));
+        assert!(!inside_off.page_on("discord.exe", Engine::Chromium) && !inside_off.page_on("com.example.mail", Engine::WebKit));
         // Kept sorted without doubles, so equal switches compare equal; pages are part of them.
         assert_eq!(rules, SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["chrome.exe", "discord.exe"]));
         assert_ne!(SpotRules::default(), SpotRules::default().with_pages(["discord.exe"]));
-        assert!(!SpotRules::new(false, false, false, Vec::<String>::new()).with_pages(["discord.exe"]).page_on("discord.exe"));
+        assert!(!SpotRules::new(false, false, false, Vec::<String>::new()).with_pages(["discord.exe"]).page_on("discord.exe", Engine::Chromium));
+        // Where nobody chose, the engine decides; a choice wins over it, off over on.
+        let rules = SpotRules::default().with_pages(["both", "on"]).with_pages_off(["Com.Example.Mail", "both"]);
+        let on = |app: &str| (rules.page_on(app, Engine::Chromium), rules.page_on(app, Engine::WebKit));
+        assert_eq!((on("nobody"), on("on"), on("com.example.mail"), on("both")), ((false, true), (true, true), (false, false), (false, false)));
+        assert_ne!(rules, rules.clone().with_pages_off(["both"]));
     }
 
     #[test]
@@ -1572,12 +2173,14 @@ mod tests {
         for p in page.iter_mut() {
             p.id += 100;
         }
-        let all = join_page(&own, &page);
+        let all = join_page(&own, &page, 0);
         let parents: Vec<Option<usize>> = all.iter().map(|p| p.parent).collect();
         assert_eq!(parents, [None, Some(0), Some(1), Some(0), Some(3), Some(3)]);
         assert_eq!((all[3].role, all[4].rect), (Document, Rect::new(100, 110, 500, 300)));
         // Nothing of the window read (a page hosted by another app): the page alone.
-        assert_eq!(join_page(&[], &page), page);
+        assert_eq!(join_page(&[], &page, 0), page);
+        // In a part of the window that isn't the window itself.
+        assert_eq!(join_page(&own, &page, 1)[own.len()].parent, Some(1));
         // The address bar stays a field with the page under it. Not the picture right under the
         // toolbar (a companion there would cover the toolbar); the one further down, with room
         // up to the first picture.

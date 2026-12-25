@@ -35,6 +35,13 @@ function world(...windows) {
   };
 }
 const FULL_SCREEN = world([0, MENU_BAR, SCREEN.width, SCREEN.height]);
+/// The same with widgets on the desktop behind the windows, by their cards ({ id: [left, top, right, bottom] }), as the host
+/// tells them (system/widgets.rs): `room` for one with another one close above it.
+const withWidgets = (w, cards, room = {}) => ({ ...w,
+  surfaces: [...w.surfaces, ...Object.entries(cards).map(([id, [l, t, r]]) => ({ id: `widget:${id}:top`, ownerId: `widget:${id}`, kind: 'edge', x1: l + 12, x2: r - 12, y: t, weight: 2,
+    ...(id in room && { room: room[id] }) }))],
+  occluders: [...w.occluders, ...Object.entries(cards).map(([id, [l, t, r, b]]) => ({ id: `widget:${id}`, z: 1, l, t, r, b }))],
+});
 /// The same with a Dock along the bottom, or down the left side, which full screen takes away.
 const DOCK = 70;
 const docked = (w, side = 'bottom') => ({ ...w, floor: { ...w.floor, ...(side === 'left' ? { x1: DOCK } : { y: BOTTOM - DOCK }) } });
@@ -175,6 +182,82 @@ test('let go on or just above a window\'s top edge, they land on it', async t =>
   }
 });
 
+test('let go above an icon, wherever on a full desktop it is, they land on it, and fall when the icons are hidden', async t => {
+  // Icons as macOS lays them out, from the upper right corner down, column by column; the first two columns full of screenshots.
+  const ICON = 64, WIDE = 90, pictures = Array.from({ length: 70 }, (_, i) => ({ id: i, x: 1430 - 110 * Math.floor(i / 8), y: 60 + 110 * (i % 8) }));
+  const icons = { surfaces: pictures.map(({ id, x, y }) => ({ id: `desktop:icon${id}:top`, ownerId: 'desktop', kind: 'edge', x1: x - WIDE / 2, x2: x + WIDE / 2, y: y + 6, weight: 8 / 70, app: 'com.apple.finder' })),
+    occluders: [{ id: 'desktop', z: 0, l: 0, t: 0, r: 0, b: 0 }] };
+  const desk = (w, shown = true) => (shown ? { ...w, surfaces: [...w.surfaces, ...icons.surfaces], occluders: [...w.occluders, ...icons.occluders] } : w);
+  const d = await desktop(t, ['bit'], desk(world()));
+  const [me] = d.cast, tall = rows(me) * SIZE;
+  await d.run(500);
+  // At the right side, in the middle and among the last of them: above it, on its top, and with its top across the body.
+  for (const { id, x, y } of [1, 7, 12, 33, 68].map(i => pictures[i])) for (const below of [-30, 0, tall - 5]) {
+    d.show(desk(world()));
+    assert.equal(await drop(d, me, x, y + 6 + below), `desktop:icon${id}:top`, `icon ${id}, feet ${below} px below its top`);
+    // They are hidden again: it falls from there.
+    d.show(desk(world(), false));
+    await d.run(66);
+    assert.ok(me.moving && me.y < BOTTOM, 'falling');
+    assert.ok(await d.until(() => standsOn(me) === 'floor', 15000));
+  }
+  // With all of it in front of the picture: past that one, onto the next below.
+  d.show(desk(world()));
+  assert.equal(await drop(d, me, pictures[2].x, pictures[2].y + ICON), 'desktop:icon3:top');
+  // A widget lies over an icon: nobody lands on what it hides.
+  const { x, y } = pictures[12];
+  d.show(withWidgets(desk(world()), { a: [x - 100, y - 10, x + 64, y + 154] }));
+  assert.equal(await drop(d, me, x, y - 14), 'widget:a:top');
+  assert.equal(chooses(me).has('desktop:icon12:top'), false);
+});
+
+// One at a time: a card is so narrow that nobody else goes there while one is on it.
+for (const id of ['bit', 'snowman']) {
+  test(`a widget on the desktop is a place like a window's top, behind the windows (${id})`, async t => {
+    const TOP = 400, card = (x, y) => [x, y, x + 164, y + 164], shown = withWidgets(world(), { a: card(618, TOP) });
+    const d = await desktop(t, [id], shown);
+    const [me] = d.cast, tall = rows(me) * SIZE;
+    await d.run(500);
+    for (const below of [-150, -20, 0, 5, tall - 1]) assert.equal(await drop(d, me, 700, TOP + below), 'widget:a:top', `feet ${below} px below its top`);
+    assert.equal(me.y, TOP);
+    // Somebody drags the widget away: whoever is on it goes along.
+    const x = me.x;
+    for (let k = 1; k <= 10; k++) {
+      d.show(withWidgets(world(), { a: card(618 + 20 * k, TOP + 10 * k) }));
+      await d.run(33);
+      assert.deepEqual([Math.round(me.x - x), me.y], [20 * k, TOP + 10 * k]);
+    }
+    assert.equal(standsOn(me), 'widget:a:top');
+    // It is taken off the desktop.
+    d.show(world());
+    await d.run(66);
+    assert.ok(me.moving && me.y < TOP + 200, 'falling from where it was');
+    assert.ok(await d.until(() => standsOn(me) === 'floor', 15000));
+
+    // Below its top or beside it: down to the floor.
+    d.show(shown);
+    assert.equal(await drop(d, me, 700, TOP + tall + 5), 'floor', 'all of it below the top');
+    assert.equal(await drop(d, me, 850, TOP - 5), 'floor', 'beside the widget');
+    assert.ok(chooses(me).has('widget:a:top'), 'from there it goes up by itself');
+    // A window in front of it: past it, and on the window's top as ever.
+    d.show(withWidgets(world([400, TOP - 100, 1100, 780]), { a: card(618, TOP) }));
+    assert.equal(await drop(d, me, 700, TOP - 5), 'floor', 'in front of the window that hides it');
+    assert.equal(chooses(me).has('widget:a:top'), false);
+    assert.equal(await drop(d, me, 700, TOP - 120), 'win:0:top');
+  });
+
+  test(`two widgets, one below the other: only who fits between them goes there (${id})`, async t => {
+    const d = await desktop(t, [id], world());
+    const [me] = d.cast, needs = (rows(me) + 2) * SIZE;
+    await d.run(500);
+    for (const [room, fits] of [[needs, true], [needs - 1, false]]) {
+      d.show(withWidgets(world(), { a: [618, 300, 782, 464], b: [618, 464 + room, 782, 628 + room] }, { b: room }));
+      assert.equal(chooses(me).has('widget:b:top'), fits, `${room} px of room`);
+      assert.equal(await drop(d, me, 700, 464 + room), fits ? 'widget:b:top' : 'floor', 'let go there');
+    }
+  });
+}
+
 test('they go up to an ordinary window on their own', async t => {
   const d = await desktop(t, ['bit', 'qubit', 'snowman'], world([400, 280, 1100, 780]));
   const been = new Set();
@@ -286,7 +369,8 @@ test('on their way when the window goes full screen, they fall from where they a
 
 test('where there is no room for the nightcap, they sleep without it', async t => {
   const d = await desktop(t, ['clawd'], world([400, 280, 1100, 780])), [me] = d.cast;
-  d.runtime.setCompanion('clawd', { does: { bed: false } });
+  // (None of its own things either: it would finish the one it is at before it sleeps.)
+  d.runtime.setCompanion('clawd', { does: { bed: false, ...Object.fromEntries(me.design.moves.idle.map(id => [id, false])) } });
   await d.run(100);
   // Clawd is 5 rows tall, and the cap stands 5 rows up as it goes on: with room for 8, and for 10.
   for (const [room, head] of [[8 * SIZE, 'none'], [10 * SIZE, 'nightcap']]) {

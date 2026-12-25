@@ -22,6 +22,13 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
+//! - `installed_apps(own) -> Vec<InstalledApp>`: the apps installed on this computer, in no order and some
+//!   maybe twice (`installed::in_order` sorts that out), without our own (`own`: this copy's identifier). It reads
+//!   the disk: not on the main thread. What can't be read is missing; nothing on a network share is looked at.
+//! - `installed_icon(place, size) -> Option<Vec<u8>>`: the icon of one of them (`InstalledApp::place`), as
+//!   `app_icon` gives it. It can take a moment too.
+//! - `open_page(address) -> Result<(), String>`: that web page in the person's browser. It can take a moment
+//!   (the browser starts), so not on the main thread.
 //! - macOS only, `trusted() -> bool`: whether the app has the Accessibility permission, which
 //!   spots inside apps need (asked at most once a second; never prompts).
 //! - `idle_ms() -> u64`: time since the last keyboard or mouse input anywhere. No key logging.
@@ -61,8 +68,10 @@
 //!
 //! `AppWindow::id` is the system's window handle (HWND on Windows, CGWindowID on macOS).
 //! `z` is shared by windows and taskbars of one snapshot: unique, higher is further in front.
+//! Behind them are the desktop's widgets (`WIDGETS_Z`) and its icons (0).
 //! In a world, a window is `win:<id in hex>` (owner and occluder id), its top edge
-//! `win:<id in hex>:top`, a taskbar `taskbar:<id in hex>`.
+//! `win:<id in hex>:top`, a taskbar `taskbar:<id in hex>`, a widget `widget:<id in hex>`, its top
+//! `widget:<id in hex>:top`.
 //!
 //! # Spots inside apps
 //!
@@ -75,24 +84,24 @@
 //! - Only when `WatchOptions::apps` is set (`AppParts` says which kinds), on a thread of its own:
 //!   accessibility calls cross into other apps and can block.
 //! - **Geometry only**: rectangles, what kind of control something is, whether a field is a
-//!   password field. Never names, values or text, and never a web page's content (a browser
-//!   builds a page's accessibility tree for any client that reaches into it, which costs it a lot:
-//!   read a browser only through its own controls, and nothing when its layout isn't the known
-//!   one). Password fields, our own windows and apps out of reach are skipped quietly.
+//!   password field. Never names, values or text, and never into a web page whose app's pages aren't
+//!   on (a browser builds a page's accessibility tree for any client that reaches into it, which
+//!   costs it a lot: read it only through its own controls then, and nothing when its layout isn't
+//!   the known one). Password fields, our own windows and apps out of reach are skipped quietly.
 //! - **Pace** from `WatchOptions::control` (`spots::AppsControl`): `AppsPace::Off` means no calls
 //!   at all (nobody on screen, locked, asleep, display off, paused); otherwise
 //!   `spots::Cadence::at(pace)` gives how often to look (foreground window first and most often,
 //!   slower on battery), and `spots::backoff` how long to leave alone an app that failed or was
 //!   slow.
 //! - **The user's switches** (`SpotRules` in `WatchOptions::control`, set from the settings):
-//!   desktop icons, the taskbar's search box, inside apps, and each program on its own (by
-//!   `Spot::app`). What they switch off is not read at all: a program's windows are passed over
+//!   desktop icons, the taskbar's search box, inside apps, the lines by hand, and each program on
+//!   its own (by `Spot::app`). What they switch off is not read at all: a program's windows are passed over
 //!   before any accessibility call, and with everything off nothing is called. A change applies
 //!   at once: what was switched off is gone from the next snapshot, what was switched on is
 //!   looked at on the finder's next wake-up.
-//! - **Web pages** are read only for a program whose page the user switched on
-//!   (`SpotRules::page_on`, off by default: reading a page turns on the app's own accessibility
-//!   until it quits), only while its window is the one in front, only the visible part, capped, on
+//! - **Web pages** are read only for a program whose pages are on (`SpotRules::page_on`: what the
+//!   user chose for it, else `Engine::pages_on`: reading a page turns on the app's own accessibility
+//!   until it quits, which costs Chromium the most), only while its window is the one in front, only the visible part, capped, on
 //!   change and at most once a second (`spots::page_step`), never while it moves (`spots::Scroll`:
 //!   while it scrolls its spots go, after one jump they stay). Their elements
 //!   go through the same `window_spots` (a browser's with its own toolbar, `spots::join_page`).
@@ -105,11 +114,15 @@
 //! - The shared geometry is in `spots.rs`: `free` (where a companion's body covers nothing, and
 //!   the room above), `merge_lines` / `line_seats` / `scrolled` / `full_rows` (lines of text), the
 //!   website's rules (`web/page-world.js`) in short; and `window_spots`, the tops of fields and
-//!   every other free edge in a window, from its elements as `Part`s: a system module only says
-//!   what each element is (`Role`), where it is and what holds it, and gets the same spots.
+//!   every other free edge in a window, and the clear lines where a companion covers something
+//!   (`Spot::by_hand`: a person may put one there, nobody goes there on its own), from its
+//!   elements as `Part`s: a system module only says what each element is (`Role`), where it is
+//!   and what holds it, and gets the same spots. They are measured with the smallest size on
+//!   screen (`AppsControl::size`), and each says how much room it has, so a larger companion
+//!   stands only where it fits.
 //!
 //! In a world (`to_world_in`) a spot becomes a runtime surface: `Edge` an `edge` (with `room`,
-//! and `sit: false` when `stand_only`), `Bar` a `pill` (it hops down inside and leans on the
+//! `sit: false` when `stand_only`, and `byHand` when only a person puts somebody there), `Bar` a `pill` (it hops down inside and leans on the
 //! right end; its size follows the bar's height), `Line` a `text` seat (`at: 'x1'`, `inside`,
 //! its size from the line's height). A spot on a window belongs to that window (`win:<id>`:
 //! hidden by what is in front of it, and text is reached from inside it); desktop icons belong to
@@ -124,9 +137,9 @@ mod windows_apps;
 #[cfg(windows)]
 mod windows_session;
 #[cfg(windows)]
-pub use self::windows::{idle_ms, power, presses, snapshot, typed_ms, watch, Watcher};
+pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, watch, Watcher};
 #[cfg(windows)]
-pub use self::windows_apps::{app_icon, program_file, take_stats as take_apps_stats};
+pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
@@ -134,22 +147,24 @@ pub use self::windows_session::{watch_session, SessionWatcher};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, power, presses, program_file, snapshot, take_apps_stats, typed_ms, watch, watch_session,
-    SessionWatcher, Watcher,
+    app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
+    watch, watch_session, SessionWatcher, Watcher,
 };
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
 pub use self::macos::trusted;
 
-// (The Mac reads no pages and no boxes inside a window yet. Windows uses all of it, and says so when it doesn't.)
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub mod installed;
+mod picture;
 pub mod spots;
 #[cfg(test)]
 mod tests;
+mod widgets;
 
 pub use crate::geometry::Rect;
-pub use self::spots::{app_key, AppsControl, AppsPace, SpotRules};
+pub use self::spots::{app_key, AppsControl, AppsPace, Engine, SpotRules};
+pub use self::widgets::Widget;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -228,10 +243,36 @@ pub struct Snapshot {
     /// Places inside apps, on desktop icons and on taskbars (`WatchOptions::apps`), as
     /// `spots::choose` keeps them. Only spots on windows and taskbars of this snapshot.
     pub spots: Vec<Spot>,
+    /// A person may put a companion where it covers something (`SpotRules::by_hand`), also on a
+    /// place with less room than it needs. Set together with the spots.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
     /// Windows of this snapshot that show web content, as the finder told them apart
-    /// (`WatchOptions::apps`; none on macOS yet).
+    /// (`WatchOptions::apps`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub web: Vec<WebWindow>,
+    /// What lies above the windows and below our overlays: a palette, a small player kept in front. Presses there are
+    /// for it, though ours come first. macOS only: on Windows such a window lies above the overlays and gets its presses.
+    /// Of a change of this alone the watcher tells once in a while (`macos/watch.rs`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<Rect>,
+    /// The widgets on the desktop, behind every window (macOS only). The watcher leaves them out when the desktop's icons
+    /// are switched off (`SpotRules::icons`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub widgets: Vec<Widget>,
+    /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub desktops: Vec<Desktop>,
+}
+
+/// A monitor's desktop with its icons.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Desktop {
+    /// `Monitor::id`.
+    pub monitor: String,
+    /// Stage Manager hides the icons there just now.
+    pub icons_hidden: bool,
 }
 
 impl Snapshot {
@@ -246,7 +287,6 @@ impl Snapshot {
 /// apart before anything in it is read. Its program's page can be switched on
 /// (`SpotRules::page_on`), and the app is listed in the settings once such a window was in front,
 /// even before companions have been in it.
-#[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebWindow {
@@ -255,8 +295,10 @@ pub struct WebWindow {
     /// Its program, as `Spot::app` and `Spot::app_name`.
     pub app: String,
     pub app_name: String,
-    /// A browser: it has controls of its own that are read without its page (Chrome's and Edge's
-    /// address bar). Otherwise all it shows is its page.
+    /// What draws it.
+    pub engine: Engine,
+    /// It has controls of its own that are read without its page (a browser's address bar, a mail
+    /// app's lists). Otherwise all it shows is its page.
     pub browser: bool,
     /// It is the window in front, as pages are read (the foreground window).
     pub front: bool,
@@ -290,8 +332,9 @@ impl AppParts {
     pub const ALL: AppParts = AppParts { desktop: true, taskbar: true, controls: true, edges: true, text: true };
 }
 
-/// A companion's default size (pixels of the screen per pixel of its drawing at 100 %): the
-/// finders measure what fits with it; the engine checks each companion's own size (`room`).
+/// A companion's default size (pixels of the screen per pixel of its drawing at 100 %). Places
+/// inside windows are measured with the smallest size on screen instead (`spots::Measure`); the
+/// engine checks each companion's own size (`room`).
 pub const DEFAULT_SIZE: f64 = 5.0;
 
 /// A place found through the system's accessibility interface. Geometry in desktop units (see
@@ -317,6 +360,9 @@ pub struct Spot {
     pub line: Option<i32>,
     /// `Edge`: legs hanging over the edge would cover what is right under it: stand only.
     pub stand_only: bool,
+    /// `Edge`: a companion covers something there, or it is one place too many on its window.
+    /// Nobody goes there on its own (its `weight` is 0), but whoever is put there by hand stays.
+    pub by_hand: bool,
     pub weight: f64,
     /// The program, the key of the per-app switches: its executable's file name on Windows
     /// (`chrome.exe`), its bundle id on macOS (`com.google.Chrome`). Compared without case.
@@ -395,6 +441,12 @@ pub struct World {
     pub floor: Floor,
     pub surfaces: Vec<Surface>,
     pub occluders: Vec<Occluder>,
+    /// `Snapshot::over` on this monitor (`overIn` in engine/world.js).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<Bounds>,
+    /// `Snapshot::by_hand` (`byHand` in engine/world.js).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -443,6 +495,9 @@ pub struct Surface {
     pub pill: Option<Bounds>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_side: Option<&'static str>,
+    /// Only for who is put there (`Spot::by_hand`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
     /// The program it belongs to (`Spot::app`), for the log and per-app switches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
@@ -465,6 +520,7 @@ impl Surface {
             at: None,
             pill: None,
             wall_side: None,
+            by_hand: false,
             app: None,
         }
     }
@@ -506,7 +562,7 @@ const FLOOR_CLEARANCE: f64 = 2.0;
 /// biggest size (10 logical pixels each: size 8 made Huge). Edges lower down stay whole.
 const CUTOUT_REACH: f64 = 400.0;
 
-/// Desktop icons' owner: behind every window (its occluder has no area and z 0).
+/// Desktop icons' owner: behind every window and widget (its occluder has no area and z 0).
 const DESKTOP_KEY: &str = "desktop";
 
 pub fn window_key(id: u64) -> String {
@@ -515,6 +571,10 @@ pub fn window_key(id: u64) -> String {
 
 pub fn taskbar_key(id: u64) -> String {
     format!("taskbar:{id:x}")
+}
+
+pub fn widget_key(id: u64) -> String {
+    format!("widget:{id:x}")
 }
 
 /// The runtime's world for the overlay on `monitor_id` in its logical pixels, or `None` when
@@ -592,6 +652,18 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         }
     }
 
+    for w in &snapshot.widgets {
+        let Some(seen) = w.bounds.intersect(&m.bounds) else { continue };
+        let key = widget_key(w.id);
+        if let Some(top) = widgets::top(w, &snapshot.widgets, m) {
+            let weight = widgets::weight(snapshot.widgets.len());
+            let mut s = Surface::new(format!("{key}:top"), key.clone(), "edge", x(top.x1), x(top.x2), y(w.bounds.top), weight);
+            s.room = top.room.map(|r| (r as f64 / scale).floor());
+            surfaces.push(s);
+        }
+        occluders.push(Occluder { id: key, z: widgets::WIDGETS_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
+    }
+
     // Spots inside apps, on desktop icons and taskbars: where the point they stand on lies on
     // this monitor, clipped to it.
     let mut on_desktop = false;
@@ -615,6 +687,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             SpotKind::Edge => {
                 let mut s = Surface::new(format!("{id}:top"), owner, "edge", x1, x2, y(spot.y), spot.weight);
                 s.sit = spot.stand_only.then_some(false);
+                s.by_hand = spot.by_hand;
                 s
             }
             SpotKind::Bar => {
@@ -650,8 +723,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
+    let over = snapshot.over.iter().filter_map(|r| r.intersect(&m.bounds));
+    let over = over.map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) }).collect();
+
     let ceiling = y(m.work.top).clamp(0.0, height);
-    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders })
+    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, over, by_hand: snapshot.by_hand })
 }
 
 /// Every surface made to keep companions out of the monitor's cutouts (`[left, top, right,

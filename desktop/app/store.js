@@ -14,7 +14,7 @@ const MEMBERSHIP = 'onScreen';
 const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
-const WEATHER = ['weather.started', 'weather.often', 'weather'];
+const WEATHER = ['weather.started', 'weather.often', 'weather.balls', 'weather.bottom', 'weather'];
 // Whether a click on a companion opens the settings window: one key per companion,
 // `desktop.clickOpens.<id>`, 'true' or 'false'. Until it is switched, it is on for the companions
 // of the first start (the app's default cast) and off for everyone else.
@@ -53,12 +53,17 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
   // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other.
   const sending = new Set(), waiting = new Map(), whenSent = [];
-  const unsent = new Set();                          // keys whose last change the app didn't take
+  const unsent = new Set();                          // keys whose last change the app didn't take: this page has it, the app another
+  const taken = new Map(cache);                      // what the app has. (What it refused and somebody took back is that again: nothing is unsaved)
   function push(key, value) {
+    unsent.delete(key);                              // (what becomes of this one counts now)
     const keys = WEATHER.includes(key) ? WEATHER : [key], lane = keys[0];
     if (sending.has(lane)) { waiting.set(key, value); return; }
     sending.add(lane);
-    Promise.resolve().then(() => send(key, value)).then(() => unsent.delete(key), e => { unsent.add(key); report(e); }).finally(() => {
+    Promise.resolve().then(() => send(key, value)).then(() => { taken.set(key, value); }, e => {
+      if (cache.get(key) === value && taken.get(key) !== value) unsent.add(key);   // (else something came after it, from here or from another page)
+      report(e);
+    }).finally(() => {
       sending.delete(lane);
       const next = keys.find(k => waiting.has(k));
       if (!next) {
@@ -73,9 +78,12 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   // Resolves once every change made here has gone to the app, those that wait for one before them
   // too, to the keys whose last change failed. A page that goes away sends nothing more.
   const allSent = () => (sending.size ? new Promise(done => whenSent.push(done)) : Promise.resolve([...unsent]));
+  // The same as it is right now, without waiting: the keys whose last change failed, and one for each change the app hasn't answered for yet.
+  const refused = () => [...unsent], underWay = () => [...sending, ...waiting.keys()];
 
-  // The runtime's storage contract: synchronous string get/set.
+  // The runtime's storage contract: synchronous string get/set, and which keys aren't saved (its isSaved asks that).
   const storage = {
+    unsaved: () => allSent(),
     get(key, fallback = null) {
       if (key === MEMBERSHIP) return fallback;
       return cache.has(key) ? cache.get(key) : fallback;
@@ -83,7 +91,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     set(key, value) {
       if (key === MEMBERSHIP) return;
       value = String(value);
-      if (cache.get(key) === value) return;
+      if (cache.get(key) === value && !unsent.has(key)) return;   // (the same once more, after the app didn't take it: another try)
       cache.set(key, value);
       if (!applying) push(key, value);
     },
@@ -102,15 +110,31 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     if (options && now.alive !== options.alive && !frozen) storage.set(KEYS.alive, String(now.alive));
     options = now;
   }
+  // What the app has of a companion is in this page's words from here on. It can have it in others: nothing as long as nobody chose
+  // anything, or what an older version wrote.
+  function noteCompanion(id) {
+    const key = `companion.${id}`;
+    if (!runtime.isReady(id, { moves: false }) || cache.get(key) !== taken.get(key)) return;
+    const { worn, ...its } = runtime.getCompanion(id);
+    taken.set(key, JSON.stringify(its));
+  }
   function bind(rt) {
     runtime = rt;
     options = rt.getOptions();
-    return rt.on('change', change => { if (change.type === 'options') noteOptions(); });
+    for (const id of rt.getCompanions()) noteCompanion(id);
+    return rt.on('change', change => {
+      if (change.type === 'options') noteOptions();
+      else if (change.type === 'designs' && change.how === 'added') noteCompanion(change.id);
+    });
   }
 
   // A change from another page: kept, and applied to the runtime without being sent again.
   function apply(key, value) {
-    if (key === MEMBERSHIP || cache.get(key) === value) return;
+    if (key === MEMBERSHIP) return;
+    unsent.delete(key);                              // (what this page has is what the app has again)
+    waiting.delete(key);                             // (nor does it send an older one after it)
+    taken.set(key, value);
+    if (cache.get(key) === value) return;
     applying++;
     try {
       cache.set(key, value);
@@ -124,8 +148,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [started, often, kind] = WEATHER.map(k => cache.get(k));
-        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0 } });
+        const [started, often, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
+        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
@@ -213,7 +237,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, allSent, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
+    storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
     overFullScreen, setOverFullScreen, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

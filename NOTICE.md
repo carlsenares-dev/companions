@@ -1,6 +1,6 @@
 # Characters and credits
 
-The [MIT license](LICENSE) covers this project's code, including the code that draws and animates the companions. It does not cover the third-party characters and logos that the code draws: they aren't ours to license, and all rights in them stay with their owners. Some have terms of their own, listed below.
+The [GNU Affero General Public License v3.0 only](LICENSE) covers this project's code (Copyright (c) 2026 Ares Empire), including the code that draws and animates the companions. It does not cover the third-party characters and logos that the code draws: they aren't ours to license, and all rights in them stay with their owners. Some have terms of their own, listed below.
 
 Companions is a free fan project by Ares Empire. It makes no money: no ads, no donations for the characters, and nothing sold. It is not affiliated with or endorsed by any of the owners below.
 
@@ -8,7 +8,7 @@ The characters and logos represented here are:
 
 - **Anthropic**: Clawd, from Claude Code.
 - **Google**: Chrome (Chromie and its variants), the Gmail skin for Maili, and Android and its robot (credit below; Android is a trademark of Google LLC).
-- **Microsoft**: Terminal and PowerShell (Termi), File Explorer (Foldi), Office's Clippy, Recycle Bin (Binny), Paint (Painty), Visual Studio Code (Codi and its Insiders skin), Excel (including its older Office icon looks), Word (including its classic icon looks and WordArt), and Teams (including its Classic icon).
+- **Microsoft**: Office's Clippy, Visual Studio Code (Codi and its Insiders skin), Excel (including its older Office icon looks), Word (including its classic icon looks and WordArt), and Teams (including its Classic icon).
 - **Spotify**: Spoti and its logo variants.
 - **Discord**: Disco, based on the Clyde logo.
 - **Dynalist Inc.**: Obsidian, based on its purple crystal app icon, including its classic crystal look.
@@ -22,7 +22,18 @@ The characters and logos represented here are:
 
 Ticki, Rubber Duck and Maili's plain envelope represent generic objects: an alarm clock, a rubber duck and a mail envelope. Giga is a generic USB stick: USB is a trademark of USB Implementers Forum, named here only to describe it, and no USB logo is used.
 
-Bit (also the app's icon), Spark, Beep, Byte, Cursor (after the everyday arrow pointer), Memo (a sticky note), Giga (a USB stick), Qubit, Packet, RGB, Voxel, Glyph (a letter of the app's own pixel font), Corner (a screen saver tile), Unread (a notification badge), Lag, Dusk (a drop shadow) and Almost (a progress bar), the Critters (Barley, Pudding, Paprika, Nibbles, Mallow, Peanut, Pippin, Yuzu, Pebble, Nugget, Dewdrop, Poco, Noodle, Ringo, Domino, Truffle, Clover, Nimbus, Popcorn, Puddle, Polly, Bloop, Lychee, Maple, Tun, Lodger, Coo, Marigold and Kapow), the Monsters (Mortimer, Xylo, Dollop and Bobbin) and the Objects (Mocha, Prickle, Yoyo, Lefty, Origami, Mixtape, Lull, Matryoshka and Clack), are this project's own characters. The gods and creatures of mythology come from the old myths and belong to no one, and so do the figures of folklore: Santa Claus and his reindeer, St. Nikolaus, Father Christmas, Ded Moroz, the Christmas elf, Krampus and the Perchten, the Easter Bunny, the snowman, the Gingerbread Man, the leprechaun, the jack-o'-lantern, Anansi, Ratatoskr, Nessie, the Kasa-obake, the Baku, the Jiangshi, the Wolpertinger, the hut on chicken legs from the tales of Baba Yaga, the Heinzelmännchen of Cologne, the Estonian kratt, the blue jackal of the Panchatantra (Nila), the kappa and the ahuizotl, all drawn here our own way.
+Bit (also the app's icon), Spark, Beep, Byte, Cursor (after the everyday arrow pointer), Memo (a sticky note), Giga (a USB stick), Qubit, Packet, RGB, Voxel, Glyph (a letter of the app's own pixel font), Corner (a screen saver tile), Unread (a notification badge), Lag, Dusk (a drop shadow), Almost (a progress bar), Termi (a terminal window), Foldi (a folder), Binny (a waste-paper basket) and Painty (a painter's palette), the Critters (Barley, Pudding, Paprika, Nibbles, Mallow, Peanut, Pippin, Yuzu, Pebble, Nugget, Dewdrop, Poco, Noodle, Ringo, Domino, Truffle, Clover, Nimbus, Popcorn, Puddle, Polly, Bloop, Lychee, Maple, Tun, Lodger, Coo, Marigold and Kapow), the Monsters (Mortimer, Xylo, Dollop and Bobbin) and the Objects (Mocha, Prickle, Yoyo, Lefty, Origami, Mixtape, Lull, Matryoshka and Clack), Ninety (after the general idea of the snake games: a line of squares that grows), Oops (a mine with tiles and numbers of our own, after the general idea of the old puzzle) and Nota Bot (a check box with a label, in a drawing and colors of our own: no service's sign or name), are this project's own characters. The gods and creatures of mythology come from the old myths and belong to no one, and so do the figures of folklore: Santa Claus and his reindeer, St. Nikolaus, Father Christmas, Ded Moroz, the Christmas elf, Krampus and the Perchten, the Easter Bunny, the snowman, the Gingerbread Man, the leprechaun, the jack-o'-lantern, Anansi, Ratatoskr, Nessie, the Kasa-obake, the Baku, the Jiangshi, the Wolpertinger, the hut on chicken legs from the tales of Baba Yaga, the Heinzelmännchen of Cologne, the Estonian kratt, the blue jackal of the Panchatantra (Nila), the kappa and the ahuizotl, all drawn here our own way.
+
+These Classics come from old books and stories and two paintings in the public domain. We drew them ourselves, not after any film, series, actor or game, and have nothing to do with any of those:
+
+- **Cheshire Cat**: after Lewis Carroll's *Alice's Adventures in Wonderland* (1865), not after any illustration. Its words are from the book ("We're all mad here. I'm mad. You're mad.").
+- **Pinocchio**: after Carlo Collodi's *The Adventures of Pinocchio* (1883), from the book's own description.
+- **Sherlock Holmes**: after Arthur Conan Doyle's stories (1887–1927) and the look of Sidney Paget's drawings for them (1891 on). The few quotes are from the stories.
+- **Dracula**: after Bram Stoker's *Dracula* (1897). His words and habits are from the book, the look is our own.
+- **Frankenstein's Monster**: after Mary Shelley's *Frankenstein; or, The Modern Prometheus* (1818). His ways and his first words are from the book, the look is our own.
+- **Cthulhu**: after H. P. Lovecraft's *The Call of Cthulhu* (1928). The few words of its call and the stars that have to be right are from the story, the look and the size are our own.
+- **Skrik**: after Edvard Munch's *The Scream* (1893).
+- **Mona Lisa**: after Leonardo da Vinci's painting (around 1503), drawn by us in pixels, not from any photo of it.
 
 Credits for the mascots:
 

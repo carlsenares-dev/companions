@@ -11,6 +11,9 @@
 import { clockNow } from '../clock.js';
 import { animate, clamp, lerp, rand, easeOut, easeInOut } from '../core.js';
 import { buildCompanion } from '../rig.js';
+import { square } from '../pixels.js';
+import { drawingOf } from '../drawings.js';
+import { inkAt } from '../ink.js';
 import { evilLook } from '../skins.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -37,10 +40,13 @@ const ORDER = ['legL', 'legR', 'broom', 'rake', 'ladle', 'bucket'];       // put
 const centered = px => {
   const cs = px.map(q => q[0]), rs = px.map(q => q[1]);
   const c = Math.round((Math.min(...cs) + Math.max(...cs)) / 2), r = Math.round((Math.min(...rs) + Math.max(...rs)) / 2);
-  return px.map(([x, y, t]) => [x - c, y - r, t]);
+  return px.map(([x, y, t, ink]) => square(x - c, y - r, t, ink));
 };
-const rowsPx = rows => centered(rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, '@' + ch]]))));
-const flipped = rows => rows.map(row => [...row].reverse().join(''));
+// The squares of its drawing with that key (ink.js), from its row `from` down, or of its mirror image.
+const squaresOf = (body, key, { from = 0, flipped = false } = {}) => centered(drawingOf(body, key).slice(from).flatMap((row, r) => [...row].flatMap((_, c) => {
+  const at = flipped ? row.length - 1 - c : c;
+  return row[at] === '.' ? [] : [square(c, r, '@' + row[at], inkAt(body, key, at, from + r))];
+})));
 
 // The pixels of each piece; its lights as `eyes` says.
 export function toolArt(me, eyes = 'center', variant = null) {
@@ -49,8 +55,8 @@ export function toolArt(me, eyes = 'center', variant = null) {
     outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: 'front', face: 1, ...shape }, clockNow());
   const under = -(shape.bh + shape.leg) + HEAD, whole = rig.layers?.length ? rig.layers.filter(l => l.px).flatMap(l => l.px) : rig.px;
   // (Its middle is that of the bucket, not of a hat on it.)
-  const bucket = whole.filter(q => q[1] < under).map(([c, r, t]) => [c, r - under + HEAD / 2, t]);
-  return { look, bucket, broom: rowsPx(body.art.slice(HEAD)), rake: rowsPx(body.arms.art), ladle: rowsPx(body.arms.artR), legL: rowsPx(body.legs.art), legR: rowsPx(flipped(body.legs.art)) };
+  const bucket = whole.filter(q => q[1] < under).map(([c, r, t, ink]) => square(c, r - under + HEAD / 2, t, ink));
+  return { look, bucket, broom: squaresOf(body, 'front', { from: HEAD }), rake: squaresOf(body, 'arm'), ladle: squaresOf(body, 'armR'), legL: squaresOf(body, 'leg'), legR: squaresOf(body, 'leg', { flipped: true }) };
 }
 
 const latest = new WeakMap();             // companion -> its pieces now (a move cut short lets go of older ones a moment later)

@@ -16,12 +16,16 @@ import { SKINS, skinsFor, lookFor, holdSkins } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
 import { baseOf } from '../engine/travel.js';
+import { duelOn } from '../engine/duel.js';
+import { dance } from '../engine/together.js';
+import { busyIn } from '../engine/world.js';
 import { paintBubble } from '../engine/speech.js';
 import { tick } from '../engine/core.js';
 import { loadApart } from '../engine/load-apart.js';
-import { wave as waveAct } from '../engine/acts.js';
-import { drawPortrait as paintPortrait } from '../ui/portrait.js';
-import { GROUP_ORDER } from '../ui/content.js';
+import { wave as waveAct, restBox, boxesAhead } from '../engine/acts.js';
+import { drawPortrait as paintPortrait } from '../ui/draw-portrait.js';
+import { shows } from '../engine/lost.js';
+import { GROUP_ORDER } from '../ui/groups.js';
 import { swatchBackground } from '../ui/swatches.js';
 import { catalog, load } from './designs.js';
 import { loadLanguage } from './languages.js';
@@ -30,12 +34,17 @@ import { frameClock, guardFrames } from './clock.js';
 import { namespaced, forget, prefixOf } from './storage.js';
 import { createOverlay } from './overlay.js';
 import { loadMenu } from './menu.js';
+import { loadDirected, loadMade } from './on-demand.js';
+import paint from '../runtime/paint-source.js';
 import { createPageWorld } from './page-world.js';
 import { reading } from './dom.js';
 import { createStill } from './still.js';
 
 export const VERSION = '0.1.0';
 const MOTIONS = ['moving', 'still', 'hidden'];
+// ms without a known control under it until it takes clicks again: one that jumps about over a wide one comes to parts
+// of it that nobody has asked about yet.
+const GIVES = 500;
 const DEFAULTS = { size: 4, phoneSize: 3, activity: 'calm', gatherings: 'normal' };
 // Who comes when the page doesn't say: Bit, the app's face (or the first companion there is).
 const FACE = 'bit';
@@ -139,7 +148,6 @@ function embedWorld(world, { corner, typing }) {
     },
     // (What goes wrong in a look the page's changes bring is left to the next frame, which looks itself: guardFrames.)
     subscribe: changed => world.subscribe(() => { try { changed(); } catch { /* there */ } }),
-    clearFloor: scale => world.clearFloor(scale),
     colorAt: (x, y) => world.colorAt(x, y),
     destroy: () => world.destroy(),
   };
@@ -156,6 +164,11 @@ const typesIn = (node, dom) => node instanceof Element && !dom.matches(node, 'co
 function install() {
   const events = new Map();
   let current = null, starting = null, destroying = null, lastOptions = {};
+  const orders = {};                                // companion -> the latest setOnScreen() for it
+  // The companions the page brings itself (made.js), once it has asked for one: a promise.
+  let made = null;
+  const ofPage = { runtime: () => current?.runtime, starting: () => starting, paint };
+  const madePart = () => (made ??= loadMade().then(m => m.createMade(ofPage), e => { made = null; throw e; }));
   const tag = document.currentScript;               // the bundle's own <script>; null in an ES module
   const fromTag = tagOptions(tag);
 
@@ -192,30 +205,52 @@ function install() {
     const prefix = prefixOf(options.storage), store = namespaced('localStorage', prefix), visit = namespaced('sessionStorage', prefix);
     // Every companion is listed; only those on screen load now (their designs and moves), the others
     // when they're put on screen, and all designs when a menu needs their pictures.
-    const list = await catalog(), names = new Map(list.map(c => [c.id, c.name]));
+    const own = await made?.then(m => m.designs(), () => {}) || {};
+    const list = [...await catalog(), ...Object.values(own)], ids = new Set(list.map(c => c.id));
     const phone = isPhone(), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const chosen = choose(options, list.map(c => c.id), store, phone);
+    const chosen = choose(options, [...ids], store, phone);
     const scroll = ['fall', 'ride'].includes(options.scroll) ? options.scroll : 'fall';
     if (options.scroll !== undefined && options.scroll !== scroll) warn(`scroll "${options.scroll}" is not one of fall, ride; using fall.`);
-    const designs = await loadApart(load, chosen.companions, { moves: true });   // (the runtime asks again for one that fails, and says so)
+    // (The runtime asks again for one that fails, and says so.)
+    const designs = { ...await loadApart(load, chosen.companions.filter(id => !own[id]), { moves: true }), ...own };
     // Reduced motion starts still (no moves of their own, no parties or games, no moving skins)
     // until the visitor picks Moving in the sheet; that choice, like Still and Hidden, lasts the visit.
     let motion = MOTIONS.includes(visit.get('motion')) ? visit.get('motion') : reduced ? 'still' : 'moving';
     let typing = false, regions = [], sheet = null, menu = null, sheetWanted = false, gone = false;
     const holds = new Set();
     const listeners = new AbortController(), signal = listeners.signal;
-    // The overlay takes the runtime's own (with the parts of each that take clicks), the page hears of the boxes.
-    const showRegions = list => { regions = list.map(r => regionOf(r)); overlay.setRegions(list); emit('hitRegions', regions); };
+    // The overlay takes the runtime's own (with the parts of each that take clicks), but of nobody who is in the way of a
+    // control; the page hears of the boxes of all.
+    const showRegions = list => { regions = list.map(r => regionOf(r)); overlay.setRegions(list.filter(r => !inTheWay(all[r.id]))); emit('hitRegions', regions); };
     // (Without a good frame nobody knows where they are: the pointer is the page's again.)
     const frames = guardFrames(frameClock(30), { missed: () => showRegions([]), over: leave });
 
     const overlay = createOverlay({ nonce: options.nonce, button: options.settingsButton !== false,
-      nameOf: id => names.get(id) || id, onOpen: opener => openSettings(opener) });
+      nameOf: id => all[id].design.name, onOpen: opener => openSettings(opener) });
     undo.push(() => overlay.destroy());
-    const pageWorld = createPageWorld({ exclude: [overlay.host], riders: scroll === 'ride' ? () => onScreen.flatMap(me =>
+    // Whoever isn't on its way somewhere is asked about, whatever it does there (a nap; in a duel nobody is on its way).
+    // One over a control that is known gives its own clicks up, all of them, until the control has gone or it has left: it
+    // may not be able to leave (asleep, held by the page, in a duel), or needn't: only something it has on or holds up for a
+    // while is over it (a nightcap, a stretch), not its body (bodyAt in engine/companion.js). In the visitor's hand it keeps them.
+    const spots = new WeakMap(), giving = new WeakMap();   // the spot each was last on; when it was last over a control
+    const boxOf = me => {
+      if (me.anchor) spots.set(me, { id: baseOf(me.anchor).id, kind: me.anchor.ledge.kind });
+      return { ...(me.anchor ? restBox(me) : { ...me.bbox, b: Math.min(me.bbox.b, me.y) }), ...(spots.get(me) || { id: '' }) };
+    };
+    const stays = me => me.bbox && !me.held && (duelOn()?.fighters.includes(me) || (!me.dest && !me.along));
+    // (And where one is going, and under the edge where it may sit down: known before it is there.)
+    const ahead = me => (me.held ? [] : boxesAhead(me).map(box => ({ ...box, id: baseOf(me.dest || me.anchor).id, kind: (me.dest || me.anchor).ledge.kind })));
+    const resting = () => [...onScreen.filter(stays).map(boxOf), ...onScreen.flatMap(ahead)];
+    function inTheWay(me) {
+      const t = performance.now(), gives = () => t - giving.get(me) < GIVES, box = me.bbox && !me.held && (gives() || stays(me)) && boxOf(me);
+      if (!box || !pageWorld.asked(box)) return false;
+      if (busyIn(box)) giving.set(me, t);
+      return gives();
+    }
+    const pageWorld = createPageWorld({ exclude: [overlay.host], resting, riders: scroll === 'ride' ? () => onScreen.flatMap(me =>
       [me.anchor, me.dest].filter(Boolean).flatMap(spot => [spot.ledge.id, baseOf(spot).id])) : null });
     undo.push(() => pageWorld.destroy());
-    const initialSpots = startingSpots(phone ? options.phone?.spots ?? options.spots : options.spots, pageWorld, new Set(names.keys()));
+    const initialSpots = startingSpots(phone ? options.phone?.spots ?? options.spots : options.spots, pageWorld, ids);
     const world = embedWorld(pageWorld, { corner: overlay.corner, typing: () => typing });
     // Still (still.js) places companions itself wherever the runtime would move them on its own.
     const still = createStill({ on: () => motion === 'still', ride: scroll === 'ride' });
@@ -224,8 +259,7 @@ function install() {
     // The language: 'auto' (unless the visitor chose one in the sheet) takes the page's own first
     // (the option or data-language, else <html lang>), then the browser's. Each language's texts
     // are a file of their own, loaded only when it's the one in use.
-    const languages = { load: loadLanguage,
-      preferred: () => [options.language, document.documentElement.lang, ...(navigator.languages || [])].filter(Boolean) };
+    const languages = { load: loadLanguage, page: () => [options.language, document.documentElement.lang] };
     // Newcomers start on the page's own spots (the floor only when there are none); in Still
     // without the puff and the hop.
     const runtime = await createRuntime({
@@ -241,7 +275,10 @@ function install() {
     // or the visitor's Hidden.
     const pauseFor = (reason, on) => {
       if (on) holds.add(reason); else holds.delete(reason);
-      try { if (holds.size) runtime.pause(); else runtime.resume(); } catch (e) { leave(e); }
+      try {
+        if (!holds.size) runtime.resume();
+        else { runtime.pause(); overlay.setRegions([]); }   // (nobody looks what is under them now: clicks are the page's until the next frame)
+      } catch (e) { leave(e); }
     };
     const applyAlive = () => {
       const alive = motion === 'moving' && !typing;
@@ -309,12 +346,12 @@ function install() {
       overlay.setHidden(motion === 'hidden' && !showing.size);
       pauseFor('hidden', motion === 'hidden' && !showing.size);
     }
-    async function showMe(id, key, { with: partner = null } = {}) {
+    async function showMe(id, key, { with: partner = null, step } = {}) {
       const show = { begun: false }, count = () => { showing.add(show); motionHolds(); };
       const off = runtime.on('showMe', e => { if (e.playing && e.id === id && e.key === key) { show.begun = true; count(); } });
       count();
       try {
-        return await runtime.showMe.run(id, key, { with: partner, puff: motion !== 'moving' });
+        return await runtime.showMe.run(id, key, { with: partner, puff: motion !== 'moving', step });
       } finally {
         off();
         showing.delete(show);
@@ -331,10 +368,11 @@ function install() {
       if (!overlay.portrait) return;
       const me = cast[0] || Object.values(all)[0];
       if (me) paintPortrait(overlay.portrait, me, { room: 2 });
-      else runtime.ready(faceOf([...names.keys()]), { moves: false }).catch(e => console.error(e));
+      else runtime.ready(faceOf([...ids]), { moves: false }).catch(e => console.error(e));
     };
     let size = runtime.getOptions().size, hits = [];
     undo.push(
+      shows(() => { if (overlay.portrait) overlay.portrait.width = overlay.portrait.width; paintOpener(); }),   // (set up anew: lost.js)
       runtime.on('click', detail => emit('click', detail)),
       runtime.on('change', change => {
         // The runtime keeps the levels and who's on screen; the size is kept here.
@@ -407,7 +445,7 @@ function install() {
     if (!holds.size) runtime.start();
 
     return {
-      runtime,
+      runtime, world: pageWorld, dance, emit,      // (the last three for directed.js)
       scroll,
       get motion() { return motion; },
       get regions() { return regions; },
@@ -477,9 +515,18 @@ function install() {
     },
 
     // Settings, as the runtime keeps them (runtime/README.md), plus the Pause choice as `motion`.
-    setOnScreen: (id, on) => need().runtime.setOnScreen(id, on),
+    // With { place: { on, x, rest } } it is put at that very point, or not at all: a promise of whether it is (directed.js).
+    setOnScreen(id, on, { place } = {}) {
+      const page = need(), order = orders[id] = {};           // (the latest call for a companion wins)
+      return on && place ? loadDirected().then(m => m.putAt(page, id, place, () => page === current && orders[id] === order))
+        : page.runtime.setOnScreen(id, on);
+    },
+    // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.
+    party: async options => (await loadDirected()).party(need(), options),
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),
     getCompanion: id => need().runtime.getCompanion(loaded(id)),
+    // A level and switches the page wants of it for a while, never saved and not in its settings; null takes them back.
+    forNow: (id, wants) => need().runtime.forNow(id, wants),
     getCompanions: () => need().runtime.getCompanions(),
     getOptions: () => ({ ...need().runtime.getOptions(), motion: need().motion, scroll: need().scroll }),
     setOptions(next = {}) {
@@ -489,6 +536,10 @@ function install() {
       if (Object.keys(rest).length) run.runtime.setOptions(rest);
     },
 
+    // Companions of the page's own, made in the pixel editor or from a player skin (made.js checks them): promises.
+    addDesign: async design => (await madePart()).add(design),
+    removeDesign: async id => (await madePart()).remove(id),
+
     // What a page's own menu needs, without importing the engine. Every companion is listed (id,
     // name, group); its description, portrait, skins, outfits and settings need its design: load()
     // brings them (all by default).
@@ -496,7 +547,8 @@ function install() {
       const { runtime } = need(), on = new Set(runtime.inspect.cast.map(me => me.design.id));
       return runtime.catalog().map(c => ({ ...c, onScreen: on.has(c.id) }));
     },
-    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: false }),
+    // (A few come in files of their own, as when they go on screen. More take less in the one with every design.)
+    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: ids?.length < 9 }),
     groups() {
       const groups = [...new Set(api.designs().map(d => d.group))];
       return groups.sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));
@@ -538,7 +590,8 @@ function install() {
     // It does that now, once, with the partner `with` if it needs one (one not on the page visits for
     // it). A promise: true once it played, false when it couldn't. In Still it plays and they hold
     // still again; in Hidden they show for it and are hidden again.
-    showMe: (id, key, options) => need().showMe(id, key, options),
+    // With { place } it goes to that point by one of its ways to travel (true once it's there).
+    showMe: (id, key, options) => (options?.place ? loadDirected().then(m => m.goTo(need(), id, key, options)) : need().showMe(id, key, options)),
   };
 
   if (tag && tag.dataset.autostart !== 'false') start().catch(e => console.error('Companions could not start:', e));

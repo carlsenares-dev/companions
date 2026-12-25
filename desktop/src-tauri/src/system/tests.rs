@@ -40,7 +40,7 @@ fn bar(id: u64, monitor: &str, bounds: Rect, edge: Edge, auto_hide: bool, z: u32
 }
 
 fn desktop(monitors: Vec<Monitor>, windows: Vec<AppWindow>, taskbars: Vec<Taskbar>) -> Snapshot {
-    Snapshot { monitors, windows, taskbars, foreground: None, active: None, fullscreen: Vec::new(), spots: Vec::new(), web: Vec::new() }
+    Snapshot { monitors, windows, taskbars, ..Snapshot::default() }
 }
 
 /// Both monitors with their bottom taskbars (z 50 and 49, in front of every window).
@@ -171,9 +171,9 @@ fn inset_trims_both_ends_and_drops_edges_too_short() {
 
 #[test]
 fn the_floor_counts_less_than_any_place_on_a_window_or_the_desktop() {
-    // The lightest of each: a window's top, a list row's short edge, a line's end, one of the
-    // most desktop icons there can be.
-    let lightest = [EDGE_WEIGHT, spots::WEIGHT_ITEM * 0.75, spots::WEIGHT_LINE, spots::WEIGHT_ICONS / spots::MAX_ICONS as f64];
+    // The lightest of each: a window's top, a list row's short edge, a line's end; and the desktop's icons,
+    // which share their weight.
+    let lightest = [EDGE_WEIGHT, spots::WEIGHT_ITEM * 0.75, spots::WEIGHT_LINE, spots::WEIGHT_ICONS];
     assert!(lightest.iter().all(|&w| FLOOR_WEIGHT < w), "{lightest:?}");
     let snap = two_monitors(Vec::new());
     assert_eq!(to_world(&snap, PRIMARY, 0.0).unwrap().floor.weight, FLOOR_WEIGHT);
@@ -403,6 +403,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         bar: None,
         line: None,
         stand_only: false,
+        by_hand: false,
         weight: 1.5,
         app: "app.exe".into(),
         app_name: "App".into(),
@@ -459,6 +460,12 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
             "weight": 1.5, "room": 30.0, "sit": false, "app": "app.exe"
         })
     );
+
+    // A line only a person puts somebody on says so.
+    snap.spots = vec![Spot { by_hand: true, weight: 0.0, ..spot("edge2", On::Window(0x2a), SpotKind::Edge, 200, 600, 300) }];
+    let json = serde_json::to_value(to_world(&snap, PRIMARY, 0.0).unwrap()).unwrap();
+    let line = json["surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "win:2a:edge2:top").unwrap().clone();
+    assert_eq!((&line["byHand"], &line["weight"]), (&serde_json::json!(true), &serde_json::json!(0.0)));
 }
 
 #[test]
@@ -504,4 +511,17 @@ fn the_full_screen_window_in_use_is_the_one_with_the_keyboard_that_fills_its_scr
     assert_eq!(snap.full_screen_in_use(), Some(1));
     snap.foreground = Some(2);
     assert_eq!(snap.full_screen_in_use(), None, "someone works on the other screen meanwhile");
+}
+
+#[test]
+fn what_lies_over_the_windows_is_told_in_page_pixels_where_it_is_on_the_monitor() {
+    let mut snap = two_monitors(vec![win(1, 1, Rect::new(100, 100, 900, 700))]);
+    let world = |snap: &Snapshot, id: &str| serde_json::to_value(to_world(snap, id, 0.0).unwrap()).unwrap();
+    assert!(world(&snap, PRIMARY).get("over").is_none(), "nothing there, nothing said");
+    // One on the first monitor, one across both.
+    snap.over = vec![Rect::new(200, 300, 440, 420), Rect::new(-100, 520, 80, 620)];
+    let there = |l: f64, t: f64, r: f64, b: f64| serde_json::json!({ "l": l, "t": t, "r": r, "b": b });
+    assert_eq!(world(&snap, PRIMARY)["over"], serde_json::json!([there(200.0, 300.0, 440.0, 420.0), there(0.0, 520.0, 80.0, 620.0)]));
+    assert_eq!(world(&snap, LAPTOP)["over"], serde_json::json!([there(1456.0, 320.0, 1536.0, 400.0)]));
+    assert_eq!(world(&snap, PRIMARY)["occluders"], world(&two_monitors(snap.windows.clone()), PRIMARY)["occluders"], "it hides nothing");
 }

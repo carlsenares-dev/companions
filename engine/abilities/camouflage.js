@@ -9,7 +9,7 @@
 // A host that can't tell gets a soft, shimmering, half see-through octopus instead.
 //
 // camouflage(me, color) is only how it's drawn (like a coat of paint: paintover.js): its own skin
-// and settings stay as they are, and changing its skin meanwhile simply ends it.
+// and settings stay as they are, and choosing another skin meanwhile simply ends it.
 
 import { clockNow, later } from '../clock.js';
 import { wait, rand, clamp, hash, lerp, tick } from '../core.js';
@@ -18,6 +18,7 @@ import { standHere, happyHop } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { colorAt } from '../world.js';
 import { lightness, ramp, mixHex } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
 import * as fx from '../particles.js';
 
 const IN = 1300, OUT = 1000;      // ms the change takes, there and back
@@ -33,8 +34,14 @@ const alphaHex = a => Math.round(a * 255).toString(16).padStart(2, '0');
 // Its look matching `color` ('#RRGGBB', or null: shimmering and half see-through). The change
 // starts now; set the returned state's outAt (a time) to change back, which takes OUT ms.
 export function camouflage(me, color) {
-  const own = me.look.camo?.own || me.look;               // a fresh change starts from its own look
-  const state = { own, color, inAt: clockNow(), outAt: Infinity };
+  if (me.look.camo) takeOff(me, me.look.camo);            // a fresh change starts from its own look
+  const state = { color, inAt: clockNow(), outAt: Infinity, make: own => blending(me, state, own), end: () => takeOff(me, state) };
+  layOver(me, state);
+  return state;
+}
+// `own` as far as it has changed.
+function blending(me, state, own) {
+  const { color } = state;
   const k = now => clamp((now - state.inAt) / IN, 0, 1) * (1 - clamp((now - state.outAt) / OUT, 0, 1));
   // Where the change has got to: rippling out from its middle (rows count up from its feet), a
   // little uneven, flickering at the front.
@@ -66,9 +73,9 @@ export function camouflage(me, color) {
     const glint = hash(c + 30, r + 30, Math.floor(now / 240)) < 0.035;
     return sheen || glint ? mixHex(hex, 1.6) + alphaHex(glint ? 0.85 : 0.62) : hex + alphaHex(SEE);
   };
-  const look = { ...own, camo: state };
-  look.color = (tag, c, r, now) => {
-    const base = own.color(tag, c, r, now);
+  const look = Object.assign(Object.create(own), { camo: state });
+  look.color = (tag, c, r, now, ink) => {
+    const base = own.color(tag, c, r, now, ink);
     if (k(now) <= 0) return base;
     if (tag === 'E') return color && La < DARK && changed(c, r, now) ? LIGHT_EYE : base;   // its eyes always show
     if (!changed(c, r, now)) return base;
@@ -76,9 +83,8 @@ export function camouflage(me, color) {
   };
   // Its skin's own sparkles and shines would give it away.
   Object.defineProperty(look, 'fx', { get: () => (k(clockNow()) > 0.5 ? null : own.fx) });
-  me.look = look;
-  state.end = () => { if (me.look === look) me.look = own; };
-  return state;
+  Object.defineProperty(look, 'moves', { get: () => { const done = k(clockNow()); return done > 0 && (done < 1 || !color); } });
+  return look;
 }
 
 // The color just beside it, at the height of its middle: on the side toward the middle of what it

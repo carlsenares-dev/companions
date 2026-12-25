@@ -12,6 +12,7 @@ const stage = await import('../engine/stage.js');
 const { discoverLedges } = await import('../engine/world.js');
 const { WEATHER_KINDS, WEATHER_OFTEN } = await import('../engine/weather-options.js');
 const fx = await import('../engine/particles.js');
+const { tick } = await import('../engine/core.js');
 const { props, drawStage } = stage;
 
 const { calls, plan } = standIn;
@@ -68,10 +69,11 @@ test('the names of the choices', () => {
 test('off, as it is at first: the module is never asked for, and nothing is called', async () => {
   const runtime = await screen();
   assert.equal(runtime.hasWeather, true);
-  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0, balls: true, bottom: false });
   choose({ often: 'often' });
   await quiet('off');
   assert.equal(runtime.inspect.weatherLevel(), 'still');
+  assert.equal(runtime.inspect.weatherCounts(), null);
   assert.equal(loads, 0);
 });
 
@@ -81,7 +83,7 @@ test('a host without the module: the choice is kept, and nothing comes of it', a
   choose({ kind: 'snow' });
   runtime.commands.startShower();
   await live.step(5);
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON, balls: true, bottom: false });
   assert.equal(live.saved.get('weather'), 'snow');
   assert.equal(runtime.inspect.weatherLevel(), 'still');
   assert.deepEqual(live.errors, []);
@@ -108,7 +110,7 @@ test('the module is asked for once weather is wanted, the runtime runs and someb
 
 test('snow saved from the last time begins by itself', async () => {
   await screen({ saved: { weather: 'snow', 'weather.often': 'rarely', 'weather.started': '1234' } });
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'rarely', started: 1234 }]);
+  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'rarely', started: 1234, balls: true, bottom: false }]);
   assert.deepEqual(live.sets, [], 'nothing is saved again');
 });
 
@@ -125,7 +127,7 @@ test('each call in its place in a frame, and in this order from the first to the
   choose({ kind: 'snow' });
   await live.step(2);
   assert.deepEqual(calls.map(([name]) => name), ['createWeather', 'set', ...FRAME]);
-  assert.deepEqual(calls[1][1], { kind: 'snow', often: 'sometimes', started: NOON });
+  assert.deepEqual(calls[1][1], { kind: 'snow', often: 'sometimes', started: NOON, balls: true, bottom: false });
   for (const [name, now] of calls.slice(2)) assert.equal(now, frameAt, `${name} gets the runtime's time`);
   assert.deepEqual(seen, { drawBehind: [], drawFeet: ['thing', 'bit'], drawFront: ['thing', 'bit', 'front', 'effect'] });
   asked();
@@ -133,6 +135,7 @@ test('each call in its place in a frame, and in this order from the first to the
   plan.level = () => 'fast';
   assert.equal(runtime.inspect.weatherLevel(), 'fast');
   assert.deepEqual(asked(), ['level', 'level']);
+  assert.equal(runtime.inspect.weatherCounts(), null, "this one doesn't say");
   await live.step(2);
   assert.deepEqual(asked(), [...FRAME, ...FRAME], 'told what is chosen only when that changes');
 
@@ -140,7 +143,7 @@ test('each call in its place in a frame, and in this order from the first to the
   plan.over = () => melted;
   choose({ kind: 'off' });
   await live.step(2);
-  assert.deepEqual(calls[0], ['set', { kind: 'off', often: 'sometimes', started: NOON }]);
+  assert.deepEqual(calls[0], ['set', { kind: 'off', often: 'sometimes', started: NOON, balls: true, bottom: false }]);
   assert.deepEqual(asked(), ['set', 'step', 'over', ...LAYERS, 'step', 'over', ...LAYERS], 'it melts');
   melted = true;
   await live.step();
@@ -450,7 +453,7 @@ test('switched off and on again while it loads: one of it, with the latest choic
   });
   module.come();
   await live.step(3);
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000 }]);
+  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000, balls: true, bottom: false }]);
   assert.deepEqual(asked(), ['createWeather', 'set', ...FRAME, ...FRAME]);
   assert.equal(loads, 1);
 });
@@ -467,7 +470,7 @@ test('switched off and on again while it loads, and that load fails: asked for o
   assert.deepEqual(live.ended, [], 'the choice that failed is not the one that counts');
   waiting[1].come();
   await live.step(3);
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000 }]);
+  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000, balls: true, bottom: false }]);
   assert.deepEqual(asked(), ['createWeather', 'set', ...FRAME, ...FRAME]);
 });
 
@@ -521,13 +524,13 @@ test('destroyed while it snows: given back once, and the next runtime begins ane
 test('switching it on begins a shower now, unless its time comes along', async () => {
   await screen();
   wall = NOON + 1; choose({ kind: 'snow' });
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON + 1 });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON + 1, balls: true, bottom: false });
   wall = NOON + 2; choose({ kind: 'snow' });
   assert.equal(chosen().started, NOON + 1, 'on already');
   wall = NOON + 3; choose({ often: 'often' });
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON + 1 });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON + 1, balls: true, bottom: false });
   choose({ kind: 'off' });
-  assert.deepEqual(chosen(), { kind: 'off', often: 'often', started: NOON + 1 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'often', started: NOON + 1, balls: true, bottom: false });
   choose({ kind: 'snow', started: 77 });
   assert.equal(chosen().started, 77);
   choose({ kind: 'off' }); choose({ kind: 'snow', started: 0 });
@@ -539,7 +542,7 @@ test('switching it on begins a shower now, unless its time comes along', async (
 test('"Let it snow now": a shower from now on, and nothing while it is off', async () => {
   const runtime = await screen();
   runtime.commands.startShower();
-  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0, balls: true, bottom: false });
   assert.deepEqual(live.sets, []);
   choose({ kind: 'snow' });
   await live.step(3);
@@ -547,8 +550,178 @@ test('"Let it snow now": a shower from now on, and nothing while it is off', asy
   runtime.commands.startShower();
   assert.equal(chosen().started, NOON + 60000);
   await live.step();
-  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON + 60000 }]);
+  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON + 60000, balls: true, bottom: false }]);
   assert.deepEqual(asked(), ['set', ...FRAME]);
+});
+
+// ---------- for a Show me ----------
+// It plays for as long as a test wants. What it was asked but for the frames, since the last look.
+const told = () => calls.splice(0).filter(([name]) => ['createWeather', 'set', 'destroy'].includes(name)).map(([name, given]) => (name === 'set' ? given : name));
+function plays() { let on = true; plan.playInSnow = async g => { on = true; while (on) await tick(g); }; return () => { on = false; }; }
+const asks = (id = 'bit') => { const it = { answer: null }; live.runtime.showMe.play(id, 'weather').then(answer => { it.answer = answer; }); return it; };
+const FOR_SHOW = { kind: 'snow', often: 'rarely', started: NOON, balls: false, bottom: false }, OFF = { kind: 'off', often: 'sometimes', started: 0, balls: true, bottom: false };
+test('with weather off it snows for a Show me, until that is over; nothing of it is saved or told', async () => {
+  const ends = plays();
+  await screen();
+  const changes = []; live.runtime.on('change', change => { if (/weather|options/.test(change.type)) changes.push(change); });
+  plan.over = () => false;
+  const it = asks();
+  await live.step(4);
+  assert.deepEqual(told(), ['createWeather', FOR_SHOW]);
+  assert.deepEqual([chosen(), live.sets, changes], [OFF, [], []]);
+  await live.step(20);
+  assert.deepEqual([told(), it.answer, loads], [[], null, 1]);
+  ends();
+  await live.step(4);
+  assert.deepEqual([told(), it.answer], [[OFF], { played: true, reason: null }]);
+  // It clears away, and is gone once that is done.
+  await live.step(5);
+  assert.deepEqual(told(), []);
+  plan.over = () => true;
+  await live.step(2);
+  assert.deepEqual(told(), ['destroy']);
+  await quiet('all is as before');
+  assert.deepEqual([chosen(), live.sets, changes], [OFF, [], []]);
+  // Not for one of anything else.
+  let done = false;
+  live.runtime.showMe.play('bit', 'near').then(({ played }) => { done = played; });
+  await quiet('a trip', 8);
+  for (let k = 0; k < 40 && !done; k++) await quiet('a trip', 10);
+  assert.ok(done);
+});
+test('taken off, or the runtime gone, while the code for the Show me still loads: it never snows', async () => {
+  for (const [why, goes, reason] of [['taken off', () => { live.runtime.setOnScreen('bit', false); }, 'replaced'], ['gone', async () => { await live.stop(); }, 'paused']]) {
+    let comes = null; loads = 0;
+    plays();
+    await screen({ ids: ['bit', 'clawd'], weather: () => { loads++; return new Promise(resolve => { comes = () => resolve(standIn); }); } });
+    const it = asks();
+    await live.step(4);
+    assert.deepEqual([loads, it.answer, told()], [1, null, []], why);
+    await goes();
+    comes(); await setImmediate(); await setImmediate();
+    assert.deepEqual(it.answer, { played: false, reason }, why);
+    if (reason === 'replaced') { await quiet(why, 20); await live.stop(); }
+    assert.deepEqual([loads, told()], [1, []], why);
+    live = null;
+  }
+});
+test('it ends with whatever ends the Show me, once: somebody picked it up, everyone gone, paused, a newer one, the runtime gone', async () => {
+  const over = {
+    'picked up': () => { live.runtime.commands.run(live.runtime.inspect.cast[0], async () => {}); },
+    'off the screen': () => { live.runtime.setOnScreen('bit', false); },
+    'paused in between': async () => { live.runtime.pause?.(); live.runtime.stop?.(); await live.step(5); live.runtime.start(); live.runtime.commands.run(live.runtime.inspect.cast[0], async () => {}); },
+  };
+  for (const [why, ends] of Object.entries(over)) {
+    plays();
+    await screen({ ids: ['bit', 'clawd'] });
+    calls.length = 0; plan.over = () => false;
+    const it = asks();
+    await live.step(4);
+    assert.deepEqual(told(), ['createWeather', FOR_SHOW], why);
+    await ends();
+    await live.step(6);
+    assert.ok(it.answer, why);
+    assert.deepEqual(told(), [OFF], why);
+    await live.step(10);
+    assert.deepEqual(told(), [], why);
+    plan.over = () => true;
+    await live.stop(); live = null; loads = 0; wall = NOON;
+    delete hooks.weather; calls.length = 0;
+  }
+  // The runtime goes: given back with all the rest, and nothing is asked of it any more.
+  plays();
+  await screen();
+  const it = asks();
+  await live.step(4);
+  calls.length = 0;
+  await live.stop(); live = null;
+  await setImmediate();
+  assert.deepEqual(told(), ['destroy']);
+  assert.ok(it.answer);
+});
+test('two at once: it snows until both are over, and the first one ends nothing for the second', async () => {
+  const ends = [], over = new Set();
+  plan.playInSnow = async g => { const n = ends.push(() => { over.add(n); }); while (!over.has(n)) await tick(g); };
+  await screen({ ids: ['bit', 'clawd'] });
+  plan.over = () => false;
+  asks('bit'); await live.step(4);
+  wall += 5000;
+  asks('clawd'); await live.step(4);
+  assert.deepEqual(told(), ['createWeather', FOR_SHOW], 'the same shower');
+  ends[0](); await live.step(10);
+  assert.deepEqual(told(), []);
+  ends[1](); await live.step(4);
+  assert.deepEqual(told(), [OFF]);
+  plan.over = () => true;
+});
+test('with weather on it snows for one only once that is in its place, and only where none lies and none falls, with what the person chose for the rest, and goes on as it was', async () => {
+  const mine = { kind: 'snow', often: 'often', started: NOON - 600000, balls: true, bottom: false };
+  let there = null, on = true;                             // (there(): it has come to its place)
+  plan.playInSnow = async (g, falls) => { there = () => falls(g.me); on = true; while (on) await tick(g); };
+  await screen();
+  choose(mine); await live.step(4); told();
+  for (const [lies, snows] of [[true, false], [false, true], [false, false]]) {
+    const about = [], what = `it lies there: ${lies}, it snows: ${snows}`;
+    plan.lies = me => { about.push(me.design.id); return lies; };
+    hooks.weather.snows = () => snows;
+    asks(); await live.step(4);
+    assert.deepEqual([told(), about], [[], []], `on its way, ${what}`);
+    there(); await live.step(4);
+    const falls = !lies && !snows;
+    assert.deepEqual([told(), about], [falls ? [{ ...mine, started: NOON }] : [], ['bit']], what);
+    there(); await live.step(4);
+    assert.deepEqual(told(), [], 'once');
+    on = false; await live.step(4);
+    assert.deepEqual(told(), falls ? [mine] : [], `over, ${what}`);
+    there(); await live.step(4);
+    assert.deepEqual(told(), [], 'not when it is over');
+  }
+  assert.deepEqual(chosen(), mine);
+});
+test('with weather off and the last one taken off in the middle of a Show me, it is gone at once, and nothing of it is there for whoever comes', async () => {
+  plays();
+  await screen();
+  plan.over = () => false;
+  asks(); await live.step(4); told();
+  live.runtime.setOnScreen('bit', false);
+  await live.step(6);
+  assert.deepEqual([told(), hooks.weather], [['destroy'], undefined]);
+  wall += 5 * 60000;
+  live.runtime.setOnScreen('bit', true);
+  await live.step(6);
+  assert.deepEqual(told(), []);
+  plan.over = () => true;
+});
+test('chosen while a Show me has its snow: that goes on, and afterwards it is as it was chosen', async () => {
+  const ends = plays();
+  await screen();
+  plan.over = () => false;
+  asks(); await live.step(4); told();
+  wall += 3000;
+  choose({ kind: 'snow', often: 'often' }); await live.step(4);
+  assert.deepEqual(told(), [{ kind: 'snow', often: 'often', started: NOON, balls: true, bottom: false }]);
+  choose({ kind: 'off' }); await live.step(4);
+  assert.deepEqual(told(), [{ ...FOR_SHOW, often: 'rarely' }]);
+  choose({ kind: 'snow' }); await live.step(4); told();
+  ends(); await live.step(4);
+  assert.deepEqual(told(), [chosen()]);
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: wall, balls: true, bottom: false });
+  plan.over = () => true;
+});
+
+test('switched off in the middle of a Show me that needed no snow of its own, since some lay there: it is off once that is over', async () => {
+  let on = true, there = null;
+  plan.playInSnow = async (g, falls) => { there = () => falls(g.me); while (on) await tick(g); };
+  plan.lies = () => true; plan.over = () => false;
+  await screen();
+  choose({ kind: 'snow', often: 'often' }); await live.step(4);
+  asks(); await live.step(4); there(); await live.step(4); told();
+  choose({ kind: 'off' }); await live.step(4);
+  assert.equal(told().at(-1).kind, 'snow', 'as long as it lasts');
+  on = false; await live.step(4);
+  assert.deepEqual(told(), [chosen()]);
+  assert.equal(chosen().kind, 'off');
+  plan.over = () => true;
 });
 
 test('what is saved: only what changed, the kind last; and each change is told', async () => {
@@ -573,14 +746,14 @@ test('what is saved: only what changed, the kind last; and each change is told',
 
 test('a kind only a newer version knows stays saved and counts as off', async () => {
   await screen({ saved: { weather: 'frogs', 'weather.often': 'hourly', 'weather.started': 'soon' } });
-  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0, balls: true, bottom: false });
   live.runtime.commands.startShower();
   choose({ often: 'often' });
   await live.step(5);
   assert.equal(loads, 0);
   assert.equal(live.saved.get('weather'), 'frogs');
   choose({ kind: 'snow' });
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON, balls: true, bottom: false });
   assert.equal(live.saved.get('weather'), 'snow');
   await live.step(3);
   asked();
@@ -588,4 +761,86 @@ test('a kind only a newer version knows stays saved and counts as off', async ()
   await live.step();
   assert.equal(calls[0][1].kind, 'off', 'also when another page brings it');
   assert.equal(live.saved.get('weather'), 'frogs');
+});
+
+// ---------- the snowballs, and the hint how to throw one ----------
+
+test('balls: on until switched off, saved before the kind, and a value only a newer version knows stays and counts as on', async () => {
+  await snowing();
+  assert.equal(chosen().balls, true);
+  live.sets.length = 0;
+  choose({ balls: false });
+  await live.step();
+  assert.deepEqual(live.sets.splice(0), [['weather.balls', 'false']]);
+  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON, balls: false, bottom: false }]);
+  choose({ kind: 'snow', balls: true });
+  assert.deepEqual(live.sets, [['weather.balls', 'true'], ['weather', 'snow']]);
+  assert.equal(chosen().balls, true);
+  choose({ balls: 'few' });
+  assert.equal(chosen().balls, true);
+  assert.equal(live.saved.get('weather.balls'), 'few', 'also when another page brings it');
+});
+test('snow at the bottom of the screen: off until switched on, saved before the kind; whatever else is saved there counts as off', async () => {
+  await snowing();
+  assert.equal(chosen().bottom, false);
+  live.sets.length = 0;
+  choose({ bottom: true });
+  await live.step();
+  assert.deepEqual(live.sets.splice(0), [['weather.bottom', 'true']]);
+  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON, balls: true, bottom: true }]);
+  choose({ kind: 'snow', bottom: false });
+  assert.deepEqual(live.sets, [['weather.bottom', 'false'], ['weather', 'snow']]);
+  choose({ bottom: 'here and there' });
+  assert.equal(chosen().bottom, false);
+  assert.equal(live.saved.get('weather.bottom'), 'here and there', 'also when another page brings it');
+});
+for (const [saved, on] of [['false', false], ['true', true], ['few', true]]) {
+  test(`balls saved as '${saved}' from the last time: ${on ? 'on' : 'off'}`, async () => {
+    await screen({ saved: { weather: 'snow', 'weather.balls': saved } });
+    assert.equal(chosen().balls, on);
+    assert.equal(calls[1][1].balls, on);
+    choose({ often: 'often' });
+    assert.equal(live.saved.get('weather.balls'), saved);
+    assert.equal(live.sets.some(([key]) => key === 'weather.balls'), false);
+  });
+}
+
+const hostOf = () => calls.find(([name]) => name === 'createWeather')[1];
+test('the hint is due until the first throw, and not while the host has one of its own', async () => {
+  let hinting = true;
+  await screen({ saved: { weather: 'snow' }, hinting: () => hinting });
+  const { hintDue, hintDone } = hostOf();
+  assert.equal(hintDue(), false);
+  hinting = false;
+  assert.equal(hintDue(), true);
+  hintDone();
+  assert.equal(hintDue(), false);
+  assert.deepEqual(live.sets, [['weather.hinted', 'true']]);
+});
+test('a host that says nothing of a hint has none', async () => {
+  await screen({ saved: { weather: 'snow', 'weather.hinted': 'false' } });
+  assert.equal(hostOf().hintDue(), true);
+});
+test('what a newer version saved about the hint means done, and stays; and so does what another page saves', async () => {
+  await screen({ saved: { weather: 'snow', 'weather.hinted': 'twice' } });
+  hostOf().hintDone();
+  assert.equal(hostOf().hintDue(), false);
+  assert.equal(live.saved.get('weather.hinted'), 'twice');
+  await live.stop(); calls.length = 0;
+  await screen({ saved: { weather: 'snow' } });
+  assert.equal(hostOf().hintDue(), true);
+  live.saved.set('weather.hinted', 'true');
+  assert.equal(hostOf().hintDue(), false);
+});
+test('a hint that can not be saved: not due again here, and the next throw tries again', async () => {
+  await screen({ saved: { weather: 'snow' } });
+  const { hintDue, hintDone } = hostOf(), { set } = live.saved;
+  let tried = 0;
+  live.saved.set = () => { tried++; throw new Error('full'); };
+  hintDone();
+  assert.deepEqual([tried, hintDue()], [1, false]);
+  live.saved.set = set;
+  assert.equal(live.saved.has('weather.hinted'), false);
+  hintDone();
+  assert.equal(live.saved.get('weather.hinted'), 'true');
 });

@@ -48,7 +48,7 @@ export function takeApart(me) {
   // One block for each place, in the color painted there last; none where it's see-through.
   const cellsOf = (px, ox = 0, oy = 0) => {
     const at = new Map();
-    for (const [c, r, tag] of px) at.set(`${c},${r}`, [c, r, colorOf(tag, c, r, now, look)]);
+    for (const [c, r, tag, ink] of px) at.set(`${c},${r}`, [c, r, colorOf(tag, c, r, now, look, ink)]);
     return [...at.values()].filter(([, , color]) => !(color.length === 9 && color.endsWith('00')))
       .map(([c, r, color]) => ({ x: (c + ox + 0.5) * ACROSS, y: (r + oy + 1) * DOWN, color })).sort((a, b) => b.y - a.y || a.x - b.x);
   };

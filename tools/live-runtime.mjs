@@ -18,7 +18,7 @@ class PaintedContext {
   createLinearGradient() { return { addColorStop() {} }; }
   createRadialGradient() { return { addColorStop() {} }; }
 }
-for (const name of ['setTransform', 'translate', 'rotate', 'scale', 'beginPath', 'closePath', 'rect', 'clip', 'moveTo',
+for (const name of ['setTransform', 'transform', 'translate', 'rotate', 'scale', 'beginPath', 'closePath', 'rect', 'clip', 'moveTo',
   'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'ellipse', 'fill', 'stroke', 'strokeRect', 'putImageData']) PaintedContext.prototype[name] = () => {};
 export class PaintedCanvas {
   constructor() { this.ctx = new PaintedContext(this); this.w = 300; this.h = 150; this.style = {}; }
@@ -56,20 +56,21 @@ export function pretendClock() {
 
 // step(n) draws n frames, 33 ms apart, and lets everything they set off run in between. `changes` are
 // the runtime's `change` events, `errors` what it reported to the console. `saved` is what the storage
-// holds at the start ({ key: string }), and afterwards the storage itself. input(event) is a person's; `released`
-// are the pointers the runtime let go of itself.
-export async function startLive({ designs, surfaces = [], undersides = [], home = null, saved: before = {}, ...rest }) {
+// holds at the start ({ key: string }), and afterwards the storage itself. input(event) is a person's; `released` are the
+// pointers the runtime let go of itself. `through` can put a host's own input between that and the runtime. `screen` is what
+// the world says there is: put new lists in it to move or close a window.
+export async function startLive({ designs, through = input => input, surfaces = [], undersides = [], occluders = [], home = null, dpr = 1, saved: before = {}, ...rest }) {
   const { clock, step, until } = pretendClock();
   const changes = [], errors = [], released = [], saved = new Map(Object.entries(before)), consoleError = console.error;
   const random = Math.random, putBack = () => { console.error = consoleError; Math.random = random; };
   console.error = e => { errors.push(e); };
   Math.random = randomFrom(seedOf(Object.keys(designs).join()));
-  const canvas = new PaintedCanvas();
+  const canvas = new PaintedCanvas(), screen = { viewport: { width: 1200, height: 800, dpr }, surfaces, undersides, occluders };
   let input = null;
   const runtime = await createRuntime({ canvas, designs, ...rest, clock,
-    input: { subscribe: listener => { input = listener; return () => { input = null; }; }, release: id => released.push(id) },
+    input: through({ subscribe: listener => { input = listener; return () => { input = null; }; }, release: id => released.push(id) }),
     storage: { get: key => saved.get(key) ?? null, set: (key, value) => saved.set(key, value) },
-    world: { snapshot: () => ({ viewport: { width: 1200, height: 800, dpr: 1 }, surfaces, undersides, home, occluders: [] }) } }).catch(e => { putBack(); throw e; });
+    world: { snapshot: () => ({ home, ...screen }) } }).catch(e => { putBack(); throw e; });
   runtime.on('change', change => changes.push(change));
   runtime.start();
   const stop = async () => {
@@ -78,6 +79,6 @@ export async function startLive({ designs, surfaces = [], undersides = [], home 
     await gone;
     putBack();
   };
-  return { runtime, canvas, changes, errors, released, saved, step, until, stop, input: event => input?.(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
+  return { runtime, canvas, screen, changes, errors, released, saved, step, until, stop, input: event => input?.(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
     failed: () => changes.filter(c => c.type === 'failed'), painted: color => canvas.ctx.colors.has(color) };
 }

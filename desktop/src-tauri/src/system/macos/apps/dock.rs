@@ -204,6 +204,7 @@ pub(super) fn icon_spots(items: &[(u64, Rect)], list: &Rect, s: f64) -> Vec<Spot
             bar: None,
             line: None,
             stand_only: false,
+            by_hand: false,
             weight,
             app: BUNDLE.to_string(),
             app_name: NAME.to_string(),
