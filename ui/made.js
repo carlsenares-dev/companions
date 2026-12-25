@@ -6,7 +6,7 @@ import { t } from './strings.js';
 import { companionName, groupOf } from './content.js';
 import { h, noteOf } from './dom.js';
 import { makePage, question } from './made-page.js';
-import { madeCard } from './made-card.js';
+import { cardFacts, madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
 
 const MOST_FILES = 10;                       // at once
@@ -346,7 +346,7 @@ export function createMadeMenu(ctx) {
     const isGone = () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over;
     ctx.did?.({ name: t('frame.delete', { name }), untouched: isBack => (isBack ? !!all[id] : isGone()), back: () => bringBack(id), again: () => takeAway(id, name) });
     ctx.leavePage(id);                       // (to the row with Undo)
-    if (byKey) ctx.goTo(`undo:${id}`);       // (from wherever the end of its page has put it)
+    if (byKey) ctx.focus(`undo:${id}`);
   });
   function offerBack(gone) {
     const { id, name, failed, over } = gone;
@@ -426,6 +426,7 @@ export function createMadeMenu(ctx) {
     return !(ctx.isPaused?.() ?? !runtime.getOptions().alive) ? null : { text: t('made.paused'), buttons: [{ focus: 'made:resume', sign: 'play', text: t('resume'), does: () => { runtime.setOptions({ alive: true }); ctx.focus('hero:onScreen'); } }] };
   }
 
+  const cardOf = coloring => ({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
   const offNotes = made.on(redraw);          // what its picture says is known now
   const offChanges = runtime.on('change', ({ type, id, on }) => {
     if (type === 'onScreen' && state.offScreen.get(id)?.on !== on) state.offScreen.delete(id);
@@ -436,7 +437,8 @@ export function createMadeMenu(ctx) {
     removes: id => removing.has(id),         // it goes because it's being deleted here
     page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, openApps: ctx.openApps, pickApp, open: ctx.show, cameTo, asks,
       deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
-    card: (me, coloring) => madeCard({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther }, me),
+    card: (me, coloring) => madeCard(cardOf(coloring), me),
+    cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {
       if (state.opening) return;

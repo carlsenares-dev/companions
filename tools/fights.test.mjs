@@ -27,10 +27,10 @@ await loadAbilities(designs);
 
 // Plays script(tokens) with these companions on the floor, `at` (their pixels) from the left, on a
 // pretend clock; onFrame(ms, companions) after every frame drawn. Returns how long it took (ms).
-async function play(ids, at, script, onFrame = () => {}, s = 4, seed = '') {
+async function play(ids, at, script, onFrame = () => {}, s = 4) {
   const random = Math.random, frames = [], timers = [];
   let now = 100000;
-  Math.random = randomFrom(seedOf(ids.join() + seed));
+  Math.random = randomFrom(seedOf(ids.join()));
   useClock({ now: () => now, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: now + ms }); } });
   Object.assign(env, { S: s, W: 300 * s, H: 100 * s, MIN_S: 1, MAX_S: 8, unit: 1 });
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces: [], floor: { y: 90 * s }, occluders: [] }) });
@@ -187,40 +187,19 @@ test('one that is knocked flying in a duel is hit once, not again as it comes do
   }
 });
 
-test('a duel that is out of time: an attack under way is still fought out, nobody begins another, and it is over for both', async () => {
-  let last = null, out = null, ended = null, more = 0, hp = null, D = null;
+test('a duel that is out of time is over for both, also when a blow still under way lands after one of them has stopped', async () => {
+  let late = null, stopped = 0;
   await play(['ares', 'duck'], [90, 115], ([a, b]) => fights.duel(a, b, { hits: [7, 3], ledges: () => [FLOOR] }), t => {
-    D ??= duelOn();
+    const D = duelOn();
     if (!D || D.endAt === Infinity) return;
     const [ares, duck] = D.fighters.map(me => D.f.get(me));
     // Its time runs out in the middle of the duck's attack, and neither is losing.
-    if (last === null && duck.attack && !ares.attack) { last = duck.attack; out = t; D.endAt = clockNow(); ares.hp = 7; duck.hp = 3; hp = [7, 3]; }
-    if (last === null || ended !== null) return;
-    if (ares.attack || (duck.attack && duck.attack !== last)) more++;
-    if (D.over) ended = t;
+    if (duck.attack && D.endAt > clockNow()) { D.endAt = clockNow(); ares.hp = 7; duck.hp = 3; }
+    if (D.endAt > clockNow() || late !== null) return;
+    stopped = !ares.act && duck.attack ? stopped + 1 : 0;
+    if (stopped === 3) { late = t; ares.hp = 2; }           // (with so few left it would be losing, and has its ultra to come)
   });
-  assert.ok(last !== null && last.done && hp, 'the duck attacked');
-  assert.equal(more, 0);
-  assert.ok(ended !== null && ended - out < 5000, `over ${ended - out} ms after its time was out`);
-});
-
-test('a friend an ultra strikes goes down right then, also when time runs out meanwhile, and is helped up again', async () => {
-  let D = null, struck = null, down = null, gone = 0, sat = 0;
-  await play(['ares', 'bit'], [90, 150], ([a, b]) => fights.duel(a, b, { hits: [1, 3], ledges: () => [FLOOR] }), (t, [, bit]) => {
-    D ??= duelOn();
-    if (!D || D.endAt === Infinity) return;
-    const [ares, f] = D.fighters.map(me => D.f.get(me));
-    ares.stands = true;
-    if (D.ultra) D.endAt = Math.min(D.endAt, clockNow());
-    if (D.ultra?.struck.has(bit)) struck ??= t;
-    if (f.down) down ??= t;
-    if (f.down && bit.pose.sit) sat++;
-    if (struck !== null && bit.alpha < 0.5) gone++;
-  });
-  assert.ok(struck !== null, 'Ares used it');
-  assert.ok(down !== null && down - struck < 400, `down ${down === null ? 'never' : `${down - struck} ms later`}`);
-  assert.ok(sat > 20 && gone === 0, `it sat there for ${sat} frames and was gone for ${gone}`);
-  assert.equal(D.result.winner.design.id, 'ares');
+  assert.ok(late !== null, 'the one stopped while the other was still at it');
 });
 
 test('in a duel at the end of the screen all of a wide one stays on it: its wings, too', async () => {
@@ -269,13 +248,13 @@ test('one attack by itself can be a move that is asked for by its name', async (
 });
 
 // The two stand on a window's edge, high over the floor; run(tokens, the edge).
-const onWindow = (id, run, onFrame, seed) => play([id, 'bit'], [130, 155], tokens => {
+const onWindow = (id, run, onFrame) => play([id, 'bit'], [130, 155], tokens => {
   const y = 50 * env.S;
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces: [{ id: 'win', kind: 'edge', x1: 20, x2: env.W - 20, y }], floor: { y: 90 * env.S }, occluders: [] }) });
   const win = discoverLedges().find(l => l.id === 'win');
   for (const { me } of tokens) { arrive(me, { ledge: win, dx: me.x - win.geom().x1, rest: 'stand' }); snapShape(me); }
   return run(tokens, win);
-}, onFrame, 4, seed);
+}, onFrame);
 
 test('on a window, whoever is set down after an attack stands on it again and doesn\'t drop through it', async () => {
   for (const [id, move] of [['poseidon', 'quake'], ['athena', 'olivestrike'], ['raccoon', 'peel'], ['robot', 'magnet'], ['hamster'], ['kasa-obake']]) {
@@ -284,25 +263,22 @@ test('on a window, whoever is set down after an attack stands on it again and do
       assert.equal(baseOf(b.me.anchor).id, 'win', `${id} ${move ?? ''}`);
     });
   }
-  // The last blow of a duel as well, once the attack that struck it has let go of it.
+  // The last blow of a duel as well: it goes down where it stood.
   for (const id of ['hamster', 'kasa-obake']) {
-    let last = null, D = null;
+    let at = null, last = null, D = null;
     await onWindow(id, ([a, b], win) => fights.duel(a, b, { hits: [99, 1], ledges: () => [win] }), (t, [, me]) => {
       D ??= duelOn();
-      if (D?.over && me.alpha >= 0.5) last = me.y / env.S;                 // (where it is seen in the end)
+      if (D?.over && at !== 'gone') at = me.alpha >= 0.5 ? me.y / env.S : at === null ? null : 'gone';
+      if (typeof at === 'number') last = at;
     });
     assert.ok(Math.abs(last - 50) < 1, `${id}: beaten at ${last}, the window's edge is at 50`);
   }
   // And when the duel ends because the other one goes, in the middle of its attack.
   for (const id of ['hamster', 'raccoon', 'robot']) {
-    let off = false;                                                         // (not every duel has the attack that takes hold of the other)
-    for (let seed = 0; seed < 12 && !off; seed++) await onWindow(id, async ([a, b], win) => {
+    let off = false;
+    await onWindow(id, async ([a, b], win) => {
       await fights.duel(a, b, { hits: [99, 99], ledges: () => [win] });
-      if (off) assert.equal(baseOf(b.me.anchor).id, 'win', id);
-    }, (t, [a, b]) => {                                                      // (stuck in something, or held under the edge)
-      const D = duelOn();
-      if (!off && D && (D.f.get(b).heldBy && b.alpha < 0.5 || b.alpha >= 0.5 && b.y / env.S > 52)) { off = true; a.gen++; }
-    }, seed || '');
-    assert.ok(off, `${id} never had hold of it`);
+      assert.deepEqual([off, baseOf(b.me.anchor).id], [true, 'win'], id);
+    }, (t, [a, b]) => { if (!off && duelOn() && b.alpha >= 0.5 && b.y / env.S > 52) { off = true; a.gen++; } });
   }
 });

@@ -141,14 +141,14 @@ pub fn offer(settings: &Settings) -> Option<Offer> {
     to_say(given_now(settings), settings).map(|text| Offer { text, after_ms: offer_after(debug.as_deref()).as_millis() as u64, part: PART })
 }
 
-/// Opens System Settings at one of its panes, and says how that went (for the
+/// Opens System Settings at Privacy & Security > Accessibility, and says how that went (for the
 /// log). `COMPANIONS_DEBUG_AX_SETTINGS=0` keeps it closed (tests on a Mac in use, where it would
 /// come to the front); the log still says when it would have opened.
-pub(super) fn open_pane(pane: &str) -> &'static str {
+fn open_pane() -> &'static str {
     if std::env::var("COMPANIONS_DEBUG_AX_SETTINGS").is_ok_and(|v| v.trim() == "0") {
         return "kept closed (COMPANIONS_DEBUG_AX_SETTINGS=0)";
     }
-    let url = NSURL::URLWithString(&NSString::from_str(pane));
+    let url = NSURL::URLWithString(&NSString::from_str(PANE));
     if url.is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url)) {
         "opened"
     } else {
@@ -183,7 +183,7 @@ fn dialog_showing() -> bool {
 /// macOS wasn't asked or the permission is there meanwhile.
 async fn ask(open: bool, log: impl Fn(Value) + Send + 'static) -> Option<bool> {
     if open || trusted() {
-        log(json!({ "kind": "accessibility", "event": "ask", "given": trusted(), "settings": open_pane(PANE) }));
+        log(json!({ "kind": "accessibility", "event": "ask", "given": trusted(), "settings": open_pane() }));
         return None;
     }
     show_dialog();
@@ -199,7 +199,7 @@ async fn ask(open: bool, log: impl Fn(Value) + Send + 'static) -> Option<bool> {
             }
         };
         let given = trusted();
-        let settings = (!dialog && !given).then(|| open_pane(PANE));
+        let settings = (!dialog && !given).then(open_pane);
         log(json!({
             "kind": "accessibility", "event": "ask", "given": given, "dialog": dialog,
             "ms": started.elapsed().as_millis() as u64, "settings": settings,
@@ -207,7 +207,7 @@ async fn ask(open: bool, log: impl Fn(Value) + Send + 'static) -> Option<bool> {
         (!given).then_some(dialog)
     });
     watched.await.unwrap_or_else(|_| {
-        open_pane(PANE);
+        open_pane();
         None
     })
 }

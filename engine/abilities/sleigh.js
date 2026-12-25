@@ -7,7 +7,7 @@
 // The reindeer are deer.js's, in a reindeer's colors.
 
 import { clockNow } from '../clock.js';
-import { env, density, clamp, lerp, rand, pick, chance, wait, animate, easeOut } from '../core.js';
+import { env, clamp, lerp, rand, pick, chance, wait, animate, easeOut } from '../core.js';
 import { setShape, snapShape, spotPoint, spotScale, handPoint } from '../companion.js';
 import { hopTo } from '../travel.js';
 import { props } from '../stage.js';
@@ -66,7 +66,7 @@ function onReindeer(c, k, col, row) { const q = deerPoint(reindeer(c, k, 0, 0, 1
 // place: pitched with the climb (a smooth turn of the whole drawing) and mirrored to face left.
 const canvas = document.createElement('canvas');
 function place(c, now) {
-  const s = c.s, dpr = density(), w = (SPAN.r - SPAN.l) * s, h = (SPAN.b - SPAN.t) * s, ctx = env.ctx;
+  const s = c.s, dpr = window.devicePixelRatio || 1, w = (SPAN.r - SPAN.l) * s, h = (SPAN.b - SPAN.t) * s, ctx = env.ctx;
   canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
   const cx = canvas.getContext('2d');
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);

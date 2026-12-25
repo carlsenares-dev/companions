@@ -7,7 +7,7 @@
 //
 // lightsProp() is the string itself, for its decorating too (stringlights.js).
 
-import { env, wait, animate, lerp, clamp, rand, easeOut, hash, onPixel } from '../core.js';
+import { env, wait, animate, lerp, clamp, rand, easeOut, hash } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -62,14 +62,14 @@ export function lightsProp(owner, a, b, s, { sag = 0.1, droop = null, up = false
       if (last && last.x === x && last.y === y) continue;
       last = { x, y };
       ctx.fillStyle = WIRE[Math.round(u / s) % 3 === 0 ? 1 : 0];
-      ctx.fillRect(onPixel(x - s / 2), onPixel(y - s / 2), s, s);
+      ctx.fillRect(x - s / 2, y - s / 2, s, s);
     }
     // The bulbs hang under it (or stand up from it): a socket and the bulb, glowing when lit. row(k):
     // the top of the k-th row out from the wire.
     for (const [i, bulb] of bulbs.entries()) {
       if (bulb.u > upto) break;
-      const p = at(bulb.u), x = onPixel(Math.round(p.x / s) * s - s / 2), Y = Math.round(p.y / s) * s;
-      const row = k => onPixel(up ? Y - s / 2 - k * s : Y + s / 2 + (k - 1) * s);
+      const p = at(bulb.u), x = Math.round(p.x / s) * s - s / 2, Y = Math.round(p.y / s) * s;
+      const row = k => (up ? Y - s / 2 - k * s : Y + s / 2 + (k - 1) * s);
       const on = bulb.lit && (!L.chase || (Math.floor(now / 140) + i) % 3 !== 0);
       const twinkle = on && hash(i, Math.floor(now / 260), 7) < 0.12;
       if (on) {                                            // a soft glow round it

@@ -27,15 +27,8 @@ export function weighted(items, weightOf) {
 
 // One place for the canvas and the person's size choice, so every module reads the same values.
 // S is screen pixels per crab pixel. unit is canvas pixels per size step (the host's pixelScale,
-// runtime/README.md): S is the person's size times unit, rounded to whole pixels. dpr is how many pixels the
-// canvas has for a point of the page, as its world says; null when it doesn't, or without a runtime.
-export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 2, MAX_S: 8, READ_S: 3, unit: 1, dpr: null };
-// The same for whoever makes a picture first and then puts it on the canvas, or keeps to whole pixels there: the canvas's own,
-// which a host can give fewer than the screen has, else the screen's.
-export const density = () => env.dpr ?? ((globalThis.window ?? globalThis).devicePixelRatio || 1);
-// Where the edge of a square goes that is drawn half a square off: on a whole pixel of the canvas, else it is soft and a row of
-// them shows its seams. (Where a point has no whole number of pixels, as in a page that is zoomed, it stays where it is.)
-export const onPixel = (v, d = density()) => (Number.isInteger(d) ? Math.round(v * d) / d : v);
+// runtime/README.md): S is the person's size times unit, rounded to whole pixels.
+export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 2, MAX_S: 8, READ_S: 3, unit: 1 };
 // The scale for words that stand on their own and are there to be read (a speech bubble, a sign, a note, a number that
 // pops up): `s`, but on a screen set smaller than READ_S at least that size's, so that they can still be read. What is
 // written on a thing keeps the thing's scale. Words that stand `d` pixels of `s` over something begin a few rows of
@@ -68,8 +61,6 @@ export async function tick(g) {
 // but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
 // catches that and goes on with g (chase in pointer.js does: it stops where it is).
 export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
-// ...and one for a part that goes quicker than the rest: `pace` of its time (0.5: twice as quick; a function is read live).
-export const paced = (g, pace) => Object.create(g, { tempo: { get: () => (g.tempo ?? 1) * (typeof pace === 'function' ? pace() : pace) } });
 
 // Whose fault an error is, where several do something together (the runtime takes that one off the
 // screen: runtime/index.js). theirs(fn) is fn for one companion of several, noting on whatever it

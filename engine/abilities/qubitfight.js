@@ -5,8 +5,7 @@
 // it passes, and comes out on the other side while the pest flips over behind it.
 //
 // In a duel it fights up close ("range": "near") and picks between the two: the superposition still
-// lands from afar (reach). There are two of the other then, side by side, and when it collapses, that
-// one is where the second was.
+// lands from afar (reach), and takes the other away a moment (it pops back).
 
 import { env, wait, animate, lerp, clamp, rand, weighted, easeInOut } from '../core.js';
 import { killMite, miteTo } from '../acts.js';
@@ -15,7 +14,6 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 import { drawCopy, measured, stateColor } from './superposition.js';
-import { asideOf, grab, homeOf, put, sizeOf, throwOut } from './caught.js';
 
 const FAR = 20;                  // a pest further off than this (its pixels) is far
 const AFAR = 64;                 // how far apart its superposition still lands in a duel (screen-size pixels)
@@ -43,33 +41,6 @@ function twinOf(me, mite, off) {
   return copy;
 }
 
-// In a duel, stared at like that: two of the other side by side, there and not there, faster and faster. A flash, and it's in the
-// place where the second was, and comes down there, head over heels.
-async function collapse(g, mite, dir) {
-  const me = g.me, s = me.s, F = mite.foe;
-  if (!grab(mite)) { await wait(300, g); return; }
-  const home = homeOf(mite), s0 = mite.s, { w, h } = sizeOf(F), there = asideOf(mite, home, dir * (w + 2) * s0), off = there().x - home().x, up = (h / 2) * s0;
-  const twin = twinOf(me, mite, off);
-  mite.still = true;
-  try {
-    await animate(800, g, t => {
-      const one = Math.floor(t * t * 13) % 2 === 0;
-      mite.alpha = one ? 1 : 0.5;                              // (under half of it counts as gone)
-      twin.alpha = one ? 0.45 : 0.95;
-    });
-    props.delete(twin);
-    measured(me, home().x, home().y - up);
-    measured(me, there().x, there().y - up);
-    fx.burst(home().x, home().y - up, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 12, 9, 0, 320);
-    mite.alpha = 1;
-    mite.still = false;
-    put(mite, { ...there(), s: s0 });
-    squish(me, 0);
-    await throwOut(g, mite, there, { s: s0, ms: 360, high: 7 });
-    mite.down();
-  } finally { props.delete(twin); mite.still = false; }
-}
-
 // From afar: there and not there, until it's not there.
 const superpose = {
   label: 'Double vision',
@@ -89,7 +60,6 @@ const superpose = {
       const off = dir * 7 * mite.s, at = () => ({ x: mite.x, y: mite.y - 2 * mite.s });
       for (let i = 0; i < 6; i++) fx.emit({ kind: 'square', x: lerp(me.x, at().x, i / 6), y: me.y - 7 * s - Math.sin((i / 6) * Math.PI) * 5 * s,
         vx: 0, vy: -2 * s, life: 320 + i * 40, size: 0.5, color: i % 2 ? stateColor(me, 1) : stateColor(me, 0), shrink: true, fade: 0.9 });
-      if (mite.foe) { await wait(160, g); await collapse(g, mite, dir); return; }
       // Two of the pest, trading places: there, and not there, faster and faster.
       twin = twinOf(me, mite, off);
       await animate(1300, g, t => {
@@ -104,8 +74,8 @@ const superpose = {
       fx.burst(at().x + off / 2, at().y, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 10, 8, 0, 320);
       props.delete(twin); twin = null;
       mite.alpha = 1;
-      mite.alive = false;
-      props.delete(mite);
+      mite.alive = false;                                      // (in a duel: it's taken away a moment, and pops back)
+      if (!mite.foe) props.delete(mite);
       p.eyes = 'center';
       await wait(420, g);
     } finally {

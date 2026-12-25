@@ -1,6 +1,6 @@
 // A pest: it thinks about it for a moment, and then it's crossed out. In two strokes.
 
-import { env, wait, animate, clamp, isCurrent, onPixel } from '../core.js';
+import { env, wait, animate, clamp, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
 import { miteTo, killMite } from '../acts.js';
 import { topOf } from '../pests.js';
@@ -19,7 +19,7 @@ function crossProp(me, at, half) {
     ctx.fillStyle = RED;
     for (const [d, part] of [[1, o.k], [-1, o.k - 1]]) for (let i = 0; i < 2 * half * clamp(part, 0, 1); i++) {
       const thick = i === 0 || i === 2 * half - 1 ? 2 : 3;
-      ctx.fillRect(onPixel(X + (d * (i - half + 0.5) - thick / 2) * s), onPixel(Y + (i - half) * s), thick * s, s);
+      ctx.fillRect(X + (d * (i - half + 0.5) - thick / 2) * s, Y + (i - half) * s, thick * s, s);
     }
   };
   props.add(o);

@@ -2,10 +2,10 @@
 import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
-import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
-import { alongEdge, comesAndGoes } from '../engine/edges.js';
+import { alongEdge } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
@@ -15,7 +15,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, duelApart } from '../engine/duel.js';
+import { duelOn } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -241,8 +241,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (ledgesFor).
-    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, ledgesFor(me), undefined, l => ok(me, l));
+    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (me.put).
+    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, discoverLedges({ byHand: !!me.put }), undefined, l => ok(me, l));
 
     function toNewName(me) {
       const spot = newName(me.anchor);
@@ -701,8 +701,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       overTop.remember(me);
       if (!resting) return;
       const base = baseOf(me.anchor);
-      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way.)
-      const slides = me.anchor.slides || comesAndGoes(base), left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
+      // (With a bar that hides itself it goes up and down bit by bit: a host sees that only now and then on its way.)
+      const slides = me.anchor.slides || base.kind === 'bar', left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
       me.x = pt.x; me.y = overTop.level(me, Math.abs(left) < 0.5 ? pt.y : pt.y - left);
       if (slides && me.y === pt.y) me.anchor.slides = false;
       if (now > (me.nextVis || 0)) {
@@ -771,7 +771,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
       }
-      try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
+      try { moveApart(now); director(now); showMe.frame(now); } catch (e) { report(e); }
       lookBehind();
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
@@ -1259,7 +1259,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
-      env.W = view.width; env.H = view.height; env.dpr = view.dpr ?? null;
+      env.W = view.width; env.H = view.height;
       if (dpr !== density) { density = dpr; if (!Number.isInteger(size)) resize(); }
       const width = Math.round(env.W * dpr), height = Math.round(env.H * dpr);
       canvas.style.width = env.W + 'px'; canvas.style.height = env.H + 'px';
@@ -1496,7 +1496,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
       env.ctx.clearRect(0, 0, env.W, env.H);
       emit('hitRegions', []); emit('destroy'); events.clear();
-      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
+      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
       if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
@@ -1519,7 +1519,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {
-    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
+    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
     for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     throw e;

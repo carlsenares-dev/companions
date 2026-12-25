@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { side } = await import('../ui/menu/side.js'), { page } = await import('../ui/menu/page.js'), { hasOf } = await import('../ui/menu/has.js');
-const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { draw, h } = await import('../ui/menu/tree.js');
+const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { h } = await import('../ui/menu/tree.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
 const IDS = [...new Set(['bit', 'clawd', 'tux', ...read('index.json').slice(0, 9)])];
@@ -14,10 +14,10 @@ const all = Object.fromEntries(IDS.map(id => { const me = makeCompanion(read(`${
 
 // The menu as it is with these companions on the screen; `more` is what differs from a host that has everything.
 function begin(on = ['bit', 'clawd'], more = {}) {
-  const place = createPlace(), at = { on: [...on], stopped: [], gone: [], going: [], hidden: false, narrow: false, notices: [], changed: [], density: 'comfortable', has: { make: true, hide: true }, ...more }, did = [];
+  const place = createPlace(), at = { on: [...on], stopped: [], gone: [], hidden: false, narrow: false, notices: [], changed: [], density: 'comfortable', has: { make: true, hide: true }, ...more }, did = [];
   const does = {
     place, runtime: { inspect: { all } }, look: { get density() { return at.density; } }, has: at.has,
-    around: { onScreen: me => ({ on: at.on.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), mine: { deletedRows: () => at.gone, removes: id => at.going.includes(id) } },
+    around: { onScreen: me => ({ on: at.on.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), mine: { deletedRows: () => at.gone } },
     isHidden: () => at.hidden, isNarrow: () => at.narrow, onScreen: () => at.on, unfinished: () => new Set(at.changed), notices: () => at.notices,
     shows: what => did.push(['shows', what]), along() {}, redraw() {}, back: () => did.push('back'), hide: () => did.push('hide'), go: (page, more) => did.push(more ? [page, more.id] : page), openMake: () => did.push('make'), companion: id => did.push(id), put: (id, to) => did.push([id, to]), tab() {},
   };
@@ -75,30 +75,6 @@ test('in the place of one that was deleted there is its Undo', () => {
   assert.match(textOf(every(tree(), isClass('gone'))[0]), /Clawd was deleted/);
   at.gone[0].failed = 'That didn’t work.';
   assert.match(textOf(every(tree(), isClass('gone'))[0]), /That didn’t work/);
-});
-
-test('one whose design is gone leaves nothing behind there: when its Undo is over, and when it was deleted elsewhere', t => {
-  const { at, tree } = begin(['bit', 'clawd', 'tux']), its = all.clawd, told = t.mock.method(console, 'error', () => {});
-  t.after(() => { all.clawd = its; });
-  tree();
-  delete all.clawd;
-  at.on = ['bit', 'tux'];
-  assert.deepEqual(listed(tree()), ['bit', 'tux'], 'elsewhere');
-  at.gone = [{ id: 'clawd', name: 'Clawd', failed: null, over: false, button: null }];
-  assert.equal(every(tree(), isClass('gone')).length, 1);
-  at.gone = [];
-  assert.deepEqual([listed(tree()), every(tree(), isClass('gone')).length], [['bit', 'tux'], 0], 'its time is over, and the page is still open');
-  at.on = ['bit'];
-  assert.equal(every(tree(), props => props['data-focus'] === 'onscreen:tux')[0].props['aria-checked'], 'false', 'the switches say what is so');
-  assert.equal(told.mock.callCount(), 0, 'nobody asks for its design any more');
-});
-
-test('one row that can’t be made takes no other with it', t => {
-  const { tree } = begin(['bit', 'clawd', 'tux']), its = all.clawd, told = t.mock.method(console, 'error', () => {});
-  t.after(() => { all.clawd = its; });
-  all.clawd = { design: null };
-  assert.deepEqual([listed(tree()), told.mock.callCount()], [['bit', 'tux'], 1]);
-  assert.ok(every(tree(), props => props['data-focus'] === 'appentry').length, 'and the way to every page is there');
 });
 
 test('from the side bar everything begins anew, also a companion while Add companions is open', () => {
@@ -175,24 +151,6 @@ test('the page says its name, its tabs belong to what is under them, and the not
   assert.deepEqual(tabs.map(node => [node.props['aria-selected'], node.props.tabindex]), [['false', '-1'], ['true', '0']]);
   assert.equal(every(tree, props => props.role === 'tabpanel')[0].props['aria-label'], 'Moves');
   assert.equal(textOf(every(tree, props => props.role === 'status')[0]), 'Not saved', 'without a way to close it there is no button');
-});
-
-test('a button that is held down on one page isn’t the next page’s: another companion’s, or another step’s', () => {
-  const { place, page } = begin(), root = document.createElement('div'), find = () => root.querySelector('[data-focus="hero:onScreen"]');
-  const put = () => { draw(root, [page({ title: 'One', right: h('button', { 'data-focus': 'hero:onScreen' }, 'Add to the screen') })]); return find(); };
-  place.go('one', { id: 'tux' });
-  const tux = put();
-  assert.equal(put(), tux, 'the same page is the same page');
-  place.turn({ tab: 'moves' });
-  assert.equal(put(), tux, 'also with another tab');
-  place.go('one', { id: 'clawd' });
-  assert.notEqual(put(), tux);
-  place.go('make', { step: { name: 'draw', of: 'bit' } });
-  const step = put();
-  place.go('make', { step: { name: 'draw', of: 'bit' } });
-  assert.equal(put(), step);
-  place.go('make', { step: { name: 'draw', of: 'tux' } });
-  assert.notEqual(put(), step);
 });
 
 test('a host gives only what it has', () => {

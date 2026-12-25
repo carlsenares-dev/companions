@@ -14,7 +14,7 @@
 // skin dries up.
 
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, rand, pick, lerp, clamp, easeOut, easeInOut, onPixel } from '../core.js';
+import { env, wait, animate, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, snapShape, drawCompanion, pulse } from '../companion.js';
 import { blendHex } from '../color.js';
 import { props } from '../stage.js';
@@ -152,7 +152,7 @@ export function mistbow(me, ms = 1900) {
         const a = Math.PI * i / steps;
         if (a > reach) break;
         const c = Math.round(-Math.cos(a) * r), q = Math.round(-Math.sin(a) * r), key = c + ',' + q;
-        if (key !== last) ctx.fillRect(onPixel(Math.round(me.x) + c * s - s / 2), Math.round(me.y) + q * s - 3 * s, s, s);
+        if (key !== last) ctx.fillRect(Math.round(me.x) + c * s - s / 2, Math.round(me.y) + q * s - 3 * s, s, s);
         last = key;
       }
     }

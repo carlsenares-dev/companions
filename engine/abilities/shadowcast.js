@@ -2,7 +2,7 @@
 // sundial, hushgulp, underfoot): the outline of anyone or anything in its colors with its soft
 // edge, its two pale eyes anywhere, and lying quite flat. Not an ability itself.
 
-import { env, density } from '../core.js';
+import { env } from '../core.js';
 import { drawCompanion, pointOf } from '../companion.js';
 import { keeps } from '../lost.js';
 
@@ -11,14 +11,14 @@ export const darkOf = (me, now) => me.look.color('@S', 0, 0, now);
 const edgeOf = (me, now) => me.look.color('@e', 0, 0, now);
 const eyeOf = me => (me.evil && me.design.evil?.eyes?.iris) || me.look.eyes?.iris || me.design.body.eyes.iris;
 
-// Its two eyes at `points` ([x, y], each eye's middle), 2 x 3 of its pixels each; shut they're a line.
+// Its two eyes at `spots` ([x, y], each eye's middle), 2 x 3 of its pixels each; shut they're a line.
 // `open`: 0..1.
-export function eyesAt(me, points, { open = 1, alpha = 1, dx = 0, dy = 0 } = {}) {
-  if (!points) return;
+export function eyesAt(me, spots, { open = 1, alpha = 1, dx = 0, dy = 0 } = {}) {
+  if (!spots) return;
   const ctx = env.ctx, s = me.s, h = Math.max(1, Math.round(3 * open)) * s, a = ctx.globalAlpha;
   ctx.globalAlpha = a * alpha;
   ctx.fillStyle = eyeOf(me);
-  for (const [x, y] of points) ctx.fillRect(Math.round(x - s + dx * s), Math.round(y - h / 2 + dy * s), 2 * s, h);
+  for (const [x, y] of spots) ctx.fillRect(Math.round(x - s + dx * s), Math.round(y - h / 2 + dy * s), 2 * s, h);
   ctx.globalAlpha = a;
 }
 
@@ -49,7 +49,7 @@ keeps(() => { sheet.width = edge.width = 0; });
 // ground (it comes up out of it, cut off at the surface).
 export function castOutline(me, now, paint, { x, y, w, up, down = 4 * me.s, sunk = 0, alpha = 1 }) {
   if (alpha <= 0) return;
-  const dpr = density(), W = Math.ceil(2 * w * dpr), H = Math.ceil((up + down) * dpr), s = me.s;
+  const dpr = window.devicePixelRatio || 1, W = Math.ceil(2 * w * dpr), H = Math.ceil((up + down) * dpr), s = me.s;
   const fill = (ctx, canvas, color, draw) => {
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -96,8 +96,8 @@ export function outlineOf(me, who, was, now, { dx = 0, dy = 0, k = 1, alpha = 1 
     env.ctx = ctx;
     try { drawCompanion(ghost, now); } finally { env.ctx = keep; }
   }, { x: was.x + dx, y: was.y + dy, w, up, sunk, alpha });
-  const points = eyeSpots(ghost).map(([ex, ey]) => [was.x + dx + ex, was.y + dy + ey + sunk]);
-  return points.every(([, ey]) => ey < was.y - 2 * me.s) ? points : null;
+  const spots = eyeSpots(ghost).map(([ex, ey]) => [was.x + dx + ex, was.y + dy + ey + sunk]);
+  return spots.every(([, ey]) => ey < was.y - 2 * me.s) ? spots : null;
 }
 
 // ---------- the window it lost ----------
