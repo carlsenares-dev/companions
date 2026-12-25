@@ -716,7 +716,6 @@
   "menu.editor.when.sleep": "When it sleeps",
   "menu.editor.when.attack": "When a bug turns up",
   "menu.editor.when.idle": "Now and then",
-  "menu.editor.when.dance": "Dances",
   "menu.editor.when.pointer": "With the mouse pointer",
   "menu.editor.general": "Jetpack, hook and more",
   "menu.editor.jumpsAtIt": "Jumps up at it",
@@ -758,39 +757,6 @@
   "menu.editor.own.no.size": "It looks different now, so the pictures don’t fit.",
   "menu.editor.own.no.empty": "There’s hardly anything to see in a picture.",
   "menu.editor.own.no.room": "It doesn’t fit beside the others. Take one off.",
-  "menu.editor.carry.all": {
-    "one": "Your animation doesn’t have your changes yet.",
-    "other": "Your {n} animations don’t have your changes yet."
-  },
-  "menu.editor.carry.some": {
-    "one": "One of your {all} animations doesn’t have your changes yet.",
-    "other": "{n} of your {all} animations don’t have your changes yet."
-  },
-  "menu.editor.carry.do": {
-    "one": "Change it, too",
-    "other": "Change them, too"
-  },
-  "menu.editor.carry.doAll": {
-    "one": "Change your animation, too",
-    "other": "Change your {n} animations, too"
-  },
-  "menu.editor.carry.doSome": {
-    "one": "Change one of your {all} animations, too",
-    "other": "Change {n} of your {all} animations, too"
-  },
-  "menu.editor.carry.didAll": {
-    "one": "Your animation has your changes now.",
-    "other": "Your {n} animations have your changes now."
-  },
-  "menu.editor.carry.didSome": {
-    "one": "One of your {all} animations has your changes now.",
-    "other": "{n} of your {all} animations have your changes now."
-  },
-  "menu.editor.carry.left": {
-    "one": "One picture didn’t get all of it.",
-    "other": "{n} pictures didn’t get all of it."
-  },
-  "menu.editor.carry.see": "See them",
   "menu.editor.own.colors": "That’s more colors than fit. Use fewer.",
   "menu.editor.own.file": "There’s no room left for that. Delete a few pictures, or make them smaller.",
   "menu.editor.no.none": "Color a few squares first.",
@@ -955,7 +921,6 @@
   "menu.editor.play.begins": "What it can do",
   "menu.editor.play.beginHow": "Click one. Then change what you like, picture by picture.",
   "menu.editor.play.beginIdle": "It does this by itself now and then. Click one, then change it picture by picture.",
-  "menu.editor.play.beginDance": "It does this at parties, to the beat. Click one, then change it picture by picture.",
   "menu.editor.play.cant": "{name} isn’t made of pixels, so there are no pictures of it to change here.",
   "menu.editor.play.goes": {
     "one": "Click one to begin again. Your picture goes then. Undo brings it back.",
@@ -1376,7 +1341,6 @@
   "ability.colormix": "Does a color-mixing dance",
   "ability.squabble": "Squabbles and makes up",
   "ability.bitmix": "Mixes up Bit's color",
-  "ability.inthebars": "Keeps its eyes in their bars",
   "companion.voxel.name": "Voxel",
   "companion.voxel.about": "Voxel, a 3D pixel: Bit's cousin from the third dimension, a little cube shown from slightly above, its top lit and its side in shade, with a face on the front. It gets about by tumbling over its edges, one roll after another, and for far trips it builds itself a stair of little voxels and tumbles up it; from high up it drops down like a block. It turns round to show its other faces, each with a different look, builds little things out of little voxels, and stacks itself up on its friends. Pests get a block dropped on them, or are turned into little cubes that tumble apart. With Bit about, they swap dimensions for a moment: Bit goes 3D and Voxel goes flat. It sleeps turned round to its sleepy face.",
   "skin.voxel.glass": "Glass",
@@ -2530,7 +2494,7 @@
   "say.Wings": "Wings",
   "say.Feet": "Feet",
   "companion.docker.name": "Moby Dock",
-  "companion.docker.about": "Moby Dock, Docker's whale, with six shipping containers on its back, four and two. It ships whatever is in the boxes and never asks. It swims through the air or dives in and breaches over there, spouts a rainbow, looks into a container (somebody in there does, too), takes one more on board, and goes to sea with friends.",
+  "companion.docker.about": "Moby Dock, Docker's whale, with nine shipping containers on its back, five, three and one. It ships whatever is in the boxes and never asks. It swims through the air or dives in and breaches over there, spouts a rainbow, looks into a container (somebody in there does, too), takes one more on board, and goes to sea with friends.",
   "skin.docker.modern": "Modern",
   "skin.docker.cargo": "Cargo",
   "ability.swim": "Swims through the air",

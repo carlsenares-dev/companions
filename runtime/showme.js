@@ -32,7 +32,7 @@
 // companions in it take part in nothing else (index.js: joins).
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { actionsFor, possible, can, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
@@ -235,7 +235,7 @@ export function createShowMe(rt) {
     const awake = () => { if (me.wakeRequest) { me.wakeRequest = false; return true; } return clockNow() > until; };
     await acts.sleep(g, awake, { minMs: 3000, bed });
   }
-  // One dance move on its own for two bars, to a beat only it hears. (One somebody made for it goes on to the end of its round.)
+  // One dance move on its own for two bars, to a beat only it hears.
   async function soloDance(g, move) {
     const t0 = clockNow(), beatMs = 60000 / together.BPM;
     const beat = { host: null, t0, beatMs, on: true, live: () => true,
@@ -281,12 +281,10 @@ export function createShowMe(rt) {
   // What it does for a key that it plays alone: one of the above, its own way to travel (one that
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
-    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
-    const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
-    if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
-    if (isPlayName(key) && !plays()) return rests;
+    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
+    if (isPlayName(key) && !playsFor(me.design)?.playOf(me, key)) return g => { couldnt(g.me, 'skin'); return true; };
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }

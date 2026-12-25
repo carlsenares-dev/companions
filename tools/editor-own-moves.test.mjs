@@ -32,8 +32,8 @@ const FULL = Object.keys(MADE_MOVES).filter(one => MADE_MOVES[one].as.includes('
 
 // ---------- the rows ----------
 test('without any there is a row for each moment they can draw one for, and all of them are empty', () => {
-  assert.deepEqual(own(bit), { rows: { walk: [], sleep: [], attack: [], idle: [], dance: [] }, gone: [], isFull: false });
-  assert.deepEqual(own(jellyfish), { rows: { fly: [], sleep: [], attack: [], idle: [], dance: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(bit), { rows: { walk: [], sleep: [], attack: [], idle: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(jellyfish), { rows: { fly: [], sleep: [], attack: [], idle: [] }, gone: [], isFull: false });
   assert.deepEqual(ownMoves(bit, null), own(bit), 'also before it has been built');
 });
 
@@ -104,16 +104,6 @@ test('for now and then it joins the others, and taking it off gives what was the
   assert.deepEqual(removePlay(alone, id).picks, {}, 'deleted is something else: then it does what it does by itself');
 });
 
-test('a dance joins the others, a click takes it off, and Show me is asked for just that one', () => {
-  const source = kept(kept(bit, 'dance', 1, false), 'dance', 2, false), on = ownPicked(source, id), both = ownPicked(on.source, playId(2)), off = ownPicked(both.source, id);
-  assert.deepEqual([on, both, off].map(({ source: { picks }, key }) => [picks, key]), [[{ dance: [id] }, `stage.${id}`], [{ dance: [id, playId(2)] }, `stage.${playId(2)}`], [{ dance: [playId(2)] }, null]]);
-  assert.deepEqual(row(both.source, 'dance'), [[id, true, true, null], [playId(2), true, true, null]]);
-  assert.deepEqual(row(off.source, 'dance'), [[id, false, false, null], [playId(2), true, true, null]]);
-  assert.deepEqual([off.full, ownPicked(off.source, playId(2)).source.picks], [false, {}], 'none is on: that is the same as none chosen');
-  // Whatever body it has it can dance.
-  assert.deepEqual(own(setKind(both.source, 'floats')).gone, []);
-});
-
 test('a thirteenth isn\'t picked, and says so', () => {
   const source = { ...kept(bit, 'idle', 1, false), picks: { idle: FULL } };
   assert.equal(cleanSource(source).picks.idle.length, 12);
@@ -121,7 +111,7 @@ test('a thirteenth isn\'t picked, and says so', () => {
 });
 
 test('the preview is asked for each by a key it knows', () => {
-  assert.deepEqual(['walk', 'fly', 'sleep', 'attack', 'idle', 'dance'].map(as => keyOf(as, id)), ['near', 'far', 'nap', 'pests:bug', `stage.${id}`, `stage.${id}`]);
+  assert.deepEqual(['walk', 'fly', 'sleep', 'attack', 'idle'].map(as => keyOf(as, id)), ['near', 'far', 'nap', 'pests:bug', `stage.${id}`]);
 });
 
 test('a new one gets the first number none of them has', () => {
@@ -249,11 +239,11 @@ test('of the newest one is only the draft that is it: not while that can\'t be s
 
 test('one that was picked and isn\'t any more says why on the way back, as when it\'s used', () => {
   const was = kept({ ...bit, picks: { idle: FULL } }, 'sleep', 9), { draft } = drawing(was), idle = animated(bit, 'idle', 9);
-  assert.deepEqual([was.picks.sleep, draft.back()], [playId(9), { source: was, says: null, begun: false }]);
+  assert.deepEqual([was.picks.sleep, draft.back()], [playId(9), { source: was, says: null }]);
   draft.take(idle, null);
   assert.deepEqual([draft.back().says, draft.used().says, draft.back().source === draft.now(), draft.now().picks], ['twelve', 'twelve', true, { idle: FULL }]);
   draft.take({ play: was.plays[0], colors: was.colors, follows: was.follows ?? {} }, null);
-  assert.deepEqual(draft.back(), { source: was, says: null, begun: false }, 'and nothing once it is again');
+  assert.deepEqual(draft.back(), { source: was, says: null }, 'and nothing once it is again');
   // It was off all the while.
   const off = drawing({ ...was, picks: { idle: FULL } }); off.draft.take(idle, null);
   assert.equal(off.draft.back().says, null);

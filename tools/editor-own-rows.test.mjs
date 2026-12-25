@@ -39,11 +39,6 @@ test('each has its picture, its name, and two buttons that are named after it', 
   assert.deepEqual(asked, [['pick', id(1)], ['change', id(2), `own:change:${id(2)}`], ['remove', id(1)]]);
 });
 
-test('where several can be on each has a mark for it: for now and then, and of the dances', () => {
-  const marks = as => rows([one(1, { as, on: true }), one(2, { as })], { as }).all('.ed-own .ed-tile > i').length;
-  assert.deepEqual(['idle', 'dance', 'sleep', 'walk'].map(marks), [2, 2, 0, 0]);
-});
-
 test('its picture is drawn again only when it is another, or in other colors', () => {
   const list = [one(1)], { find, show } = rows(list), canvas = find('.ed-own canvas'), wide = canvas.width;
   canvas.width = 1; show(); assert.equal(canvas.width, 1);

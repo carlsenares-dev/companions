@@ -210,8 +210,7 @@ test('on faces made by chance no nose and no mouth is gone or torn, a nose is sm
 test('our own companions look to the side when their side is made from their front: the front eye about as near the front as drawn by hand, and Bit exactly', () => {
   // How far the front eye, and the middle between the eyes, is from the middle of the body, as a share of its width.
   const nearest = (art, eyes, wide) => off(art, [eyes.reduce((a, b) => (b[0] > a[0] ? b : a))], wide);
-  const ends = art => { const cols = squares(art.map(row => row.replaceAll(/[^. ]/g, 'B').replaceAll(' ', '.')), 'B').map(q => q[0]); return [Math.min(...cols), Math.max(...cols)]; };
-  const off = (art, eyes, wide) => { const [a, b] = ends(art); return (middleOf(eyes) + (wide - 1) / 2 - (a + b) / 2) / (b - a + 1); };
+  const off = (art, eyes, wide) => { const cols = squares(art.map(row => row.replaceAll(/[^. ]/g, 'B').replaceAll(' ', '.')), 'B').map(q => q[0]), [a, b] = [Math.min(...cols), Math.max(...cols)]; return (middleOf(eyes) + (wide - 1) / 2 - (a + b) / 2) / (b - a + 1); };
   const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1], found = [];
   for (const id of JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url), 'utf8'))) {
     const design = { id, ...JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8')) }, { body } = design;
@@ -219,14 +218,13 @@ test('our own companions look to the side when their side is made from their fro
     const source = copyOf(design)?.source, side = source && build({ ...source, side: { from: 'front' } }, { name: 'Pebble' }).design?.body.side;
     if (side?.eyes?.length !== 2) continue;
     const wide = body.eyes.w ?? (body.eyes.style === 'notch' ? 1 : 2);
-    found.push({ id, eyes: side.eyes, drawn: body.side.eyes, hand: nearest(body.side.art, body.side.eyes, wide), made: nearest(side.art, side.eyes, wide), middle: off(side.art, side.eyes, wide), width: ends(side.art)[1] - ends(side.art)[0] + 1 });
+    found.push({ id, eyes: side.eyes, drawn: body.side.eyes, hand: nearest(body.side.art, body.side.eyes, wide), made: nearest(side.art, side.eyes, wide), middle: off(side.art, side.eyes, wide) });
   }
-  const [hand, now] = ['hand', 'made'].map(key => middle(found.map(q => q[key]))), bit = found.find(q => q.id === 'bit'), share = v => `${(100 * v).toFixed(1)} %`;
+  const [hand, now, between] = ['hand', 'made', 'middle'].map(key => middle(found.map(q => q[key]))), bit = found.find(q => q.id === 'bit'), share = v => `${(100 * v).toFixed(1)} %`;
   assert.ok(found.length >= 20, `${found.length} to compare`);
   assert.ok(now >= 0.25 && now > hand - 0.05, `the front eye at ${share(now)} of the width, by hand ${share(hand)}`);
-  // (The eyes behind it make room for what is between them, so the middle is less far to the side: in most by 7.5 % of the width, or by the half squares nearest to that, since each eye is in a whole one.)
-  const aside = found.filter(q => q.middle * q.width >= Math.round(2 * 0.075 * q.width) / 2 - 1e-9);
-  assert.ok(aside.length > found.length / 2, `${aside.length} of ${found.length}: ${found.map(q => `${q.id} ${share(q.middle)} of ${q.width}`).join(', ')}`);
+  // (The eyes behind it make room for what is between them, so the middle is less far to the side.)
+  assert.ok(between >= 0.075, `the middle at ${share(between)}`);
   assert.ok(found.filter(q => q.middle >= 0.03).length >= 18, found.map(q => `${q.id} ${share(q.middle)}`).join(', '));
   assert.deepEqual(bit.eyes, bit.drawn);
 });

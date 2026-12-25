@@ -12,12 +12,11 @@
 // and somebody chooses first how it begins.
 // check(design): the check the preview and "Use it" go through (../stage-check.js).
 // atHand: () => [{ name, colors }], whose colors are at hand in the chooser. clipboard: what is copied, as in editor.js.
-// onChange(out, name, why, begun): after every step, once it's worked out what comes of it: strokes made quickly one after the other
+// onChange(out, name, why): after every step, once it's worked out what comes of it: strokes made quickly one after the other
 //     are told once, and nothing is ever left untold before now(), "Use it", onBack, destroy(), or when the page is hidden or
 //     left. out: { play, colors, follows, on }, see play-work.js, or null while there is nothing to keep. why: null, or a
 //     `problem` of play-work.js. Without an out, "none" is one nobody has begun, and with any other the one that was kept before
 //     stays, and the bar says that this isn't. With both it's to be kept, and can't play as the companion is now. What a promise it gives means is in editor.js.
-//     begun: whether all of its pictures were made in here.
 // onDone({ ...out, name }): "Use it".     onBack(): the way out.
 // Where an animation is kept, and what else the companion does at that moment, is the host's.
 //
@@ -48,7 +47,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), hold: id => work.hold(id), away: id => work.away(id) },
     holds(on) { if (on) roomy = null; }, escape, keys });
   const telling = createTelling(about => {
-    const { out, problem, begun } = work.result(about), answer = onChange(out, about.name, problem, begun);
+    const { out, problem } = work.result(about), answer = onChange(out, about.name, problem);
     return out || problem === 'none' ? answer : Promise.resolve(answer).then(() => false);
   });
   let gone = false, roomy = null;                              // roomy: the tool there was when somebody began to make the pictures larger; that ends with another tool, and with a stroke
