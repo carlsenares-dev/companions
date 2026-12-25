@@ -48,6 +48,12 @@ export const keepsStill = me => me?.activity === STILL;
 
 // The levels in use. Whoever runs the companions (the preview, the desktop app, a website) sets them.
 export const pace = { activity: 'normal', gatherings: 'normal' };
+
+// What a person switched on or off for everyone at once, by event: { parties, fights, bugs, evil }, each true or false, and only
+// those somebody switched. What an event is made of, and what each of the two does, is in catalog.js (can). The runtime
+// sets it (its option `events`).
+export const forAll = { events: {} };
+
 const levelOf = (levels, key) => (Object.hasOwn(levels, key) ? levels[key] : null);
 // The screen's level, for everything that concerns the whole screen.
 export const activity = () => levelOf(ACTIVITY, pace.activity) || ACTIVITY.normal;

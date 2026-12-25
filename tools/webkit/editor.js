@@ -918,16 +918,13 @@ const PARTS = {
       window.removeEventListener('message', hear);
       frameOf().contentWindow.addEventListener('message', ({ data }) => { if (data.type === 'play') plays.push(data.key); });
       frameOf().contentWindow.postMessage({ stage: Number(new URL(frameOf().src).hash.slice(1)), type: 'tour', on: false }, location.origin);
-      await ready(me);
+      await ready(me); await pause(1200);                      // (as it comes it hops for joy)
       const stripe = () => {
         const canvas = frameOf().contentDocument.getElementById('canvas'), { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
         let [left, top, right, bottom] = [width, height, -1, -1];
         for (let i = 0, y = 0; y < height; y++) for (let x = 0; x < width; x++, i += 4) if (data[i + 3] === 255 && Math.abs(data[i] - 27) < 5 && Math.abs(data[i + 1] - 42) < 5 && Math.abs(data[i + 2] - 64) < 5) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); }
         return right < 0 ? null : { high: bottom + 1 - top, bottom, middle: (left + right + 1) / 2 };
       };
-      // (As it comes it hops for joy, on a slow machine for longer: where it stands is known once it hasn't moved for a while.)
-      await pause(1200);
-      for (let was = '', calm = performance.now(), most = calm + 15000; performance.now() < most && performance.now() - calm < 400;) { await new Promise(done => requestAnimationFrame(done)); const now = JSON.stringify(stripe()); if (now !== was || now === 'null') { was = now; calm = performance.now(); } }
       const still = stripe(), square = still.high / high;
       // What is seen for a while from now on: the heights in squares, how far it went up, how often, and how far aside (while it
       // is as high as it stands: a body that is one square wider has its middle elsewhere).
