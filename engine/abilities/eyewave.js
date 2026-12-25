@@ -30,8 +30,8 @@ export default {
       await wait(160, g);
       p.eyes = 'wide';
       pulse(me, 'stretch');
-      const y = me.bbox ? me.bbox.t : me.y - 14 * me.s;
-      for (const d of [-1, 1]) fx.star(me.x + (me.face * 3 + d * 5) * me.s, y + 3 * me.s, 420);
+      const y = me.bbox ? me.bbox.t : me.y - 17 * me.s;
+      for (const d of [-1, 1]) fx.star(me.x + (me.face * 3 + d * 6) * me.s, y + 3 * me.s, 420);
       await wait(520, g);
     } finally { p.variant = null; p.eyes = 'center'; }
     await wait(260, g);

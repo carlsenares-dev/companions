@@ -55,7 +55,7 @@ export default {
     try {
       p.eyes = 'wide';
       await wait(220, g);
-      await miteTo(g, mite, me.x + dir * 17 * s, 550);             // it lets it come into reach
+      await miteTo(g, mite, me.x + dir * 19 * s, 550);             // it lets it come into reach
       p.eyes = 'center';
       pulse(me, 'sideSquash');
       await wait(200, g);
@@ -70,7 +70,7 @@ export default {
       plainLook(me);
       if (mite.foe) {                                                // too big to keep down: up it comes again
         Object.assign(p, { variant: 'gape', eyes: 'wide' });
-        fx.burst(me.x, me.y - 5 * s, s, ['#FFFFFF', '#CDEBB8'], 9, 12, 0, 340);
+        fx.burst(me.x, me.y - 6 * s, s, ['#FFFFFF', '#CDEBB8'], 9, 12, 0, 340);
         await wait(300, g);
       } else {
         Object.assign(p, { variant: 'beam', eyes: 'closed' });

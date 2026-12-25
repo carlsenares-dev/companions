@@ -16,11 +16,11 @@ import { road } from './waterway.js';
 import { apart, together, lochProp, leaveWater, turnTo, trickle, HUMPS } from './lochparts.js';
 
 const SPEED = 46;                // her pixels a second along the ribbon
-const THICK = 4;                 // the ribbon's thickness; it lies on the edge she's on at both ends
+const THICK = 5;                 // the ribbon's thickness; it lies on the edge she's on at both ends
 const LOW = THICK / 2;           // from the ribbon's middle down to where she and her humps stand in it
 const [HUMPLET, HUMP] = HUMPS();
 // What comes after her: how far behind on the ribbon (gap), and where it is in her drawing (at).
-const WAGONS = [{ ...HUMP, gap: 6 }, { ...HUMPLET, gap: 11 }, { item: 'tail', at: -9, gap: 15 }];
+const WAGONS = [{ ...HUMP, gap: 8 }, { ...HUMPLET, gap: 15 }, { item: 'tail', at: -13, gap: 21 }];
 
 // The ribbon from a to b: over what's between (waterway.js), with hills and dales on the way, more
 // of them the longer it is.
@@ -70,14 +70,14 @@ export default {
       const t = k - gap * s / rail.length, on = clamp(k * rail.length / (gap * s), 0, 1) * clamp((1 - k) / 0.08, 0, 1), start = k < 0.5;
       const q = rail.path(clamp(t, 0, 1)), home = start ? { x: a.x, y: a.y } : { x: end.x, y: end.y - LOW * s1 };
       return { item, face: dir, x: lerp(home.x + dir * at * me.s, q.x, on), y: lerp(home.y, q.y, on) + LOW * me.s,
-        rot: dir * rail.slope(clamp(t, 0, 1)) * on, sunk: item === 'tail' ? 6 * (1 - on) : 0 };
+        rot: dir * rail.slope(clamp(t, 0, 1)) * on, sunk: item === 'tail' ? 8 * (1 - on) : 0 };
     });
     try {
       await turnTo(g, dir);
       loch = apart(me, { pace: 3 });
       p.eyes = 'up';
       ribbon = stream(me, t => rail.path(t), water, { w: THICK, front: true });
-      splash(me, a.x + dir * 5 * s, a.y, water, 0.5);
+      splash(me, a.x + dir * 8 * s, a.y, water, 0.5);
       await animate(420, g, t => { ribbon.to = 0.42 * easeOut(t); me.sink = 0.1 * easeInOut(t); });
       // Off she goes; the water she sat in is left behind and drains away.
       props.delete(loch); loch = null;
@@ -97,9 +97,9 @@ export default {
         me.rot = dir * clamp(tilt, -1, 1) * 0.85 * Math.sin(Math.PI * Math.min(1, k * 6, (1 - k) * 6) / 2);
         p.eyes = tilt > 0.5 ? 'wide' : 'center';
         Object.assign(goal, { x: end.x, y: end.y, w: clamp((k - 0.8) / 0.12, 0, 1) });   // (her water's there before her)
-        ribbon.from = clamp(k - (WAGONS[2].gap + 5) * s / rail.length, 0, 1); ribbon.to = clamp(k + 0.3, 0.42, 1);
+        ribbon.from = clamp(k - (WAGONS[2].gap + 6) * s / rail.length, 0, 1); ribbon.to = clamp(k + 0.3, 0.42, 1);
         const now = clockNow();
-        if (now > next) { next = now + 70; trickle(me, 3, -dir); }
+        if (now > next) { next = now + 70; trickle(me, 4, -dir); }
       });
       // There: the ribbon splashes down and is her loch again.
       Object.assign(me, { x: end.x, y: end.y, s: s1, rot: 0 });

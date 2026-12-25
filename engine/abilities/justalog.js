@@ -20,7 +20,7 @@ import { free, beside, sameSurface } from './company.js';
 import { apart, together, headTo, thingTo, thingsTo, bubble, plop, HUMPS, PEEK, GONE, UP } from './lochparts.js';
 
 const AGAIN = 3 * 60000;         // friends come to look at most once in this long (ms), at normal activity
-const NEAR = 28;                 // a pointer this close (her pixels) is looking at her
+const NEAR = 34;                 // a pointer this close (her pixels) is looking at her
 const HOLD = 16000;              // ms she stays a log for a pointer that stays, at most
 
 // What there is to see instead of her, and what the friend says to it, first and the second time.
@@ -38,9 +38,9 @@ async function hide(g, loch, item) {
   const humps = thingsTo(g, loch, 0, { ms: 170, gap: 40 });
   humps.catch(() => {});
   await headTo(g, GONE, 230);
-  plop(me, 3, 0.8);
+  plop(me, 4, 0.8);
   await humps;
-  const thing = { item, at: -1, up: 0, bobs: true };
+  const thing = { item, at: -2, up: 0, bobs: true };
   loch.things = [thing];
   await thingTo(g, loch, thing, 1, 320);
   return thing;
@@ -49,7 +49,7 @@ async function hide(g, loch, item) {
 // Two eyes beside it: left, right. Has it gone?
 async function peek(g, looks = ['left', 'right'], ms = 420) {
   const p = g.me.pose;
-  bubble(g.me, 3, 2);
+  bubble(g.me, 4, 2);
   p.eyes = looks[0];
   await headTo(g, PEEK, 260);
   for (const e of looks) { p.eyes = e; await wait(ms, g); }
@@ -61,7 +61,7 @@ async function grin(g, loch, thing, ms = 900) {
   const down = thingTo(g, loch, thing, 0, 240);
   down.catch(() => {});
   p.eyes = 'closed';
-  plop(me, 3);
+  plop(me, 4);
   await headTo(g, UP, 300);
   await down;
   loch.things = HUMPS().map(h => ({ ...h, up: 0 }));
@@ -147,7 +147,7 @@ async function play(g, { shown }) {
   if (!target(me, shown)) return;
   setShape(me, 'normal', 'front');
   const loch = apart(me), thing = await hide(g, loch, pick(GUISES).item).catch(e => { together(me, loch); throw e; });
-  const watching = () => { const q = target(me, shown); return !!q && Math.hypot(q.x - me.x, q.y - (me.y - 7 * s)) < NEAR * s; };
+  const watching = () => { const q = target(me, shown); return !!q && Math.hypot(q.x - me.x, q.y - (me.y - 8 * s)) < NEAR * s; };
   const busy = () => !shown && (working() || !calm());
   try {
     const t0 = clockNow(), most = shown ? 5200 : HOLD;

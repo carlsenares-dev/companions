@@ -464,6 +464,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     if (!here && !heapAway(man)) { if (man.shown && !gap && !still) falls(man); else goes(man); return; }
     if (here && heap.goneAt == null) {
       const half = halfOf(man) * man.form.foots;
+      if (heap.whole && !carried(man, xOf(man), half)) { man.shown = false; man.mark = null; return; }      // (its window comes back just now, and hasn't all of its size yet)
       if (!carried(man, xOf(man), half)) { if (man.shown && !gap && !still) { man.x = xOf(man); falls(man); } else goes(man); return; }
       places(man);
       if (man.mark !== field.mark || gap) { man.mark = field.mark; man.shown = isSeen(man); }

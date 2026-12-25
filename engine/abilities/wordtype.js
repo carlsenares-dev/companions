@@ -23,12 +23,12 @@ export default {
       await typePage(g, page);
       await wait(500, g);
       await closePage(g, page);
-      envelope = { kind: 'wordLetter', owner: me, x: q.x + 10 * page.u, y: q.y + 13 * page.u, alpha: 1,
+      envelope = { kind: 'wordLetter', owner: me, x: q.x + 11 * page.u, y: q.y + 15 * page.u, alpha: 1,
         drawFront(now) { blit(LETTER.sealed, envelope.x, envelope.y, page.u, now, null); } };
       props.add(envelope);
       fx.heart(envelope.x, envelope.y - 3 * me.s, me.s);
       await happyHop(g, 1);
-      await animate(450, g, t => { envelope.y = q.y + (13 + 10 * t) * page.u; });
+      await animate(450, g, t => { envelope.y = q.y + (15 + 12 * t) * page.u; });
       await wait(200, g);
     } finally {
       props.delete(page); if (envelope) props.delete(envelope);

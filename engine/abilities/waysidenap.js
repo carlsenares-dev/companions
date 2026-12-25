@@ -7,11 +7,11 @@ import { blit } from '../pixels.js';
 import { EMPTY, itemProp, onSurface } from './weapons.js';
 
 const naps = new WeakMap();
-const CLOAK = ['.PPPPp.', 'PPpPPPp', 'PpPPpPd', '.ppddp.'];
+const CLOAK = ['..PPPPP..', '.PPPPPPp.', 'PPpPPPPpd', 'PpPPpPPpd', '.pppddpp.'];
 export default {
   label: 'Naps wrapped in his traveller\'s cloak',
   sleep: {
-    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 13 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 19 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
       me.rot = 0;
@@ -20,10 +20,10 @@ export default {
       const gear = [];
       try {
         p.grip = EMPTY;
-        const staff = itemProp(me, 'caduceus', { x: onSurface(me, me.x + 8 * s), y: me.y - 1.5 * s, angle: 0.15 });
-        const bag = itemProp(me, 'bag', { x: onSurface(me, me.x - 7 * s), y: me.y - s / 2 });
+        const staff = itemProp(me, 'caduceus', { x: onSurface(me, me.x + 9 * s), y: me.y - 3.5 * s, angle: 0.15 });
+        const bag = itemProp(me, 'bag', { x: onSurface(me, me.x - 6 * s), y: me.y - s });
         // His sleeping place may move with its window; his travel gear stays beside him.
-        for (const [item, dx, dy] of [[staff, 8, -1.5], [bag, -7, -0.5]]) {
+        for (const [item, dx, dy] of [[staff, 9, -3.5], [bag, -6, -1]]) {
           const draw = item.draw;
           item.draw = now => {
             item.x = onSurface(me, me.x + dx * me.s); item.y = me.y + dy * me.s; item.s = me.s;
@@ -37,7 +37,7 @@ export default {
         await wait(260, g); snapShape(me);
         const blanket = { kind: 'travellerCloak', redraw: 'calm', owner: me, open: 0, alpha: 1, drawFront(now) {
           const n = Math.round(blanket.open * CLOAK.length);
-          const px = CLOAK.flatMap((row, r) => [...row].flatMap((ch, c) => ch === '.' || r >= n ? [] : [[c - 3, r - CLOAK.length, '@' + ch]]));
+          const px = CLOAK.flatMap((row, r) => [...row].flatMap((ch, c) => ch === '.' || r >= n ? [] : [[c - 4, r - 5, '@' + ch]]));
           blit(px, me.x, me.y - (me.pose.breath ? 0.25 : 0) * me.s, me.s, now, me.look);
         } };
         props.add(blanket); gear.push(blanket);

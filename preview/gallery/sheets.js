@@ -14,7 +14,7 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
@@ -31,7 +31,7 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
-import { dance, movesFor, BPM } from '../../engine/together.js';
+import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
@@ -313,7 +313,6 @@ function drawStill(design, S, o, x, y) {
   if (o.parachute) c.parachute = { ...c.parachute, ...o.parachute };
   c.think = !!o.think;
   c.x = x + (o.dx || 0) * S; c.y = y + (o.dy || 0) * S;
-  if (design.moves?.always) rigOf(c, STILL_AT);   // (what it does all the time has seen it before, as on the screen)
   drawCompanion(c, STILL_AT);
 }
 
@@ -701,6 +700,19 @@ async function snowfallsSheet(designs) {
     inCell(sheet.ctx, cell, o.show);
     drawText(sheet.ctx, label, cell.x + 5, cell.y + 8, SMALL, look.ink);
   }, { ...SNOWY, ...look, dark: look.window, S, w, h, floor: 129, started });
+  return sheet;
+}
+// What lies behind a window in front, as that goes: after the shower, and in the middle of one.
+async function snowCoveredSheet(designs) {
+  const desk = { ...SNOWY, S: 3, w: 156, h: 66, floor: 70 }, SECOND = 1000, MINUTE = 60 * SECOND, a = [8, 32, 148, 62], c = [58, 0, 104, 52], rows = [['After the\nshower', 6 * MINUTE], ['While it\nsnows', 2.5 * MINUTE]], cols = ['a window in front', 'it is closed', 'two minutes later'];
+  const sheet = makeSheet({ file: 'weather-snow-covered.png', group: 'Weather', title: 'Snow behind a window', rows: rows.length, cols: cols.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: rows.map(([label]) => label),
+    about: 'Behind a window in front no snow comes to lie. Under a dry sky it stays that way when that window is gone: the snow beside it stays where it is, and no more grows. While it snows the bare place fills up slowly.' });
+  for (const [r, [label, ms]] of rows.entries()) await snowScene(designs, `snow-covered:${label}`, { a, c }, [['fox', 'a', 122]], async o => {
+    const shows = k => { const cell = sheet.open(r, k); inCell(sheet.ctx, cell, o.show); drawText(sheet.ctx, cols[k], cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
+    await o.pass(ms); await o.play(20 * SECOND); shows(0);
+    o.windows = { a }; await o.play(100); shows(1);
+    await o.pass(2 * MINUTE); shows(2);
+  }, desk);
   return sheet;
 }
 // The trails that walkers leave in it: on a window and on the floor, a small one, a huge one, one that has no feet and one that floats.
@@ -1405,6 +1417,9 @@ const HIT = { S: 3, w: 72, h: 46, sky: SNOWY.sky, start: ['floor', 42], blocks: 
 const hitRows = rows => ds => rows.map(([id, how, size = 0]) => ({ design: ds[id], label: [ds[id].name, { edge: 'at the edge', asleep: 'asleep', air: 'in the air', hang: 'hanging', sit: 'sitting', lean: 'leaning' }[how],
   { '-1': 'tiny', 2: 'huge' }[size]].filter(Boolean).join('\n'), setup: me => { me.stripRest = how; me.size = size; } }));
 
+// Who throws a file in file basketball, and to whom: [thrower, catcher, words, where the catcher is, the thrower's size].
+const SHOTS = [['clawd', 'explorer', '', 80], ['medusa', 'recycle-bin', 'to the left', 8], ['dino', 'explorer', 'to the left', 8], ['leprechaun', 'recycle-bin', '', 80], ['terminal', 'explorer', 'tiny', 80, -2], ['terminal', 'explorer', 'huge', 80, 2]];
+
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
   const t0 = performance.now(), beatMs = 60000 / BPM;
@@ -1417,7 +1432,13 @@ const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: 
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2, 26, 40]] };
 
+// Everybody with an arm throws once, to the right and to the left in turn.
+const EVERY_THROWER = ['anansi','android','anubis','aphrodite','apollo','ares','artemis','athena','axolotl','cactus','cassette','chrome','clawd','clock','cthulhu','cupid','dino','discord','duke','duo','elf','excel','explorer','ferris','firefox','frankenstein','ghost','gingerbread','gopher','hades','hannah','heinzel','hermes','hermit-crab','jack-o-lantern','jiangshi','kappa','krampus','kratt','leprechaun','lisp-alien','mail','medusa','midas','notion','obsidian','paint','panda','persephone','pinocchio','poseidon','raccoon','ratatoskr','recycle-bin','red-panda','robot','santa','sherlock','skeleton','sloth','snowman','spotify','steam','tardigrade','teams','terminal','tux','unread','vscode','word','zeus','zombie'];
 const STRIPS = [
+  ...Array.from({ length: 9 }, (_, k) => ({ id: `basketball-throwers-${k + 1}`, title: `File basketball: who throws, ${k + 1} of 9`, about: 'Everybody with an arm throws a file once.',
+    S: 3, w: 60, h: 46, frames: 9, start: ['floor', 30], cast: 'all', ms: 2900,
+    rows: ds => EVERY_THROWER.slice(k * 8, k * 8 + 8).map((id, i) => ({ design: ds[id], label: ds[id].name, with: [{ design: ds[id === 'recycle-bin' ? 'explorer' : 'recycle-bin'], start: ['floor', i % 2 ? 4 : 56] }] })),
+    run: (g, w, [other]) => basketball(g, other, 1) })),
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
     about: 'A red badge pops up on its corner and counts up, faster and faster, till it shakes it off. And it jiggles, as icons do while they are arranged, doesn\'t like the cross at all, and pokes it away.',
@@ -1574,6 +1595,11 @@ const STRIPS = [
   { ...ACT, id: 'glitch', title: 'Glitch', w: 56, start: ['floor', 16], cast: ['clawd', 'vscode', 'ferris', 'duck', 'neko', 'recycle-bin'],
     about: 'Rarely a glitch turns up instead of a bug: a missing-texture cube in a color scheme of its own that loads in out of static, jitters and skips. Hit, it shatters into pixels; scared off, it switches off.',
     run: g => acts.pestFight(g, g.me.anchor, 'glitch') },
+  // File basketball (engine/together.js): one shot each, by arms of every kind.
+  { id: 'file-basketball', title: 'File basketball', S: 3, w: 88, h: 50, frames: 12, wrap: 6, start: ['floor', 44], cast: ['clawd', 'explorer', 'medusa', 'recycle-bin', 'dino', 'leprechaun', 'terminal'],
+    about: 'Now and then, while somebody who can open up is on screen, one with an arm throws files to it, 3 to 5 of them (here one): it takes a file, dribbles it once (or tosses it up, with a hand that is close to the ground) and throws it in a high arc, and the catcher runs or dives to where it comes down. What the thrower carries is put away meanwhile. Not every file goes in.',
+    rows: ds => SHOTS.map(([id, to, how, at, size = 0]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'), setup: me => { me.size = size; }, with: [{ design: ds[to], start: ['floor', at] }] })),
+    run: (g, w, [other]) => basketball(g, other, 1) },
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
@@ -1938,7 +1964,7 @@ const STRIPS = [
   // own way leads into the corner, or just past it.
   { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, frames: 12, cast: ['corner', 'clawd', 'bit'],
     about: 'Corner drifts off in straight diagonals and takes on a new color at every edge it touches. Friends stop to watch. When its own corner meets the corner of the screen exactly, there\'s confetti, that corner of it turns gold and everyone cheers. Two pixels off is only "So close."',
-    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 14 }, { design: ds.corner, label: 'A near\nmiss', start: 16 }].map(row => ({ ...row,
+    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 16 }, { design: ds.corner, label: 'A near\nmiss', start: 18 }].map(row => ({ ...row,
       setup: me => { me.driftFrom = row.start; }, with: [{ design: ds.clawd, start: ['floor', 46] }, { design: ds.bit, start: ['floor', 66] }] })),
     run: async (g, w, friends) => {
       const me = g.me, at = { ledge: FLOOR, dx: me.driftFrom * w.S, rest: 'stand' };
@@ -3341,7 +3367,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -3385,6 +3411,7 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => pestsSheet());
   await add(() => weatherSheet(designs));
   await add(() => snowfallsSheet(designs));
+  await add(() => snowCoveredSheet(designs));
   await add(() => footprintsSheet(designs));
   await add(() => snowCapsSheet(designs));
   await add(() => snowballOfferSheet(designs));

@@ -49,7 +49,7 @@ export default {
       was.show.grin = 0;
       is.bare = false; is.show.grin = 1;
       p.eyes = 'center';
-      fx.star(end.x + dir * 4 * s1, end.y - 11 * s1, 340);
+      fx.star(end.x + dir * 4 * s1, end.y - 12 * s1, 340);
       await animate(150, g, t => { keep(); is.off.grin.y = Math.sin(Math.PI * t); });
     } finally {
       cat.done();

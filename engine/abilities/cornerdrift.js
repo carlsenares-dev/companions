@@ -119,7 +119,7 @@ async function turnAt(g, f, touch, touched) {
 function burstOut(me, corner) {
   const s = me.s, h = me.shape.bh * s, inward = corner[1] === 'l' ? 1 : -1;
   const x = me.x - inward * (me.shape.bw / 2) * s, y = corner[0] === 't' ? me.y - h : me.y, up = corner[0] === 'b';
-  for (let k = 0; k < 3; k++) confetti(x + inward * rand(2, 10) * s, up ? y - rand(4, 10) * s : y + rand(2, 8) * s, s, 14);
+  for (let k = 0; k < 3; k++) confetti(x + inward * rand(2, 14) * s, up ? y - rand(4, 10) * s : y + rand(2, 8) * s, s, 14);
   fx.star(x + inward * 2 * s, up ? y - 2 * s : y + 2 * s, 900);
 }
 
@@ -207,9 +207,9 @@ function spotAt(me, x, y) {
   const s = me.s;
   for (const ledge of discoverLedges()) {
     const q = ledge.geom();
-    if (!q || ledge.kind === 'pill' || ledge.kind === 'text' || q.at || Math.abs(q.y - y) > 2 || x < q.x1 + 7 * s || x > q.x2 - 7 * s) continue;
-    if (!fits(me, ledge) || !visibleOn(ledge, x, q.y, s) || (ledge === FLOOR && (!restsOnFloor(x - 7 * s, x + 7 * s) || x > castleLeft() - 7 * s))) continue;
-    if (cast.some(o => o !== me && o.alpha > 0 && Math.hypot(o.x - x, o.y - y) < 16 * s)) continue;
+    if (!q || ledge.kind === 'pill' || ledge.kind === 'text' || q.at || Math.abs(q.y - y) > 2 || x < q.x1 + 9 * s || x > q.x2 - 9 * s) continue;
+    if (!fits(me, ledge) || !visibleOn(ledge, x, q.y, s) || (ledge === FLOOR && (!restsOnFloor(x - 9 * s, x + 9 * s) || x > castleLeft() - 9 * s))) continue;
+    if (cast.some(o => o !== me && o.alpha > 0 && Math.hypot(o.x - x, o.y - y) < 18 * s)) continue;
     return { ledge, dx: x - q.x1, rest: 'stand' };
   }
   return null;

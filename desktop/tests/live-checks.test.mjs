@@ -598,6 +598,11 @@ test('each thing that can go wrong with a snowball fails its own check, and no o
   }
 });
 
+test('one that is sent up into the snow and goes down again at once with the first ball: that ball will do', async () => {
+  const r = await snowing('off again at once with the first ball');
+  only(r.failed); only(r.open);
+});
+
 test('what goes wrong with every ball, or after it, fails wherever it matters', async () => {
   const both = await snowing('a press on a ball goes to both');
   only(both.failed, TAKES, FALLS, STANDS, OVER_ONE, HITS);       // (the others take one that is above the window, as a hill is)

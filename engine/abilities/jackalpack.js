@@ -14,7 +14,7 @@ import { bodyPoint } from './snooze.js';
 import { drawJackal, howlRings, onFours } from './bluedye.js';
 
 const DUST = ['#E9E2D8', '#D8CFC2', '#CDBFA8'];
-const FAR = 42;                  // how far off they come from and go to (his pixels)
+const FAR = 46;                  // how far off they come from and go to (his pixels)
 
 export default {
   label: 'Calls the other jackals',
@@ -34,15 +34,15 @@ export default {
         await call;
       }
       // There they come, from behind him, past him and over it.
-      const aim = mite.x, y = me.y, x0 = me.x - dir * FAR * s, x1 = aim + dir * FAR * s, gap = 14 * s, total = Math.abs(x1 - x0) + gap * (n - 1);
+      const aim = mite.x, y = me.y, x0 = me.x - dir * FAR * s, x1 = aim + dir * FAR * s, gap = 17 * s, total = Math.abs(x1 - x0) + gap * (n - 1);
       let gone = 0;
       const at = i => gone - i * gap;
       pack = { kind: 'jackals', owner: me, drawFront(now) {
         for (let i = n - 1; i >= 0; i--) {
           const d = at(i), whole = Math.abs(x1 - x0);
           if (d <= 0 || d >= whole) continue;
-          const near = Math.min(d, whole - d) / (14 * s), stride = d / (2.2 * s) + i;
-          drawJackal(me, now, { x: x0 + dir * d, y, face: dir, stride, bob: -Math.round(Math.abs(Math.sin(stride)) * 2) * s, alpha: clamp(near, 0, 1), tone: i % 2 });
+          const near = Math.min(d, whole - d) / (14 * s), stride = d / (2.6 * s) + i;
+          drawJackal(me, now, { x: x0 + dir * d, y, face: dir, stride, bob: -Math.round(Math.abs(Math.sin(stride)) * 2.4) * s, alpha: clamp(near, 0, 1), tone: i % 2 });
         }
       } };
       props.add(pack);
@@ -50,7 +50,7 @@ export default {
       await animate(total / ((duel ? 170 : 105) * s) * 1000, g, t => {
         gone = lerp(0, total, t);
         const now = clockNow();
-        if (now > next) { next = now + 70; for (let i = 0; i < n; i++) { const d = at(i); if (d > 7 * s && d < Math.abs(x1 - x0) - 7 * s) fx.emit({ kind: 'square', x: x0 + dir * (d - 7 * s), y: y - s / 2, vx: -dir * 5 * s, vy: -5 * s, g: 20 * s, life: 340, size: 0.8, color: DUST[i % 3], fade: 0.9 }); } }
+        if (now > next) { next = now + 70; for (let i = 0; i < n; i++) { const d = at(i); if (d > 8 * s && d < Math.abs(x1 - x0) - 8 * s) fx.emit({ kind: 'square', x: x0 + dir * (d - 8 * s), y: y - s / 2, vx: -dir * 5 * s, vy: -5 * s, g: 20 * s, life: 340, size: 0.8, color: DUST[i % 3], fade: 0.9 }); } }
         // Each of them steps on it, and the last one was one too many.
         while (over < n && at(over) >= Math.abs(aim - x0) - 4 * s) {
           over++;

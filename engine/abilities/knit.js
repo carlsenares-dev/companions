@@ -16,7 +16,7 @@ import { drawBall, drawStrand, sockColor } from './wool.js';
 
 const NEAR = 70;                 // a friend this close gets the hat (its pixels)
 const WORN = 30000;              // ms the friend wears it
-const ROWS = 7, WIDE = 3;        // what it knits: a scarf's rows, and how wide it is (its pixels)
+const ROWS = 9, WIDE = 5;        // what it knits: a scarf's rows, and how wide it is (its pixels)
 const NEEDLE = '#E8DCC8', KNOB = '#C98A5E';
 
 // The hat, its brim's middle at (0, 0): a bobble, stripes in three of its socks' colors, a pale brim.
@@ -34,14 +34,14 @@ export default {
     setShape(me, 'normal', 'front');
     await wait(220, g);
     const friend = friendToDress(me, NEAR);
-    const q = me.anchor && baseOf(me.anchor).geom(), side = q && me.x + 14 * s > q.x2 ? -1 : 1;
+    const q = me.anchor && baseOf(me.anchor).geom(), side = q && me.x + 18 * s > q.x2 ? -1 : 1;
     // Its work, under its chin: the needles crossing, the rows hanging down and, once they reach the
     // floor, running along it away from the ball, the wool coming from the ball.
     const work = { kind: 'knitting', owner: me, rows: 0, click: 0, ball: 0, up: 0, drawFront(now) {
-      const ctx = env.ctx, x = Math.round(me.x / s) * s, hang = 2 + Math.round(work.up), y = Math.round(me.y) - (hang + 1) * s;
-      const bx = me.x + side * 11 * s, r = 1.2 + 1.8 * work.ball;
+      const ctx = env.ctx, x = Math.round(me.x / s) * s, hang = 3 + Math.round(work.up), y = Math.round(me.y) - (hang + 1) * s;
+      const bx = me.x + side * 14 * s, r = 1.4 + 2 * work.ball;
       if (work.ball > 0) {
-        drawStrand(me, [{ x: bx, y: me.y - r * s }, { x: me.x + side * 8 * s, y: me.y - s }, { x: x + side * 3 * s, y }]);
+        drawStrand(me, [{ x: bx, y: me.y - r * s }, { x: me.x + side * 9 * s, y: me.y - s }, { x: x + side * 3 * s, y }]);
         drawBall(me, bx, me.y - r * s, r, work.click * 0.7);
       }
       for (let r0 = 0; r0 < Math.floor(work.rows); r0++) {
@@ -52,9 +52,9 @@ export default {
         ctx.fillStyle = 'rgba(255,255,255,0.3)';
         for (let c = r0 % 2; c < WIDE; c += 2) ctx.fillRect(x + (c - half) * s, y + (down + 1) * s, s, s);
       }
-      for (const d of [-1, 1]) for (let k = 0; k < 6; k++) {     // the needles, one ahead of the other in turn
+      for (const d of [-1, 1]) for (let k = 0; k < 7; k++) {     // the needles, one ahead of the other in turn
         const lift = Math.floor(work.click) % 2 === (d > 0 ? 1 : 0) ? 1 : 0;
-        ctx.fillStyle = k === 5 ? KNOB : NEEDLE;
+        ctx.fillStyle = k === 6 ? KNOB : NEEDLE;
         ctx.fillRect(x + d * (k - 1) * s, y - (Math.floor(k / 3) - 1 + lift) * s, s, s);
       }
     } };
@@ -72,9 +72,9 @@ export default {
       if (friend && free(me, friend)) { props.delete(work); await gift(g, friend); return; }
       // Up it goes to look at: a scarf!
       work.ball = 0;
-      await animate(280, g, t => { work.up = 5 * easeOut(t); });
+      await animate(280, g, t => { work.up = 6 * easeOut(t); });
       pulse(me, 'stretch');
-      for (const d of [-1, 1, 0]) { fx.star(me.x + d * 6 * s, me.y - (12 - Math.abs(d) * 4) * s, 420); await wait(150, g); }
+      for (const d of [-1, 1, 0]) { fx.star(me.x + d * 8 * s, me.y - (18 - Math.abs(d) * 5) * s, 420); await wait(150, g); }
       p.eyes = 'closed';
       await wait(620, g);
       await animate(240, g, t => { work.rows = ROWS * (1 - t); });
@@ -85,7 +85,7 @@ export default {
 
 // The hat sails over onto the friend's head, a heart, and it keeps it on for a while.
 export async function gift(g, friend) {
-  const me = g.me, p = me.pose, s = me.s, px = hatPx(me), x0 = me.x, y0 = me.y - 6 * s;
+  const me = g.me, p = me.pose, s = me.s, px = hatPx(me), x0 = me.x, y0 = me.y - 9 * s;
   const hat = { kind: 'woolhat', owner: me, x: x0, y: y0, drawFront: now => blit(px, hat.x, hat.y, s, now, null) };
   p.eyes = friend.x > me.x ? 'right' : 'left';
   props.add(hat);

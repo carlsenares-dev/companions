@@ -11,7 +11,7 @@ export default {
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');
-    const hand = mark(me, HAND, () => ({ ...above(me, 5), x: me.x + 5 * me.s }));
+    const hand = mark(me, HAND, () => ({ ...above(me, 5), x: me.x + 6 * me.s }));
     hand.k = 0;
     try {
       me.pose.armR = 'up'; me.pose.eyes = 'up';

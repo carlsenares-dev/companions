@@ -29,7 +29,7 @@ async function sew(g, L, on, angle = 0) {
   await animate(420, g, t => { const k = easeInOut(t), to = onBody(me, on); Object.assign(L, { x: lerp(from.x, to.x - me.x, k), y: lerp(from.y, to.y - me.y, k) - 4 * s * Math.sin(Math.PI * k), angle: lerp(from.angle, angle + me.rot, k) }); });
   L.on = [...on]; L.angle = angle;
   const N = { kind: 'needle', owner: me, a: 0, drawFront(now) {
-    const c = onBody(me, on), x = c.x + Math.cos(N.a) * 2.8 * s, y = c.y + Math.sin(N.a) * 2 * s;
+    const c = onBody(me, on), x = c.x + Math.cos(N.a) * 3.4 * s, y = c.y + Math.sin(N.a) * 2.4 * s;
     drawThread(me, c, { x, y }, now, 0.6);
     drawNeedle(me, x, y, N.a + Math.PI * 0.9, now);
   } };
@@ -57,11 +57,11 @@ export default {
       for (const long of [6, 9, 13]) { await animate(230, g, t => { loose.long = lerp(loose.long, long, t); }); pulse(me, 'squash'); await wait(170, g); }
       props.delete(loose);
       arm = limbProp(me, 'arm'); p.armR = 'none'; p.variant = 'oh';
-      await drop(g, arm, 12, 1.5);
+      await drop(g, arm, 14, 1.5);
       p.eyes = 'down'; await wait(420, g);
       leg = limbProp(me, 'leg'); p.variant = 'oneleg';
       me.rot = 0.05;
-      await drop(g, leg, 8, -1.4);
+      await drop(g, leg, 9, -1.4);
       p.eyes = 'center'; await wait(620, g);
       p.eyes = 'closed'; await wait(160, g);
       p.eyes = 'right';
@@ -81,7 +81,7 @@ export default {
       // Once more.
       p.eyes = 'down';
       me.rot = 0.05;
-      await Promise.all([drop(g, leg, 12, 1.4), drop(g, arm, 8, -1.5)]);
+      await Promise.all([drop(g, leg, 14, 1.4), drop(g, arm, 9, -1.5)]);
       await wait(200, g);
       await sew(g, leg, HIP);
       p.variant = null; props.delete(leg); me.rot = 0;

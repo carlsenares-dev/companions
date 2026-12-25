@@ -6,7 +6,7 @@ import { clockNow } from '../clock.js';
 import { setShape } from '../companion.js';
 import { apart, together, turnTo, trickle } from './lochparts.js';
 
-const SPEED = 12;                // her pixels a second
+const SPEED = 14;                // her pixels a second
 const WAVE = 300;                // ms for a rise and fall of her humps, in radians
 
 export default {
@@ -36,7 +36,7 @@ export default {
         const swing = clamp((now - t0) / 400, 0, 1) * clamp(left / (4 * s), 0, 1) * Math.min(1, way / (8 * s)), ph = (now - t0) / WAVE;
         loch.things.forEach((t, i) => { t.up = 1 + 0.2 * swing * Math.sin(ph + (loch.things.length - i) * 1.7); });
         me.sink = swing * 0.028 * (1 + Math.sin(ph));
-        if (now > next) { next = now + 90 / (me.hurry ? 2 : 1); trickle(me, 6, -dir * 0.4); }
+        if (now > next) { next = now + 90 / (me.hurry ? 2 : 1); trickle(me, 9, -dir * 0.4); }
       }
     } finally {
       together(me, loch);
