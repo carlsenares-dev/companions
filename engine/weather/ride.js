@@ -49,11 +49,13 @@ export function riderOf(me, { riding: { draws } }) {
     sits() { gen = me.gen; begins = clockNow(); first = { x: me.x, y: me.y }; },
     // How far under the middle of a ball turned so far it gets, as it looks in this frame: wings that open go deeper.
     reaches(angle, R) { const a = turn(angle); me.rig = rigOf(me, clockNow()); return down(R) * Math.cos(a) + lowest(me, a) * me.s; },
-    // Into its place in a ball that is shown there. It gets there in a few frames.
+    // Into its place in a ball that is shown there. It gets there in a few frames, and turning meanwhile its feet, however wide apart, don't go into what it stood on.
     put({ x, y, R, angle }) {
       const a = turn(angle), d = down(R), k = easeOut(Math.min(1, (clockNow() - begins) / draws));
       const goal = { x: x - d * Math.sin(a), y: y + d * Math.cos(a) };
-      Object.assign(me, { rot: a % TURN, rotAround: 'feet', jump: 0, bob: 0, sink: 0, x: lerp(first.x, goal.x, k), y: lerp(first.y, goal.y, k) });
+      // (Not where the ball goes down over an edge with it.)
+      const least = k < 1 && goal.y <= first.y ? first.y - Math.max(0, lowest(me, a) - lowest(me, 0)) * me.s : Infinity;
+      Object.assign(me, { rot: a % TURN, rotAround: 'feet', jump: 0, bob: 0, sink: 0, x: lerp(first.x, goal.x, k), y: Math.min(lerp(first.y, goal.y, k), least) });
       placed = true;
     },
     // The ball doesn't have it any more. Cut short it's upright at once, for whatever begins now.

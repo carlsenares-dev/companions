@@ -5,13 +5,13 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, fallDown } from './travel.js';
 import { discoverLedges, discoverWalls, planRoute, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
-  floorRest, floorStretches, restsOnFloor, busyIn } from './world.js';
+  floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
@@ -73,7 +73,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     const spot = { ledge: w.inside || w, rest: 'lean', wallSide: w.wallSide, base: w.base };
     if (standOnly(spot)) continue;                                   // (a line of text: see standOnly)
     const pt = spotPoint(me, spot), own = spotScale(me, spot);
-    if (!pt || !fits(me, w.base, own) || !visibleOn(w.base, pt.x, pt.y, own, wins) || busyIn(bodyAt(me, pt.x, pt.y, own))) continue;
+    if (!pt || !fits(me, w.base, own) || !visibleOn(w.base, pt.x, pt.y, own, wins, wallOf(spot.ledge)) || busyIn(bodyAt(me, pt.x, pt.y, own))) continue;
     if (w.base === FLOOR && !restsOnFloor(pt.x - 9 * own, pt.x + 9 * own)) continue;   // (as restless asks it)
     const room = body => besides(pt.x, pt.x, pt.y, env.S, body).length > 0;
     if (!room()) continue;
@@ -197,7 +197,7 @@ export async function shuffle(g) {
   }
   if (x === null) return lookAround(g);
   if (!visibleOn(a.ledge, x, geo.y, s)) return;
-  const rest = a.ledge === FLOOR || airborne(me.design) ? 'stand'   // (one that floats hovers over it)
+  const rest = baseOf(a) === FLOOR || airborne(me.design) ? 'stand'   // (one that floats hovers over it; where it leaned its ledge is the wall)
     : a.ledge.kind === 'text' ? 'sit' : chance(0.2) && can(me, 'lounge') ? 'lounge' : 'sit';
   await travelTo({ ledge: a.ledge, dx: x - geo.x1, rest }, g);
 }
@@ -378,7 +378,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   let inBed = false;
   if (own) await own.fallAsleep(g, { bed });
   else {
-    if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+    sitsToSleep(me);
     // The bed, when it sleeps in one and there's room on the floor.
     inBed = sleepStyle(me.design) === 'bed' && (bed === true || (bed === 'maybe' && can(me, 'bed') && chance(0.5))) && await getIntoBed(g);
     // The nightcap goes on, then down over the eyes. Not where it would reach too high: with it on, the
