@@ -4,9 +4,10 @@
 // floor it stays on its feet.
 
 import { wait } from '../core.js';
-import { pointOf, sitsToSleep } from '../companion.js';
+import { applyRest, pointOf } from '../companion.js';
 import { sprite, blit } from '../pixels.js';
 import { props } from '../stage.js';
+import { FLOOR } from '../world.js';
 import * as fx from '../particles.js';
 
 // A status dot in a dark ring, 5 pixels across: the moon, and online.
@@ -43,7 +44,7 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
-      sitsToSleep(me);
+      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
       me.pose.eyes = 'closed';
       await wait(250, g);
       showStatus(me, IDLE);                                    // the moon comes up before the z's

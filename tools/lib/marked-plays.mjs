@@ -62,7 +62,7 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
   let drawing = false, gone = false, calls = 0;
   for (const name of ['setOwn', 'setSkins', 'setCompanion', 'replaceDesign']) { const real = runtime[name]; runtime[name] = (...args) => { calls++; try { return real(...args); } finally { calls--; } }; }
   runtime.on('draw', () => { drawing = true; });
-  runtime.on('frame', () => { drawing = false; for (const id of ids) delete all[id].pose.anew; });
+  runtime.on('frame', () => { drawing = false; });
   const watched = promise => { const it = { over: false, answer: null }; promise.then(answer => { it.over = true; it.answer = answer; }, error => { it.over = true; it.answer = String(error); }); return it; };
   const page = { ...live,
     async stop() { if (!gone) { gone = true; await live.stop(); } },
@@ -80,7 +80,6 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
     },
     broken(id, animation, how = 'asked') {
       const { design } = all[id], play = design.plays.find(({ id: which }) => which === animation);
-      if (how === 'drawn') all[id].pose.anew = true;         // (its drawing is kept while its pose stays the same: companion.js)
       let on = true;
       const say = () => { if (on && !calls && (how === 'asked' || drawing) && !laying()) throw new Error(`broken when ${how}`); };
       const spoil = (it, key) => { const value = it[key]; Object.defineProperty(it, key, { configurable: true, enumerable: true, get() { say(); return value; } }); };

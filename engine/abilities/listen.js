@@ -7,7 +7,8 @@
 // waves swelling on the beat). Without them it listens all the same, just without headphones.
 
 import { wait, animate, rand, pick } from '../core.js';
-import { setShape, sitsToSleep } from '../companion.js';
+import { setShape, applyRest } from '../companion.js';
+import { FLOOR } from '../world.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 
@@ -71,7 +72,7 @@ export default {
     // On an edge it sits down to sleep; on the floor it stays on its feet (like the nightcap nap).
     async fallAsleep(g) {
       const me = g.me;
-      sitsToSleep(me);
+      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
       await headphones(g, true);
     },
     sleeping(me, now) {

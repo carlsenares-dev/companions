@@ -489,10 +489,6 @@ function makeLook(design, key, paint = null) {
     return a === undefined ? color : seeThrough(color, a);
   };
   look.color = opacity ? (tag, c, r, now, ink) => through(tag, solid(tag, c, r, now, ink)) : solid;
-  // The same function again if how opaque a square is never changes: in a skin that doesn't move, or moves over solid colors
-  // only. (In a look that something lies over `color` is another one, so there it says nothing: clickable.js.)
-  const solidOnly = () => !opacity && [colors, plain, inks || {}].every(list => Object.values(list).every(color => opaque(color) === 255));
-  look.steady = !kind || solidOnly() ? look.color : null;
   // How opaque what's tagged so is drawn (of 255) where and when it is at its faintest. What a moving skin paints over
   // a color is solid, but only rainbow and aurora are everywhere and always. (So is all that a person chooses or paints.)
   look.faintest = tag => {

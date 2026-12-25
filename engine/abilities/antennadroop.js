@@ -6,7 +6,8 @@
 
 import { clockNow } from '../clock.js';
 import { wait, rand, chance } from '../core.js';
-import { setShape, sitsToSleep } from '../companion.js';
+import { applyRest, setShape } from '../companion.js';
+import { FLOOR } from '../world.js';
 import * as fx from '../particles.js';
 
 const DREAM = [2500, 6500];       // ms between twitches while it sleeps
@@ -19,7 +20,8 @@ export default {
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 18 * me.s) + 3 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
-      if (!sitsToSleep(me)) setShape(me, 'normal', 'front');
+      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      else setShape(me, 'normal', 'front');
       p.eyes = 'closed';
       await wait(350, g);
       p.variant = 'droop';

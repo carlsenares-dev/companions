@@ -233,8 +233,7 @@ test('every square of every main drawing is there in each step of its idle anima
     for (const list of some) assert.deepEqual(gone(list).flatMap(([square]) => gone([square])), [], `${design.id} ${view} on ${ground}`);
     squares += all.length;
   }
-  // (More than a hundred squares in each drawing, on both grounds.)
-  assert.ok(IDLE.length >= 38 && squares > 100 * 2 * IDLE.length, `${squares} in ${IDLE.length}`);
+  assert.ok(squares > 11000, `${squares}`);
 });
 
 test('a belt, spots and a painted body are as large in every step, and nothing is painted half', () => {

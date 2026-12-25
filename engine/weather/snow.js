@@ -56,8 +56,8 @@ export const SNOW_WEATHER = {
 
   // A window that moves more than `nudge` page pixels shakes off `shaken` of its snow, once until it has stood still for `still`; of what
   // is left, a column under `least` units is gone. The snow of a closed one hangs in the air for `hangs` before it falls. Of windows
-  // that are away (another Space, minimized) at most `away` keep their snow. One that comes back has `back` to grow to its size, and shakes nothing off.
-  windows: { nudge: 1, shaken: 0.7, still: 500, back: 1000, least: 0.5, hangs: 250, away: 40 },
+  // that are away (another Space, minimized) at most `away` keep their snow.
+  windows: { nudge: 1, shaken: 0.7, still: 500, least: 0.5, hangs: 250, away: 40 },
 
   // What falls off a window: at most `most` lumps per heap, each from `wide` columns or more, with `gravity` in units per second squared. One
   // leaves `leaves` of its snow where it lands, spread over the columns around it like this.
