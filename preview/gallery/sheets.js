@@ -1419,7 +1419,7 @@ const hitRows = rows => ds => rows.map(([id, how, size = 0]) => ({ design: ds[id
   { '-1': 'tiny', 2: 'huge' }[size]].filter(Boolean).join('\n'), setup: me => { me.stripRest = how; me.size = size; } }));
 
 // Who throws a file in file basketball, and to whom: [thrower, catcher, words, where the catcher is, the thrower's size].
-const SHOTS = [['clawd', 'explorer', '', 80], ['medusa', 'recycle-bin', 'to the left', 8], ['dino', 'explorer', 'to the left', 8], ['leprechaun', 'recycle-bin', '', 80], ['terminal', 'explorer', 'tiny', 80, -2], ['terminal', 'explorer', 'huge', 80, 2]];
+const SHOTS = [["clawd","explorer","new left",8],["dino","explorer","right",80],["sloth","explorer","",80],["kratt","explorer","",80],["jiangshi","explorer","left",8],["lisp-alien","explorer","left",8],["snowman","explorer","",80],["hermit-crab","explorer","left",8],["cupid","explorer","",80],["ghost","explorer","",80],["ares","explorer","left",8],["tux","explorer","left",8]];
 
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
@@ -1591,7 +1591,7 @@ const STRIPS = [
     about: 'Rarely a glitch turns up instead of a bug: a missing-texture cube in a color scheme of its own that loads in out of static, jitters and skips. Hit, it shatters into pixels; scared off, it switches off.',
     run: g => acts.pestFight(g, g.me.anchor, 'glitch') },
   // File basketball (engine/together.js): one shot each, by arms of every kind.
-  { id: 'file-basketball', title: 'File basketball', S: 3, w: 88, h: 50, frames: 12, wrap: 6, start: ['floor', 44], cast: ['clawd', 'explorer', 'medusa', 'recycle-bin', 'dino', 'leprechaun', 'terminal'],
+  { id: 'file-basketball', title: 'File basketball', S: 3, w: 88, h: 50, frames: 18, wrap: 9, start: ['floor', 44], cast: ["clawd","explorer","dino","sloth","kratt","jiangshi","lisp-alien","snowman","hermit-crab","cupid","ghost","ares","tux"],
     about: 'Now and then, while somebody who can open up is on screen, one with an arm throws files to it, 3 to 5 of them (here one): it takes a file, dribbles it once (or tosses it up, with a hand that is close to the ground) and throws it in a high arc, and the catcher runs or dives to where it comes down. What the thrower carries is put away meanwhile. Not every file goes in.',
     rows: ds => SHOTS.map(([id, to, how, at, size = 0]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'), setup: me => { me.size = size; }, with: [{ design: ds[to], start: ['floor', at] }] })),
     run: (g, w, [other]) => basketball(g, other, 1) },
