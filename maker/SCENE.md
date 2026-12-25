@@ -40,7 +40,7 @@ Everybody stands there at Still: nothing happens by itself but what their drawin
 | `attack.<style>.<move>` | the same as one key |
 | `parties`, `fights`, `bugs`, `evil` | in a `line`: what they do together, each time begun by another one |
 
-A move moves one from `close` to `wide` by itself, and is over when the promise resolves: then the scene that was wanted is put up again. While it plays, changes wait, but for another scene or another move: those end it. Who isn't on the page but is needed (a friend, somebody to fight with, whoever a move calls) comes along and leaves again.
+A move moves one from `close` to `wide` by itself (`fight.ultra`, the last resort of one that has one, to `storm`), and is over when the promise resolves: then the scene that was wanted is put up again. While it plays, changes wait, but for another scene or another move: those end it. Who isn't on the page but is needed (a friend, somebody to fight with, whoever a move calls) comes along and leaves again.
 
 `played: false` has a `reason`: those of Show me, `elsewhere` for a move that needs more of a screen (`shows(id, key)` says so beforehand; the list is in `scene-keys.js`), `empty` when nobody is there, `paused` when the frame rests, is lost or takes too long, `replaced`, and `still`.
 
@@ -78,6 +78,8 @@ Every message has `stage`, the frame's number (a new one each time it's loaded),
 What [`STAGE.md`](STAGE.md) says about the editors' preview holds here too: a companion somebody made is a stranger's file. The page has the same policy and its first script is the same lock (`stage-lock.js`). A design goes as JSON text and is checked at both ends, each by itself (`scene-check.js`, which is the preview's check): one that isn't right, or throws while it's drawn, is missing by its name in `missing`, the others stay, and a better one under its id brings it back. Of the look only names and values the frame knows are taken.
 
 The frame can't be clicked (`pointer-events: none`): a file dropped on it, a turn of the wheel or the keyboard after a click would be gone from the menu. The menu's element over it takes the pointer, and says to the frame where it is.
+
+Where each companion's moves are a file of their own, as on a website, one can take long to come, or not come at all. The scene it is in waits for it, and another one doesn't. One the frame refused is sent again with the next scene that wants it: its file may be there by then.
 
 A frame that says nothing while the page around it goes on is loaded again, as in [`STAGE.md`](STAGE.md). All that is wanted is kept at the menu's end and told to the new one. What was playing has ended.
 

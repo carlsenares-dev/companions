@@ -3,9 +3,10 @@
 // its windows, the bug is there at once, and the pointer is one of ours while the person's is somewhere else. Everything else
 // is the runtime's Show me (runtime/showme.js), so a companion does here what it does on the screen.
 //
-//   needsOf(me, key)         { beam, guest, visitor }: a beam to hang from; a companion that stands there with it, as
-//                            { id, at, from, joins } (at and from: where they stand, 0..1 along the floor; joins: it takes part by
-//                            itself), or null; one that has to be known because Show me calls it, by its id, or null
+//   needsOf(me, key)         { scene, beam, guest, visitor }: the scene it's seen in (scene-world.js); a beam to hang from; a companion
+//                            that stands there with it, as { id, at, from, joins } (at and from: where they stand, 0..1 along the
+//                            floor; joins: it takes part by itself, else Show me is asked for that one), or null; one that has to be
+//                            known because Show me calls it, by its id, or null
 //   prepare(me, key, how, places)   → { key, step, pointer }, once it is in the scene: puts it where it begins and gives its
 //                            own version of the move, if it has one, for Show me's `step`. how: { attack }, places: what
 //                            scene-show.js lends it
@@ -26,13 +27,15 @@ export const WITH_A_FRIEND = new Set(['aroma', 'bighug', 'clickfriend', 'company
 // Who comes for a game that needs another, someone who can take the other part.
 const PARTNERS = { 'party.join': 'bit', 'basketball.catch': 'clawd', 'basketball.throw': 'recycle-bin' };
 const FRIENDS = ['bit', 'chrome'];
+// ... and for a fight. For a last resort they stand further apart: there is a storm round the one, and the other is thrown back.
+const FIGHTS = { 'fight.duel': { at: 0.62, from: 0.3 }, 'fight.ultra': { at: 0.7, from: 0.36 } };
 export const friendOf = id => FRIENDS.find(one => one !== id);
 export const company = id => ({ id: friendOf(id), at: 0.5, from: 0.22, joins: true });
 
 export function needsOf(me, key) {
   const { id } = me.design, beam = !!ability(key)?.hangs || (key === 'nap' && !!ability(sleepStyle(me.design))?.hangs), partner = PARTNERS[key] ?? ability(key)?.partners?.[0] ?? null;
-  const guest = key === 'fight.duel' ? { id: friendOf(id), at: 0.62, from: 0.3, joins: false } : WITH_A_FRIEND.has(key) ? company(id) : null;
-  return { beam, guest, visitor: partner === id ? friendOf(id) : partner };
+  const guest = FIGHTS[key] ? { id: friendOf(id), ...FIGHTS[key], joins: false } : WITH_A_FRIEND.has(key) ? company(id) : null;
+  return { scene: key === 'fight.ultra' ? 'storm' : 'wide', beam, guest, visitor: partner === id ? friendOf(id) : partner };
 }
 
 const GENERAL = new Set(['jetpack', 'hook', 'wormhole', 'skywindows']);

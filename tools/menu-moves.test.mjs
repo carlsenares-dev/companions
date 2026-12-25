@@ -81,19 +81,20 @@ test('which group: by its own moves and by what it starts with, not by a name', 
   assert.deepEqual(GENERAL.filter(id => bit.basics.includes(id)), GENERAL.filter(id => !designs.bit.moves.no?.includes(id)), 'Bit has ways of its own, so it starts without these');
   assert.deepEqual(clawd.travel, [...designs.clawd.moves.travel ?? [], ...GENERAL.filter(id => canByDefault(designs.clawd, id))]);
   assert.ok(clawd.free.includes('babies') && clawd.free.at(-1) === 'pointer');
-  assert.deepEqual(ares.attacks, [...attackMoves(designs.ares).map(({ id }) => id), 'fight.duel'], 'one by one, and no last resort as long as it can’t be shown');
+  assert.deepEqual(ares.attacks, [...attackMoves(designs.ares).map(({ id }) => id), 'fight.duel', 'ultra'], 'one by one, a duel and the last resort');
   assert.equal(of('recycle-bin').free.at(-1), 'basketball');
   assert.ok(!Object.values(bit).flat().includes('basketball') && !Object.values(bit).flat().includes('weather'), 'and no snow where there is no weather');
 });
 
-test('the last resort is there as soon as it can be shown, and has no switch', async t => {
+test('the last resort is there where it can be shown, and has no switch', async t => {
   const world = await live(['ares', 'bit']), { runtime } = world;
   t.after(() => world.close());
-  const withUltra = { ...runtime, showMe: { ...runtime.showMe, list: id => [...runtime.showMe.list(id), { key: 'fight.ultra', action: null, partner: true }] } };
-  const last = id => movesOf(withUltra, runtime.inspect.all[id]).find(({ key }) => key === 'attacks').rows.at(-1);
+  const last = (id, its = runtime) => movesOf(its, runtime.inspect.all[id]).find(({ key }) => key === 'attacks').rows.at(-1);
   assert.deepEqual([last('ares').key, last('ares').special, !!last('ares').isSwitch, last('ares').words], ['fight.ultra', true, false, 'When losing']);
   assert.ok(last('ares').label !== designs.ares.fight.ultra, 'by its name');
   assert.equal(last('bit').id, 'fight.duel');
+  const without = { ...runtime, showMe: { ...runtime.showMe, list: id => runtime.showMe.list(id).filter(({ key }) => key !== 'fight.ultra') } };
+  assert.equal(last('ares', without).id, 'fight.duel');
 });
 
 test('one that somebody made has its moves there, too, and an animation of its own isn’t taken for a ready one', async t => {

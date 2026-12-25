@@ -17,12 +17,13 @@ export const SCENES = ['close', 'chute', 'line', 'wide', 'storm'];
 
 const TALL = 23, LOW = 12;       // how high the two windows are, in a companion's pixels
 const BEAM = 21;                 // ... and the beam: whoever hangs from it is clear of the floor
+const STORM = 88;                // how far up the giant in the storm and the clouds over it go (engine/abilities/wrath.js)
 const HEAD = 24;                 // the tallest that still stands on the tall window with all of it in the picture. (Taller ones are cut off there.)
 
 // How large they are drawn. body: { up, side, bare } as in ui/menu/line-up.js.
 export function sizeIn(scene, view, body) {
   if (scene === 'wide') return sizeFor([Math.min(body.up, HEAD) + TALL + 3, 92], view, 8);
-  if (scene === 'storm') return sizeFor([Math.min(body.up, 30) + 46, 110], view, 6);
+  if (scene === 'storm') return sizeFor([STORM, 110], view, 6);
   return sizeAlone(body, view, scene === 'chute');
 }
 

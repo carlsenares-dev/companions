@@ -126,18 +126,18 @@ const PARTS = {
     const view = open(), moves = [
       ['a walk', 'bit', 'near', {}, s => s.x > 200], ['a trip through the air', 'bit', 'jetpack', {}, s => s.up > 60], ['a nap', 'bit', 'nap', {}, s => s.slept], ['the deck chair', 'bit', 'lounge', {}, s => s.up > 20],
       ['something in its free time', 'clawd', null, {}, () => true], ['an attack', 'bit', 'attack', {}, s => s.pest], ['one move of an attack made of several', 'ares', 'attack', { attack: null }, s => s.pest],
-      ['down by parachute', 'bit', 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
+      ['down by parachute', 'bit', 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['the last resort', 'ares', 'fight.ultra', {}, s => s.others.has('bit') && s.sat], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
     ];
     for (const [what, id, asked, how, saw] of moves) {
       if (!await view.shows(wants('wide', [id]))) { check(`${what}: the scene comes`, false, { said: said(view) }); continue; }
       await pause(300);
-      const seen = { x: 0, up: 0, slept: false, pest: false, arrow: false, others: new Set() }, start = view.me(id).x, key = asked ?? designs[id].moves.idle.find(name => !['quarrel'].includes(name)), took = mark();
+      const seen = { x: 0, up: 0, slept: false, sat: false, pest: false, arrow: false, others: new Set() }, start = view.me(id).x, key = asked ?? designs[id].moves.idle.find(name => !['quarrel'].includes(name)), took = mark();
       if (how.attack === null) how.attack = view.win().ability(designs[id].moves.attack).moves.at(-1).id;
       const look = setInterval(() => {
         const me = view.me(id);
         if (!me) return;
         Object.assign(seen, { x: Math.max(seen.x, Math.abs(me.x - start)), up: Math.max(seen.up, 266 - me.y), slept: seen.slept || !!me.sleeping, pest: seen.pest || [...view.win().things].some(({ kind }) => kind === 'pest'), chute: seen.chute || me.chute > 0, arrow: seen.arrow || !view.win().document.getElementById('pointer').hidden });
-        for (const { design } of view.them()) if (design.id !== id) seen.others.add(design.id);
+        for (const { design, pose } of view.them()) if (design.id !== id) { seen.others.add(design.id); seen.sat ||= !!pose.sit; }
       }, 30);
       const { played, reason } = await Promise.race([view.picture.play(id, key, how), pause(45000).then(() => ({ reason: 'never over' }))]);
       clearInterval(look);

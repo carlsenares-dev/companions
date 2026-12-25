@@ -56,6 +56,8 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   const sent = new Map(), numbers = new Map();                 // id -> the text of the design the frame has; id -> how many went out
   const kept = new Map(), waiting = new Map();                 // type -> what holds until it's changed; call -> who waits for its answer
   const texts = new WeakMap();                                 // a design -> what the check made of it, as text, or null. A promise
+  const turnedDown = new Set();                                // ids whose design the frame has refused
+  let arriving = 0;                                            // the call of the newest scene the frame was told to put up
 
   const open = () => link.ready && !link.resting;
   function keep(type, data) { if (gone) return; kept.set(type, data); if (link.ready) link.put(type, data); }
@@ -66,6 +68,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       waiting.set(call, { answer, none });
       link.put(type, { ...data, call });
       if (type === 'play') moving = call;
+      if (type === 'show') arriving = call;
     });
   }
   const answered = ({ call, ...value }) => waiting.get(call)?.answer(value);
@@ -90,7 +93,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       pass();
     },
     shown: answered, who: answered,
-    refused({ id, n, text }) { if (n === numbers.get(id)) isMissing(id, text); },
+    refused({ id, n, text }) { if (n !== numbers.get(id)) return; turnedDown.add(id); isMissing(id, text); },
     failed({ id, text }) { isMissing(id, text); },
     played({ call, played, reason, moved }) { ended(call, moved); waiting.get(call)?.answer({ played: !!played, reason: reason ?? null }); },
     halted({ moved }) { if (moving === null) ended(null, moved); },
@@ -116,6 +119,9 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     wanted = wants && { scene: wants.scene, cast: wants.cast.map(({ id, design, settings }) => ({ id, design, settings: structuredClone(settings ?? {}) })),
       front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden };
     if (wanted) next = wanted;
+    // (Whoever is in the one that is on its way can take long, where each companion's moves are a file that has to come first. Another
+    // scene doesn't wait for them.)
+    if (wanted && there && !isSameScene(there, wanted)) waiting.get(arriving)?.answer(null);
     if (wanted && !link.there) load();
     if (wanted && there && said === 'shown' && !isSameScene(there, wanted)) state('changing');   // (at once: it is out of sight before anything of the next page is seen)
     link.rest(covered || !wanted);                             // (which passes it on, too)
@@ -149,10 +155,12 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       if (said !== 'changing') state('changing');
       if (before) await pause(FADE);
       if (at !== link.number || gone) { next ??= wants; return; }
+      if (next && !isSameScene(next, wants)) return;           // (nobody waits for this one any more)
     }
     wants.cast.forEach(({ id }, i) => {
-      if (all[i] === null || sent.get(id) === all[i]) return;
-      sent.set(id, all[i]);
+      // (One that was refused goes out again with another scene: what it was refused for, a file that didn't come, may be there by then.)
+      if (all[i] === null || (sent.get(id) === all[i] && !(isOther && turnedDown.has(id)))) return;
+      sent.set(id, all[i]); turnedDown.delete(id);
       numbers.set(id, (numbers.get(id) ?? 0) + 1);
       if (missing.includes(id)) isBack = true;
       link.put('design', { id, n: numbers.get(id), text: all[i] });

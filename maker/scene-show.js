@@ -269,10 +269,10 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     const me = one(id);
     if (!me || wrong.has(id) || !now.cast.some(entry => entry.id === id)) return no('unknown');
     if (!showsHere(id, key)) return no('elsewhere');
-    const { beam, guest, visitor } = needsOf(me, key);
-    if (now.scene !== 'wide' || beam) {
-      const changes = now.scene !== 'wide';
-      if (changes) putUp({ ...now, scene: 'wide', cast: now.cast.filter(entry => entry.id === id), front: null, beam, anew: true }); else { now.beam = beam; fit(); }
+    const { scene, beam, guest, visitor } = needsOf(me, key);
+    if (now.scene !== scene || beam) {
+      const changes = now.scene !== scene;
+      if (changes) putUp({ ...now, scene, cast: now.cast.filter(entry => entry.id === id), front: null, beam, anew: true }); else { now.beam = beam; fit(); }
       await seen();
     }
     if (visitor) await know(visitor);
@@ -280,7 +280,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     if (me.anchor?.ledge.kind === 'text' || !me.anchor) stand(me);   // (between two lines of text it's small)
     if (key === 'parachute') return comeDown(me, mine);
     if (guest) { await beside(guest, me); if (mine !== turn) return no('replaced'); }
-    const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(key === 'fight.duel' && { with: guest.id }) };
+    const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(guest && !guest.joins && { with: guest.id }) };
     if (play.pointer) lead(true);
     const once = more => runtime.showMe.play(id, play.key, { ...options, ...more }), comesToNothing = answer => !answer.played && ['room', 'nothing'].includes(answer.reason) && mine === turn;
     let answer = await once();
