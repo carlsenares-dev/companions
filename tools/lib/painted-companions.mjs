@@ -17,15 +17,15 @@ const MOUTHS = {
   cat: [5, 8, 7, 8], fox: [6, 10, 6, 10], raccoon: [5, 8, 7, 8], sloth: [3, 7, 8, 8], panda: [3, 7, 8, 8], 'red-panda': [4, 8, 8, 9],
   pig: [5, 9, 6, 9], cow: [5, 9, 7, 9], sheep: [6, 8, 6, 8], frog: [2, 5, 10, 6], bee: [6, 6, 8, 7], tardigrade: [6, 6, 6, 6],
   octopus: [5, 7, 6, 7], 'hermit-crab': [5, 11, 7, 12], jellyfish: [6, 7, 6, 7], axolotl: [6, 6, 12, 7], bat: [6, 9, 7, 9], ghost: [6, 7, 6, 7],
-  zombie: [3, 9, 6, 9], skeleton: [2, 7, 9, 8], slime: [4, 5, 7, 6], spider: [6, 6, 8, 7], coffee: [4, 6, 6, 7], cactus: [3, 7, 7, 8],
-  yoyo: [5, 8, 8, 9], 'odd-sock': [2, 5, 6, 6], santa: [5, 9, 6, 9], elf: [6, 8, 7, 8], krampus: [4, 10, 9, 12], 'easter-bunny': [4, 9, 6, 9],
-  snowman: [4, 8, 8, 9], gingerbread: [3, 5, 7, 6], leprechaun: [5, 8, 6, 8], ferris: [7, 8, 8, 8], gopher: [3, 6, 7, 7], ziggy: [3, 10, 9, 11],
+  zombie: [3, 9, 6, 9], skeleton: [2, 5, 8, 6], slime: [4, 5, 7, 6], spider: [6, 6, 8, 7], coffee: [4, 6, 6, 7], cactus: [3, 7, 7, 8],
+  yoyo: [4, 7, 7, 8], 'odd-sock': [2, 5, 6, 6], santa: [5, 9, 6, 9], elf: [6, 8, 7, 8], krampus: [3, 9, 8, 11], 'easter-bunny': [4, 9, 6, 9],
+  snowman: [4, 8, 8, 9], gingerbread: [3, 5, 7, 6], leprechaun: [5, 8, 6, 8], ferris: [7, 8, 8, 8], gopher: [3, 6, 7, 7], ziggy: [2, 8, 8, 9],
   camelia: [3, 8, 7, 9], koro: [3, 8, 7, 8], neko: [5, 8, 7, 8], zeus: [5, 7, 5, 7], poseidon: [5, 7, 5, 7], hades: [4, 8, 6, 8],
   athena: [5, 8, 5, 8], artemis: [5, 8, 5, 8], hermes: [5, 8, 6, 8], apollo: [5, 7, 5, 7], aphrodite: [5, 8, 5, 8], cupid: [5, 7, 5, 7],
-  persephone: [5, 7, 5, 7], anansi: [6, 7, 8, 8], medusa: [6, 9, 6, 9], midas: [4, 7, 5, 7], kitsune: [4, 8, 6, 8], jiangshi: [3, 8, 7, 9],
+  persephone: [5, 7, 5, 7], anansi: [5, 6, 7, 7], medusa: [6, 9, 6, 9], midas: [4, 7, 5, 7], kitsune: [4, 8, 6, 8], jiangshi: [3, 8, 7, 9],
   wolpertinger: [4, 9, 8, 11], ratatoskr: [2, 8, 8, 9],
   almost: [5, 10, 7, 11], goldfish: [7, 8, 8, 8], lull: [4, 9, 6, 10], matryoshka: [5, 6, 5, 6], floppy: [5, 5, 6, 5],
-  'blue-jackal': [5, 13, 7, 13], ahuizotl: [6, 10, 8, 10],
+  'blue-jackal': [4, 9, 6, 9], ahuizotl: [5, 9, 7, 9],
 };
 const byColumn = (a, b) => a[0] - b[0];
 

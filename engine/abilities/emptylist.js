@@ -10,8 +10,8 @@ import * as fx from '../particles.js';
 import { arcHeight } from './bounce.js';
 import { around, bracketsProp } from './brackets.js';
 
-const TALL = 17, SMALL = 9;             // the brackets' height, around it and empty (its pixels)
-const OPEN = 13;                        // how far out they stand up on either side
+const TALL = 14, SMALL = 8;             // the brackets' height, around it and empty (its pixels)
+const OPEN = 11;                        // how far out they stand up on either side
 
 // Squeezed to `bw` of its pixels wide (whole columns of its drawing, as always).
 function squeeze(me, bw) {
@@ -47,7 +47,7 @@ export default {
       await animate(240, g, t => around(me, pair, me.x, me.y, OPEN, TALL * easeOut(t)));
       await wait(140, g);
       await animate(300, g, t => close(me, pair, easeInOut(t)));
-      fx.burst(me.x, me.y - 7 * me.s, me.s, bits, 8, 9, 0, 320);
+      fx.burst(me.x, me.y - 6 * me.s, me.s, bits, 8, 9, 0, 320);
       await animate(150, g, t => around(me, pair, me.x, me.y, 0.5 + 1.5 * t, lerp(TALL, SMALL, t)));
       // Off it hops, an empty pair.
       const x0 = me.x, y0 = me.y, s0 = me.s;
@@ -71,7 +71,7 @@ export default {
       await animate(280, g, t => close(me, pair, 1 - easeOut(t)));
       squeeze(me, me.shapes.normal.bw);
       p.eyes = 'center';
-      fx.star(me.x + me.face * 13 * me.s, me.y - 19 * me.s, 420);
+      fx.star(me.x + me.face * 11 * me.s, me.y - 16 * me.s, 420);
       await animate(220, g, t => { pair.alpha = 1 - t; around(me, pair, me.x, me.y, OPEN + 2 * t, TALL * (1 - 0.5 * t)); });
     } finally {
       props.delete(pair);

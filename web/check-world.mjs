@@ -506,7 +506,7 @@ async function timing(cdp, base) {
 const GLYPH_SPOTS = [
   ['ferris', '#g-accents', ':h', 0.5, 'sit', { size: 2 }],   // wide, its splayed legs reach below its feet; Huge
   ['bit', '#g-serif', ':h', 0.3, 'sit'],
-  ['skeleton', '#g-demo', ':h', 0.2, 'stand'],                // tall, long legs
+  ['cursor', '#g-demo', ':h', 0.2, 'stand'],                  // tall
   ['capybara', '#g-demo', ':t0', 0, 'sit'],
   ['ghost', '#g-title', ':h', 0.5, 'stand'],                  // tall, floating
   ['baby-dragon', '#g-loose', ':h', 0.5, 'sit'],
