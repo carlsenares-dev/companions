@@ -25,6 +25,7 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `arms.js` | two arms, each by itself: `apart` takes a design's arms apart, `together` writes them as the design says them, `alone` leaves one, `asideOf` gives ready ones as the side view has them, `paired` puts two that are alone together, `turnedOver` puts each on the other side |
 | `shapes.json` | the shapes somebody can start from in the pixel editor (below) |
 | `arrow.js` | the mouse pointer, drawn: for the pictures and the preview of a companion that plays with one |
+| `stage*`, `scene*`, `frame-link.js` | moving companions in a frame of their own: the editor's preview ([`STAGE.md`](STAGE.md)) and the menu's big picture ([`SCENE.md`](SCENE.md)) |
 | `editor/` | the pixel editor itself, the screen (below) |
 | `companions.js` | `createMade`: what a menu does with a person's companions, from a file to one on screen |
 | `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |
@@ -191,8 +192,7 @@ Its limits:
   - Where somebody moved half of a picture by a pixel, a stroke in rows of one color can be a pixel further on there.
   - A picture that was turned over, or drawn anew as something else (a ball, the companion lying down), stays as it is: "unsure". Of a companion that is nearly all of one color, or has only a few squares, nobody can tell a ball of its size from it, and now and then not it lying on its side either, so there it can get a stroke in another place.
   - A companion that looks to the other side in a picture counts as turned over in nearly half of them, and that picture stays as it is. So does one in which somebody gave the body another color by hand, or something lies over more than about a third of it, over its eyes, or over one side (a third of its width, in most).
-  - In a picture somebody has changed by hand a stroke can be a row or a few further on, on the companion's own pixels: in one or two of a thousand days by chance, mostly with a companion of nearly one color (`tools/carry-plays-outside-chance.test.mjs` counts them).
-  - What somebody colored in a picture just as the companion is in that place counts as the companion's, and gets a stroke with it. Where they also took a row out of that picture (they moved all above it down) a pixel in the color of the row above or under it can be taken for one of that row.
+  - Of an animation somebody has changed a lot, or several times in between, a square or two can be off: in a handful of a thousand days by chance (`tools/carry-plays-outside-chance.test.mjs`).
   - In the low pictures of a hop something small that is colored under the body can stay out ("unsure") where ready legs are in the way. In a picture where the shape "tall" got wider, its arm can be a column narrower.
   - After it got wider and that was carried, painting over the whole body can leave a few squares of the old color on a side made from the front, beside an eye or an arm. A color changed in the palette leaves none.
   - After a tail or a wider body the pictures go aside with the companion. When somebody has already shifted all of them by just that much, they stay: that was to mend it. (On purpose, it looks the same.) When they shifted only some of them, or by another number of columns, or also copied a picture or took one away, all of them go as far as the companion did on top of that. So can one, by a column, that they shifted while it didn't play because the companion's width was even by then and its own is odd.
