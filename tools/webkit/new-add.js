@@ -50,7 +50,7 @@ await part('the page', async () => {
 });
 
 await part('the kinds', async () => {
-  check('without a new one: all, who was never there, and the groups', me.kinds().slice(0, 3), me.kinds()[0] === STRINGS.all && me.kinds()[1] === STRINGS['add.never'] && !me.kinds().includes(STRINGS['add.new']) && me.kind() === STRINGS.all);
+  check('without a new one: all, who was never there, and the groups', me.kinds().slice(0, 3), me.kinds()[0] === STRINGS.all && me.kinds()[1] === STRINGS['add.never'] && !me.kinds().includes(STRINGS['frame.newOnes']) && me.kind() === STRINGS.all);
   me.body().scrollTop = 900; await pause(30);
   await me.click('kind:group:Mythology');
   check('a click on one shows those alone, from the top', [me.kind(), me.tiles().length, me.body().scrollTop], me.kind() === 'Myths' && me.tiles().includes('zeus') && me.tiles().every(id => me.runtime.inspect.all[id].design.group === 'Mythology') && !me.heads().length && me.body().scrollTop === 0);
@@ -127,13 +127,13 @@ await part('new ones', async () => {
   const says = () => me.on('add').textContent;
   check('the side bar says how many are new', says(), says().includes(words('frame.new', { n: 3 })));
   await me.click('add');
-  check('they stand first, and not in their groups as well', [me.heads()[0], me.tiles().slice(0, 3)], me.heads()[0] === STRINGS['add.new'] && [...me.tiles().slice(0, 3)].sort().join() === 'dog,tux,zeus' && me.kinds()[1] === STRINGS['add.new'] && new Set(me.tiles()).size === me.tiles().length);
+  check('they stand first, and not in their groups as well', [me.heads()[0], me.tiles().slice(0, 3)], me.heads()[0] === STRINGS['frame.newOnes'] && [...me.tiles().slice(0, 3)].sort().join() === 'dog,tux,zeus' && me.kinds()[1] === STRINGS['frame.newOnes'] && new Set(me.tiles()).size === me.tiles().length);
   await me.click('put:dog');
   check('one that is switched on isn’t new any more, but stays there until the page is left', [says(), me.tiles().slice(0, 3)], says().includes(words('frame.new', { n: 2 })) && me.tiles().slice(0, 3).includes('dog'));
   await me.click('add:zeus'); await me.click('back');
   check('nor is one whose page was opened, and Back finds everybody where they were', [says(), me.tiles().slice(0, 3)], says().includes(words('frame.new', { n: 1 })) && [...me.tiles().slice(0, 3)].sort().join() === 'dog,tux,zeus');
   me.panel.choose('tux'); await pause(40); await me.click('add');
-  check('and then nobody is', says(), !/\d/.test(says()) && !me.kinds().includes(STRINGS['add.new']));
+  check('and then nobody is', says(), !/\d/.test(says()) && !me.kinds().includes(STRINGS['frame.newOnes']));
   me.runtime.setOptions({ companions: ['bit'] });
 });
 

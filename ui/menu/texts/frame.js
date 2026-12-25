@@ -2,6 +2,7 @@
 export const frame = {
   'frame.add': 'Add companions',
   'frame.new': '{n} new',
+  'frame.newOnes': 'New',                       // companions that came with an update; and a button that makes something new
   'frame.nobody': 'Nobody',
   'frame.search': 'Search',
   'frame.clear': 'Clear',                       // empties the search

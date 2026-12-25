@@ -17,7 +17,6 @@ import { createChanges } from './changes.js';
 import { css } from './css/index.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
-import { inView } from './host-rows.js';
 import { createKnown } from './known.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
@@ -71,8 +70,15 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
 
   const undo = createUndo({ container, redraw: queue });
   const focus = createFocus({ root, container, redraw: queue, reveal, leaveOut: node => !!node?.closest?.('.companion-maker'),
-    otherwise: () => focus.control('back') ?? tree.querySelector('.list [aria-current]') ?? focus.control('everyone') });
-  const around = createAround({ runtime, container, main: appsPlace, undo, focus, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
+    otherwise: () => stopgap = focus.control('back') ?? tree.querySelector('.list [aria-current]') ?? focus.control('everyone') });
+  // What stands around the pages says who has the focus only when the page is there already (an editor goes, its page comes, and then it's
+  // the skin that was made in it). Until then the way back has it, or the list, and gives it on.
+  let stopgap = null;
+  function lostAround(...keys) {
+    if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
+    focus.lost(...keys);
+  }
+  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
     show: id => choose(id),
     sees: page => !editor && !isCovered() && page === (place.page === 'one' ? place.id : place.page === 'make' && place.step?.name !== 'apps' ? 'make' : null),
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
@@ -228,15 +234,11 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     does.go('one', { id });
     return true;
   }
-  // Settings, at one of its groups or at one of the host's rows, by its key: it's in view, open if it opens, and the focus is on it. Gives
-  // its element.
+  // Settings, at one of its parts: gives that part's element, in view.
   function openApp(section) {
-    if (section) place.fold(section, true);
     does.go('settings');
-    const part = section ? tree.querySelector(`[data-section="${CSS.escape(section)}"]`) : null, control = 'button, input, a[href]';
-    if (!part) return null;
-    inView(part, reveal);
-    (part.matches(control) ? part : part.querySelector(control))?.focus({ preventScroll: true });
+    const part = section ? tree.querySelector(`[data-section="${CSS.escape(section)}"]`) : null;
+    if (part) reveal(part);
     return part;
   }
   function openMake() { does.go('make'); around.mine.loadDeleted(); }

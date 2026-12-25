@@ -1,47 +1,5 @@
-// Which companions open this menu when they're clicked on the screen: all of them, none, or one by one. Settings leads here, and says
-// how it stands (clicksSay). Who does is the host's to know (`opens` in README.md): one rule for everybody, also for those who come later,
-// and whoever is set otherwise.
-import { language } from '../../../engine/i18n.js';
-import { companionName } from '../../content.js';
+// Which companions open this menu when they're clicked on the screen. It's opened from Settings.
 import { t } from '../../strings.js';
 import { page } from '../page.js';
-import { btn, search, sw } from '../parts.js';
-import { EVEN, pic } from '../pics.js';
-import { h } from '../tree.js';
-import { kindsOf, shownOf } from './add.js';
 
-export function clicks(place, does) {
-  const { all } = does.runtime.inspect, { opens } = does.host, parts = listOf(place, does);
-  const every = (on, says) => btn(says, () => does.change(says, { read: opens.saved, write: opens.restore }, () => opens.all(on)), { focus: on ? 'allOn' : 'allOff' });
-  // Each part is one stop for the Tab key, on its first switch. The arrow keys go on from there.
-  const who = (id, i) => {
-    const me = all[id], name = companionName(me.design);
-    const toggle = on => does.change(t('frame.of', { name, what: t('clicks.title') }), { read: () => opens.of(id), write: to => opens.set(id, to), canBe: () => Object.hasOwn(all, id) }, () => opens.set(id, on));
-    return h('div', { class: 'who', key: id }, pic(me, EVEN.who), h('span', { class: 'name', key: 'name' }, name), sw({ focus: `clicks:${id}`, key: 'switch', on: opens.of(id), label: name, tabindex: i ? '-1' : null, toggle }));
-  };
-  return page(place, does, { title: t('clicks.title'), kind: 'pictures',
-    // (The two hold for everybody. While only a few are shown, whom somebody searched for, that would be easy to get wrong.)
-    above: h('div', { class: 'above', key: 'above' }, place.query.trim() ? null : [every(true, t('allOn')), every(false, t('allOff'))], search(does, { value: place.query, find: query => does.turn({ query }) })) },
-  parts.map(({ key, title, ids }) => h('section', { key, 'aria-label': title }, key === 'found' ? null : h('h2', {}, title), h('div', { class: 'whos', onkeydown: does.along }, ids.map(who)))),
-  parts.length ? null : h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn({ query: '' }); }, { focus: 'showAll' })));
-}
-
-// Those on the screen first, then the others in the kinds of Add companions; or whom the search finds. [{ key, title, ids }], none empty.
-// (Who was on the screen when the page was opened stays on top, so that nobody moves away under the pointer.)
-function listOf(place, does) {
-  const { all } = does.runtime.inspect;
-  if (place.query.trim()) return shownOf(place, does).parts.filter(({ ids }) => ids.length);
-  const here = place.still('clicks', () => does.onScreen()).filter(id => Object.hasOwn(all, id)), groups = kindsOf(place, does).filter(({ key }) => key.startsWith('group:'));
-  return [{ key: 'here', title: t('onScreen'), ids: here }, ...groups.map(part => ({ ...part, ids: part.ids.filter(id => !here.includes(id)) }))].filter(({ ids }) => ids.length);
-}
-
-// In a few words how it stands: "All", "Bit and Chromie", "All but Termi", "None"; "12 of 148" where that would be more than three names.
-const NAMES = 3;
-export function clicksSay(does) {
-  const { all } = does.runtime.inspect, { opens } = does.host, here = does.onScreen(), ids = [...here, ...Object.keys(all).filter(id => !here.includes(id))];
-  const on = ids.filter(id => opens.of(id)), off = ids.filter(id => !on.includes(id)), names = them => new Intl.ListFormat(language(), { type: 'conjunction' }).format(them.map(id => companionName(all[id].design)));
-  if (!on.length) return t('editor.noneOf');
-  if (!off.length) return t('all');
-  if (on.length <= NAMES) return names(on);
-  return off.length <= NAMES ? t('clicks.but', { names: names(off) }) : t('moves.count', { n: on.length, m: ids.length });
-}
+export const clicks = (place, does) => page(place, does, { title: t('clicks.title'), kind: 'pictures' });

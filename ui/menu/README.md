@@ -41,7 +41,7 @@ h('button', { type: 'button', key: 'gold', 'data-focus': 'skin:gold', class: 'ti
 - `part({ key, me, facts, build })`: an element that `build()` makes, for what `ui/` has already (`ui/recolor.js`, `ui/made-card.js`,
   most of it made with `ui/dom.js`). It's made anew when `me`'s design or one of the `facts` is another, **and only then**: whatever it
   shows has to be in `facts`. (The language and lost pictures are in there by themselves.) It waits while the pointer is down in it or
-  somebody writes in one of its fields.
+  somebody writes in one of its fields; not with `goesOn: true`, for one whose field is the same element in the next one.
 - `kept(key, element)`: an element that somebody else fills and draws. It's only put in its place.
 
 What throws takes nothing else with it: a part or a picture is missing until the next drawing, and in the place of a page stands "That didn't
@@ -141,7 +141,10 @@ Say why whenever something can't be done; leave out only what this host doesn't 
 `does.around` has it (`ui/around.js`), each `null` where the host has none:
 - `around.maker` (`ui/drawing.js`): `edit(me)`, `about(me)`, `list()`, `draw()`, `openCopy(id, focus)`, `openPicture(file, focus)`. `edit(me)` is
   plain data, `{ focus, title, text, does }`, or `null` when that one can't be changed; its `does()` opens it.
-- `around.mine` (`ui/made.js`): files, deleting, what was deleted. `around.ownSkins` (`ui/skins-menu.js`): skins of one's own.
+- `around.mine` (`ui/made.js`): files, deleting, what was deleted; `card(me, maker)` is what only one of theirs has on its page, and
+  `cardFacts(me, maker)` everything it shows, for `part`.
+- `around.ownSkins` (`ui/skins-menu.js`): skins of one's own. `about(me)` is plain data: the skins, the lines under them with their buttons,
+  and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
@@ -171,18 +174,14 @@ What only a host can set are rows in Settings: `settings.computer()`, `.walk()`,
 | Row | |
 |---|---|
 | `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on |
-| `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, stands under the name until the page is left; until it's there the button does nothing more, and under the name stands `meanwhile`, if there is one |
-| `{ key, label, says, rows() }` | a line that says how things stand, and opens. The switches in it are check marks |
+| `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, is said (`does.say`) |
+| `{ key, label, says, rows() }` | a line that says how things stand, and opens |
 | `{ key, element }` | an element the host made and draws (`kept`) |
 
-Each but the last can have `hint` (a few words under it), `off` (locked, and why) and `icon` (the name of one in `icons.js`, or an element
-the host made: an app's own picture). `versionRow({ version, look })` gives the row with the version and "Check for updates"; `look()`
-resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anything else (it couldn't find out). Where the code is
-("Source code") stands at the end of About by itself, for every host; `openSource()` is for one whose page can't open another.
-Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
-opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
-`opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
-and the same whenever the same is set, or Undo takes it for a newer choice.
+Each can have `hint` (a few words under it), `off` (locked, and why) and `icon`. Every row gets `data-section: key`: `openApp(key)` finds
+it by that. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
+`opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, with Undo
+`does.change('…', { read: opens.saved, write: opens.restore }, () => opens.set(id, on))`.
 
 ## Styles, texts, checks
 

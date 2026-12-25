@@ -18,7 +18,7 @@ export function kindsOf(place, does) {
   const { all } = does.runtime.inspect, ids = Object.keys(all), { isUsed } = does.known;
   const then = place.still('kinds', () => { const on = does.onScreen(); return { isNew: fresh(place, does), never: ids.filter(id => !isUsed(id)), before: ids.filter(id => isUsed(id) && !on.includes(id)) }; });
   const kind = (key, title, which) => ({ key, title, ids: which.filter(id => Object.hasOwn(all, id)) });
-  return [kind('all', t('all'), ids), kind('new', t('add.new'), then.isNew), kind('never', t('add.never'), then.never), kind('before', t('add.before'), then.before),
+  return [kind('all', t('all'), ids), kind('new', t('frame.newOnes'), then.isNew), kind('never', t('add.never'), then.never), kind('before', t('add.before'), then.before),
     ...[...new Set([...GROUP_ORDER, ...ids.map(id => groupOf(all[id].design))])].map(group => kind(`group:${group}`, groupName(group), ids.filter(id => groupOf(all[id].design) === group)))]
     .filter(({ key, ids: its }) => key === 'all' || its.length);
 }

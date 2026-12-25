@@ -39,7 +39,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
       opened: el => { undo.clear(); wentOn(); frame.opened(el); },
       closed: (el, hadFocus) => { if (hadFocus) focus.wasIn(); frame.closed(el); } });
     ownSkins = drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost,
-      show: id => frame.show(id), sees: frame.sees, deletedChanged: mine.loadDeleted }) || null;
+      show: id => frame.show(id), sees: frame.sees, deletedChanged: mine.loadDeleted, did }) || null;
   }
   if (hasApps) {
     icons = appIcons.menu({ apps, read: appIcons.read, made, main, say: undo.say, redraw, focus: lost, goTo,
