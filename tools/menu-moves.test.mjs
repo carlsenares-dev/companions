@@ -122,7 +122,7 @@ async function begin(t, who = ['bit', 'ares', 'clawd'], id = who[0], { rows = ()
   t.after(() => world.close());
   const place = createPlace(), said = [], played = [], at = { playing: null, answer: { played: true, reason: null, inPicture: true }, cannot: [], laid: [], revealed: 0, drawn: 0, isReady: ready, asked: [] };
   const its = { ...runtime, isReady: () => at.isReady, ready: ids => new Promise((done, fail) => at.asked.push({ ids, done, fail })) };
-  const does = { place, runtime: its, host: { rows }, look: readLook(runtime), say: text => said.push(text), redraw: () => { at.drawn++; }, lay: tree => at.laid.push(tree), pop: key => { place.pop = key; },
+  const does = { place, runtime: its, around: {}, host: { rows }, look: readLook(runtime), say: text => said.push(text), redraw: () => { at.drawn++; }, lay: tree => at.laid.push(tree), pop: key => { place.pop = key; },
     fold: key => place.fold(key), reveal: () => { at.revealed++; }, cannotShow: (id, key) => at.cannot.includes(key), isPlaying: (id, key) => at.playing === key,
     play: async (id, key) => { played.push([id, key]); return at.answer; } };
   Object.assign(does, createChanges({ runtime, around: { onScreen: () => ({ on: true }) }, everyone: null, history: createHistory(), say: text => said.push(text), redraw() {} }));

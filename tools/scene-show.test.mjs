@@ -132,8 +132,6 @@ for (const [what, id, key, how, saw] of [
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
   ['a duel', 'bit', 'fight.duel', {}, ({ others }) => others.has('chrome')],
   ['something with a friend', 'fox', 'tailtap', {}, ({ others }) => others.has('bit')],
-  ['a letter for a friend', 'packet', 'courier', {}, ({ others }) => others.has('bit')],
-  ['one that both of two can begin', 'hamster', 'sharesnack', {}, ({ others }) => others.has('hedgehog')],
 ]) test(`${what} plays once, and everything is as it was`, async t => {
   const { put, shows, me, cast, step, play, errors } = await open(t);
   put(design(id));

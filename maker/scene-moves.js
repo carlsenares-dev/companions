@@ -21,7 +21,7 @@ import { FLOOR } from '../engine/world.js';
 
 // Its own things that are done with a friend, whoever that is. (Those that name theirs have `partners`.) One that isn't in here
 // and comes to nothing alone is tried once more with a friend, too.
-export const WITH_A_FRIEND = new Set(['aroma', 'bighug', 'clickfriend', 'company', 'courier', 'filefriend', 'foxscarf', 'headbunt', 'healinglight', 'hitchhike', 'hornmagic', 'insultpost',
+export const WITH_A_FRIEND = new Set(['aroma', 'bighug', 'clickfriend', 'company', 'filefriend', 'foxscarf', 'headbunt', 'healinglight', 'hitchhike', 'hornmagic', 'insultpost',
   'landahoy', 'lovematch', 'mimic', 'needapush', 'newrole', 'paintover', 'pickpocket', 'piggyback', 'pingpong', 'playerswap', 'reminder', 'remotecontrol',
   'savepoint', 'spellword', 'tailtap', 'voxelstack', 'walkthedog', 'waxportrait']);
 // Who comes for a game that needs another, someone who can take the other part.
@@ -33,7 +33,7 @@ export const friendOf = id => FRIENDS.find(one => one !== id);
 export const company = id => ({ id: friendOf(id), at: 0.5, from: 0.22, joins: true });
 
 export function needsOf(me, key) {
-  const { id } = me.design, beam = !!ability(key)?.hangs || (key === 'nap' && !!ability(sleepStyle(me.design))?.hangs), partner = PARTNERS[key] ?? ability(key)?.partners?.find(one => one !== id) ?? null;
+  const { id } = me.design, beam = !!ability(key)?.hangs || (key === 'nap' && !!ability(sleepStyle(me.design))?.hangs), partner = PARTNERS[key] ?? ability(key)?.partners?.[0] ?? null;
   const guest = FIGHTS[key] ? { id: friendOf(id), ...FIGHTS[key], joins: false } : WITH_A_FRIEND.has(key) ? company(id) : null;
   return { scene: key === 'fight.ultra' ? 'storm' : 'wide', beam, guest, visitor: partner === id ? friendOf(id) : partner };
 }
