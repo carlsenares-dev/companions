@@ -76,6 +76,19 @@ test('of two animations it says which don\'t have it', () => {
   assert.deepEqual([me.says(), isIn(me.now(), RED, 1), isIn(me.now(), RED, 2)], [{ n: 2, all: 2, isDone: true, left: 0, first: playId(1) }, true, true]);
 });
 
+test('a dance gets it, too: a stroke, the offer, a press', () => {
+  const me = somebody(withPlay(person, 1, 'dance')), { work } = me, [was] = me.now().plays;
+  assert.equal(was.as, 'dance'); assert.equal(me.rest(), null);
+  me.color(RED, NOSE); assert.deepEqual([me.rest(), seenIn(me.now(), RED)], [OFFER, 0]);
+  work.carry();
+  const [play] = me.now().plays;
+  assert.deepEqual([me.says(), isIn(me.now(), RED), play.as, Object.hasOwn(play, 'times'), me.now().picks.dance], [DONE, true, 'dance', false, [playId(1)]]);
+  // Begun on the companion as it is now, it has what was colored before.
+  const next = somebody(person); next.color(RED, NOSE); next.rest();
+  next.work.visited({ source: withPlay(next.now(), 1, 'dance'), id: playId(1), begun: true });
+  assert.deepEqual([next.rest(), isIn(next.now(), RED)], [null, true]);
+});
+
 test('an animation that was made after the nose has it already', () => {
   // The first one: what was there before it is nothing it lacks.
   const me = somebody(person);

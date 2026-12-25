@@ -68,14 +68,15 @@ export const FULL = JSON.parse(JSON.stringify({
 }));                                      // (each part its own, so changing one changes no other)
 
 // The same with animations of its own (plays.js), and the looks that are their pictures.
-export const WALK = 'my-walk00000001', DANCE = 'my-dance0000001', BITE = 'my-bite00000001';
+export const WALK = 'my-walk00000001', DANCE = 'my-dance0000001', BITE = 'my-bite00000001', SWAY = 'my-sway00000001';
 const picture = (w, h, more) => ({ art: art(w, h), arms: false, legs: [], hanging: false, ...more });
 const PLAYS = [
   { id: WALK, label: 'Long steps', as: 'walk', view: 'side', stride: 4.5, steps: [[`${WALK}-0`, 80], [`${WALK}-1`, 5000]] },
   { id: DANCE, label: 'Wing dance', as: 'idle', view: 'front', back: true, times: 3, steps: [[`${DANCE}-0`, 130], [`${DANCE}-1`, 200], [`${DANCE}-0`, 130]] },
   { id: BITE, label: 'Bite', as: 'attack', view: 'side', hit: 1, steps: [[`${BITE}-0`, 100], [`${BITE}-1`, 100]] },
+  { id: SWAY, label: 'Sway', as: 'dance', view: 'front', back: true, steps: [[`${SWAY}-0`, 250], [`${SWAY}-1`, 300], [`${SWAY}-0`, 250]] },
 ];
-const FRONT_PICTURES = { [`${DANCE}-0`]: picture(12, 11), [`${DANCE}-1`]: picture(12, 11, { eyes: [[2, 3], [7, 3]], head: HEAD }) };
+const FRONT_PICTURES = { [`${DANCE}-0`]: picture(12, 11), [`${DANCE}-1`]: picture(12, 11, { eyes: [[2, 3], [7, 3]], head: HEAD }), [`${SWAY}-0`]: picture(10, 11), [`${SWAY}-1`]: picture(10, 11) };
 const SIDE_PICTURES = Object.fromEntries([[WALK, 10], [BITE, 20]].flatMap(([id, w]) => [0, 1].map(i => [`${id}-${i}`, picture(w, 10, { tail: false })])));
 
 export const PLAYED = change(change(change(FULL, 'plays', PLAYS), 'body.variants', { ...FULL.body.variants, ...FRONT_PICTURES }), 'body.side.variants', { ...FULL.body.side.variants, ...SIDE_PICTURES });
