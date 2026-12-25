@@ -17,6 +17,7 @@ import { settingsOf } from '../engine/settings.js';
 import { ownLook } from '../engine/look-over.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, parachuteTo } from '../engine/travel.js';
+import { props } from '../engine/stage.js';
 import { FLOOR, discoverLedges } from '../engine/world.js';
 import { bodyOf, finest, hangsAt, lineUp } from '../ui/menu/line-up.js';
 import { placeOutside } from '../runtime/edges.js';
@@ -41,7 +42,7 @@ const OVER = 11, WAVE = 3;                                     // how far above 
 // canvas; view(): the picture now, { width, height, dpr, unit, floorHigh } in canvas pixels; scenery(boxes, floor): draws the scene's
 // boxes and the floor; pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the menu;
 // check(design): the design that may run in here, or it throws; bring(ids): our own companions' designs; clock: the runtime's (tests).
-export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
+export function createSceneShow({ canvas, view, scenery, pretend = () => {}, darkens = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
   const world = createSceneWorld();
   let runtime = null, beginning = null;
   let wanted = null;                                           // what the menu wants to see: { scene, cast: [{ id, settings }], front, size, hidden }
@@ -423,8 +424,11 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     tell('over', { id: box?.id ?? null, box: inPage(box) });
   }
 
+  let isDark = false;
   function drawn() {
     if (!now) return;
+    const storms = [...props].some(({ kind }) => kind === 'storm');
+    if (storms !== isDark) darkens(isDark = storms);
     if (now.front || now.hidden) color();
     if (leading) follow();
     if (theirs || over !== NONE) tellOver();

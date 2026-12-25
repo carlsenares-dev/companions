@@ -459,7 +459,7 @@ await part('in a page with strict rules', async () => {
   PAGES.one = example;
   const panel = mountSettings({ root, runtime: me.runtime, notices: () => notices }), one = selector => root.querySelector(selector), on = key => one(`[data-focus="${key}"]`);
   await pause(80);
-  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundColor}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundColor !== 'rgba(0, 0, 0, 0)');
+  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundImage.slice(0, 60)}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundImage.includes(me.w.getComputedStyle(one('.item.lit')).color));
   check('what the host has to say stands under the picture’s head', one('.page .notice')?.textContent, one('.page .notice p')?.textContent === notices[0].text && one('.page .notice').getBoundingClientRect().top >= one('.stage').getBoundingClientRect().bottom);
   on('notice:0').focus(); on('notice:0').click(); await pause(60);
   check('until it’s closed', String(!!one('.notice')), !one('.notice') && one('.companions-menu').contains(root.activeElement));

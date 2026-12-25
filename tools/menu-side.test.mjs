@@ -117,6 +117,14 @@ test('nobody on the screen: that is said, and everything else is there', () => {
   assert.equal(place.page, 'everyone');
 });
 
+test('a name on the big picture says how long it is, so that a long one is smaller', () => {
+  const { page } = begin(), long = is => every(page(is), (props, node) => node.tag === 'h1')[0].props.style?.['--long'];
+  assert.equal(long({ title: 'Bit', picture: null }), 3);
+  assert.equal(long({ title: h('button', {}, 'Chromie'), label: 'Chromie', picture: null }), 7, 'also when it can be pressed');
+  assert.ok(long({ title: '\u30d3\u30c3\u30c8', picture: null }) > 5, 'Japanese letters are wider');
+  assert.equal(long({ title: 'Settings' }), undefined, 'without the picture every title is as large');
+});
+
 test('what a host doesn’t have isn’t in the side bar', () => {
   const { tree } = begin(['bit'], { has: {} });
   assert.deepEqual(every(tree(), props => props.class?.startsWith('item')).map(node => node.props['data-focus']), ['everyone', 'add', 'appentry']);

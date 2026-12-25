@@ -1,4 +1,4 @@
-// new-looks: 31 checks, on the preview
+// new-looks: 32 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
 // on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -131,11 +131,16 @@ await part('what is hard to see', async () => {
     me.runtime.setPreference('panel.theme', theme); me.panel.refresh(); await pause(80);
     for (const key of ['white', 'black', 'yellow']) {
       const dot = me.on(`skin:${key}`).querySelector('i'), edge = me.w.getComputedStyle(dot).boxShadow, [r, g, b, a = 1] = edge.match(/rgba?\(([^)]*)\)/)?.[1].split(',').map(Number) ?? [];
-      if (!edge.includes('inset') || !(a > 0.3) || (r + g + b > 384) !== (theme === 'dark')) wrong.push(`${key} in ${theme}: ${edge}`);
+      if (edge.split('px, ').length !== 4 || !(a > 0.3) || (r + g + b > 384) !== (theme === 'dark')) wrong.push(`${key} in ${theme}: ${edge}`);
     }
   }
   me.runtime.setPreference('panel.theme', 'system'); me.panel.refresh(); await pause(40);
   check('a white dot on white and a black one on black have an edge against it', wrong, !wrong.length);
+});
+
+await part('icons', async () => {
+  const wrong = me.all('.ic svg').filter(node => me.seen(node) && !node.querySelector('[shape-rendering="crispEdges"]')).map(node => node.closest('[data-focus]')?.dataset.focus ?? node.parentElement.className);
+  check('every icon is made of pixels, also in what is drawn by the parts that today’s menu has, too', wrong, !!me.on('recolor').querySelector('.ic svg') && !wrong.length);
 });
 
 await part('names, in every size and both directions', async () => {

@@ -1,11 +1,13 @@
 /* The menu's big picture in its frame (scene.html): what the companions walk on, and what is behind them. The menu gives it its own
    colors and how high the floor is (DRESS in scene.js); these are for as long as it hasn't. */
 html {
-  --stage: #E2ECF6; --floor: #C6D3E1; --shelf: #C6D3E1; --floor-high: 18px;
+  --stage: #E2ECF6; --stage-squares: transparent; --floor: #C6D3E1; --shelf: #C6D3E1; --floor-high: 18px;
   --stage-window: #FFFFFF; --stage-window-bar: #D5DDE6; --stage-window-edge: 9px; --stage-text: #D5DDE6;
   height: 100%;
 }
-body { position: relative; height: 100%; margin: 0; overflow: hidden; background: var(--stage); }
+body { position: relative; height: 100%; margin: 0; overflow: hidden; background: conic-gradient(var(--stage-squares) 25%, transparent 0 50%, var(--stage-squares) 0 75%, transparent 0) 0 0 / 48px 48px var(--stage); }
+/* (behind a sky that darkens all of it there are no squares) */
+[data-sky] body { background: var(--stage); }
 #floor { position: absolute; left: 0; right: 0; bottom: 0; background: var(--floor); }
 #scenery > div { position: absolute; }
 .window { background: var(--stage-window); }

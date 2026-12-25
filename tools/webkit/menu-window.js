@@ -7,7 +7,6 @@
 // (A page loads this once, and each script has a page of its own: `results` is the script's.)
 import { readDraft } from '/engine/made-file.js';
 import { isNew } from '/preview/menu-here.js';
-export { isNew };
 import { STRINGS } from '/ui/strings.js';
 
 const MENU = isNew ? '.companions-menu' : '.companion-settings';
@@ -30,8 +29,7 @@ export async function openWindow([width, height] = [1040, 782]) {
   style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
   d.head.append(style);
   const menu = d.querySelector(MENU), one = selector => menu.querySelector(selector), all = selector => [...menu.querySelectorAll(selector)];   // (the preview has a page of its own)
-  // (An editor stands over the page, which can have a Back of its own.)
-  const on = key => { const found = all(`[data-focus="${CSS.escape(key)}"]`), open = one('.companion-maker'); return found.find(el => open?.contains(el)) ?? found[0]; };
+  const on = key => all(`[data-focus="${CSS.escape(key)}"]`)[0];
   const at = ([c, r]) => { const paper = one('.ed-paper'), b = paper.getBoundingClientRect(), sq = parseFloat(paper.style.getPropertyValue('--sq')); return { clientX: b.left + (c + 0.5) * sq, clientY: b.top + (r + 0.5) * sq }; };
   const me = {
     ...its, w, d, one, all, on,
@@ -39,7 +37,7 @@ export async function openWindow([width, height] = [1040, 782]) {
     seen: el => !!el && el.checkVisibility({ visibilityProperty: true }),
     // A click where the button is: it has to be there for a person too.
     async click(what) {
-      const el = typeof what === 'string' ? on(what) ?? await wayTo(what) : what;
+      const el = typeof what === 'string' ? on(what) : what;
       if (!el) throw new Error(`nothing called ${what}`);
       el.scrollIntoView({ block: 'nearest' });
       const b = el.getBoundingClientRect(), there = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
@@ -52,7 +50,7 @@ export async function openWindow([width, height] = [1040, 782]) {
     send: (type, square) => one('.ed-paper').dispatchEvent(new w.PointerEvent(type, { ...at(square), pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true })),
     async stroke(...squares) { me.send('pointerdown', squares[0]); for (const square of squares.slice(1)) me.send('pointermove', square); me.send('pointerup', squares.at(-1)); await pause(30); },
     editor: () => one('.companion-maker'), bar: () => one('.ed-state')?.textContent,
-    notices: () => all('.notice p').filter(p => !isNew || me.seen(p)).map(p => p.textContent),         // (the new menu has them in both halves of a narrow window)
+    notices: () => all('.notice p').map(p => p.textContent),
     title: () => one('.page h1').textContent,
     // (A busy Mac at GitHub took more than 25 s. When it never can be, the button's title says what it is waiting for.)
     canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000).catch(({ message }) => { throw new Error(`${message}: ${on('use')?.title || on('use')?.outerHTML.slice(0, 200) || 'there is no such button'}`); }),
@@ -60,25 +58,9 @@ export async function openWindow([width, height] = [1040, 782]) {
     gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
     async body() { for (let r = 5; r < 11; r++) await me.stroke([5, r], [7, r]); },
-    row: id => on(`roster:${id}`)?.closest('.row') ?? (isNew ? on(`continue:${id}`)?.closest('.tile') : undefined),
+    row: id => on(`roster:${id}`)?.closest('.row'),
     close() { frame.remove(); },
   };
-  // The new menu has on pages of their own what today's has at once, on "Make your own" and in its list: what a new companion begins with, and those that
-  // aren't finished. So a control that isn't there is looked for where a person would, with the clicks that lead there.
-  async function wayTo(key) {
-    const [, does, id] = key.match(/^(continue|roster|discard):(my-\w+)$/) ?? [], isBegin = ['made:color', 'made:picture', 'made:app'].includes(key);
-    if (!isNew || !(isBegin || id)) return null;
-    const isOnScreen = its.runtime.getOptions().companions.includes(id);
-    if (does === 'roster' && its.made.isMade(id) && !isOnScreen) { me.panel.choose(id); await pause(40); return one('.page h1'); }     // (its page is reached from somewhere else: it isn't in the list)
-    if (isBegin && on('make:companion')) { await me.click('make:companion'); return on(key); }
-    for (let n = 0; n < 5 && !me.seen(on('makeentry')); n++) await me.click('back');       // (in a narrow window)
-    if (isBegin && on('make:companion') && me.seen(on('make:companion'))) { await me.click('make:companion'); return on(key); }
-    await me.click('makeentry');
-    await me.click(isBegin ? 'make:companion' : 'make:yours');
-    if (does !== 'discard') return on(does === 'roster' ? `continue:${id}` : key);
-    await me.click(`more:companion ${id}`);
-    return all('.pop button').find(node => node.textContent === STRINGS['made.discard']);
-  }
   its.runtime.setOptions({ companions: ['bit'] });
   await pause(40);
   return me;
