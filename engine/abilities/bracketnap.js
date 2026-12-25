@@ -11,7 +11,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { around, bracketsProp } from './brackets.js';
 
-const TALL = 14, GAP = 10.5;           // the brackets, and how far out they stand (its pixels)
+const TALL = 12, GAP = 8.5;            // the brackets, and how far out they stand (its pixels)
 const OFF = 1.5;                       // the pair's middle, from its own toward its face (its arm sticks out there)
 const BREATH = 3600;                   // ms, out and in
 const PEEK = 7400, LOOK = 1300;        // ms from one look round to the next, and how long it takes
@@ -46,7 +46,7 @@ export default {
       p.variant = peeks ? 'shut4' : null;
       p.eyes = !peeks ? 'sleep' : at < PEEK - LOOK / 2 ? 'left' : 'right';
     },
-    zeds: me => ({ x: me.x + me.face * 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) - me.s }),
+    zeds: me => ({ x: me.x + me.face * 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 10 * me.s) - me.s }),
     async wakeUp(g) {
       const me = g.me, p = me.pose, pair = naps.get(me);
       naps.delete(me);
@@ -59,7 +59,7 @@ export default {
         props.delete(pair);
       }
       p.armR = 'side';
-      fx.star(me.x + me.face * 13 * me.s, me.y - 19 * me.s, 420);
+      fx.star(me.x + me.face * 11 * me.s, me.y - 16 * me.s, 420);
       await wait(200, g);
     },
   },

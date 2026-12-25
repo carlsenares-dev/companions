@@ -62,7 +62,7 @@ function sound({ work, given: { design, colors: source, follows: shared = {}, re
   else assert.deepEqual(cleanAnimation(copy({ for: design.id, ...out })), { for: design.id, ...out, left: false });
   const used = new Set(play.pictures.flatMap(({ art }) => [...art.join('')]));
   for (const ch of Object.keys(out.colors)) assert.ok(used.has(ch) || reserved?.includes(ch) || (source && Object.hasOwn(source, ch)), `${ch} has a use`);
-  if (others) for (const one of others.plays) if (one.id !== play.id && (one.as === 'idle' || one.as !== play.as)) assert.ok(laid.plays.some(({ id }) => id === one.id) || layPlays(design, others.plays, others).left.some(({ id }) => id === one.id));
+  if (others) for (const one of others.plays) if (one.id !== play.id && (['idle', 'dance'].includes(one.as) || one.as !== play.as)) assert.ok(laid.plays.some(({ id }) => id === one.id) || layPlays(design, others.plays, others).left.some(({ id }) => id === one.id));
   assert.deepEqual(play.pictures.map(({ art }) => art), pictures.map(({ art }) => art));
   assert.deepEqual(laid.plays.find(({ id }) => id === play.id).steps.map(([, ms]) => ms), pictures.map(({ ms }) => ms));
   drawn(laid, play).forEach((rows, i) => assert.deepEqual(rows, shownAs(pictures[i].art, colors), `picture ${i}`));
@@ -256,7 +256,8 @@ test('there is an end of colors: 32 in a file, and no letter of a source is take
 });
 
 test('a new color fits where all letters are in use for fewer colors: two with one color become one, and nothing else is seen of it', () => {
-  for (const id of ['slime', 'unread', 'almost']) for (const view of ['front', 'side']) {
+  // (Those three have all 32, Almost only from the front.)
+  for (const [id, ...views] of [['slime', 'front', 'side'], ['unread', 'front', 'side'], ['almost', 'front']]) for (const view of views) {
     const one = open({ design: load(id) }), { work } = one;
     work.look(view); work.begin('hop'); if (work.state().mirror) work.mirror();
     const before = copy(one.out()), steps = one.kept.length;
@@ -397,10 +398,10 @@ test('a piece that needed room, put down and taken back with Undo: the grid has 
 const usual = { bit: 'side', medusa: 'side', snail: 'side' };
 test('what is offered, and from where: walking from the side, flying as its first way does', () => {
   const at = (name, as) => { const { work } = open(name); work.moment(as); return [work.state().view, work.views()]; };
-  assert.deepEqual(open('bit').work.moments(), ['idle', 'walk', 'sleep', 'attack'].map(as => ({ as, why: null })));
-  assert.deepEqual(open('jellyfish').work.moments().map(({ as }) => as), ['idle', 'fly', 'sleep', 'attack']);
+  assert.deepEqual(open('bit').work.moments(), ['idle', 'dance', 'walk', 'sleep', 'attack'].map(as => ({ as, why: null })));
+  assert.deepEqual(open('jellyfish').work.moments().map(({ as }) => as), ['idle', 'dance', 'fly', 'sleep', 'attack']);
   // (It stands on the ground and never walks: a walk would be seen here and nowhere else.)
-  assert.deepEqual(open({ design: load('corner') }).work.moments().map(({ as }) => as), ['idle', 'sleep', 'attack']);
+  assert.deepEqual(open({ design: load('corner') }).work.moments().map(({ as }) => as), ['idle', 'dance', 'sleep', 'attack']);
   for (const name of Object.keys(usual)) assert.deepEqual(at(name, 'walk'), ['side', ['front', 'side']], name);
   assert.deepEqual([at('jellyfish', 'fly'), at('bit', 'sleep'), at('jellyfish', 'walk')], [['front', ['front', 'side']], ['front', ['front', 'side']], ['front', ['front', 'side']]]);
   // (The two keep their places whatever is chosen: only the one it begins with differs.) A bee is seen from the side only as it flies.
@@ -416,7 +417,7 @@ test('what is offered, and from where: walking from the side, flying as its firs
 
 test('Clawd, whose body is a block, has the same beginnings, and what comes out is the block with the pictures laid in', () => {
   const design = load('clawd');
-  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(4).fill(null)]);
+  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(5).fill(null)]);
   for (const view of ['front', 'side']) {
     const { work } = open({ design });
     work.look(view);
@@ -453,18 +454,31 @@ test('as it stands, to be moved by hand: with room around it, four rows on top a
   assert.deepEqual([large(46, 46), large(45, 48), large(48, 47)], [[48, 48], [47, 48], [48, 48]]);
 });
 
-test('a hop from the front becomes a walk from the front, a nap, and a hop again, just as it was', () => {
+test('a hop from the front becomes a dance, a walk from the front, a nap, and a hop again, just as it was', () => {
   const one = open('bit'), { work } = one;
   work.begin('hop'); work.often(7); work.show(2); work.choose(RED); one.press(one.find('.'));
   const hop = copy(one.out());
-  for (const as of ['walk', 'sleep', 'attack', 'idle']) {
+  for (const as of ['dance', 'walk', 'sleep', 'attack', 'idle']) {
     work.moment(as);
     assert.deepEqual([work.now().as, work.now().view, work.state().open, one.sound()], [as, 'front', 2, null]);
     assert.deepEqual(one.arts(), hop.play.pictures.map(({ art }) => art));
   }
   assert.deepEqual(one.out(), hop);
-  assert.equal(one.kept.length, 7);
+  assert.equal(one.kept.length, 8);
   work.undo(); assert.equal(one.out().play.as, 'attack');
+});
+
+test('a dance that is opened stays one, whatever is changed, and has no number of times', () => {
+  const first = open('bit', { as: 'dance', name: 'Twirl' }); first.work.begin('hop');
+  const was = copy(first.out()), one = open('bit', { play: was.play, colors: was.colors, follows: was.follows }), { work } = one;
+  assert.deepEqual([was.play.as, Object.hasOwn(was.play, 'times'), one.out(), work.state().as], ['dance', false, was, 'dance']);
+  work.choose(RED); one.press(one.find('.')); work.often(5);
+  const { play } = one.out();
+  assert.deepEqual([play.as, Object.hasOwn(play, 'times'), work.clock().times, work.clock().most, one.sound()], ['dance', false, null, null, null]);
+  assert.equal(one.kept.length, 1, 'there is nothing to choose of how often');
+  // Begun again it is a dance, too. And no longer than one can be.
+  work.anew(); assert.equal(work.state().as, 'dance'); work.begin('still'); for (let i = 0; i < 3; i++) work.add(); work.time(5000);
+  assert.deepEqual([one.out().play.as, work.result().less, one.sound()], ['dance', ['ms'], null]); assert.ok(work.clock().round <= 8000);
 });
 
 test('one picture is there twice for a walk, and once again after it, unless somebody changed one', () => {
@@ -597,11 +611,11 @@ test('pictures: a copy after it, moved, taken away, and Undo shows where it was'
   work.shift(1, 1); work.shift(7, 0); work.show(9); work.add(-1); assert.equal(one.arts().length, 2);
 });
 
-test('the picture before shows through, and the last one before the first only on a walk, flying and asleep', () => {
+test('the picture before shows through, and the last one before the first only on a walk, flying, asleep and dancing', () => {
   const one = open('bit'), { work } = one, before = () => one.arts().indexOf(work.picture().before);
   work.begin('hop'); assert.equal(work.clock().times, 3); assert.equal(work.picture().before, null, 'now and then it begins with that one');
   work.show(3); assert.equal(before(), 2);
-  work.show(0); for (const as of ['walk', 'sleep']) { work.moment(as); assert.equal(work.picture().before, one.arts().at(-1), as); }
+  work.show(0); for (const as of ['dance', 'walk', 'sleep']) { work.moment(as); assert.equal(work.picture().before, one.arts().at(-1), as); }
   work.thereAndBack(true); assert.equal(before(), 1);
   work.moment('attack'); assert.equal(work.picture().before, null, 'a bug');
   const fly = open('jellyfish', { as: 'fly' }); fly.work.begin('breathe'); assert.equal(fly.work.picture().before, fly.arts()[1]);
@@ -632,6 +646,11 @@ test('the others count: they’re laid in too, but for one of the same moment, a
   assert.ok(Object.keys(out.colors).some(ch => colors[ch] && colors[ch] !== out.colors[ch]), 'they have one letter for two colors');
   assert.deepEqual(drawn(laid, play)[0], shownAs(play.pictures[0].art, colors)); assert.ok(drawn(laid, play)[0].join().includes(LIME), 'the other one is as it was');
   one.work.moment('walk'); assert.deepEqual(one.work.result().design.plays.map(({ id }) => id), [ID]);
+  // Of dances there can be several, like those for now and then.
+  for (const [as, now, all] of [['dance', 'dance', [OTHER, ID]], ['idle', 'idle', [OTHER, ID]], ['dance', 'idle', [OTHER, ID]], ['walk', 'walk', [ID]]]) {
+    const first = open('bit', { as, id: OTHER }); first.work.begin('still'); const its = first.out(), next = open('bit', { as: now, others: { plays: [its.play], colors: its.colors, follows: its.follows } });
+    next.work.begin('still'); assert.deepEqual(next.work.result().design.plays.map(({ id }) => id), all, `${as} beside ${now}`);
+  }
   // Medusa's others take up her room.
   const hop = open('medusa', { id: OTHER }); hop.work.begin('hop'); const its = hop.out(), full = open('medusa', { others: { plays: [its.play], colors: its.colors, follows: its.follows } });
   const theirs = new Set(its.play.pictures.map(({ art }) => art.join())).size, { work: more } = full;

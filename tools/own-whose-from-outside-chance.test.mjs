@@ -39,7 +39,7 @@ async function savesRightOne(w, window, what, companion, id, finish) {
   assert.deepEqual([text, format, whose], [w.made().get(id), kindIn(what), companion], about);
 }
 
-const MOMENT = { [BIT]: ['walk', 'sleep', 'attack', 'idle'], [CLAWD]: ['walk', 'sleep', 'attack', 'idle'], [JELLY]: ['fly', 'sleep', 'attack', 'idle'], [GHOST]: ['sleep', 'attack', 'idle'] };
+const MOMENT = { [BIT]: ['walk', 'sleep', 'attack', 'idle', 'dance'], [CLAWD]: ['walk', 'sleep', 'attack', 'idle', 'dance'], [JELLY]: ['fly', 'sleep', 'attack', 'idle', 'dance'], [GHOST]: ['sleep', 'attack', 'idle', 'dance'] };
 async function play(seed, kind, { finish, observed }) {
   const random = randomFrom(seedOf(`whose ${seed}`)), chance = p => random() < p, w = hostWorld(kind, { later: [GHOST] }), trail = [], undo = [];
   let n = 1000, wrong = null;
@@ -85,7 +85,7 @@ async function play(seed, kind, { finish, observed }) {
     async chooses(window, what, companion) {
       const row = some(window, what, companion);
       if (what === 'skins') return window.skins.wear(companion, chance(0.3) ? null : row?.id ?? null);
-      if (row?.as === 'idle') return window.animations.turn(companion, row.id, chance(0.5));
+      if (['idle', 'dance'].includes(row?.as)) return window.animations.turn(companion, row.id, chance(0.5));
       return window.animations.pick(companion, row?.as ?? 'sleep', chance(0.3) ? null : row?.id ?? null);
     },
     async replaces(window, what, companion) {

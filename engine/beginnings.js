@@ -21,9 +21,9 @@
 //   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
 //            it flies in is the right one
 //
-//   hop      idle                down, up into the air and down again
-//   breathe  idle, sleep, fly    two pictures, the second a row lower
-//   wave     idle                the arm furthest to the right goes up and waves twice
+//   hop      idle, dance         down, up into the air and down again
+//   breathe  idle, dance, sleep, fly    two pictures, the second a row lower
+//   wave     idle, dance         the arm furthest to the right goes up and waves twice
 //   step     walk                from the side: its legs go forward and back in turn. With two legs or more to be seen
 //                                (What moves has to be seen moving. An arm of which hardly anything shows once it's raised
 //                                doesn't wave, and legs whose feet can't be told apart, or that look the same in both
@@ -52,6 +52,7 @@ import { asDrawing } from './block.js';
 import { walks } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
+import { LONGEST } from './play-moments.js';
 import { roundMs as roundOfSteps } from './play-pictures.js';
 import { withPlaces } from './play-paint.js';
 import { buildCompanion } from './rig.js';
@@ -59,13 +60,13 @@ import { lookFor } from './skins.js';
 import { figureOf, standingFigure } from './standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
-const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
-const WAYS = {
-  hop: { as: ['idle'], make: hop },
-  breathe: { as: ['idle', 'sleep', 'fly'], make: breathe },
-  wave: { as: ['idle'], make: wave },
+const PAIRED = ['walk', 'fly'];                                // (they want two pictures)
+const WAYS = {                                                 // (as: the first it has is the one it's for when nobody says which)
+  hop: { as: ['idle', 'dance'], make: hop },
+  breathe: { as: ['idle', 'dance', 'sleep', 'fly'], make: breathe },
+  wave: { as: ['idle', 'dance'], make: wave },
   step: { as: ['walk'], make: step },
-  still: { as: MOMENTS, make: still },
+  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], make: still },
 };
 export const hasMoment = (as, design, floats) => (as === 'walk' ? !floats && walks(design) : as !== 'fly' || floats);
 
@@ -192,7 +193,7 @@ function* hop(it) {
   }
 }
 
-const BREATH = { idle: 500, sleep: 1200, fly: 400 };           // ms a picture
+const BREATH = { idle: 500, dance: 500, sleep: 1200, fly: 400 };   // ms a picture
 function* breathe(it, as) {
   const down = lowered(it);
   if (down) yield { shows: [[it.squares, BREATH[as]], [down, BREATH[as]]], back: true };
@@ -361,12 +362,12 @@ function placeOfMain({ design, view, bottom }) {
 }
 
 // ---------- its numbers ----------
-const FILLS = 2000, MOST = { idle: 20000, attack: 10000 }, SHORTEST = 80, FURTHEST = 96;   // ms, and squares a round
+const FILLS = 2000, SHORTEST = 80, FURTHEST = 96;              // ms, and squares a round
 const roundMs = (pictures, back) => roundOfSteps({ steps: pictures.map(({ ms }) => [null, ms]), back });
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // The number that goes with a moment: as many rounds as fill about two seconds, one and a half squares for each picture
-// that shows in a round, the last picture as the one that hits.
+// that shows in a round, the last picture as the one that hits. (Flying, sleeping and dancing have none.)
 function numberOf(as, pictures, back) {
   if (as === 'idle') return { times: clamp(Math.round(FILLS / roundMs(pictures, back)), 1, 20) };
   if (as === 'walk') return { stride: clamp(Math.round(1.5 * (pictures.length + (back ? Math.max(0, pictures.length - 2) : 0))), 2, FURTHEST) };
@@ -386,7 +387,7 @@ export function retimed(play, { design, floats = false, as = play.as, set = [] }
 }
 // The same without asking whether that companion can play it: for one that is only kept.
 export function numbered(play, { as = play.as, set = [] } = {}) {
-  const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = MOST[as] ?? Infinity, less = [];
+  const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = LONGEST[as] ?? Infinity, less = [];
   let pictures = PAIRED.includes(as) && given.length === 1 ? [given[0], given[0]] : given;
   const long = roundMs(pictures, back);
   if (long > most) {
@@ -417,22 +418,29 @@ const inside = ({ cols, top }, art) => ({ cols: cols.map(c => clamp(c, 0, art[0]
 // first where they are, then further and further away, in every direction up to half of how wide or high they are, whichever
 // is more: a flat head (a frog's is two rows from there to its eyes) hops as high as any other. With them goes what is right
 // above them, mostly nothing: else a head in the color of the body would be found inside that. Where most is found, and at
-// least 60 in 100 of its squares, is the head. Else a hat sits on top of the largest piece there is, where that is at least
-// three wide.
+// least 60 in 100 of its squares, is the head. One that is nowhere whole can have lost a row, as in a body that comes down a
+// row (squeezed): where all the rest of it is, the rows above that one and those below it, is the head. Else a hat sits on top
+// of the largest piece there is, where that is at least three wide.
 export function headIn({ art: stands, parts }, head, art) {
   const eyes = parts.eyes.flat().map(([, r]) => r).filter(r => r >= head.top), legs = new Set(parts.legs.flat().map(String));
   const body = stands.length - 1 - [...stands].reverse().findIndex((row, i) => [...row].some((ch, c) => ch !== '.' && !legs.has(String([c, stands.length - 1 - i]))));
   const last = eyes.length ? Math.max(...eyes) : head.top + Math.ceil((body - head.top + 1) / 3) - 1, [from, to] = head.cols, wide = to - from + 1;
   const row = r => Array.from({ length: wide }, (_, i) => [from + i, r, stands[r]?.[from + i] ?? '.']), above = row(head.top - 1);
-  const squares = Array.from({ length: last - head.top + 1 }, (_, i) => row(head.top + i)).flat().filter(([, , ch]) => ch !== '.');
+  const rows = Array.from({ length: last - head.top + 1 }, (_, i) => row(head.top + i).filter(([, , ch]) => ch !== '.')), squares = rows.flat(), enough = Math.max(1, squares.length * 0.6);
   // (Both stand on their lowest row, with their middles over each other.)
   const right = Math.floor(art[0].length / 2) - Math.floor(stands[0].length / 2), down = art.length - stands.length;
   const found = (list, [dc, dr]) => list.filter(([c, r, ch]) => (art[r + down + dr]?.[c + right + dc] ?? '.') === ch).length;
   const far = Math.max(3, Math.floor(Math.max(last - head.top + 1, wide) / 2)), reach = Array.from({ length: 2 * far + 1 }, (_, i) => i - far);
   const steps = reach.flatMap(dr => reach.map(dc => [dc, dr])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  const sits = ([dc, dr]) => inside({ cols: head.cols.map(c => c + right + dc), top: head.top + down + dr }, art);
   const [best, count] = steps.reduce((best, step) => { const n = found(squares, step) + found(above, step); return n > best[1] ? [step, n] : best; }, [[0, 0], 0]);
-  if (count - found(above, best) >= Math.max(1, squares.length * 0.6)) return inside({ cols: head.cols.map(c => c + right + best[0]), top: head.top + down + best[1] }, art);
-  return topOf(art);
+  if (count < squares.length + above.length) {
+    const whole = (list, step) => found(list, step) === list.length;
+    const without = gone => ([dc, dr]) => squares.length - rows[gone].length >= enough && rows.every((one, i) => i === gone || whole(one, [dc, i < gone ? dr : dr - 1]));
+    const step = steps.find(step => whole(above, step) && rows.some((_, gone) => without(gone)(step)));
+    if (step) return sits(step);
+  }
+  return count - found(above, best) >= enough ? sits(best) : topOf(art);
 }
 function topOf(art) {
   const cells = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[squareOf(c, r), { c, r }]]))));

@@ -7,10 +7,10 @@ import { props } from '../stage.js';
 import { EMPTY } from './weapons.js';
 import { drawCopy } from './superposition.js';
 
-const R = 7;                     // from the middle of the glass to its rim, his pixels
+const R = 6;                     // from the middle of the glass to its rim, his pixels
 const LARGER = 2.5;              // how much larger things are in it
 const GLASS = '#EAF5F8', SHINE = '#FFFFFF';
-const HANDLE = 7;
+const HANDLE = 5;
 
 // The lens as a prop, its handle toward his hand. at(): the middle of the glass on screen; show(ctx, now, k): draws
 // what is in it, around (0, 0), k: how much larger; size: 0 (put away) to 1.

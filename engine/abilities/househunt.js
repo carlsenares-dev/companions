@@ -19,7 +19,7 @@ import { HOMES, TREASURE, HOME_H, homeOf, moveInto, goIn, comeOut, rockHome, rol
 
 const KEEPS = 4 * 60000;            // how long it keeps a home before it looks for another (ms)
 const RARE = 0.08;                  // how often the find is a golden shell
-const APART = 21;                   // from one place to the next, its pixels
+const APART = 18;                   // from one place to the next, its pixels
 const GLINT = ['#FFF6D6', '#FFE48A', '#F2BE3A'];
 
 // ---------- what doesn't fit ----------
@@ -30,36 +30,33 @@ rRRRRRRRRr
 r.r.rr.r.r
 `, { R: '#E8574E', r: '#B93C37', W: '#FFE9DF' }, -5, -4);
 const JAR = sprite(`
-...CcCcCcCcC...
-...cccccccccc..
-..gGGGGGGGGGg..
-.gGw........Gg.
-.Gw..........G.
-.Gw..........G.
-.G...........G.
-.G...........G.
-.G...........G.
-.G...........G.
-.G...........G.
-.G...........G.
-.G..........wG.
-.G..........wG.
-.Gg........ggG.
-..GGGGGGGGGGG..
-`, { C: '#E8574E', c: '#F6EAD0', G: '#A9CFE0D0', g: '#A9CFE080', w: '#FFFFFFE0' }, -7, -16);
+...CCCCCCC...
+..CcCcCcCcC..
+..gGGGGGGGg..
+.gGw......Gg.
+.Gw........G.
+.Gw........G.
+.G.........G.
+.G.........G.
+.G.........G.
+.G.........G.
+.G........wG.
+.G........wG.
+.Gg......ggG.
+..GGGGGGGGG..
+`, { C: '#E8574E', c: '#F6EAD0', G: '#A9CFE0D0', g: '#A9CFE080', w: '#FFFFFFE0' }, -6, -14);
 const CONE = sprite(`
-......w......
-.....wWw.....
-.....WwW.....
-....wWWWw....
-....WwWwW....
-...wWWwWWw...
-...WwWWWwW...
-..wWWWwWWWw..
-.PPPPPPPPPPP.
-PPLPPPPPPPPPP
-PPPPpPPPPpPPp
-`, { W: '#EDB66B', w: '#CF9147', P: '#F8A9C4', L: '#FFDCE8', p: '#E486A8' }, -6, -11);
+.....w.....
+....wWw....
+....WwW....
+...wWWWw...
+...WwWwW...
+..wWWwWWw..
+..WwWWWwW..
+.PPPPPPPPP.
+PPLPPPPPPPP
+PPPPpPPPpPP
+`, { W: '#EDB66B', w: '#CF9147', P: '#F8A9C4', L: '#FFDCE8', p: '#E486A8' }, -5, -10);
 const PINK = ['#F8A9C4', '#E486A8', '#FFDCE8'];
 const TAKEN = { S: '#B79BD9', L: '#DCCBF0', s: '#8D70B5', t: '#F6EAD0', D: '#2E2433' };   // somebody else's shell
 
@@ -69,7 +66,7 @@ const lookBoth = async (g, ms = 260) => { for (const e of ['left', 'right', 'cen
 async function tooSmall(g, x) {
   const me = g.me, s = me.s, p = me.pose, dir = Math.sign(x - me.x) || 1;
   const cap = homeProp(me, 'cap', x, me.y, { front: true, px: CAP });
-  const onHead = () => me.y - (me.shapes.normal.leg + 8.5) * s;
+  const onHead = () => me.y - (me.shapes.normal.leg + 7.5) * s;
   try {
     await dropIn(g, cap);
     p.eyes = dir > 0 ? 'right' : 'left';
@@ -98,7 +95,7 @@ async function noPrivacy(g, x) {
   try {
     await dropIn(g, jar);
     const x0 = jar.x;
-    await animate(420, g, t => { jar.x = lerp(x0, me.x, easeInOut(t)); jar.y = me.y - 26 * s * 4 * t * (1 - t) * 0.9; });
+    await animate(420, g, t => { jar.x = lerp(x0, me.x, easeInOut(t)); jar.y = me.y - 23 * s * 4 * t * (1 - t) * 0.9; });
     dust(me);
     pulse(me, 'squash');
     p.eyes = 'closed';
@@ -108,10 +105,10 @@ async function noPrivacy(g, x) {
     await wait(420, g);
     await lookBoth(g, 240);
     p.eyes = 'closed';
-    for (const side of [-1, 1]) for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: me.x + side * (4 + k) * s, y: me.y - 4 * s, life: 700, size: 0.9, color: '#FF6F7C', fade: 0.8 });
+    for (const side of [-1, 1]) for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: me.x + side * (3 + k) * s, y: me.y - 4 * s, life: 700, size: 0.9, color: '#FF6F7C', fade: 0.8 });
     await rockHome(g, 420, { amount: 0.05, times: 3 });
     const y0 = jar.y;
-    await animate(320, g, t => { jar.y = y0 - 22 * s * easeOut(t); jar.alpha = 1 - t * t; });
+    await animate(320, g, t => { jar.y = y0 - 19 * s * easeOut(t); jar.alpha = 1 - t * t; });
     p.eyes = 'center';
   } finally { props.delete(jar); }
 }
@@ -120,8 +117,8 @@ async function noPrivacy(g, x) {
 async function melts(g, x) {
   const me = g.me, s = me.s, p = me.pose;
   const cone = homeProp(me, 'cone', x, me.y, { front: true, px: CONE });
-  const onBack = () => me.y - (me.shapes.normal.leg + 8) * s;
-  const drip = () => fx.emit({ kind: 'square', x: cone.x + rand(-6, 6) * s, y: cone.y, vy: 6 * s, g: 40 * s, life: 420, size: rand(0.8, 1.2), color: pick(PINK), fade: 1 });
+  const onBack = () => me.y - (me.shapes.normal.leg + 7) * s;
+  const drip = () => fx.emit({ kind: 'square', x: cone.x + rand(-5, 5) * s, y: cone.y, vy: 6 * s, g: 40 * s, life: 420, size: rand(0.8, 1.2), color: pick(PINK), fade: 1 });
   try {
     await dropIn(g, cone);
     const x0 = cone.x, y0 = cone.y;
@@ -136,13 +133,13 @@ async function melts(g, x) {
     const y1 = cone.y;
     await animate(1500, g, t => {
       if (clockNow() > next) { next = clockNow() + 120; drip(); }
-      cone.y = y1 + 6 * s * t * t;                          // sinking down over its face
+      cone.y = y1 + 5 * s * t * t;                          // sinking down over its face
       if (t > 0.45) p.eyes = 'wide';
     });
     fx.burst(me.x, me.y - 5 * s, s, PINK, 16, 11, 60, 620);
     props.delete(cone);
     // A shake, like a wet dog, and a puddle that dries.
-    for (const k of [-1, 0, 1]) fx.emit({ kind: 'sprite', art: [[-2, 0, PINK[0]], [-1, 0, PINK[0]], [0, 0, PINK[2]], [1, 0, PINK[0]], [2, 0, PINK[1]]], x: me.x + k * 5 * s, y: me.y - s, life: 2400, scale: s, fade: 0.8 });
+    for (const k of [-1, 0, 1]) fx.emit({ kind: 'sprite', art: [[-2, 0, PINK[0]], [-1, 0, PINK[0]], [0, 0, PINK[2]], [1, 0, PINK[0]], [2, 0, PINK[1]]], x: me.x + k * 4 * s, y: me.y - s, life: 2400, scale: s, fade: 0.8 });
     p.eyes = 'closed';
     await rockHome(g, 480, { amount: 0.09, times: 5 });
     p.eyes = 'center';
@@ -156,7 +153,7 @@ async function occupied(g, x) {
   const other = { kind: 'home', owner: me, x, y: me.y, s, alpha: 1, up: 0, look: 0, step: 0, shut: false, drawFront(now) {
     const X = other.x, Y = other.y - (other.step % 2 ? s : 0);
     const at = (c, r, w, h, color) => { env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(X + c * s), Math.round(Y + r * s), Math.round(w * s), Math.round(h * s)); };
-    if (other.step) for (const c of [-4, -1, 2, 5]) at(c + (other.step % 2 ? 0.5 : -0.5), -1, 1, 1 + (other.step % 2), '#8D70B5');
+    if (other.step) for (const c of [-4, -1, 2, 4]) at(c + (other.step % 2 ? 0.5 : -0.5), -1, 1, 1 + (other.step % 2), '#8D70B5');
     if (other.up > 0) for (const c of [-3, 1]) {                      // the eyes on their stalks
       const top = -HOME_H - 5 * other.up + 1;
       at(c + 0.5, top + 2, 1, 5, '#DCCBF0');
@@ -171,13 +168,13 @@ async function occupied(g, x) {
   try {
     await dropIn(g, other);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await hopOver(g, x - dir * 15 * s);
+    await hopOver(g, x - dir * 13 * s);
     await knock(g, dir);
     await animate(180, g, t => { other.up = easeOut(t); });
     p.eyes = 'wide';
     pulse(me, 'stretch');
     other.look = dir > 0 ? 0 : 1;
-    bubble = bubbleOf({ alpha: 1, get bbox() { return { l: other.x - 6 * s, r: other.x + 6 * s, t: other.y - 17 * s, b: other.y }; } }, saying('Occupied!'));
+    bubble = bubbleOf({ alpha: 1, get bbox() { return { l: other.x - 5 * s, r: other.x + 5 * s, t: other.y - 15 * s, b: other.y }; } }, saying('Occupied!'));
     bubble.owner = me; bubble.alpha = 1;
     props.add(bubble);
     await wait(1050, g);
@@ -198,7 +195,7 @@ export async function knock(g, dir) {
   for (let k = 0; k < 2; k++) {
     me.pose[arm] = 1.5;
     await wait(110, g);
-    for (const a of [-0.5, 0, 0.5]) fx.emit({ kind: 'square', x: me.x + dir * 12 * s, y: me.y - 6 * s, vx: dir * Math.cos(a) * 12 * s, vy: (Math.sin(a) - 0.4) * 12 * s, life: 190, size: 0.5, color: '#FFFFFF', fade: 1 });
+    for (const a of [-0.5, 0, 0.5]) fx.emit({ kind: 'square', x: me.x + dir * 10 * s, y: me.y - 5 * s, vx: dir * Math.cos(a) * 12 * s, vy: (Math.sin(a) - 0.4) * 12 * s, life: 190, size: 0.5, color: '#FFFFFF', fade: 1 });
     me.pose[arm] = 0.7;
     await wait(130, g);
   }
@@ -245,7 +242,7 @@ export async function moveIn(g, o) {
     p.armL = p.armR = 'up'; p.eyes = 'up';
     await animate(520, g, t => {
       const k = easeInOut(t);
-      fresh.x = lerp(x0, me.x, k); fresh.y = lerp(y0, on, k) - 20 * s * 4 * t * (1 - t) * 0.7;
+      fresh.x = lerp(x0, me.x, k); fresh.y = lerp(y0, on, k) - 17 * s * 4 * t * (1 - t) * 0.7;
       fresh.rot = -side * Math.PI * 2 * k;
     });
   } finally { props.delete(fresh); }
@@ -267,7 +264,7 @@ async function swapInside(g, next) {
   const me = g.me;
   await goIn(g);
   await rockHome(g, 500, { amount: 0.1, times: 5 });
-  fx.puff(me.x, me.y - 6 * me.s, me.s);
+  fx.puff(me.x, me.y - 5 * me.s, me.s);
   moveInto(me, next);
   await comeOut(g, { peek: 500 });
 }
@@ -296,19 +293,19 @@ export async function hunt(g, { next = nextHome(g.me), first = somethingElse() }
     left = await moveOut(g, x0 + dir * APART * s);
     p.eyes = 'wide';
     await lookBoth(g, 200);
-    sign = toLet(me, x0 - dir * 2 * s, me.y);
+    sign = toLet(me, x0 - dir * 5 * s, me.y);
     await animate(200, g, t => { sign.k = easeOut(t); });
     for (const kind of first) {
       await REJECTS[kind](g, me.x + dir * Math.min(APART * s, Math.abs(end - me.x) + 6 * s));
       await wait(250, g);
     }
     // This one is it.
-    const side = Math.abs(end - me.x) > 15 * s ? dir : -dir;
-    find = homeProp(me, next, me.x + side * 15 * s, me.y);
+    const side = Math.abs(end - me.x) > 13 * s ? dir : -dir;
+    find = homeProp(me, next, me.x + side * 13 * s, me.y);
     await dropIn(g, find);
     p.eyes = side > 0 ? 'right' : 'left';
-    if (next === TREASURE) fx.burst(find.x, find.y - 6 * s, s, GLINT, 14, 12, 10, 700);
-    fx.star(find.x - 3 * s, find.y - 10 * s, 600);
+    if (next === TREASURE) fx.burst(find.x, find.y - 5 * s, s, GLINT, 14, 12, 10, 700);
+    fx.star(find.x - 3 * s, find.y - 8 * s, 600);
     await wait(450, g);
     await knock(g, side);
     await wait(200, g);
@@ -316,8 +313,8 @@ export async function hunt(g, { next = nextHome(g.me), first = somethingElse() }
     find = null;
     me.movedAt = clockNow();
     Object.assign(p, { eyes: 'center', armR: 'up' });
-    fx.heart(me.x, me.y - 20 * s, s);
-    if (next === TREASURE) for (let k = 0; k < 5; k++) fx.star(me.x + rand(-9, 9) * s, me.y - rand(6, 18) * s, rand(400, 900));
+    fx.heart(me.x, me.y - 17 * s, s);
+    if (next === TREASURE) for (let k = 0; k < 5; k++) fx.star(me.x + rand(-7, 7) * s, me.y - rand(5, 15) * s, rand(400, 900));
     await happyHop(g, 2);
     p.armR = 'side';
     // Somebody took the old one.

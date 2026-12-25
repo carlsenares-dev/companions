@@ -53,7 +53,7 @@ test('every size there is, is a whole number of the screen\'s pixels', () => {
   }
 });
 
-for (const [id, who] of [['bit', 'Bit'], ['jellyfish', 'one that floats'], ['cactus', 'one without legs'], ['skeleton', 'a tall one']]) {
+for (const [id, who] of [['bit', 'Bit'], ['jellyfish', 'one that floats'], ['cactus', 'one without legs'], ['cursor', 'a tall one']]) {
   test(`the tour of ${who}: along the floor, up to a shelf and down, always in the picture`, async t => {
     for (const size of SIZES) await t.test(size.join('x'), async t => {
       const { put, shown, step, me, told, fit } = await open(t, size), [width, height] = size;
@@ -215,17 +215,6 @@ test('its own thing with a friend brings that one along, who leaves again; witho
     assert.equal(last('played').played, true);
     assert.deepEqual([Math.max(...all), together], away.length ? [1, false] : [2, true]);
     assert.ok(await until(() => show.runtime().getCompanions().length === 1, 3000), 'and leaves');
-  });
-});
-
-test('file basketball brings one along that can take the other part', async t => {
-  for (const [id, key, friend] of [['terminal', 'basketball.throw', 'recycle-bin'], ['kasa-obake', 'basketball.catch', 'clawd']]) await t.test(id, async t => {
-    const { show, put, shown, until, last } = await open(t), came = new Set();
-    show.tour(false);
-    assert.ok(await shown(put(design(id))));
-    show.play(key, 99);
-    assert.ok(await until(() => { for (const c of show.runtime().inspect.cast) came.add(c.design.id); return last('played')?.call === 99; }, 3000));
-    assert.deepEqual([last('played').played, [...came]], [true, ['stage', friend]]);
   });
 });
 

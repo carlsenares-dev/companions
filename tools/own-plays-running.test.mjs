@@ -12,6 +12,7 @@ import { asDrawing } from '../engine/block.js';
 import { makeCompanion, reachOf } from '../engine/companion.js';
 import { duelOn } from '../engine/duel.js';
 import { idleFitsRoom } from '../engine/idle-room.js';
+import { isSwitched } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import { isPicture, playsFor } from '../engine/plays-here.js';
 import { travelTo } from '../engine/travel.js';
@@ -20,7 +21,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { madeId, momentsOf, paintedOf } from './lib/our-plays.mjs';
 
 const OPTIONS = { alive: false, gatherings: 'never', size: 3 }, KEYS = { sleep: 'nap', attack: 'pests:bug' };
-const picksOf = files => Object.fromEntries(files.filter(({ play }) => play.as !== 'idle').map(({ play }) => [play.as, play.id]));
+const picksOf = files => Object.fromEntries(files.filter(({ play }) => !isSwitched(play.as)).map(({ play }) => [play.as, play.id]));
 // The same with another color, and with another name.
 const recolored = ({ colors, ...file }) => ({ ...file, colors: { ...colors, [Object.keys(colors)[0]]: '#13579b' } });
 const renamed = (file, name = 'Another name') => ({ ...file, play: { ...file.play, name } });
@@ -68,7 +69,7 @@ const MOMENTS = {
     return async () => { assert.ok(await until(() => answer, 2500)); assert.equal(answer.played, true); await step(20); assert.deepEqual([...inspect.props].filter(({ kind }) => kind === 'pest'), [], 'no bug is left'); };
   } },
   fly: { start: (live, me) => { let answer = null; live.runtime.showMe.play(me.design.id, 'far').then(a => { answer = a; }); const from = me.x; return async () => { assert.ok(await live.until(() => answer, 2500)); assert.deepEqual([answer.played, me.x !== from, me.jump], [true, true, 0], 'it lands somewhere else'); }; } },
-  idle: { start: (live, me) => { const { play } = live.sets[me.design.id].find(({ play }) => play.as === 'idle'); let answer = null; live.runtime.showMe.play(me.design.id, `${me.design.id}.${play.id}`).then(a => { answer = a; }); return async () => assert.ok(await live.until(() => answer, 1500)); } },
+  ...Object.fromEntries(['idle', 'dance'].map(as => [as, { start: (live, me) => { const { play } = live.sets[me.design.id].find(({ play }) => play.as === as); let answer = null; live.runtime.showMe.play(me.design.id, `${me.design.id}.${play.id}`).then(a => { answer = a; }); return async () => assert.ok(await live.until(() => answer, 1500)); } }])),
 };
 // Off, with the size it has by itself, and nobody took it off the screen.
 async function stands({ step, cast }, me) {
@@ -90,7 +91,7 @@ function tears(design, look) {
   part.art = [...part.art];
   Object.defineProperty(part.art, 2, { get() { if (new Error().stack.includes('rig.js')) throw new Error('a torn picture'); return row; } });
 }
-const COMPANIONS = { walk: ['bit', 'zeus', 'spider', 'clawd'], sleep: ['bit', 'cat', 'clawd'], attack: ['bit', 'zeus', 'clawd'], fly: ['bee', 'jellyfish'], idle: ['bit', 'bee', 'clawd'] };
+const COMPANIONS = { walk: ['bit', 'zeus', 'spider', 'clawd'], sleep: ['bit', 'cat', 'clawd'], attack: ['bit', 'zeus', 'clawd'], fly: ['bee', 'jellyfish'], idle: ['bit', 'bee', 'clawd'], dance: ['bit', 'bee', 'clawd'] };
 
 for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`${as}, ${id}: one that throws in the middle of its pictures rests from then on, and the companion goes on`, () => page([id], async (live, me) => {
   const play = playAs(me, as), file = live.sets[id].find(one => one.play.id === play.id), told = own(live).length, others = me.design.plays.filter(one => one !== play);
@@ -117,7 +118,7 @@ for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`
   await stands(live, me);
 }, { errors: 1 }));
 
-for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit']]) test(`${as}, ${id}: one with a picture that can't be drawn rests too`, () => page([id], async (live, me) => {
+for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit'], ['dance', 'bit']]) test(`${as}, ${id}: one with a picture that can't be drawn rests too`, () => page([id], async (live, me) => {
   const play = playAs(me, as), looks = [...new Set(play.steps.map(([look]) => look))];
   const ends = MOMENTS[as].start(live, me);
   assert.ok(await seen(live, me, 1), 'it plays');
@@ -129,7 +130,7 @@ for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['
 }, { errors: 1 }));
 
 test('at whichever frame it throws, nobody goes off the screen, and it is told once', async () => {
-  for (const [as, id] of [['walk', 'bit'], ['sleep', 'bit'], ['attack', 'bit'], ['fly', 'bee'], ['idle', 'bit']]) for (const after of [0, 1, 5, 17, 60]) await page([id], async (live, me) => {
+  for (const [as, id] of [['walk', 'bit'], ['sleep', 'bit'], ['attack', 'bit'], ['fly', 'bee'], ['idle', 'bit'], ['dance', 'bit']]) for (const after of [0, 1, 5, 17, 60]) await page([id], async (live, me) => {
     let left = Infinity;
     const play = playAs(me, as);
     breaks(play, () => left-- <= 0);
@@ -270,7 +271,7 @@ for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`
   await ends();
   assert.deepEqual([...looks], []);
   await stands(live, me);
-  assert.deepEqual([own(live).at(-1).rests, live.runtime.getCompanion(id).plays[as] ?? null], [[], as === 'idle' ? null : play.id]);
+  assert.deepEqual([own(live).at(-1).rests, live.runtime.getCompanion(id).plays[as] ?? null], [[], isSwitched(as) ? null : play.id]);
   // It comes back (somebody undid that), and plays again, still picked.
   live.runtime.setOwn(id, { animations: live.sets[id] });
   const again = MOMENTS[as].start(live, me);
@@ -278,7 +279,7 @@ for (const [as, ids] of Object.entries(COMPANIONS)) for (const id of ids) test(`
   await again();
 }));
 
-for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['sleep', 'clawd'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit']]) test(`${as}, ${id}: it goes on in the middle whatever comes, goes or is changed beside it, and is cut only when it is itself`, () => page([id], async (live, me) => {
+for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['sleep', 'clawd'], ['attack', 'zeus'], ['fly', 'bee'], ['idle', 'bit'], ['dance', 'bit']]) test(`${as}, ${id}: it goes on in the middle whatever comes, goes or is changed beside it, and is cut only when it is itself`, () => page([id], async (live, me) => {
   const { runtime, sets } = live, all = sets[id], play = playAs(me, as), file = all.find(one => one.play.id === play.id), beside = all.filter(one => one !== file), order = [];
   const steps = play.steps.map(([look]) => look), told = own(live).length;
   const ends = MOMENTS[as].start(live, me);

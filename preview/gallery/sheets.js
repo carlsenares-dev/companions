@@ -14,7 +14,7 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
@@ -31,7 +31,7 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
-import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
+import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
@@ -185,6 +185,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -313,6 +314,7 @@ function drawStill(design, S, o, x, y) {
   if (o.parachute) c.parachute = { ...c.parachute, ...o.parachute };
   c.think = !!o.think;
   c.x = x + (o.dx || 0) * S; c.y = y + (o.dy || 0) * S;
+  if (design.moves?.always) rigOf(c, STILL_AT);   // (what it does all the time has seen it before, as on the screen)
   drawCompanion(c, STILL_AT);
 }
 
@@ -1417,9 +1419,6 @@ const HIT = { S: 3, w: 72, h: 46, sky: SNOWY.sky, start: ['floor', 42], blocks: 
 const hitRows = rows => ds => rows.map(([id, how, size = 0]) => ({ design: ds[id], label: [ds[id].name, { edge: 'at the edge', asleep: 'asleep', air: 'in the air', hang: 'hanging', sit: 'sitting', lean: 'leaning' }[how],
   { '-1': 'tiny', 2: 'huge' }[size]].filter(Boolean).join('\n'), setup: me => { me.stripRest = how; me.size = size; } }));
 
-// Who throws a file in file basketball, and to whom: [thrower, catcher, words, where the catcher is, the thrower's size].
-const SHOTS = [['clawd', 'explorer', '', 80], ['medusa', 'recycle-bin', 'to the left', 8], ['dino', 'explorer', 'to the left', 8], ['leprechaun', 'recycle-bin', '', 80], ['terminal', 'explorer', 'tiny', 80, -2], ['terminal', 'explorer', 'huge', 80, 2]];
-
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
   const t0 = performance.now(), beatMs = 60000 / BPM;
@@ -1432,13 +1431,7 @@ const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: 
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2, 26, 40]] };
 
-// Everybody with an arm throws once, to the right and to the left in turn.
-const EVERY_THROWER = ['anansi','android','anubis','aphrodite','apollo','ares','artemis','athena','axolotl','cactus','cassette','chrome','clawd','clock','cthulhu','cupid','dino','discord','duke','duo','elf','excel','explorer','ferris','firefox','frankenstein','ghost','gingerbread','gopher','hades','hannah','heinzel','hermes','hermit-crab','jack-o-lantern','jiangshi','kappa','krampus','kratt','leprechaun','lisp-alien','mail','medusa','midas','notion','obsidian','paint','panda','persephone','pinocchio','poseidon','raccoon','ratatoskr','recycle-bin','red-panda','robot','santa','sherlock','skeleton','sloth','snowman','spotify','steam','tardigrade','teams','terminal','tux','unread','vscode','word','zeus','zombie'];
 const STRIPS = [
-  ...Array.from({ length: 9 }, (_, k) => ({ id: `basketball-throwers-${k + 1}`, title: `File basketball: who throws, ${k + 1} of 9`, about: 'Everybody with an arm throws a file once.',
-    S: 3, w: 60, h: 46, frames: 9, start: ['floor', 30], cast: 'all', ms: 2900,
-    rows: ds => EVERY_THROWER.slice(k * 8, k * 8 + 8).map((id, i) => ({ design: ds[id], label: ds[id].name, with: [{ design: ds[id === 'recycle-bin' ? 'explorer' : 'recycle-bin'], start: ['floor', i % 2 ? 4 : 56] }] })),
-    run: (g, w, [other]) => basketball(g, other, 1) })),
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
     about: 'A red badge pops up on its corner and counts up, faster and faster, till it shakes it off. And it jiggles, as icons do while they are arranged, doesn\'t like the cross at all, and pokes it away.',
@@ -1595,11 +1588,6 @@ const STRIPS = [
   { ...ACT, id: 'glitch', title: 'Glitch', w: 56, start: ['floor', 16], cast: ['clawd', 'vscode', 'ferris', 'duck', 'neko', 'recycle-bin'],
     about: 'Rarely a glitch turns up instead of a bug: a missing-texture cube in a color scheme of its own that loads in out of static, jitters and skips. Hit, it shatters into pixels; scared off, it switches off.',
     run: g => acts.pestFight(g, g.me.anchor, 'glitch') },
-  // File basketball (engine/together.js): one shot each, by arms of every kind.
-  { id: 'file-basketball', title: 'File basketball', S: 3, w: 88, h: 50, frames: 12, wrap: 6, start: ['floor', 44], cast: ['clawd', 'explorer', 'medusa', 'recycle-bin', 'dino', 'leprechaun', 'terminal'],
-    about: 'Now and then, while somebody who can open up is on screen, one with an arm throws files to it, 3 to 5 of them (here one): it takes a file, dribbles it once (or tosses it up, with a hand that is close to the ground) and throws it in a high arc, and the catcher runs or dives to where it comes down. What the thrower carries is put away meanwhile. Not every file goes in.',
-    rows: ds => SHOTS.map(([id, to, how, at, size = 0]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'), setup: me => { me.size = size; }, with: [{ design: ds[to], start: ['floor', at] }] })),
-    run: (g, w, [other]) => basketball(g, other, 1) },
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
@@ -1964,7 +1952,7 @@ const STRIPS = [
   // own way leads into the corner, or just past it.
   { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, frames: 12, cast: ['corner', 'clawd', 'bit'],
     about: 'Corner drifts off in straight diagonals and takes on a new color at every edge it touches. Friends stop to watch. When its own corner meets the corner of the screen exactly, there\'s confetti, that corner of it turns gold and everyone cheers. Two pixels off is only "So close."',
-    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 16 }, { design: ds.corner, label: 'A near\nmiss', start: 18 }].map(row => ({ ...row,
+    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 14 }, { design: ds.corner, label: 'A near\nmiss', start: 16 }].map(row => ({ ...row,
       setup: me => { me.driftFrom = row.start; }, with: [{ design: ds.clawd, start: ['floor', 46] }, { design: ds.bit, start: ['floor', 66] }] })),
     run: async (g, w, friends) => {
       const me = g.me, at = { ledge: FLOOR, dx: me.driftFrom * w.S, rest: 'stand' };
@@ -3213,6 +3201,19 @@ function danceStrips(designs) {
   }));
 }
 
+// Dances somebody made (danceIn in plays.js), as the editor begins them, beside somebody without one: from the front, from the side,
+// and a wide one close to its neighbor.
+const DANCES_MADE = [['clawd', 'wave', 'front', 'bit'], ['dog', 'hop', 'side', 'duck'], ['docker', 'breathe', 'side', 'clawd']];
+const danceMadeStrip = {
+  ...ACT, id: 'dance-made', title: 'Dances somebody made', w: 56, h: 34, ms: 8 * (60000 / BPM), frames: 18, wrap: 9, start: ['floor', 17], cast: [...new Set(DANCES_MADE.flatMap(([id, , , friend]) => [id, friend]))],
+  about: 'Two bars, one a line. The left one has a dance somebody made: a ready move first, then that one, its pictures on the beat. The right one has none and dances ready moves.',
+  rows: ds => DANCES_MADE.map(([id, way, view, friend]) => {
+    const { design } = effective(ds[id], { animations: [madeOf(ds[id], way, 'dance', { view })] }, error => { throw error; });
+    return { design, label: `${design.name}\nbeside\n${ds[friend].name}`, with: [{ design: ds[friend], start: ['floor', 41] }] };
+  }),
+  run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
+};
+
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
@@ -3230,9 +3231,11 @@ function moreTravelStrips(design) {
   }));
 }
 
-// A row for each thing of its own it does now and then while it rests (the capybara grazing).
+// A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
+// boxes, a game's obstacles): so many times as large a world.
+const ROOMY = { onemorebox: 2, dinogame: 2 };
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
-  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8,
+  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
 }));
 
@@ -3315,7 +3318,7 @@ async function movesSheet(design) {
     return row;
   };
   const strips = [...MOVES.map(rowFor),
-    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, k));
+    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, Math.max(k, st.roomy ?? 1)));
   const n = 6, cellW = Math.max(...strips.map(st => st.w * st.S)), cellH = Math.max(...strips.map(st => st.h * st.S));
   const sheet = makeSheet({
     file: `${folder(design)}/moves.png`, group: groupOf(design), title: `${design.name}: moves`,
@@ -3366,7 +3369,7 @@ function sizeSheet(design, refs) {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
@@ -3425,6 +3428,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

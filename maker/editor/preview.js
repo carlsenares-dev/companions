@@ -24,6 +24,7 @@
 //                                  When it can't be played, the reason stands under it until it plays again
 //   preview.rest(on)               nobody can see it for now: nothing moves in it, and it goes on afterwards
 //   preview.say(text, buttons)     what stands under it, with buttons if there are any
+//   preview.place(on)              whether that has its place also while nothing stands there, so that nothing below it moves
 //   preview.kind(kind)    preview.destroy()
 // show, hold and empty say whether a text is in front of it. Only the newest counts: one from before that is still being checked doesn't come any more.
 import { seg } from '../../ui/dom.js';
@@ -41,7 +42,7 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
   let last = { text: '', n: 0 }, bad = 0, before = 0;          // the newest one; the last that went wrong; those up to `before` are from before the grid was empty
   let blinks = 0, rests = false;                               // the design that is to blink once it's there; whether nobody can see it
   let over = null;                                             // the animation it does over and over: { id, on, why, says }. on: until Stop; why: what is in the way of playing it in this drawing; says: the same, under the preview, until it plays again
-  let said = [], under = null;                                 // what was given to say(); what of `over` stands there
+  let said = [], under = null, isPlaced = false;               // what was given to say(); what of `over` stands there; place()
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const fault = ({ design }) => { bad = design; on.fault(abouts.get(design)); };
   const stage = createStage(frame, { check, label: t('preview'), onRefused: fault, onFailed: fault,
@@ -85,7 +86,7 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
   function tells() {
     under = (!covered && over?.says) || null;
     const [all, ...more] = said, text = covered && all === cover.firstChild.textContent ? null : all;   // (not twice)
-    redraw(words, under && h('div', {}, under), text && h('span', {}, text), ...more); words.hidden = !under && !text && !more.length;
+    redraw(words, under && h('div', {}, under), text && h('span', {}, text), ...more); words.hidden = !isPlaced && !under && !text && !more.some(Boolean);
   }
   function buttons() {
     if (((!covered && over?.says) || null) !== under) tells();
@@ -142,6 +143,7 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
     },
     rest(on) { rests = on; stage.rest(covered || rests); },
     say(...what) { said = what; tells(); },
+    place(on) { if (on !== isPlaced) { isPlaced = on; words.classList.toggle('ed-placed', on); tells(); } },
     destroy: () => stage.destroy(),
   };
 }

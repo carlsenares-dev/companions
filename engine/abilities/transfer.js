@@ -15,7 +15,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { filled, asDrawn, textOf } from './percent.js';
 
-const PACKETS = 8, WIDE = 3;     // so many packets of so many columns, and then the last one: what's left at its front end
+const PACKETS = 9, WIDE = 1;     // so many packets of so many columns, and then the last one: what's left at its front end
 const GAP = 115;                 // ms from one leaving to the next
 const SPEED = 170;               // how fast one flies, its pixels a second
 
@@ -79,7 +79,7 @@ export default {
         while (there < by) {
           there++;
           const c = (there - 0.5) * WIDE - me.shape.bw / 2;
-          fx.burst(end.x + me.face * c * s1, end.y - 9 * s1, s1, ['#FFFFFF', me.look.color('@h', 0, 0, clockNow())], 3, 5, 0, 200);
+          fx.burst(end.x + me.face * c * s1, end.y - 5 * s1, s1, ['#FFFFFF', me.look.color('@h', 0, 0, clockNow())], 3, 5, 0, 200);
         }
         q.text = textOf(99 * there / PACKETS);
       }
@@ -100,7 +100,7 @@ export default {
       me.alpha = 1;
       p.variant = null;
       pulse(me, 'sideSquash');
-      fx.star(me.x + me.face * me.shape.bw / 2 * me.s, me.y - 13 * me.s, 420);
+      fx.star(me.x + me.face * me.shape.bw / 2 * me.s, me.y - 9 * me.s, 420);
       await wait(260, g);
     } finally {
       if (sent) props.delete(sent);

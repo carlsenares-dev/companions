@@ -16,7 +16,7 @@ export default {
     p.armL = p.armR = 'none'; p.legs = 'none'; p.variant = null;
     snapShape(me); me.shape.leg = 0; me.target.leg = 0;
     me.rotAround = 'center';
-    const ball = ballOf(me, 8.5, b => {
+    const ball = ballOf(me, 7, b => {
       me.rot = b.angle;
       if (clockNow() > next) { next = clockNow() + 160; exhaust(me, 3); }
     });

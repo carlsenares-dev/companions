@@ -13,14 +13,14 @@ import { apart, together, turnTo, under, upAgain, thingTo, fill, bubble, plop } 
 
 // Her tail comes up behind her, stands there a moment and slaps down.
 async function tailUp(g, loch) {
-  const tail = { item: 'tail', at: -5, up: 0 };
+  const tail = { item: 'tail', at: -3, up: 0 };
   loch.things = [tail];
   await thingTo(g, loch, tail, 1, 240);
   await animate(260, g, t => { tail.lift = 0.5 * Math.sin(t * Math.PI * 2); });
   tail.lift = 0;
   const slap = animate(170, g, t => { tail.up = 1 - t * t; });
   await slap;
-  plop(g.me, -5, 0.8, loch);
+  plop(g.me, -3, 0.8, loch);
   loch.things = [];
 }
 
@@ -48,7 +48,7 @@ export default {
           me.x = lerp(x0, end.x, easeInOut(t)); me.y = end.y;
           loch.w = 1 - 0.4 * Math.sin(Math.PI * t);
           const now = clockNow();
-          if (now > next) { next = now + 130; bubble(me, -3, 1, loch); }
+          if (now > next) { next = now + 130; bubble(me, -2, 1, loch); }
         });
       } else {
         bubble(me, 0, 3, loch);
@@ -59,7 +59,7 @@ export default {
         await fill(g, loch, 1, 420);
       }
       Object.assign(loch, { w: 1, pace: 1.4 });
-      bubble(me, 3, 4, loch);
+      bubble(me, 2, 4, loch);
       await wait(260, g);
       setShape(me, 'normal', 'front'); snapShape(me);
       loch.things = humps;

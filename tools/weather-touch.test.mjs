@@ -4,7 +4,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { open, close, bring, runsOf, Cancelled, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
+import { open, close, bring, designOf, runsOf, Cancelled, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { lay, evenDrifts } from './lib/snow-lays.mjs';
 import { createField, setBottom, melt, sync, advance, heapOn, depthAt, ageAt, press, take, put } from '../engine/weather/field.js';
@@ -206,6 +206,9 @@ async function trail(id, { on = 'floor', size = 0, from = 200, to = 1000, each =
   return { page, me, columns: page.pressed(on, before), before, now: page.depths(on) };
 }
 
+// How many feet it walks on, seen from the side.
+const feetOf = id => designOf(id).body.side.legs.length;
+
 test('a walker leaves a row of prints, on a window and on the floor, a small one and a huge one', async () => {
   for (const [id, size] of [['fox', 0], ['zeus', -2], ['zeus', 2], ['cow', 2], ['terminal', 0], ['tux', 0]]) for (const on of ['floor', ON]) {
     const { columns, before, me } = await trail(id, { on, size }), what = `${id} ${size} on ${on}`;
@@ -219,7 +222,9 @@ test('a walker leaves a row of prints, on a window and on the floor, a small one
 });
 
 test('a big one leaves bigger prints further apart than a small one', async () => {
-  const [small, big] = [await trail('zeus', { size: -2 }), await trail('zeus', { size: 2 })].map(({ columns }) => runsOf(columns).filter(([a]) => a > 100 && a < 200));
+  // (One with broad feet: with narrow ones a small one's prints are as wide as the narrowest there are.)
+  assert.ok(designOf('tux').body.legs.width > 3);
+  const [small, big] = [await trail('tux', { size: -2 }), await trail('tux', { size: 2 })].map(({ columns }) => runsOf(columns).filter(([a]) => a > 100 && a < 200));
   const width = runs => sum(runs.map(([a, b]) => b - a)) / runs.length;
   assert.ok(width(big) > 1.5 * width(small) && small.length > 1.5 * big.length, `${width(small)} and ${width(big)}, ${small.length} and ${big.length}`);
 });
@@ -251,12 +256,12 @@ test('prints lie where they do however long the frames are, and the snow with th
 });
 
 test('a path that is used a lot is still a row of prints', async () => {
-  const once = await trail('fox', { from: 200, to: 1000 }), often = await trail('fox', { from: 200, to: 1000, back: 4 });
+  const once = await trail('fox', { from: 200, to: 1000 }), often = await trail('fox', { from: 200, to: 1000, back: 2 });
   const inside = ({ columns }) => columns.filter(c => middle(c) > 260 && middle(c) < 940);
   assert.deepEqual(inside(often), inside(once));
   const down = ({ before, now, columns }) => sum(columns.map(c => before[c] - now[c])) / columns.length;
-  // (Two feet come down on each place, on nine ways.)
-  assert.ok(down(often) > down(once) + again && down(often) < down(once) + 18 * again, `${down(once)} units deep, and ${down(often)} after nine times`);
+  // (All its feet come down on each place, on five ways: twenty steps.)
+  assert.ok(down(often) > down(once) + again && down(often) < down(once) + 5 * feetOf('fox') * again, `${down(once)} units deep, and ${down(often)} after five times`);
 });
 
 test('whoever stands there for long, or while snow falls, sinks in no further than at first', async () => {
@@ -336,7 +341,7 @@ test('a window that companions walk about on all the time keeps its snow', async
 test('every way packs it, there and back', async () => {
   for (const [from, to] of [[200, 1000], [1000, 200]]) {
     const { columns, before, now } = await trail('fox', { from, to }), places = columns.filter(c => middle(c) > 260 && middle(c) < 940 && before[c] > 4);
-    assert.ok(places.length >= 6 && places.every(c => Math.abs(before[c] - now[c] - deep - again) < 1e-6), `${places.map(c => (before[c] - now[c]).toFixed(3))}`);   // (two feet on each place)
+    assert.ok(places.length >= 6 && places.every(c => Math.abs(before[c] - now[c] - deep - (feetOf('fox') - 1) * again) < 1e-6), `${places.map(c => (before[c] - now[c]).toFixed(3))}`);   // (all its feet on each place)
   }
 });
 

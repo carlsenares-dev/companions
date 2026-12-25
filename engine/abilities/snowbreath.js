@@ -11,8 +11,8 @@ import { pinned, snowUnder } from './insnow.js';
 import { noseOf, smokeRing } from './smokering.js';
 import { isHot, steam, thaws } from './snowmelt.js';
 
-const BESIDE = 13;               // how far from its middle the ball is, its pixels
-const SIZES = [1.6, 2.8, 4];     // how big it gets with each nudge
+const BESIDE = 11;               // how far from its middle the ball is, its pixels
+const SIZES = [1.4, 2.4, 3.5];   // how big it gets with each nudge
 const WATER = ['#BFE6FA', '#E3F5FF'];
 
 // What is left of a ball: a little puddle, `w` pixels wide.
@@ -65,7 +65,7 @@ export default {
         let next = 0;
         await animate(first ? 900 : 700, g, t => {
           ball.r = SIZES.at(-1) * (1 - t);
-          puddle.w = 9 * t;
+          puddle.w = 8 * t;
           if (t * 900 < next) return;
           next += 90;
           const nose = noseOf(me), { x, y } = at();
@@ -84,7 +84,7 @@ export default {
       const nose = noseOf(me);
       ring = smokeRing(me, nose.x, nose.y, { rise: 10, ms: 900 });
       p.eyes = chance(0.5) ? 'left' : 'right';
-      await animate(900, g, t => { puddle.w = 9 * (1 - t); });
+      await animate(900, g, t => { puddle.w = 8 * (1 - t); });
     } finally {
       Object.assign(me, { rot: 0, jump: 0 });
       Object.assign(p, { variant: null, eyes: 'center' });
