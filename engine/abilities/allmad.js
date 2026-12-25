@@ -16,8 +16,7 @@ import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface, beside } from './company.js';
-import { mouthOf } from './anybody.js';
-import { inPieces, vanish, appear, chatter, GRIN } from './vanishing.js';
+import { inPieces, vanish, appear, chatter, grinIn, GRIN } from './vanishing.js';
 
 const AGAIN = 7 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // how far it goes for one (its pixels)
@@ -65,27 +64,29 @@ export async function mad([g, gF]) {
     await vanish(g, it, 1500);
     F.pose.eyes = 'wide'; await wait(400, gF);
     // The grin, from where it was into the friend's face, and it stays there whatever the friend does.
-    const low = F.shapes.normal.bh > 8 ? 1.6 * F.s : 0;            // (under the eyes of one with room for it there)
-    const face = () => { const q = mouthOf(F); return { x: (q.x - me.x) / s - GRIN.x, y: (q.y + low - me.y) / s - GRIN.y }; };
+    const face = () => { const q = grinIn(F); return { ...q, x: (q.x - me.x) / s - GRIN.x, y: (q.y - me.y) / s - GRIN.y }; };
     await animate(620, g, t => {
       const q = face(), k = easeInOut(t);
-      grin.x = q.x * k; grin.y = q.y * k - 7 * Math.sin(Math.PI * t); it.jaw = t < 0.85 ? chatter(t * 620, 105) : 0;
+      grin.x = q.x * k; grin.y = q.y * k - 7 * Math.sin(Math.PI * t); it.jaw = t < 0.85 ? chatter(t * 620, 105) : 0; it.grin = t < 0.5 ? null : q;
     });
     let worn = true;
-    const wears = (async () => { while (worn) await animate(60, g, () => { const q = face(); grin.x = q.x; grin.y = q.y; }); })();
+    const wears = (async () => { while (worn) await animate(60, g, () => { it.grin = face(); grin.x = it.grin.x; grin.y = it.grin.y; grin.rot = it.grin.rot; }); })();
     wears.catch(() => {});
     pulse(F, 'squash');
-    F.pose.eyes = 'down'; await wait(520, gF);
+    // (With hardly room for it under the eyes they look straight ahead: down or aside they'd be behind it.)
+    const look = to => { F.pose.eyes = grinIn(F).flat ? 'center' : to; };
+    look('down'); await wait(520, gF);
     F.pose.eyes = 'center'; await wait(420, gF);
     // Mad, then.
-    for (const side of [1, -1, 1, -1]) { setShape(F, 'normal', 'front'); F.pose.eyes = side > 0 ? 'right' : 'left'; F.rot = side * 0.16; await wait(190, gF); }
+    for (const side of [1, -1, 1, -1]) { setShape(F, 'normal', 'front'); look(side > 0 ? 'right' : 'left'); F.rot = side * 0.16; await wait(190, gF); }
     F.rot = 0; F.pose.eyes = 'center';
     await happyHop(gF, 3);
     await wait(300, gF);
     worn = false;
     await wears;
     const from = { x: grin.x, y: grin.y };
-    await animate(520, g, t => { const k = easeInOut(t); grin.x = lerp(from.x, 0, k); grin.y = lerp(from.y, 0, k) - 6 * Math.sin(Math.PI * t); });
+    grin.rot = 0;
+    await animate(520, g, t => { if (t > 0.5) it.grin = null; const k = easeInOut(t); grin.x = lerp(from.x, 0, k); grin.y = lerp(from.y, 0, k) - 6 * Math.sin(Math.PI * t); });
     grin.x = grin.y = 0;
     F.pose.eyes = back;
     await appear(g, it, 900);
@@ -101,7 +102,7 @@ export async function mad([g, gF]) {
 }
 
 export default {
-  label: 'Says that everybody here is mad',
+  label: 'All mad here',
   async idle(g) {
     const me = g.me;
     standHere(me);

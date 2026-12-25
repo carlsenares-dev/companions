@@ -30,7 +30,7 @@ async function hookOn(g, ledge, spot) {
 }
 
 export default {
-  label: 'Lets itself down on its string',
+  label: 'String drop',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, s = me.s;

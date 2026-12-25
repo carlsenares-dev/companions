@@ -36,7 +36,7 @@ function signProp(me) {
 }
 
 export default {
-  label: 'Naps in its shell',
+  label: 'Shell nap',
   sleep: {
     zeds: me => { const q = cellPoint(me, [4, 2]); return { x: q.x, y: q.y - 2 * me.s }; },
     async fallAsleep(g) {

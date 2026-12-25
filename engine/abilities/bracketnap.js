@@ -19,7 +19,7 @@ const naps = new WeakMap();
 const middle = me => me.x + me.face * OFF * me.s;
 
 export default {
-  label: 'Sleeps between two brackets',
+  label: 'Bracket nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

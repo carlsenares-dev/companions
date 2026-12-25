@@ -282,7 +282,7 @@
       }
     },
     "onsen": {
-      "label": "Onsen",
+      "label": "Hot bath",
       "colors": { "T": "#FFFFFF", "t": "#E3E6EC", "S": "#7FA7D9", "P": "#F27E78", "j": "#5A3A26" },
       "body": {
         "art": [
@@ -398,7 +398,7 @@
       }
     },
     "sakura": {
-      "label": "Sakura",
+      "label": "Cherry blossom",
       "colors": { "k": "#F7B6CC", "c": "#F27FA7", "f": "#E5679A", "P": "#F59FB0" },
       "body": {
         "art": [
@@ -514,7 +514,7 @@
       }
     },
     "mochi": {
-      "label": "Mochi",
+      "label": "Rice cake",
       "colors": {
         "B": "#F4EEE6",
         "l": "#FFFFFF",

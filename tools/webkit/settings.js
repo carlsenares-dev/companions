@@ -13,6 +13,7 @@ const app = window.app = {
   wait: {},                                  // command -> a promise its answer waits for
   plays: false,                              // whether a Show me finds room
   given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
+  dialog: true,                              // whether macOS shows its dialog when it is asked for that
   apps: APPS.slice(0, 60),                   // the apps installed on this computer
   held: 'closing',                           // what a window that stays open to say something held: closing it, or 'quit'
   errors: [],                                // what went wrong in the page
@@ -26,7 +27,7 @@ const gone = (from, there) => ({ all: [...from].filter(([id]) => !there.has(id))
 const commands = {
   settings_attach: args => {
     events = args.events;
-    return { debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'],
+    return { debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
       cast, made: { rev, files: [] }, madeProblems: [], store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]) } };
   },
   set_on_screen: ({ id, on }) => { cast = [...cast.filter(one => one !== id), ...on ? [id] : []]; return screen(); },
@@ -40,6 +41,7 @@ const commands = {
   draft_restore: ({ id }) => { drafts.set(id, discarded.get(id).text); return { id, rev: ++rev, text: drafts.get(id) }; },
   draft_deleted: () => gone(discarded, drafts),
   accessibility_state: () => app.given,
+  ask_accessibility: ({ open }) => (open || app.given ? null : app.dialog),
   settings_sent: ({ stay }) => (stay ? app.held : null),
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
   installed_apps: () => app.apps,

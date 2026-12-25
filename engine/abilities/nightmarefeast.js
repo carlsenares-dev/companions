@@ -33,7 +33,7 @@ async function lullaby(g, mite) {
 }
 
 export default {
-  label: 'Sends pests to sleep and slurps them up',
+  label: 'Slurp',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, foe = mite.foe || null;

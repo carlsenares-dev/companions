@@ -16,7 +16,7 @@ const FRONT = 11;                // how far ahead of her middle it gets bitten, 
 const SNAP = ['#FFFFFF', '#F2EEE6'];
 
 export default {
-  label: 'Her snakes hiss and snap',
+  label: 'Snake bite',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const necks = me.design.body.side?.lunge || [];

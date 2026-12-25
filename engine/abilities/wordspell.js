@@ -8,7 +8,7 @@ import { drawIcon, drawPill, unitOf } from './badge.js';
 import * as fx from '../particles.js';
 
 export default {
-  label: 'Checks its spelling',
+  label: 'Spell check',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, side = Math.sign(mite.x - me.x) || 1;

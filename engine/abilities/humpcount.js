@@ -32,7 +32,7 @@ function tagsProp(me) {
 }
 
 export default {
-  label: 'Counts its humps',
+  label: 'Counts humps',
   async idle(g) {
     const me = g.me, p = me.pose;
     setShape(me, 'normal', 'front');

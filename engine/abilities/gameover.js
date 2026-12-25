@@ -30,6 +30,6 @@ export async function gameOver(g) {
 }
 
 export default {
-  label: 'GAME OVER',
+  label: 'Game over',
   fall: g => gameOver(g),
 };

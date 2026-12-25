@@ -28,7 +28,7 @@ function stayHere(me, base) {
 }
 
 const blockDrop = {
-  label: 'Drops on it like a block',
+  label: 'Block drop',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom(), { F } = cubeOf(me);
@@ -118,7 +118,7 @@ function cubesProp(me, at, cols, rows, colors) {
 }
 
 const voxelize = {
-  label: 'Turns it into little cubes',
+  label: 'Little cubes',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -164,7 +164,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Drops like a block, voxelizes',
+  label: 'Cube attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

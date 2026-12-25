@@ -103,7 +103,7 @@ async function underStool(g, base) {
 const sunk = now => SUNK + 0.025 * Math.sin(now / 900);
 
 export default {
-  label: 'Naps in his pot of gold',
+  label: 'Gold pot nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 15 * me.s) + 2 * me.s }),
     async fallAsleep(g) {

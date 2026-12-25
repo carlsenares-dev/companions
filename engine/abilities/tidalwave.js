@@ -19,7 +19,7 @@ import { waterOf, wave, splash, drops, bubbles, ripple, farSide } from './water.
 const RAISED = 2.6, POINT = 1.15;     // the arm raised high, and pointing at the pest (radians out from hanging)
 
 export default {
-  label: 'Raises a tidal wave',
+  label: 'Giant wave',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, water = waterOf(me);

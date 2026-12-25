@@ -49,7 +49,7 @@ async function woof(g, mite, dir, big) {
 }
 
 export default {
-  label: 'Barks it away',
+  label: 'Loud bark',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;

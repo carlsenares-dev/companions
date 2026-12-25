@@ -112,7 +112,7 @@ export async function mixBit(gR, gB) {
 }
 
 export default {
-  label: 'Mixes up Bit\'s color',
+  label: 'Colors Bit',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

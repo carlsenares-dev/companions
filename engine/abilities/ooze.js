@@ -13,7 +13,7 @@ const OUT = 0.52;                // the part of it that is the stretching out
 const SHORT = [13, 12], LONG = [18, 8];
 
 export default {
-  label: 'Oozes along',
+  label: 'Slides along',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

@@ -282,7 +282,7 @@
       }
     },
     "father": {
-      "label": "Father Christmas",
+      "label": "Green Santa",
       "colors": {
         "G": "#2E7D3A",
         "g": "#1E5A28",
@@ -383,7 +383,7 @@
       }
     },
     "dedmoroz": {
-      "label": "Ded Moroz",
+      "label": "Blue Santa",
       "colors": {
         "R": "#2F6FD0",
         "r": "#1F4C98",

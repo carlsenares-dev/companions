@@ -125,7 +125,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Taps on the shoulder',
+  label: 'Shoulder tap',
   async idle(g) {
     const me = g.me;
     standHere(me);

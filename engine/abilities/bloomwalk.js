@@ -14,7 +14,7 @@ const EVERY = 5;              // a flower every this many of her pixels walked
 const BEHIND = 3;             // how far behind her middle it comes up at least, her pixels (further for a wide one)
 
 export default {
-  label: 'Leaves flowers behind',
+  label: 'Flower walk',
   async walk(ledge, toX, g, opts = {}) {
     const me = g.me, q = ledge.geom(), legless = me.design.body.legs?.style === 'none';
     const go = () => (legless ? waddle.walk(ledge, toX, g, opts) : walkOn(ledge, toX, g, { ...opts, style: 'profile' }));

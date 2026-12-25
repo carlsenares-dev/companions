@@ -390,7 +390,7 @@
       }
     },
     "sweater": {
-      "label": "Christmas sweater",
+      "label": "Sweater",
       "colors": { "S": "#D3343E", "s": "#A82230", "F": "#F7F3EA", "Q": "#2E8B47", "q": "#1F6633", "Y": "#FFD23F" },
       "body": {
         "art": [
@@ -550,7 +550,7 @@
       }
     },
     "girl": {
-      "label": "Gingerbread girl",
+      "label": "Girl",
       "colors": { "O": "#F06292", "o": "#C2185B" },
       "body": {
         "art": [

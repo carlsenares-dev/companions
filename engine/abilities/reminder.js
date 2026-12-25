@@ -83,7 +83,7 @@ export async function remind(gN, gF) {
 }
 
 export default {
-  label: 'Sticks itself to a friend\'s head',
+  label: 'Sticks to head',
   async idle(g) {
     const me = g.me;
     standHere(me);

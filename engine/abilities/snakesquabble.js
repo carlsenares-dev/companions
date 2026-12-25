@@ -11,7 +11,7 @@ import { snakeHeads } from './snakehair.js';
 const REACH = 2.9;               // her arm's turn, reaching up to the top of her head
 
 export default {
-  label: 'Her snakes squabble',
+  label: 'Snakes argue',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.anchor?.rest === 'lean') return;                // (not while leaning on a wall)

@@ -1418,7 +1418,7 @@
   },
   "skins": {
     "stheno": {
-      "label": "Stheno",
+      "label": "Red sister",
       "colors": {
         "S": "#F3DCC2",
         "s": "#D9B996",
@@ -1451,7 +1451,7 @@
       }
     },
     "euryale": {
-      "label": "Euryale",
+      "label": "Blue sister",
       "colors": {
         "S": "#E8E2FA",
         "s": "#C6BCE6",
@@ -2264,7 +2264,7 @@
       }
     },
     "blackfigure": {
-      "label": "Black-figure vase",
+      "label": "Greek vase",
       "colors": {
         "S": "#EEE4D2",
         "s": "#CDBDA4",

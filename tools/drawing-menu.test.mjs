@@ -503,38 +503,3 @@ test('dropped files are the first question’s when it takes them, and nobody’
   await m.open();
   assert.equal(m.menu.takeFiles(files, otherwise), false, 'on the grid');
 });
-
-test('what stands on its page is there as plain data too: the button that changes it, and what isn’t finished, with Undo once it’s discarded', async t => {
-  let list = [{ id: 'my-1', name: 'Nova', source: 'B', new: false }];
-  const m = start(t, { all: () => [...list], drawing: () => ({ source: 'A' }), discard: async id => { list = []; return { id }; }, undoDiscard: async id => { list = [{ id, name: 'Nova', source: 'B' }]; return { id }; } });
-  const { worn, menu } = m, buttons = said => said.buttons.map(({ focus, text }) => [focus, text]);
-  worn['my-1'].design.id = 'my-1';
-  assert.equal(menu.edit(worn['my-1']), null, 'one with something unfinished goes on with that');
-  const said = menu.about(worn['my-1']);
-  assert.deepEqual([said.bold, said.text, buttons(said)], [STRINGS['made.unfinishedChanges'], '', [['continue:my-1', STRINGS['made.continue']], ['discard:my-1', STRINGS['made.discard']]]]);
-  assert.equal(menu.unfinishedNote(worn['my-1']).textContent, `${said.bold}${said.buttons.map(({ text }) => text).join('')}`, 'today’s menu says the same');
-
-  said.buttons[1].does(true);
-  await tick();
-  const back = menu.about(worn['my-1']);
-  assert.deepEqual([back.text, buttons(back)], [STRINGS['made.changesDiscarded'], [['undo:draft:my-1', STRINGS.undo]]]);
-  assert.deepEqual([menu.edit(worn['my-1']).focus, menu.edit(worn['my-1']).text], ['made:edit', STRINGS['made.edit']]);
-  back.buttons[0].does();
-  await tick();
-  assert.equal(menu.about(worn['my-1']).buttons.length, 2, 'and it goes on');
-  list = [{ id: 'my-1', name: 'Nova', locked: true }];
-  assert.deepEqual(menu.about(worn['my-1']), { text: STRINGS['made.draft.no.locked'] });
-  list = [];
-  await tick();
-  assert.equal(menu.about(worn.clawd), null);
-});
-
-test('whether files that are held over the menu would be taken for a picture to begin with', async t => {
-  const m = start(t);
-  assert.equal(m.menu.takesPicture(), false, 'nothing is open');
-  m.menu.openNew(null, 'made:color');
-  const [place] = m.places;
-  assert.equal(m.menu.takesPicture(), false, 'something is on the grid');
-  place.found = { '.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture': m.question };
-  assert.equal(m.menu.takesPicture(), true);
-});

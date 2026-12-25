@@ -9,7 +9,7 @@ import { EMPTY } from './weapons.js';
 const BENT = 0.11;               // how far he bends over (radians)
 
 export default {
-  label: 'Walks along with his lens',
+  label: 'Detective walk',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();

@@ -36,7 +36,7 @@ async function rock(g, n, stiff) {
 }
 
 export default {
-  label: 'Oils its squeaky wheel',
+  label: 'Oils wheel',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

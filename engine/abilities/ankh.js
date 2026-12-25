@@ -41,7 +41,7 @@ function scarabPx(sun, up) {
 }
 
 export default {
-  label: 'Turns it into a sacred scarab',
+  label: 'Holy beetle',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, sun = sunOf(me);
     const at = beforeHer(me, dir);
