@@ -4,7 +4,7 @@ import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
-import { pace, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
+import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { alongEdge, comesAndGoes } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
@@ -20,7 +20,7 @@ import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engin
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
 import { applySettings, goBy, isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
-import { can, airborne } from '../engine/catalog.js';
+import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
 import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
@@ -1273,11 +1273,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       paint.apply(me, { ...old, ...settings,
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
         does: settings.does ?? old.does });
-      // (What is chosen counts at once: what a page wanted there is over, and stays so for the rest.)
+      // (What is chosen counts at once: what a page wanted there is over, and stays so for the rest. For what has no switch nobody
+      // chose anything, whatever was saved for it once: there the page's wish stays.)
       if (now) {
         const { activity: level, does } = settingsOf(me);
         if (level !== old.activity) delete now.activity;
-        for (const action of Object.keys(now.does)) if (does[action] !== old.does[action]) delete now.does[action];
+        for (const action of Object.keys(now.does)) if (hasSwitch(action) && does[action] !== old.does[action]) delete now.does[action];
         goBy(me, now);
       }
       store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
@@ -1320,7 +1321,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
         if (!Object.hasOwn(levels, next[key])) continue;
         pace[key] = next[key];
-        if (key === 'activity') store.set(key, next[key]);   // gatherings is the host's own: never saved
+        if (key === 'activity') store.set(key, next[key]); else if (!hostsPace) store.set('together', next[key]);
+      }
+      // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
+      if (typeof next.events === 'object' && next.events) {
+        forAll.events = cleanEvents(next.events);
+        store.set('events', JSON.stringify(forAll.events));
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;
@@ -1352,11 +1358,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (next.weather) weather.set(next.weather);
       emit('change', { type: 'options' });
     }
-    // The screen's activity level: the host's, else the saved one. The gatherings level is only ever
-    // the host's (no menu offers it any more), so an old saved one doesn't linger unseen.
+    // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
+    // the host's alone, and what is chosen while it runs isn't saved. (It's saved as `together`: a `gatherings` of an old
+    // version was chosen long ago, in a menu that has been gone since, and nobody would know why.)
     const activitySaved = options.activity ?? store.get('activity', 'normal');
     pace.activity = Object.hasOwn(ACTIVITY, activitySaved) ? activitySaved : 'normal';
-    pace.gatherings = Object.hasOwn(GATHERINGS, options.gatherings) ? options.gatherings : 'normal';
+    const hostsPace = Object.hasOwn(GATHERINGS, options.gatherings), togetherSaved = store.get('together', 'normal');
+    pace.gatherings = hostsPace ? options.gatherings : Object.hasOwn(GATHERINGS, togetherSaved) ? togetherSaved : 'normal';
+    let eventsSaved = null;
+    try { eventsSaved = JSON.parse(store.get('events', 'null')); } catch { /* nobody switched any, as far as anybody knows */ }
+    forAll.events = cleanEvents(options.events ?? eventsSaved);
     resizeCanvas();
     let saved = storedList();
     savedList = saved ?? [];
@@ -1373,7 +1384,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // language: the choice ('auto' or a code); languageInUse: the language whose texts are in use
     // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here,
     // systemLanguageFrom: whether the 'page' says so or the 'system'.
-    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, companions: members(), weather: weather.options(),
+    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, events: { ...forAll.events }, companions: members(), weather: weather.options(),
       language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system(), systemLanguageFrom: lang.systemFrom() });
 
     // ---------- moving between runtimes ----------

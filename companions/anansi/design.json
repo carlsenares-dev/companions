@@ -2,6 +2,7 @@
   "id": "anansi",
   "name": "Anansi",
   "group": "Mythology",
+  "kind": "spider",
   "about": "The spider of the Akan people of Ghana, small, round and cleverer than anyone. The old tales tell how all stories once belonged to Nyame, the Sky God, and how Anansi paid the price for them with wits instead of strength. He has them in a golden box: he opens it, and a tale rises out, one little picture at a time.",
   "body": {
     "kind": "art",

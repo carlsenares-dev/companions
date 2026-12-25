@@ -2,6 +2,7 @@
   "id": "hamster",
   "name": "Peanut",
   "group": "Critters",
+  "kind": "hamster",
   "about": "Peanut, a round golden hamster with big shiny eyes, tiny pink paws and cheeks that stretch. It patters about on its little legs, rolls off far in its hamster ball (and steps out a little dizzy), runs in its wheel (now and then the wheel runs away with it), gathers sunflower seeds into its cheeks and goes about with them full until it takes one out to nibble, washes its face, and burrows into a heap of bedding to sleep, emptying its cheeks into it first. A pest goes into a cheek too: it pulls a face and spits it out. With Pippin the hedgehog around, they share a snack.",
   "body": {
     "kind": "art",

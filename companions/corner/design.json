@@ -2,6 +2,7 @@
   "id": "corner",
   "name": "Corner",
   "group": "Originals",
+  "kind": "screen saver",
   "about": "A screen saver that got loose: a small tile in one strong color, its eyes half shut. It moves in slow, straight diagonals, bounces off windows and takes on a new color at every edge. It lives for the day it hits a corner exactly. It never aims, so that's rare. When it happens, there's confetti and everyone cheers. Otherwise: \"So close.\"",
   "body": {
     "kind": "art",

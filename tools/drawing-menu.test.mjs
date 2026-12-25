@@ -19,6 +19,7 @@ class Node extends EventTarget {
 globalThis.document = Object.assign(new EventTarget(), { activeElement: null, hidden: false, defaultView: Object.assign(new EventTarget(), { CustomEvent }), createElement: tag => new Node(tag),
   createElementNS: (_, tag) => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) });
 globalThis.CSS = { escape: String };
+const { createHistory } = await import('../ui/menu/history.js');
 const { createDrawingMenu } = await import('../ui/drawing.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
 const { designs } = await import('./lib/live.mjs'), { lookFor } = await import('../engine/skins.js'), { colorsOf } = await import('../ui/swatches.js');
 const tick = () => new Promise(done => setImmediate(done));
@@ -45,7 +46,7 @@ function start(t, own = {}) {
     now() { log.push('now'); return state; }, using: () => using, kept: value => log.push(`kept ${value}`), focus: () => log.push('focus'), destroy: () => log.push('destroy'),
   };
   const menu = createDrawingMenu({ drafts, undo, check() {}, build: () => ({}), redraw: () => redraws.push(1), focus: (...keys) => log.push(`focus ${keys[0]}`), show: id => log.push(`show ${id}`),
-    copy: own.copy, open: (el, given) => { options = given; if (!given.source) el.found = { '.ed-start': question }; state = { source: given.source, name: given.name }; if (own.broken) throw new Error('no editor'); return editor; },
+    copy: own.copy, did: own.did, open: (el, given) => { options = given; if (!given.source) el.found = { '.ed-start': question }; state = { source: given.source, name: given.name }; if (own.broken) throw new Error('no editor'); return editor; },
     made: { drawing: own.drawing ?? (() => null), isMade: own.isMade ?? (() => true) }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
@@ -339,6 +340,43 @@ test('Discard pressed twice discards once and says nothing wrong, and Undo clear
   assert.deepEqual([list.length, m.card().includes('Not there.')], [1, false]);
 });
 
+test('a menu whose Undo has a list hears of a coloring that is discarded, and takes it back and discards it again there', async t => {
+  const history = createHistory(), nova = { id: 'my-1', name: 'Nova', new: false, locked: false, source: { front: ['A'] } }, name = STRINGS['made.discardOne'].replace('{name}', 'Nova');
+  let list = [nova], under = 'my-1', refused = null;
+  const m = start(t, { did: history.add, all: () => [...list], discard: async id => { list = list.filter(one => one.id !== id); return { id }; },
+    undoDiscard: async () => { if (refused) return { refused }; list.push({ ...nova, id: under }); return { id: under }; } });
+  // (On the page of each: what isn't finished, or its Undo.)
+  for (const id of ['my-1', 'my-2']) m.worn[id].design.id = id;
+  const button = (id, key) => m.menu.about(m.worn[id])?.buttons.find(({ focus }) => focus === key), discard = async id => { button(id, `discard:${id}`).does(); await tick(); }, ids = () => list.map(({ id }) => id);
+  await discard('my-1');
+  assert.deepEqual(ids(), []);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual([await history.undo(), ids()], [name, ['my-1']]);
+    assert.equal(button('my-1', 'undo:draft:my-1'), undefined, 'and its Undo beside it is gone, too');
+    assert.deepEqual([await history.redo(), ids()], [name, []]);
+    assert.ok(button('my-1', 'undo:draft:my-1'));
+  }
+  // Its own id is somebody else's by now: it's back under another, and it is that one from there on.
+  under = 'my-2';
+  await history.undo();
+  assert.deepEqual([await history.redo(), ids()], [name, []]);
+  await history.undo();
+  // What was colored since stays, and so does one that was taken back beside its place.
+  list = [{ ...nova, id: 'my-2', source: { front: ['AB'] } }];
+  assert.deepEqual([await history.redo(), ids()], [null, ['my-2']]);
+  await discard('my-2');
+  button('my-2', 'undo:draft:my-2').does();
+  await tick();
+  assert.deepEqual([await history.undo(), ids()], [null, ['my-2']]);
+  // What couldn't be brought back can be tried again; one that nobody has any more doesn't stand in the way of the one before it.
+  await discard('my-2');
+  refused = { code: 'not-restored', text: 'No.' };
+  assert.equal(await history.undo(), false);
+  refused = { code: 'gone', text: 'Not there.' };
+  assert.equal(await history.undo(), false);
+  assert.equal(await history.undo(), null);
+});
+
 test('an editor that can not be opened leaves the menu as it was, and says so', async t => {
   const m = start(t, { broken: true }), { error } = console;
   console.error = () => {};
@@ -502,4 +540,39 @@ test('dropped files are the first question’s when it takes them, and nobody’
   assert.equal(m.menu.takeFiles(files, otherwise), false, 'it doesn’t want them');
   await m.open();
   assert.equal(m.menu.takeFiles(files, otherwise), false, 'on the grid');
+});
+
+test('what stands on its page is there as plain data too: the button that changes it, and what isn’t finished, with Undo once it’s discarded', async t => {
+  let list = [{ id: 'my-1', name: 'Nova', source: 'B', new: false }];
+  const m = start(t, { all: () => [...list], drawing: () => ({ source: 'A' }), discard: async id => { list = []; return { id }; }, undoDiscard: async id => { list = [{ id, name: 'Nova', source: 'B' }]; return { id }; } });
+  const { worn, menu } = m, buttons = said => said.buttons.map(({ focus, text }) => [focus, text]);
+  worn['my-1'].design.id = 'my-1';
+  assert.equal(menu.edit(worn['my-1']), null, 'one with something unfinished goes on with that');
+  const said = menu.about(worn['my-1']);
+  assert.deepEqual([said.bold, said.text, buttons(said)], [STRINGS['made.unfinishedChanges'], '', [['continue:my-1', STRINGS['made.continue']], ['discard:my-1', STRINGS['made.discard']]]]);
+  assert.equal(menu.unfinishedNote(worn['my-1']).textContent, `${said.bold}${said.buttons.map(({ text }) => text).join('')}`, 'today’s menu says the same');
+
+  said.buttons[1].does(true);
+  await tick();
+  const back = menu.about(worn['my-1']);
+  assert.deepEqual([back.text, buttons(back)], [STRINGS['made.changesDiscarded'], [['undo:draft:my-1', STRINGS.undo]]]);
+  assert.deepEqual([menu.edit(worn['my-1']).focus, menu.edit(worn['my-1']).text], ['made:edit', STRINGS['made.edit']]);
+  back.buttons[0].does();
+  await tick();
+  assert.equal(menu.about(worn['my-1']).buttons.length, 2, 'and it goes on');
+  list = [{ id: 'my-1', name: 'Nova', locked: true }];
+  assert.deepEqual(menu.about(worn['my-1']), { text: STRINGS['made.draft.no.locked'] });
+  list = [];
+  await tick();
+  assert.equal(menu.about(worn.clawd), null);
+});
+
+test('whether files that are held over the menu would be taken for a picture to begin with', async t => {
+  const m = start(t);
+  assert.equal(m.menu.takesPicture(), false, 'nothing is open');
+  m.menu.openNew(null, 'made:color');
+  const [place] = m.places;
+  assert.equal(m.menu.takesPicture(), false, 'something is on the grid');
+  place.found = { '.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture': m.question };
+  assert.equal(m.menu.takesPicture(), true);
 });

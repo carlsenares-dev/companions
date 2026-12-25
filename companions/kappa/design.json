@@ -2,6 +2,7 @@
   "id": "kappa",
   "name": "Kappa",
   "group": "Mythology",
+  "kind": "river imp",
   "about": "The river imp of the old Japanese tales. All his strength is in the dish of water on his head, so he walks very carefully. But he is also the politest creature there is: if you bow, he has to bow back, and out it runs. He would do anything for a cucumber, and nobody beats him at sumo.",
   "body": {
     "kind": "art",

@@ -12,6 +12,8 @@ export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'des
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
 const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
+const EVENTS = 'events';                          // ... one that is no plain word: what is switched for everyone, as JSON
+const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
 const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather'];
@@ -155,6 +157,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         const [started, more, often, piles, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
         runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, more, piles, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
+      else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
+      else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
     } catch (e) {

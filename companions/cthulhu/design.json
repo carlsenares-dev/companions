@@ -2,6 +2,7 @@
  "id": "cthulhu",
  "name": "Cthulhu",
  "group": "Classics",
+ "kind": "sea monster",
  "about": "The dreadful Old One from the deep, about as big as a mug. Nobody has told it. It comes up from behind the edge, feelers first, and when it calls, friends drift over in a trance and bow. Then they wake up and pat it on the head. The world would end tonight, but the stars are never quite right.",
  "body": {
   "kind": "art",

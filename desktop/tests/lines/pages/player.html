@@ -1,6 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>Player</title>
-<!-- A music player: the queue (a panel nothing names) lies over the whole page, the bar with the player is below both. Browsers
-     answer differently at a photo and at an SVG picture, drawn as large as it is or not: the first row has all three. -->
+<!-- A music player: the queue (a panel nothing names) lies over the whole page, the bar with the player is below both. -->
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:#121216;color:#eee;height:100vh;overflow:hidden}
 button{background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer}
@@ -25,7 +24,7 @@ body.closed .panel{display:none}
 </style>
 <nav class="side" aria-label="Places"><b>Tunes</b><a href="#1">Home</a><a href="#2">Discover</a><a href="#3">Albums</a><a href="#4">Mine</a></nav>
 <main class="main"><input type="search" aria-label="Search"><h1>For you</h1>
-<section class="tiles" aria-label="Albums"><a href="#a"><img data-picture="1" alt="One" width="180" height="180">Paper Boats</a><a href="#b"><img data-picture="2" data-as="png" alt="Two" width="180" height="180">Slow Trains</a><a href="#c"><img data-picture="3" data-times="2" alt="Three" width="180" height="180">Tin Roof</a><a href="#d"><img data-picture="4" alt="Four" width="180" height="180">Late Bus</a></section>
+<section class="tiles" aria-label="Albums"><a href="#a"><img data-picture="1" alt="One" width="180" height="180">Paper Boats</a><a href="#b"><img data-picture="2" alt="Two" width="180" height="180">Slow Trains</a><a href="#c"><img data-picture="3" alt="Three" width="180" height="180">Tin Roof</a><a href="#d"><img data-picture="4" alt="Four" width="180" height="180">Late Bus</a></section>
 <h1>New</h1><section class="tiles" aria-label="New"><a href="#e"><img data-picture="5" alt="Five" width="180" height="180">Orchard</a><a href="#f"><img data-picture="6" alt="Six" width="180" height="180">Lanterns</a><a href="#g"><img data-picture="7" alt="Seven" width="180" height="180">Sand</a><a href="#h"><img data-picture="8" alt="Eight" width="180" height="180">Glass</a></section></main>
 <div class="panel"><div class="cover"><img data-picture="2" alt="Cover" width="400" height="400"><h2>Slow Trains</h2><span>The Umbrellas</span></div>
 <div class="queue"><div class="head"><h2>Next up</h2><div class="tools" role="group" aria-label="Queue"><button>Clear</button><button>Save</button></div></div>

@@ -2,6 +2,7 @@
   "id": "zeus",
   "name": "Zeus",
   "group": "Mythology",
+  "kind": "thunder god",
   "about": "Zeus, king of the gods on Olympus and god of the sky and thunder: a gold crown on his white hair, a great white beard, eyes full of storm, a white and gold robe with a sky-blue cloak, and a thunderbolt in his hand. Six outfits of his own: Jupiter, Storm King, Golden Olympian, Young Zeus, Zeus Ammon and Starry Sky.",
   "body": {
     "kind": "art",

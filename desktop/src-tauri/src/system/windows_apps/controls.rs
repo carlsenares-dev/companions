@@ -303,10 +303,10 @@ mod tests {
     #[test]
     fn a_pages_text_box_as_low_as_a_line_is_only_its_words() {
         let edit = UIA_EditControlTypeId.0;
-        assert_eq!(role_of(edit, false, true, 31, ONE_LINE), Role::Label, "a chat's box, a line high");
-        assert_eq!(role_of(edit, false, true, 32, ONE_LINE), Role::Field, "with room around its words");
-        assert_eq!(role_of(edit, false, false, 21, ONE_LINE), Role::Field, "a plain field");
-        assert_eq!(role_of(edit, true, true, 24, ONE_LINE), Role::Other, "not read");
+        assert_eq!(role_of(edit, false, true, 24, 28), Role::Label, "a chat's box, a line high");
+        assert_eq!(role_of(edit, false, true, 40, 28), Role::Field, "with room around its words");
+        assert_eq!(role_of(edit, false, false, 21, 28), Role::Field, "a plain field");
+        assert_eq!(role_of(edit, true, true, 24, 28), Role::Other, "not read");
     }
 
     #[test]

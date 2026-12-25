@@ -2,6 +2,7 @@
   "id": "hedgehog",
   "name": "Pippin",
   "group": "Critters",
+  "kind": "hedgehog",
   "about": "Pippin, a little hedgehog: a round coat of brown spines with pale tips, a cream face with a pointed snout, a black button nose and shiny eyes. It patters about and snuffles along with its nose to the ground, and when something startles it, it curls into a spiky ball and peeks out before it unrolls. To get somewhere far it curls up and rolls, bouncing, and now and then comes up with a leaf stuck on its spines. When an apple drops beside it, it rolls over it and carries it on its spines, as hedgehogs do in the old stories, and later eats it; a pest it rolls into, spines out. It naps curled up in a pile of autumn leaves, and with Peanut the hamster around, they share a snack.",
   "body": {
     "kind": "art",
