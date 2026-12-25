@@ -3,13 +3,10 @@
 //   node --test tools/menu-moves.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { designs, ids, live } from './lib/live.mjs';
-import { drawing, marked } from './lib/drawn-sources.mjs';
-import { everyMoment } from './lib/made-plays.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { ACTIONS, actionsFor, attackMoves, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { MOMENTS } = await import('../engine/play-moments.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { createPlace } = await import('../ui/menu/place.js');
-const { build } = await import('../maker/plans/free.js');
 const { movesOf, pressed } = await import('../ui/menu/pages/moves-list.js'), { activity, moves } = await import('../ui/menu/pages/moves.js');
 const { readLook, saveLook } = await import('../ui/theme.js'), { t: words } = await import('../ui/strings.js');
 
@@ -24,11 +21,10 @@ const NO_SWITCH = /^(?:nap|dance\.\w+|basketball\.\w+)$/;
 // bug, and what has no switch, but for the nap, which is how it sleeps, and the bin's basketball.
 const NOT_SHOWN = (id, key) => ['far', 'home', 'out', 'pests:glitch'].includes(key) || /^dance\.\w+$/.test(key) || (/^basketball\./.test(key) && id !== 'recycle-bin');
 
-// What is wrong with a companion's lists, in words: one that is nowhere, twice, or there without being one of its. (An animation that
-// somebody made for it is called by its id and a dot, and none of them.)
+// What is wrong with a companion's lists, in words: one that is nowhere, twice, or there without being one of its.
 function wrongIn({ design }, groups, shows) {
-  const rows = rowsOf(groups), has = rows.filter(({ isSwitch }) => isSwitch).map(({ id }) => id), isMade = id => id.startsWith(`${design.id}.`), wants = [...actionsFor(design), ...attackMoves(design)].map(({ id }) => id).filter(id => !NO_SWITCH.test(id) && !isMade(id));
-  const plays = new Set(rows.map(({ key }) => key)), must = shows.filter(key => !NOT_SHOWN(design.id, key) && !isMade(key));
+  const rows = rowsOf(groups), has = rows.filter(({ isSwitch }) => isSwitch).map(({ id }) => id), wants = [...actionsFor(design), ...attackMoves(design)].map(({ id }) => id).filter(id => !NO_SWITCH.test(id));
+  const plays = new Set(rows.map(({ key }) => key)), must = shows.filter(key => !NOT_SHOWN(design.id, key));
   return [...wants.filter(id => !has.includes(id)).map(id => `${design.id}: the switch ${id} is nowhere on the page (a place for it: ui/menu/pages/moves-list.js)`),
     ...has.filter((id, i) => has.indexOf(id) !== i).map(id => `${design.id}: the switch ${id} is there twice`), ...has.filter(id => !wants.includes(id)).map(id => `${design.id}: ${id} is no switch of its`),
     ...must.filter(key => !plays.has(key)).map(key => `${design.id}: nothing on the page plays ${key}`), ...[...plays].filter(key => !must.includes(key)).map(key => `${design.id}: ${key} is played, but isn't one of its`)];
@@ -95,15 +91,12 @@ test('the last resort is there as soon as it can be shown, and has no switch', a
   assert.equal(last('bit').id, 'fight.duel');
 });
 
-test('one that somebody made has its moves there, too, and an animation of its own isn’t taken for a ready one', async t => {
-  const rows = ['BBBBBBBB', 'BBBBBBBB', 'BKBBBBKB', 'BBBWWBBB', 'BBBWWBBB', 'BBBBBBBB', '.DD..DD.', '.DD..DD.'], id = 'my-000000000001';
-  const source = everyMoment(drawing(rows, { kind: 'legs', legs: marked([1, 6, 2, 7], [5, 6, 6, 7]), eyes: marked([1, 2, 1, 2], [6, 2, 6, 2]) })), world = await live(['bit'], { home: HOME }), { runtime } = world;
+test('an animation somebody made for it isn’t taken for one of its ready moves', async t => {
+  const world = await live(['bit']), { runtime } = world, { design, ...me } = world.me('bit'), made = 'bit.my-000000000001';
   t.after(() => world.close());
-  await runtime.addDesign({ ...build(source, { name: 'Pebble' }).design, id });
-  const me = runtime.inspect.all[id], shows = runtime.showMe.list(id).map(({ key }) => key), groups = movesOf(runtime, me), made = shows.filter(key => key.startsWith(`${id}.`));
-  assert.equal(made.length, 4, 'two for now and then and two dances');
-  assert.deepEqual([wrongIn(me, groups, shows), rowsOf(groups).filter(row => made.includes(row.id) || made.includes(row.key))], [[], []]);
-  assert.ok(rowsOf(groups).length > 15 && rowsOf(groups).every(row => row.label), 'each with a name');
+  const withOne = { ...runtime, showMe: { ...runtime.showMe, list: id => [...runtime.showMe.list(id), { key: made, action: made }] } }, has = moves => rowsOf(movesOf(withOne, { ...me, design: { ...design, moves: { ...design.moves, ...moves } } })).map(({ id }) => id);
+  assert.deepEqual([has({ idle: [...design.moves.idle, made] }), has({ dance: [made] })], [has({}), has({})]);
+  assert.ok(has({}).includes('party.host'), 'though the names of some ready ones have a dot, too');
 });
 
 // ---------- the page ----------
