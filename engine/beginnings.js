@@ -21,9 +21,9 @@
 //   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
 //            it flies in is the right one
 //
-//   hop      idle, dance         down, up into the air and down again
-//   breathe  idle, dance, sleep, fly    two pictures, the second a row lower
-//   wave     idle, dance         the arm furthest to the right goes up and waves twice
+//   hop      idle                down, up into the air and down again
+//   breathe  idle, sleep, fly    two pictures, the second a row lower
+//   wave     idle                the arm furthest to the right goes up and waves twice
 //   step     walk                from the side: its legs go forward and back in turn. With two legs or more to be seen
 //                                (What moves has to be seen moving. An arm of which hardly anything shows once it's raised
 //                                doesn't wave, and legs whose feet can't be told apart, or that look the same in both
@@ -52,7 +52,6 @@ import { asDrawing } from './block.js';
 import { walks } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
-import { LONGEST } from './play-moments.js';
 import { roundMs as roundOfSteps } from './play-pictures.js';
 import { withPlaces } from './play-paint.js';
 import { buildCompanion } from './rig.js';
@@ -60,13 +59,13 @@ import { lookFor } from './skins.js';
 import { figureOf, standingFigure } from './standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
-const PAIRED = ['walk', 'fly'];                                // (they want two pictures)
-const WAYS = {                                                 // (as: the first it has is the one it's for when nobody says which)
-  hop: { as: ['idle', 'dance'], make: hop },
-  breathe: { as: ['idle', 'dance', 'sleep', 'fly'], make: breathe },
-  wave: { as: ['idle', 'dance'], make: wave },
+const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
+const WAYS = {
+  hop: { as: ['idle'], make: hop },
+  breathe: { as: ['idle', 'sleep', 'fly'], make: breathe },
+  wave: { as: ['idle'], make: wave },
   step: { as: ['walk'], make: step },
-  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], make: still },
+  still: { as: MOMENTS, make: still },
 };
 export const hasMoment = (as, design, floats) => (as === 'walk' ? !floats && walks(design) : as !== 'fly' || floats);
 
@@ -193,7 +192,7 @@ function* hop(it) {
   }
 }
 
-const BREATH = { idle: 500, dance: 500, sleep: 1200, fly: 400 };   // ms a picture
+const BREATH = { idle: 500, sleep: 1200, fly: 400 };           // ms a picture
 function* breathe(it, as) {
   const down = lowered(it);
   if (down) yield { shows: [[it.squares, BREATH[as]], [down, BREATH[as]]], back: true };
@@ -362,12 +361,12 @@ function placeOfMain({ design, view, bottom }) {
 }
 
 // ---------- its numbers ----------
-const FILLS = 2000, SHORTEST = 80, FURTHEST = 96;              // ms, and squares a round
+const FILLS = 2000, MOST = { idle: 20000, attack: 10000 }, SHORTEST = 80, FURTHEST = 96;   // ms, and squares a round
 const roundMs = (pictures, back) => roundOfSteps({ steps: pictures.map(({ ms }) => [null, ms]), back });
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // The number that goes with a moment: as many rounds as fill about two seconds, one and a half squares for each picture
-// that shows in a round, the last picture as the one that hits. (Flying, sleeping and dancing have none.)
+// that shows in a round, the last picture as the one that hits.
 function numberOf(as, pictures, back) {
   if (as === 'idle') return { times: clamp(Math.round(FILLS / roundMs(pictures, back)), 1, 20) };
   if (as === 'walk') return { stride: clamp(Math.round(1.5 * (pictures.length + (back ? Math.max(0, pictures.length - 2) : 0))), 2, FURTHEST) };
@@ -387,7 +386,7 @@ export function retimed(play, { design, floats = false, as = play.as, set = [] }
 }
 // The same without asking whether that companion can play it: for one that is only kept.
 export function numbered(play, { as = play.as, set = [] } = {}) {
-  const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = LONGEST[as] ?? Infinity, less = [];
+  const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = MOST[as] ?? Infinity, less = [];
   let pictures = PAIRED.includes(as) && given.length === 1 ? [given[0], given[0]] : given;
   const long = roundMs(pictures, back);
   if (long > most) {

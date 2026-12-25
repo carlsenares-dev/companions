@@ -10,9 +10,6 @@
 //
 // Walking, hopping and choosing spots always work: without them a companion couldn't move.
 //
-// A dance somebody made for a companion is a switch of its own beside the ready ones. (No design.json has any: withPlays in
-// plays.js puts their names among its moves.)
-//
 // A design's traits say how it does the basic things ("moves" in design.json):
 //   "walk":   "walk" (shuffles sideways, facing you), "profile" (turns and walks side-on, its legs
 //             swinging), "hop", "fly", "roll" or "none" (can't walk: it uses its own travel instead), or
@@ -33,7 +30,6 @@ import { ability } from './abilities.js';
 export const walkStyle = design => design.moves?.walk || 'walk';
 export const ownTravel = design => design.moves?.travel || [];
 export const ownIdle = design => design.moves?.idle || [];
-export const ownDance = design => design.moves?.dance || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
 export const sleepStyle = design => design.moves?.sleep || (design.bed ? 'bed' : 'sit');
 // One that ever walks. (Not one that floats, nor Corner, which stands on the ground and has only its own way to get about.)
@@ -102,12 +98,11 @@ export const ACTIONS = [
 
 const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));
 
-// An action by id: one from the list, or one of the design's own ways to travel, things to do or dances.
+// An action by id: one from the list, or one of the design's own ways to travel or things to do.
 function actionOf(design, id) {
   if (BY_ID.has(id)) return BY_ID.get(id);
   if (ownTravel(design).includes(id)) return { id, group: 'travel', label: ability(id)?.label || id, own: true };
   if (ownIdle(design).includes(id)) return { id, group: 'idle', label: ability(id)?.label || id, own: true };
-  if (ownDance(design).includes(id)) return { id, group: 'dance', label: ability(id)?.label || id, own: true };
   return null;
 }
 
@@ -119,9 +114,9 @@ export function possible(design, id) {
 }
 
 // The actions a design can do at all, in the list's order, its own ways to travel first and its
-// own things to do and dances last.
+// own things to do last.
 export const actionsFor = design => [...ownTravel(design).map(id => actionOf(design, id)), ...ACTIONS.filter(a => possible(design, a.id)),
-  ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
+  ...ownIdle(design).map(id => actionOf(design, id))];
 
 // On unless set otherwise: a general way to travel starts off for a companion with its own ways.
 const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);

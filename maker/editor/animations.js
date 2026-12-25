@@ -48,7 +48,7 @@ export function createAnimations(el, { t, on }) {
   // (Theirs first. Those have their names already.)
   function doesNow({ as, on: ids }, { rows: all }) {
     const played = (all[as] ?? []).filter(one => one.plays), n = played.length + ids.length;
-    if (!n) return t(as === 'dance' ? 'fliesItself' : 'noMoves');    // (it dances the ready ones: those are switches of its settings, and no tiles)
+    if (!n) return t('noMoves');
     const move = played[0]?.play.name ?? (named || ids[0] === GENERAL || as === 'fly' ? name(as, ids[0]) : '');
     return n === 1 || !move ? move : t('andMore', { move, n: n - 1 });
   }
@@ -110,7 +110,7 @@ export function createAnimations(el, { t, on }) {
     }
     // One of them is where the keyboard comes in: the one it was on last, else the first that is on.
     const all = shown.map(({ id }) => tiles.all.get(id).el);
-    if (all.length && !all.some(one => one.tabIndex === 0)) (all[shown.findIndex(one => one.on)] ?? all[0]).tabIndex = 0;
+    if (!all.some(one => one.tabIndex === 0)) (all[shown.findIndex(one => one.on)] ?? all[0]).tabIndex = 0;
     return shown;
   }
 
@@ -160,7 +160,7 @@ export function createAnimations(el, { t, on }) {
       mine.el.classList.toggle('open', open);
       const its = next.own.rows[row.as] ? [owns.row(row.as)] : [];
       if (!open) { if (mine.tiles) { const parts = [...its, mine.tiles.box]; if (parts.some(one => one.contains(held))) mine.head.focus({ preventScroll: true }); for (const one of parts) one.remove(); mine.tiles = null; } continue; }
-      if (!mine.tiles) { mine.tiles = createTiles(row); mine.el.append(...its, ...(row.tiles.length ? [mine.tiles.box] : [])); opened = mine; }
+      if (!mine.tiles) { mine.tiles = createTiles(row); mine.el.append(...its, mine.tiles.box); opened = mine; }
       tiles = drawTiles(mine, row).map(one => { const { key, canvas } = mine.tiles.all.get(one.id); return one.needs ? { key: 'stand', move: STAND, canvas } : { key, move: moveOf(row.as, one.id), canvas }; });
     }
     const list = tiles.map(one => one.key).join(' ');

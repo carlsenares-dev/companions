@@ -154,7 +154,7 @@ test('Clawd, whose body is a block, comes out with his animations and skins as h
   const clawd = await load('clawd'), { design: drawn } = layOwn(asDrawing(clawd), Object.values(momentsOf(clawd))), { skin } = fitSkin(paintedOf(clawd, 2), clawd);
   const sent = copy(asBlock(clawd, { ...drawn, skins: { [OTHER]: paintPictures({ ...drawn, skins: { [OTHER]: skin } }, OTHER) } })), { design: got } = await checkDesign(sent);
   assert.deepEqual(copy(got), sent);
-  assert.deepEqual([got.plays.length, got.body.kind, Object.keys(got.skins[OTHER].ink.drawings).length > 2], [5, 'block', true]);
+  assert.deepEqual([got.plays.length, got.body.kind, Object.keys(got.skins[OTHER].ink.drawings).length > 2], [4, 'block', true]);
   const change = does => { const one = copy(sent); does(one); return codeOf(one); }, [look] = Object.keys(sent.body.variants), [turned] = Object.keys(sent.body.sideVariants);
   for (const [what, does, code] of [
     ['no block', one => { one.body.kind = 'art'; }, 'changed'], ['another size', one => { one.shapes.normal = [14, 4, 1]; }, 'changed'], ['as wide as it likes', one => { one.shapes.side = [1e9, 1e9, 1]; }, 'changed'], ['no colors', one => { delete one.colors; }, 'changed'],

@@ -26,7 +26,7 @@ const ours = read('companions/index.json').map(id => read(`companions/${id}/desi
 const made = Array.from({ length: Number(process.env.DRAWINGS) || 200 }, (_, seed) => (seed % 2 ? anySource : anyWalker)(seed)).flatMap((source, seed) => { const { design } = build(source); return design ? [{ design, source, seed }] : []; });
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const idOf = n => `my-${String(n).padStart(12, '0')}`, ONE = idOf(1);
-const FIELDS = { idle: { times: 1 }, walk: { stride: 3 }, attack: { hit: 0 }, sleep: {}, fly: {}, dance: {} };
+const FIELDS = { idle: { times: 1 }, walk: { stride: 3 }, attack: { hit: 0 }, sleep: {}, fly: {} };
 // Pictures as a play the check of files has nothing to say about.
 function play(arts, letters, { as = 'idle', view = 'front', id = ONE, ...more } = {}) {
   const got = cleanPlay({ id, name: 'Test', as, view, ...FIELDS[as], pictures: arts.map(art => (Array.isArray(art) ? { art, ms: 200 } : { ms: 200, ...art })), ...more }, letters);
@@ -719,7 +719,7 @@ test('one of ours that has more than the check lets anybody have: only the pictu
   const colors = { b: '#abcdef' };
   for (const id of ['ares', 'slime', 'medusa', 'goldfish', 'duck', 'jellyfish', 'cupid']) {
     const design = frozen(byId(id)), w = design.body.art[0].length, h = design.body.art.length, floats = ['jellyfish', 'cupid'].includes(id), pair = (w, h) => [Array(h).fill('b'.repeat(w)), Array(h).fill(`${'b'.repeat(w - 1)}.`)];
-    const plays = ['walk', 'fly', 'idle', 'dance'].map((as, k) => play(pair(w, h), colors, { as, id: idOf(k) })), { design: laid, left } = layPlays(design, plays, { colors });
+    const plays = ['walk', 'fly', 'idle'].map((as, k) => play(pair(w, h), colors, { as, id: idOf(k) })), { design: laid, left } = layPlays(design, plays, { colors });
     assert.deepEqual(left, [{ id: idOf(floats ? 0 : 1), why: 'kind' }], id);
     const { plays: _, body, ...rest } = laid, { body: own, ...others } = design;
     assert.deepEqual([rest, body.art, Object.keys(own.variants || {})], [others, own.art, Object.keys(body.variants).filter(name => !isPicture(name))]);
@@ -742,7 +742,7 @@ test('heaps of plays by chance: the check takes the design without a word, the s
     const letters = Object.keys(colors);
     if (!letters.length) continue;
     const plays = Array.from({ length: pick([1, 2, 3, 17]) }, (_, k) => {
-      const as = pick(['idle', 'dance', 'idle', 'walk', 'fly', 'sleep', 'attack']), view = pick(VIEWS), main = (view === 'side' ? design.body.side?.art : design.body.art) ?? ['KKKK'], stand = stands[view]?.art;
+      const as = pick(['idle', 'idle', 'idle', 'walk', 'fly', 'sleep', 'attack']), view = pick(VIEWS), main = (view === 'side' ? design.body.side?.art : design.body.art) ?? ['KKKK'], stand = stands[view]?.art;
       const w = as === 'fly' && chance(0.8) ? main[0].length : Math.max(4, Math.min(48, pick([main[0].length, main[0].length + 2, 47, 48, whole(4, 24)]))), h = as === 'fly' && chance(0.8) ? main.length : pick([main.length, 48, whole(2, 24)]), holes = pick([0, 0.4, 0.99]);
       // (Noise, or the standing one a little moved, with a few squares painted over.)
       const picture = () => { const cells = Array.from({ length: h }, () => Array.from({ length: w }, () => (stand && holes || chance(holes) ? '.' : pick(letters)))), left = Math.floor(w / 2) - Math.floor((stand?.[0].length ?? 0) / 2) + whole(-2, 2), top = h - (stand?.length ?? 0) - whole(0, 2);
