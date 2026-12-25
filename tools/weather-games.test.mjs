@@ -232,9 +232,7 @@ test('a fight only from its first minute on, with a friend that is free, stands 
   const both = things('clawd');
   assert.deepEqual([both.length, both[0][1], both[1][1], both.every(([id]) => id === 'weather')], [TWO, 18, 18, true]);
   const friend = me('docker'), not = async (why, change, back) => { await change(); await world.play(50); assert.equal(things('clawd').length, ONE, why); await back(); await world.play(50); assert.equal(things('clawd').length, TWO, `${why}, and back`); };
-  // (Five of their squares are left between their two bodies.)
-  const beside = 600 + ((me('clawd').shape.bw + friend.shape.bw) / 2 + 5) * friend.s;
-  await not('too near', () => world.place('docker', 'window', beside), () => world.place('docker', 'window', 760));
+  await not('too near', () => world.place('docker', 'window', 690), () => world.place('docker', 'window', 760));
   await not('too far', () => world.place('docker', 'window', 1100), () => world.place('docker', 'window', 760));
   await not('on another window', () => world.place('docker', 'other', 760), () => world.place('docker', 'window', 760));
   await not('no snow where the friend is', () => { hooks.weather.depthAt = (l, x) => (x > 700 ? 0 : 3); }, () => { hooks.weather.depthAt = () => 3; });

@@ -37,7 +37,7 @@ export function fitArt(rows, w, h, { col = rows[0].length >> 1, row = rows.lengt
   return from(rows.length, h, row).map(r => cols.map(c => rows[r][c]).join(''));
 }
 
-export const mirror = px => px.map(q => square(-1 - q[0], q[1], q[2], q[3]));
+export const mirror = px => px.map(([c, r, t, ink]) => square(-1 - c, r, t, ink));
 export const shift = (px, dc, dr) => px.map(([c, r, t, ink]) => square(c + dc, r + dr, t, ink));
 
 // Draw pixels with their (0, 0) at screen point (x, y). look colors the body tags (null when
@@ -45,30 +45,26 @@ export const shift = (px, dc, dr) => px.map(([c, r, t, ink]) => square(c + dc, r
 // ('#rrggbb00': a part a skin leaves out) stays see-through.
 // Pixels of one color that follow each other in a row are painted as one rectangle, since every
 // rectangle costs the same, however wide it is.
-// (It runs for every square of everyone in every frame, so it leaves no small lists or functions behind.)
 export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
   const X = Math.round(x), Y = Math.round(y);
+  const colored = ([c, r, tag, ink]) => { const own = colorOf(tag, c, r, now, look, ink); return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own; };
   if (!seamless(ctx, X, Y, s)) {
-    for (const one of px) paint(ctx, colored(one, now, look, tint), X + one[0] * s, Y + one[1] * s, s, s);
+    for (const one of px) { ctx.fillStyle = colored(one); ctx.fillRect(X + one[0] * s, Y + one[1] * s, s, s); }
     return;
   }
   let from = 0, to = 0, row = 0, color = null;                     // the rectangle so far: its columns (up to `to`: none yet), row and color
+  const paint = () => { if (to > from) { ctx.fillStyle = color; ctx.fillRect(X + from * s, Y + row * s, (to - from) * s, s); } };
   for (const one of px) {
-    const c = one[0], r = one[1], col = colored(one, now, look, tint);
+    const [c, r] = one, col = colored(one);
     if (col === color && r === row && (c === to || c === from - 1) && Number.isInteger(c) && Number.isInteger(r)) {
       if (c === to) to++; else from--;
       continue;
     }
-    if (to > from) paint(ctx, color, X + from * s, Y + row * s, (to - from) * s, s);
+    paint();
     from = c; to = c + 1; row = r; color = col;
   }
-  if (to > from) paint(ctx, color, X + from * s, Y + row * s, (to - from) * s, s);
+  paint();
 }
-function colored(one, now, look, tint) {
-  const own = colorOf(one[2], one[0], one[1], now, look, one[3]);
-  return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own;
-}
-function paint(ctx, color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
 
 // Whether the edges between pixels lie on whole pixels of the canvas. Elsewhere (turned, or halfway)
 // each edge is drawn soft, and two pixels side by side don't look like one twice as wide. A canvas
@@ -81,7 +77,7 @@ function seamless(ctx, X, Y, s) {
 export function bounds(px, counts = () => true) {
   let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
   for (const q of px) {
-    const c = q[0], r = q[1];
+    const [c, r] = q;
     if ((c >= c0 && c <= c1 && r >= r0 && r <= r1) || !counts(q)) continue;
     c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r);
   }
