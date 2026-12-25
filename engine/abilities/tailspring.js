@@ -13,7 +13,7 @@ import { springProp } from './curlytail.js';
 import { DUST, leap } from './farmhop.js';
 
 const SIT = 4;                   // how high it sits on its spring, its pixels
-const HANG = 7;                  // how long the spring is in the air
+const HANG = 6;                  // how long the spring is in the air
 
 // Up onto its spring, facing you.
 export async function springUp(g) {
@@ -57,7 +57,7 @@ export async function springOff(g, spring) {
   const me = g.me, p = me.pose, s = me.s, j = me.jump;
   await animate(140, g, t => { me.jump = j * (1 - t); });
   putAway(me, spring);
-  fx.star(me.x + 10 * s, me.y - 9 * s, 380);
+  fx.star(me.x + 8 * s, me.y - 7 * s, 380);
   pulse(me, 'squash');
   p.eyes = 'center';
 }
@@ -76,12 +76,12 @@ export default {
     if (!me.anchor) return;
     const spring = await springUp(g);
     try {
-      for (const over of [3, 6, 9]) await bounceTo(g, spring, x, { over, ms: 260 + over * 28, wind: 90 });
-      await bounceTo(g, spring, x, { over: 15, ms: 800, wind: 260, flip: true });
+      for (const over of [3, 5, 8]) await bounceTo(g, spring, x, { over, ms: 260 + over * 28, wind: 90 });
+      await bounceTo(g, spring, x, { over: 13, ms: 780, wind: 260, flip: true });
       await springOff(g, spring);
     } finally { putAway(me, spring); setShape(me, 'normal', 'front'); }
     p.eyes = 'closed';
-    if (chance(0.5)) fx.heart(me.x, me.y - 18 * s, s);
+    if (chance(0.5)) fx.heart(me.x, me.y - (me.shapes.normal.bh + 4) * s, s);
     await wait(700, g);
     p.eyes = 'center';
   },
@@ -90,7 +90,7 @@ export default {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);
     p.eyes = dir > 0 ? 'right' : 'left';
-    miteTo(g, mite, me.x + dir * 18 * s, 700).catch(() => {});
+    miteTo(g, mite, me.x + dir * 15 * s, 700).catch(() => {});
     const spring = await springUp(g);
     try {
       p.eyes = dir > 0 ? 'right' : 'left';
@@ -98,7 +98,7 @@ export default {
       await animate(420, g, t => { me.jump = lerp(SIT, 0.5, t) * s; me.rot = 0.04 * Math.sin(t * Math.PI * 10) * t; });
       me.rot = 0;
       // ...and boing, up and right down on top of it.
-      await bounceTo(g, spring, () => mite.x, { over: 17, ms: 640, wind: 60 });
+      await bounceTo(g, spring, () => mite.x, { over: 15, ms: 620, wind: 60 });
       mite.hit = 1;
       fx.burst(me.x, me.y - s, s, [...DUST, mite.colors[0]], 14, 12, 20, 400);
       killMite(mite);

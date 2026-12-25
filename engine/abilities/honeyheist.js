@@ -21,7 +21,6 @@ import { roomBeside } from './roombeside.js';
 import { shove } from './weapons.js';
 import { turnTo } from './jump.js';
 import { jarProp, drips, JAR_W, JAR_H } from './honeyjar.js';
-import { asOne } from './company.js';
 
 const AGAIN = 3 * 60000;         // at most once in this long (ms), at normal activity
 const HOLD = -1.1;               // both hands in front, holding the jar (radians out from hanging down)
@@ -31,7 +30,7 @@ const LEAN = 0.3;                // how far the bee leans over to the jar (radia
 // A note from the bee's hum.
 function note(B, k) {
   const s = B.s, art = NOTES[k % 2].map(([c, r]) => [c, r, k % 2 ? '#E2AA58' : '#F5BC2F']);
-  fx.emit({ kind: 'sprite', art, x: B.x + (k % 2 ? 5 : -5) * s, y: B.y - 16 * s, vx: (k % 2 ? 3 : -3) * s, vy: -9 * s, life: 1200,
+  fx.emit({ kind: 'sprite', art, x: B.x + (k % 2 ? 5 : -5) * s, y: B.y - 14 * s, vx: (k % 2 ? 3 : -3) * s, vy: -9 * s, life: 1200,
     scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
 }
 
@@ -55,7 +54,7 @@ export async function heist(gR, gB) {
     hum.catch(() => {});
     // Up tiptoes the raccoon, round to the far side of the jar.
     const q = base.geom();
-    await travelTo({ ledge: base, dx: at.x + toward * 11 * s - q.x1, rest: 'stand' }, gR);
+    await travelTo({ ledge: base, dx: at.x + toward * 10 * s - q.x1, rest: 'stand' }, gR);
     if (!R.anchor || baseOf(R.anchor).id !== base.id) { humming = false; return; }
     turnTo(R, -toward);
     await wait(300, gR);
@@ -63,9 +62,9 @@ export async function heist(gR, gB) {
     setShape(R, 'normal', 'front');
     Object.assign(R.pose, { armsFront: true, armL: HOLD, armR: HOLD, eyes: 'down' });
     const from = { ...at };
-    await animate(260, gR, t => { at.x = lerp(from.x, R.x, t); at.y = lerp(from.y, R.y - 3 * s, t); });
+    await animate(260, gR, t => { at.x = lerp(from.x, R.x, t); at.y = lerp(from.y, R.y - 2 * s, t); });
     props.delete(jar);
-    carried = jarProp(B, () => ({ x: R.x, y: R.y - 2 * s }));
+    carried = jarProp(B, () => ({ x: R.x, y: R.y - s }));
     // ...and tiptoes off with it.
     R.pose.eyes = toward > 0 ? 'right' : 'left';
     for (let n = 0; n < 3; n++) {
@@ -85,7 +84,7 @@ export async function heist(gR, gB) {
     await wait(600, gR);
     R.pose.eyes = 'down';
     // The bee comes over...
-    await travelTo({ ledge: base, dx: R.x - toward * 22 * s - base.geom().x1, rest: 'stand' }, gB);
+    await travelTo({ ledge: base, dx: R.x - toward * 20 * s - base.geom().x1, rest: 'stand' }, gB);
     turnTo(B, toward); setShape(B, 'normal', 'front');
     // ...and the jar goes down between them: "Honey?"
     const mid = (R.x + B.x) / 2;
@@ -141,7 +140,7 @@ export default {
     standHere(me);
     const due = !me.idle || clockNow() - (me.heistAt ?? -Infinity) > AGAIN * gatherings().wait;
     const bee = due && (await friendNow(g, 'bee'));
-    if (bee && hooks.playWith?.(me, [bee], asOne(([gR, gB]) => heist(gR, gB)))) { me.heistAt = clockNow(); return; }   // together from here
+    if (bee && hooks.playWith?.(me, [bee], ([gR, gB]) => heist(gR, gB))) { me.heistAt = clockNow(); return; }   // together from here
     await lookAround(g);
   },
 };

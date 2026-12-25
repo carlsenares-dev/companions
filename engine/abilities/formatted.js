@@ -15,7 +15,7 @@ import { pulse } from '../companion.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
-import { lookFor } from '../skins.js';
+import { inSkin, layOver, liesOn, takeOff } from '../look-over.js';
 import { blendHex } from '../color.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -31,29 +31,29 @@ const PICK = '#3D7FE0';          // selected text's blue
 const BUTTONS = ['B', 'I', 'U'];
 const SLANT = 0.16;              // its lean, italic (radians)
 
-// Its own typefaces: its own skins with drawings of their own.
-const typefaces = me => Object.keys(me.design.skins || {}).filter(k => me.design.skins[k].body);
+// Its own typefaces: its own skins with drawings of their own (none that somebody made for themselves).
+const typefaces = me => Object.keys(me.design.skins || {}).filter(k => me.design.skins[k].body && !k.startsWith('my-'));
 
 // Tries on its typefaces, a couple of them, and back into its own look.
 async function tryOn(g) {
-  const me = g.me, p = me.pose, own = me.look, keys = typefaces(me);
+  const me = g.me, p = me.pose, keys = typefaces(me);
   if (!keys.length) return;
   const tries = [];
   while (tries.length < Math.min(3, keys.length)) { const k = pick(keys); if (!tries.includes(k)) tries.push(k); }
-  let worn = null;
+  let worn = null;                                          // the one it has on now
   try {
     for (const key of tries) {
-      if (me.look !== (worn || own)) return;                  // its skin was changed meanwhile
-      await flip(g, () => { me.look = worn = lookFor(me.design, key); });
+      if (worn && !liesOn(me, worn)) return;                  // another skin was chosen meanwhile
+      await flip(g, () => { if (worn) takeOff(me, worn); layOver(me, worn = inSkin(key)); });
       for (const e of ['down', 'left', 'right']) { p.eyes = e; await wait(rand(380, 520), g); }
       p.eyes = 'center';
-      fx.star(me.x + 6 * me.s, me.y - 15 * me.s, 380);
+      fx.star(me.x + 5 * me.s, me.y - 12 * me.s, 380);
       await wait(500, g);
     }
-    await flip(g, () => { if (me.look === worn) me.look = own; });
+    await flip(g, () => takeOff(me, worn));
     await happyHop(g, 1);
   } finally {
-    if (worn && me.look === worn) me.look = own;
+    if (worn) takeOff(me, worn);
     p.eyes = 'center';
   }
 }
@@ -166,7 +166,7 @@ export async function formatted(gG, gC) {
     C.pose.eyes = G.x < C.x ? 'left' : 'right';
     // It admires itself...
     for (const e of ['down', 'left', 'right', 'center']) { G.pose.eyes = e; await wait(380, gG); }
-    fx.star(G.x + 8 * s, G.y - 16 * s, 420);
+    fx.star(G.x + 7 * s, G.y - 13 * s, 420);
     await wait(500, gG);
     // ...and shakes it all off.
     for (let k = 0; k < 4; k++) await animate(70, gG, t => { G.rot = SLANT * (1 - (k + t) / 4) + (k % 2 ? 1 : -1) * 0.05 * Math.sin(t * Math.PI); });

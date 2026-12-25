@@ -10,7 +10,7 @@ import { twistSkull } from './bonehop.js';
 export default {
   label: 'Asleep in a heap',
   sleep: {
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - 13 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       p.sit = false;

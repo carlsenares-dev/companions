@@ -33,7 +33,7 @@ const FAR = 45;                      // a ride is for somewhere at least this fa
 export const SNAIL = {
   ask: g => say(g, '?', 900),
   seated() {},
-  glee: S => fx.star(S.x + rand(-6, 6) * S.s, S.y - rand(10, 15) * S.s, 420),
+  glee: S => fx.star(S.x + rand(-5, 5) * S.s, S.y - rand(8, 12) * S.s, 420),
   async giveUp(g) {
     await lookAround(g);
     await say(g, '?', 800);
@@ -113,7 +113,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   await there;
   S.alpha = 1;
   way.seated(S, false);
-  // The friend was stopped on the way (picked up, say): it drops off in its shell.
+  // The friend didn't get there (its way was gone): it drops off in its shell.
   if (!ok || !H.anchor) { await fallDown(gS); return; }
   // There: down it hops, beside its friend, and a heart for the ride.
   const off = offTheHead(S, H);

@@ -40,7 +40,7 @@ fn bar(id: u64, monitor: &str, bounds: Rect, edge: Edge, auto_hide: bool, z: u32
 }
 
 fn desktop(monitors: Vec<Monitor>, windows: Vec<AppWindow>, taskbars: Vec<Taskbar>) -> Snapshot {
-    Snapshot { monitors, windows, taskbars, foreground: None, active: None, fullscreen: Vec::new(), spots: Vec::new(), web: Vec::new() }
+    Snapshot { monitors, windows, taskbars, ..Snapshot::default() }
 }
 
 /// Both monitors with their bottom taskbars (z 50 and 49, in front of every window).
@@ -491,4 +491,30 @@ fn spots_keep_out_of_a_cutout_like_window_tops() {
     assert!(get("win:2a:l2:t").is_none());
     // The window's own top is cut too (a point of room under the notch).
     assert_eq!(get("win:2a:1:top"), Some((665.0, 850.0, Some(1.0), None, None)));
+}
+
+#[test]
+fn the_full_screen_window_in_use_is_the_one_with_the_keyboard_that_fills_its_screen() {
+    let video = win(1, 2, Rect::new(-1920, 120, 0, 1200));
+    let mut snap = two_monitors(vec![video, win(2, 1, Rect::new(100, 100, 900, 700))]);
+    assert_eq!(snap.full_screen_in_use(), None, "nothing has the keyboard");
+    snap.foreground = Some(1);
+    assert_eq!(snap.full_screen_in_use(), None, "as big as its screen, but not full screen (maximized)");
+    snap.fullscreen = vec![LAPTOP.into()];
+    assert_eq!(snap.full_screen_in_use(), Some(1));
+    snap.foreground = Some(2);
+    assert_eq!(snap.full_screen_in_use(), None, "someone works on the other screen meanwhile");
+}
+
+#[test]
+fn what_lies_over_the_windows_is_told_in_page_pixels_where_it_is_on_the_monitor() {
+    let mut snap = two_monitors(vec![win(1, 1, Rect::new(100, 100, 900, 700))]);
+    let world = |snap: &Snapshot, id: &str| serde_json::to_value(to_world(snap, id, 0.0).unwrap()).unwrap();
+    assert!(world(&snap, PRIMARY).get("over").is_none(), "nothing there, nothing said");
+    // One on the first monitor, one across both.
+    snap.over = vec![Rect::new(200, 300, 440, 420), Rect::new(-100, 520, 80, 620)];
+    let there = |l: f64, t: f64, r: f64, b: f64| serde_json::json!({ "l": l, "t": t, "r": r, "b": b });
+    assert_eq!(world(&snap, PRIMARY)["over"], serde_json::json!([there(200.0, 300.0, 440.0, 420.0), there(0.0, 520.0, 80.0, 620.0)]));
+    assert_eq!(world(&snap, LAPTOP)["over"], serde_json::json!([there(1456.0, 320.0, 1536.0, 400.0)]));
+    assert_eq!(world(&snap, PRIMARY)["occluders"], world(&two_monitors(snap.windows.clone()), PRIMARY)["occluders"], "it hides nothing");
 }

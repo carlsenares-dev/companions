@@ -6,9 +6,10 @@
 
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
+import { inkAt, inked } from '../ink.js';
 
 export const ALL = 255;
-const N = 7;                     // a cell's size, its pixels
+export const CELL = 5;           // a cell's size, its pixels, with the line to the next one
 const FACE = { m: true, p: true };   // its face's letters, left out of a cell on its own
 
 // The letters that show `value` on its cells (white: those flash white instead of lighting), as
@@ -26,7 +27,7 @@ export function bitLetters(value, white = 0) {
 export function showBits(me, value, { white = 0 } = {}) { me.pose.swap = bitLetters(value, white); }
 
 // Where cell `bit` is in its drawing: its left column and top row.
-export const cellAt = bit => ({ col: (bit >= 4 ? 7 - bit : 3 - bit) * N, row: (bit >= 4 ? 0 : 1) * N });
+export const cellAt = bit => ({ col: (bit >= 4 ? 7 - bit : 3 - bit) * CELL, row: (bit >= 4 ? 0 : 1) * CELL });
 
 // Where cell `bit`'s top left corner is on screen when it stands at (x, y) at size s (front on).
 export function cellOrigin(me, bit, x = me.x, y = me.y, s = me.s) {
@@ -37,15 +38,16 @@ export function cellOrigin(me, bit, x = me.x, y = me.y, s = me.s) {
 // Cell `bit` on its own, as a little Bit: its pixels from the drawing it wears now (its face's
 // letters filled in with the cell's own), with two dot eyes; eyes: 'open', 'shut' or 'wide'.
 export function cellPixels(me, bit, eyes = 'open') {
-  const art = (me.look.design || me.design).body.art, at = cellAt(bit), px = [];
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    let ch = art[at.row + r][at.col + c];
-    if (ch === '.') continue;
+  const { body } = me.look.design || me.design, { art } = body, at = cellAt(bit), px = [];
+  for (let r = 0; r < CELL; r++) for (let c = 0; c < CELL; c++) {
+    let ch = art[at.row + r]?.[at.col + c];                 // (the ones at its right end and at the bottom have no line there)
+    if (!ch || ch === '.') continue;
+    const ink = inked(inkAt(body, 'front', at.col + c, at.row + r), !FACE[ch]);
     if (FACE[ch]) ch = String(bit);
-    px.push([c, r, '@' + ch]);
+    px.push([c, r, '@' + ch, ink]);
   }
-  if (eyes === 'shut') px.push([2, 4, 'E'], [4, 4, 'E']);
-  else for (const c of [2, 4]) { px.push([c, 3, 'E'], [c, 4, 'E']); if (eyes === 'wide') px.push([c, 2, 'E']); }
+  if (eyes === 'shut') px.push([1, 2, 'E'], [3, 2, 'E']);
+  else for (const c of [1, 3]) { px.push([c, 1, 'E'], [c, 2, 'E']); if (eyes === 'wide') px.push([c, 0, 'E']); }
   return px;
 }
 

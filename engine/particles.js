@@ -9,10 +9,13 @@ const list = [];
 // Removes every effect at once (the gallery starts each recording from a clean screen).
 export function clear() { list.length = 0; }
 
-// How many effects are alive (a host that paces its frames by what is on screen asks).
+// How many effects are alive.
 export const count = () => list.length;
+// How often they have to be drawn (a host that paces its frames by what is on screen asks: desktop/app/pacing.js): as
+// often as the quickest of them asks for, 'active' for one that doesn't say; null without any.
+export const redraws = () => (list.length ? ['active', 'drift'].find(level => list.some(p => (p.redraw ?? 'active') === level)) ?? 'calm' : null);
 
-// p: { kind, x, y, vx, vy, g, life, size, color }
+// p: { kind, x, y, vx, vy, g, life, size, color }, and for one that moves slowly `redraw`: 'drift' or 'calm'
 export function emit(p) { list.push({ vx: 0, vy: 0, g: 0, size: 1, ...p, born: clockNow() }); }
 
 export function puff(x, y, s, color = '#EDE7DF') {
@@ -32,7 +35,7 @@ export function burst(x, y, s, colors, n = 12, speed = 10, g = 0, life = 600) {
 // A twinkle. look: { color: its rays, core: its middle, unit: the size of its squares in screen pixels }.
 export const star = (x, y, life = 650, look = {}) => emit({ kind: 'star', x, y, life, ...look });
 export const heart = (x, y, s) => emit({ kind: 'sprite', art: HEART, x, y, vx: rand(-1.5, 1.5) * s, vy: -7 * s, life: 1100, scale: Math.max(1, Math.round(s * 0.6)) });
-export const zed = (x, y, s) => emit({ kind: 'sprite', art: ZED, x, y, vx: 2.2 * s, vy: -4.5 * s, life: 1800, scale: Math.max(1, Math.round(s * 0.55)), wobble: true });
+export const zed = (x, y, s) => emit({ kind: 'sprite', art: ZED, x, y, vx: 2.2 * s, vy: -4.5 * s, life: 1800, scale: Math.max(1, Math.round(s * 0.55)), wobble: true, redraw: 'calm' });
 
 export function sparks(x, y, s, dirX, dirY) {   // a firework rocket's trail
   for (let i = 0; i < 3; i++) {

@@ -1,0 +1,806 @@
+{
+  "id": "mantis-shrimp",
+  "name": "Kapow",
+  "group": "Critters",
+  "about": "A mantis shrimp in every color of the rainbow, and its eyes see a few more. They sit on stalks and each looks where it likes. Kapow has the quickest punch there is, so quick that the water flashes, and has never managed a gentle high five.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".wWW........WWw.",
+      "w1234......5678W",
+      "W1234.A..A.5678W",
+      ".EEE..A..A..EEE.",
+      "..tt.GGGGGG.tt..",
+      "a.tGGggggggGGt.a",
+      "aAAGGGGGGGGGGAAa",
+      ".aAGGGGmmGGGGAa.",
+      "..RRRTTTTTTRRR..",
+      ".RxxRRbbbbRxxRR.",
+      ".RxRRRvvvvRxRRR.",
+      "..rRRrpppprRRr..",
+      "...OOooooooOO..."
+    ],
+    "palette": {
+      "G": "#1FAF7E",
+      "g": "#6FE0A8",
+      "T": "#1C93A6",
+      "B": "#2F7BE8",
+      "b": "#6FB2FF",
+      "V": "#7A55E0",
+      "v": "#A98BFF",
+      "P": "#D94FC0",
+      "p": "#FF8FDD",
+      "R": "#FF4B3E",
+      "r": "#C92A34",
+      "x": "#FFB199",
+      "O": "#FF8A2B",
+      "o": "#FFC06A",
+      "Y": "#FFD63D",
+      "a": "#FF7A3D",
+      "A": "#F0476B",
+      "t": "#5C7FE8",
+      "W": "#D7D2FF",
+      "w": "#F4F1FF",
+      "E": "#A99BF0",
+      "c": "#FF7D6E",
+      "K": "#2A1D5E",
+      "L": "#7D74D6",
+      "m": "#10604E",
+      "1": "#D7D2FF",
+      "2": "#2A1D5E",
+      "3": "#2A1D5E",
+      "4": "#D7D2FF",
+      "5": "#D7D2FF",
+      "6": "#2A1D5E",
+      "7": "#2A1D5E",
+      "8": "#D7D2FF"
+    },
+    "main": "G",
+    "paint": ["G", "g", "T", "m"],
+    "eyes": {
+      "style": "none",
+      "at": [[1, 1], [11, 1]],
+      "closed": {
+        "1": "L",
+        "2": "L",
+        "3": "L",
+        "4": "L",
+        "5": "L",
+        "6": "L",
+        "7": "L",
+        "8": "L"
+      },
+      "gaze": {
+        "left": {
+          "1": "K",
+          "2": "K",
+          "3": "W",
+          "4": "W",
+          "5": "K",
+          "6": "K",
+          "7": "W",
+          "8": "W"
+        },
+        "right": {
+          "1": "W",
+          "2": "W",
+          "3": "K",
+          "4": "K",
+          "5": "W",
+          "6": "W",
+          "7": "K",
+          "8": "K"
+        }
+      }
+    },
+    "flicker": {
+      "every": 620,
+      "frames": [
+        {
+          "1": "K",
+          "2": "K",
+          "3": "W",
+          "4": "W",
+          "5": "W",
+          "6": "W",
+          "7": "K",
+          "8": "K"
+        },
+        {
+          "1": "W",
+          "2": "K",
+          "3": "K",
+          "4": "W",
+          "5": "W",
+          "6": "K",
+          "7": "K",
+          "8": "W"
+        },
+        {
+          "1": "W",
+          "2": "W",
+          "3": "K",
+          "4": "K",
+          "5": "K",
+          "6": "K",
+          "7": "W",
+          "8": "W"
+        },
+        {
+          "1": "K",
+          "2": "K",
+          "3": "W",
+          "4": "W",
+          "5": "W",
+          "6": "K",
+          "7": "K",
+          "8": "W"
+        },
+        {
+          "1": "W",
+          "2": "K",
+          "3": "K",
+          "4": "W",
+          "5": "W",
+          "6": "W",
+          "7": "K",
+          "8": "K"
+        },
+        {
+          "1": "W",
+          "2": "W",
+          "3": "K",
+          "4": "K",
+          "5": "W",
+          "6": "K",
+          "7": "K",
+          "8": "W"
+        },
+        {
+          "1": "W",
+          "2": "K",
+          "3": "K",
+          "4": "W",
+          "5": "K",
+          "6": "K",
+          "7": "W",
+          "8": "W"
+        },
+        {
+          "1": "K",
+          "2": "K",
+          "3": "W",
+          "4": "W",
+          "5": "W",
+          "6": "W",
+          "7": "K",
+          "8": "K"
+        },
+        {
+          "1": "W",
+          "2": "K",
+          "3": "K",
+          "4": "W",
+          "5": "W",
+          "6": "K",
+          "7": "K",
+          "8": "W"
+        },
+        {
+          "1": "W",
+          "2": "W",
+          "3": "K",
+          "4": "K",
+          "5": "K",
+          "6": "K",
+          "7": "W",
+          "8": "W"
+        }
+      ]
+    },
+    "arms": { "style": "none", "row": 9 },
+    "legs": { "style": "block", "cols": [3, 6, 9, 12], "width": 1, "length": 1, "color": "#FF8A2B", "foot": "#FFC06A" },
+    "head": { "cols": [5, 10], "top": 4 },
+    "clothesRow": 8,
+    "mouths": [[7, 7]],
+    "nose": [8, 6],
+    "variants": {
+      "winkl": {
+        "art": [
+          ".wWW........WWw.",
+          "wWKKW......5678W",
+          "WWKKW.A..A.5678W",
+          ".EEE..A..A..EEE.",
+          "..tt.GGGGGG.tt..",
+          "a.tGGggggggGGt.a",
+          "aAAGGGGGGGGGGAAa",
+          ".aAGGGGmmGGGGAa.",
+          "..RRRTTTTTTRRR..",
+          ".RxxRRbbbbRxxRR.",
+          ".RxRRRvvvvRxRRR.",
+          "..rRRrpppprRRr..",
+          "...OOooooooOO..."
+        ]
+      },
+      "winkr": {
+        "art": [
+          ".wWW........WWw.",
+          "w1234......WKKWW",
+          "W1234.A..A.WKKWW",
+          ".EEE..A..A..EEE.",
+          "..tt.GGGGGG.tt..",
+          "a.tGGggggggGGt.a",
+          "aAAGGGGGGGGGGAAa",
+          ".aAGGGGmmGGGGAa.",
+          "..RRRTTTTTTRRR..",
+          ".RxxRRbbbbRxxRR.",
+          ".RxRRRvvvvRxRRR.",
+          "..rRRrpppprRRr..",
+          "...OOooooooOO..."
+        ]
+      },
+      "in": {
+        "art": [
+          ".wWW........WWw.",
+          "wWWKK......KKWWW",
+          "WWWKK.A..A.KKWWW",
+          ".EEE..A..A..EEE.",
+          "..tt.GGGGGG.tt..",
+          "a.tGGggggggGGt.a",
+          "aAAGGGGGGGGGGAAa",
+          ".aAGGGGmmGGGGAa.",
+          "..RRRTTTTTTRRR..",
+          ".RxxRRbbbbRxxRR.",
+          ".RxRRRvvvvRxRRR.",
+          "..rRRrpppprRRr..",
+          "...OOooooooOO..."
+        ]
+      },
+      "out": {
+        "art": [
+          ".wWW........WWw.",
+          "wKKWW......WWKKW",
+          "WKKWW.A..A.WWKKW",
+          ".EEE..A..A..EEE.",
+          "..tt.GGGGGG.tt..",
+          "a.tGGggggggGGt.a",
+          "aAAGGGGGGGGGGAAa",
+          ".aAGGGGmmGGGGAa.",
+          "..RRRTTTTTTRRR..",
+          ".RxxRRbbbbRxxRR.",
+          ".RxRRRvvvvRxRRR.",
+          "..rRRrpppprRRr..",
+          "...OOooooooOO..."
+        ]
+      }
+    },
+    "side": {
+      "eyes": [[13, 1], [7, 2]],
+      "legs": [4, 6, 9, 11],
+      "head": { "cols": [9, 15], "top": 5 },
+      "back": { "col": 5, "rows": [8, 12] },
+      "clothesRow": 8,
+      "mouths": [[15, 7]],
+      "nose": [15, 7],
+      "art": [
+        ".............wWW..",
+        ".......wWW..w1234.",
+        "......w5678.W1234.",
+        "......W5678..EEE..",
+        ".......EEE...tt...",
+        "........ttGGGGGG..",
+        "b.......GGgggggGAa",
+        "vb.....TGGGGGGGmAA",
+        "pvb.VVBTTGGGGRR.aA",
+        "bvYRPPVBBTTTRxxR..",
+        "vbYORRPVVBBTRxRRr.",
+        "pv.YOORPPVBB.RRr..",
+        "....YYOORRPP......"
+      ],
+      "variants": {
+        "cock": {
+          "art": [
+            ".............wWW..",
+            ".......wWW..w1234.",
+            "......w5678.W1234.",
+            "......W5678..EEE..",
+            ".......EEE...tt...",
+            "........ttGGGGGG..",
+            "b.......GGgggggGAa",
+            "vb.....TGGGGGGGmAA",
+            "pvb.VVBTTGGGGGG.aA",
+            "bvYRPPVBRRRTTTT...",
+            "vbYORRPVRxxRRT....",
+            "pv.YOORPRxRRRr....",
+            "....YYOOrRRRr....."
+          ]
+        },
+        "armless": {
+          "art": [
+            ".............wWW..",
+            ".......wWW..w1234.",
+            "......w5678.W1234.",
+            "......W5678..EEE..",
+            ".......EEE...tt...",
+            "........ttGGGGGG..",
+            "b.......GGgggggGAa",
+            "vb.....TGGGGGGGmAA",
+            "pvb.VVBTTGGGGGG.aA",
+            "bvYRPPVBBTTTTTT...",
+            "vbYORRPVVBBTTT....",
+            "pv.YOORPPVBB......",
+            "....YYOORRPP......"
+          ]
+        },
+        "tap": {
+          "art": [
+            ".............wWW..",
+            ".......wWW..w1234.",
+            "......w5678.W1234.",
+            "......W5678..EEE..",
+            ".......EEE...tt...",
+            "........ttGGGGGG..",
+            "b.......GGgggRRRAa",
+            "vb.....TGGGGRxxRRA",
+            "pvb.VVBTTGGGRxRRRA",
+            "bvYRPPVBBTTTRRRRr.",
+            "vbYORRPVVBBTTrrr..",
+            "pv.YOORPPVBB......",
+            "....YYOORRPP......"
+          ]
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "patter",
+    "pace": 1.4,
+    "travel": [
+      "punchoff"
+    ],
+    "attack": "flashpunch",
+    "sleep": "oneeyeopen",
+    "idle": ["gentlefive", "secretcolors", "eyesmeet"]
+  },
+  "skins": {
+    "fighter": {
+      "label": "Prizefighter",
+      "colors": {
+        "G": "#2F6FD6",
+        "g": "#7DB2FF",
+        "T": "#1D4BA0",
+        "m": "#0F2D66",
+        "h": "#F4F1EA",
+        "H": "#D9D3C6",
+        "y": "#FFC93A",
+        "Y": "#FFD63D",
+        "z": "#FFF0A8",
+        "q": "#E8452F",
+        "U": "#B8892A"
+      },
+      "body": {
+        "art": [
+          ".wWW........WWw.",
+          "w1234......5678W",
+          "W1234.A..A.5678W",
+          ".EEE..A..A..EEE.",
+          "..tt.GGGGGG.tt..",
+          "a.tqqqqqqqqqqt.a",
+          "aAAGGGGGGGGGGAAa",
+          ".aAGGGGmmGGGGAa.",
+          "..RRRTTTTTTRRR..",
+          ".RxxRRbbbbRxxRR.",
+          ".RxRRRyyyyRxRRR.",
+          "..rRRryzzyrRRr..",
+          "...OOUyzzyUOO..."
+        ],
+        "variants": {
+          "winkl": {
+            "art": [
+              ".wWW........WWw.",
+              "wWKKW......5678W",
+              "WWKKW.A..A.5678W",
+              ".EEE..A..A..EEE.",
+              "..tt.GGGGGG.tt..",
+              "a.tqqqqqqqqqqt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aAGGGGmmGGGGAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRyyyyRxRRR.",
+              "..rRRryzzyrRRr..",
+              "...OOUyzzyUOO..."
+            ]
+          },
+          "winkr": {
+            "art": [
+              ".wWW........WWw.",
+              "w1234......WKKWW",
+              "W1234.A..A.WKKWW",
+              ".EEE..A..A..EEE.",
+              "..tt.GGGGGG.tt..",
+              "a.tqqqqqqqqqqt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aAGGGGmmGGGGAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRyyyyRxRRR.",
+              "..rRRryzzyrRRr..",
+              "...OOUyzzyUOO..."
+            ]
+          },
+          "in": {
+            "art": [
+              ".wWW........WWw.",
+              "wWWKK......KKWWW",
+              "WWWKK.A..A.KKWWW",
+              ".EEE..A..A..EEE.",
+              "..tt.GGGGGG.tt..",
+              "a.tqqqqqqqqqqt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aAGGGGmmGGGGAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRyyyyRxRRR.",
+              "..rRRryzzyrRRr..",
+              "...OOUyzzyUOO..."
+            ]
+          },
+          "out": {
+            "art": [
+              ".wWW........WWw.",
+              "wKKWW......WWKKW",
+              "WKKWW.A..A.WWKKW",
+              ".EEE..A..A..EEE.",
+              "..tt.GGGGGG.tt..",
+              "a.tqqqqqqqqqqt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aAGGGGmmGGGGAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRyyyyRxRRR.",
+              "..rRRryzzyrRRr..",
+              "...OOUyzzyUOO..."
+            ]
+          }
+        },
+        "side": {
+          "eyes": [[13, 1], [7, 2]],
+          "legs": [4, 6, 9, 11],
+          "head": { "cols": [9, 15], "top": 5 },
+          "back": { "col": 5, "rows": [8, 12] },
+          "clothesRow": 8,
+          "mouths": [[15, 7]],
+          "nose": [15, 7],
+          "art": [
+            ".............wWW..",
+            ".......wWW..w1234.",
+            "......w5678.W1234.",
+            "......W5678..EEE..",
+            ".......EEE...tt...",
+            "........ttGGGGGG..",
+            "b.......qqqqqqqqAa",
+            "vb....qTGGGGGGGmAA",
+            "pvb.VVqTTGGGGRR.aA",
+            "bvYRPPVyyyTTRxxR..",
+            "vbYORRPVyzyTRxRRr.",
+            "pv.YOORPPyyU.RRr..",
+            "....YYOORRPP......"
+          ],
+          "variants": {
+            "cock": {
+              "art": [
+                ".............wWW..",
+                ".......wWW..w1234.",
+                "......w5678.W1234.",
+                "......W5678..EEE..",
+                ".......EEE...tt...",
+                "........ttGGGGGG..",
+                "b.......qqqqqqqqAa",
+                "vb....qTGGGGGGGmAA",
+                "pvb.VVqTTGGGGGG.aA",
+                "bvYRPPVyRRRTTTT...",
+                "vbYORRPVRxxRRT....",
+                "pv.YOORPRxRRRr....",
+                "....YYOOrRRRr....."
+              ]
+            },
+            "armless": {
+              "art": [
+                ".............wWW..",
+                ".......wWW..w1234.",
+                "......w5678.W1234.",
+                "......W5678..EEE..",
+                ".......EEE...tt...",
+                "........ttGGGGGG..",
+                "b.......qqqqqqqqAa",
+                "vb....qTGGGGGGGmAA",
+                "pvb.VVqTTGGGGGG.aA",
+                "bvYRPPVyyyTTTTT...",
+                "vbYORRPVyzyTTT....",
+                "pv.YOORPPyyU......",
+                "....YYOORRPP......"
+              ]
+            },
+            "tap": {
+              "art": [
+                ".............wWW..",
+                ".......wWW..w1234.",
+                "......w5678.W1234.",
+                "......W5678..EEE..",
+                ".......EEE...tt...",
+                "........ttGGGGGG..",
+                "b.......qqqqqRRRAa",
+                "vb....qTGGGGRxxRRA",
+                "pvb.VVqTTGGGRxRRRA",
+                "bvYRPPVyyyTTRRRRr.",
+                "vbYORRPVyzyTTrrr..",
+                "pv.YOORPPyyU......",
+                "....YYOORRPP......"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "neon": {
+      "label": "Neon",
+      "colors": {
+        "G": "#1C1A3A",
+        "g": "#38FFB2",
+        "T": "#2B2856",
+        "m": "#38FFB2",
+        "B": "#1F1D45",
+        "b": "#35C8FF",
+        "V": "#26204F",
+        "v": "#A273FF",
+        "P": "#32194F",
+        "p": "#FF5ADB",
+        "c": "#FF4D7E",
+        "r": "#8F1450",
+        "R": "#FF2E74",
+        "x": "#FFD6E6",
+        "O": "#3A1D3F",
+        "o": "#FF9A3C",
+        "Y": "#FFE14A",
+        "a": "#35C8FF",
+        "A": "#6A7BFF",
+        "t": "#38FFB2",
+        "W": "#FFF7C9",
+        "w": "#FFFFFF",
+        "E": "#FFE14A",
+        "K": "#1C1A3A",
+        "L": "#7F7A3F",
+        "legs": "#38FFB2",
+        "feet": "#38FFB2",
+        "1": "#FFF7C9",
+        "4": "#FFF7C9",
+        "5": "#FFF7C9",
+        "8": "#FFF7C9",
+        "2": "#1C1A3A",
+        "3": "#1C1A3A",
+        "6": "#1C1A3A",
+        "7": "#1C1A3A"
+      }
+    },
+    "zebra": {
+      "label": "Zebra shrimp",
+      "colors": {
+        "G": "#EADBB8",
+        "g": "#FFF6DC",
+        "T": "#5B3E2B",
+        "m": "#5B3E2B",
+        "B": "#EADBB8",
+        "b": "#F6EACB",
+        "V": "#6B4A33",
+        "v": "#7C5940",
+        "P": "#EADBB8",
+        "p": "#F6EACB",
+        "c": "#7C5940",
+        "R": "#C98B4E",
+        "r": "#8E5C30",
+        "x": "#F6D9A8",
+        "O": "#EADBB8",
+        "o": "#F6EACB",
+        "Y": "#6B4A33",
+        "a": "#C98B4E",
+        "A": "#8E5C30",
+        "t": "#C9B083",
+        "legs": "#C98B4E",
+        "feet": "#EADBB8"
+      },
+      "body": {
+        "art": [
+          ".wWW........WWw.",
+          "w1234......5678W",
+          "W1234.A..A.5678W",
+          ".EEE..A..A..EEE.",
+          "..tt.TGTTGT.tt..",
+          "a.tGGTgTTgTGGt.a",
+          "aAAGGGGGGGGGGAAa",
+          ".aATGGGmmGGGTAa.",
+          "..RRRTTTTTTRRR..",
+          ".RxxRRbbbbRxxRR.",
+          ".RxRRRvvvvRxRRR.",
+          "..rRRrpppprRRr..",
+          "...OOooooooOO..."
+        ],
+        "variants": {
+          "winkl": {
+            "art": [
+              ".wWW........WWw.",
+              "wWKKW......5678W",
+              "WWKKW.A..A.5678W",
+              ".EEE..A..A..EEE.",
+              "..tt.TGTTGT.tt..",
+              "a.tGGTgTTgTGGt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aATGGGmmGGGTAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRvvvvRxRRR.",
+              "..rRRrpppprRRr..",
+              "...OOooooooOO..."
+            ]
+          },
+          "winkr": {
+            "art": [
+              ".wWW........WWw.",
+              "w1234......WKKWW",
+              "W1234.A..A.WKKWW",
+              ".EEE..A..A..EEE.",
+              "..tt.TGTTGT.tt..",
+              "a.tGGTgTTgTGGt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aATGGGmmGGGTAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRvvvvRxRRR.",
+              "..rRRrpppprRRr..",
+              "...OOooooooOO..."
+            ]
+          },
+          "in": {
+            "art": [
+              ".wWW........WWw.",
+              "wWWKK......KKWWW",
+              "WWWKK.A..A.KKWWW",
+              ".EEE..A..A..EEE.",
+              "..tt.TGTTGT.tt..",
+              "a.tGGTgTTgTGGt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aATGGGmmGGGTAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRvvvvRxRRR.",
+              "..rRRrpppprRRr..",
+              "...OOooooooOO..."
+            ]
+          },
+          "out": {
+            "art": [
+              ".wWW........WWw.",
+              "wKKWW......WWKKW",
+              "WKKWW.A..A.WWKKW",
+              ".EEE..A..A..EEE.",
+              "..tt.TGTTGT.tt..",
+              "a.tGGTgTTgTGGt.a",
+              "aAAGGGGGGGGGGAAa",
+              ".aATGGGmmGGGTAa.",
+              "..RRRTTTTTTRRR..",
+              ".RxxRRbbbbRxxRR.",
+              ".RxRRRvvvvRxRRR.",
+              "..rRRrpppprRRr..",
+              "...OOooooooOO..."
+            ]
+          }
+        },
+        "side": {
+          "eyes": [[13, 1], [7, 2]],
+          "legs": [4, 6, 9, 11],
+          "head": { "cols": [9, 15], "top": 5 },
+          "back": { "col": 5, "rows": [8, 12] },
+          "clothesRow": 8,
+          "mouths": [[15, 7]],
+          "nose": [15, 7],
+          "art": [
+            ".............wWW..",
+            ".......wWW..w1234.",
+            "......w5678.W1234.",
+            "......W5678..EEE..",
+            ".......EEE...tt...",
+            "........ttTGGTTG..",
+            "b.......GTggTTgGAa",
+            "vb.....TGTGGTGGmAA",
+            "pvb.VVBTTGGGGRR.aA",
+            "bvYRPPVBBTTTRxxR..",
+            "vbYORRPVVBBTRxRRr.",
+            "pv.YOORPPVBB.RRr..",
+            "....YYOORRPP......"
+          ],
+          "variants": {
+            "cock": {
+              "art": [
+                ".............wWW..",
+                ".......wWW..w1234.",
+                "......w5678.W1234.",
+                "......W5678..EEE..",
+                ".......EEE...tt...",
+                "........ttTGGTTG..",
+                "b.......GTggTTgGAa",
+                "vb.....TGTGGTGGmAA",
+                "pvb.VVBTTGGGGGG.aA",
+                "bvYRPPVBRRRTTTT...",
+                "vbYORRPVRxxRRT....",
+                "pv.YOORPRxRRRr....",
+                "....YYOOrRRRr....."
+              ]
+            },
+            "armless": {
+              "art": [
+                ".............wWW..",
+                ".......wWW..w1234.",
+                "......w5678.W1234.",
+                "......W5678..EEE..",
+                ".......EEE...tt...",
+                "........ttTGGTTG..",
+                "b.......GTggTTgGAa",
+                "vb.....TGTGGTGGmAA",
+                "pvb.VVBTTGGGGGG.aA",
+                "bvYRPPVBBTTTTTT...",
+                "vbYORRPVVBBTTT....",
+                "pv.YOORPPVBB......",
+                "....YYOORRPP......"
+              ]
+            },
+            "tap": {
+              "art": [
+                ".............wWW..",
+                ".......wWW..w1234.",
+                "......w5678.W1234.",
+                "......W5678..EEE..",
+                ".......EEE...tt...",
+                "........ttTGGTTG..",
+                "b.......GTggTRRRAa",
+                "vb.....TGTGGRxxRRA",
+                "pvb.VVBTTGGGRxRRRA",
+                "bvYRPPVBBTTTRRRRr.",
+                "vbYORRPVVBBTTrrr..",
+                "pv.YOORPPVBB......",
+                "....YYOORRPP......"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "candy": {
+      "label": "Cotton candy",
+      "colors": {
+        "G": "#FFB7DA",
+        "g": "#FFE1F0",
+        "T": "#F58FC4",
+        "m": "#C65591",
+        "B": "#A9D8FF",
+        "b": "#D3ECFF",
+        "V": "#C9B8FF",
+        "v": "#E2D9FF",
+        "P": "#FFC2E6",
+        "p": "#FFE0F2",
+        "c": "#FFD2C2",
+        "R": "#FF9CB8",
+        "r": "#E8749A",
+        "x": "#FFFFFF",
+        "O": "#FFD3A8",
+        "o": "#FFE9CF",
+        "Y": "#FFF3B0",
+        "a": "#A9D8FF",
+        "A": "#C9B8FF",
+        "t": "#F58FC4",
+        "legs": "#C9B8FF",
+        "feet": "#A9D8FF"
+      }
+    }
+  }
+}

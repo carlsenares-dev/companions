@@ -105,6 +105,7 @@ function lightUpTo(L, u) {
 async function slide(spot, g) {
   const me = g.me, p = me.pose, s = me.s;
   let end = spotPoint(me, spot);
+  if (!end) return;
   const dir = Math.abs(end.x - me.x) > s ? Math.sign(end.x - me.x) : me.x > env.W / 2 ? -1 : 1;
   const top = { x: me.x - dir * 3 * s, y: me.y }, bottom = { x: end.x + dir * 10 * s, y: end.y };
   let L = null;
@@ -171,8 +172,8 @@ export default {
     if (!spotPoint(me, spot)) return;
     // Falling with nothing under it: the candy cane instead (a little drop it just takes).
     if (!start?.geom()) {
-      const to = () => spotPoint(me, spot), toScale = spotScale(me, spot);
-      if (to() && to().y - me.y < SMALL_DROP * me.s) await jump(g, to, { toScale, crouch: 0, fist: false });
+      const to = () => spotPoint(me, spot), toScale = spotScale(me, spot), at = to();
+      if (at && at.y - me.y < SMALL_DROP * me.s) await jump(g, to, { toScale, crouch: 0, fist: false });
       else await pogoTo(g, to, { toScale, grounded: false });
       return;
     }

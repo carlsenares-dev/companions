@@ -1,0 +1,205 @@
+// The paint of a skin in animations that somebody began with a ready one (engine/beginnings.js): there it is known which square is which, and
+// not guessed from the colors (engine/play-paint.js).
+//   node --test tools/ready-paint.test.mjs
+import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mainOf, standsAtRest, underLimb } from '../engine/at-rest.js';
+import { drawingOf } from '../engine/drawings.js';
+import { layPlays, withoutPlays } from '../engine/lay-plays.js';
+import { cleanOwnSkin } from '../engine/own-file.js';
+import { fitSkin } from '../engine/own-skin.js';
+import { colorOf } from '../engine/pixels.js';
+import { paintPictures } from '../engine/play-paint.js';
+import { shapeIn } from '../engine/play-pictures.js';
+import { buildCompanion } from '../engine/rig.js';
+import { lookFor } from '../engine/skins.js';
+import { figureOf, standingFigure } from '../engine/standing.js';
+import { begin, beginnings, readyPictures } from '../engine/beginnings.js';
+import { openColoring } from '../maker/coloring.js';
+import { createPlayWork } from '../maker/editor/play-work.js';
+import { build } from '../maker/plans/free.js';
+import { PAINT_LETTERS, addSkin, cleanSource, keepPlay, paint as paintOn, playToOpen, replaceSkin } from '../maker/source.js';
+import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
+import { playId } from './lib/made-plays.mjs';
+import { skinId } from './lib/made-skins.mjs';
+
+const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')), shapes = read('../maker/shapes.json');
+const ID = skinId(1), ANEW = '#0badf0', [SLEEVE, SOCK, NOSE, BELT] = ['#e6007e', '#00b7c3', '#ff0000', '#ffd000'], STRIPES = ['#e6007e', '#00b7c3', '#ff0000', '#ffd000', '#7b2ff7', '#2f9e5b', '#c04020', '#404040', '#8090ff', '#a0a000'];
+const made = source => build(source, { name: 'Pebble' }), bare = source => made({ ...source, plays: undefined, follows: undefined, skins: undefined, picks: {} }).design;
+
+// What the engine draws of it in a skin: "column,row" -> color, counted as when it stands. play, i: that picture.
+function shown(design, view, play, i, key = ID) {
+  const look = lookFor(design, key), { design: still, pose } = standsAtRest(look.design || design, view), out = new Map();
+  const { layers } = buildCompanion(still, { ...pose, eyeColors: look.eyes, ...(play && { variant: play.steps[i][0], ...shapeIn(design, play, i) }) }, 0);
+  const put = (c, r, [, , tag, ink]) => out.set(`${c},${r}`, colorOf(tag, c, r, 0, look, ink).slice(0, 7).toLowerCase());
+  for (const { px, limb } of layers) if (px) for (const q of px) put(q[0], q[1], q); else for (const [c, r, at] of underLimb(limb)) put(c, r, limb.px[at]);
+  return out;
+}
+const pictures = design => design.plays[0].steps.map((_, i) => shown(design, design.plays[0].view, design.plays[0], i));
+const moved = (squares, [dc, dr]) => new Map([...squares].map(([at, color]) => { const [c, r] = at.split(',').map(Number); return [`${c + dc},${r + dr}`, color]; }));
+const differing = (one, other) => [...new Set([...one.keys(), ...other.keys()])].filter(at => one.get(at) !== other.get(at)).sort();
+const placesOf = (squares, color) => [...squares].filter(([, one]) => one === color).map(([at]) => at).sort();
+// Whether all that has this color is there as at rest, or all of it a row further down.
+const isWhole = (now, rest, color) => placesOf(rest, color).length > 0 && [0, 1].some(by => String(placesOf(now, color)) === String(placesOf(moved(rest, [0, by]), color)));
+
+// The source with a skin that `colors` paints: paint(a question about each square, color), for each drawing.
+function dressed(source, colors, id = ID) {
+  const it = openColoring(bare(source), { id, name: 'Mine' });
+  for (const { key, on } of it.drawings()) colors({ key, on, paint: (is, color) => it.paint(key, on.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && is(c, r) ? [[c, r]] : []))), color) });
+  return addSkin(source, it.result());
+}
+const inStripes = ({ key, paint }) => { if (key === 'front') STRIPES.forEach((color, i) => paint((_, r) => r === 3 * i, color)); };
+const inClothes = ({ key, on, paint }) => {
+  if (/^arm/.test(key)) paint((_, r) => r < 3, SLEEVE);
+  if (/^leg/.test(key)) paint((_, r) => r > on.length - 3, SOCK);
+  if (key === 'front') paint((c, r) => r === 5 && (c === 5 || c === 6), NOSE);
+};
+// The source with an animation as the editor begins it.
+function begun(source, way, view = 'front', as = 'idle') {
+  const work = createPlayWork({ ...playToOpen(source, made(source).design), id: playId(1), as, name: way });
+  work.look(view);
+  work.begin(way);
+  return keepPlay(source, work.result().out).source;
+}
+// That source with other pictures: change(rows as lists of letters, which picture, the letter of a new color).
+function changed(source, change) {
+  const [play] = source.plays, fresh = [...PAINT_LETTERS].find(ch => !Object.hasOwn(source.colors, ch));
+  const next = cleanSource({ ...source, colors: { ...source.colors, [fresh]: ANEW }, plays: [{ ...play, pictures: play.pictures.map((one, i) => { const rows = one.art.map(row => [...row]); return { ...one, art: (change(rows, i, fresh) ?? rows).map(row => row.join('')) }; }) }] });
+  assert.ok(next?.plays, 'an animation');
+  return next;
+}
+
+// In one color but for its eyes, with straight sides and a flat top: with a row less nearly all of it is where it was.
+const box = drawing(Array.from({ length: 28 }, (_, r) => Array.from({ length: 16 }, (_, c) => ((r === 9 || r === 10) && (c === 4 || c === 11) ? 'K' : 'B')).join('')), { kind: 'floats', colors: { B: '#3db4f5', K: '#1b2a40' }, eyes: marked([4, 9, 4, 10], [11, 9, 11, 10]) });
+const blob = cleanSource(shapes.blob), jellyfish = cleanSource(shapes.jellyfish), bit = cleanSource(read('./maker/bit.json'));
+const person = drawing(['...HHHHHH...', '..HHHHHHHH..', '..HSSSSSSH..', '..SSKSSKSS..', '..SSKSSKSS..', '...SSSSSS...', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.SSRRRRRRSS.', '...TTTTTT...', '...TT..TT...', '...TT..TT...', '...OO..OO...'], { kind: 'legs',
+  colors: { H: '#5a3a22', S: '#f0c49a', K: '#1b2a40', R: '#e0a030', T: '#3d5a80', O: '#33272a' }, eyes: marked([4, 3, 4, 4], [7, 3, 7, 4]), legs: marked([3, 11, 4, 13], [7, 11, 8, 13]), arms: marked([1, 6, 2, 9], [9, 6, 10, 9]) });
+
+test('a tall one in one color without legs has its whole skin in every picture of a breath and a hop', () => {
+  for (const way of ['breathe', 'hop']) {
+    const { design } = made(begun(dressed(box, inStripes), way)), rest = shown(design, 'front'), all = pictures(design);
+    assert.equal(all.length, way === 'hop' ? 6 : 2);
+    for (const i of way === 'hop' ? [1, 5] : [1]) assert.deepEqual(STRIPES.filter(color => !isWhole(all[i], rest, color)), [], `${way}, picture ${i}`);
+    if (way === 'hop') assert.deepEqual([[2, 1], [3, 2], [4, 1]].flatMap(([i, up]) => differing(all[i], moved(rest, [0, -up]))), []);
+  }
+});
+
+test('one pixel colored anew in a picture moves nothing of the paint, wherever it is', () => {
+  const source = begun(dressed(blob, inStripes), 'breathe'), rest = made(source).design, was = pictures(rest)[1], { art } = source.plays[0].pictures[1];
+  assert.ok(STRIPES.slice(0, 4).every(color => isWhole(was, shown(rest, 'front'), color)));
+  const left = -Math.floor(art[0].length / 2), top = figureOf(bare(blob), 'front').lowest - art.length + 1, wrong = [];
+  let count = 0;
+  art.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch === '.') return;
+    count++;
+    const now = pictures(made(changed(source, (rows, i, fresh) => { if (i === 1) rows[r][c] = fresh; })).design)[1], at = `${left + c},${top + r}`;
+    assert.equal(now.get(at), ANEW);
+    if (String(differing(now, was)) !== at) wrong.push(at);
+  }));
+  assert.ok(count > 100);
+  assert.deepEqual(wrong, []);
+});
+
+test('tentacles in different colors keep them when it breathes', () => {
+  const [first, middle, last] = [SLEEVE, SOCK, BELT], source = dressed(jellyfish, ({ key, paint }) => { const color = { 'hanging.0': first, 'hanging.1': middle, 'hanging.2': last }[key]; if (color) paint(() => true, color); });
+  const { design } = made(begun(source, 'breathe')), rest = shown(design, 'front'), [, down] = pictures(design), column = at => Number(at.split(',')[0]);
+  for (const color of [first, middle, last]) {
+    const its = placesOf(rest, color), now = placesOf(down, color);
+    assert.ok(its.length >= 6, color);
+    assert.deepEqual([...new Set(now.map(column))].sort(), [...new Set(its.map(column))].sort(), color);
+    assert.ok(now.length >= its.length - 2, `${now.length} of ${its.length}`);
+  }
+});
+
+test('where rows look the same, the one that goes is one without paint, and one square anew changes nothing of that', () => {
+  // (The ready breath leaves out the row in the middle between its eyes and the ground: right where a belt is.)
+  const art = begun(box, 'breathe').plays[0].pictures[1].art, stands = standingFigure(bare(box), 'front', { colors: box.colors }).art;
+  assert.equal(art.filter(row => /[^.]/.test(row)).length, stands.length - 1);
+  for (let belt = 13; belt < 26; belt++) {
+    const source = begun(dressed(box, ({ key, paint }) => { if (key === 'front') paint((_, r) => r === belt, BELT); }), 'breathe'), rest = shown(made(source).design, 'front');
+    for (const one of [source, changed(source, (rows, i, fresh) => { if (i === 1) rows[2][3] = fresh; })]) assert.ok(isWhole(pictures(made(one).design)[1], rest, BELT), `row ${belt}`);
+  }
+  // (Also when it's a square of the paint that somebody colors anew.)
+  const source = begun(dressed(box, inStripes), 'breathe'), was = pictures(made(source).design)[1];
+  for (let row = 1; row < art.length; row++) {
+    const now = pictures(made(changed(source, (rows, i, fresh) => { if (i === 1) rows[row][3] = fresh; })).design)[1];
+    assert.deepEqual(differing(now, was), placesOf(now, ANEW), `row ${row}`);
+  }
+});
+
+test('what somebody moved in a ready picture by hand is found all the same', () => {
+  const source = begun(dressed(person, inClothes), 'hop'), wide = changed(source, rows => rows.map(row => ['.', '.', ...row, '.', '.'])), rest = shown(made(source).design, 'front');
+  // All of it two columns aside, at the top of the hop.
+  const aside = pictures(made(changed(wide, (rows, i) => (i === 3 ? rows.map(row => [...row.slice(2), '.', '.']) : rows))).design)[3];
+  assert.deepEqual(differing(aside, moved(rest, [-2, -2])), []);
+  // One arm two rows up, while it stands. (Nothing is behind it.)
+  const { parts, lowest } = figureOf(bare(person), 'front'), [arm] = parts.arms, { art } = wide.plays[0].pictures[0], [left, top] = [-Math.floor(art[0].length / 2), lowest - art.length + 1], at = ({ c, r }) => [r - top, c - left];
+  const [up] = pictures(made(changed(wide, (rows, i) => { if (i) return; const its = arm.map(q => { const [r, c] = at(q); return rows[r].splice(c, 1, '.')[0]; }); arm.forEach((q, n) => { const [r, c] = at(q); rows[r - 2][c] = its[n]; }); })).design);
+  assert.deepEqual(arm.map(({ c, r }) => up.get(`${c},${r - 2}`)), arm.map(({ c, r }) => rest.get(`${c},${r}`)));
+  assert.ok(arm.some(({ c, r }) => rest.get(`${c},${r}`) === SLEEVE));
+});
+
+test('a companion that was changed a little after its animation was made keeps its paint in the old pictures', () => {
+  const source = begun(dressed(box, inStripes), 'breathe'), before = pictures(made(source).design)[1];
+  // It gets a mouth, where nothing is painted. The pictures don't have it: there it stays as it was.
+  const later = paintOn(source, 'front', [[7, 13], [8, 13], [7, 14], [8, 14]], '#7a1020'), { design } = made(later), rest = shown(design, 'front'), now = pictures(design)[1];
+  assert.equal(placesOf(rest, '#7a1020').length, 4);
+  assert.deepEqual(differing(now, before), []);
+  assert.deepEqual(STRIPES.filter(color => !isWhole(now, rest, color)), []);
+});
+
+// Of many of ours the engine draws only the pupils: the white around them is drawn, and shuts with them.
+test('the white around a pupil keeps its paint, guessed or known, when only some of it is painted', () => {
+  for (const id of ['gopher', 'duo', 'cat']) {
+    const design = read(`../companions/${id}/design.json`), { art, eyes } = design.body, figure = standingFigure(design, 'front'), play = way => ({ id: playId(1), name: way, ...begin(way, figure, { design, view: 'front', as: 'idle' }) });
+    const ink = art.map((row, r) => [...row].map((ch, c) => (Object.hasOwn(eyes.closed, ch) && (c + r) % 2 ? 'a' : '.')).join(''));
+    const { skin } = cleanOwnSkin({ id: ID, name: 'Mine', palette: design.body.palette, colors: {}, inks: { a: ANEW }, drawings: { front: { on: art.map(row => row.replaceAll(' ', '.')), ink } } });
+    for (const way of ['still', 'hop']) {
+      const { design: laid } = layPlays(design, [play(way)], { colors: figure.colors, follows: figure.follows }), fitted = { ...laid, skins: { ...laid.skins, [ID]: fitSkin(skin, design).skin } };
+      for (const ready of [undefined, view => readyPictures(design, view)]) {
+        const it = { ...fitted, skins: { ...fitted.skins, [ID]: paintPictures(fitted, ID, ready) } }, rest = placesOf(shown(it, 'front'), ANEW);
+        assert.ok(rest.length > 1, `${id}: ${rest.length} painted`);
+        pictures(it).forEach((now, i) => assert.equal(placesOf(now, ANEW).length, rest.length, `${id}, ${way}, picture ${i + 1}, ${ready ? 'known' : 'guessed'}`));
+      }
+    }
+  }
+});
+
+test('the ready pictures are asked for once for all skins, and no more of them are made than it takes', () => {
+  const source = begun(dressed(dressed(person, inClothes), inStripes, skinId(2)), 'hop'), { plays, follows, colors } = source, whole = made({ ...source, plays: undefined, follows: undefined, picks: {} }).design;
+  const { design } = layPlays(whole, plays, { colors, follows }), base = withoutPlays(design), asked = [];
+  let count = 0;
+  const ready = view => { asked.push(view); return (function* () { for (const one of readyPictures(base, view, { colors })) { count++; yield one; } })(); };
+  const painted = [ID, skinId(2)].map(id => paintPictures(design, id, ready));
+  assert.deepEqual(painted, [ID, skinId(2)].map(id => made(source).design.skins[id]));
+  // Somebody colors one square of a skin: the body is the same.
+  const { skins } = made(dressed(person, ({ paint, ...it }) => { inClothes({ ...it, paint }); if (it.key === 'front') paint((c, r) => c === 4 && r === 7, BELT); })).design;
+  assert.notDeepEqual(paintPictures({ ...design, skins }, ID, ready), painted[0]);
+  assert.deepEqual(asked, ['front']);
+  assert.ok(count < [...readyPictures(base, 'front', { colors })].length, `${count} pictures were made`);
+  assert.deepEqual(made(replaceSkin(source, { ...source.skins[0], name: 'Another' })).design.skins[skinId(2)], painted[1]);
+});
+
+test('every picture of a ready animation is one of the ready pictures, and each of its squares is where they say', () => {
+  let count = 0;
+  for (const source of [box, blob, jellyfish, bit, person, ...Array.from({ length: 30 }, (_, i) => (i % 2 ? anySource : anyWalker)(i))]) {
+    const design = bare(source), floats = source.kind === 'floats';
+    for (const view of design ? ['front', 'side'] : []) {
+      const figure = standingFigure(design, view, { colors: source.colors });
+      if (!figure) continue;
+      const { lowest, rig } = figureOf(design, view), all = [...readyPictures(design, view, { colors: source.colors })].map(({ squares, colors, others }) => [squares, ...others()].map(its => {
+        for (const { ch, place } of its.values()) if (place) { const letter = drawingOf(design.body, place.key)[place.r][place.c]; if (Object.values(colors).includes(design.body.palette[letter].toLowerCase())) assert.equal(colors[ch], design.body.palette[letter].toLowerCase()); }
+        return new Map([...its.values()].map(({ c, r, ch }) => [`${c},${r}`, colors[ch]]));
+      }));
+      for (const [first, ...others] of all) for (const other of others) assert.deepEqual(differing(first, other), [], 'another row that is gone looks the same');
+      for (const { id, as } of beginnings(figure, { design, view, floats })) for (const moment of as) for (const { art } of begin(id, figure, { design, view, floats, as: moment }).pictures) {
+        const top = (moment === 'fly' ? rig.bottom : lowest) - art.length + 1, left = -Math.floor(art[0].length / 2), its = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[`${left + c},${top + r}`, figure.colors[ch].toLowerCase()]]))));
+        assert.ok(all.some(([one]) => !differing(one, its).length), `${id} for ${moment}, from the ${view}, ${mainOf(design, view).join(' ')}`);
+        count++;
+      }
+    }
+  }
+  assert.ok(count > 300, `${count} pictures`);
+});

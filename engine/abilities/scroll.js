@@ -49,7 +49,7 @@ export default {
       // Side-on, the scroll up in front of her, and open it unrolls.
       setShape(me, 'side', 'side', dir);
       await wait(220, g);
-      const hold = () => { const f = fist(me); return { x: f.x + dir * 2 * s, y: f.y - 3 * s }; };
+      const hold = () => { const f = fist(me); return { x: f.x + dir * 3.5 * s, y: f.y - 4.5 * s }; };
       sc = scrollProp(me, chance(0.35) ? PAGES.plan : PAGES.text);
       await animate(260, g, t => { holdAt(me, 1.5 * t, Math.PI / 2); Object.assign(sc, hold()); });
       p.eyes = 'down';
@@ -63,7 +63,7 @@ export default {
       // Then it comes to her.
       p.eyes = 'wide';
       pulse(me, 'stretch');
-      const top = me.bbox ? me.bbox.t : me.y - 22 * s;
+      const top = me.bbox ? me.bbox.t : me.y - 15 * s;
       fx.star(me.x, top - 2 * s, 520);
       sparkle(me, me.x, top - 2 * s, 6, 3);
       await wait(600, g);

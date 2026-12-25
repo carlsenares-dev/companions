@@ -7,16 +7,16 @@ import { clockNow } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, chance, easeOut, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
-import { blit } from '../pixels.js';
+import { blit, square } from '../pixels.js';
 import * as fx from '../particles.js';
 import { moundOf } from './burrow.js';
 import { armCells } from './loosearm.js';
 
 const DIRT = ['#B07C46', '#8A5A32', '#6A4122'], GRASS = ['#5E9A4C', '#7DB865'];
-const HOLE = 11;                 // how wide the earth is dug up (its pixels)
+const HOLE = 10;                 // how wide the earth is dug up (its pixels)
 
 const tall = me => me.shape.bh + me.shape.leg;
-const flowerUp = me => 1 - 4.5 / tall(me);          // in the ground up to its flower
+const flowerUp = me => 1 - 3.5 / tall(me);          // in the ground up to its flower
 
 function dirt(x, y, s, n, spread = 1) {
   for (let i = 0; i < n; i++) {
@@ -27,7 +27,7 @@ function dirt(x, y, s, n, spread = 1) {
 
 // Its hand sticking up out of the ground at x, `out` (0..1) of the arm showing, leaning by `lean`.
 function handProp(me, at) {
-  const cells = armCells(me).map(([j, k, t]) => [j, -k - 1, t]), n = 5;          // upside down: the hand on top
+  const cells = armCells(me).map(([j, k, t, ink]) => square(j, -k - 1, t, ink)), n = 4;          // upside down: the hand on top
   const hand = { kind: 'gravehand', owner: me, x: at.x, y: at.y, out: 0, lean: 0 };
   hand.drawFront = now => {
     if (hand.out <= 0) return;
@@ -74,7 +74,7 @@ export async function climbOut(g, mound) {
   await animate(200, g, t => { me.sink = lerp(1, flowerUp(me), easeOut(t)); });
   await wait(260, g);
   // A hand feels about: here? there? It pats the ground.
-  const hand = handProp(me, { x: x0 + side * 7 * s, y: me.y });
+  const hand = handProp(me, { x: x0 + side * 6 * s, y: me.y });
   try {
     dirt(hand.x, me.y, s, 5, 0.4);
     await animate(150, g, t => { hand.out = easeOut(t); });
@@ -99,7 +99,7 @@ export async function climbOut(g, mound) {
     const k = Math.sin(t * Math.PI * 6);
     p.armL = -0.35 + 0.25 * k; p.armR = -0.35 - 0.25 * k;
     mound.w = HOLE * (1 - t);
-    if (chance(0.3)) dirt(x0, me.y - rand(3, 7) * s, s, 1, 0.6);
+    if (chance(0.3)) dirt(x0, me.y - rand(2, 5) * s, s, 1, 0.6);
   });
   mound.w = 0;
 }

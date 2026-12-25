@@ -24,7 +24,7 @@ export default {
       let side = 1;
       for (const [i, beats] of TUNE.entries()) {
         // Beep: a note floats up off its antenna.
-        const tip = pointOf(me, [6, 0]), color = COLORS[i % COLORS.length];
+        const tip = pointOf(me, [5, 0]), color = COLORS[i % COLORS.length];
         fx.emit({ kind: 'sprite', art: NOTES[i % 2].map(([c, r]) => [c, r, color]), x: tip.x - s, y: tip.y - 2 * s, vx: side * 3 * s, vy: -9 * s,
           life: 1200, scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
         // A bob on its wheel, rocking over to one side.
@@ -39,7 +39,7 @@ export default {
         turnTo(me, turn);
         await wait(110, g);
       }
-      fx.star(me.x + 5 * s, (me.bbox ? me.bbox.t : me.y - 18 * s), 420);
+      fx.star(me.x + 4 * s, (me.bbox ? me.bbox.t : me.y - 14 * s), 420);
       await wait(700, g);
     } finally {
       p.variant = null;

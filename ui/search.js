@@ -14,6 +14,9 @@ function hasWord(text, start) {
   return false;
 }
 
+// Whether a name has a query in it.
+export const isIn = (name, query) => plain(name).includes(plain(query.trim()));
+
 // What a query finds: `named`, those with it in their name (in the menu's language or English), id
 // or group; `described`, the others whose description has every word of it. One letter alone says
 // too little to look through descriptions.

@@ -21,7 +21,7 @@ function note(me, tune) {
   if (clockNow() < tune.next) return;
   tune.next = clockNow() + rand(350, 600);
   const s = me.s;
-  fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, pick(NOTE)]), x: me.x + rand(-8, 8) * s, y: me.y - rand(24, 28) * s,
+  fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, pick(NOTE)]), x: me.x + rand(-6, 6) * s, y: me.y - rand(17, 20) * s,
     vx: rand(-3, 3) * s, vy: -rand(4, 7) * s, life: 900, scale: Math.max(1, Math.round(s * 0.55)) });
 }
 
@@ -42,7 +42,7 @@ export default {
     turnTo(me, 0);
     let stuck = null;
     try {
-      stuck = await plantSpear(g, 11);
+      stuck = await plantSpear(g, 8);
       Object.assign(p, { armL: 'side', armR: 'side', variant: 'cheer' });
       await wait(200, g);
       // From foot to foot...
@@ -60,7 +60,7 @@ export default {
       Object.assign(p, { armL: 'up', armR: 'up', legs: 'spread' });
       let clicked = false;
       await animate(520, g, t => {
-        me.jump = 4 * 7 * me.s * t * (1 - t);
+        me.jump = 4 * 6 * me.s * t * (1 - t);
         if (!clicked && t > 0.45) { clicked = true; p.legs = 'stand'; fx.star(me.x, me.y - me.jump + me.s, 380); fx.burst(me.x, me.y - me.jump, me.s, ['#FFFFFF', '#FFE98A'], 5, 6, 0, 240); }
       });
       me.jump = 0;

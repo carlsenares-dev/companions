@@ -10,8 +10,8 @@ import { env } from '../core.js';
 import { props } from '../stage.js';
 import { bodyPoint } from './snooze.js';
 
-const ROOT = [0, 5];             // where it grows, in the side view
-const BLADE = 6, MAST = 3;       // the propeller: each blade, and how far it stands off the pig (its pixels)
+const ROOT = [0, 4];             // where it grows, in the side view
+const BLADE = 5, MAST = 2;       // the propeller: each blade, and how far it stands off the pig (its pixels)
 const TURNS = 4;                 // the spring's, at most
 
 const tint = (me, tag) => me.look.color(tag, 0, 0, 0);

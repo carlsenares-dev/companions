@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companions: the live preview</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#D3DFEC, #2A445F); }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: light-dark(#F1F6FB, #0F1C2B); color: light-dark(#122030, #E9F1FA); }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
+  #place { width: 340px; height: 220px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0 0 12px; }
+  #log { height: 220px; overflow: auto; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The live preview</h1>
+  <p>The small frame of <code>maker/stage.html</code>, as an editor uses it. It takes the companions that come with the app.</p>
+  <div class="row">
+    <label>Companion <select id="companion"></select></label>
+    <label>Size <select id="size"><option>340x220<option>340x200<option>320x130</select></label>
+    <label>Behind it <select id="ground"><option>light<option>dark<option>checkered</select></label>
+  </div>
+  <div id="place"></div>
+  <div class="row">
+    <label>Hat <select id="hat"></select></label>
+    <label>Skin <select id="skin"></select></label>
+    <label>Move <select id="move"></select></label>
+    <button id="play">Show me</button>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="tour" checked> Tour</label>
+    <label><input type="checkbox" id="rest"> Covered</label>
+    <button id="many">Change it 60 times in 3 seconds</button>
+    <button id="toggle">Close</button>
+  </div>
+  <pre id="log" aria-label="What it answers"></pre>
+</main>
+<script type="module" src="stage.js"></script>
+</body>
+</html>

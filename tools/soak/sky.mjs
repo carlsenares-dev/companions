@@ -33,7 +33,10 @@ const designs = Object.fromEntries(await Promise.all(ids.map(async id => [id, aw
 await loadAbilities(designs);
 
 const SLOWEST = 6500;                    // ms a trip may take (Anansi, the widest, needs 6300 across a big screen)
-const SEEN = 0.1;                        // so much of it can always be seen
+const FAINT = 0.05;                      // (fainter than that, it's as good as gone)
+const SEEN = 0.1;                        // so much of it can always be seen,
+const BLINK = 10;                        // but for a single frame among so many
+const THIN = { spark: BLINK - 1 };       // (or a few: a thin star, of which only the tip is over the sill for a moment)
 const REST = { legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', blink: false };
 
 // Plays trips [{ id, from, to, at, stopAt }] (a place: [surface's id, or 'floor', x]) until all have ended.
@@ -52,7 +55,7 @@ async function play({ W, H, s, seed: from, ledges, trips, onFrame, move, go, max
     : { ledge: discoverLedges().find(q => q.id === id), dx: x - ledges.find(q => q.id === id).x1, rest: 'stand' });
   const all = trips.map(t => { const me = makeCompanion(designs[t.id], s); arrive(me, spot(t.from)); snapShape(me); return me; });
   cast.splice(0, cast.length, ...all);
-  const out = trips.map(() => ({ started: null, goal: null, took: null, cancelled: false, stopped: false, sailing: false }));
+  const out = trips.map(() => ({ started: null, goal: null, took: null, cancelled: false, stopped: false, sailing: false, off: 0 }));
   const draw = () => { env.ctx = new BoundsCanvas().getContext('2d'); drawStage(now); for (const me of all) drawCompanion(me, now); drawStageFront(now); fx.draw(now); };
   const step = async () => { const due = frames; frames = []; for (const cb of due) cb(now); await setImmediate(); };
   try {
@@ -66,7 +69,7 @@ async function play({ W, H, s, seed: from, ledges, trips, onFrame, move, go, max
           o.goal = { id: to.ledge.id, dx: to.dx };             // (along its surface, which may be moved meanwhile)
           go(to, startRun(all[i]), 'skywindows').then(() => { o.took = now - o.started; }, e => { if (e instanceof Cancelled) o.cancelled = true; else failed = e; });
         }
-        if (trip.stopAt != null && !o.stopped && t >= trip.stopAt) {
+        if (trip.stopAt != null && !o.stopped && !o.cancelled && o.took === null && t >= trip.stopAt) {
           o.stopped = true;
           o.sailing = [...props].some(p => p.kind === 'skyshadow' && p.owner === all[i]);   // (cut short from its first title bar to its last)
           all[i].gen++;
@@ -78,7 +81,13 @@ async function play({ W, H, s, seed: from, ledges, trips, onFrame, move, go, max
       for (const q of waiting) if (q.at <= now) q.cb(); else timers.push(q);
       await step();
       if (failed) throw failed;
-      for (const me of all) { morph(me, now); const pt = me.anchor && !me.moving && spotPoint(me, me.anchor); if (pt) Object.assign(me, pt); }
+      all.forEach((me, i) => {
+        morph(me, now);
+        const pt = me.anchor && spotPoint(me, me.anchor);
+        if (!pt || (me.moving && out[i].took === null)) return;
+        if (out[i].took !== null) out[i].off = Math.max(out[i].off, Math.hypot(pt.x - me.x, pt.y - me.y));      // (the app would show that as a jump)
+        Object.assign(me, pt);
+      });
       draw();
       onFrame(all, now);
     }
@@ -141,7 +150,7 @@ export const tally = () => ({ arrived: 0, cut: 0, hops: 0, cutHops: 0, times: []
 
 // Plays one screen with its trips (as randomTrips makes them) and gives what was wrong with them.
 export async function tryOne(trip, count = tally(), go = travelTo) {
-  const { W, H, s, trips } = trip, said = new Set(), findings = [], byWindow = new Set();
+  const { W, H, s, trips } = trip, said = new Set(), findings = [], byWindow = new Set(), unseen = new Map();
   const bad = (kind, more = '') => { if (!said.has(kind)) { said.add(kind); findings.push(`${kind}${more && ` ${more}`}: ${JSON.stringify(trip)}`); } };
   try {
     const { out, all, left } = await play({ ...trip, go, move: trip.moving ? slide(W, s) : undefined, onFrame(who, now) {
@@ -150,7 +159,9 @@ export async function tryOne(trip, count = tally(), go = travelTo) {
         if (open.length) byWindow.add(me);
         if (open.length > 4) bad('more than four windows at once');
         if (![me.x, me.y, me.rot, me.s, me.alpha].every(Number.isFinite)) bad('not a number');
-        if (me.alpha === 0 && showing(me, open, now, W, H) < SEEN) bad('nobody can see it', me.design.id);
+        const gone = me.alpha < FAINT && showing(me, open, now, W, H) < SEEN;
+        unseen.set(me, [...(unseen.get(me) || []), gone].slice(-BLINK));
+        if (unseen.get(me).filter(Boolean).length > (THIN[me.design.id] ?? 1)) bad('nobody can see it', `(${me.design.id})`);
       }
     } });
     out.forEach((o, i) => {
@@ -164,15 +175,17 @@ export async function tryOne(trip, count = tally(), go = travelTo) {
         if (used) count.times.push(o.took);
         if (o.took > SLOWEST) bad('too slow', `${name} ${o.took} ms`);
         const at = me.anchor, g = at?.ledge.geom();
+        if (me.moving) bad('still on its way', name);
         if (!g) bad('no place', name);
         else {
-          if (Math.abs(g.x1 + at.dx - me.x) > 3 || Math.abs(g.y - me.y) > 3) bad('off its place', name);
+          if (o.off > 3) bad('off its place', `${name} by ${Math.round(o.off)}`);
           if (at.ledge.id !== o.goal.id || Math.abs(at.dx - o.goal.dx) > 3) bad('not where it was going', `${name} on ${at.ledge.id} at ${Math.round(at.dx)}, not ${o.goal.id} at ${Math.round(o.goal.dx)}`);
         }
         for (const [k, v] of Object.entries(REST)) if (me.pose[k] !== v) bad('left in a pose', `${name} ${k} ${me.pose[k]}`);
       }
       // (Cut short in the hop to a surface that moved away at the very end, it is in the air: the runtime sees to that.)
-      if (used && (!o.cancelled || o.sailing) && trips.length === 1 && (me.alpha !== 1 || me.rot !== 0 || me.jump !== 0 || me.rotAround !== 'feet' || me.tint)) bad('left crooked', `${name} alpha ${me.alpha} rot ${me.rot} jump ${me.jump}`);
+      const hopping = o.cancelled && !o.sailing;
+      if (used && trips.length === 1 && (me.alpha !== 1 || me.rot !== 0 || (me.jump !== 0 && !hopping) || me.rotAround !== 'feet' || me.tint)) bad('left crooked', `${name} alpha ${me.alpha} rot ${me.rot} jump ${me.jump}`);
     });
     if (left.length && out.every(o => o.took !== null || o.cancelled)) bad('left behind', left.map(p => p.kind).join(', '));
   } catch (e) { bad('error', e.stack.split('\n').slice(0, 4).join(' | ')); }

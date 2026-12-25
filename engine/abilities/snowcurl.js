@@ -22,8 +22,8 @@ const naps = new WeakMap();
 function coverProp(me) {
   const art = designOf(me).body.side.variants.curl.art, W = art[0].length;
   const top = art[0].split('').map((_, c) => art.findIndex(row => row[c] !== '.'));
-  const back = top.map((r, c) => (r < 0 || c > 7 || (c > 4 && r < 3) ? null : r));
-  const k = { kind: 'snowcover', owner: me, depth: 0, ground: 0, drawFront() {
+  const back = top.map((r, c) => (r < 0 || c > 6 || (c > 3 && r < 2) ? null : r));
+  const k = { kind: 'snowcover', redraw: 'still', owner: me, depth: 0, ground: 0, drawFront() {
     if (me.pose.variant !== 'curl') return;
     const s = me.s, ctx = env.ctx, dot = (c, r, color) => {
       const q = cellPoint(me, [c, r]);
@@ -32,7 +32,7 @@ function coverProp(me) {
     };
     if (k.depth) back.forEach((r, c) => {
       if (r === null) return;
-      const deep = Math.min(k.depth, c < 2 || c > 6 ? 1 : 3);
+      const deep = Math.min(k.depth, c < 2 || c > 5 ? 1 : 3);
       // The lowest row lies in its fur, the others on top of it.
       for (let d = 0; d < deep; d++) dot(c, r - d, SNOW[d === deep - 1 && deep > 1 ? 0 : d === 0 ? 2 : 1]);
     });
@@ -50,14 +50,14 @@ function coverProp(me) {
 export default {
   label: 'Curls up under its tail in the snow',
   sleep: {
-    zeds: me => ({ x: me.x + me.face * 4 * me.s, y: me.y - 13 * me.s }),
+    zeds: me => ({ x: me.x + me.face * 3 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, dir = Math.random() < 0.5 ? 1 : -1;
       // Round once, and down.
       for (const d of [dir, -dir, dir]) { setShape(me, 'side', 'side', d); await wait(300, g); }
       if (!strike(me, 'curl', dir)) return;
       me.pose.eyes = 'closed';
-      naps.set(me, { t0: clockNow(), snow: flurries(me, { w: 40, h: 32, every: 260 }), cover: coverProp(me) });
+      naps.set(me, { t0: clockNow(), snow: flurries(me, { w: 34, h: 28, every: 260 }), cover: coverProp(me) });
       await wait(500, g);
     },
     sleeping(me, now) {
@@ -76,7 +76,7 @@ export default {
       nap.snow.until = clockNow();
       try {
         await wait(300, g);
-        if (nap.cover.depth) snowBurst(me.x, me.y - 9 * me.s, me.s, 14, 0.8);
+        if (nap.cover.depth) snowBurst(me.x, me.y - 7 * me.s, me.s, 14, 0.8);
         props.delete(nap.cover);
         onFeet(me, me.face);
         p.eyes = 'center';

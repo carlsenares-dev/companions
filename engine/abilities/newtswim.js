@@ -40,8 +40,8 @@ export default {
         me.s = Math.round(lerp(s0, spotScale(me, spot), clamp((t - 0.6) / 0.3, 0, 1)));
         if (now > next && t < 0.93) {
           next = now + rand(110, 230);
-          const back = pointOf(me, [1, 7]);
-          bubble(back.x - dir * 6 * me.s, back.y + rand(-1, 1) * me.s, me.s, Math.random() < 0.3);
+          const back = pointOf(me, [1, 5]);
+          bubble(back.x - dir * 5 * me.s, back.y + rand(-1, 1) * me.s, me.s, Math.random() < 0.3);
         }
         if (t >= 1) break;
       }

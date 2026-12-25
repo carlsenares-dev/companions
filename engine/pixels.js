@@ -2,14 +2,18 @@
 //
 // A pixel is [col, row, tag]. A tag is a body tag that the companion's skin colors ('@...' for the
 // body, 'E' an eye, 'C' a closed eye), or a literal color (props, outfits): any CSS color, best a
-// '#rrggbb', which can be mixed (color.js).
+// '#rrggbb', which can be mixed (color.js). A square of a drawing a person painted has a fourth value, its ink
+// (ink.js); what copies squares takes it along.
 
 import { env } from './core.js';
 
 // The color of one pixel: a literal color, or a body tag that the companion's look resolves
 // (see skins.js).
 const isBodyTag = tag => tag[0] === '@' || tag === 'E' || tag === 'C';
-export const colorOf = (tag, c, r, now, look) => (isBodyTag(tag) ? look.color(tag, c, r, now) : tag);
+export const colorOf = (tag, c, r, now, look, ink) => (isBodyTag(tag) ? look.color(tag, c, r, now, ink) : tag);
+
+// One square, with its ink if it has one.
+export const square = (c, r, tag, ink) => (ink === undefined ? [c, r, tag] : [c, r, tag, ink]);
 
 // Parse ASCII art into pixels. '.' and ' ' are empty; legend maps characters to tags.
 // (ox, oy) is the art's top-left cell in body coordinates.
@@ -24,24 +28,59 @@ export function sprite(art, legend, ox = 0, oy = 0) {
   return px;
 }
 
-export const mirror = px => px.map(([c, r, t]) => [-1 - c, r, t]);
-export const shift = (px, dc, dr) => px.map(([c, r, t]) => [c + dc, r + dr, t]);
+// Art (its rows) made w wide and h tall: larger by repeating its column `col` and its row `row`, smaller
+// by leaving out its middle, so its edges and corners stay as they were drawn. For a prop that has to fit
+// a companion of any size.
+export function fitArt(rows, w, h, { col = rows[0].length >> 1, row = rows.length >> 1 } = {}) {
+  const from = (n, to, mid) => Array.from({ length: to }, (_, i) => (to >= n ? (i <= mid ? i : Math.max(mid, i - (to - n))) : i < to / 2 ? i : i + n - to));
+  const cols = from(rows[0].length, w, col);
+  return from(rows.length, h, row).map(r => cols.map(c => rows[r][c]).join(''));
+}
+
+export const mirror = px => px.map(([c, r, t, ink]) => square(-1 - c, r, t, ink));
+export const shift = (px, dc, dr) => px.map(([c, r, t, ink]) => square(c + dc, r + dr, t, ink));
 
 // Draw pixels with their (0, 0) at screen point (x, y). look colors the body tags (null when
 // there are only literal colors); tint(color) can recolor (for effects), but a see-through pixel
 // ('#rrggbb00': a part a skin leaves out) stays see-through.
+// Pixels of one color that follow each other in a row are painted as one rectangle, since every
+// rectangle costs the same, however wide it is.
 export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
   const X = Math.round(x), Y = Math.round(y);
-  for (const [c, r, tag] of px) {
-    const col = colorOf(tag, c, r, now, look);
-    ctx.fillStyle = tint && !(col.length === 9 && col.endsWith('00')) ? tint(col) : col;
-    ctx.fillRect(X + c * s, Y + r * s, s, s);
+  const colored = ([c, r, tag, ink]) => { const own = colorOf(tag, c, r, now, look, ink); return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own; };
+  if (!seamless(ctx, X, Y, s)) {
+    for (const one of px) { ctx.fillStyle = colored(one); ctx.fillRect(X + one[0] * s, Y + one[1] * s, s, s); }
+    return;
   }
+  let from = 0, to = 0, row = 0, color = null;                     // the rectangle so far: its columns (up to `to`: none yet), row and color
+  const paint = () => { if (to > from) { ctx.fillStyle = color; ctx.fillRect(X + from * s, Y + row * s, (to - from) * s, s); } };
+  for (const one of px) {
+    const [c, r] = one, col = colored(one);
+    if (col === color && r === row && (c === to || c === from - 1) && Number.isInteger(c) && Number.isInteger(r)) {
+      if (c === to) to++; else from--;
+      continue;
+    }
+    paint();
+    from = c; to = c + 1; row = r; color = col;
+  }
+  paint();
 }
 
-export function bounds(px) {
+// Whether the edges between pixels lie on whole pixels of the canvas. Elsewhere (turned, or halfway)
+// each edge is drawn soft, and two pixels side by side don't look like one twice as wide. A canvas
+// that can't tell (a stand-in for one) gets every pixel by itself.
+function seamless(ctx, X, Y, s) {
+  const m = ctx.getTransform?.(), whole = Number.isInteger;
+  return !!m && m.b === 0 && m.c === 0 && whole(m.a * s) && whole(m.d * s) && whole(m.a * X + m.e) && whole(m.d * Y + m.f);
+}
+
+export function bounds(px, counts = () => true) {
   let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
-  for (const [c, r] of px) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); }
+  for (const q of px) {
+    const [c, r] = q;
+    if ((c >= c0 && c <= c1 && r >= r0 && r <= r1) || !counts(q)) continue;
+    c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r);
+  }
   return { c0, c1, r0, r1 };
 }
 

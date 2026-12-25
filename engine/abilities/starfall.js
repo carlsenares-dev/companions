@@ -48,10 +48,10 @@ async function asStar(g, spot, end, from) {
     setShape(me, 'normal', 'front');
     Object.assign(p, { eyes: from ? 'up' : 'wide', armL: 'up', armR: 'up', legs: from ? 'stand' : 'kick' });
     if (from) {
-      await animate(520, g, t => { me.tint = glowing(light[1], 0.8 * t * t); if (Math.random() < 0.5) mote(me, me.x, me.y - 10 * s, light); });
+      await animate(520, g, t => { me.tint = glowing(light[1], 0.8 * t * t); if (Math.random() < 0.5) mote(me, me.x, me.y - 8 * s, light); });
     }
     // ...and in a flash she's a star.
-    const mid = () => ({ x: me.x, y: me.y - 10 * s });
+    const mid = () => ({ x: me.x, y: me.y - 8 * s });
     sparkle(me, mid().x, mid().y, 10, 7, light);
     fx.burst(mid().x, mid().y, s, light, 12, 12, 0, 360);
     star = starProp(me, { ...mid(), size: 6 });

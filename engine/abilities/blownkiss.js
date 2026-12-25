@@ -5,24 +5,25 @@
 // and she waves it goodbye. In a duel the other swoons, lifted off its feet a moment in a cloud of
 // hearts, and is set down again.
 //
-// The hearts are her love's colors (hearts.js).
+// The hearts are her love's colors (hearts.js). Any drawing can blow one: from its mouth, leaning back
+// for a breath and then into it when it has no arms that reach there.
 
 import { wait, animate, lerp, rand, pick, easeOut, easeInOut } from '../core.js';
-import { setShape, pointOf, pulse } from '../companion.js';
+import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { groundOf } from './weapons.js';
+import { armsOf, mouthOf } from './anybody.js';
 import { loveOf, heartProp, floatHeart, heartBurst, swoon, overHead, floatAway } from './hearts.js';
 
 const LIPS = 2.45, BLOW = 1.5;      // her arm's turn up from hanging: fingertips to her lips, then held out to it
 const SPEED = 90;                   // how fast the kiss drifts, her pixels per second
 
-export default {
-  label: 'Blows a kiss',
-  range: 'far',
-  async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = loveOf(me);
+// Blowing one from the point lipsOf(me) on screen.
+export function kissFrom(lipsOf) {
+  return async (g, mite) => {
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = loveOf(me), bow = armsOf(me) === 'block' ? 0 : dir * 0.12;
     const ground = () => groundOf(mite);
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y) - 2 * s });
     setShape(me, 'side', 'side', dir);
@@ -31,8 +32,8 @@ export default {
     try {
       // Her fingertips to her lips, eyes shut: a little heart there.
       p.eyes = 'closed';
-      await animate(260, g, t => { p.armR = lerp(0, LIPS, easeOut(t)); });
-      const lips = () => pointOf(me, [11, 11]);
+      await animate(260, g, t => { p.armR = lerp(0, LIPS, easeOut(t)); me.rot = -bow * easeOut(t); });
+      const lips = () => lipsOf(me);
       kiss = heartProp(me, { ...lips(), size: 0 });
       await wait(260, g);
       // She blows: her hand opens toward it, and the kiss drifts off on a gentle wave.
@@ -41,6 +42,7 @@ export default {
       const from = lips(), ms = Math.max(600, Math.min(1400, (Math.abs(target().x - from.x) / s / SPEED) * 1000));
       await animate(ms, g, t => {
         p.armR = lerp(LIPS, BLOW, easeOut(Math.min(1, t * 3)));
+        me.rot = bow * (t < 0.2 ? lerp(-1, 1, easeOut(t * 5)) : 1 - easeInOut(Math.min(1, (t - 0.2) * 2)));
         const q = target(), k = easeInOut(t);
         kiss.x = lerp(from.x, q.x, k);
         kiss.y = lerp(from.y, q.y, k) + Math.sin(t * Math.PI * 3) * 2 * s - Math.sin(t * Math.PI) * 6 * s;
@@ -82,8 +84,15 @@ export default {
       if (kiss) props.delete(kiss);
       if (dizzy) props.delete(dizzy);
       Object.assign(p, { armR: 'side', eyes: 'center' });
+      me.rot = 0;
     }
     setShape(me, 'normal', 'front');
     await wait(200, g);
-  },
+  };
+}
+
+export default {
+  label: 'Blows a kiss',
+  range: 'far',
+  attack: kissFrom(mouthOf),
 };

@@ -18,11 +18,11 @@ export function snakeHeads(me) {
   return list.map(cell => pointOf(me, cell));
 }
 
-// Her own eyes on screen: both from the front, the near one side-on (block eyes, `w` wide).
+// Her own eyes on screen: both from the front, the near one side-on (eyes `w` wide and `h` high).
 export function eyesOf(me) {
   const body = me.design.body, side = me.view === 'side' && !!body.side;
   const at = side ? body.side.eyes || [] : body.eyes.at, w = (side ? body.side.eye?.w : null) ?? body.eyes.w ?? 2;
-  return at.map(([c, r]) => pointOf(me, [c + (w - 1) / 2, r]));
+  return at.map(([c, r]) => pointOf(me, [c + (w - 1) / 2, r + ((body.eyes.h ?? 1) - 1) / 2]));
 }
 
 // A hiss off one of her snakes: a few short streaks of breath out from its head.
