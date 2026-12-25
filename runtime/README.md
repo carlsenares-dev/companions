@@ -1408,9 +1408,8 @@ its styles and colors, `strings.js` and `content.js` its texts, `size.js` the st
   the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
   is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
   at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
-  `animations: { menu, animations, open }` is for a person's own animations, which only the new menu (`ui/menu/`) shows, on the tab Moves of each of ours:
-  `menu` is `createOwnMoves` (`ui/menu/own-moves.js`), `animations` from `createAnimations` (`maker/own-animations.js`), and `open` is `createPlayEditor`
-  (`maker/editor/play-editor.js`).
+  `animations: { animations, open }` is for a page of a person's animations, which the menu doesn't have yet: `animations` from `createAnimations`
+  (`maker/own-animations.js`), and `open` is `createPlayEditor` (`maker/editor/play-editor.js`).
 - `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
   card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
   or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:

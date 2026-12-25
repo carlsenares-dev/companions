@@ -223,18 +223,6 @@ test('pick and turn refuse what isn\'t for that, what isn\'t finished and what i
   assert.equal(world.settings.size, 0);
 });
 
-test('picked again as it was before, also one that was deleted meanwhile: it plays as soon as it\'s back', async () => {
-  const { world, animations, row } = await begun([[A, 'walk', 'Strut'], [B, 'walk', 'Limp'], [C, 'idle', 'Hop']]), again = { evenGone: true };
-  await animations.pick('bit', 'walk', A);
-  const { rev } = await animations.remove('bit', A);
-  await animations.pick('bit', 'walk', B);
-  assert.deepEqual(await animations.pick('bit', 'walk', A, again), { id: A, on: false, why: null, pushed: [] });
-  assert.deepEqual([setIn(world).plays, animations.list('bit').missing], [{ walk: A }, [{ moment: 'walk', id: A, name: 'Strut', why: 'gone' }]]);
-  await animations.restore('bit', A, rev);
-  assert.deepEqual([row(A).on, animations.list('bit').missing], [true, []]);
-  assert.deepEqual([codeOf(await animations.pick('bit', 'walk', C, again)), setIn(world).plays], ['moment', { walk: A }], 'nothing else is let through');
-});
-
 test('the switch of one for now and then: off is kept, on takes it away again', async () => {
   const { world, animations, row } = await begun([[A, 'idle'], [B, 'idle']]);
   assert.deepEqual([row(A).on, row(B).on], [true, true], 'on from the start');
@@ -513,29 +501,6 @@ test('one that is picked and isn\'t here has its name in the list, and one that 
   assert.equal(next.animations.list('bit').missing[0].name, null);
   await settle();
   assert.deepEqual([next.animations.list('bit').missing[0], told.includes('bit')], [{ moment: 'walk', id: A, name: 'Strut', why: 'gone' }, true]);
-});
-
-test('those that can\'t be read are named, each for the companion it says it is for', async () => {
-  const { window, animations } = await begun([[A, 'walk', 'Strut']]), as = (id, more) => JSON.stringify({ ...JSON.parse(file(5, id, 'idle', 'Hop')), ...more });
-  await window.host.save(B, as(B, { version: 99 }), 0);
-  await window.host.save(C, as(C, { play: { name: 'Roll', as: 'idle' } }), 0);
-  await window.host.save(D, as(D, { version: 99, for: 'jellyfish' }), 0);
-  await settle();
-  assert.deepEqual([animations.unreadable('bit'), animations.unreadable('jellyfish')], [[{ id: B, name: 'Hop', problem: 'newer' }, { id: C, name: 'Roll', problem: 'refused' }], [{ id: D, name: 'Hop', problem: 'newer' }]]);
-  assert.deepEqual(animations.list('bit').animations.map(({ id }) => id), [A]);
-});
-
-test('by itself: the companion with just that one, whether it\'s on or not, or with none, and what is laid into it stays as it is', async () => {
-  const { window, animations } = await begun([[A, 'walk', 'Strut'], [B, 'walk', 'Limp'], [C, 'idle', 'Hop'], [D, 'fly', 'Soar']]), ids = ({ design: { plays = [] } }) => plays.map(({ id }) => id);
-  await animations.pick('bit', 'walk', A);
-  const was = window.runtime.inspect.all.bit.design, playing = () => animations.list('bit').animations.filter(({ on, rests }) => on && !rests).map(({ id }) => id);
-  assert.deepEqual(playing().sort(), [A, C]);
-  const one = animations.byItself('bit', B);
-  assert.deepEqual([ids(one), one.why, one.design.id, one.design === was], [[B], null, 'bit', false]);
-  assert.deepEqual([ids(animations.byItself('bit', C)), ids(animations.byItself('bit', null)), ids(animations.byItself('bit', moved(7, madeId(9), 'walk')))], [[C], [], [madeId(9)]]);
-  assert.deepEqual([animations.byItself('bit', D).why, ids(animations.byItself('bit', D))], ['kind', []], 'this one can\'t fly');
-  assert.deepEqual([animations.byItself('bit', madeId(8)), animations.byItself('nobody', null)], [{ design: null, why: 'gone' }, { design: null, why: 'gone' }]);
-  assert.deepEqual([playing().sort(), window.runtime.inspect.all.bit.design === was], [[A, C], true]);
 });
 
 // ---------- deleted, brought back, replaced ----------

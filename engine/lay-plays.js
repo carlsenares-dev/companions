@@ -30,8 +30,7 @@
 //   laidOver(base, design)   base with the plays of that design, or null. Of the design only these are read, and all of it
 //                            is new data that the check let through: null when it has a word to say about any of it, a letter
 //                            isn't one of those that pictures get, or too much or too little of it would be drawn. base has to
-//                            be known to be good itself: nobody looks at it here. Where layPlays was given `notIn`, that comes
-//                            along: the skins an animation rests in, and its pictures in the looks of the others
+//                            be known to be good itself: nobody looks at it here
 //
 // And for the paint of a skin on the pictures (play-paint.js):
 //
@@ -91,16 +90,11 @@ export function laidOver(base, design) {
   const more = Object.entries(body.palette).filter(([ch]) => !Object.hasOwn(base.body.palette, ch)), made = passes(base), own = { made, floats: floatsIn(base, made) };
   if (!more.every(([ch, color]) => ch.length === 1 && PICTURE_LETTERS.includes(ch) && isColor(color))) return null;
   const room = { ...base, body: { ...base.body, palette: { ...base.body.palette, ...Object.fromEntries(more) } } };
-  // (No file says where one rests, so the check knows nothing of it.)
-  const skins = base.skins ?? {}, rests = new Map(), bare = plays.map(play => { if (!Array.isArray(play?.notIn)) return play; const { notIn, ...its } = play; rests.set(play.id, notIn); return its; });
-  if (![...rests.values()].every(keys => keys.length && new Set(keys).size === keys.length && keys.every(key => typeof key === 'string' && Object.hasOwn(skins, key)))) return null;
-  const { found, notes } = readPlays(bare, room.body, takePictures(body)[1], own);
+  const { found, notes } = readPlays(plays, room.body, takePictures(body)[1], own);
   if (notes.length || !fits(() => spendAll(found))) return null;
-  const inSkins = Object.keys(skins).some(key => hasPictures(design.skins?.[key]?.body)), restsIn = ({ id }) => (rests.has(id) ? { notIn: [...rests.get(id)] } : null);
-  const next = found.reduce((now, { play, looks }) => withLooks(now, { ...play, ...restsIn(play) }, Object.entries(looks), { inSkins }), room);
-  return found.some(({ play }) => unseen(next, play, { ...own, ...restsIn(play) })) || (made && !passes(next)) ? null : next;
+  const next = found.reduce((now, { play, looks }) => withLooks(now, play, Object.entries(looks)), room);
+  return found.some(({ play }) => unseen(next, play, own)) || (made && !passes(next)) ? null : next;
 }
-const hasPictures = body => !!body && Object.values(takePictures(body)[1]).some(looks => Object.keys(looks).length > 0);
 
 // The design without its plays: their looks go, also in its skins, the letters that only those have, and what its skins have
 // painted on them.
