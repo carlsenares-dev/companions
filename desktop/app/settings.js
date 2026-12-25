@@ -19,7 +19,7 @@
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
 // One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
 // kept beside the companions (maker/drafts.js); no overlay ever hears of those. And so can skins, for any companion
-// (ui/skins-menu.js, maker/own-skins.js); animations for ours are here for a menu, too (ui/menu/own-moves.js, maker/own-animations.js). And one can be made of
+// (ui/skins-menu.js, maker/own-skins.js); animations for ours are here for a menu, too (maker/own-animations.js). And one can be made of
 // an app's icon (ui/app-icons.js, with what makes them in maker/app-icon/), for which the menu gets the apps installed on
 // this computer (installed.js).
 import { everywhere, handOver } from './drops.js';
@@ -44,7 +44,6 @@ import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
 import { createIconsMenu } from '../ui/app-icons.js';
 import { createDrawingMenu } from '../ui/drawing.js';
-import { createOwnMoves } from '../ui/menu/own-moves.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
@@ -331,7 +330,7 @@ function screensChanged(on) {
 }
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
   openSource: () => { invoke('open_source').catch(report); },
-  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
+  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, panel, made, drafts, skins: skins.calls, animations: animations.calls };

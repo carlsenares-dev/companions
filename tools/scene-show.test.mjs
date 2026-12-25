@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { open } from './lib/open-scene.mjs';
+import { testDesign } from './skin/test-design.mjs';
 import { props } from '../engine/stage.js';
 import { WITH_A_FRIEND, friendOf } from '../maker/scene-moves.js';
 
@@ -238,6 +239,156 @@ test('another move, another scene and an end asked for: the one that plays hears
   const hook = plays('bit', 'hook'); await step(20);
   asks('close', ['bit']); assert.ok(await until(() => answer(hook))); await step(10);
   assert.deepEqual([answer(hook).reason, feet(me('bit'))], ['replaced', [433, 266]]);
+});
+
+// Something that is open once it's told to.
+function gate() { let open = null; const opened = new Promise(done => { open = done; }); return { open, opened }; }
+const answerIn = told => call => told.find(m => m.call === call && m.type === 'played');
+
+// Each of the ways a move is ended, once somebody is evil. The hunt goes on by itself for as long as one is.
+for (const [how, ends, there] of [
+  ['stopped', ({ show }) => show.halt(), ['clawd', 'bit', 'fox']],
+  ['followed by another move', ({ plays }) => plays(null, 'bugs'), ['clawd', 'bit', 'fox']],
+  ['left for another scene', ({ asks }) => asks('wide', ['bit']), ['bit']],
+]) test(`one that turned evil is itself again when that is ${how}`, async t => {
+  const its = await open(t), ids = ['clawd', 'bit', 'fox'], { put, shows, step, plays, until, told, cast, me } = its, evil = () => ids.filter(id => me(id).evil);
+  put(...names(ids));
+  await shows('line', ids, { size: 3 }); await step(10);
+  const call = plays(null, 'evil');
+  assert.ok(await until(() => evil().length === 1)); await step(20);
+  ends(its); await step(3);
+  assert.deepEqual([evil(), answerIn(told)(call)?.reason], [[], 'replaced']);
+  for (let i = 0; i < 10; i++) { await step(15); assert.deepEqual([evil(), cast()], [[], there]); }
+});
+
+// What a move leaves on somebody for longer than it lasts. seen(me): it's there now. later: frames after which it would stay, also when the
+// move is stopped there.
+for (const [what, its, key, seen, later = 1] of [
+  ['the form it changed into', design('bat'), 'attack.vampire.capeswirl', me => me.pose.form === 'vampire'],
+  ['the colors of another season', design('persephone'), 'seasons', me => !!me.look.laid, 60],
+  ['clothes it put on itself', testDesign('knight'), 'playerarmor', me => !!me.over],
+  ['its little ones', design('clawd'), 'babies', me => me.babies.length > 0],
+]) test(`gone when the move is ended, and on the next page when it's over: ${what}`, async t => {
+  const { put, shows, step, plays, until, told, show, me } = await open(t), { id } = its, answer = answerIn(told);
+  put(its);
+  await shows('wide', [id]); await step(5);
+  const { look } = me(id);
+  const first = plays(id, key);
+  assert.ok(await until(() => seen(me(id)), 2000)); await step(later);
+  assert.deepEqual([seen(me(id)), answer(first)], [true, undefined]);
+  show.halt(); await step(10);
+  assert.deepEqual([seen(me(id)), me(id).look === look], [false, true], 'ended');
+  const call = plays(id, key);
+  assert.ok(await until(() => answer(call), 3000));
+  assert.deepEqual([answer(call).played, seen(me(id))], [true, true], 'over by itself, it stays for a while');
+  await shows('close', [id]); await step(5);
+  assert.deepEqual([seen(me(id)), me(id).look.laid], [false, undefined], 'another page');
+});
+
+test('what a move puts back as it stops is gone, too: seeds in the cheeks from the move before', async t => {
+  const { put, shows, step, plays, until, told, show, me } = await open(t), answer = answerIn(told);
+  put(design('hamster'));
+  await shows('wide', ['hamster']); await step(5);
+  const before = plays('hamster', 'stuffcheeks'); await until(() => answer(before), 3000);
+  const { form } = me('hamster').pose;
+  assert.ok(form);
+  // (In a duel it stuffs the other into them, if it gets hold of it, and they are as full as before when that is over.)
+  const stuffs = () => ![form, null].includes(me('hamster').pose.form);
+  let duel = null;
+  for (let i = 0; i < 12 && !stuffs(); i++) { duel = plays('hamster', 'fight.duel'); await until(() => stuffs() || answer(duel), 3000); }
+  assert.deepEqual([stuffs(), answer(duel)], [true, undefined]);
+  show.halt(); await step(10);
+  assert.equal(me('hamster').pose.form, null);
+});
+
+test('a scene that is on its way comes and says so, also when a move is ended meanwhile', async t => {
+  const { open: goesOn, opened } = gate(), { put, shows, asks, step, until, told, show, cast, plays } = await open(t, undefined, { check: async d => { if (d.id === 'fox') await opened; return d; } });
+  put(...names(['bit', 'chrome']));
+  await shows('line', ['bit', 'chrome']); await step(5);
+  const fight = plays(null, 'fights'); await step(30);
+  put(design('fox'));
+  const call = asks('line', ['bit', 'chrome', 'fox']); await step(5);
+  show.halt(); await step(5);
+  assert.deepEqual([answerIn(told)(fight).reason, told.findLast(m => m.type === 'halted').moved], ['replaced', false], 'they are put in their places by the scene that comes');
+  goesOn();
+  assert.ok(await until(() => told.some(m => m.type === 'shown' && m.call === call), 100));
+  assert.deepEqual([told.find(m => m.type === 'shown' && m.call === call).missing, cast().toSorted()], [[], ['bit', 'chrome', 'fox']]);
+});
+
+test('a move that is ended while its friend still loads: nobody comes any more, and it stands where it stood', async t => {
+  const { open: comes, opened } = gate(), { put, shows, plays, step, until, told, show, cast, me } = await open(t, undefined, { bring: async ids => { await opened; return Object.fromEntries(ids.map(id => [id, design(id)])); } });
+  put(design('fox'));
+  await shows('wide', ['fox']); await step(5);
+  const at = feet(me('fox')), call = plays('fox', 'fight.duel'); await step(10);
+  show.halt(); comes(); await step(40);
+  assert.ok(await until(() => answerIn(told)(call), 100));
+  assert.deepEqual([answerIn(told)(call).reason, cast(), feet(me('fox')), me('fox').activity], ['replaced', ['fox'], at, 'still']);
+});
+
+test('two moves that need the same friend, and a row that has it: it is loaded once, and all of them have it', async t => {
+  const { open: comes, opened } = gate(), asked = [], { put, shows, asks, plays, step, until, told, show, cast, errors } = await open(t, undefined, { bring: async ids => { asked.push(...ids); await opened; return Object.fromEntries(ids.map(id => [id, design(id)])); } });
+  put(design('fox'));
+  await shows('wide', ['fox']); await step(5);
+  plays('fox', 'fight.duel'); await step(3);
+  const second = plays('fox', 'tailtap'); await step(3);
+  put({ ...design('bit'), name: 'Bit two' });
+  comes(); await until(() => cast().includes('bit')); await step(5);
+  assert.deepEqual([asked, answerIn(told)(second), errors], [['bit'], undefined, []]);
+  show.halt();
+  const call = asks('line', ['bit', 'fox']);
+  assert.ok(await until(() => told.some(m => m.call === call)));
+  assert.deepEqual([told.find(m => m.call === call).missing, cast().toSorted(), told.filter(m => m.type === 'refused'), show.runtime().inspect.all.bit.design.name], [[], ['bit', 'fox'], [], 'Bit two']);
+});
+
+test('a move that is ended while something still loads for it doesn\'t begin', async t => {
+  const { put, shows, plays, step, until, told, show } = await open(t), begun = [];
+  put(design('bit'));
+  await shows('wide', ['bit']); await step(10);
+  show.runtime().on('showMe', ({ playing }) => { if (playing) begun.push(true); });
+  // (Ended a little later each time, until it has begun before that: somewhere on the way there it waits for the snow.)
+  for (let n = 0; !begun.length; n++) {
+    assert.ok(n < 200);
+    const call = plays('bit', 'weather');
+    for (let i = 0; i < n; i++) await Promise.resolve();
+    const before = begun.length;
+    show.halt(); await step(6);
+    assert.deepEqual([n, begun.length], [n, before]);
+    assert.ok(await until(() => answerIn(told)(call), 200));
+    assert.equal(answerIn(told)(call).reason, 'replaced');
+  }
+});
+
+test('whoever asked for a move hears at once that it is ended, also while nothing is drawn', async t => {
+  const { put, shows, plays, step, told, show } = await open(t);
+  put(design('fox'));
+  await shows('wide', ['fox']); await step(10);
+  const call = plays('fox', 'near'); await step(30);
+  show.rest(true); show.halt(); await step(1);
+  assert.equal(answerIn(told)(call)?.reason, 'replaced');
+});
+
+for (const [how, key] of [['a walk', 'near'], ['a duel', 'fight.duel'], ['nothing', null]]) test(`under its parachute it hangs also straight after ${how} with room to move`, async t => {
+  const { put, shows, plays, step, show, me, told } = await open(t);
+  put(design('fox'));
+  await shows('wide', ['fox']); await step(10);
+  const call = key && plays('fox', key);
+  if (key) { await step(45); show.halt(); }
+  await shows('chute', ['fox']);
+  if (key) assert.equal(answerIn(told)(call)?.reason, 'replaced', 'whoever asked for the move has heard that it is over');
+  for (let i = 0; i < 6; i++) { await step(20); assert.deepEqual([me('fox').chute, me('fox').anchor], [1, null]); }
+});
+
+test('another size of the picture ends nothing that a row does together, and afterwards they stand in their places for it', async t => {
+  const ids = ['clawd', 'bit', 'fox'], { put, shows, step, plays, until, told, show, space, me } = await open(t), answer = answerIn(told);
+  put(...names(ids));
+  await shows('line', ids, { size: 3 }); await step(10);
+  const call = plays(null, 'parties'); await step(60);
+  Object.assign(space, { width: 586, height: 202 }); show.refit(); await step(20);
+  assert.equal(answer(call), undefined);
+  assert.ok(await until(() => answer(call), 3000));
+  assert.deepEqual([answer(call).played, answer(call).moved], [true, true]);
+  await shows('line', ids, { size: 3 }); await step(5);
+  assert.deepEqual(ids.map(id => Math.round(me(id).y)), [184, 184, 184]);
 });
 
 test('beside each other they fight, party and hunt bugs, each time another one, and say when they stand elsewhere', async t => {

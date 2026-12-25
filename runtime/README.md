@@ -1061,7 +1061,8 @@ they still decide themselves.
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
   never brought here; `puff: true`: visitors go in a puff instead of walking off (the website in
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
-  its place with the companion's run token (the website's trip to a point its page chose).
+  its place with the companion's run token (the website's trip to a point its page chose); and `ended: () => boolean`: whether the host
+  has called it off while something still loaded for it, then it doesn't begin (`replaced`).
   For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
   else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:
@@ -1408,9 +1409,8 @@ its styles and colors, `strings.js` and `content.js` its texts, `size.js` the st
   the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
   is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
   at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
-  `animations: { menu, animations, open }` is for a person's own animations, which only the new menu (`ui/menu/`) shows, on the tab Moves of each of ours:
-  `menu` is `createOwnMoves` (`ui/menu/own-moves.js`), `animations` from `createAnimations` (`maker/own-animations.js`), and `open` is `createPlayEditor`
-  (`maker/editor/play-editor.js`).
+  `animations: { animations, open }` is for a page of a person's animations, which the menu doesn't have yet: `animations` from `createAnimations`
+  (`maker/own-animations.js`), and `open` is `createPlayEditor` (`maker/editor/play-editor.js`).
 - `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
   card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
   or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:

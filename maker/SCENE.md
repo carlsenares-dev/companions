@@ -42,6 +42,10 @@ Everybody stands there at Still: nothing happens by itself but what their drawin
 
 A move moves one from `close` to `wide` by itself (`fight.ultra`, the last resort of one that has one, to `storm`), and is over when the promise resolves: then the scene that was wanted is put up again. While it plays, changes wait, but for another scene or another move: those end it. Who isn't on the page but is needed (a friend, somebody to fight with, whoever a move calls) comes along and leaves again.
 
+`halt()`, another move and another scene end one at any moment, also while it waits for its scene or something still loads for it. Nothing of it stays on anybody then: not evil, not another form, no paint, clothes of its own or little ones (`plain` in `scene-show.js`). After one that nobody ended these stay as they do on the screen, until another scene is put up or the picture is out of sight. What a companion keeps for itself goes on as on the screen: how full Beep's battery is, the number on Unread, what floats in Slime.
+
+Whoever asked for a move that is ended hears it at once (`replaced`), whatever the frame is still busy with.
+
 `played: false` has a `reason`: those of Show me, `elsewhere` for a move that needs more of a screen (`shows(id, key)` says so beforehand; the list is in `scene-keys.js`), `empty` when nobody is there, `paused` when the frame rests, is lost or takes too long, `replaced`, and `still`.
 
 ## Files
@@ -89,6 +93,7 @@ Known limits: three moves can't be shown (`scene-keys.js`), and speech bubbles a
 node --test tools/line-up.test.mjs      # how large, and on which shelf
 node --test tools/scene-link.test.mjs   # what the menu's end sends, and when; a frame that is late or lost
 node --test tools/scene-show.test.mjs   # the runtime in the frame, on a pretend clock
+node --test tools/scene-orders.test.mjs # both ends together, in random orders of all a menu can ask
 node --test tools/scene-check.test.mjs  # which designs pass
 node tools/check-scene.mjs              # everything, in WebKit and Chrome
 node tools/check-scene.mjs moves        # one part of it

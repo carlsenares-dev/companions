@@ -43,13 +43,13 @@
 //   - An app from before there were animations lists the draft of one among its unfinished drawings, locked. It changes and deletes nothing of it.
 import { mainOf } from '../engine/at-rest.js';
 import { asDrawing } from '../engine/block.js';
-import { animationWork, cleanName, isMadeId, saidIn } from '../engine/made-file.js';
+import { animationWork, cleanName, isMadeId } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { writeAnimation } from '../engine/own-file.js';
 import { onToday, restsIn } from '../engine/own-play.js';
 import { PICKED, isSwitched } from '../engine/play-moments.js';
 import { bindMade } from '../runtime/made.js';
-import { effective, pushedOut } from '../runtime/own.js';
+import { pushedOut } from '../runtime/own.js';
 import { skinName } from '../ui/content.js';
 import { t } from '../ui/strings.js';
 import { switchOf } from './choices.js';
@@ -88,7 +88,7 @@ const known = new WeakMap();                                   // runtime -> { h
 export function createAnimations({ runtime, made, drafts, host }) {
   const before = known.get(runtime);
   if (before?.host === host) return before.animations;
-  const { all } = runtime.inspect, files = bindMade(runtime, host), place = ourPlace(runtime, files, FILES);
+  const { all } = runtime.inspect, place = ourPlace(runtime, bindMade(runtime, host), FILES);
 
   // Its design as a drawing, which every animation is laid into, without what somebody made for it. Null as `bare`: it isn't loaded.
   const drawingOf = id => { const design = place.bare(id); return design && asDrawing(design); };
@@ -200,16 +200,15 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return draft ? say('unfinished', 'made.play.no.unfinished', { name: draft.name ?? t('made.myAnimation') }) : refuse('gone');
   };
   // moment: one of the four that have one each. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
-  // on: false when something else was chosen while this was being saved. evenGone: it was picked before, and is picked again as it was, also when it
-  // was deleted meanwhile (missing, below).
-  const pick = answering(async (id, moment, animation, { evenGone = false } = {}) => {
+  // on: false when something else was chosen while this was being saved.
+  const pick = answering(async (id, moment, animation) => {
     if (canHave(id) === false || (animation === null && !PICKED.includes(moment))) return refuse('gone');
     const number = choices.press(id);
     await ready;
     await place.prepare(id);
     if (!all[id]) return refuse('gone');
     const no = animation === null ? null : cannot(id, animation, ({ play }) => play.as === moment && PICKED.includes(moment));
-    if (no && !(evenGone && no.refused.code === 'gone')) return no;
+    if (no) return no;
     const was = stateOf(id), how = await choices.choose(id, number, [[moment, animation]]);
     if (how?.[moment] === 'refused') return refuse('not-saved');
     return { id: animation, ...(animation === null ? { on: choices.valueOf(id, moment) === null, why: null, pushed: [] } : nowOn(id, animation, was)) };
@@ -281,32 +280,13 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return { animations, drafts: unused.sort((a, b) => (a.id < b.id ? -1 : 1)), missing };
   }
 
-  // Those whose files can't be read, as far as they say that they are for this companion: [{ id, name, problem }], with the words of readKept
-  // (engine/made-file.js). name null: it says none. Nothing can be done with one here; its file stays.
-  const unreadable = id => files.problems().filter(({ kind }) => kind === ANIMATION.format).map(({ id: one, problem }) => ({ id: one, problem, ...saidIn(files.now(one)?.text) }))
-    .filter(one => one.for === id).map(({ id: one, name, problem }) => ({ id: one, name, problem }));
-
-  // ---------- for a picture ----------
-  // The companion as it is when only this one plays, whether it's on or not and has room beside the others or not: { design, why }. its: the id of
-  // one that is kept, one that isn't kept yet (`animation` in `drafts`), or null for what the companion does by itself. why: why it can't play there
-  // either (as `rests`), "gone" when it isn't here.
-  // (Laid into a copy: what is laid into the design itself goes on in the middle as long as the same is laid in there, runtime/own.js.)
-  const copies = new WeakMap();                                // a design as it was loaded -> its copy
-  function byItself(id, its) {
-    const base = all[id] && canHave(id) ? place.bare(id) : null, thing = typeof its === 'string' ? get(id, its)?.thing : its;
-    if (!base || thing === undefined) return { design: null, why: 'gone' };
-    if (!copies.has(base)) copies.set(base, { ...base });
-    const { design, rests } = effective(copies.get(base), { skins: files.of(id).skins.map(({ skin }) => skin), animations: thing ? [thing] : [], plays: thing ? { [thing.play.as]: thing.play.id } : {} }, error => console.error(error));
-    return { design, why: rests[0]?.why ?? null };
-  }
-
   const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
   const animations = {
     ready, canHave,
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
     whose: () => kept.whose(list, id => PICKED.some(as => choices.valueOf(id, as))),
     noMore: id => (canHave(id) === false ? null : place.noMore(id)),
-    list, unreadable, byItself, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
+    list, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
   };
   known.set(runtime, { host, animations });
   return animations;

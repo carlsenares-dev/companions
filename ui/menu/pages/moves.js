@@ -9,13 +9,12 @@ import { check, fold, icon, note, value } from '../parts.js';
 import { stillsOf } from '../stills.js';
 import { h } from '../tree.js';
 import { movesOf, pressed } from './moves-list.js';
-import { goesOn, isNamed, linesOver, menuOf, nameField, newOne, undoOf, withOwn } from './moves-own.js';
 
 export function moves(place, does) {
   const { id } = place, { runtime } = does, me = runtime.inspect.all[id];
   if (!runtime.isReady(id)) return loading(place, does);
-  const at = { place, does, me }, { groups, lines } = withOwn(at, movesOf(runtime, me, does.host.rows(me)));
-  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('stillActions') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
+  const groups = movesOf(runtime, me, does.host.rows(me)).filter(({ rows }) => rows.length), at = { place, does, me };
+  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('stillActions') }) : null, does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
 }
 
 // A host can bring what a companion does only when it's asked for: that is now.
@@ -30,24 +29,21 @@ function loading(place, does) {
 }
 
 // ---------- one move ----------
-// What stays on the tile of one that couldn't be played, by the move, until the page is left or it's played again.
-const whys = place => place.still('moves:whys', () => new Map()), moveOf = ({ id, key }) => `${id} ${key}`;
-const isNow = ({ place, does }, { key, how }) => !!key && does.isPlaying(place.id, key, how);
-const wordsOf = ({ place, does }, row) => whys(place).get(moveOf(row)) ?? (row.key && does.cannotShow(place.id, row.key) ? t('moves.noPreview') : row.words ?? null);
+// What stays on the tile of one that couldn't be played, by its key, until the page is left or it's played again.
+const whys = place => place.still('moves:whys', () => new Map());
+const isNow = ({ place, does }, { key }) => !!key && does.isPlaying(place.id, key);
+const wordsOf = ({ place, does }, { key, words = null }) => whys(place).get(key) ?? (key && does.cannotShow(place.id, key) ? t('moves.noPreview') : words);
 
-async function play({ place, does }, row) {
-  const { key, run, how, show, isDone } = row;
+async function play({ place, does }, { key, run }) {
   if (run) { run(); return; }
-  const { id } = place, why = whys(place), isAgain = does.isPlaying(id, key, how), its = show && !isAgain ? show() : null;
-  // (The picture shows it whatever is chosen. The screen only what the companion does by now.)
-  if (its && (!its.design || its.text || !(does.lives || isDone))) { does.say(its.text ?? t('showFailed')); return; }
+  const { id } = place, why = whys(place);
   // (It plays on the screen then, which the menu may cover: so it's said.)
-  if (does.cannotShow(id, key) && !isAgain) does.say(t('moves.onScreen'));
-  why.delete(moveOf(row));
-  const answer = await does.play(id, key, how, its?.design);
+  if (does.cannotShow(id, key) && !does.isPlaying(id, key)) does.say(t('moves.onScreen'));
+  why.delete(key);
+  const answer = await does.play(id, key);
   if (answer.played || answer.reason === 'replaced') return;
   const [says, stays] = whyNot(answer);
-  if (stays) why.set(moveOf(row), stays);
+  if (stays) why.set(key, stays);
   does.say(says);
 }
 // Why not: what is said, and the few words there is room for on its tile. (In the picture it's the picture that has no room for it.)
@@ -56,36 +52,27 @@ function whyNot({ reason, inPicture }) {
   if (inPicture && ['room', 'nothing'].includes(reason)) return [t('moves.onScreen'), t('moves.noPreview')];
   return [t(!inPicture && ['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed')];
 }
-const player = (at, row, words) => ({ type: 'button', key: 'play', 'data-focus': row.focus ?? (row.key ? `show:${row.id}:${row.key}` : row.id), 'aria-pressed': String(isNow(at, row)), 'aria-label': [`${t('showMe')}: ${row.label}`, words].filter(Boolean).join('. '), onclick: () => play(at, row) });
+const player = (at, row, words) => ({ type: 'button', key: 'play', 'data-focus': row.key ? `show:${row.id}:${row.key}` : row.id, 'aria-pressed': String(isNow(at, row)), 'aria-label': [`${t('showMe')}: ${row.label}`, words].filter(Boolean).join('. '), onclick: () => play(at, row) });
 const named = row => (row.special ? [icon('special'), row.label] : row.label);
-// (own, one, toggle: moves-own.js)
-function checkOf({ place, does, me }, row) {
-  if (row.own?.isNew) return goesOn(row);
-  if (!row.isSwitch && !row.toggle) return null;
-  return check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one, label: row.label, locked: row.own ? null : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
-}
+const checkOf = ({ place, does, me }, row) => (row.isSwitch ? check({ focus: `does:${row.id}`, key: 'check', on: row.on, label: row.label, locked: row.locked, toggle: on => does.set(place.id, { does: pressed(me, row, on) }, row.label) }) : null);
 const cls = (...names) => names.filter(Boolean).join(' ');
 
 // ---------- as tiles ----------
 function asTiles(at, groups) {
   const { place, does } = at, stills = stillsOf(place.id, does.redraw);
-  const headed = row => h('p', { key: row.id, class: 'yours' }, row.heading);
-  const goneTile = row => h('div', { key: row.id, class: 'movetile was' }, h('p', { key: 'text', title: row.gone.text }, row.gone.text), undoOf(row));
   function tile(row) {
-    if (row.heading) return headed(row);
-    if (row.gone) return goneTile(row);
-    const isTyped = isNamed(at, row), words = wordsOf(at, row), now = isNow(at, row), mark = icon(now ? 'stop' : 'play'), small = words ? h('small', {}, words) : null, film = row.own ? null : stills?.at(row.key) ?? null;
-    return h('div', { key: row.id, class: cls('movetile', !row.on && !row.own?.isNew && 'off', now && 'now', row.special && 'special', row.own && 'own', isTyped && 'typed') },
-      isTyped && !stills ? null : h('button', { ...player(at, row, words), class: 'play-tile' },
+    const words = wordsOf(at, row), now = isNow(at, row), mark = icon(now ? 'stop' : 'play'), small = words ? h('small', {}, words) : null, film = stills?.at(row.key) ?? null;
+    return h('div', { key: row.id, class: cls('movetile', !row.on && 'off', now && 'now', row.special && 'special') },
+      h('button', { ...player(at, row, words), class: 'play-tile' },
         stills ? h('span', { class: 'still', key: 'still' }, film === null ? null : h('i', { class: 'film', key: 'film', style: { 'background-image': `url("${stills.src}")`, '--at': film } }), mark, small) : null,
-        isTyped ? null : h('span', { class: 'name', key: 'name' }, stills ? null : mark, h('span', {}, named(row), stills ? null : small))),
-      isTyped ? nameField(at, row) : null, checkOf(at, row), row.own ? menuOf(at, row) : null);
+        h('span', { class: 'name', key: 'name' }, stills ? null : mark, h('span', {}, named(row), stills ? null : small))),
+      checkOf(at, row));
   }
-  const wide = rows => rows.reduce((n, row) => n + (row.special ? 2 : row.heading ? 0 : 1), 0);
-  const tiles = group => h('div', { class: 'movetiles', key: 'tiles' }, group.rows.map(tile), newOne(group, 'tile'));
+  const wide = rows => rows.reduce((n, row) => n + (row.special ? 2 : 1), 0);
+  const tiles = rows => h('div', { class: 'movetiles', key: 'tiles' }, rows.map(tile));
   return h('div', { key: 'tiles', class: cls('moves-tiles', !stills && 'plain') }, groups.map(group => (group.key === 'basics'
-    ? h('section', { key: group.key, class: 'moves-of all', 'data-part': group.title }, head(at, group, { kind: 'fold' }), place.isOpen(keyOf(group)) ? tiles(group) : null)
-    : h('section', { key: group.key, class: cls('moves-of', group.lines?.length && 'says'), 'data-part': group.title, style: { '--n': wide(group.rows), '--more': group.make ? 1 : 0 } }, h('h2', { key: 'title' }, group.title), linesOver(group.lines), tiles(group)))));
+    ? h('section', { key: group.key, class: 'moves-of all', 'data-part': group.title }, head(at, group, { kind: 'fold' }), place.isOpen(keyOf(group)) ? tiles(group.rows) : null)
+    : h('section', { key: group.key, class: 'moves-of', 'data-part': group.title, style: { '--n': wide(group.rows), '--more': 0 } }, h('h2', {}, group.title), tiles(group.rows)))));
 }
 
 // ---------- as groups ----------
@@ -99,16 +86,13 @@ function head({ place, does }, group, { kind, alone = [] }) {
 function asGroups(at, groups) {
   const { place } = at;
   function inside(row) {
-    if (row.heading) return h('p', { key: row.id, class: 'yours' }, row.heading);
-    if (row.gone) return h('div', { key: row.id, class: 'move was' }, h('p', { key: 'text' }, row.gone.text), undoOf(row));
     const words = wordsOf(at, row), now = isNow(at, row);
-    return h('div', { key: row.id, class: cls('move', row.special && 'special') }, isNamed(at, row) ? nameField(at, row) : h('button', { ...player(at, row, words), class: cls('play', now && 'now', !row.on && !row.own?.isNew && 'off') }, icon(now ? 'stop' : 'play'), h('span', { class: 'name' }, named(row), words ? h('small', {}, words) : null)),
-      row.own ? h('span', { key: 'does', class: 'move-does' }, menuOf(at, row), checkOf(at, row)) : checkOf(at, row));
+    return h('div', { key: row.id, class: cls('move', row.special && 'special') }, h('button', { ...player(at, row, words), class: cls('play', now && 'now', !row.on && 'off') }, icon(now ? 'stop' : 'play'), h('span', { class: 'name' }, named(row), words ? h('small', {}, words) : null)), checkOf(at, row));
   }
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {
     const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = group.rows.filter(({ isSwitch }) => isSwitch), isOpen = place.isOpen(keyOf(group));
     if (switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
-    return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? h('div', { class: 'inside', key: 'inside' }, group.rows.map(inside), newOne(group, 'row')) : null);
+    return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, isOpen ? h('div', { class: 'inside', key: 'inside' }, group.rows.map(inside)) : null);
   }));
 }
 
