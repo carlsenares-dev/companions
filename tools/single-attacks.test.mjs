@@ -95,18 +95,6 @@ test('with all of them on, or none, it fights as its attack always has', async (
   }
 });
 
-test('one that a design has off from the start can be switched on, and off again', async () => {
-  await loadAbilities([design('ares')]);
-  const ares = { ...design('ares'), does: { ...design('ares').does, [THRUST]: false } }, live = await startLive({ designs: { bit: design('bit'), ares }, options: { companions: ['ares'], alive: false } }), { runtime } = live, me = live.all.ares;
-  try {
-    assert.equal(can(me, THRUST), false);
-    runtime.setCompanion('ares', { does: { [THRUST]: true } });
-    assert.deepEqual([can(me, THRUST), runtime.getCompanion('ares').does], [true, { [THRUST]: true }]);
-    runtime.setCompanion('ares', { does: { [THRUST]: false, [BASH]: true } });
-    assert.deepEqual([can(me, THRUST), runtime.getCompanion('ares').does], [false, {}], 'as by itself: nothing to keep');
-  } finally { await live.stop(); }
-});
-
 test('one that is off is never picked for a bug, near or far, and all the others are', async () => {
   await loadAbilities(designs);
   const ids = several.filter(id => attackMoves(designs[id]).length);

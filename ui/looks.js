@@ -7,27 +7,19 @@ import { SKINS, skinsFor, lookFor } from '../engine/skins.js';
 import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { asChosen, isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
-import { drawBlock, HIGH, LONG } from '../engine/abilities/playerblocks.js';
 import { t } from './strings.js';
 import { skinName, hatName, clothesName, blockName, patternName } from './content.js';
 import { h, card, oneStop } from './dom.js';
 import { sprites, canopy, picture, fitScale } from './portrait.js';
 import { stillSwatch } from './swatches.js';
 import { recolorRow } from './recolor.js';
+import { blockPicture } from './blocks.js';
 
 // A round swatch for a look (swatches.js): a moving skin's picture comes from its CSS class.
 export function paintSwatch(node, look, extra = '') {
   node.className = `swatch ${look.fx || ''} ${extra}`.replace(/\s+/g, ' ').trim();
   if (!look.fx) node.style.background = stillSwatch(look);
   return node;
-}
-
-// One of its blocks, as it builds with them: in its own colors as they are in its skin now.
-function blockPicture(me, kind) {
-  const canvas = document.createElement('canvas'), w = LONG + 2, h = HIGH + 2;
-  canvas.width = w; canvas.height = h;
-  drawBlock({ design: me.design, look: me.look, s: 1 }, w / 2, h - 1, { kind, ctx: canvas.getContext('2d') });
-  return { canvas, w, h };
 }
 
 // ctx: { setCompanion(edit), showMeButton(key) → a Show me button or null, and what recolor.js needs, ownSkins(me) → what the row

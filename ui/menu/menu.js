@@ -17,13 +17,13 @@ import { createChanges } from './changes.js';
 import { css } from './css/index.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
-import { failed, strip } from './page.js';
+import { strip } from './page.js';
 import { icon } from './parts.js';
 import { createPicture } from './picture.js';
 import { stop as stopMoving } from './pics.js';
 import { createPlace } from './place.js';
 import { side } from './side.js';
-import { attempt, draw, h, kept } from './tree.js';
+import { draw, h, kept } from './tree.js';
 import { add } from './pages/add.js';
 import { clicks } from './pages/clicks.js';
 import { everyone as everyonePage } from './pages/everyone.js';
@@ -37,8 +37,6 @@ const NARROW = 700;                          // (the same in css/frame.js)
 const SAID = 3200;                           // ms a few words stay
 const TRY = 140, TRY_NEXT = 60, TRY_OVER = 160;      // ms until something is tried on: the first, the next one, and until that is over
 const EDGE = 8;                              // how far a small menu keeps from the edges
-// What somebody writes in: any field but those that are pressed, pulled or picked from.
-const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"], [type="color"], [type="file"]), textarea, [contenteditable]';
 
 // root: where it goes (an element or a ShadowRoot); runtime: the companions' runtime. What a host doesn't give isn't in the menu
 // (has.js); the companions are those whose designs are here.
@@ -58,19 +56,25 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   const place = createPlace(), history = createHistory(), inPlace = id => Object.hasOwn(all, id);
   const el = (name, ...inside) => { const node = Object.assign(document.createElement('div'), { className: name }); node.append(...inside); return node; };
   const tree = el('tree companions-drawn'), editing = el('editing'), over = el('over companions-drawn'), menu = el('menu', tree, editing, over), container = el('companions-menu', menu);
-  // What scrolls on the page with the apps (fillApps): app-list.js has to know it from the start.
+  // What scrolls on the page with the apps: app-list.js fills it, and has to know it from the start.
   const appsPlace = el('body scroll apps');
   editing.hidden = true;
 
   let editor = null;                         // the place of an open editor. The pages stay as they are behind it
   let has = null, look = null, isNarrow = false, unfinished = null, wants = null, laid = [];     // of the drawing that is made now
-  let bar = null;                            // the side bar as it was drawn last
   let isGone = false, lost = 0, picture = null;
 
   const undo = createUndo({ container, redraw: queue });
   const focus = createFocus({ root, container, redraw: queue, reveal, leaveOut: node => !!node?.closest?.('.companion-maker'),
-    otherwise: () => focus.control('back') ?? tree.querySelector('.list [aria-current]') ?? focus.control('everyone') });
-  const around = createAround({ runtime, container, main: appsPlace, undo, focus, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
+    otherwise: () => stopgap = focus.control('back') ?? tree.querySelector('.list [aria-current]') ?? focus.control('everyone') });
+  // What stands around the pages says who has the focus only when the page is there already (an editor goes, its page comes, and then it's
+  // the skin that was made in it). Until then the way back has it, or the list, and gives it on.
+  let stopgap = null;
+  function lostAround(...keys) {
+    if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
+    focus.lost(...keys);
+  }
+  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
     show: id => choose(id),
     sees: page => !editor && !isCovered() && page === (place.page === 'one' ? place.id : place.page === 'make' && place.step?.name !== 'apps' ? 'make' : null),
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
@@ -86,13 +90,13 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     get look() { return look; },             // how the menu looks: LOOK in theme.js
     isNarrow: () => isNarrow,
     isHidden: () => !!everyone?.hidden(),
-    // Who is on the screen, also one that has stopped there: ids, in their order. (A host can know of some whose designs aren't here yet.)
+    // Who is on the screen, also one that has stopped there: ids, in their order.
     onScreen() {
-      const ids = runtime.getOptions().companions.filter(inPlace);
+      const ids = runtime.getOptions().companions;
       return [...ids, ...Object.keys(all).filter(id => !ids.includes(id) && around.onScreen(all[id]).waits)];
     },
     unfinished: () => unfinished ??= new Set(around.maker?.list().changed),
-    notices: () => attempt(() => around.notices(notices()), () => []),
+    notices: () => around.notices(notices()),
     redraw: queue,
     say,
     // For what a page has from elsewhere in ui/ (part in tree.js). hold(on): something is being dragged, drawing waits. lost(key, …): the
@@ -103,13 +107,11 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     // ---------- pages ----------
     // To a page from its start. into: to one that belongs to this one, and Back leads here again. more: { id, tab, step, kind, query }.
     go(page, more) { leaving(); place.go(page, more); arrive(); },
-    into: (page, more) => into(page, more),
+    into(page, more) { const from = { top: bodyOf()?.scrollTop ?? 0, focus: pressed }; leaving(); place.into(page, more, from); arrive(); },
     // From something on a page to a companion's: from Add companions Back leads there again.
     companion(id) { if (place.page === 'add') does.into('one', { id }); else does.go('one', { id }); },
     // The first page of Make your own, as somebody asks for it: what came of earlier files is over.
     openMake: () => makeAnew(),
-    // The page with the apps, a step of Make your own: this is the only way to it.
-    openApps: () => openApps(),
     back: goBack,
     tab(tab) { if (tab !== place.tab) { stopPlaying(); clearTimeout(tryAt); place.turn({ tab }); render(); } },
     // Another kind or another search: the page begins at its top again.
@@ -173,14 +175,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     undo.clear();
     around.wentOn();
   }
-  // begin(): what has to be there before that page is drawn.
-  function into(page, more, begin = () => {}) {
-    const from = { top: bodyOf()?.scrollTop ?? 0, focus: pressed };
-    leaving();
-    place.into(page, more, from);
-    begin();
-    arrive();
-  }
   // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back.)
   function arrive(top = 0) {
     focus.lost(...(place.isList ? [] : ['back']));
@@ -201,13 +195,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (body && was) body.scrollTop = was.top ?? 0;
     edges();
   }
-  // The page of one that is gone is open: on to Everyone. In a narrow window to the side bar, where its Undo stands.
-  function leaveGone() {
-    if (place.page !== 'one' || inPlace(place.id)) return false;
-    place.go('everyone');
-    place.isList = isNarrow;
-    return true;
-  }
   // The host shows one companion's page (the desktop: the one that was clicked). False for an id it doesn't know.
   function choose(id) {
     if (!inPlace(id)) return false;
@@ -224,11 +211,9 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   function openMake() { does.go('make'); around.mine.loadDeleted(); }
   // The page on which somebody picks one of the apps on this computer. app: one that is picked already.
   function openApps(app = null) {
-    const { icons } = around;
-    around.maker?.leave();
     if (place.page !== 'make') openMake();
-    if (place.step?.name !== 'apps') into('make', { step: { name: 'apps' } }, () => icons.open());
-    icons.open(app);                         // (not before the page is drawn: its pictures are as large as there is room)
+    if (place.step?.name !== 'apps') does.into('make', { step: { name: 'apps' } });
+    around.icons.open(app);
     queue();
   }
   // draw: on into the editor, if there is one.
@@ -259,18 +244,17 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   // ---------- drawing ----------
   // Every change draws once (a few at once draw once). While a finger or the mouse is down on something, that waits: a list that moves
   // then would take the click away, or give it to somebody else. (A slider that is pulled is drawn: it keeps what the hand does.)
-  // So does it while the keyboard's focus is on its way from one to the next, which would be gone when it gets there.
-  let queued = false, waits = false, held = false, moves = false, down = null;
+  let queued = false, waits = false, held = false, down = null;
   const isDownOnButton = () => !!down && !down.matches('input');
   function hold(on) { held = on; if (!on && waits) queue(); }
   function queue() {
-    if (held || moves || isDownOnButton()) { waits = true; return; }
+    if (held || isDownOnButton()) { waits = true; return; }
     if (queued || isGone) return;
     queued = true;
     queueMicrotask(() => { if (queued) render(); });
   }
   const hands = () => {
-    const at = focus.focused(), isField = !!at?.matches?.('input:not([type="range"]), textarea, select');
+    const at = focus.focused(), isField = !!at?.matches?.('input, textarea, select');
     return { facts: [language(), lost], isHeld: node => !!down && node.contains(down), isTypedIn: node => isField && node.contains(at), isInUse: node => node.contains(at) || node.matches(':hover') };
   };
   function render() {
@@ -288,26 +272,18 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (editor) waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
     else {
       draw(editing, []);
-      leaveGone();
-      if (place.step?.name === 'apps') attempt(fillApps);
+      if (place.page === 'one' && !inPlace(place.id)) place.go('everyone');
       container.dataset.pane = place.isList ? 'list' : 'page';
-      // (One that fails leaves the others: another page stands there then, or the side bar as it was. The next drawing tries again.)
-      const page = attempt(() => PAGES[place.page](place, does), () => { laid = []; wants = null; return failed(place, does); });
-      bar = attempt(() => side(place, does), () => bar);
-      waits = draw(tree, [bar, page, laid], now);
+      const page = PAGES[place.page](place, does);
+      waits = draw(tree, [side(place, does), page, laid], now);
       settleApps();
     }
     waits = draw(over, [dropHere(), h('div', { class: 'told', key: 'told', role: 'status' }, told)], now) || waits;
     putBack();
     after();
-    putPop(); edges(); attempt(putPicture);
+    putPop(); edges(); putPicture();
   }
-  // The page with the apps: what is on it is made once and stays where it is, or the search would be gone from under whoever types in it.
-  function fillApps() {
-    const all = around.icons.page();
-    if (all.some((node, i) => node !== appsPlace.childNodes[i])) appsPlace.replaceChildren(...all);
-  }
-  // (It's over when another one is open, and nothing on it moves while it can't be seen.)
+  // (The page with the apps is over when another one is open, and nothing on it moves while it can't be seen.)
   function settleApps() {
     if (!around.icons) return;
     if (place.step?.name !== 'apps') around.icons.left(); else around.icons.rest(!!editor || isCovered());
@@ -370,8 +346,8 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   let isOver = false;
   function dropHere() {
     if (!isOver) return null;
-    const [large, small] = around.dropWords(), isPicture = around.maker?.takesPicture();       // (the editor's first question is open: a picture to begin with)
-    return h('div', { class: 'drop-here', key: 'drop', 'aria-hidden': 'true' }, h('div', {}, icon('file'), h('b', {}, large), h('span', {}, isPicture ? t('editor.picture.kinds') : small)));
+    const [large, small] = around.dropWords();
+    return h('div', { class: 'drop-here', key: 'drop', 'aria-hidden': 'true' }, h('div', {}, icon('file'), h('b', {}, large), h('span', {}, small)));
   }
   const offDrops = around.drops(dropOn ?? container, on => { isOver = on; dropOn?.toggleAttribute('data-dropping', on); render(); });
 
@@ -381,18 +357,17 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   on(page, 'pointerdown', event => {
     const path = event.composedPath();
     isHere = path.includes(container);
-    if (isHere && event.button === 0 && !path.includes(editing)) down = path[0].closest('button, input') ?? null;
+    if (isHere && !path.includes(editing)) down = path[0].closest('button, input') ?? null;
     if (place.pop && !path.some(node => node.matches?.('.pop') || node.dataset?.focus === place.pop)) { place.pop = null; queue(); }
   }, true);
-  // (What waited comes after the click, which comes right after this. Where a menu of the browser's opens, nobody hears of the end.)
+  // (What waited comes after the click, which comes right after this.)
   const letGo = () => { if (!down) return; down = null; history.settle(); if (waits) setTimeout(queue); };
-  for (const type of ['pointerup', 'pointercancel', 'dragend', 'contextmenu']) on(page, type, letGo, true);
+  for (const type of ['pointerup', 'pointercancel', 'dragend']) on(page, type, letGo, true);
   on(page.defaultView, 'blur', () => { letGo(); if (place.pop) { place.pop = null; queue(); } });
   on(container, 'keyup', () => history.settle());
-  on(container, 'focusout', () => { moves = true; setTimeout(() => { moves = false; if (waits) queue(); }); });
+  on(container, 'focusout', () => { if (waits) queue(); });
   on(container, 'click', event => {
-    // (In a small menu it's the button that opened it: the menu is gone by the time somebody comes back.)
-    pressed = event.target.closest('.pop')?.dataset.opener ?? event.target.closest('[data-focus]')?.dataset.focus ?? null;
+    pressed = event.target.closest('[data-focus]')?.dataset.focus ?? null;
     // What is locked says why when it's clicked, not only while the pointer rests on it.
     const why = editor ? null : event.target.closest('[aria-disabled="true"]')?.title;
     if (why) say(why);
@@ -428,7 +403,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const key = event.key.toLowerCase(), isRedo = key === 'y' || event.shiftKey;
     if (event.defaultPrevented || event.altKey || !(key === 'z' ? event.metaKey || event.ctrlKey : key === 'y' && event.ctrlKey)) return;
     const at = event.composedPath()[0];
-    if (editor || container.inert || !container.getClientRects().length || !(container.contains(at) || (isHere && focus.isFree())) || at.matches?.(WRITTEN)) return;
+    if (editor || container.inert || !container.getClientRects().length || !(container.contains(at) || (isHere && focus.isFree())) || at.matches?.('input[type="text"], textarea, [contenteditable]')) return;
     event.preventDefault();
     clearTimeout(tryAt);
     Object.assign(place, { pop: null, trying: null });       // (what was taken back is to be seen)
@@ -440,7 +415,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     runtime.on('change', change => {
       around.heard(change);
       // The keyboard's focus can have been on the row or the page of one that is gone. (A Delete here has its Undo.)
-      if (change.type === 'designs' && leaveGone()) focus.lost('everyone');
+      if (change.type === 'designs' && place.page === 'one' && !inPlace(place.id)) { place.go('everyone'); focus.lost('everyone'); }
       queue();
     }),
     runtime.on('destroy', destroy),

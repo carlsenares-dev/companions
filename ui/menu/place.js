@@ -66,11 +66,10 @@ export function createPlace() {
       return kept.get(key);
     },
     // The same for the side bar: these ids are on the screen, in their order. One that was switched off, or that has its Undo there
-    // (`gone`), keeps its place until the page is left; one that is being deleted (isGoing) until it's one of `gone`. The others come at the
-    // end. (So there can be some in it who aren't here any more.)
-    list(on, gone = [], isGoing = () => false) {
+    // (`gone`), keeps its place until the page is left. The others come at the end.
+    list(on, gone = []) {
       const all = [...on, ...gone];
-      if (isLeft) listed = listed.filter(id => all.includes(id) || isGoing(id));
+      if (isLeft) listed = listed.filter(id => all.includes(id));
       isLeft = false;
       listed = [...listed, ...all.filter(id => !listed.includes(id))];
       return listed;
