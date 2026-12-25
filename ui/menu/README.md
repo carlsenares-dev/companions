@@ -118,6 +118,8 @@ page leaves it a place and asks nothing of it.
   can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
   way: `runtime.ready([id])` brings them.
 - `does.lives`: whether a move can be shown in it now. `does.snow(on)`: snow in it, to look at.
+- **A move's tile** has a still picture of it: `stillsOf(id, heard)` in `stills.js`, from `companions/<id>/stills.png` and `stills.json`, asked
+  for when the first tile of that companion is drawn. `tools/stills.mjs` makes them; one that somebody made has none.
 
 ## Going somewhere
 

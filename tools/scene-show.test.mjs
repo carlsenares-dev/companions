@@ -133,6 +133,8 @@ for (const [what, id, key, how, saw] of [
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
   ['a duel', 'bit', 'fight.duel', {}, ({ others }) => others.has('chrome')],
   ['something with a friend', 'fox', 'tailtap', {}, ({ others }) => others.has('bit')],
+  ['a letter for a friend', 'packet', 'courier', {}, ({ others }) => others.has('bit')],
+  ['one that both of two can begin', 'hamster', 'sharesnack', {}, ({ others }) => others.has('hedgehog')],
 ]) test(`${what} plays once, and everything is as it was`, async t => {
   const { put, shows, me, cast, step, play, errors } = await open(t);
   put(design(id));
@@ -476,6 +478,15 @@ test('another size of the picture: they are drawn for it and stand in their plac
   Object.assign(space, { width: 586, height: 202 }); show.refit(); await step(5);
   assert.ok(me('bit').s < s);
   assert.deepEqual(feet(me('bit')), [293, 184]);
+});
+
+test('a friend that comes along takes part: whoever climbs onto it stands on it for a while', async t => {
+  const { put, shows, me, step, play } = await open(t);
+  put(design('snail'));
+  await shows('wide', ['snail']); await step(20);
+  let onIt = 0;
+  assert.equal((await play('snail', 'hitchhike', {}, () => { const friend = me('bit'), snail = me('snail'); if (friend && Math.abs(friend.x - snail.x) < 20 && snail.y < friend.y - 20) onIt++; })).played, true);
+  assert.ok(onIt > 60, `${onIt}`);
 });
 
 test('the friends that come along are there, and so are the moves they come for', () => {

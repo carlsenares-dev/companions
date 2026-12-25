@@ -83,7 +83,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     show: id => choose(id),
     sees: page => !editor && !isCovered() && page === (place.page === 'one' ? place.id : place.page === 'make' && place.step?.name !== 'apps' ? 'make' : null),
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
-    openMake, openApps,
+    openMake, openApps, leaveApps: goBack,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
@@ -205,9 +205,10 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     begin();
     arrive();
   }
-  // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back.)
+  // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back, until somebody
+  // says where it belongs: stopgap.)
   function arrive(top = 0) {
-    focus.lost(...(place.isList ? [] : ['back']));
+    focus.lost();
     render();
     const body = bodyOf();
     if (body) body.scrollTop = top;
@@ -264,7 +265,9 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (!made) return;
     around.mine.startOver();
     openMake();
-    if (isStraight) around.maker?.draw();
+    if (!isStraight || !around.maker) return;
+    into('make', { step: { name: 'new' } });
+    around.maker.draw();
   }
 
   // ---------- an editor ----------
@@ -313,8 +316,10 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     laid = [];
     container.toggleAttribute('data-editing', !!editor);
     editing.hidden = !editor;
-    if (editor) waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
-    else {
+    if (editor) {
+      waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
+      settleApps();
+    } else {
       draw(editing, []);
       leaveGone();
       if (place.step?.name === 'apps') attempt(fillApps);

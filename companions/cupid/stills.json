@@ -1,0 +1,23 @@
+{
+  "near": {"at":0,"of":"9fc73119"},
+  "nap": {"at":1,"of":"656b127a"},
+  "flutterdown": {"at":2,"of":"8abbaea9"},
+  "wingflight": {"at":3,"of":"015d2591"},
+  "arrowflight": {"at":4,"of":"c3203271"},
+  "lovematch": {"at":5,"of":"2880b4dd"},
+  "polishbow": {"at":6,"of":"bc3b2aaa"},
+  "hugmother": {"at":7,"of":"2aad15fc"},
+  "pointer": {"at":8,"of":"8504e3cf"},
+  "pests:bug": {"at":9,"of":"8afe7023"},
+  "fight.duel": {"at":10,"of":"f4a9fe1e"},
+  "wander": {"at":11,"of":"f4a9fe1e"},
+  "text": {"at":12,"of":"9a69989c"},
+  "sunglasses": {"at":13,"of":"51116797"},
+  "chair": {"at":14,"of":"c886d6f1"},
+  "think": {"at":15,"of":"f4a9fe1e"},
+  "skywindows": {"at":16,"of":"c58ee46b"},
+  "party.host": {"at":17,"of":"f4a9fe1e"},
+  "party.join": {"at":18,"of":"f4a9fe1e"},
+  "fight.evil": {"at":19,"of":"c42fb93a"},
+  "weather": {"at":20,"of":"8504e3cf"}
+}
