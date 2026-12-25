@@ -93,7 +93,7 @@ function boxProp(me, dir) {
 const hop = (g, h, ms, fn = () => {}) => animate(ms, g, t => { g.me.jump = 4 * h * g.me.s * t * (1 - t); fn(t); }).then(() => { g.me.jump = 0; });
 
 export default {
-  label: 'Naps in a stocking or a gift box',
+  label: 'Stocking nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + 3 * me.s }),
     async fallAsleep(g) {

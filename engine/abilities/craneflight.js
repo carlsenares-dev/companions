@@ -30,7 +30,7 @@ export async function tug(g, dir = g.me.face || 1) {
 }
 
 export default {
-  label: 'Flies as a paper crane',
+  label: 'Paper crane',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

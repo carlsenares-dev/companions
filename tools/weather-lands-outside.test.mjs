@@ -397,10 +397,16 @@ test('never more than the limit, however long it snows and whatever is put there
     sound(page, `after ${k}`);
   }
   lay(page.field);
+  // (What went over an end, and what is about to: engine/weather/ends.js.)
+  const over = {}, goes = (off, units) => { over[off] = (over[off] ?? 0) + units; }, falls = () => { for (const { off, units } of field.goneOver(page.field)) goes(off, units); };
+  const about = share => { for (const { owner, slides } of page.field.heaps.values()) for (const { owed } of slides ?? []) goes(owner, share * owed); };
+  field.goneOver(page.field); about(-1);
   const full = page.all();
-  page.snow().play(30 * SECOND, 200);
-  // (Filled up like that it settles into its hills, and is as much as before.)
-  for (const id in full) assert.ok(Math.abs(total(page.all()[id]) - total(full[id])) < 1e-6, `${id} was full with ${total(full[id])}, and now has ${total(page.all()[id])}`);
+  page.snow().play(30 * SECOND, 200, falls);
+  falls(); about(1);
+  // (Filled up like that it settles into its hills, and is as much as before, with what slid over the ends of a window: full up to there it is too steep.)
+  for (const id in full) assert.ok(Math.abs(total(page.all()[id]) + (over[id] ?? 0) - total(full[id])) < 1e-6, `${id} was full with ${total(full[id])}, and now has ${total(page.all()[id])}, and ${over[id] ?? 0} went over its ends`);
+  assert.ok(!over.floor, 'something went over the end of the floor');
 }));
 
 test('beside one another columns are not far apart: what stands up steeply slides down', () => forSeeds('beside', 12, (random, seed) => {
@@ -569,7 +575,9 @@ function shuffle(random, windows, put, n) {
 // Minutes of it, looked at after every step. `flips`: the bottom of the screen is switched on and off, too.
 function wild(random, seed, { minutes = 2, flips = false } = {}) {
   let bottom = random() < 0.5, offSince = bottom ? null : 0, came = 0, went = 0, n = 0, air = [];
-  const page = lands(someWindows(random, 4), { at: beginning(seed), bottom }).snow().flurry({ seed, wind: between(random, -0.2, 0.2) }), put = {}, all = () => page.sum() + page.aside() + total([...page.field.away.values()].map(heap => total([...heap.h.slice(0, heap.n)])));
+  const page = lands(someWindows(random, 4), { at: beginning(seed), bottom }).snow().flurry({ seed, wind: between(random, -0.2, 0.2) }), put = {}, all = () => page.sum() + slid() + page.aside() + total([...page.field.away.values()].map(heap => total([...heap.h.slice(0, heap.n)])));
+  // (What slides over the new end of a window that was made narrower: about to fall, or a lump that nobody has taken yet. engine/weather/ends.js)
+  const slid = () => total([...page.field.heaps.values()].flatMap(({ slides }) => (slides ?? []).map(({ owed }) => owed))) + total(page.field.falls.map(one => one.units));
   const has = heap => total([...heap.h.slice(0, heap.n)]);
   for (let t = 0, ms = 0; t < minutes * MINUTE; t += ms) {
     const gap = random() < 0.003, was = page.windows, what = `after ${(t / SECOND).toFixed(1)} s`;
@@ -580,12 +588,12 @@ function wild(random, seed, { minutes = 2, flips = false } = {}) {
     page.now += ms; page.wall += ms;
     // The windows: nothing comes of it, what is gone fell off or was too little to stay, and whoever wasn't touched keeps all.
     const before = all(), each = new Map([...page.field.heaps].map(([id, heap]) => [id, has(heap)])), hung = new Set([...page.field.heaps.values()].filter(heap => heap.goneAt != null).map(heap => heap.owner)), aside = page.aside();
-    const fell = page.sync(gap), lost = before - all() - total(fell.map(one => one.units));
+    const fell = page.sync(gap), lost = before - all() - total(fell.map(one => one.units)), over = field.goneOver(page.field), lumpsNow = [...fell, ...over];
     assert.ok(lost >= -1e-6, `${what}: ${-lost} units more than before`);
     // (What a window that came back has no room for is gone a moment later.)
     if (was === page.windows && !hung.size) assert.ok((Math.abs(lost) < 1e-6 || (!page.aside() && Math.abs(lost - aside) < 1e-6)) && !fell.length, `${what}: ${lost} units gone and ${fell.length} lumps from windows that stay as they are`);
-    went += total(fell.map(one => one.units)) + lost;
-    for (const { x, y, units, to, toY } of fell) assert.ok([x, y, units, toY].every(Number.isFinite) && units > 0 && toY >= y && (to === null || page.field.heaps.has(to)), `${what}: a lump at (${x}, ${y}) with ${units} units, down to ${to} at ${toY}`);
+    went += total(lumpsNow.map(one => one.units)) + lost;
+    for (const { x, y, units, to, toY } of lumpsNow) assert.ok([x, y, units, toY].every(Number.isFinite) && units > 0 && toY >= y && (to === null || page.field.heaps.has(to)), `${what}: a lump at (${x}, ${y}) with ${units} units, down to ${to} at ${toY}`);
     // What lies there lies on the top of its window, where that shows; only for a moment it hangs where one was.
     for (const heap of page.field.heaps.values()) {
       const window = page.windows[heap.owner];
@@ -595,15 +603,15 @@ function wild(random, seed, { minutes = 2, flips = false } = {}) {
       heap.h.slice(0, heap.n).forEach((v, c) => { const x = heap.x0 + (c + 0.5) * S; assert.ok(!(v > 0) || (x > window[0] && x < window[2]), `${what}: snow at ${x}, beside ${heap.owner}, ${window}`); });
     }
     // The clock: what comes is no more than the lots of that time.
-    let had = page.sum();
+    let had = page.sum() + slid();
     page.advance();
-    const more = page.sum() - had;
+    const more = page.sum() + slid() - had;
     came += more;
     if (offSince === null || page.now - offSince > clearing.heaps + ms) assert.ok(more >= -1e-6 && more <= lotsIn(ms) * LOT, `${what}: ${more} units more within ${ms} ms`);
     if (offSince !== null && page.now - offSince > clearing.heaps + ms) assert.equal(page.sum('floor'), 0, `${what}: some lies at the bottom, which is switched off`);
     falling.stepFlakes(page.flakes, page.field, world.windowList(), Math.min(ms, SNOW.steps.longest), page.now);
     // Lumps come down, and hands touch it.
-    air.push(...fell.map(one => ({ one, at: page.now + Math.sqrt(2 * (one.toY - one.y) / S / lumps.gravity) * SECOND })));
+    air.push(...lumpsNow.map(one => ({ one, at: page.now + Math.sqrt(2 * (one.toY - one.y) / S / lumps.gravity) * SECOND })));
     for (const { one } of air.filter(({ at }) => at <= page.now)) { had = page.sum(); field.land(page.field, one); const stayed = page.sum() - had; assert.ok(stayed >= -1e-9 && stayed <= one.units * lumps.leaves + 1e-6, `${what}: ${stayed} of ${one.units} stayed`); came += stayed; }
     air = air.filter(({ at }) => at > page.now);
     if (random() < 0.1) {

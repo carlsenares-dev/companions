@@ -16,7 +16,7 @@ async function comeBack(g, it, order, ms = 230) {
 }
 
 export default {
-  label: 'Vanishes, all but the grin',
+  label: 'Grin stays',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

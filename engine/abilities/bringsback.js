@@ -19,7 +19,7 @@ import { DODO, NOTE, SOCK, inside, rim, thing, toss } from './binparts.js';
 import { asLongAs, unmoved } from './footing.js';
 
 export default {
-  label: 'Brings something back',
+  label: 'Finds dodo',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || !itsTurn(me, 'bringsback', 4, 9)) return;

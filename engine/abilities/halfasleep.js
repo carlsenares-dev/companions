@@ -186,7 +186,7 @@ async function statue(g) {
 }
 
 export default {
-  label: 'Is nearly caught at work',
+  label: 'Almost caught',
   async idle(g) {
     const me = g.me;
     standHere(me);

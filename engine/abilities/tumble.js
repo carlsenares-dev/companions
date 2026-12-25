@@ -16,7 +16,7 @@ const NUDGE = 260;               // ms it shuffles the bit that isn't a whole ro
 const TIP = 0.12;                // how far it tips onto its corner shuffling (radians)
 
 export default {
-  label: 'Tumbles over its edges',
+  label: 'Rolls over',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

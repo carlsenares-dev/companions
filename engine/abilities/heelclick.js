@@ -34,7 +34,7 @@ async function click(g) {
 }
 
 export default {
-  label: 'Clicks its heels',
+  label: 'Clicks heels',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

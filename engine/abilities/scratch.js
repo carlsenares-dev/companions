@@ -19,7 +19,7 @@ const HIP = [3, 12];             // where it turns, in the sitting drawing
 const FUR = ['@K', '@k'];
 
 export default {
-  label: 'Scratches behind an ear',
+  label: 'Scratches ear',
   async idle(g) {
     const me = g.me, s = me.s, face = chance(0.5) ? 1 : -1;
     if (me.anchor?.rest !== 'stand') return;

@@ -78,7 +78,7 @@ export async function sendOff(g, box, dir, ms = 1300) {
 }
 
 export default {
-  label: 'Wraps it up as a present',
+  label: 'Gift wrap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm;

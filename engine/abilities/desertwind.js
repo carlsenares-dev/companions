@@ -62,7 +62,7 @@ function grain(me, x, y, dir, colors) {
 }
 
 export default {
-  label: 'Blows away on the desert wind',
+  label: 'Desert wind',
   async travel(spot, g0) {
     const g = hurried(g0), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

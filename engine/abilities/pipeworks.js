@@ -76,7 +76,7 @@ export function piped(me, side) {
 }
 
 export default {
-  label: 'Goes through a pipe',
+  label: 'Magic pipe',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (me.idle && clockNow() - (me.pipedAt ?? -Infinity) < AGAIN) return;

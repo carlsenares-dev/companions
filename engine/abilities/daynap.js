@@ -13,7 +13,7 @@ const LEAST = 6000, MOST = 26000;                // ms he sleeps
 const QUIET = 6000;                              // ms without the pointer that wake him
 
 export default {
-  label: 'Sleeps by day',
+  label: 'Day nap',
   async idle(g) {
     const me = g.me, p = me.pose, shown = !me.idle;
     if (!shown && unseen(QUIET)) return;           // (nobody there: no time to sleep)

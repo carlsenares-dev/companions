@@ -9,7 +9,7 @@ const SPEED = 9;                 // his pixels a second
 const STEPS = 6;                 // his pixels for the two together
 
 export default {
-  label: 'Walks on two odd legs',
+  label: 'Uneven steps',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

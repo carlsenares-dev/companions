@@ -6,6 +6,7 @@
   "body": {
     "kind": "art",
     "faces": "right",
+    "fit": "careful",
     "art": [
       ".......LL.LL.",
       "......LggLggL",
@@ -648,7 +649,7 @@
       }
     },
     "rainbowbrackets": {
-      "label": "Rainbow brackets",
+      "label": "Colorful",
       "colors": {
         "1": "#FF6B6B",
         "2": "#FF9F45",

@@ -61,7 +61,7 @@ export async function chartWith(gE,gF) {
 }
 
 export default {
-  label: 'Makes a chart with Clippy', partners:['clippy'],
+  label: 'Makes chart', partners:['clippy'],
   async idle(g) {
     const me=g.me;
     const due=!me.idle||clockNow()-(me.excelChartAt??-Infinity)>AGAIN*gatherings().wait;

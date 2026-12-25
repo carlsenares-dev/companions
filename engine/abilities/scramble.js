@@ -83,7 +83,7 @@ async function hangDrop(spot, g, from) {
 }
 
 export default {
-  label: 'Scrambles up walls and drops down',
+  label: 'Climbs walls',
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
     if (!end) return false;

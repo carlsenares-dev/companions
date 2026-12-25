@@ -45,7 +45,7 @@ export async function loafUp(g) {
 const onBack = me => topAt(me, -me.face * 0.25);
 
 export default {
-  label: 'Falls asleep anywhere, instantly',
+  label: 'Falls asleep',
   sleep: {
     // The z's rise from its head, at the front.
     zeds: me => { const q = headTop(me); return { x: q.x, y: q.y - me.s }; },

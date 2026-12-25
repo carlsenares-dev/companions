@@ -330,7 +330,7 @@ export async function hunt(g, { next = nextHome(g.me), first = somethingElse() }
 }
 
 export default {
-  label: 'Goes house-hunting',
+  label: 'Tries houses',
   async idle(g) {
     const me = g.me;
     me.movedAt ??= clockNow() - KEEPS * 0.6;

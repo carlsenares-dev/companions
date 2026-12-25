@@ -8,7 +8,7 @@ import { walkOn } from '../travel.js';
 const JERKS = [[0, 0.07], [1.4, 0.03], [0.5, -0.05], [0, -0.02]];   // in every step: how high (his pixels), how far he tips
 
 export default {
-  label: 'Jerks along like a puppet',
+  label: 'Puppet walk',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();

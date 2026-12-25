@@ -6,7 +6,7 @@ import * as fx from '../particles.js';
 import { inkOf } from './notaparts.js';
 
 export default {
-  label: 'Ticks its box as it lands',
+  label: 'Ticks box',
   async hop(target, g, toScale = g.me.s) {
     const me = g.me, p = me.pose, ticked = !p.variant;
     pulse(me, 'squash'); await wait(100, g);

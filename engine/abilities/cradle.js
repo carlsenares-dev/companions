@@ -17,7 +17,7 @@ const HANG = 4;                  // how far over the ground it hangs in it
 const SWINGS = 4, ROCK = 0.42;   // how often it swings, and how far to a side at first (radians)
 
 export default {
-  label: 'Rocks itself in a cradle of string',
+  label: 'String swing',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

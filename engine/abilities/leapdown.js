@@ -13,7 +13,7 @@ const G = 300;                   // gravity, in its pixels per second squared (a
 const UP = 24;                   // the little leap off, its pixels per second upward
 
 export default {
-  label: 'Lands on its feet',
+  label: 'Lands on feet',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

@@ -105,7 +105,7 @@ async function fly(g, f, mite, fire, bend) {
 }
 
 export default {
-  label: 'Foxfire',
+  label: 'Fox fire',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, prop = foxfireProp(me), fire = prop.fire;

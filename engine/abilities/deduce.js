@@ -11,7 +11,7 @@ const SEEN = [saying('You have too many tabs open.'), saying('You said five minu
   saying('You meant to go to bed early.'), saying('There is a cup of cold tea beside you.'), saying('You were about to click on something else.')];
 
 export default {
-  label: 'Looks at you through his lens',
+  label: 'Looks at you',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

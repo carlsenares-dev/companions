@@ -6,4 +6,4 @@
 
 import moonbeam from './moonbeam.js';
 
-export default { ...moonbeam, label: 'Comes down on a sunbeam' };
+export default { ...moonbeam, label: 'Sunbeam' };

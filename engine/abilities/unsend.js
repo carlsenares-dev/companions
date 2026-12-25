@@ -25,7 +25,7 @@ eeeeeeeee..
 const RUN = 11;                  // how far it runs to each side (its pixels), as far as there's room
 
 export default {
-  label: 'Wants a letter back',
+  label: 'Chases letter',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

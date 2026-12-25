@@ -41,7 +41,7 @@ function bundle(owner, at, w, h, eyes) {
 }
 
 export default {
-  label: 'Ties it up in silk',
+  label: 'Web trap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm, foe = mite.foe;

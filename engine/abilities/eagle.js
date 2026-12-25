@@ -128,7 +128,7 @@ const curve = (a, b, c, t) => { const u = 1 - t; return { x: u * u * a.x + 2 * u
 const watch = (me, e) => { me.pose.eyes = e.x < me.x - 6 * me.s ? 'left' : e.x > me.x + 6 * me.s ? 'right' : 'up'; };
 
 export default {
-  label: 'Its eagle lands on its arm',
+  label: 'Eagle visit',
   range: 'far',
   // Lands on its outstretched arm (its left), looks about and preens, and flies off again.
   async idle(g) {

@@ -48,6 +48,7 @@ const HOST_SAYS = [
   ['desktop/src-tauri/src/panel.rs', 'CLICK_HINT'],
   ['desktop/src-tauri/src/tray.rs', 'HINT'],
   ['desktop/src-tauri/src/macos/accessibility.rs', 'OFFER'],
+  ['desktop/src-tauri/src/macos/accessibility.rs', 'AGAIN'],
 ];
 // Where companions' words are looked for (their say() and speak() calls, saying() and spoken()).
 const CODE = ['engine', 'runtime', 'ui', 'web', 'desktop/app', 'preview'];

@@ -98,7 +98,7 @@
       "grip": "caduceus",
       "wrist": -1.5708,
       "upright": true,
-      "wristSide": -0.3
+      "wristSide": -0.8
     },
     "legs": {
       "style": "block",
@@ -151,7 +151,7 @@
       "eyes": [[9, 5]],
       "eye": { "w": 1 },
       "legs": [4, 4],
-      "armCol": 6,
+      "armCol": 8,
       "back": { "col": 3, "rows": [9, 12] },
       "head": { "cols": [3, 10], "top": 0 },
       "hat": {
@@ -322,7 +322,7 @@
       }
     },
     "argeiphontes": {
-      "label": "Argeiphontes",
+      "label": "Night blue",
       "colors": {
         "P": "#304A8B",
         "p": "#233663",
@@ -471,7 +471,7 @@
       }
     },
     "psychopompos": {
-      "label": "Psychopompos",
+      "label": "Soul guide",
       "colors": {
         "P": "#454559",
         "p": "#303044",

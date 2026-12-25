@@ -52,7 +52,7 @@ export async function sharedPage(gN, gF) {
 }
 
 export default {
-  label: 'Makes a page with a friend',
+  label: 'Shares page',
   partners: FRIENDS,
   async idle(g) {
     const me = g.me;

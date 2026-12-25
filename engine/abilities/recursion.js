@@ -35,7 +35,7 @@ function stackOf(me) {
 }
 
 export default {
-  label: 'Asks a smaller self',
+  label: 'Small copies',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

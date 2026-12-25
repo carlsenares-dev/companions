@@ -9,7 +9,7 @@ import { note } from './bonepieces.js';
 const CLICK = ['#C9B68F', '#EFE2C4'];
 
 export default {
-  label: 'Taps along',
+  label: 'Tap dance',
   async walk(ledge, toX, g, opts) {
     const me = g.me, s = me.s;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();    // already there

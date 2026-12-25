@@ -16,7 +16,7 @@ const breathes = now => 0.5 + 0.5 * Math.sin(now / 1100);
 const lifted = now => 0.58 + 0.12 * breathes(now);
 
 export default {
-  label: 'Sleeps under a tile, with its lamp on',
+  label: 'Tile nap',
   sleep: {
     zeds: () => false,
     async fallAsleep(g) {

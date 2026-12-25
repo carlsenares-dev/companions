@@ -21,7 +21,7 @@ const DRY = '#8A7A62';
 const dried = c => (c[0] === '#' ? blendHex(c.slice(0, 7), DRY, 0.65) : DRY);
 
 export default {
-  label: 'Withering',
+  label: 'Wither',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, foe = mite.foe;

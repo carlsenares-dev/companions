@@ -7,7 +7,7 @@ import { bobWalk } from './patter.js';
 import { clank } from './chainrattle.js';
 
 export default {
-  label: 'Clatters along',
+  label: 'Noisy walk',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();      // already there
