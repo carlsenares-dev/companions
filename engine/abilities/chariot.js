@@ -222,7 +222,7 @@ const SPEED = 56;  // its pixels per second through the air, about
 const TEAM = 16;   // from its rider to the middle of the team, which it turns round
 
 export default {
-  label: 'Rides a war chariot',
+  label: 'War chariot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

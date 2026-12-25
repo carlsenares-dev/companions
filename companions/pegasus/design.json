@@ -239,7 +239,7 @@
       }
     },
     "bridle": {
-      "label": "Golden bridle",
+      "label": "Golden reins",
       "colors": { "Z": "#FFD24A", "z": "#C98A12", "H": "#FFD83A", "h": "#E0A021" },
       "extra": {
         "front": [[1, 4, ["Z", "Z", "Z", "Z"]], [9, 4, ["Z", "Z", "Z", "Z"]], [1, 8, ["ZZzZZZzZZ"]]],
@@ -247,7 +247,7 @@
       }
     },
     "thunder": {
-      "label": "Thunder-bearer",
+      "label": "Thunder",
       "colors": {
         "W": "#C3CCE0",
         "w": "#A3AEC8",

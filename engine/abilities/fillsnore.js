@@ -22,7 +22,7 @@ function levelAt(t) {
 }
 
 export default {
-  label: 'Breathes up to 99 %',
+  label: 'Snores to 99%',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };

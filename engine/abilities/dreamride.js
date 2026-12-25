@@ -15,7 +15,7 @@ const DEEP = 2;                  // how far below it the cloud's middle is
 const STARS = ['#FFF3A6', '#F6CF52', '#F6CF52', '#8FC4FF', '#F79BBE'];
 
 export default {
-  label: 'Rides on a dream',
+  label: 'Dream ride',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

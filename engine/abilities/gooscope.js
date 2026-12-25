@@ -10,7 +10,7 @@ const LOW = [13, 12], HIGH = [13, 17];         // as it is, and with its neck ou
 const NECK = 14;                               // from this height on it's the drawing with the neck
 
 export default {
-  label: 'Has a look round',
+  label: 'Looks around',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

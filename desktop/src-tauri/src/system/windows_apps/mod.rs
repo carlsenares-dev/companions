@@ -832,7 +832,7 @@ impl Looker {
             }
         } else {
             let web = controls::web_class(&w.class).max(controls::web_inside(hwnd(w.id)));
-            let web = web.or_else(|| controls::runs_webview(app_pid(w)).then_some(Web::Chromium));
+            let web = web.or_else(|| controls::runs_webview(w.pid).then_some(Web::Chromium));
             if let Some(web) = web {
                 self.web_found(w.id, web);
                 return;

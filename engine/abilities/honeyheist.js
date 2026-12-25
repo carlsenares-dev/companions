@@ -133,7 +133,7 @@ export async function heist(gR, gB) {
 }
 
 export default {
-  label: 'Tries to sneak off with the bee\'s honey',
+  label: 'Steals honey',
   partners: ['bee'],
   async idle(g) {
     const me = g.me;

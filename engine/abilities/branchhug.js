@@ -12,7 +12,7 @@ import { hangAbove, climbUp, climbDown, hangUnder, standLook } from './liana.js'
 const hanging = me => me.anchor?.rest === 'hang';
 
 export default {
-  label: 'Sleeps hugging what it hangs from',
+  label: 'Hanging nap',
   hangs: true,                                  // (the gallery gives it something to hang from)
   sleep: {
     async fallAsleep(g) {

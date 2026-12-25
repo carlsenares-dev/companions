@@ -14,7 +14,7 @@ import { headTop } from './ontop.js';
 const naps = new WeakMap();      // the heap he's asleep on
 
 export default {
-  label: 'Sleeps on a heap of gold',
+  label: 'Gold nap',
   sleep: {
     zeds: me => { const q = headTop(me); return { x: q.x + 5 * me.s, y: q.y }; },
     async fallAsleep(g) {

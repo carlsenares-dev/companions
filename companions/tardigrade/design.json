@@ -232,7 +232,7 @@
       }
     },
     "microscope": {
-      "label": "Under the microscope",
+      "label": "Microscope",
       "colors": {
         "L": "#E3E6EA",
         "B": "#A9AEB6",
@@ -250,7 +250,7 @@
       }
     },
     "blueglow": {
-      "label": "Glows in the dark",
+      "label": "Blue glow",
       "colors": {
         "L": "#A8F4FF",
         "B": "#3FB3F5",

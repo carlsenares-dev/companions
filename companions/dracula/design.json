@@ -242,15 +242,15 @@
   },
   "skins": {
     "younger": {
-      "label": "Grown younger",
+      "label": "Young",
       "colors": { "H": "#5A5468", "h": "#3A3547", "B": "#3A3547", "M": "#4A4459", "S": "#F1DDDF", "s": "#C7A3AC" }
     },
     "yellowcloth": {
-      "label": "Yellow cloth",
+      "label": "Yellow cape",
       "colors": { "K": "#E9B62F", "k": "#C08A18", "c": "#C9921C", "L": "#B9271F", "l": "#8C1A16" }
     },
     "mist": {
-      "label": "As mist",
+      "label": "Fog",
       "colors": {
         "K": "#8E9BB5",
         "k": "#75829E",

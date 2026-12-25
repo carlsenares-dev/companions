@@ -57,7 +57,7 @@ function bowlProp(me) {
 const pouredOf = me => { const a = me.design.body.variants.poured.art; return { w: a[0].length, h: a.length }; };
 
 export default {
-  label: 'Naps poured into a bowl',
+  label: 'Bowl nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 17 * me.s }),
     async fallAsleep(g) {

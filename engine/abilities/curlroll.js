@@ -20,7 +20,7 @@ export async function settle(g, ball, rock = 0.25, ms = 420) {
 }
 
 export default {
-  label: 'Curls up and rolls',
+  label: 'Rolls',
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

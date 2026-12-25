@@ -9,7 +9,7 @@ import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 
 export default {
-  label: 'Its eyes meet',
+  label: 'Crosses eyes',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -17,7 +17,7 @@ const HALF = 10, HIGH = 12;      // the box round the pest (its pixels): to eith
 const MS = 95;                   // a square
 
 export default {
-  label: 'Boxes the pest in',
+  label: 'Boxed in',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, base = me.anchor && baseOf(me.anchor);
     if (!base?.geom()) return;
