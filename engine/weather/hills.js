@@ -18,6 +18,7 @@
 //   grown      how many units its hills hold by themselves, without that
 //   goal, high how high each column gets once it has settled, worked out for what lies there now, and the highest of those
 import { clamp, hash } from '../core.js';
+import { leansOver, staysIn } from './ends.js';
 import { wave } from './field.js';
 
 const FLOOR = 'floor';
@@ -200,8 +201,8 @@ export const runAt = ({ runs }, c) => { for (const run of runs) if (c >= run.fro
 
 // It settles from `since` to `until`. `move(c, units, trod, calm)` writes down how high a column is now; `thaws(got)`: whether snow as old as that melts already: such a stretch stays as it is, and only gets lower everywhere. Gives whether
 // anything of it is still on its way that one could see. (`calm`, for move: nothing slides down just now.)
-export function slump({ kind: { hills: own } }, heap, since, until, move, thaws) {
-  const { settles, quick, slides, fades, fills, still, evens } = own, { h, trod, feet, runs, n, got, limit, cap, line, held } = heap, ms = until - since;
+export function slump(field, heap, since, until, move, thaws) {
+  const { kind: { hills: own } } = field, { settles, quick, slides, fades, fills, still, evens } = own, { h, trod, feet, runs, n, got, limit, cap, line, held } = heap, ms = until - since;
   const lays = (from, to) => { for (let c = from; c < to; c++) line[c] = lies[c]; };      // (it stays as it is there)
   let busy = false, quickly = false, next = 0;
   if (lies.length < n) { lies = new Float64Array(n + 64); off = new Float64Array(n + 64); under = new Uint8Array(n + 64); }
@@ -233,10 +234,12 @@ export function slump({ kind: { hills: own } }, heap, since, until, move, thaws)
     if (sum > units) for (let c = from; c < to; c++) lies[c] *= units / sum;
   }
   lays(next, n);
+  leansOver(field, heap, under);
   if (goesOn(heap, lies, ms, own)) busy = quickly = true;
   // (Where it lies for good, and what lay there before: what slides stays down.)
   if (held) goesOn(heap, line, ms, own); else for (const run of runs) if (run.base) goesOn(heap, run.base, ms, own, run);
   for (const run of runs) fits(lies, run, held || run.base ? cap : limit);
+  if (heap.loose) staysIn(field, heap, lies);             // (where somebody put some it doesn't settle out over an end, either)
   // The prints fill up in steps, all of them on a heap at once, for each step is a new picture of it; none does while somebody stands in it.
   const steps = at => Math.floor((at + heap.seed % fills.each) / fills.each), stays = Math.exp((steps(since) - steps(until)) * fills.each / fades);
   for (let c = 0; c < n; c++) {
@@ -252,8 +255,8 @@ function goesOn({ h, got, n, show, limit }, row, ms, { steep, soft, slides: { ea
   for (let turn = Math.min(most, Math.ceil(ms / each)); turn > 0; turn--) {
     let steeper = false;
     for (let c = first + 1; c < end; c++) {
-      if (!show[c] || !show[c - 1] || !limit[c] || !limit[c - 1]) continue;
-      const over = row[c - 1 - first] - row[c - first], more = Math.abs(over) - (under[c] ? soft : steep), to = over > 0 ? c : c - 1, from = over > 0 ? c - 1 : c;
+      if (!show[c] || !show[c - 1] || !limit[c] || !limit[c - 1] || (under[c] === 2 && under[c - 1] === 2)) continue;
+      const over = row[c - 1 - first] - row[c - first], more = Math.abs(over) - (under[c] === 1 ? soft : steep), to = over > 0 ? c : c - 1, from = over > 0 ? c - 1 : c;
       if (more <= 0.01 || row[to - first] >= limit[to]) continue;
       const go = Math.sign(over) * Math.min(more / 3, limit[to] - row[to - first]);
       row[c - 1 - first] -= go; row[c - first] += go; steeper = true;

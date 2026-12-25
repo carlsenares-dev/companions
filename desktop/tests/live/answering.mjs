@@ -7,7 +7,7 @@ export const STATES = ['before', 'after'];
 // One with a big page, the player skin, and one with a small one, each opened twice: the second time after the other
 // was open, so what the window keeps of a page shows.
 const PAGES = ['big', 'small'], OPENINGS = [1, 2];
-const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en', 'companion.bit': JSON.stringify({ activity: 'still' }) };
+const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', 'companion.bit': JSON.stringify({ activity: 'still' }) };
 // Nothing else goes on meanwhile: one companion on screen, that keeps still, and no reading of other apps' windows.
 const ENV = { COMPANIONS_DEBUG_COMPANIONS: 'bit', COMPANIONS_DEBUG_APPS: '0' };
 

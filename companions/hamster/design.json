@@ -48,7 +48,7 @@
       "foot": "#F29CA8"
     },
     "head": { "cols": [3, 11], "top": 2 },
-    "clothesRow": 6,
+    "clothesRow": 8,
     "variants": {
       "cheek": {
         "art": [
@@ -220,6 +220,7 @@
       "eyes": [[11, 4]],
       "legs": [4, 10],
       "head": { "cols": [8, 14], "top": 2 },
+      "clothesRow": 6,
       "back": { "col": 1, "rows": [3, 8] },
       "mouths": [[15, 7]],
       "variants": {

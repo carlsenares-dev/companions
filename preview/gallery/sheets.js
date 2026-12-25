@@ -229,8 +229,8 @@ import { neighbors } from '../../engine/abilities/nextdoor.js';
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
-let shelf = null;
-const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER };
+let shelf = null, whole = false;
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(whole && { home: null }) }), colorAt: () => PAPER };
 initWorld(emptyDesk);
 env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
@@ -1610,7 +1610,8 @@ const SHELF = [4, 40, 22];       // from, to, and how high above the floor its u
 const sleepHangs = design => !!ability(sleepStyle(design))?.hangs;   // its way of sleeping hangs ("hangs" in the ability)
 function makeWorld(strip, design = null) {
   const S = strip.S, k = strip.k || 1;
-  env.S = S; env.W = strip.w * S + 200 * S; env.H = strip.h * S;   // the sandcastle stays outside the picture
+  whole = !!strip.whole;                       // the picture is the whole screen, up to its right edge (without a sandcastle)
+  env.S = S; env.W = strip.w * S + (whole ? 0 : 200 * S); env.H = strip.h * S;   // the sandcastle stays outside the picture
   const [a, b, rise] = SHELF.map(v => v * k * S);
   shelf = design && strip.hangs?.(design) ? { id: 'shelf', ownerId: null, x1: a, x2: b, y: floorY() - rise, room: rise } : null;
   refreshWorld();
@@ -2317,7 +2318,7 @@ const STRIPS = [
     run: (g, w, friends) => story([g, ...friends], TALES[g.me.tale], { side: 1, x: 54 * w.S, ledge: FLOOR, dx: 54 * w.S - FLOOR.geom().x1 }) },
   // Corner drifting about like the screen saver it is (abilities/cornerdrift.js). It starts where its
   // own way leads into the corner, or just past it.
-  { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, frames: 12, cast: ['corner', 'clawd', 'bit'],
+  { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, whole: true, frames: 12, cast: ['corner', 'clawd', 'bit'],
     about: 'Corner drifts off in straight diagonals and takes on a new color at every edge it touches. Friends stop to watch. When its own corner meets the corner of the screen exactly, there\'s confetti, that corner of it turns gold and everyone cheers. Two pixels off is only "So close."',
     rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 14 }, { design: ds.corner, label: 'A near\nmiss', start: 16 }].map(row => ({ ...row,
       setup: me => { me.driftFrom = row.start; }, with: [{ design: ds.clawd, start: ['floor', 46] }, { design: ds.bit, start: ['floor', 66] }] })),

@@ -266,7 +266,7 @@ function hintOnce(hint) {
   });
 }
 
-// macOS: a while after the companions appear, one offers once what the settings window's part
+// macOS: a while after the companions appear, one offers once in a run what the settings window's part
 // `part` is about (the Accessibility permission: src-tauri/src/macos/accessibility.rs), when
 // offer.js says it's time and the app still wants it. A click on it opens the settings there.
 let idleMs = 0;        // the whole computer's, from the host
