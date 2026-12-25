@@ -1330,10 +1330,30 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
       return ready();
     }
+    // The boxes of the hills of snow that take a press, in the page: one list for each hill.
+    const hills = ({ bounds, unit } = page()) => Object.entries(app.log.last('regions', e => e.overlay === label())?.by_id ?? {}).filter(([id, parts]) => id.startsWith('snow-') && parts.length)
+      .map(([, parts]) => parts.map(p => ({ l: (p.left - bounds.left) / unit, r: (p.right - bounds.left) / unit, t: (p.top - bounds.top) / unit, b: (p.bottom - bounds.top) / unit })));
+    // One's own: rubbed to and fro through the snow on the upper edge of the test's window with no button down, a ball rolls together there and lies beside the pointer (engine/weather/rub.js). Where a hill
+    // takes a press rubbing changes nothing, and too little may lie at a place: then the next one. Null when it came at none.
+    async function rubbed() {
+      for (const part of [0.12, 0.88, 0.2, 0.8, 0.28, 0.72, 0.36, 0.64]) {
+        const mine = inWorld(behind.key);
+        if (!mine) return null;
+        const S = here(TWO).size, x = mine.l + (mine.r - mine.l) * part, y = mine.t - 1.5 * S, half = 8 * S, l = x - 2 * half, r = x + 2 * half;
+        if (hills().flat().some(p => p.l < r && p.r > l) || PLAYERS.some(id => Math.abs(here(id).x - x) < 110) || world().occluders.some(w => w.z > mine.z && w.l < r && w.r > l && w.t < y && w.b > y)) continue;
+        const at = k => onDesktop({ x: x + half * k, y });
+        await point(onDesktop({ x: x - half, y: y - 60 }));
+        await sleep(1100);                 // (it doesn't count right after a press)
+        for (const to of [1, -1, 1, -1]) for (let start = now(), k = 0; k < 1;) { k = Math.min(1, (now() - start) / 200); await windows.point(at(to * (2 * k - 1))); await sleep(8); }
+        for (const end = now() + 1500; !ready() && now() < end;) await sleep(50);
+        if (ready()) return ready();
+      }
+      return null;
+    }
     // (Once there was none for so long, a check doesn't wait as long again.)
     let patience = 60000;
     async function aBall() {
-      const ms = patience, b = await ballWithin(ms);
+      const ms = patience, b = ready() ?? await rubbed() ?? await ballWithin(ms);
       patience = b ? 60000 : 5000;
       if (!b) throw new NotTested(`nobody made another ball within ${ms / 1000} s${last() ? `; the last one is ${last().state}` : ''}`);
       return b;
@@ -1571,13 +1591,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       // Whoever presses into a hill of lying snow and drags has a ball in the hand (engine/weather/press.js). A hill on the test's window takes its first press after a good minute of snow, so
       // this comes late in this part. The title bar it lies on stays the window's: that is where a person takes hold of it. (Not near its ends: there are its buttons.)
       await checkBall("a ball is pulled out of a hill of snow, and the title bar right under that hill stays the window's", async () => {
-        const inPage = ({ bounds, unit } = page()) => Object.entries(app.log.last('regions', e => e.overlay === label())?.by_id ?? {}).filter(([id, parts]) => id.startsWith('snow-') && parts.length)
-          .map(([, parts]) => parts.map(p => ({ l: (p.left - bounds.left) / unit, r: (p.right - bounds.left) / unit, t: (p.top - bounds.top) / unit, b: (p.bottom - bounds.top) / unit })));
         // A place in the widest part of one, away from everybody, as near to its middle as there is one: { x, y }, or null.
         const onHill = () => {
           const mine = inWorld(behind.key), wide = p => p.r - p.l, free = x => x > mine.l + 120 && x < mine.r - 170 && PLAYERS.every(id => Math.abs(here(id).x - x) > 110);
           if (!mine) return null;
-          for (const { l, t, r, b } of inPage().map(parts => parts.reduce((a, b) => (wide(b) > wide(a) ? b : a))).filter(p => p.t < mine.t && p.b > mine.t - 20))
+          for (const { l, t, r, b } of hills().map(parts => parts.reduce((a, b) => (wide(b) > wide(a) ? b : a))).filter(p => p.t < mine.t && p.b > mine.t - 20))
             for (let off = 0; off <= (r - l) / 2 - 6; off += 4) for (const x of [(l + r) / 2 - off, (l + r) / 2 + off]) if (free(x)) return { x, y: (t + b) / 2, edge: mine.t };
           return null;
         };

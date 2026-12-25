@@ -24,8 +24,8 @@
 //                                on, and the companion goes on
 //
 // When it is laid in anew: when the set, the base or the skins in it are others, when an animation has thrown, and when a
-// setting changes which animations are to play: another pick, or a switch of one for now and then (it says which go first where
-// not all have room). Any other setting costs a comparison. What is worked out for that is kept (own.js), so what didn't
+// setting changes which animations are to play: another pick, or the switch of one for now and then or of a dance (it says which go
+// first where not all have room). Any other setting costs a comparison. What is worked out for that is kept (own.js), so what didn't
 // change isn't fitted again, and an animation about which nothing changed goes on in the middle.
 //
 // It is always the same companion with another design, never a new one: it stays in the hand, asleep, in a duel, a group or
@@ -37,6 +37,7 @@ import { registerDesigns } from '../engine/abilities.js';
 import { clockNow } from '../engine/clock.js';
 import { setShape, snapShape } from '../engine/companion.js';
 import { withLayer } from '../engine/look-over.js';
+import { isSwitched } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import { wornOf } from '../engine/settings.js';
 import { lookFor } from '../engine/skins.js';
@@ -53,8 +54,8 @@ export function followOwn({ all, change, report }) {
   const ours = new WeakSet();                                  // the plays that were ever laid in here (an editor's preview has others, for the same id)
 
   // Which of its animations are to play by these settings. (Those that are picked for walking, flying, sleeping and a bug, and
-  // those for now and then that are switched on.)
-  const wantsOf = (id, base, { plays, does }) => (sets.get(id) ?? NOTHING).animations.map(({ play }) => (play.as === 'idle' ? does?.[playName(base, play)] !== false : plays?.[play.as] === play.id)).join();
+  // those for now and then and dances that are switched on.)
+  const wantsOf = (id, base, { plays, does }) => (sets.get(id) ?? NOTHING).animations.map(({ play }) => (isSwitched(play.as) ? does?.[playName(base, play)] !== false : plays?.[play.as] === play.id)).join();
   function layInto(id, base, settings) {
     const { skins, animations } = sets.get(id) ?? NOTHING, bad = new Set(animations.filter(one => wrong.get(id)?.has(JSON.stringify(one)))), { plays, does } = settings;
     const { rests, ...laid } = effective(base, { skins, animations: animations.filter(one => !bad.has(one)), plays: plays ?? {}, does: does ?? {} }, report), whys = new Map(rests.map(({ id: its, why }) => [its, why]));

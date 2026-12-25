@@ -14,7 +14,7 @@ const { fits, holdIdle, landsOn, makeCompanion, marginOn, reachOf, spotPoint } =
 const { travelTo, fallDown } = await import('../engine/travel.js');
 const { sleep, pestFight, findSpots } = await import('../engine/acts.js');
 const { duel, duelOn, rangeOf } = await import('../engine/fights.js');
-const { can } = await import('../engine/catalog.js');
+const { actionsFor, can } = await import('../engine/catalog.js');
 const { idleFitsRoom } = await import('../engine/idle-room.js');
 const { pictureAt, roundMs, startOf } = await import('../engine/play-pictures.js');
 const { attackIn, flying, playNow, playOf, roomOf, walkIn, withPlays } = await import('../engine/plays.js');
@@ -506,17 +506,29 @@ test('it rests in the skins it is told to, by their key and by the one a skin wa
 });
 
 test('as moves of the companion: names, label and switch, and nothing done when it isn\'t there', async () => {
-  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
+  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }, { as: 'dance', view: 'side', label: 'Sway' }, { as: 'dance' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
   const whole = withPlays(design), names = design.plays.filter(p => p.as === 'idle').map(p => `${design.id}.${p.id}`);
   assert.deepEqual(whole.moves.idle, ['peekaboo', ...names]);
+  // The dances have a list of their own, and there is none when it has none.
+  const dances = design.plays.filter(p => p.as === 'dance').map(p => `${design.id}.${p.id}`);
+  assert.deepEqual(whole.moves.dance, dances);
+  assert.ok(!('dance' in withPlays(bird('legs', [{ as: 'idle' }])).moves));
+  assert.deepEqual(withPlays(bird('legs', [{ as: 'dance' }], { moves: { idle: ['peekaboo'] } })).moves.idle, ['peekaboo']);
   assert.equal(JSON.stringify(design), before, 'the design it was given stays as it is');
-  assert.deepEqual(withPlays(whole).moves.idle, whole.moves.idle);
+  assert.deepEqual(withPlays(whole).moves, whole.moves);
   const none = bird('legs', []);
   assert.equal(withPlays(none), none);
   assert.deepEqual(abilityNames(whole), ['peekaboo'], 'no file is looked for');
-  assert.equal(ability(names[0]).label, 'Wing dance');
+  assert.deepEqual([ability(names[0]).label, ability(dances[0]).label], ['Wing dance', 'Sway']);
   const { stage, me } = scene(design);
-  assert.ok(can(me, names[0]) && !can(me, design.plays[1].id));
+  assert.ok(can(me, names[0]) && can(me, dances[0]) && !can(me, design.plays[1].id));
+  assert.deepEqual(actionsFor(me.design).slice(-4).map(it => [it.id, it.group, it.label, it.own]), [[names[0], 'idle', 'Wing dance', true], [names[1], 'idle', 'Play 2', true], [dances[0], 'dance', 'Sway', true], [dances[1], 'dance', 'Play 4', true]]);
+  assert.deepEqual([...names, ...dances].map(name => playOf(me, name)?.id), [0, 2, 3, 4].map(i => design.plays[i].id));
+  // Called as something for now and then, a dance does nothing, and doesn't turn for it either.
+  const seen = [];
+  stage.run(me, async g => { await ability(dances[0]).idle(g); seen.push('over'); });
+  await stage.play(1000, () => { if (me.pose.variant || me.view !== 'front') seen.push([me.pose.variant, me.view]); return false; });
+  assert.deepEqual([seen, me.busy], [['over'], false]);
   me.anchor.rest = 'sit'; me.pose.sit = true;
   me.design.plays = me.design.plays.filter(p => p.as !== 'idle');
   let steps = 0;

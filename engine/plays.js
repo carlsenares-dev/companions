@@ -1,14 +1,16 @@
 // Plays the animations a person drew for a companion, picture by picture ("plays" in its design; what each has is told in
 // play-pictures.js). One plays where the companion would do something by itself: it walks, sleeps, meets a bug, does
-// something now and then, or a way of its own carries it through the air. What it would do otherwise stays in its design's
+// something now and then, dances, or a way of its own carries it through the air. What it would do otherwise stays in its design's
 // "moves", so whenever there is no play, or it rests in the skin worn (playNow gives null), that comes.
 //
 //   playNow(me, as)                      the play for it, or null
 //   walkIn(play, ledge, toX, g, options) as an ability's walk (abilities.js)
 //   sleepIn(play)                        as an ability's sleep: made anew for each nap
 //   attackIn(play)                       as an ability's attack
+//   danceIn(play)                        one move of a dance (dance in together.js), made anew for each: { frame(me, beat), cutShort(me) }
 //   flying(me, trip)                     runs a way of its own with the pictures on it
-//   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves
+//   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves, and its
+//                                        dances as "dance", which no design has in its file
 //
 // Each begins with its first picture. Only the editor's preview wants another beginning: `me.playFrom` is the number of a
 // picture, which somebody just changed, or { ms }, how far into a round. The next one to play takes it, once.
@@ -22,6 +24,7 @@ import { animate, tick } from './core.js';
 import { seenBox, setShape, snapShape, standHere } from './companion.js';
 import { registerAbilities } from './abilities.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
+import { SWITCHED, isSwitched } from './play-moments.js';
 import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, untilNext } from './play-pictures.js';
 import { bringPlayer } from './plays-here.js';
 import { buildCompanion } from './rig.js';
@@ -30,6 +33,8 @@ export { playNow, playOf, roomOf } from './play-pictures.js';
 const PACE = 11;            // its squares per second as it walks, as the walk from the side has it (travel.js)
 const TURNED = 700;         // the longest it waits until it is turned, ms
 const COMES = 650;          // how long a bug takes to come up to it, ms
+const BAR = 4;              // the beats of a bar
+const HOP = 1.6;            // how high it hops on each beat of a dance with one picture, in its squares
 
 // ---------- a picture on, and off again ----------
 const shown = new WeakMap();                                   // companion -> { look, shape } as the last picture set them
@@ -122,7 +127,7 @@ export async function walkIn(play, ledge, toX, g, { stayTurned = false } = {}) {
 // ---------- now and then ----------
 async function idle(g, name) {
   const me = g.me, play = playOf(me, name);
-  if (!play) return;
+  if (play?.as !== 'idle') return;                             // (since it was picked it can be gone, or have become a dance)
   standHere(me);
   await turnTo(g, play.view);
   const from = beginsAt(me, play);
@@ -176,6 +181,38 @@ export const attackIn = play => async (g, mite) => {
   if (!hit && !mite.foe) await pestLeaves(g, mite);
 };
 
+// ---------- dancing ----------
+// Asked for every frame of the dance, since the beat waits for nobody: true while this move is on, false once it's over or the
+// animation doesn't play any more, and then no picture of it is on. beat: { n, f, ms }, its number, how far into it (0..1) and how
+// long one lasts.
+//
+// A round takes ¼, ½, 1, 2, 4, 8 or 16 beats (and so on, where a beat is short): whatever is closest by ratio to the time its
+// pictures have, so each shows at most 1.4 times as long or as short. The move is one bar, or one round where that's longer. Both
+// count from the beginning of the bar, also where the companion turns first: its pictures come in where they are by then.
+export function danceIn(play) {
+  let began, turned;
+  const isTurned = ({ view, face, target, design }) => view === play.view && (face === target.face || !(view === 'side' || design.body.faces === 'right'));
+  const end = me => { if (shown.has(me)) me.jump = 0; takeOff(me); return false; };
+  return {
+    frame(me, { n, f, ms }) {
+      const round = roundMs(play), beats = 2 ** Math.round(Math.log2(round / ms)), pace = round / beats;       // (of its own ms, in a beat)
+      if (began === undefined) {
+        began = n - n % BAR - beginsAt(me, play) / pace;
+        turned = clockNow() + TURNED;
+        setShape(me, play.view === 'side' ? 'side' : 'normal', play.view);
+      }
+      const at = n + f - began;
+      if (at >= Math.max(BAR, beats)) return end(me);
+      if (!isTurned(me)) { if (clockNow() < turned) return true; snapShape(me); }
+      show(me, play, pictureAt(play, at * pace), clockNow() + untilNext(play, at * pace) * ms / pace);
+      // (With one picture there would be nothing to see of a dance. Its size stays: a squash would squeeze the picture.)
+      if (play.steps.every(([look]) => look === play.steps[0][0])) me.jump = HOP * me.s * Math.sin(Math.PI * f);
+      return true;
+    },
+    cutShort: end,
+  };
+}
+
 // ---------- in the air ----------
 // Runs a trip with a way of its own; the pictures only change how it looks on it (artBody in rig.js asks pose.fly). Its
 // size, turns and height stay the way's: these pictures have the size of its drawing.
@@ -208,12 +245,15 @@ function edgesSeen(me, plain) {
 // The one place that makes them moves of the companion. What is registered for a name holds no design and no picture: it
 // looks for its play each time, so it's never an older one.
 export function withPlays(design) {
-  const own = (design.plays || []).filter(play => play.as === 'idle');
+  const own = (design.plays || []).filter(play => isSwitched(play.as)), moves = { ...design.moves };
   if (!own.length) return design;
-  const names = own.map(play => playName(design, play));
-  registerAbilities(Object.fromEntries(own.map(({ label }, i) => [names[i], { label, idle: g => idle(g, names[i]) }])));
-  return { ...design, moves: { ...design.moves, idle: [...new Set([...(design.moves?.idle || []), ...names])] } };
+  for (const as of SWITCHED) {
+    const names = own.filter(play => play.as === as).map(play => playName(design, play));
+    if (names.length) moves[as] = [...new Set([...(moves[as] || []), ...names])];
+  }
+  registerAbilities(Object.fromEntries(own.map(play => { const name = playName(design, play); return [name, { label: play.label, idle: g => idle(g, name) }]; })));
+  return { ...design, moves };
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });
+bringPlayer({ attackIn, danceIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });
