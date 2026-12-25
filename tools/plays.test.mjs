@@ -14,7 +14,7 @@ const { fits, holdIdle, landsOn, makeCompanion, marginOn, reachOf, spotPoint } =
 const { travelTo, fallDown } = await import('../engine/travel.js');
 const { sleep, pestFight, findSpots } = await import('../engine/acts.js');
 const { duel, duelOn, rangeOf } = await import('../engine/fights.js');
-const { actionsFor, can } = await import('../engine/catalog.js');
+const { can } = await import('../engine/catalog.js');
 const { idleFitsRoom } = await import('../engine/idle-room.js');
 const { pictureAt, roundMs, startOf } = await import('../engine/play-pictures.js');
 const { attackIn, flying, playNow, playOf, roomOf, walkIn, withPlays } = await import('../engine/plays.js');
@@ -506,29 +506,17 @@ test('it rests in the skins it is told to, by their key and by the one a skin wa
 });
 
 test('as moves of the companion: names, label and switch, and nothing done when it isn\'t there', async () => {
-  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }, { as: 'dance', view: 'side', label: 'Sway' }, { as: 'dance' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
+  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
   const whole = withPlays(design), names = design.plays.filter(p => p.as === 'idle').map(p => `${design.id}.${p.id}`);
   assert.deepEqual(whole.moves.idle, ['peekaboo', ...names]);
-  // The dances have a list of their own, and there is none when it has none.
-  const dances = design.plays.filter(p => p.as === 'dance').map(p => `${design.id}.${p.id}`);
-  assert.deepEqual(whole.moves.dance, dances);
-  assert.ok(!('dance' in withPlays(bird('legs', [{ as: 'idle' }])).moves));
-  assert.deepEqual(withPlays(bird('legs', [{ as: 'dance' }], { moves: { idle: ['peekaboo'] } })).moves.idle, ['peekaboo']);
   assert.equal(JSON.stringify(design), before, 'the design it was given stays as it is');
-  assert.deepEqual(withPlays(whole).moves, whole.moves);
+  assert.deepEqual(withPlays(whole).moves.idle, whole.moves.idle);
   const none = bird('legs', []);
   assert.equal(withPlays(none), none);
   assert.deepEqual(abilityNames(whole), ['peekaboo'], 'no file is looked for');
-  assert.deepEqual([ability(names[0]).label, ability(dances[0]).label], ['Wing dance', 'Sway']);
+  assert.equal(ability(names[0]).label, 'Wing dance');
   const { stage, me } = scene(design);
-  assert.ok(can(me, names[0]) && can(me, dances[0]) && !can(me, design.plays[1].id));
-  assert.deepEqual(actionsFor(me.design).slice(-4).map(it => [it.id, it.group, it.label, it.own]), [[names[0], 'idle', 'Wing dance', true], [names[1], 'idle', 'Play 2', true], [dances[0], 'dance', 'Sway', true], [dances[1], 'dance', 'Play 4', true]]);
-  assert.deepEqual([...names, ...dances].map(name => playOf(me, name)?.id), [0, 2, 3, 4].map(i => design.plays[i].id));
-  // Called as something for now and then, a dance does nothing, and doesn't turn for it either.
-  const seen = [];
-  stage.run(me, async g => { await ability(dances[0]).idle(g); seen.push('over'); });
-  await stage.play(1000, () => { if (me.pose.variant || me.view !== 'front') seen.push([me.pose.variant, me.view]); return false; });
-  assert.deepEqual([seen, me.busy], [['over'], false]);
+  assert.ok(can(me, names[0]) && !can(me, design.plays[1].id));
   me.anchor.rest = 'sit'; me.pose.sit = true;
   me.design.plays = me.design.plays.filter(p => p.as !== 'idle');
   let steps = 0;
@@ -561,7 +549,7 @@ test('without plays, or with one that rests, it does everything as before, with 
 });
 
 test('in a duel an attack of pictures takes one hit at most', async () => {
-  let hits = 0, attacks = 0;
+  let hits = 0, attacks = 0, pictures = 0;
   for (const seed of ['a', 'b', 'c', 'd']) {
     const { stage, me } = scene(bird('legs', [{ as: 'attack', view: 'side', hit: 1 }]), { seed, x: 90 });
     const foe = stage.add(bird('legs', []), 'w', 120), left = new Map();
@@ -569,7 +557,13 @@ test('in a duel an attack of pictures takes one hit at most', async () => {
     stage.run(me, async g => { me.idle = foe.idle = false; const gB = startRun(foe); await duel(g, gB, { hits: [9, 9] }).finally(() => { over = true; }); });
     await stage.play(60000, () => {
       const D = duelOn(), S = D?.f.get(me).attack;
-      if (S) { if (!left.has(S)) left.set(S, D.f.get(foe).hp); left.set(S, Math.max(D.f.get(foe).hp, left.get(S) - 9)); S.from9 ??= D.f.get(foe).hp; assert.ok(S.from9 - D.f.get(foe).hp <= 1, 'one hit for one attack'); if (S.connected && !S.told) { S.told = true; hits++; } }
+      if (S) {
+        const { hp } = D.f.get(foe);
+        if (!left.has(S)) left.set(S, hp);
+        assert.ok(left.get(S) - hp <= S.power, 'one hit for one attack');       // (its own is worth more than a plain blow)
+        if (S.connected && !S.told) { S.told = true; hits++; }
+        if (me.pose.variant && !S.shown) { S.shown = true; pictures++; }
+      }
       return over;
     });
     attacks += left.size;
@@ -577,5 +571,5 @@ test('in a duel an attack of pictures takes one hit at most', async () => {
     assert.equal(me.pose.variant, null);
     stage.done();
   }
-  assert.ok(attacks > 5 && hits > 2, `${hits} hits in ${attacks} attacks`);
+  assert.ok(attacks > 5 && hits > 2 && pictures >= 4, `${hits} hits in ${attacks} attacks, ${pictures} of them in pictures`);
 });

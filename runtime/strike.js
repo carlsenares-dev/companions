@@ -6,7 +6,7 @@ import { letGo, resetPose, setShape } from '../engine/companion.js';
 import { coveredAt, unseen } from '../engine/cover.js';
 import { duelOn } from '../engine/duel.js';
 import { hooks } from '../engine/hooks.js';
-import { partyOn } from '../engine/party.js';
+import { partyOn } from '../engine/together.js';
 import { fallDown, arrive, spotUnder } from '../engine/travel.js';
 import { turnDown } from '../engine/abilities/hang.js';
 

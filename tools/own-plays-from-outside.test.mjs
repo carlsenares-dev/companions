@@ -109,14 +109,14 @@ function fileOf(design, arts, { n = 1, as = 'idle', view = 'front', name = `Mine
   return frozen({ colors: got.colors, follows: got.follows, on: got.on, play: got.play });
 }
 const nowAndThen = (id, ...ns) => Object.fromEntries(ns.map(n => [`${id}.${madeId(n)}`, false]));
-const picked = files => Object.fromEntries(files.filter(({ play }) => !['idle', 'dance'].includes(play.as)).map(({ play }) => [play.as, play.id]));
+const picked = files => Object.fromEntries(files.filter(({ play }) => play.as !== 'idle').map(({ play }) => [play.as, play.id]));
 
 // By chance, but the same every time: a file from the companion as it stands, with colors of its own, squares painted anew, letters
 // that follow nothing, more room around it, one to six pictures.
 const COLORS = ['#12ab34', '#ff8800', '#0b2b3f', '#e05a5a', '#77ddcc', '#2a2140', '#ffffff', '#000000', '#c7b6f2', '#808080', '#fefe33', '#5b1f6e'];
 function byChance(random, design, n, { as, view } = {}) {
   const pick = list => list[Math.floor(random() * list.length)], yes = chance => random() < chance;
-  as ??= pick(['idle', 'idle', 'dance', 'sleep', 'attack', airborne(design) ? 'fly' : 'walk']);
+  as ??= pick(['idle', 'idle', 'idle', 'sleep', 'attack', airborne(design) ? 'fly' : 'walk']);
   view ??= mainOf(design, 'side') && yes(0.4) ? 'side' : 'front';
   const figure = standingFigure(design, view), colors = { ...figure.colors }, follows = { ...figure.follows };
   let { art } = figure;
@@ -441,8 +441,8 @@ test('in all other skins it plays, and shows the companion as it stands there', 
 // ---------- how many there is room for, and who goes first ----------
 
 const orderOf = (id, files, { plays: picks = {}, does = {} } = {}) => {
-  const its = as => files.filter(({ play }) => play.as === as).sort((a, b) => byId(a.play.id, b.play.id)), now = its('idle'), dances = its('dance'), on = ({ play }) => does[`${id}.${play.id}`] !== false, off = file => !on(file);
-  return [...MOMENTS.flatMap(as => files.filter(({ play }) => play.as === as && play.id === picks[as])), ...now.filter(on), ...dances.filter(on), ...now.filter(off), ...dances.filter(off)];
+  const now = files.filter(({ play }) => play.as === 'idle').sort((a, b) => byId(a.play.id, b.play.id)), on = ({ play }) => does[`${id}.${play.id}`] !== false;
+  return [...MOMENTS.flatMap(as => files.filter(({ play }) => play.as === as && play.id === picks[as])), ...now.filter(on), ...now.filter(file => !on(file))];
 };
 // Paper with so many looks of its own that `room` more fit.
 const roomFor = room => paper(sheet(10, 6), { variants: Object.fromEntries(Array.from({ length: LIMITS.looks - room }, (_, i) => [`look${i}`, { art: withSquares(sheet(10, 6), [[i % 10, Math.floor(i / 10)]], 'B') }])) });
@@ -461,7 +461,7 @@ test('the last picture that has room plays, one more rests, and a smaller one af
 
 test('twelve for now and then have room and one for each moment, however many hundred there are, and the first ones play', () => {
   const design = frozen(paper()), one = (i, as) => fileOf(design, [withSquares(sheet(10, 6), [[i % 10, 0], [Math.floor(i / 10) % 10, 1], [Math.floor(i / 100), 2]], 'B')].flatMap(art => (as === 'walk' ? [art, sheet(10, 6)] : [art])), { n: i + 1, as });
-  const files = Array.from({ length: 300 }, (_, i) => one(i, 'idle')), others = [...['walk', 'sleep', 'attack'].map((as, i) => one(300 + i, as)), one(303, 'dance')];
+  const files = Array.from({ length: 300 }, (_, i) => one(i, 'idle')), others = ['walk', 'sleep', 'attack'].map((as, i) => one(300 + i, as));
   const { design: laid, left } = layOwn(design, files);
   assert.deepEqual(idsOf(laid.plays), files.slice(0, 12).map(({ play }) => play.id));
   assert.deepEqual(left, files.slice(12).map(({ play }) => ({ id: play.id, why: 'room' })));
@@ -486,18 +486,6 @@ test('walk, fly, sleep and attack go first, then those for now and then by their
       assert.deepEqual(rests, animations.filter(({ play }) => !expected.map(madeId).includes(play.id)).map(({ play }) => ({ id: play.id, why: 'room' })), says);
       const names = (running.moves?.idle ?? []).filter(name => name.startsWith('paper.'));
       assert.deepEqual(names.sort(byId), expected.filter(n => n < 90).map(n => `paper.${madeId(n)}`), 'also one that is switched off is there');
-    }
-  }
-});
-
-test('dances come after all those for now and then that are on, and before one that is switched off', () => {
-  const now = design => [4, 1, 3, 2].map(n => fileOf(design, dots(n, 1), { n, as: n < 3 ? 'dance' : 'idle' }));   // (1 and 2 are dances)
-  for (const [room, off, expected] of [[1, [], [3]], [2, [], [3, 4]], [3, [], [1, 3, 4]], [4, [], [1, 2, 3, 4]], [2, [3], [1, 4]], [3, [3], [1, 2, 4]], [3, [1], [2, 3, 4]], [2, [1, 3], [2, 4]], [3, [1, 3], [2, 3, 4]], [1, [1, 2, 3, 4], [3]], [3, [1, 2, 3, 4], [1, 3, 4]]]) {
-    const design = roomFor(room), files = now(design), says = `room for ${room}, ${off} off`;
-    for (const animations of [files, files.toReversed()]) {
-      const { design: running, rests } = effective(copy(design), { animations, does: nowAndThen('paper', ...off) }), names = ns => ns.map(n => `paper.${madeId(n)}`), list = names(expected.filter(n => n < 3));
-      assert.deepEqual([idsOf(running.plays).sort(byId), idsOf(rests).sort(byId)], [expected.map(madeId), [1, 2, 3, 4].filter(n => !expected.includes(n)).map(madeId)], says);
-      assert.deepEqual([running.moves.idle?.toSorted(byId) ?? [], running.moves.dance?.toSorted(byId)], [names(expected.filter(n => n > 2)), list.length ? list : undefined], says);
     }
   }
 });
@@ -604,7 +592,7 @@ test('a skin, a name, the order of the list, one that does not play and a switch
 function seenOf({ design, again, gone, rests }) {
   const mine = Object.keys(design.skins || {}).filter(key => key.startsWith('my-')).sort(byId), all = [...(design.plays ?? [])].sort((a, b) => byId(a.id, b.id));
   const inSkin = (play, key) => (plays({ design, look: lookFor(design, key) }, play) ? [...picture(design, play, play.steps.length - 1, key)].sort(([a], [b]) => byId(a, b)).join(' ') : 'rests');
-  return { again, gone, rests, mine, idle: [...(design.moves?.idle ?? [])].sort(byId), dance: [...(design.moves?.dance ?? [])].sort(byId), plays: all.map(play => { const { label, steps, notIn = [], ...more } = play; return { ...more, notIn, ms: steps.map(([, ms]) => ms), pictures: ['original', ...mine].map(key => inSkin(play, key)) }; }) };
+  return { again, gone, rests, mine, idle: [...(design.moves?.idle ?? [])].sort(byId), plays: all.map(play => { const { label, steps, notIn = [], ...more } = play; return { ...more, notIn, ms: steps.map(([, ms]) => ms), pictures: ['original', ...mine].map(key => inSkin(play, key)) }; }) };
 }
 // A long order by chance: after each step the answer is what a companion loaded anew gives for that set, and as long as the same ones
 // play with the same pictures and picks, their objects are the ones from before.
@@ -621,7 +609,7 @@ function longOrder(id, seed, steps) {
     comes: () => { const one = pick(pool); return { animations: [...without(set.animations, one.play.id), one] }; },
     goes: () => ({ animations: without(set.animations, pick(pool).play.id) }),
     throws: () => ({ animations: random() < 0.5 ? without(set.animations, madeId(40)) : [...without(set.animations, madeId(40)), { ...pool[0], on: null, play: { ...pool[0].play, id: madeId(40), as: 'idle', times: 1 } }] }),
-    picks: () => { const one = pick(pool.filter(({ play }) => !['idle', 'dance'].includes(play.as))); return one && { plays: set.plays[one.play.as] === one.play.id ? Object.fromEntries(Object.entries(set.plays).filter(([as]) => as !== one.play.as)) : { ...set.plays, [one.play.as]: one.play.id } }; },
+    picks: () => { const one = pick(pool.filter(({ play }) => play.as !== 'idle')); return one && { plays: set.plays[one.play.as] === one.play.id ? Object.fromEntries(Object.entries(set.plays).filter(([as]) => as !== one.play.as)) : { ...set.plays, [one.play.as]: one.play.id } }; },
     another: () => { const one = pick(set.animations); return one && one.play.pictures.length > 1 && { animations: set.animations.map(file => (file === one ? { ...file, play: { ...file.play, pictures: file.play.pictures.toReversed() } } : file)) }; },
   };
   const shows = ({ animations }, playing) => JSON.stringify(idsOf(playing).sort(byId).map(id => { const { play: { name, ...play }, ...file } = animations.find(one => one.play.id === id); return [file, play]; }));
@@ -635,7 +623,7 @@ function longOrder(id, seed, steps) {
     if (sameParts(now.design, once.design).length) bad.push(`${says}: asked once more it gives others`);
     if (!isDeepStrictEqual(seenOf(now), seenOf(anew))) bad.push(`${says}: not what one loaded anew has`);
     if (before && shows(set, playing) === before.shows) { did[way] = (did[way] || 0) + 1; const other = sameParts(before.design, now.design); if (other.length) bad.push(`${says}: other ${other}`); }
-    for (const file of set.animations) if (['idle', 'dance'].includes(file.play.as) && playing.some(({ id }) => id === file.play.id) && label(id, file) !== file.play.name) bad.push(`${says}: is called ${label(id, file)}, not ${file.play.name}`);
+    for (const file of set.animations) if (file.play.as === 'idle' && playing.some(({ id }) => id === file.play.id) && label(id, file) !== file.play.name) bad.push(`${says}: is called ${label(id, file)}, not ${file.play.name}`);
     before = { design: now.design, shows: shows(set, playing) };
   }
   return { bad, did };
@@ -661,10 +649,10 @@ test('every companion of ours without animations and skins is the very design it
     assert.equal(layOwn(base, []).design, base, id);
     const animations = Object.values(momentsOf(base));
     if (!animations.length) continue;
-    assert.equal(effective(base, { animations: animations.filter(({ play }) => !['idle', 'dance'].includes(play.as)) }).design, base, `${id}, and none of them picked`);
+    assert.equal(effective(base, { animations: animations.filter(({ play }) => play.as !== 'idle') }).design, base, `${id}, and none of them picked`);
     const { design } = effective(base, { animations, plays: picked(animations) }), { body, moves, skins, plays, ...others } = design;
     for (const [part, value] of Object.entries(others)) assert.equal(value, base[part], `${id}: ${part}`);
-    assert.deepEqual([moves.idle.filter(name => !name.startsWith(`${id}.my-`)), moves.dance?.map(name => name.startsWith(`${id}.my-`)), { ...moves, idle: 0, dance: 0 }], [base.moves?.idle ?? [], [true], { ...base.moves, idle: 0, dance: 0 }], id);
+    assert.deepEqual([moves.idle.filter(name => !name.startsWith(`${id}.my-`)), { ...moves, idle: 0 }], [base.moves?.idle ?? [], { ...base.moves, idle: 0 }], id);
     for (const [letter, color] of Object.entries(base.body.palette ?? {})) assert.equal(body.palette[letter], color, `${id}: ${letter}`);
     for (const [part, value] of Object.entries(base.body)) if (!['palette', 'variants', 'side'].includes(part)) assert.deepEqual(body[part], value, `${id}: ${part}`);
     for (const [name, look] of Object.entries(base.body.variants ?? {})) assert.deepEqual(body.variants[name], look, `${id}: ${name}`);
@@ -770,7 +758,7 @@ test('what is said beforehand about a new animation is what comes of it, and ask
     const { why, out } = pushedOut(design, frozen(copy(set)), frozen(copy(animation))), again = effective(design, copy(set)), says = `${id} ${round}, ${as} ${n.slice(-2)}`;
     if (sameParts(now.design, again.design).length || !isDeepStrictEqual(now, again)) bad.push(`${says}: asking changed something`);
     const there = set.animations.some(({ play }) => play.id === n), animations = there ? set.animations.map(file => (file.play.id === n ? animation : file)) : [...set.animations, animation];
-    const after = effective(crowded(id), { animations, plays: ['idle', 'dance'].includes(as) ? set.plays : { ...set.plays, [as]: n }, does: set.does }), before = idsOf(now.design.plays ?? []), rests = Object.fromEntries(after.rests.map(({ id, why }) => [id, why]));
+    const after = effective(crowded(id), { animations, plays: as === 'idle' ? set.plays : { ...set.plays, [as]: n }, does: set.does }), before = idsOf(now.design.plays ?? []), rests = Object.fromEntries(after.rests.map(({ id, why }) => [id, why]));
     if (why !== (rests[n] ?? null)) bad.push(`${says}: ${why}, not ${rests[n]}`);
     const expected = before.filter(id => id !== n && rests[id] === 'room').sort(byId);
     if (!isDeepStrictEqual([...out].sort(byId), expected)) bad.push(`${says}: ${out} out, not ${expected}`);

@@ -18,7 +18,7 @@ const art = (w, h, letter = 'K') => Array(h).fill(letter.repeat(w));
 const marker = ['A', 'B', 'C'];
 const MAIN = art(6, 6);
 const VIEW = { id: 'desk', kind: 'edge', x1: 80, x2: 1100, y: 440, sit: false };
-const sizeFields = { walk: { stride: 4.5 }, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, fly: {}, dance: {} };
+const sizeFields = { walk: { stride: 4.5 }, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, fly: {} };
 
 function paper(kind = 'legs') {
   const legs = kind === 'floats' ? { style: 'none', length: 4 } :
@@ -313,6 +313,16 @@ test('a bug takes one hit when the marked picture first shows', async () => {
   });
 });
 
+// A duel begins with a plain blow or two: until its own attack comes, the one with the pictures. The other takes them all (calm).
+async function ownAttack(live, attacker, other) {
+  const fighter = () => duelOn()?.f.get(attacker);
+  assert.ok(await live.until(() => duelOn()), 'the duel should begin');
+  duelOn().f.get(other).calm = true;
+  assert.ok(await live.until(() => pictureOn(attacker) >= 0 && fighter()?.attack?.fate === 'hit', 3600), 'the marked pictures should play in a real duel');
+  assert.equal(pictureOn(attacker), 0, 'the duel attack should begin with picture 1');
+  return fighter().attack;
+}
+
 test('a duel opponent takes one blow during the whole attack', async () => {
   const design = paper();
   const play = addPlay(design, { as: 'attack', back: true, hit: 1, durations: [80, 80, 80] });
@@ -321,12 +331,10 @@ test('a duel opponent takes one blow during the whole attack', async () => {
     await ready(live);
     place(live, FOE, CENTRE + 62);
     const attacker = companion(live), other = live.all[FOE];
-    live.runtime.commands.runPair(attacker, other, (a, b) => duel(a, b, { hits: [9, 9] }));
-    await firstPicture(live, 'the duel attack');
-    const match = duelOn(), fighter = match?.f.get(other);
-    assert.ok(fighter, 'the marked pictures should play in a real duel');
-    assert.equal(fighter.hp, 9, 'the opponent should have taken no hit at picture 1');
-    let before = fighter.hp;
+    live.runtime.commands.runPair(attacker, other, (a, b) => duel(a, b, { hits: [99, 99] }));
+    const { power } = await ownAttack(live, attacker, other), fighter = duelOn().f.get(other), whole = fighter.hp;
+    assert.ok(power >= 1, 'its own attack should count for a whole hit at least');
+    let before = whole;
     const landed = [];
     for (let frame = 0; frame < 60 && pictureOn(attacker) >= 0; frame++) {
       await live.step();
@@ -336,8 +344,8 @@ test('a duel opponent takes one blow during the whole attack', async () => {
       before = fighter.hp;
     }
     assert.equal(pictureOn(attacker), -1, 'the duel attack should finish its pictures');
-    assert.deepEqual(landed, [[2, 1]], 'the opponent should lose one hit at picture 2');
-    assert.equal(fighter.hp, 8, 'the opponent should still have eight hits when the attack ends');
+    assert.deepEqual(landed, [[2, power]], 'the opponent should lose what one attack costs at picture 2');
+    assert.equal(fighter.hp, whole - power, 'the opponent should have all its other hits when the attack ends');
   }, { foe });
 });
 
@@ -348,12 +356,8 @@ test('a duel counts one blow even when the hit picture is visited again', async 
     await ready(live);
     place(live, FOE, CENTRE + 62);
     const attacker = companion(live), other = live.all[FOE];
-    live.runtime.commands.runPair(attacker, other, (a, b) => duel(a, b, { hits: [9, 9] }));
-    await firstPicture(live, 'the duel attack');
-    const match = duelOn(), ours = match?.f.get(attacker), theirs = match?.f.get(other);
-    assert.ok(ours?.attack && theirs, 'the attacker should aim at the other fighter');
-    const target = ours.attack, before = match.hits;
-    assert.equal(theirs.hp, 9, 'the opponent should be unhurt before the marked picture');
+    live.runtime.commands.runPair(attacker, other, (a, b) => duel(a, b, { hits: [99, 99] }));
+    const target = await ownAttack(live, attacker, other), match = duelOn(), theirs = match.f.get(other), before = match.hits, whole = theirs.hp;
     const pictures = [], blows = [];
     for (let frame = 0; frame < 60 && !target.done; frame++) {
       const current = attacker.pose.variant;
@@ -361,10 +365,10 @@ test('a duel counts one blow even when the hit picture is visited again', async 
       if (match.hits !== before + blows.length) blows.push(current);
       await live.step();
     }
-    assert.equal(target.done, true, 'the first attack should finish');
+    assert.equal(target.done, true, 'the own attack should finish');
     assert.deepEqual(pictures, [0, 1, 2, 1].map(n => play.steps[n][0]), 'the marked picture should show both ways');
     assert.deepEqual(blows, [play.steps[1][0]], 'the duel should count only the first showing of the marked picture');
-    assert.equal(theirs.hp, 8, 'the opponent should lose exactly one hit');
+    assert.equal(theirs.hp, whole - target.power, 'the opponent should lose what one attack costs, once');
   }, { foe });
 });
 
@@ -614,9 +618,9 @@ test('check keeps one play when two have the same id', () => {
   check(design, [answer.plays[0]], 'two plays with the same id');
 });
 
-for (const as of ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance']) {
-  const limit = as === 'idle' || as === 'dance' ? 12 : 1;
-  test(limit > 1 ? `check allows up to 12 ${as} plays` : `check allows only one ${as} pick`, () => {
+for (const as of ['walk', 'fly', 'sleep', 'attack', 'idle']) {
+  test(as === 'idle' ? 'check allows up to 12 idle plays' : `check allows only one ${as} pick`, () => {
+    const limit = as === 'idle' ? 12 : 1;
     const design = paper(as === 'fly' ? 'floats' : 'legs');
     const plays = Array.from({ length: limit }, (_, n) => addPlay(design, { as, id: playId(n) }));
     check(design, plays, `${limit} ${as} picks`);
@@ -681,9 +685,9 @@ test('check keeps valid picks in a list of 10,000 entries', () => {
 });
 
 for (const kind of ['legs', 'floats']) {
-  test(`check all 15 compatible picks and a dance on a body with ${kind}`, () => {
-    const design = paper(kind), roles = [kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', ...Array(12).fill('idle'), 'dance'];
-    const plays = roles.map((as, n) => addPlay(design, { as, id: playId(n), ...(as === 'dance' && { durations: [99] }) }));   // (48 looks share a view)
+  test(`check all 15 compatible picks on a body with ${kind}`, () => {
+    const design = paper(kind), roles = [kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', ...Array(12).fill('idle')];
+    const plays = roles.map((as, n) => addPlay(design, { as, id: playId(n) }));
     check(design, plays, 'all compatible picks');
   });
 }

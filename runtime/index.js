@@ -1,5 +1,5 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
-import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
+import { env, clamp, rand, pick, weighted, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
@@ -13,8 +13,8 @@ import * as fx from '../engine/particles.js';
 import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
-import { partyOn } from '../engine/party.js';
-import { duelOn } from '../engine/duel.js';
+import * as together from '../engine/together.js';
+import { duelOn, duelApart } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -29,8 +29,6 @@ import { useClock } from '../engine/clock.js';
 import { createClock, report } from './clock.js';
 import theFights from './fights-source.js';
 import { createFights } from './fights.js';
-import theGames from './together-source.js';
-import { createTogether } from './together.js';
 import thePaint from './paint-source.js';
 import { createPaint } from './paint.js';
 import { createStorage, loadSettings } from './storage.js';
@@ -58,7 +56,7 @@ async function loadEach(designs, missed, counts = () => true) {
 }
 
 const LANGUAGE_WAIT = 3000;                 // ms the runtime waits for its language's table at the start
-export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, together: togetherFrom = theGames, paint: paintFrom = thePaint, world, input, storage, clock, languages = {},
+export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, paint: paintFrom = thePaint, world, input, storage, clock, languages = {},
   weather: loadWeather = null, saving = () => false, hinting = () => false, options = {} }) {
   if (globalThis[runtimeSlot]) throw new Error('Only one companion runtime may exist on a page. Destroy it before creating another.');
   if (!canvas || !world?.snapshot || !designs || !(Object.keys(designs).length || (catalog?.length && load))) {
@@ -68,7 +66,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
   try {
     const missed = new Map();                                  // id -> why it couldn't be loaded
     designs = await loadEach(designs, missed);
-    const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom), together = createTogether(togetherFrom);
+    const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom);
     let destroyed = false, started = false, initializing = true, loopFrame = null, looked = -Infinity;
     // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
@@ -457,7 +455,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Show me (showme.js): what it needs of the runtime. A visitor comes on screen like a newcomer
     // but isn't a member: the menu's On screen, the saved list and the host's list stay as they were.
     const showMe = createShowMe({
-      all, cast, companion, ready, fights, together, weather: loadWeather && weather.code, letItSnow: weather.show, joins, free, emit, barred,
+      all, cast, companion, ready, fights, weather: loadWeather && weather.code, letItSnow: weather.show, joins, free, emit, barred,
       order: () => listed.map(c => c.id).filter(id => !barred(id)),
       known: id => known.has(id),
       started: () => started && !destroyed,
@@ -474,23 +472,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     // The party: the host sets it up; when the beat drops, everyone who joins parties dances along.
     // Sleepers wake up to the music and join once they're up, and so does anyone who comes free later.
-    // (It only begins once the code for it is here: runtime/together.js.) noPlace(): hears that the host found none for it.
-    const joinParty = (me, P) => run(me, g => together.code.danceAlong(g, P));
+    const joinParty = (me, P) => run(me, g => together.danceAlong(g, P));
     const joinsParty = me => can(me, 'party.join') && own(me) && !showMe.of(me) && !unseen(me);
-    function startParty(host, noPlace) {
+    function startParty(host) {
       run(host, async g => {
         host.hosting = g;                                      // from here on, long before there is music, it is busy with it
         try {
           await acts.comeOut(g);
           await intoSight(g);
-          const found = await together.code.party(g, P => {
+          await together.party(g, P => {
             for (const me of cast) {
               if (me === host || !joinsParty(me)) continue;
               if (me.sleeping) me.wakeRequest = true;
               else if (free(me)) joinParty(me, P);
             }
           });
-          if (!found) noPlace?.();
         } finally { if (host.hosting === g) host.hosting = null; }     // (not the mark of a party it has begun since)
       });
     }
@@ -499,17 +495,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // those that fight have a duel with it, the rest run away. Both only begin once the fights are here (runtime/fights.js).
     const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB));
     const turnEvil = me => run(me, async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
-    // A host's command may come before the code for it (the fights, or what they play together): then it begins once that is
-    // here, if all it's for are still there for it: on screen, not in the hand or asleep since, nor doing something else that
-    // was asked of them since.
-    const onceHere = (part, begin) => (...members) => {
-      if (part.code) { begin(...members); return; }
-      const were = members.map(({ gen, sleeping }) => ({ gen, sleeping }));
-      const goesOn = (me, was) => cast.includes(me) && (me.gen === was.gen || me.idle || me.living === me.gen) && (!me.sleeping || was.sleeping);
-      part.bring().then(here => { if (here && members.every((me, i) => goesOn(me, were[i]))) begin(...members); });
+    // A host's command may come before they are: then it begins once they're here, if those it's for still are.
+    const onceHere = begin => (...members) => {
+      if (fights.code) begin(...members);
+      else fights.bring().then(here => { if (here && members.every(me => cast.includes(me))) begin(...members); });
     };
-    // For a host's own dances: engine/together.js, or null when it can't be had.
-    const bringTogether = () => together.bring().then(() => together.code);
     const hunting = {
       duelWith: (E, T) => { if (joins(T, E)) startDuel(E, T); },
       scare: (T, E) => { if (joins(T, E)) run(T, g => fights.code.runFrom(g, E)); },
@@ -694,7 +684,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
       }
-      try { moveApart(now); director(now); showMe.frame(now); } catch (e) { report(e); }
+      try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
       lookBehind();
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
@@ -741,41 +731,31 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // a little rarer than the things each companion does on its own, and rarer the calmer the
     // screen's level (and a host's gatherings option: gatherings() in activity.js). The time only
     // counts while someone awake on screen could play, and once it's due the game starts as soon as
-    // players are free. Who throws parties and joins them comes from each companion's switches, who
-    // throws and catches files from what it is (catalog.js).
+    // players are free. Who throws parties, joins them, shoots or catches comes from each companion's
+    // switches (catalog.js).
     const PLAY_FIRST = [3, 6], PLAY_EVERY = [6, 10];             // minutes, at normal activity
-    // The two take turns, a party first, so there are never more games than parties: nearly everybody can
-    // throw, and going by who is free just then a host who is busy would lose every turn. So a party's turn
-    // waits for a host who is asleep or at home, and is over once there was one, or once the host found no place for it
-    // (on a small screen, or a floor over content, there never is one). Cut short before the music (the host was picked up)
-    // it has one more try, whatever comes of that. With nobody on screen who throws parties their turns pass (one who rides
-    // along out of sight is nobody, and so is one the page has no place for), so a game comes only every other time; with
-    // nobody to catch, all turns are the parties'.
-    // While a host still has to bring the code for both (together.js) whatever is due stays due, and begins with those who
-    // are free once it's here. For one alone it isn't brought, and the time doesn't count.
-    const hosts = ok => cast.filter(me => ok(me) && can(me, 'party.host'));
-    const staysAway = me => me.riding || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
-    const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
-    const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
+    // The games those that pass ok() could play: a party with one of them as the host, or file
+    // basketball for a shooter and a catcher.
+    function games(ok) {
+      const list = [], hosts = cast.filter(me => ok(me) && can(me, 'party.host'));
+      if (hosts.length) list.push({ w: 0.8, go: () => startParty(pick(hosts)) });
+      const pairs = basketballPairs(me => ok(me) && !me.babies.length);
+      if (pairs.length) list.push({ w: 1, go: () => { const [a, b] = pick(pairs); runPair(a, b, together.basketball); } });
+      return list;
+    }
     function director(now) {
       const dt = Math.min(1000, now - (clocks.last ?? now));
       clocks.last = now;
-      const P = partyOn();
-      if (P) { hadTurn('party'); for (const me of cast) if (me !== P.host && free(me) && joinsParty(me)) joinParty(me, P); return; }
+      const P = together.partyOn();
+      if (P) { for (const me of cast) if (me !== P.host && free(me) && joinsParty(me)) joinParty(me, P); return; }
       if (fightDirector(now, dt)) return;                      // a duel, or an evil one about: no games meanwhile
-      if (!alive || chatOpen) return;
-      const ball = basketballPairs(playsAlong).length > 0;
-      if (!ball && !hosts(playsAlong).length) return;
-      if (!together.code && cast.filter(own).length < 2) return;
+      if (!alive || chatOpen || !games(playsAlong).length) return;
       clocks.play += dt;
       if (clocks.play < clocks.playDue * gatherings().wait) return;
-      const host = hosts(me => own(me) && !staysAway(me)).length > 0, turn = whoseTurn(host, ball), passes = turn === 'party' && !host;
-      const ready = passes ? [] : turn === 'party' ? hosts(me => joins(me)) : basketballPairs(me => joins(me));
-      if (!passes && !(ready.length && together.ready())) return;   // due: it starts once players are free (and the code is here)
+      const game = weighted(games(me => joins(me)), game => game.w);
+      if (!game) return;                                       // due: it starts once players are free
       Object.assign(clocks, { play: 0, playDue: minutes(PLAY_EVERY) });
-      if (passes || turn === 'ball' || clocks.tried) hadTurn(turn); else clocks.tried = true;
-      if (passes) return;
-      if (turn === 'party') startParty(pick(ready), () => hadTurn('party')); else runPair(...pick(ready), together.code.basketball);
+      game.go();
     }
 
     // Fights now and then: a duel about once in 30 to 60 minutes while two that fight are on screen,
@@ -786,7 +766,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const FIGHT_EVERY = [30, 60], EVIL_EVERY = [110, 150];       // minutes, at normal activity
     const minutes = ([lo, hi]) => rand(lo, hi) * 60000;
     const clocks = { fight: 0, evil: 0, fightDue: minutes(FIGHT_EVERY), evilDue: minutes(EVIL_EVERY),
-      play: 0, playDue: minutes(PLAY_FIRST), played: null, tried: false, last: null };   // (played: what there was last, 'party' or 'ball'; tried: a party since then came to nothing)
+      play: 0, playDue: minutes(PLAY_FIRST), last: null };
     function fightDirector(now, dt) {
       // Switched off, an evil one is itself again at once, unless a Show me turned it: that plays out.
       if (!alive) for (const me of cast) if (me.evil && !showMe.of(me)) me.evil = null;
@@ -828,11 +808,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return evil.length > 0;
     }
 
-    // Every pair of one that throws and one that catches among the companions that pass ok(), none of them with babies.
-    function basketballPairs(ok) {
-      const able = cast.filter(me => ok(me) && !me.babies.length), catchers = able.filter(me => can(me, 'basketball.catch'));
-      return catchers.length ? able.filter(me => can(me, 'basketball.throw')).flatMap(a => catchers.filter(b => b !== a).map(b => [a, b])) : [];
-    }
+    // Every pair of a shooter and a catcher among the companions that pass ok().
+    const basketballPairs = (ok, list = cast) => list.flatMap(a => (ok(a) && can(a, 'basketball.throw')
+      ? list.filter(b => b !== a && ok(b) && can(b, 'basketball.catch')).map(b => [a, b]) : []));
 
 
     // Who takes a click at a point: the front one of which something can be seen there (clickable.js), and no window over it.
@@ -1295,7 +1273,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // A host with one runtime per screen (the desktop app, one per monitor) moves companions
     // between them: one leaves over an edge here and comes in over an edge there, or is handed
     // over while held. Settings are the host's to carry along (getCompanion / setCompanion).
-    const freeToGo = me => free(me) && own(me) && !showMe.of(me) && !busy.has(me) && !me.babies.length && !me.evil && !partyOn() && !duelOn();
+    const freeToGo = me => free(me) && own(me) && !showMe.of(me) && !busy.has(me) && !me.babies.length && !me.evil && !together.partyOn() && !duelOn();
     // It goes off screen over `side` ('left', 'right', 'top', 'bottom') its own way and is then
     // off this runtime. Resolves to where it left ({ x, y }), or null when it stays: it is busy
     // (a game, a party, held, asleep), or something interrupts it on the way.
@@ -1415,7 +1393,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil), bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower },
+      commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
