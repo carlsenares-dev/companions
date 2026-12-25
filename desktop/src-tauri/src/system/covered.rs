@@ -5,9 +5,8 @@
 //! system's page reader only does the asking.
 //!
 //! Few calls: the places' lines only, three points of each and a few more where one of them is covered, kept until the
-//! page changes. Nothing tells of a panel that opens or closes, so one line after the other is asked for again (`ROUND`),
-//! and all of them at once when one answer is another than before. A line somebody is on is asked for more often, and at
-//! once when they arrive.
+//! page changes. A line somebody is on is asked again and again, and at once when they arrive: the page may have changed
+//! since, and nothing told it.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -21,8 +20,6 @@ const SAT_ON: Duration = Duration::from_millis(250);
 pub const STAYS: Duration = Duration::from_secs(2);
 /// After the page changed a line is asked for again, but not sooner than this after the last time.
 const AGAIN: Duration = Duration::from_secs(5);
-/// One line is asked for again this often, whether something changed or not (`Cover::slower` times as long).
-const ROUND: Duration = Duration::from_secs(1);
 /// So far below a top (above a bottom) the point lies, in desktop units.
 const INSIDE: i32 = 3;
 /// What ends this close to a line has that line too: a picture's caption, a link laid over a whole card.
@@ -115,15 +112,6 @@ pub struct Cover {
     lines: HashMap<Line, Known>,
     /// Places that are gone but for whoever is on them, since when.
     gone: HashMap<String, Instant>,
-    /// When the last answer came, and when one last had all lines asked for anew.
-    heard: Option<Instant>,
-    /// How many lines the round asked for: each time another of a line's points.
-    rounds: usize,
-    swept: Option<Instant>,
-    /// An answer says something came or went over the page: it is to be read again. Whoever does takes it.
-    pub stirred: bool,
-    /// How many times slower the round goes (on battery; 0 as 1).
-    pub slower: u32,
 }
 
 /// Whether somebody (one of the boxes) is on this place, and where.
@@ -170,7 +158,7 @@ impl Cover {
     }
 
     /// Where to ask next: where somebody is or just arrived, then of each place (the first ones first) what isn't known of
-    /// its line, then what may have changed, then the round. None: everything is known for now.
+    /// its line, then what may have changed. None: everything is known for now.
     pub fn next(&mut self, parts: &[Part], places: &[Spot], bodies: &[Rect], unit: f64, now: Instant) -> Option<Point> {
         let index: HashMap<u64, usize> = parts.iter().enumerate().filter(|(_, p)| p.shown()).map(|(i, p)| (p.id, i)).collect();
         let inset = (2.0 * INSET * unit).round() as i32;
@@ -193,18 +181,10 @@ impl Cover {
                 k.under = None;
             }
         }
-        // (Only of parts that are still there, and of lines that were asked for at all.)
-        let known = || self.lines.iter().filter(|(line, k)| index.contains_key(&line.0) && !k.points.is_empty());
-        let longest_ago = |(line, k): &(&Line, &Known)| (k.asked, line.0, line.1 == Side::Bottom);
         let wanted = sat.or_else(|| order.iter().find_map(|l| Some((*l, self.lines[l].wants(inset)?)))).or_else(|| {
             let due = |k: &Known| k.again && k.asked.is_none_or(|t| now.duration_since(t) >= AGAIN);
-            let (line, k) = known().filter(|(_, k)| due(k)).min_by_key(longest_ago)?;
-            Some((*line, k.points[k.points.len() / 2].0))
-        }).or_else(|| {
-            self.heard.filter(|t| now.duration_since(*t) >= ROUND * self.slower.max(1))?;
-            let (line, k) = known().min_by_key(longest_ago)?;
-            self.rounds = self.rounds.wrapping_add(1);
-            Some((*line, k.points[self.rounds % k.points.len()].0))
+            let (line, k) = self.lines.iter().filter(|(_, k)| due(k)).min_by_key(|(line, k)| (k.asked, line.0))?;
+            Some((*line, k.points.get(k.points.len() / 2)?.0))
         });
         let (line, x) = wanted?;
         let (k, p) = (&self.lines[&line], parts[*index.get(&line.0)?].rect);
@@ -219,8 +199,7 @@ impl Cover {
         let Some(k) = self.lines.get_mut(&point.line) else { return false };
         let covered = over(parts, i, k.y, &point, answer);
         let was = k.shows();
-        let turned = k.belies(point.x, covered);
-        if turned {
+        if k.belies(point.x, covered) {
             k.points.clear();
         }
         k.put(point.x, covered);
@@ -228,17 +207,7 @@ impl Cover {
         if bodies.iter().any(|b| b.left <= point.x && b.right >= point.x && b.top < k.y && b.bottom >= k.y - 2) {
             k.under = Some((now, !covered || k.under.is_some_and(|(_, seen)| seen)));
         }
-        let changed = k.shows() != was;
-        self.heard = Some(now);
-        // What hides this one now, or did before, may lie over the others too. (Not again at once: a page may have something
-        // that comes and goes all the time.)
-        if turned && self.swept.is_none_or(|t| now.duration_since(t) >= AGAIN) {
-            (self.swept, self.stirred) = (Some(now), true);
-            for k in self.lines.iter_mut().filter(|(line, _)| **line != point.line).map(|(_, k)| k) {
-                (k.asked, k.again) = (None, true);
-            }
-        }
-        changed
+        k.shows() != was
     }
 
     /// Tells the page's parts how much of their lines shows.
@@ -395,9 +364,9 @@ mod tests {
         let mut f = Finder::new(pictures());
         f.passes(2000);
         assert_eq!(f.on(500), [(104, 396, false)]);
-        // It opens, and nothing tells: the places are still there a moment later, when somebody is let go on one.
+        // It opens, and nothing tells: the places are still there two seconds later, when somebody is let go on one.
         f.panel = Some(VIEW);
-        f.passes(300);
+        f.passes(2000);
         assert_eq!(f.on(500), [(104, 396, false)]);
         f.bodies = vec![ON_IT];
         f.passes(100);
@@ -411,24 +380,6 @@ mod tests {
         f.read_again(true);
         f.passes(6000);
         assert_eq!((f.on(200), f.on(500)), (vec![(104, 396, false)], vec![(104, 396, false)]));
-    }
-
-    /// A panel opens and closes, and nothing tells: its lines go and come back with the round, without the page being read.
-    #[test]
-    fn a_panel_nothing_tells_of_is_found_by_the_round_and_all_its_lines_with_it() {
-        let mut f = Finder::new(pictures());
-        f.passes(2000);
-        assert_eq!(f.places.iter().filter(|s| !s.by_hand).count(), 2, "{:?}", f.places);
-        f.cover.stirred = false;
-        f.panel = Some(VIEW);
-        f.passes(2000);
-        assert!(f.places.is_empty() && f.cover.stirred, "{:?}", f.places);
-        f.cover.stirred = false;
-        // Closed at once: not looked at all over again within the moment, then it is.
-        f.panel = None;
-        f.passes(7000);
-        assert_eq!(f.places.iter().filter(|s| !s.by_hand).count(), 2, "{:?}", f.places);
-        assert!(f.cover.stirred);
     }
 
     #[test]
@@ -545,20 +496,12 @@ mod tests {
         }
         // Three points each of the two pictures' tops and bottoms.
         assert_eq!(asked, 12);
-        // Read again without a change: the round alone, one point a second, on battery every second one.
+        // Read again without a change: nothing. Changed: one point each, and not before a while is over.
         cover.read(&f.parts, false);
-        cover.slower = 2;
-        assert!(cover.next(&f.parts, &f.places, &[], UNIT, f.now + ROUND).is_none());
-        cover.slower = 1;
-        assert!(cover.next(&f.parts, &f.places, &[], UNIT, f.now + ROUND - Duration::from_millis(1)).is_none());
-        let p = cover.next(&f.parts, &f.places, &[], UNIT, f.now + ROUND).expect("one line of the round");
-        cover.hear(p, &f.parts, &[], f.at(p.x, p.y), f.now + ROUND);
-        assert!(cover.next(&f.parts, &f.places, &[], UNIT, f.now + ROUND).is_none() && !cover.stirred);
-        // Changed: one point each, and not before a while is over.
-        cover.heard = Some(f.now + AGAIN * 2);
+        assert!(cover.next(&f.parts, &f.places, &[], UNIT, f.now + AGAIN).is_none());
         cover.read(&f.parts, true);
         assert!(cover.next(&f.parts, &f.places, &[], UNIT, f.now + AGAIN / 2).is_none());
-        let later = f.now + AGAIN * 2;
+        let later = f.now + AGAIN;
         for _ in 0..4 {
             let p = cover.next(&f.parts, &f.places, &[], UNIT, later).expect("each line once");
             cover.hear(p, &f.parts, &[], f.at(p.x, p.y), later);

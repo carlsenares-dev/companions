@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButton};
 
-use super::super::super::{Edge, Monitor, Rect, Taskbar};
+use super::super::super::{Edge, Rect, Taskbar};
 use super::dock::{Dock, Shows};
 use super::{ax, trusted, DOCK_ID, S};
 
@@ -20,16 +20,16 @@ const ICON: i32 = 24;
 /// How far from what we say it may be drawn, in points.
 const CLOSE: f64 = 2.0;
 
-struct Picture {
-    width: usize,
-    rgba: Vec<u8>,
+pub(super) struct Picture {
+    pub width: usize,
+    pub rgba: Vec<u8>,
     /// Pixels in a point.
-    scale: f64,
+    pub scale: f64,
 }
 
 impl Picture {
     /// The main screen, without the pointer.
-    fn taken(screen: &Rect) -> Picture {
+    pub fn taken(screen: &Rect) -> Picture {
         let file = std::env::temp_dir().join("companions-dock.png");
         run(Command::new("/usr/sbin/screencapture").args(["-x", "-m", "-t", "png"]).arg(&file));
         let image = tauri::image::Image::from_path(&file).expect("a picture");
@@ -44,12 +44,12 @@ impl Picture {
     }
 
     /// Points to whole pixels, within the picture.
-    fn px(&self, from: f64, to: f64, end: usize) -> Range<usize> {
+    pub fn px(&self, from: f64, to: f64, end: usize) -> Range<usize> {
         let at = |v: f64| ((v * self.scale).round().max(0.0) as usize).min(end);
         at(from)..at(to)
     }
 
-    fn height(&self) -> usize {
+    pub fn height(&self) -> usize {
         self.rgba.len() / 4 / self.width
     }
 }
@@ -125,7 +125,7 @@ fn a_dock_is_found_on_a_picture() {
     }
 }
 
-fn run(command: &mut Command) {
+pub(super) fn run(command: &mut Command) {
     assert!(command.status().expect("a command").success(), "{command:?}");
 }
 
@@ -139,21 +139,15 @@ fn point(x: f64, y: f64) {
     }
 }
 
-/// The Dock along the bottom, hiding itself or not, as far as `Dock` asks for it.
-fn bar(monitor: &Monitor, auto_hide: bool) -> Taskbar {
-    Taskbar { id: DOCK_ID, monitor: monitor.id.clone(), bounds: Rect::default(), edge: Edge::Bottom, auto_hide, z: 0 }
-}
-
 /// The Dock after it has started, as soon as it has been the way it should be for a while.
-fn dock_when(monitor: &Monitor, hides: bool, is: impl Fn(Shows) -> bool) -> Dock {
-    let bar = bar(monitor, hides);
+fn dock_when(screen: &Rect, is: impl Fn(Shows) -> bool) -> Dock {
     let (started, mut dock, mut since) = (Instant::now(), None::<Dock>, None);
     loop {
         std::thread::sleep(Duration::from_millis(100));
         if dock.is_none() {
             dock = ax::pid_of(super::dock::BUNDLE).map(Dock::new);
         }
-        let state = dock.as_mut().and_then(|d| d.look(&bar, std::slice::from_ref(monitor)).ok());
+        let state = dock.as_mut().and_then(|d| d.look(&[*screen]).ok());
         if state.is_none() {
             dock = None; // (It has just started, or is about to end.)
         }
@@ -179,13 +173,12 @@ fn live_dock_as_drawn() {
         std::thread::sleep(Duration::from_secs(3));
     };
     let main = |snap: &super::Snapshot| snap.monitors.iter().find(|m| m.primary).expect("a screen").clone();
-    let monitor = main(&super::super::snapshot());
-    let screen = monitor.bounds;
+    let screen = main(&super::super::snapshot()).bounds;
     let middle = ((screen.left + screen.right) as f64 / 2.0, (screen.top + screen.bottom) as f64 / 2.0);
 
     restart(true);
     point(middle.0, middle.1);
-    dock_when(&monitor, true, |s| s == Shows::Hidden);
+    dock_when(&screen, |s| s == Shows::Hidden);
     let (without, again) = (Picture::taken(&screen), Picture::taken(&screen));
     let all = without.rgba.len() / 4;
     let other = share(0..all, |k| without.apart((k % without.width, k / without.width), &again, (k % again.width, k / again.width)) > GLASS);
@@ -198,18 +191,17 @@ fn live_dock_as_drawn() {
             point(middle.0, middle.1);
         } else {
             // To the left end of where it comes up.
-            let at = dock_when(&monitor, true, |s| s == Shows::Hidden).frame().expect("its list");
+            let at = dock_when(&screen, |s| s == Shows::Hidden).frame().expect("its list");
             point(at.left as f64 + 12.0, screen.bottom as f64 - 1.0);
         }
-        let dock = dock_when(&monitor, hides, |s| matches!(s, Shows::Shown(_)));
+        let dock = dock_when(&screen, |s| matches!(s, Shows::Shown(_)));
         let with = Picture::taken(&screen);
         let snap = super::super::snapshot();
-        // (A program without an app's own loop, like this one, isn't told of the screen's new work area: then there is no bar yet.)
-        let bar = snap.taskbars.iter().find(|t| t.id == DOCK_ID && t.auto_hide == hides).cloned().unwrap_or_else(|| bar(&monitor, hides));
-        assert_eq!(bar.edge, Edge::Bottom);
+        let bar = snap.taskbars.iter().find(|t| t.id == DOCK_ID).expect("the Dock's bar");
+        assert_eq!((bar.auto_hide, bar.edge), (hides, Edge::Bottom), "the settings that were just made");
         // What the list says as it is, and what we take that for.
         let (list, said) = dock.found(&Taskbar { auto_hide: false, ..bar.clone() }, S).expect("it shows");
-        let (ours, spots) = dock.found(&bar, S).expect("it shows");
+        let (ours, spots) = dock.found(bar, S).expect("it shows");
         let mids: Vec<f64> = spots.iter().map(|s| (s.x1 + s.x2) as f64 / 2.0).collect();
         println!("\na Dock that {}: its list {list:?}, we say {ours:?}; the bar {:?}, the screen's work area {:?}", if hides { "hides itself" } else { "stays up" }, bar.bounds, main(&snap).work);
         let Some(drawn) = measured(&with, &without, &list, &mids) else {

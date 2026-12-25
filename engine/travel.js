@@ -307,10 +307,8 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 export async function fallDown(g, { dropped = false, byHand = false } = {}) {
   const me = g.me, s = me.s, ledges = discoverLedges({ byHand });
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
-  const lands = l => (byHand ? goesByHand : landsOn)(me, l) && ((takes(me, l, me.x) && !hiddenOn(me, l, downOn(l))) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
+  const lands = l => (byHand ? goesByHand : landsOn)(me, l) && (takes(me, l, me.x) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
   me.put = null;
-  // (Near an end it moves in from there: hidden there isn't seen either.)
-  const downOn = l => { const g = l.geom(); return g.x1 + spotUnder(me, { ledge: l, g }).dx; };
   let to = surfaceBelow(me.x, me.y + 1, ledges, undefined, lands);
   const across = dropped && surfaceAcross(me.x, me.y - (me.shape.bh + me.shape.leg) * s, me.y, ledges, undefined, lands);
   if (across && me.y - across.g.y < Math.abs(to.g.y - me.y)) to = across;

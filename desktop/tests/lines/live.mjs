@@ -17,10 +17,8 @@ import { measure } from './measure.mjs';
 import { pictureOf, record } from './page.mjs';
 
 const PAGES = fileURLToPath(new URL('./pages/', import.meta.url)), DESKTOP = fileURLToPath(new URL('../../', import.meta.url));
-// Within this time after the queue opened or closed the places have to follow, which nothing tells the finder: it asks one
-// line a second again (ROUND in src-tauri/src/system/covered.rs), then the others and the page itself. And which part of
-// the places has to be on a line then. At the start it gets to know the whole page first.
-const FOLLOWS = 8000, KNOWN = 20000, ENOUGH = 0.9;
+// How long the finder gets for each change of the page, and which part of its places has to be on a line then.
+const WAIT = 8000, ENOUGH = 0.9;
 // The page asks a few times a second which of its two looks it has.
 const FOLLOW = `<script>setInterval(async () => { const now = await (await fetch('/now')).text(); if (document.body.className !== now) document.body.className = now; }, 150);</script>`;
 
@@ -69,7 +67,7 @@ async function check(name, hidden) {
   try {
     for (let k = 0; k < 240 && !find.latest()?.places.length; k++) await sleep(500);
     if (!find.latest()?.places.length) return [`no places in its page (${find.said.filter(Boolean).slice(-4).join('; ')})`];
-    await sleep(KNOWN);
+    await sleep(WAIT);
     const view = [0, 0, ...find.latest().size], pictures = {};
     for (const now of ['closed', 'open']) pictures[now] = pictureOf(await record(hidden.cdp, pathToFileURL(path.join(PAGES, 'player.html')).href, { view, then: `document.body.className = '${now}'` }));
     const against = (now, { places }) => measure({ view }, pictures[now], places.map(([x1, x2, y, byHand], id) => ({ id, x1, x2, y, byHand })), 3).places;
@@ -77,27 +75,16 @@ async function check(name, hidden) {
     for (const [k, now] of ['closed', 'open', 'closed'].entries()) {
       const from = Date.now();
       look.now = now;
-      // What is wrong with the places as they are now, for this look of the page.
-      const wrong = () => {
-        const places = against(now, find.latest()), right = places.filter(p => p.seen).length, out = [];
-        if (!places.length || right < places.length * ENOUGH) out.push(`${right} of ${places.length} places are on a line`);
-        // (The page's own lines that the queue hides: they have places before and after, and none while it is open.)
-        if (!k) { const open = against('open', find.latest()); covered = places.filter((p, i) => p.seen && !open[i].seen); }
-        const there = covered.filter(c => places.some(p => p.y === c.y && p.x1 < c.x2 && c.x1 < p.x2)).length;
-        if (!covered.length) out.push('the queue hides none of the places, so this shows nothing');
-        else if (now === 'open' ? there > 0 : there < covered.length) out.push(`${there} of the ${covered.length} places it hides are offered`);
-        return { places, right, out };
-      };
-      let is = wrong(), told = find.latest(), after = 0;
-      while (k && is.out.length && Date.now() - from < FOLLOWS * 3) {
-        await sleep(100);
-        if (find.latest() !== told) { told = find.latest(); is = wrong(); after = told.at - from; console.log(`  after ${after} ms: ${is.places.length} places, ${is.right} on a line${is.out.length ? `; ${is.out.join(', ')}` : ''}`); }
-      }
-      console.log(`${name}, queue ${now}${k > 1 ? ' again' : ''}: ${is.places.length} places, ${is.right} on a line${k ? is.out.length ? ', never right' : `, right after ${after} ms` : ''}`);
-      for (const p of is.places) if (!p.seen) console.log(`  on none: ${p.x1} to ${p.x2}, ${p.y} down${p.byHand ? ', by hand' : ''}`);
-      problems.push(...is.out.map(o => `queue ${now}${k > 1 ? ' again' : ''}: ${o}`));
-      if (k && !is.out.length && after > FOLLOWS) problems.push(`queue ${now}${k > 1 ? ' again' : ''}: right only after ${after} ms`);
-      await sleep(3000);
+      if (k) await sleep(WAIT);
+      const latest = find.latest(), places = against(now, latest), right = places.filter(p => p.seen).length;
+      console.log(`${name}, queue ${now}: ${places.length} places, ${right} on a line${k && latest.at > from ? `, the last change after ${latest.at - from} ms` : ''}`);
+      for (const p of places) if (!p.seen) console.log(`  on none: ${p.x1} to ${p.x2}, ${p.y} down${p.byHand ? ', by hand' : ''}`);
+      if (!places.length || right < places.length * ENOUGH) problems.push(`queue ${now}: ${right} of ${places.length} places are on a line`);
+      // (The page's own lines that the queue hides: they have places before and after, and none while it is open.)
+      if (!k) { const open = against('open', latest); covered = places.filter((p, i) => p.seen && !open[i].seen); }
+      const there = covered.filter(c => places.some(p => p.y === c.y && p.x1 < c.x2 && c.x1 < p.x2)).length;
+      if (!covered.length) problems.push('the queue hides none of the places, so this shows nothing');
+      else if (now === 'open' ? there > 0 : there < covered.length) problems.push(`queue ${now}${k > 1 ? ' again' : ''}: ${there} of the ${covered.length} places it hides are offered`);
     }
   } finally { find.close(); await browser.close(); server.close(); }
   return problems;

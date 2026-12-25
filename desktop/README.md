@@ -650,8 +650,8 @@ Besides window tops and the taskbar, companions find places inside apps:
   up to 16 of them spread along the Dock, while it shows. A Dock that hides itself has them once
   it has slid in and holds still. Whoever is on one goes down with the Dock and comes up with it again when it turns round
   on its way; when the icon goes and the Dock stays, they are on the Dock then. macOS tells that such a Dock is about 6 points higher up
-  than it is drawn (seen on macOS 26 along the bottom of the screen), and that is put right for its top and its icons from macOS 26 on (`drawn` in
-  `macos/apps/dock.rs`). Hidden, it lies beyond the edge of its screen; a second screen there doesn't show it (`screens_of`). Known limit: for a Dock that stays up and for one at a side of the screen this isn't measured, and it counts as
+  than it is drawn (seen on macOS 26 along the bottom of the screen), and that is put right for its top and its icons (`drawn` in
+  `macos/apps/dock.rs`). Known limit: for a Dock that stays up and for one at a side of the screen this isn't measured, and it counts as
   drawn where macOS says. `live_dock_as_drawn` lays both kinds along the bottom over a picture of the screen. It changes the Dock's settings
   and takes pictures, so it runs on a Mac of GitHub's only:
   `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_dock_as_drawn -f commit=<40 digits>`.
@@ -731,10 +731,8 @@ of the panel that does. So the page is asked what is at a point, just inside the
 points a line and a few more where one of them is covered. Chromium answers the first time with a guess: a point is asked
 three times with a pause of 10 ms between, the first two answers count for nothing, and one that hides a line is asked for
 once more and has to stay the same. No answer, or one that is no part of the page (our own overlay on Windows), hides
-nothing. That takes up to 40 ms a pass, and is kept. Of a line that shows only in part, that part is the place. Nothing tells
-of a panel that opens or closes, so once a second (on battery every two) one line is asked for again, each in its turn; is
-the answer another than before, all the others are asked for at once and the page is read again, but not more often than every
-five seconds. The line somebody is on is asked for again every quarter of a second, and at once when they arrive, so nobody
+nothing. That takes up to 40 ms a pass, and is kept until the page changes. Of a line that shows only in part, that part is
+the place. The line somebody is on is asked for again every quarter of a second, and at once when they arrive, so nobody
 stays on one that was covered while nobody looked. Something over it for less than two seconds (a menu) leaves them where
 they are, and so does a read that misses it; nobody new goes there meanwhile.
 
@@ -976,7 +974,7 @@ a thumbnail of Stage Manager's) has no places until both agree.
   pointer is near its side of a screen (as deep as the Dock, and 40 points more) and until it is away again, also on battery, and first
   in each pass; else once a second, for what brings it out without the pointer (at once when it says it shows or hides). The pointer's place
   is asked by the watcher, which looks at the input 20 times a second anyway, and only while there is such a Dock. In the 0.7 s after the pointer
-  came closer or went away, and while the Dock slides, what takes long waits: pages, windows and the desktop's icons (`Pace` in `dock.rs`), and then not again for as long.
+  came closer or went away, and while the Dock slides, what takes long waits: pages, windows and the desktop's icons (`Pace` in `dock.rs`).
   Whether the desktop's icons show, the window list tells on each display with every look at the windows:
   Finder's window for them is there, and not Stage Manager's over it (seen on macOS 26; on a macOS where that window
   never shows up, icons that Stage Manager's setting hides count as hidden all the time). The settings are read

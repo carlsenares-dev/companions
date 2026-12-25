@@ -587,7 +587,7 @@ fn icons_go_with_the_look_that_sees_them_hidden_each_on_its_own_monitor() {
 
 #[test]
 fn the_pace_on_battery_and_with_energy_saver() {
-    assert_eq!((AppsPace::Mains.factor(), AppsPace::Battery.factor(), AppsPace::Saver.factor()), (1, 2, 3));
+    assert_eq!((factor(AppsPace::Mains), factor(AppsPace::Battery), factor(AppsPace::Saver)), (1, 2, 3));
 }
 
 // ---------- live, on a real desktop ----------

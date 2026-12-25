@@ -8,7 +8,6 @@ import { hiddenOn, unseen, without } from '../engine/cover.js';
 import { discoverLedges, visibleOn } from '../engine/world.js';
 import { fallDown } from '../engine/travel.js';
 import { findSpots } from '../engine/acts.js';
-import { spotBeside } from '../engine/pointer.js';
 
 const FLOOR_Y = 798, CEILING = 30;
 const line = (owner, y, x1 = owner.l, x2 = owner.r) => ({ id: `${owner.id}:${y}:top`, ownerId: owner.id, kind: 'edge', x1: x1 + 4, x2: x2 - 4, y, weight: 2 });
@@ -74,21 +73,6 @@ for (const id of ['clawd', 'byte', 'dino']) {
   }));
 }
 
-test('let go near the end of a place, it isn\'t moved in from there to where it can\'t be seen', () => {
-  // A window in front that hides all of the lower one's top but its left end.
-  const OWN = { id: 'own', z: 1, l: 400, t: 400, r: 1100, b: 700 }, FRONT = { id: 'front', z: 2, l: 0, t: 200, r: 1200, b: 500 };
-  return scene(['clawd'], { windows: [OWN] }, async ({ me, show, put, letGo, step }) => {
-    const { l, r } = bodyAt(me, 600, 400), wide = r - l;
-    for (const y of [380, 399, 400, 401]) {
-      show([OWN]); await step(2); await put(me, 'floor', 200);
-      const windows = [{ ...FRONT, l: OWN.l + 4 + wide / 3 }, OWN];
-      show(windows);
-      await letGo(me, OWN.l + 6, y);
-      assert.ok(showing(me, windows) >= 0.5, `let go at ${y}: ${showing(me, windows)} of it shows on ${me.anchor.ledge.id}`);
-    }
-  });
-});
-
 test('nor does one that falls there by itself come down on it', () => scene(['clawd'], BROWSER, async ({ me, runtime, until, step, on }) => {
   for (const y of [60, 80]) {
     // (From the air, not from a place.)
@@ -130,8 +114,6 @@ test('nobody goes there on their own, however tall they are', () => {
       assert.ok(goes(), 'with nothing in front');
       show([{ id: 'strip', z: 2, l: 0, t: t - 40, r: 1200, b: t + 0.55 * (b - t) }, OWN]); await step(2);
       assert.equal(goes(), false, me.design.id);
-      // Nor to play with the pointer, which rests over that place.
-      assert.equal(spotBeside(me, { x: 600, y: 390 }), null, `${me.design.id}, to the pointer`);
       only += visibleOn(own, 600, 400, me.s);
     }
     assert.ok(only > 0, 'one of them is so tall that only its real height tells');

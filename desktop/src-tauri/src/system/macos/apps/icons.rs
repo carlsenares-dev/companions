@@ -11,7 +11,7 @@ use objc2_application_services::AXError;
 use super::super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
 use super::super::super::{Desktop, On, Rect, Snapshot, Spot, SpotKind};
 use super::super::display::Icons;
-use super::ax::{self, Application, Name, Program};
+use super::ax::{self, Application, Element, Name, Program};
 use super::due;
 
 /// Finder's bundle id.
@@ -75,8 +75,13 @@ pub(super) fn shows(icon: &Spot, snapshot: &Snapshot) -> bool {
     there.is_some_and(|m| snapshot.desktops.iter().any(|d| d.monitor == m.id && !d.icons_hidden))
 }
 
-/// The icons' pictures (id, frame): the app's children, its scroll area's group, its images.
+/// The icons' pictures (id, frame).
 pub(super) fn pictures(finder: &Application) -> Result<Vec<(u64, Rect)>, AXError> {
+    Ok(images(finder)?.iter().map(|(image, r)| (ax::hash(image), *r)).collect())
+}
+
+/// The icons' elements, with their frames: the app's children, its scroll area's group, its images.
+pub(super) fn images(finder: &Application) -> Result<Vec<(Element, Rect)>, AXError> {
     let mut out = Vec::new();
     for area in finder.children()? {
         let v = ax::attrs(&area, &[Name::Role])?;
@@ -92,7 +97,7 @@ pub(super) fn pictures(finder: &Application) -> Result<Vec<(u64, Rect)>, AXError
                     continue;
                 }
                 if let Some(r) = ax::frame(v[1].as_deref(), v[2].as_deref()) {
-                    out.push((ax::hash(&image), r));
+                    out.push((image, r));
                 }
             }
         }
