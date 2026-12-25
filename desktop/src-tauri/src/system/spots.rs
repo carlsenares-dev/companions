@@ -856,26 +856,20 @@ pub struct Part {
     /// A part of a web page (`join_page`): most of its boxes are drawn nowhere, so only what surely
     /// is has places (`Tree::drawn`).
     pub page: bool,
-    /// What of it something lies over, as far as the page was asked (`covered`).
+    /// What of its lines something lies over, as far as the page was asked (`covered`).
     pub covered: Covered,
 }
 
-/// The stretches of a part's top and of its bottom that are covered, from left to right, and whether all of the part is.
+/// The stretches of a part's top and of its bottom that are covered, from left to right.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Covered {
     pub top: Vec<(i32, i32)>,
     pub bottom: Vec<(i32, i32)>,
-    pub whole: bool,
 }
 
 impl Part {
     pub fn shown(&self) -> bool {
         !self.hidden && !self.rect.is_empty()
-    }
-
-    /// Whether anything of it can be seen: what lies behind a panel is no reason not to stand on the panel's lines.
-    fn seen(&self) -> bool {
-        self.shown() && !self.covered.whole
     }
 
     /// The line it is stood on: its top; of a track the top of the bar drawn in its middle, as
@@ -1236,7 +1230,7 @@ fn descends(parts: &[Part], i: usize, ancestor: usize) -> bool {
 /// the edge would cover the field's text.
 fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<Spot> {
     let parts = tree.parts;
-    let cuts: Vec<usize> = (0..parts.len()).filter(|&k| tree.covers(k) && parts[k].seen()).collect();
+    let cuts: Vec<usize> = (0..parts.len()).filter(|&k| tree.covers(k) && parts[k].shown()).collect();
     let mut spots = Vec::new();
     for (i, e) in parts.iter().enumerate() {
         if !is_field(e, m) || e.hidden || e.password || e.rect.width() < m.px(100.0) {
@@ -1503,7 +1497,7 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
         let mut near: Vec<(Option<usize>, Rect)> = Vec::new();
         for (k, q) in parts.iter().enumerate() {
             let q_rect = q.rect;
-            if k == i || !q.seen() || q_rect.top >= y || q_rect.right <= r.left || q_rect.left >= r.right || q_rect.contains(&r) || tree.related(i, k) {
+            if k == i || !q.shown() || q_rect.top >= y || q_rect.right <= r.left || q_rect.left >= r.right || q_rect.contains(&r) || tree.related(i, k) {
                 continue;
             }
             if tree.covers(k) && q_rect.bottom > low {
@@ -1542,7 +1536,7 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
         // the text at the top of a box, a bar's controls.
         let legs = y + m.legs();
         let under = parts.iter().enumerate().any(|(k, q)| {
-            k != i && q.seen() && q.rect.top < legs && q.rect.bottom > y && q.rect.left < b && q.rect.right > a && !q.rect.contains(&r) && !descends(parts, i, k) && tree.covers(k)
+            k != i && q.shown() && q.rect.top < legs && q.rect.bottom > y && q.rect.left < b && q.rect.right > a && !q.rect.contains(&r) && !descends(parts, i, k) && tree.covers(k)
         });
         let stand_only = under || top == Top::Track || (matches!(top, Top::Button | Top::Item) && !tree.holds[i]);
         let list = if top == Top::Item { holder } else { None };
@@ -1701,7 +1695,7 @@ fn guesses(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), mut taken:
             Role::Container | Role::Bar | Role::Control => 1.0,
             _ => continue,
         };
-        if !e.page || !e.seen() || e.password || tree.drawn[i].is_some() || e.rect.height() < m.px(LOW) {
+        if !e.page || !e.shown() || e.password || tree.drawn[i].is_some() || e.rect.height() < m.px(LOW) {
             continue;
         }
         let (from, to) = ((e.rect.left + inset).max(window.left), (e.rect.right - inset).min(window.right));
@@ -2746,7 +2740,7 @@ mod tests {
     #[test]
     fn what_covers_a_guessed_line_takes_it_there_too() {
         let mut parts = join_page(&[], &window(&[PAGE, (Role::Button, Some(0), [100, 300, 700, 400])]), 0);
-        parts[1].covered = Covered { top: vec![(340, 460)], bottom: vec![(100, 700)], whole: false };
+        parts[1].covered = Covered { top: vec![(340, 460)], bottom: vec![(100, 700)] };
         assert_eq!(lines_of(&parts, |s| s.kind == SpotKind::Guess), [(300, 104, 340), (300, 460, 696)]);
     }
 
@@ -2938,7 +2932,7 @@ mod tests {
     fn what_covers_a_pages_line_takes_its_places_there() {
         use Role::*;
         let mut parts = join_page(&[], &window(&[PAGE, (Image, Some(0), [100, 300, 700, 600])]), 0);
-        parts[1].covered = Covered { top: vec![(100, 400)], bottom: vec![(100, 700)], whole: false };
+        parts[1].covered = Covered { top: vec![(100, 400)], bottom: vec![(100, 700)] };
         assert_eq!(lines_in(&parts), [(300, 400, 696)]);
         // Something over its middle: a place on each side of it.
         parts[1].covered.top = vec![(340, 460)];
