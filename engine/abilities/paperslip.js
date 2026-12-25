@@ -21,6 +21,7 @@ import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, beside, sameSurface } from './company.js';
+import { holding } from './footing.js';
 import { jump, turnTo } from './jump.js';
 import { stiffJump, quiver, tok, dip } from './stiffhop.js';
 
@@ -187,6 +188,7 @@ export async function calm([gJ, gM]) {
     await words;
     // Memo has a look at it, and jumps.
     M.moving = true;
+    holding(M, J);
     const top = { x: J.x, y: J.y - (J.shapes.normal.bh + J.shapes.normal.leg - 1) * s };
     await jump(gM, top, { over: 6, fist: false });
     p.eyes = 'up';

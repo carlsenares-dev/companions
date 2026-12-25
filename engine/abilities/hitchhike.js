@@ -23,6 +23,7 @@ import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { headTop, topAt } from './ontop.js';
 import { beside, free } from './company.js';
+import { holding } from './footing.js';
 
 const AGAIN = 2 * 60000;             // a ride at most once in this long (ms), at normal activity
 const FAR = 45;                      // a ride is for somewhere at least this far, its pixels
@@ -95,6 +96,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   await wait(250, gH);
   // Up it hops onto the friend's head. (Riding, it's on its way, but to nowhere of its own.)
   S.anchor = null; S.moving = true; S.dest = null;
+  holding(S, H);
   await hopTo(() => seat(H), gS);
   way.seated(S, true);
   let done = false, ok = true;

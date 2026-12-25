@@ -34,6 +34,7 @@ import { holdAt } from './weapons.js';
 import chainrattle, { shake, clank } from './chainrattle.js';
 import { stuffIn, kicking, basketPoint } from './basketgrab.js';
 import { leapTo } from './goatleap.js';
+import { holding } from './footing.js';
 
 const AGAIN = 3 * 60000;         // on his own, a round at most once in this long (ms), at normal activity
 const GLARE = ['#FF3030', '#9E0000'];   // its glowing eyes (and bits of it kicking)
@@ -110,10 +111,11 @@ async function lookBack(gK, gS, dir) {
 }
 
 // ---------- the naughty one ----------
-// The evil one (gE's) as something to grab and fling (stuffIn): its middle, its size, how it shows.
-function grabbed(E) {
+// The evil one (gE's) as something for Krampus to grab and fling (stuffIn): its middle, its size, how it shows.
+function grabbed(E, K) {
   const mid = () => (E.shape.bh + E.shape.leg) * E.s / 2;
   Object.assign(E, { anchor: null, moving: true, rotAround: 'center' });
+  holding(E, K);
   return {
     get x() { return E.x; }, set x(v) { E.x = v; },
     get y() { return E.y - mid(); }, set y(v) { E.y = v + mid(); },
@@ -174,7 +176,7 @@ export async function carryOff(gK, gE) {
     pE.eyes = dir > 0 ? 'left' : 'right';
     await Promise.all([shiver(gE, 800), wait(800, gK)]);
     // Into the basket with it! It kicks in there, its red eyes glaring out.
-    if (!(await stuffIn(gK, grabbed(E), dir, { spin: -dir }))) return;
+    if (!(await stuffIn(gK, grabbed(E, K), dir, { spin: -dir }))) return;
     E.evil = null;                                           // (in there it can't go after anyone)
     glare = glareProp(K);
     await kicking(gK, 900, GLARE);

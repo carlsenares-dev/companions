@@ -30,13 +30,13 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   const marks = new WeakMap();       // a companion -> { at: when it was last hit, times: of its hits lately, ducks, over: when one last flew over it, snow, rides: in which ball's seat it is }
   const markOf = me => { let mark = marks.get(me); if (!mark) marks.set(me, mark = { at: -Infinity, times: [], ducks: false, over: -Infinity, snow: null, rides: null }); return mark; };
 
-  // Whether something can hit it now: 'no', 'busy' (it goes on with what it does with others) or 'yes'.
-  const open = me => { const mark = marks.get(me); return mark && (mark.ducks || mark.rides || clockNow() - mark.at < again) ? 'no' : hittable(me); };
+  // Whether something can hit it now, at that place ({ x, y }) if it is said: 'no', 'busy' (it goes on with what it does with others) or 'yes'.
+  const open = (me, at) => { const mark = marks.get(me); return mark && (mark.ducks || mark.rides || clockNow() - mark.at < again) ? 'no' : hittable(me, at); };
   // To which side it goes: away from the ball, 1 right, -1 left.
   const away = (me, { x, vx = 0, vy = 0 }) => Math.sign(Math.abs(vx) > aslant * Math.hypot(vx, vy) ? vx : me.x - x) || Math.sign(vx) || 1;
 
   function hit(me, ball) {
-    const how = open(me), now = clockNow(), mark = markOf(me);
+    const how = open(me, ball), now = clockNow(), mark = markOf(me);
     if (how === 'no') { if (mark.ducks) mark.over = now; return 'through'; }
     const size = ball.r * env.S / me.s, big = ball.thrown && size >= large;
     mark.at = now;
@@ -130,7 +130,7 @@ export function snowOn(me, { specks: { per, least, most, sticks, off: offIn }, c
   }
   // From now on they come off, all of them within `ms`.
   const off = (ms = offIn) => { const now = clockNow(); for (const one of specks) one.until = Math.min(one.until, now + rand(0, ms)); };
-  const prop = { kind: 'specks', drawFront(now) {
+  const prop = { kind: 'specks', me, drawFront(now) {
     const at = there();
     if (at && specks.length) draw(at, now);
     let n = 0;

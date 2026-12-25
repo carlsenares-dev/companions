@@ -71,6 +71,10 @@ export const WEATHER_GONE = {};`,
   'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, wheel() {}, any: () => false });',
   'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', strike: () => false, putBack() {} });`,
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
+  // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
+  'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
+  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes;`,
+  'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
 };
@@ -144,6 +148,11 @@ const SHARED = 'companions.modules';
 // Except these: a few functions without a state of their own, which only the made companions' part uses. A copy in it is
 // smaller than their names in the script.
 const COPIED = new Set(['engine/clickable.js', 'engine/play-pictures.js']);
+// What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
+// something else, too, is in its file all the same: of this only the question whether it snows is asked then.
+const WITHOUT_SNOW = `export const isSnowy = () => false;
+export { nothing as snowUnder, nothing as pinned, nothing as flakeFalls, nothing as snowOn, nothing as lumpPx, nothing as onHead };
+const nothing = () => null;`;
 const shared = new Set();                        // the engine's modules the parts use, relative to ROOT
 async function exportsOf(file) {
   const r = await esbuild.build({ entryPoints: [file], bundle: false, write: false, metafile: true, format: 'esm', logLevel: 'silent' });
@@ -154,6 +163,7 @@ const partsPlugin = {
   setup(build) {
     build.onResolve({ filter: /^entry:/ }, a => ({ path: a.path.slice(6), namespace: 'entry' }));
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
+    build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     build.onResolve({ filter: /\.js$/ }, a => {
       if (a.namespace !== 'file' && a.namespace !== 'entry') return null;

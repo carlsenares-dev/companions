@@ -138,7 +138,6 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
   a supplied `does` object replaces the overrides (`does: {}` restores action defaults). So does `plays`: which animations
   somebody made it walks, flies, sleeps and fights a bug with (Skins and animations somebody made, below).
-  A saved `basketball.throw` or `basketball.catch` in `does` (switches once) is kept as it is and changes nothing.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
   `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
@@ -216,7 +215,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   one of its squares larger than what shows and 4 pixels more (Clicks, below). While nothing about it changes, `parts` is the very
   same list in each frame: read it, don't change it. An entry with `exact: true` is a
   thing's (Things that can be grabbed, below): its parts are what it takes clicks on, to the pixel's fraction, and
-  a host that rounds them rounds inwards. The list comes with each frame, and at once when a thing's boxes go
+  a host that rounds them rounds inwards. So it does with a part that has `exact: true` itself, beside a window that covers the rest
+  of a companion (World provider, below). The list comes with each frame, and at once when a thing's boxes go
   between two, also while paused. `draw` comes in each frame
   when everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
@@ -301,15 +301,8 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 - `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
-  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
-- A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
-  it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
-  its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
-  first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
-  dances that are on, then what is switched off.
+- Those for now and then are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+  `bit.my-000000000001`: on unless it's `false`.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -333,12 +326,6 @@ empty for one nobody has made anything for (on the website always). It throws fo
   the ids of the skins that couldn't be fitted at all, `rests` the animations that can't play now, `[{ id, why }]`, `why` as in
   `runtime/own.js` or `"wrong"`. The same set again changes nothing and tells nothing, nor does a setting that is nothing to them.
 - Settings aren't saved by it.
-
-**A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
-enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
-say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
-`engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
 
@@ -575,7 +562,9 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
   // Optional, on an occluder that is moving: ahead: { id: 'app', z: 10, l: 76, t: 200, r: 640, b: 500 } (where it will be
-  // by the time the next picture is on the screen: lying snow is hidden behind that already)
+  // by the time the next picture is on the screen: lying snow, and a companion the window covers, are hidden behind that already)
+  // Optional: layered: true (its occluders really lie over each other, and cover the companions behind them, too: below)
+  // Optional, on an occluder of a layered world: cuts: false (it hides what is under it, and no companion is cut off there)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
@@ -597,6 +586,22 @@ text). `inside: true` keeps a companion's whole body between `x1` and `x2`, not 
 (a seat right after the last word of a line). `at: 'x1'` (or `'x2'`) makes the surface a seat at
 that end rather than a stretch to walk along: a companion sits right there (with `inside`, its body
 starting at `x1`), lands there when it falls onto it, and doesn't stroll along it.
+
+`layered: true` is for a host whose windows really lie over each other, as a desktop's do. A window in front of the one a companion
+is on is then in front of the companion, too (`engine/cover.js`):
+- **Drawing.** It is drawn cut off at that window, with all it has with it: its things, its speech bubble, its little ones, what flies off
+  it, the snow on it. It is seen again when the window goes. On its way (a hop, a flight, a fall) it stays behind the windows it set
+  off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
+  hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
+- **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
+- **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
+  minutes in one go it comes in again over the nearer side of the screen, if there is a place where it can be seen; an evil one does at
+  once, and a Show me brings it out first (`runtime/sight.js`). Half covered it lives as always.
+- `inspect.behind()` says whether anybody is cut off by a window in the world as it is now, for a host that draws fewer frames while everybody rests.
+
+An occluder with `cuts: false` is one that is larger than what a person sees of it (a Dock's strip): whoever it hides goes somewhere else,
+as without `layered`. Without `layered` a companion is always drawn whole, and goes somewhere else when a window covers it. A web page has none of this, and the website's script
+nothing of the code (`web/build.mjs`).
 
 `ceiling` is the first row of the screen where companions show. With it, one general rule holds for
 every surface, whatever it is: a companion only takes one, and stays on it, while its whole body and
@@ -894,13 +899,12 @@ they still decide themselves.
 - `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
   (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
   `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
-  action `pests`, `'fight.duel'`, `'fight.evil'`), parties
-  (`'party.host'`, `'party.join'`), and those that
-  belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
-  (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
-  where the world has a home `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  action `pests`, `'fight.duel'`, `'fight.evil'`), the games
+  (`'party.host'`, `'party.join'`, `'basketball.throw'`, `'basketball.catch'`), and those that
+  belong to no action (`action: null`): `'near'` and `'far'`, and where the world has a home
+  `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
-  duel's foe, one that catches what it throws, one that throws to it, a host for the party it joins.
+  duel's foe, a catcher for its shots, a shooter for its catches, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
   for the actions that depend on them, its abilities: a host that brings companions later readies
   its moves first, as for its switches).
@@ -938,8 +942,7 @@ where companions may stay (the floor's `rest`); with none it stays where it is a
 floor too short to go anywhere, everything covered, no window's side down to the floor to climb.
 Known limits: on the way to an edge near the top of the screen, some ways fly past the screen's top
 for a moment; and it is looked at once, before the move: when a window closes, the floor changes or
-the companion is taken off during it, or an animation somebody made is deleted or breaks, it ends where it can, and may say it
-played all the same.
+the companion is taken off during it, it ends where it can, and may say it played all the same.
 
 One that isn't on screen comes for it as a visitor (on screen like a newcomer, its puff and hop),
 and so does a partner it needs. A visit is no change of who is on screen: `getOptions().companions`,
@@ -1014,7 +1017,7 @@ The module exports `createWeather(host)`. There is one of it at a time in a runt
 now), `idle()` (ms since the last input, the whole computer's if the host knows it), `resting()` (ms since the person last
 worked: a key, the wheel, a drag, or a press that wasn't on a thing of ours or that one gave way to; moving the pointer isn't work: `runtime/work.js`), `saving()` (whether the computer
 saves power now), `wallNow()` (the computer's time), `report(error)` (puts an error in the console) and `things`: `add`, `remove`,
-`open` and `lets` for what a person can grab (Things that can be grabbed, above), `hittable(me)` and `strike(me, reaction)` for what
+`open` and `lets` for what a person can grab (Things that can be grabbed, above), `hittable(me, at)` and `strike(me, reaction)` for what
 hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
@@ -1117,10 +1120,10 @@ the next throw tries again. Whatever a newer version saves there means that it's
 
 ### Hitting a companion
 
-`host.hittable(me)` says whether something can hit it now (`runtime/strike.js`):
+`host.hittable(me, at)` says whether something can hit it now, at that place (`{ x, y }`) if one is given (`runtime/strike.js`):
 
 - `'no'`: it isn't there for it. It's off screen, in the hand or just pressed, at home, riding along with something out of
-  sight, less than half to be seen, or the runtime is paused.
+  sight, less than half to be seen, behind a window there (or all of it), or the runtime is paused.
 - `'busy'`: it has something with others, which a reaction would end for all of them. It's in a group, a duel, a Show me (or waiting
   for its part in one), dancing, the host of a party (`me.hosting` from its first step on), busy with the chat, or only visiting.
 - `'yes'`: a reaction can start.

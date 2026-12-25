@@ -222,7 +222,9 @@ test('an edge too short to land on doesn\'t catch them', async t => {
     d.show(sliver(10));
     Object.assign(me, { anchor: null, x: 700, y: TOP });
     d.runtime.commands.run(me, async () => {});
-    await d.run(100);
+    await d.run(300);
+    assert.ok(!standsOn(me) && me.y > TOP, `it falls, and is not there from one moment to the next: ${standsOn(me)}, ${me.y - TOP} px lower`);
+    assert.ok(await d.until(() => standsOn(me), 15000));
     assert.equal(standsOn(me), 'floor');
   }
 });

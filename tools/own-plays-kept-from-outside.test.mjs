@@ -65,15 +65,15 @@ for (const id of ['bit', 'bee', 'terminal', 'clawd']) test(`${id}: a pick counts
 });
 
 test('picks are given as a whole, and left out they stay; each counts at once', () => {
-  const files = markedMoments(read('dog')), free = [files.idle.play.id, files.dance.play.id].sort(), other = marked(leaningOf(read('dog'), 'walk', { view: 'side', n: 12 }), 2);
+  const files = markedMoments(read('dog')), other = marked(leaningOf(read('dog'), 'walk', { view: 'side', n: 12 }), 2);
   return stand(['dog'], async (live, me) => {
     const { runtime } = live, ids = () => (me.design.plays ?? []).map(({ id }) => id).sort();
     runtime.setOwn('dog', { animations: [...all(files), other] });
-    assert.deepEqual([ids(), runtime.getCompanion('dog').plays], [free, {}], 'one for now and then and a dance need no pick');
+    assert.deepEqual([ids(), runtime.getCompanion('dog').plays], [[files.idle.play.id], {}], 'one for now and then needs no pick');
     runtime.setCompanion('dog', { plays: { walk: files.walk.play.id } });
-    assert.deepEqual(ids(), [files.walk.play.id, ...free].sort(), 'at once, not in the next frame');
+    assert.deepEqual(ids(), [files.walk.play.id, files.idle.play.id].sort(), 'at once, not in the next frame');
     runtime.setCompanion('dog', { plays: { sleep: files.sleep.play.id } });
-    assert.deepEqual([runtime.getCompanion('dog').plays, ids()], [{ sleep: files.sleep.play.id }, [files.sleep.play.id, ...free].sort()], 'the walk is not in it any more');
+    assert.deepEqual([runtime.getCompanion('dog').plays, ids()], [{ sleep: files.sleep.play.id }, [files.sleep.play.id, files.idle.play.id].sort()], 'the walk is not in it any more');
     runtime.setCompanion('dog', { size: 1 });
     runtime.setCompanion('dog', {});
     assert.deepEqual(runtime.getCompanion('dog').plays, { sleep: files.sleep.play.id });
@@ -84,13 +84,13 @@ test('picks are given as a whole, and left out they stay; each counts at once', 
     assert.deepEqual([runtime.getCompanion('dog').plays, textOf(live, 'dog').plays], [{ walk: other.play.id }, { walk: other.play.id }]);
     assert.deepEqual([await play(live, 'dog', 'walk'), await play(live, 'dog', 'sleep')], [['walk 2'], []]);
     runtime.setCompanion('dog', { plays: {} });
-    assert.deepEqual([ids(), textOf(live, 'dog').plays, await play(live, 'dog', 'walk')], [free, {}, []]);
+    assert.deepEqual([ids(), textOf(live, 'dog').plays, await play(live, 'dog', 'walk')], [[files.idle.play.id], {}, []]);
   });
 });
 
 // ---------- switches ----------
-for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays off: through a delete, other changes, an Undo and a new start`, async () => {
-  const files = markedMoments(read('bit')), name = `bit.${files[as].play.id}`, options = { designs: { bit: read('bit') } };
+test('one for now and then that is switched off stays off: through a delete, other changes, an Undo and a new start', async () => {
+  const files = markedMoments(read('bit')), name = `bit.${files.idle.play.id}`, options = { designs: { bit: read('bit') } };
   let saved = {};
   await stand(['bit'], async (live, me) => {
     const { runtime } = live;
@@ -99,7 +99,7 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     runtime.setCompanion('bit', { does: { [name]: false, jetpack: true } });
     const text = textOf(live, 'bit').does;
     assert.deepEqual([can(me, name), text[name]], [false, false]);
-    assert.deepEqual(await play(live, 'bit', as, { name: files[as].play.id }), [`${as} 1`], 'Show me has it all the same');
+    assert.deepEqual(await play(live, 'bit', 'idle', { name: files.idle.play.id }), ['idle 1'], 'Show me has it all the same');
     runtime.setOwn('bit', { animations: [] });
     runtime.setCompanion('bit', { size: 1 });
     runtime.setCompanion('bit', { skin: 'gold', does: runtime.getCompanion('bit').does });
@@ -191,7 +191,7 @@ for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has f
       assert.deepEqual([Object.getPrototypeOf(plays) === Object.prototype, plays.idle, {}.walk], [true, undefined, undefined], what);
       runtime.setOwn('duck', { animations: all(files) });
       await live.step(2);
-      assert.deepEqual((me.design.plays ?? []).map(({ id }) => id).sort(), [files.idle.play.id, files.dance.play.id, ...MOMENTS.filter(as => files[as] && good[as] === files[as].play.id).map(as => good[as])].sort(), what);
+      assert.deepEqual((me.design.plays ?? []).map(({ id }) => id).sort(), [files.idle.play.id, ...MOMENTS.filter(as => files[as] && good[as] === files[as].play.id).map(as => good[as])].sort(), what);
       // Saved again, and read by the next one.
       runtime.setCompanion('duck', { size: 0 });
       assert.deepEqual([textOf(live, 'duck').plays, textOf(live, 'duck').skin, live.saved.get('companion.duck').length < 2000], [good, 'gold', true], what);
