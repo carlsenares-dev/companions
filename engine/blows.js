@@ -567,7 +567,7 @@ function suits(me, weight) {
     lash: tail && !hooves ? 2.4 : 0,
     skim: flat ? 2.2 : me.design.shapes ? 0 : feet > 2 ? 2.2 : feet ? 0 : 1.1,
     charge: slow || rolls || !(feet || RUNS.includes(walk)) ? 0 : hooves || fours || feet > 2 ? 2 : heavy ? 1.7 : 1,
-    roll: rolls ? 3 : !feet && !flat && !slow ? 1.2 : 0,
+    roll: rolls ? 3 : !feet && !flat && !slow && !hops && !me.design.shapes && walk !== 'waddle' ? 1.2 : 0,
     swipe: arms >= 3 && arms < 9 ? 2.3 + (arms > 4 ? 1 : 0) : 0,
   };
 }

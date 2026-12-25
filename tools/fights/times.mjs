@@ -1,6 +1,7 @@
 // How long every attack takes in a duel to its first blow, and altogether (ms, at its own pace, without the wind-up before
 // it), whether it goes over to the other by itself and whether it takes hold of it: engine/fight-times.js.
 //   node tools/fights/times.mjs            prints that file
+//   node tools/fights/times.mjs bit,snowman   only what these do
 import { live, designs, ids } from '../lib/live.mjs';
 const { attackOnce, rangeOf } = await import('../../engine/fights.js');
 const { ability, loadAbilities } = await import('../../engine/abilities.js');
@@ -26,7 +27,8 @@ async function once(id, foe, move, gap) {
   } finally { await world.close(); }
 }
 
-for (const id of ids) {
+const only = process.argv[2]?.split(',');
+for (const id of ids.filter(one => !only || only.includes(one))) {
   const foe = id === 'bit' ? 'chrome' : 'bit', style = attackStyle(designs[id]);
   for (const move of ability(style)?.moves?.map(m => m.id) ?? [null]) {
     const name = move ? `${style}.${move}` : style;

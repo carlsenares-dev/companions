@@ -165,7 +165,7 @@ test('one that shoots pushes the other off too when it is caught, and not only r
 });
 
 test('an own attack that jumps on the other comes down on the ground once that one is gone, and seeds still flying fall short', async () => {
-  const world = await desk(['bit', 'jack-o-lantern'], 'gone');
+  const world = await desk(['bit', 'jack-o-lantern', 'snowman'], 'gone');
   try {
     let low = Infinity, high = 0, stood = null, passes = 0;
     // (Over the place where the other one stood.)
@@ -176,7 +176,36 @@ test('an own attack that jumps on the other comes down on the ground once that o
     const flying = (now, A, B) => { for (const p of props) if (p.owner === A && p.list) for (const q of p.list) if (q.on && Math.abs(q.x - B.x) < 5 * B.s && B.jump < 2 * B.s) passes++; };
     assert.equal(await once(world, 'jack-o-lantern', 'bit', 'spray', 'out', 40, flying), 0);
     assert.equal(passes, 0, 'seeds fly on through where it stands');
+    // The others that throw several: those still on their way fall down before they're there.
+    let through = 0;
+    const others = (now, A, B) => { if (duelOn()?.f.get(A)?.attack?.missed && B.jump < 2 * B.s) for (const p of props) if (p.owner === A) for (const q of p.pixels ?? [p]) if ((p.pixels ? q.flying : q.kind === 'snowball' && !q.held && (q.alpha ?? 1) > 0.5) && Math.abs(q.x - B.x) < 5 * B.s) through++; };
+    for (const [id, move, foe] of [['bit', 'flick', 'jack-o-lantern'], ['snowman', 'volley', 'bit']]) {
+      assert.equal(await once(world, id, foe, move, 'out', 40, others), 0, `${id} ${move}`);
+      assert.equal(through, 0, `${id} ${move}: they fly on through where it stands`);
+    }
   } finally { await world.close(); }
+});
+
+test('what flies in a duel is big enough to be seen, about a third of whoever throws it', async () => {
+  for (const [id, move] of [['bit', 'flick'], ['snowman', 'throw'], ['snowman', 'volley'], ['jack-o-lantern', 'spit'], ['jack-o-lantern', 'spray'], ['snowman', 'flick'], ['bee', 'spike'], ['jack-o-lantern', 'hold']]) {
+    const world = await desk([id, 'chrome'], `big:${id}:${move}`);
+    try {
+      let most = 0;
+      const look = (now, A) => {
+        for (const q of props) {
+          if (q.owner !== A || !q.drawFront) continue;
+          // What it covers, counted in squares of the one that throws it.
+          const real = env.ctx; let area = 0;
+          env.ctx = { globalAlpha: 1, fillStyle: '', save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, fill() {}, drawImage() {}, fillRect(x, y, w, h) { area += w * h; } };
+          try { q.drawFront(now); } finally { env.ctx = real; }
+          most = Math.max(most, area / A.s ** 2);
+        }
+      };
+      await once(world, id, 'chrome', move, 'hit', 24, look);
+      const wide = world.me(id).shapes.normal.bw;
+      assert.ok(most >= 0.075 * wide * wide, `${id} ${move}: ${most.toFixed(1)} squares, ${wide} wide itself`);
+    } finally { await world.close(); }
+  }
 });
 
 // ---------- what was there before the blows, and had no test ----------

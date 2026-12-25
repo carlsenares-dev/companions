@@ -70,7 +70,7 @@ const spit = {
         mite.hit = 1;
         bounceOff(me, to.x, to.y, dir, seedFor(mite));
         me.rot = 0;
-        if (mite.missed) break;                            // (the other got out of the way: none after it)
+        if (mite.missed || mite.connected) break;          // (in a duel: it struck or it didn't, and none after it does nothing)
         if (k < 2) { await wait(110, g); mite.hit = 0; }
       }
       killMite(mite);
