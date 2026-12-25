@@ -612,7 +612,7 @@ test('seeded hostile but readable plays are quick, pure and produce checked desi
     const design = freeze(base());
     const raw = Array.from({ length: 1 + n(7) }, (_, i) => {
       const w = [1, 4, 5, 8, 47, 48][n(6)], h = [1, 2, 4, 48][n(4)];
-      const as = ['idle', 'fly', 'sleep', 'walk', 'attack', 'dance'][n(6)];
+      const as = ['idle', 'fly', 'sleep', 'walk', 'attack'][n(5)];
       const colors = PAINT_LETTERS + '.'.repeat(1 + n(95));
       return { id: idOf(n(2) ? i : 0), name: 'Paper ' + i, as, view: views[n(2)], stride: 2, times: 1, hit: 0,
         back: !!n(2), pictures: Array.from({ length: 2 + n(5) }, () => ({

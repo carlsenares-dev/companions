@@ -214,7 +214,7 @@ test(`${RUNS} drawings by chance: the same thing has the same name, and somethin
     for (let step = 0; step < 40; step++) {
       const now = steps.now(), all = Object.keys(now.colors), color = chance(0.2) ? now.colors[one(all)] : hex(0x100000 + below(0x500000)), squares = Array.from({ length: 1 + below(6) }, () => [below(8), below(8)]);
       const [does, recolors] = one([[() => paint(now, 'front', squares, chance(0.1) ? null : color)], [() => paint(now, 'front', squares, color)], [() => fill(now, 'front', squares[0], color)], [() => changeColor(now, one(all), color), true], [() => mergeColors(now, one(all), one(all)), true],
-        [() => { const it = build(now).design && animated(now, one(['sleep', 'attack', 'walk', 'idle', 'dance']), n++); return it ? keepPlay(now, it).source : now; }], [() => (now.plays ? removePlay(now, one(now.plays).id) : now)],
+        [() => { const it = build(now).design && animated(now, one(['sleep', 'attack', 'walk', 'idle']), n++); return it ? keepPlay(now, it).source : now; }], [() => (now.plays ? removePlay(now, one(now.plays).id) : now)],
         [() => { steps.undo(); if (chance(0.5)) steps.undo(); return null; }], [() => { steps.redo(); return null; }]]), next = does();
       if (!next) continue;
       steps.push(next);

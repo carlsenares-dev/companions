@@ -44,7 +44,7 @@ const NOTHING = 4000;                                          // ms until it lo
 const TRIES = 2;                                               // other places on the floor where a move is tried that came to nothing
 // Who comes for a game or a fight that needs another: someone who can take the other part. (Its own things name
 // theirs: `partners` in the ability.)
-const PARTNERS = { 'fight.duel': 'bit', 'party.join': 'bit', 'basketball.catch': 'clawd', 'basketball.throw': 'recycle-bin' };
+const PARTNERS = { 'fight.duel': 'bit', 'party.join': 'bit', 'basketball.catch': 'bit', 'basketball.throw': 'recycle-bin' };
 
 // canvas; view(): the frame now, { width, height, dpr, unit } in canvas pixels; scenery(fit): draws the floor and
 // the shelves; pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the

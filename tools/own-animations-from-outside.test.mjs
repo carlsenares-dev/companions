@@ -2,7 +2,7 @@
 // (maker/own-animations.js). From outside: what each call answers, which files there are then, and what the app has as chosen, over a host
 // that refuses, answers late or never answers.
 //   node --test tools/own-animations-from-outside.test.mjs            OWN_ANIMATIONS=<a file>: the module from there
-import { BIT, JELLY, MOMENTS, PICKED, accepted, createAnimations, designOf, draftRowOf, drawn, fileOf, flightless, gate, idFor, inDraft, inEditor, inFile, isSwitched, later, listOf, moduleTest, redrawn, refused, restsOf, rowOf, scenario, settle, whoHas, words } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { BIT, JELLY, MOMENTS, PICKED, accepted, createAnimations, designOf, draftRowOf, drawn, fileOf, flightless, gate, idFor, inDraft, inEditor, inFile, later, listOf, moduleTest, redrawn, refused, restsOf, rowOf, scenario, settle, whoHas, words } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
 import { isMadeId, readDraft, readKept, writeDraft } from '../engine/made-file.js';
 import { cleanAnimation, writeAnimation, writeSkin } from '../engine/own-file.js';
@@ -15,7 +15,7 @@ import { madeOf, sixOf } from './lib/our-plays.mjs';
 
 const FILE = import.meta.url, scene = (name, run, options) => scenario(FILE, name, run, options);
 const sorted = ids => [...ids].sort(), [first, second, third] = [idFor(1), idFor(2), idFor(3)];
-const NAME = { walk: 'When it walks', fly: 'When it flies', sleep: 'When it sleeps', attack: 'When a bug turns up', idle: 'Now and then', dance: 'When it dances' };
+const NAME = { walk: 'When it walks', fly: 'When it flies', sleep: 'When it sleeps', attack: 'When a bug turns up', idle: 'Now and then' };
 const pencil = '#c04020';
 
 // ---------- what a person does ----------
@@ -36,12 +36,12 @@ async function change(finish, window, id, n, { companion = BIT, name } = {}) {
   return { id, out, name: name ?? opened.editor.name, companion };
 }
 const use = (window, { id, out, name, companion = BIT }) => window.animations.use(companion, id, { ...out, name });
-const choose = (window, companion, as, id) => (isSwitched(as) ? window.animations.turn(companion, id, true) : window.animations.pick(companion, as, id));
-const slot = (as, id) => (isSwitched(as) ? id : as), valueOf = (as, id) => (isSwitched(as) ? true : id);
+const choose = (window, companion, as, id) => (as === 'idle' ? window.animations.turn(companion, id, true) : window.animations.pick(companion, as, id));
+const slot = (as, id) => (as === 'idle' ? id : as), valueOf = (as, id) => (as === 'idle' ? true : id);
 
 // What the app has, what this window has and what the list says about it are one thing.
 function chosen(world, window, companion, as, id, isOn = true) {
-  const has = isSwitched(as) ? isOn : isOn ? id : null;
+  const has = as === 'idle' ? isOn : isOn ? id : null;
   assert.deepEqual([world.chosen(companion, slot(as, id)), window.chosen(companion, slot(as, id))], [has, has], `${NAME[as]}: the app and the window`);
   const row = rowOf(window, companion, id);
   if (row) assert.equal(row.on, isOn, `${NAME[as]}: the list says whether it's on`);
@@ -141,9 +141,9 @@ scene('A day with a hop: begun, left in the middle, finished the next day, playe
 });
 
 for (const as of MOMENTS) scene(`${NAME[as]}: an animation begun for it is played at that moment, and opened again the editor gives back just what was kept.`, async ({ finish, world: make }) => {
-  const world = make(), window = await world.start(), companion = whoHas(as), others = PICKED.filter(one => one !== as), isDance = as === 'dance';
+  const world = make(), window = await world.start(), companion = whoHas(as), others = MOMENTS.filter(one => one !== as && one !== 'idle');
   const opened = accepted(await finish(window.animations.open(companion, { as }))), { id } = opened;
-  assert.deepEqual([isDance ? as : createPlayWork(opened.editor).state().as, opened.editor.id], [as, id]);   // (the editor itself has no dances yet)
+  assert.deepEqual([createPlayWork(opened.editor).state().as, opened.editor.id], [as, id]);
   const out = drawn(5, { companion, as, id }), answer = accepted(await finish(use(window, { id, out, name: 'Mine', companion })), id);
   assert.deepEqual([answer.on, answer.why, answer.pushed], [true, null, []]);
   chosen(world, window, companion, as, id);
@@ -154,8 +154,7 @@ for (const as of MOMENTS) scene(`${NAME[as]}: an animation begun for it is playe
   assert.equal(again.from, 'kept');
   assert.deepEqual({ ...inEditor(again), play: { ...inEditor(again).play, name: play.name } }, { play, colors, follows, on });
   const { out: given, problem } = createPlayWork(again.editor).result();
-  if (isDance) assert.deepEqual([again.editor.play.as, given.play.pictures], [as, play.pictures]);
-  else assert.deepEqual([problem, given.colors, given.follows, given.on, given.play.pictures], [null, colors, follows, on, play.pictures]);
+  assert.deepEqual([problem, given.colors, given.follows, given.on, given.play.pictures], [null, colors, follows, on, play.pictures]);
   assert.equal(world.files.drafts.size, 0, 'nothing is kept of looking at it');
 });
 
@@ -256,15 +255,15 @@ const STEPS = [
   { command: 'settings.save', label: 'the choice', kept: true, on: false },
   { command: 'drafts.remove', label: 'the draft’s end', kept: true, on: true },
 ];
-for (const as of ['walk', 'idle', 'dance']) for (const step of STEPS) for (const mode of ['refused', 'late', 'never']) {
-  if (isSwitched(as) && step.command === 'settings.save') continue;   // (it's on as soon as its file is there)
+for (const as of ['walk', 'idle']) for (const step of STEPS) for (const mode of ['refused', 'late', 'never']) {
+  if (as === 'idle' && step.command === 'settings.save') continue;   // (it's on as soon as its file is there)
   scene(`“Use it”, ${NAME[as].toLowerCase()}, with ${step.label} ${{ refused: 'refused: what was made is still there, and the answer says so', late: 'answered late: the draft stays until then', never: 'never answered: after the next start all of it is still there' }[mode]}.`, async ({ finish, observed, tick, world: make }) => {
     const world = make(), window = await world.start(), entry = await begin(finish, window, 7, { as }), { id } = entry, barrier = gate(window, step.command, mode);
-    const pending = use(window, entry), state = observed(pending), isOn = step.on || (step.kept && isSwitched(as));
+    const pending = use(window, entry), state = observed(pending), isOn = step.on || (step.kept && as === 'idle');
     await tick();
     assert.ok(barrier.calls, `“Use it” should ask for ${step.label}`);
     assert.deepEqual([world.draftsOf(BIT, id).map(({ number }) => number), world.fileOf(id)?.number], [[7], step.kept ? 7 : undefined]);
-    if (!isSwitched(as)) assert.equal(world.chosen(BIT, as), isOn ? id : null);
+    if (as !== 'idle') assert.equal(world.chosen(BIT, as), isOn ? id : null);
     if (mode === 'never') {
       if (state.done) refused(state.value);
       window.close();
@@ -272,7 +271,7 @@ for (const as of ['walk', 'idle', 'dance']) for (const step of STEPS) for (const
       assert.equal(inFile(JSON.stringify(inEditor(opened))).number, 7);
       const { animations, drafts } = listOf(next, BIT);
       assert.deepEqual([...animations, ...drafts].map(row => row.id), [id], 'it’s in the list, once');
-      if (!isSwitched(as)) assert.equal(next.chosen(BIT, as), isOn ? id : null);
+      if (as !== 'idle') assert.equal(next.chosen(BIT, as), isOn ? id : null);
     } else if (mode === 'refused' && step.command === 'drafts.remove') {
       // Everything a person wanted is done, and what is left says nothing new.
       const answer = accepted(await finish(pending), id);
@@ -287,7 +286,7 @@ for (const as of ['walk', 'idle', 'dance']) for (const step of STEPS) for (const
       refused(answer);
       if (step.kept) assert.equal(answer.id, id, 'the answer names the one that is kept already');
       assert.notEqual(answer.on, true);
-      if (!isSwitched(as)) { assert.deepEqual([world.chosen(BIT, as), window.chosen(BIT, as)], [null, null]); if (step.kept) assert.equal(rowOf(window, BIT, id).on, false); }
+      if (as !== 'idle') { assert.deepEqual([world.chosen(BIT, as), window.chosen(BIT, as)], [null, null]); if (step.kept) assert.equal(rowOf(window, BIT, id).on, false); }
       assert.deepEqual(world.draftsOf(BIT, id).map(({ number }) => number), [7]);
       window.hook = null;
       assert.equal(accepted(await finish(use(window, entry)), id).on, true, 'and the next try does it');
@@ -337,10 +336,10 @@ scene('One without a name is called “My animation”, the next one “My anima
 });
 
 // ---------- another moment ----------
-for (const [was, is] of [['walk', 'idle'], ['idle', 'sleep'], ['sleep', 'attack'], ['attack', 'walk'], ['walk', 'dance'], ['dance', 'sleep'], ['idle', 'dance'], ['dance', 'idle']]) {
+for (const [was, is] of [['walk', 'idle'], ['idle', 'sleep'], ['sleep', 'attack'], ['attack', 'walk']]) {
   const other = async (finish, world, window) => {
     await take(finish, window, 1, { as: was });
-    if (!isSwitched(was)) accepted(await finish(window.animations.pick(BIT, was, first)), first);
+    if (was !== 'idle') accepted(await finish(window.animations.pick(BIT, was, first)), first);
     // (The same work, for another moment now.)
     accepted(await finish(window.animations.open(BIT, { animation: first })), first);
     const out = drawn(8, { as: is, id: first });
@@ -353,10 +352,10 @@ for (const [was, is] of [['walk', 'idle'], ['idle', 'sleep'], ['sleep', 'attack'
     const answer = accepted(await finish(use(window, entry)), first);
     assert.deepEqual([answer.on, world.fileOf(first).as, rowOf(window, BIT, first).as], [true, is, is]);
     chosen(world, window, BIT, is, first);
-    if (!isSwitched(was)) assert.deepEqual([world.chosen(BIT, was), window.chosen(BIT, was)], [null, null]);
+    if (was !== 'idle') assert.deepEqual([world.chosen(BIT, was), window.chosen(BIT, was)], [null, null]);
     assert.deepEqual([window.playing(BIT, was), window.playing(BIT, is), listOf(window, BIT).missing], [[], [first], []]);
   });
-  if (!isSwitched(was)) scene(`Changed from “${NAME[was]}” to “${NAME[is]}”, it leaves alone another animation that is picked there.`, async ({ finish, world: make }) => {
+  if (was !== 'idle') scene(`Changed from “${NAME[was]}” to “${NAME[is]}”, it leaves alone another animation that is picked there.`, async ({ finish, world: make }) => {
     const world = make(), window = await world.start(), entry = await other(finish, world, window);
     await take(finish, window, 2, { as: was });
     accepted(await finish(window.animations.pick(BIT, was, second)), second);
@@ -364,7 +363,7 @@ for (const [was, is] of [['walk', 'idle'], ['idle', 'sleep'], ['sleep', 'attack'
     chosen(world, window, BIT, is, first);
     chosen(world, window, BIT, was, second);
   });
-  if (!isSwitched(is)) scene(`Changed from “${NAME[was]}” to “${NAME[is]}” with the choice refused, both moments stay as they were chosen.`, async ({ finish, world: make }) => {
+  if (is !== 'idle') scene(`Changed from “${NAME[was]}” to “${NAME[is]}” with the choice refused, both moments stay as they were chosen.`, async ({ finish, world: make }) => {
     const world = make(), window = await world.start(), entry = await other(finish, world, window);
     await take(finish, window, 2, { as: is });
     accepted(await finish(window.animations.pick(BIT, is, second)), second);
@@ -373,12 +372,12 @@ for (const [was, is] of [['walk', 'idle'], ['idle', 'sleep'], ['sleep', 'attack'
     refused(answer);
     assert.equal(answer.id, first);
     chosen(world, window, BIT, is, second);
-    if (!isSwitched(was)) assert.deepEqual([world.chosen(BIT, was), window.chosen(BIT, was)], [first, first]);
+    if (was !== 'idle') assert.deepEqual([world.chosen(BIT, was), window.chosen(BIT, was)], [first, first]);
     assert.equal(world.draftsOf(BIT, first)[0]?.number ?? world.fileOf(first)?.number, 8, 'the work is still there');
     window.hook = null;
     assert.equal(accepted(await finish(use(window, entry)), first).on, true);
     chosen(world, window, BIT, is, first);
-    if (!isSwitched(was)) assert.equal(world.chosen(BIT, was), null, 'and once it’s done the old moment is free');
+    if (was !== 'idle') assert.equal(world.chosen(BIT, was), null, 'and once it’s done the old moment is free');
   });
 }
 
@@ -401,29 +400,27 @@ for (const as of PICKED) scene(`${NAME[as]}: what was picked last plays, nothing
   assert.deepEqual([world.chosen(companion, as), window.chosen(companion, as), world.chosen(companion, another)], [first, first, null]);
 });
 
-for (const as of ['idle', 'dance']) scene(`${NAME[as]}: one can’t be picked for a moment, and only those for now and then and dances have a switch.`, async ({ finish, world: make }) => {
+scene('One for now and then can’t be picked for a moment, and only those have a switch.', async ({ finish, world: make }) => {
   const world = make(), window = await world.start();
-  await take(finish, window, 1, { as });
+  await take(finish, window, 1);
   await take(finish, window, 2, { as: 'walk' });
   accepted(await finish(window.animations.pick(BIT, 'walk', second)), second);
   refused(await finish(window.animations.pick(BIT, 'walk', first)));
-  refused(await finish(window.animations.pick(BIT, as, first)));
-  refused(await finish(window.animations.pick(BIT, as, null)));
   refused(await finish(window.animations.turn(BIT, idFor(99), false)));
   await finish(window.animations.turn(BIT, second, false));
   chosen(world, window, BIT, 'walk', second);
   accepted(await finish(window.animations.turn(BIT, first, false)), first);
-  chosen(world, window, BIT, as, first, false);
+  chosen(world, window, BIT, 'idle', first, false);
   chosen(world, window, BIT, 'walk', second);
 });
 
-// Two that are chosen in the same moment.
-for (const [companion, ...pairs] of [[BIT, ['walk', 'sleep'], ['sleep', 'attack'], ['attack', 'walk'], ['idle', 'walk'], ['sleep', 'idle'], ['idle', 'idle'], ['dance', 'walk'], ['idle', 'dance'], ['dance', 'dance']], [JELLY, ['fly', 'sleep'], ['attack', 'fly'], ['idle', 'fly'], ['fly', 'idle']]]) for (const [one, two] of pairs) {
+// Two that are chosen in the same moment, for each two of the five.
+for (const [companion, ...pairs] of [[BIT, ['walk', 'sleep'], ['sleep', 'attack'], ['attack', 'walk'], ['idle', 'walk'], ['sleep', 'idle'], ['idle', 'idle']], [JELLY, ['fly', 'sleep'], ['attack', 'fly'], ['idle', 'fly'], ['fly', 'idle']]]) for (const [one, two] of pairs) {
   const both = async (finish, window) => {
     await take(finish, window, 1, { as: one, companion });
     await take(finish, window, 2, { as: two, companion });
     // (Those for now and then are off before, so that switching one on is a choice.)
-    for (const [as, id] of [[one, first], [two, second]]) if (isSwitched(as)) accepted(await finish(window.animations.turn(companion, id, false)), id);
+    for (const [as, id] of [[one, first], [two, second]]) if (as === 'idle') accepted(await finish(window.animations.turn(companion, id, false)), id);
     return () => [choose(window, companion, one, first), choose(window, companion, two, second)];
   };
   scene(`${companion}: “${NAME[one]}” and “${NAME[two]}” chosen in the same moment are both there, however late the app answers.`, async ({ finish, tick, world: make }) => {
@@ -440,7 +437,7 @@ for (const [companion, ...pairs] of [[BIT, ['walk', 'sleep'], ['sleep', 'attack'
     let isRefused = false;
     // (The first save that has it.)
     gate(window, 'settings.save', 'refused', ([, value]) => {
-      const has = isSwitched(as) ? value.does[`${companion}.${its}`] !== false : value.plays[as] === its;
+      const has = as === 'idle' ? value.does[`${companion}.${its}`] !== false : value.plays[as] === its;
       if (isRefused || !has) return false;
       return isRefused = true;
     });
@@ -621,14 +618,14 @@ scene('A name that can’t be saved is refused in words, and the old one stays.'
 for (const as of MOMENTS) scene(`${NAME[as]}: a deleted one that was chosen stays chosen, is named as long as it’s away, and plays again after Undo.`, async ({ finish, world: make }) => {
   const world = make(), window = await world.start(), companion = whoHas(as);
   await take(finish, window, 1, { as, name: 'Mine' });
-  if (!isSwitched(as)) accepted(await finish(window.animations.pick(companion, as, first)), first);
+  if (as !== 'idle') accepted(await finish(window.animations.pick(companion, as, first)), first);
   await change(finish, window, first, 9, { companion });
   const text = world.files.made.get(first), settings = JSON.stringify(window.valueOf(companion)), gone = accepted(await finish(window.animations.remove(companion, first)), first);
   assert.equal(typeof gone.rev, 'number', 'the number of the deletion is for its Undo');
   const { animations, drafts, missing } = listOf(window, companion);
   assert.deepEqual([animations, drafts, world.files.made.size, world.files.drafts.size, window.playing(companion, as)], [[], [], 0, 0, []]);
   assert.deepEqual([JSON.stringify(window.valueOf(companion)), world.chosen(companion, slot(as, first))], [settings, valueOf(as, first)]);
-  if (!isSwitched(as)) { assert.deepEqual(missing.map(({ id, name }) => [id, name]), [[first, 'Mine']]); if (Object.hasOwn(missing[0], 'as')) assert.equal(missing[0].as, as); }
+  if (as !== 'idle') { assert.deepEqual(missing.map(({ id, name }) => [id, name]), [[first, 'Mine']]); if (Object.hasOwn(missing[0], 'as')) assert.equal(missing[0].as, as); }
   const back = accepted(await finish(window.animations.restore(companion, first, gone.rev)), first);
   assert.deepEqual([back.why, back.pushed], [null, []]);
   assert.deepEqual([world.files.made.get(first), window.playing(companion, as), listOf(window, companion).missing], [text, [first], []]);
@@ -751,22 +748,22 @@ for (const mode of ['refused', 'late']) scene(`A discard that is ${mode === 'lat
 async function pair(finish, window, as) {
   await take(finish, window, 1, { as, name: 'Old' });
   const { id } = accepted(await finish(window.made.takeIn(fileOf(2, { id: first, as, name: 'New', companion: BIT }), { how: 'both' })));
-  if (isSwitched(as)) { accepted(await finish(window.animations.turn(BIT, first, false)), first); } else accepted(await finish(window.animations.pick(BIT, as, first)), first);
+  if (as === 'idle') { accepted(await finish(window.animations.turn(BIT, first, false)), first); } else accepted(await finish(window.animations.pick(BIT, as, first)), first);
   return id;
 }
-for (const as of ['walk', 'idle', 'dance']) scene(`${NAME[as]}: one that takes another’s place takes ${isSwitched(as) ? 'its switch' : 'its pick'} along, and Undo gives both back.`, async ({ finish, world: make }) => {
-  const world = make(), window = await world.start(), by = await pair(finish, window, as), text = world.files.made.get(first), isOn = !isSwitched(as);
+for (const as of ['walk', 'idle']) scene(`${NAME[as]}: one that takes another’s place takes ${as === 'idle' ? 'its switch' : 'its pick'} along, and Undo gives both back.`, async ({ finish, world: make }) => {
+  const world = make(), window = await world.start(), by = await pair(finish, window, as), text = world.files.made.get(first), isOn = as !== 'idle';
   const answer = accepted(await finish(window.animations.replace(BIT, first, by)), by);
   assert.deepEqual([[...world.files.made.keys()], (await world.gone()).made.includes(text)], [[by], true]);
   chosen(world, window, BIT, as, by, isOn);
   accepted(await finish(window.animations.restore(BIT, first, answer.rev)), first);
   assert.deepEqual([world.files.made.get(first), world.fileOf(by).number], [text, 2]);
   chosen(world, window, BIT, as, first, isOn);
-  if (!isSwitched(as)) { accepted(await finish(window.animations.pick(BIT, as, by)), by); const { rev } = accepted(await finish(window.animations.remove(BIT, first)), first); accepted(await finish(window.animations.restore(BIT, first, rev)), first); chosen(world, window, BIT, as, by); }
+  if (as !== 'idle') { accepted(await finish(window.animations.pick(BIT, as, by)), by); const { rev } = accepted(await finish(window.animations.remove(BIT, first)), first); accepted(await finish(window.animations.restore(BIT, first, rev)), first); chosen(world, window, BIT, as, by); }
 });
 
-for (const as of ['walk', 'idle', 'dance']) for (const [command, what] of [['settings.save', 'the choice'], ['made.remove', 'the old one’s deletion']]) for (const mode of ['refused', 'never']) scene(`${NAME[as]}: one takes another’s place, with ${what} ${mode === 'refused' ? 'refused: both are still there, and the answer says so' : 'never answered: after the next start both are still there'}.`, async ({ finish, observed, tick, world: make }) => {
-  const world = make(), window = await world.start(), by = await pair(finish, window, as), files = new Map(world.files.made), isOn = !isSwitched(as), barrier = gate(window, command, mode);
+for (const as of ['walk', 'idle']) for (const [command, what] of [['settings.save', 'the choice'], ['made.remove', 'the old one’s deletion']]) for (const mode of ['refused', 'never']) scene(`${NAME[as]}: one takes another’s place, with ${what} ${mode === 'refused' ? 'refused: both are still there, and the answer says so' : 'never answered: after the next start both are still there'}.`, async ({ finish, observed, tick, world: make }) => {
+  const world = make(), window = await world.start(), by = await pair(finish, window, as), files = new Map(world.files.made), isOn = as !== 'idle', barrier = gate(window, command, mode);
   const pending = window.animations.replace(BIT, first, by), state = observed(pending);
   await tick();
   assert.ok(barrier.calls, `it should ask for ${what}`);
@@ -775,7 +772,7 @@ for (const as of ['walk', 'idle', 'dance']) for (const [command, what] of [['set
   if (mode === 'refused') refused(await finish(pending)); else { if (state.done) refused(state.value); window.close(); its = await world.start(); }
   assert.deepEqual(sorted(listOf(its, BIT).animations.map(({ id }) => id)), sorted([first, by]));
   const has = command === 'settings.save' ? first : by;
-  if (isSwitched(as)) chosen(world, its, BIT, as, has, isOn); else { chosen(world, its, BIT, as, has); assert.equal(world.chosen(BIT, as), has); }
+  if (as === 'idle') chosen(world, its, BIT, as, has, isOn); else { chosen(world, its, BIT, as, has); assert.equal(world.chosen(BIT, as), has); }
 });
 
 scene('For another moment, or when it can’t play, one takes nobody’s place, and nothing has changed.', async ({ finish, world: make }) => {
@@ -883,10 +880,10 @@ scene('One of a companion we have drawn anew since rests, is listed, renamed, sw
   assert.deepEqual([rests(), JSON.parse(world.files.made.get(first)).on], [[[first, 'redrawn', true], [second, 'redrawn', false]], on]);
 });
 
-for (const as of ['walk', 'sleep', 'attack', 'idle', 'dance']) scene(`${NAME[as]}: one that rests because we have drawn the companion anew plays again after “Use it”, for good.`, async ({ finish, world: make }) => {
+for (const as of ['walk', 'sleep', 'attack', 'idle']) scene(`${NAME[as]}: one that rests because we have drawn the companion anew plays again after “Use it”, for good.`, async ({ finish, world: make }) => {
   const world = make(), before = await world.start();
   await take(finish, before, 1, { as });
-  if (!isSwitched(as)) accepted(await finish(before.animations.pick(BIT, as, first)), first);
+  if (as !== 'idle') accepted(await finish(before.animations.pick(BIT, as, first)), first);
   before.close();
   const today = redrawn(), window = await world.start({ bases: { [BIT]: today } }), was = world.fileOf(first), opened = accepted(await finish(window.animations.open(BIT, { animation: first })), first), out = later(inEditor(opened), 8);
   accepted(await finish(window.animations.keep(BIT, first, out, 'Move 1')), first);
@@ -925,22 +922,22 @@ scene('A row names the skins of ours in which an animation rests.', async ({ fin
 
 // ---------- room for twelve ----------
 const last = n => `my-zzzzzzzzzz${String(n).padStart(2, '0')}`;
-async function twelve(finish, window, idOf = last, as = 'idle') { for (let n = 1; n <= 12; n++) await take(finish, window, 100 + n, { id: idOf(n), as, name: `Full ${n}` }); }
+async function twelve(finish, window, idOf = last) { for (let n = 1; n <= 12; n++) await take(finish, window, 100 + n, { id: idOf(n), name: `Full ${n}` }); }
 // Does it, and says who doesn't play any more: [{ id, name }].
-async function pushedBy(window, go, as = 'idle') {
-  const names = new Map(listOf(window, BIT).animations.map(({ id, name }) => [id, name])), before = window.playing(BIT, as), answer = await go(), now = window.playing(BIT, as);
+async function pushedBy(window, go) {
+  const names = new Map(listOf(window, BIT).animations.map(({ id, name }) => [id, name])), before = window.playing(BIT, 'idle'), answer = await go(), now = window.playing(BIT, 'idle');
   return { answer, out: before.filter(id => !now.includes(id)).map(id => ({ id, name: names.get(id) })) };
 }
 const named = pushed => pushed.map(({ id, name }) => ({ id, name }));
 
-for (const as of ['idle', 'dance']) scene(`${NAME[as]}: a thirteenth is kept and never refused; who has no room beside it any more is named before and after “Use it”.`, async ({ finish, world: make }) => {
+scene('A thirteenth for now and then is kept and never refused; who has no room beside it any more is named before and after “Use it”.', async ({ finish, world: make }) => {
   const world = make(), window = await world.start();
-  await twelve(finish, window, last, as);
-  assert.equal(window.playing(BIT, as).length, 12);
-  const entry = await begin(finish, window, 7, { as }), asked = writesIn(window).length, settings = JSON.stringify(window.valueOf(BIT));
+  await twelve(finish, window);
+  assert.equal(window.playing(BIT, 'idle').length, 12);
+  const entry = await begin(finish, window, 7), asked = writesIn(window).length, settings = JSON.stringify(window.valueOf(BIT));
   const said = await finish(window.animations.beforeUse(BIT, { ...entry.out, name: entry.name }));
   assert.deepEqual([writesIn(window).length, JSON.stringify(window.valueOf(BIT)), world.files.made.size, world.files.drafts.size], [asked, settings, 12, 1], 'asking does nothing');
-  const { answer, out } = await pushedBy(window, () => finish(use(window, entry)), as);
+  const { answer, out } = await pushedBy(window, () => finish(use(window, entry)));
   accepted(answer, entry.id);
   assert.deepEqual([out, answer.on, answer.why, named(answer.pushed)], [[{ id: last(12), name: 'Full 12' }], true, null, out]);
   assert.deepEqual([said.why, named(said.pushed)], [null, out]);
@@ -979,16 +976,6 @@ scene('One that is on already, and is changed and used again, pushes out nobody 
   assert.deepEqual([out, accepted(answer, first).pushed, said.pushed, answer.why], [[], [], [], null]);
 });
 
-scene('One for now and then takes the room of a dance, and never the other way round.', async ({ finish, world: make }) => {
-  const world = make(), window = await world.start();
-  for (let n = 1; n <= 7; n++) accepted(await finish(window.made.takeIn(sixPictures(n, { id: last(n), name: `Full ${n}`, as: n === 7 ? 'dance' : 'idle' }))), last(n));
-  assert.deepEqual([window.playing(BIT, 'idle').length, window.playing(BIT, 'dance')], [6, [last(7)]], '(Bit’s room is full)');
-  const idle = await pushedBy(window, () => finish(window.made.takeIn(sixPictures(8, { id: last(9), name: 'Later' }))), 'dance');
-  assert.deepEqual([idle.out, window.playing(BIT, 'idle').at(-1)], [[{ id: last(7), name: 'Full 7' }], last(9)], 'also with an id that comes after its');
-  const dance = await pushedBy(window, () => finish(window.made.takeIn(sixPictures(9, { id: first, name: 'First', as: 'dance' }))));
-  assert.deepEqual([dance.out, window.playing(BIT, 'dance'), restsOf(rowOf(window, BIT, first))], [[], [], 'room']);
-});
-
 scene('One that comes back by Undo says too whom it pushes out.', async ({ finish, world: make }) => {
   const world = make(), window = await world.start();
   await take(finish, window, 1);
@@ -1002,7 +989,7 @@ scene('One that comes back by Undo says too whom it pushes out.', async ({ finis
 // can have from the front. So one with six for another moment takes the place of one of them.
 function sixPictures(n, { id, name, as = 'idle' }) {
   const { play: { times, ...play }, ...file } = sixOf(madeOf(designOf(BIT), 'hop', 'idle'), n);
-  const got = cleanAnimation({ for: BIT, ...file, play: { ...play, id, name, as, ...(as === 'walk' ? { stride: 9 } : as === 'idle' && { times }) } });
+  const got = cleanAnimation({ for: BIT, ...file, play: { ...play, id, name, as, ...(as === 'walk' ? { stride: 9 } : { times }) } });
   assert.ok(got && !got.left, 'a clean file');
   return writeAnimation({ for: BIT, colors: got.colors, follows: got.follows, on: got.on, play: got.play });
 }

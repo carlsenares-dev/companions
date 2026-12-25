@@ -3,9 +3,10 @@
 // the runtime calls once, whatever ends the reaction.
 import { isCurrent, Cancelled } from '../engine/core.js';
 import { letGo, resetPose, setShape } from '../engine/companion.js';
+import { coveredAt, unseen } from '../engine/cover.js';
 import { duelOn } from '../engine/duel.js';
 import { hooks } from '../engine/hooks.js';
-import { partyOn } from '../engine/party.js';
+import { partyOn } from '../engine/together.js';
 import { fallDown, arrive, spotUnder } from '../engine/travel.js';
 import { turnDown } from '../engine/abilities/hang.js';
 
@@ -27,9 +28,9 @@ export function createStrikes({ here, engaged, run, settle, mounted }) {
   hooks.comeDown = comeDown;
   const open = new Map();                    // companion -> the reactions not put back yet, { gen, restore, failed, look }
 
-  // Whether something can hit it: 'no' when it isn't there for it (in the hand, at home, out of sight), 'busy' when it has
-  // something with others, which that would end for all of them, else 'yes'.
-  const hittable = me => (!here(me) || me.held || me.atHome || me.riding || me.alpha < 0.5 ? 'no'
+  // Whether something can hit it (at that place, { x, y }, if it is said): 'no' when it isn't there for it (in the hand, at home, out of
+  // sight, or a window over it there), 'busy' when it has something with others, which that would end for all of them, else 'yes'.
+  const hittable = (me, at = null) => (!here(me) || me.held || me.atHome || me.riding || me.alpha < 0.5 || unseen(me) || (at && coveredAt(me, at.x, at.y)) ? 'no'
     : engaged(me) || duelOn()?.fighters.includes(me) || partyOn()?.host === me || me.hosting || me.dancing ? 'busy'
       : 'yes');
 

@@ -8,7 +8,7 @@
 //
 // In two of three sequences nobody chooses anything for a companion while the other window's choice for the same one is under way: then what
 // plays has to be exactly what was chosen last, at each moment by itself. In the third they do, and the last save may win.
-import { BIT, JELLY, MOMENTS, PICKED, animationWindows, designOf, drawn, fileOf, idFor, inDraft, inEditor, inFile, isSwitched, later, listOf, moduleTest, numberOf, restsOf, settle } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { BIT, JELLY, MOMENTS, PICKED, animationWindows, designOf, drawn, fileOf, idFor, inDraft, inEditor, inFile, later, listOf, moduleTest, numberOf, restsOf, settle } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
 import { readDraft, writeDraft } from '../engine/made-file.js';
 import { writeSkin } from '../engine/own-file.js';
@@ -28,8 +28,6 @@ const skinFile = (id, color) => { const coloring = openColoring(designOf(BIT), {
 async function byChance(seed, clocks, setIds) {
   setIds(randomFrom(seedOf(`ids ${seed}`)));
   const random = randomFrom(seedOf(`animations ${seed}`)), chance = p => random() < p, one = list => list[Math.floor(random() * list.length)], isStrict = seed % 3 !== 2;
-  // (Of those for now and then some are dances, by chance of its own: each number stays the sequence it was.)
-  const dances = randomFrom(seedOf(`dances ${seed}`)), momentOf = as => (as === 'idle' && dances() < 0.4 ? 'dance' : as);
   const trail = [], waiting = [];                              // waiting: { key, go }, what can happen next; those with the same key in order
   let calm = false, clock = 0;
   const sometime = (key = null) => (calm && !waiting.length ? Promise.resolve() : new Promise(go => waiting.push({ key, go })));
@@ -105,7 +103,7 @@ async function byChance(seed, clocks, setIds) {
     // (`asking` lasts as long as it's asked for: what is taken away meanwhile was thrown away by somebody.)
     const asking = promise => { window.asking = (window.asking ?? 0) + 1; return promise.finally(() => { window.asking--; }); };
     const isFree = companion => !isStrict || !isTaken(window, companion);
-    // A choice: when it was pressed, for what, and what came of it. slot: a moment, an animation with a switch, or 'skin'; to: its new value.
+    // A choice: when it was pressed, for what, and what came of it. slot: a moment, an animation for now and then, or 'skin'; to: its new value.
     const chooses = (companion, slot, to, promise, used = null) => {
       const it = { window: window.n, companion, pressed: ++clock, slot, to, used, state: 'asked', on: null, answered: Infinity };
       choices.push(it);
@@ -124,7 +122,7 @@ async function byChance(seed, clocks, setIds) {
     const who = () => one([BIT, BIT, JELLY]), kept = companion => listOf(window, companion).animations, any = companion => one([...kept(companion), {}]);
     return {
       fresh() {
-        const companion = who(), as = momentOf(one(BY[companion])), name = one(['', 'Dusk', 'Moss']);
+        const companion = who(), as = one(BY[companion]), name = one(['', 'Dusk', 'Moss']);
         say('begins one for', companion, as);
         animations.open(companion, { as }).then(({ id }) => {
           if (!id || window.closed) return;
@@ -135,7 +133,7 @@ async function byChance(seed, clocks, setIds) {
       color() { if (has) keep(); },
       moment() {
         if (!has) return;
-        const mine = has, as = momentOf(one(BY[mine.companion])), number = numberOf(mine.out);
+        const mine = has, as = one(BY[mine.companion]), number = numberOf(mine.out);
         say(mine.id, 'is for', as);
         mine.out = later(drawn(1, { companion: mine.companion, as, id: mine.id }), number);
         keep();
@@ -152,7 +150,7 @@ async function byChance(seed, clocks, setIds) {
         const mine = has, { companion, id, out } = mine, used = numberOf(out), { as } = out.play;
         say('uses', id, `${as} ${used}`);
         count(using, used, 1);
-        chooses(companion, isSwitched(as) ? id : as, id, animations.use(companion, id, { ...out, name: mine.name }), used).then(answer => {
+        chooses(companion, as === 'idle' ? id : as, id, animations.use(companion, id, { ...out, name: mine.name }), used).then(answer => {
           follow(mine, answer);
           if (['kept', 'as-new'].includes(answer.became)) confirmed.add(used);
           count(using, used, -1);
@@ -168,7 +166,7 @@ async function byChance(seed, clocks, setIds) {
       turn() {
         const companion = who();
         if (!isFree(companion)) return;
-        const row = one([...kept(companion).filter(({ as }) => isSwitched(as)), null]);
+        const row = one([...kept(companion).filter(({ as }) => as === 'idle'), null]);
         if (!row) return;
         const on = chance(0.5);
         say('switches', row.id, on ? 'on' : 'off');
@@ -274,19 +272,19 @@ async function byChance(seed, clocks, setIds) {
     for (const [companion, { animations }] of Object.entries(lists)) {
       assert.deepEqual(animations.map(({ id }) => id).sort(), [...files.made].filter(([, text]) => inFile(text)?.for === companion).map(([id]) => id).sort());
       for (const row of animations) {
-        assert.equal(row.on, isSwitched(row.as) ? window.chosen(companion, row.id) : window.chosen(companion, row.as) === row.id, `${row.id}: whether it's on`);
+        assert.equal(row.on, row.as === 'idle' ? window.chosen(companion, row.id) : window.chosen(companion, row.as) === row.id, `${row.id}: whether it's on`);
         assert.equal(window.playing(companion, row.as).includes(row.id), row.on && !restsOf(row), `${row.id}: whether it plays`);
       }
     }
     // And whatever happened before, somebody chooses once more, for each moment by itself: that is what plays, and the others stay.
-    for (const companion of [BIT, JELLY]) for (const as of [...BY[companion], 'dance']) {
+    for (const companion of [BIT, JELLY]) for (const as of BY[companion]) {
       const row = one([...lists[companion].animations.filter(it => it.as === as), null]), before = window.valueOf(companion);
       if (!row) continue;
-      const pending = isSwitched(as) ? window.animations.turn(companion, row.id, !row.on) : window.animations.pick(companion, as, row.id);
+      const pending = as === 'idle' ? window.animations.turn(companion, row.id, !row.on) : window.animations.pick(companion, as, row.id);
       await calmDown();
       assert.equal((await pending).refused, undefined);
       const wanted = structuredClone(before), its = `${companion}.${row.id}`;
-      if (!isSwitched(as)) wanted.plays[as] = row.id; else if (row.on) wanted.does[its] = false; else delete wanted.does[its];
+      if (as !== 'idle') wanted.plays[as] = row.id; else if (row.on) wanted.does[its] = false; else delete wanted.does[its];
       assert.deepEqual([window.valueOf(companion), world.settings.get(companion) ?? wanted], [wanted, wanted], `${companion}: ${as} was chosen`);
     }
   } catch (e) {
@@ -301,7 +299,7 @@ choices: ${choices.map(it => `${it.window}:${it.pressed} ${it.companion} ${short
     for (const window of still()) window.close();
   }
   const done = choices.filter(({ state }) => state === 'done');
-  return { kept: confirmed.size, files: changes.filter(({ kind, text }) => kind === 'made' && text).length, chosen: done.length, thrown: thrown.size, ...Object.fromEntries([...MOMENTS, 'skin'].map(as => [as, done.filter(({ slot }) => (isSwitched(as) ? slot.startsWith('my-') : slot === as)).length])) };
+  return { kept: confirmed.size, files: changes.filter(({ kind, text }) => kind === 'made' && text).length, chosen: done.length, thrown: thrown.size, ...Object.fromEntries([...MOMENTS, 'skin'].map(as => [as, done.filter(({ slot }) => (as === 'idle' ? slot.startsWith('my-') : slot === as)).length])) };
 }
 
 moduleTest(import.meta.url, `${RUNS} sequences by chance, from number ${START}: nothing somebody made is gone without an Undo, and at each moment plays what was chosen last for it.`, { timeout: 540000 }, async t => {
