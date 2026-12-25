@@ -109,7 +109,7 @@ function halfway(change, spring, winter, { down, glow, top, height }) {
 // Her season turns to `to` ('spring' or 'winter'), the change sweeping over her in ms.
 export async function turnTo(g, to, ms = 1500) {
   const me = g.me, s = me.s, p = me.pose, before = seasonOf(me), winter = to === 'winter';
-  const ledge = me.anchor ? baseOf(me.anchor) : null, head = () => pointOf(me, [6, 3]), dir = chance(0.5) ? 1 : -1;
+  const ledge = me.anchor ? baseOf(me.anchor) : null, { bw, bh, leg } = me.shapes.normal, high = bh + leg, head = () => pointOf(me, [(bw - 1) / 2, bh < 16 ? 1 : 3]), dir = chance(0.5) ? 1 : -1;
   const change = changing(me, winter, winter ? FROST : THAW), over = season => takeOff(me, change, season === 'winter' ? WINTER : null);
   let blooms = null;
   try {
@@ -118,7 +118,7 @@ export async function turnTo(g, to, ms = 1500) {
       // A cold wind: dry leaves blow past, and the petals of her crown go with them.
       p.eyes = 'up';
       await animate(700, g, t => {
-        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x - dir * rand(14, 22) * s, y: me.y - rand(2, 24) * s, vx: dir * rand(28, 40) * s, vy: rand(-3, 5) * s,
+        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x - dir * rand(14, 22) * s, y: me.y - rand(2, high + 3) * s, vx: dir * rand(28, 40) * s, vy: rand(-3, 5) * s,
           g: 4 * s, life: rand(700, 1000), size: rand(0.5, 0.8), color: pick(LEAVES), fade: 0.95 });
         if (t > 0.4 && Math.random() < 0.35) petals(me, head().x + rand(-5, 5) * s, head().y, { n: 1, vx: dir * 24, vy: -2, spread: 4, fall: 5 });
       });
@@ -134,7 +134,7 @@ export async function turnTo(g, to, ms = 1500) {
     if (canTurn(me) && seasonOf(me) === before) { if (winter) layOver(me, change); else takeOff(me, WINTER, change); }
     await animate(ms, g, t => {
       change.k = easeInOut(t);
-      const y = winter ? me.y - (1 - change.k) * 22 * s : me.y - change.k * 22 * s;   // where the edge is, about
+      const y = winter ? me.y - (1 - change.k) * (high + 1) * s : me.y - change.k * (high + 1) * s;   // where the edge is, about
       if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y, vx: rand(-2, 2) * s, vy: (winter ? 1 : -1) * rand(4, 9) * s,
         life: rand(400, 700), size: rand(0.35, 0.6), color: pick(winter ? FROST : [...THAW, ...petalsOf(me)]), shrink: true, fade: 0.9 });
     });

@@ -17,7 +17,7 @@ import { slam } from './warleap.js';
 
 const RAISED = 3.45, STRUCK = 1.25;   // the arm's turn out from hanging (radians, forward): raised high and back, and down in front
 const UP = -0.35;                     // the bident at the top: pointing up, leaning back over its head
-const LAND = 15;                      // how far ahead of its middle the prongs come down, its pixels
+const LAND = 12;                      // how far ahead of its middle the prongs come down, its pixels
 
 export default {
   label: 'Strikes with its bident',

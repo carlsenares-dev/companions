@@ -33,7 +33,7 @@ const FAR = 45;                      // a ride is for somewhere at least this fa
 export const SNAIL = {
   ask: g => say(g, '?', 900),
   seated() {},
-  glee: S => fx.star(S.x + rand(-6, 6) * S.s, S.y - rand(10, 15) * S.s, 420),
+  glee: S => fx.star(S.x + rand(-5, 5) * S.s, S.y - rand(8, 12) * S.s, 420),
   async giveUp(g) {
     await lookAround(g);
     await say(g, '?', 800);

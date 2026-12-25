@@ -73,7 +73,7 @@ export default {
       p.eyes = 'closed'; await wait(350, g);
     }
     p.eyes = 'center';
-    fx.star(me.x + 7 * me.s, me.y - 11 * me.s, 350);
+    fx.star(me.x + 5 * me.s, me.y - 9 * me.s, 350);
     await wait(300, g);
   },
 };

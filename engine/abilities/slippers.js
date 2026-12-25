@@ -16,7 +16,7 @@ const SLIPPER = sprite(`
 bbBBB
 ssss.
 `, { W: '#FFFFFF', B: '#F59BB8', b: '#D06E92', s: '#8A5468' }, -2, -4);
-const ROW = [10, 16, 24, 30];     // where they stand, from its middle: two pairs, its pixels
+const ROW = [9, 15, 22, 28];     // where they stand, from its middle: two pairs, its pixels
 
 const rows = new WeakMap();
 function putOut(me, side) {
@@ -40,7 +40,7 @@ export default {
       await goIn(g);
       await wait(250, g);
       const hi = Math.min(q?.x2 ?? env.W, me.anchor?.ledge?.kind === 'floor' ? castleLeft() : Infinity);
-      const row = putOut(me, me.x + 33 * s < hi ? 1 : -1);
+      const row = putOut(me, me.x + 31 * s < hi ? 1 : -1);
       // The far one first, so nobody trips.
       for (const o of [...row].reverse()) { await hop(me, g, o, me.x, o.to, 3); await wait(70, g); }
       await wait(250, g);

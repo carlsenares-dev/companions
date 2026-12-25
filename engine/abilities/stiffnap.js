@@ -38,7 +38,7 @@ export default {
         me.rot = -dir * FAR * Math.cos(u * Math.PI * 3) * (1 - u) ** 2;
       } else me.rot = dir * FAR * (Math.max(0, k - BACK) / (round - BACK)) ** 2;
     },
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - 19 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 16 * me.s }),
     async wakeUp(g) {
       const me = g.me;
       me.pose.variant = null;

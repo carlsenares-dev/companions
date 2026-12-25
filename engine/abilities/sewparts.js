@@ -18,8 +18,8 @@ export const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 // pixels), as he stands facing you. The ones on the right of the screen come off (arms "artR", legs the second one).
 const rows = (body, key, art) => art.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [square(c, r, '@' + ch, inkAt(body, key, c, r))])));
 export const LIMBS = {
-  arm: { at: [6.5, -4.5], w: 3, long: 4 },
-  leg: { at: [2.5, -2.5], w: 3, long: 3 },
+  arm: { at: [4.5, -4.5], w: 2, long: 3 },
+  leg: { at: [2, -1.5], w: 3, long: 2 },
 };
 const pieceOf = ({ look, design }, what) => {
   const { body } = look.design || design;

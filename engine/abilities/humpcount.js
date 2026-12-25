@@ -8,9 +8,9 @@ import { setShape } from '../companion.js';
 import { say, spoken } from '../speech.js';
 import { drawText, textWidth } from '../pixelfont.js';
 import { props } from '../stage.js';
-import { apart, together, thingTo, plop } from './lochparts.js';
+import { apart, together, thingTo, plop, HALF } from './lochparts.js';
 
-const TALL = { hump: 8, humplet: 6, ducks: 10 };   // how high they are, water and all
+const TALL = { hump: 7, humplet: 5, ducks: 9 };   // how high they are, water and all
 
 // Little words over what's in the water ("1", "2", "Quack!"), popping up and gone after a moment.
 function tagsProp(me) {
@@ -38,7 +38,7 @@ export default {
     setShape(me, 'normal', 'front');
     await wait(200, g);
     const loch = apart(me), [second, first] = loch.things, back = () => (me.face > 0 ? 'left' : 'right');
-    const third = { item: 'hump', at: -15, up: 0 }, ducks = { item: 'ducks', at: -10, up: 0 };
+    const third = { item: 'hump', at: -11, up: 0 }, ducks = { item: 'ducks', at: -7, up: 0 };
     const tags = tagsProp(me);
     // One of them counted: it gives a little start, and she nods.
     const count = async (thing, n, ms) => {
@@ -55,7 +55,7 @@ export default {
       await wait(420, g);
       p.eyes = 'center';
       // Another one, further back.
-      await animate(320, g, t => { loch.back = lerp(10, 20, easeOut(t)); });
+      await animate(320, g, t => { loch.back = lerp(HALF, 2 * HALF, easeOut(t)); });
       loch.things = [third, second, first];
       await thingTo(g, loch, third, 1, 380);
       p.eyes = 'wide';
@@ -86,10 +86,10 @@ export default {
       await thingTo(g, loch, ducks, 0, 300);
       second.up = 0; first.up = 0;
       loch.things = [second, first];
-      await animate(280, g, t => { loch.back = lerp(20, 10, t); });
+      await animate(280, g, t => { loch.back = lerp(2 * HALF, HALF, t); });
       await thingTo(g, loch, first, 1, 320);
       await thingTo(g, loch, second, 1, 320);
-      plop(me, 4);
+      plop(me, 3);
     } finally {
       props.delete(tags);
       together(me, loch);
