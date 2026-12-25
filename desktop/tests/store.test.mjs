@@ -377,7 +377,7 @@ test('where the web pages of an engine are on until somebody chooses, and both c
   assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', on: true, web: 'page', page: false }]);
 });
 
-test("an app's web page that nobody chose is off where the app names no engine, and has a key of its own", async () => {
+test("an app's web page is off until switched on, under one key of its own", async () => {
   const seen = JSON.stringify([
     { app: 'Discord.exe', name: 'Discord', web: 'page' },
     { app: 'chrome.exe', name: 'Google Chrome', web: 'browser' },

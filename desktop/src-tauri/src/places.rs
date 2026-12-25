@@ -311,17 +311,16 @@ mod tests {
         assert_eq!(from(&store(&[(OFF, "notepad.exe")])), SpotRules::default());
         assert_eq!(from(&store(&[(OFF, r#"{"a":1}"#)])), SpotRules::default());
         assert!(is_rule(ICONS) && is_rule(OFF) && !is_rule(SEEN) && !is_rule("desktop.size"));
-        // Pages: on, also where nobody chose; the app's own switch still wins.
+        // Pages: off until listed, by the same kind of list; the app's own switch still wins.
         let pages = from(&store(&[(OFF, r#"["chrome.exe"]"#), (PAGES, r#"["Discord.exe", "chrome.exe", 7]"#)]));
         assert_eq!(pages, SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["discord.exe", "chrome.exe"]));
         let on = |app: &str| pages.page_on(app, Engine::Chromium);
-        assert!(on("discord.exe") && !on("chrome.exe") && on("ms-teams.exe"));
+        assert!(on("discord.exe") && !on("chrome.exe") && !on("ms-teams.exe"));
         assert_eq!(from(&store(&[(PAGES, "discord.exe")])), SpotRules::default());
         assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(BY_HAND));
-        // Switched off by name; and the places by hand.
+        // Switched off by name, where they are on for the rest; and the places by hand.
         let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (BY_HAND, "false")]));
         assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_by_hand(false));
-        assert!([Engine::Chromium, Engine::WebKit].iter().all(|e| !rules.page_on("com.example.mail", *e)));
     }
 
     #[test]

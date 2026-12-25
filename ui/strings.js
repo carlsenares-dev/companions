@@ -478,7 +478,6 @@ export const STRINGS = {
   'access.on': 'On',
   'access.ask': 'macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.',
   'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
-  'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
   'access.given': 'Companions sit on icons, boxes and the ends of lines. They only look at where things are on screen, never at what they say.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',

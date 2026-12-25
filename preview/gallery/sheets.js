@@ -229,8 +229,8 @@ import { neighbors } from '../../engine/abilities/nextdoor.js';
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
-let shelf = null, whole = false;
-const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(whole && { home: null }) }), colorAt: () => PAPER };
+let shelf = null;
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER };
 initWorld(emptyDesk);
 env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
@@ -353,8 +353,7 @@ function posesOf(design, S) {
       blit(chairPixels(), x, y, S, STILL_AT, null);
       drawStill(design, S, { dy: CHAIR_SEAT.row, pose: { sit: true, armR: 'head', glasses: true } }, x, y);
     }],
-    // (Its cap pulled down over its eyes, but not over what stands in the air above it: Almost's number.)
-    ['asleep', d({ outfit: { head: 'nightcap' }, pose: { sit: true, eyes: 'sleep', capDown: !design.body.art?.some(row => !/[^. ]/.test(row)), breath: true } })],
+    ['asleep', d({ outfit: { head: 'nightcap' }, pose: { sit: true, eyes: 'sleep', capDown: true, breath: true } })],
     design.bed && ['asleep in bed', (x, y) => {
       blit(bedBackPixels(), x, y, S, STILL_AT, null);
       drawStill(design, S, { dy: BED.surfaceRow, shape: 'lie', outfit: { head: 'nightcap' }, pose: { sit: true, legs: 'none', eyes: 'sleep', capDown: true } }, x, y);
@@ -1610,8 +1609,7 @@ const SHELF = [4, 40, 22];       // from, to, and how high above the floor its u
 const sleepHangs = design => !!ability(sleepStyle(design))?.hangs;   // its way of sleeping hangs ("hangs" in the ability)
 function makeWorld(strip, design = null) {
   const S = strip.S, k = strip.k || 1;
-  whole = !!strip.whole;                       // the picture is the whole screen, up to its right edge (without a sandcastle)
-  env.S = S; env.W = strip.w * S + (whole ? 0 : 200 * S); env.H = strip.h * S;   // the sandcastle stays outside the picture
+  env.S = S; env.W = strip.w * S + 200 * S; env.H = strip.h * S;   // the sandcastle stays outside the picture
   const [a, b, rise] = SHELF.map(v => v * k * S);
   shelf = design && strip.hangs?.(design) ? { id: 'shelf', ownerId: null, x1: a, x2: b, y: floorY() - rise, room: rise } : null;
   refreshWorld();
@@ -1959,7 +1957,7 @@ const STRIPS = [
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
-    about: 'Now and then two that fight have a duel. Beside its own attack, which comes once or twice and never twice running, each has a few plain blows that suit its body: a shove, a kick, a jump on top, a sweep at the feet, a run into the other, or from afar a ball in its own color. One that fights up close goes after the other; one that shoots keeps its distance and pushes the other off when it\'s caught. Every blow winds up first, so the other can get out of its way and often answers at once. A hit lights it up with a bang and throws it back; about four plain ones beat it, its own attack counts double (counted, not shown). Beaten, one sits there dazed until the winner helps it up, and anyone else watches and cheers.',
+    about: 'Now and then two that fight have a duel, both acting at once with their own attacks and ways to get around: one that fights up close runs, dashes and leaps at the other (and over it), one that shoots keeps its distance and gets away when it\'s caught. Attacks wind up first and land only if the other is still there; dodged, they whoosh past. A hit lights it up with a bang and staggers it; each takes 3 to 5 hits (counted, not shown). With none left one reels, sits down with a bump and pops, and comes back a little later; the winner celebrates, and anyone else watches and cheers.',
     rows: ds => [duelists(ds, 'athena', 'artemis', 'hamster'), duelists(ds, 'clawd', 'spark'), duelists(ds, 'recycle-bin', 'ferris')],
     run: (g, w, [foe, fan]) => duelIn(g, foe, fan, w) },
   { ...DUEL, id: 'evil', title: 'Evil', start: ['floor', 14], cast: ['vscode', 'ferris', 'clawd', 'duck'],
@@ -1970,7 +1968,7 @@ const STRIPS = [
   // with a way of its own ("fall" in its "fight").
   { id: 'duel-defeat', title: 'Duel: beaten', S: 3, w: 44, h: 38, frames: 10, start: ['floor', 22],
     cast: ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'],
-    about: 'An evil one with no hits left (or one struck by the biggest move of a god) reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
+    about: 'With no hits left it reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
     rows: ds => ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'].map(id => ({ design: ds[id], label: ds[id].name })),
     run: async g => { const fall = ability(g.me.design.fight?.fall)?.fall; await (fall ? fall(g) : fights.goDown(g)); await wait(350, g); } },
   // Every attack in a duel, landing on Clawd (on Termi for Clawd's own): one row per attack.
@@ -2318,7 +2316,7 @@ const STRIPS = [
     run: (g, w, friends) => story([g, ...friends], TALES[g.me.tale], { side: 1, x: 54 * w.S, ledge: FLOOR, dx: 54 * w.S - FLOOR.geom().x1 }) },
   // Corner drifting about like the screen saver it is (abilities/cornerdrift.js). It starts where its
   // own way leads into the corner, or just past it.
-  { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, whole: true, frames: 12, cast: ['corner', 'clawd', 'bit'],
+  { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, frames: 12, cast: ['corner', 'clawd', 'bit'],
     about: 'Corner drifts off in straight diagonals and takes on a new color at every edge it touches. Friends stop to watch. When its own corner meets the corner of the screen exactly, there\'s confetti, that corner of it turns gold and everyone cheers. Two pixels off is only "So close."',
     rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 14 }, { design: ds.corner, label: 'A near\nmiss', start: 16 }].map(row => ({ ...row,
       setup: me => { me.driftFrom = row.start; }, with: [{ design: ds.clawd, start: ['floor', 46] }, { design: ds.bit, start: ['floor', 66] }] })),
