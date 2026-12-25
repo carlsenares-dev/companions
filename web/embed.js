@@ -17,6 +17,7 @@ import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
 import { baseOf } from '../engine/travel.js';
 import { duelOn } from '../engine/duel.js';
+import { dance } from '../engine/together.js';
 import { busyIn } from '../engine/world.js';
 import { paintBubble } from '../engine/speech.js';
 import { tick } from '../engine/core.js';
@@ -444,7 +445,7 @@ function install() {
     if (!holds.size) runtime.start();
 
     return {
-      runtime, world: pageWorld, emit,             // (the last two for directed.js)
+      runtime, world: pageWorld, dance, emit,      // (the last three for directed.js)
       scroll,
       get motion() { return motion; },
       get regions() { return regions; },

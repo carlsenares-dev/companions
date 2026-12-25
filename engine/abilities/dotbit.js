@@ -21,6 +21,7 @@ import { turn } from './bounce.js';
 import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
 import { topAt } from './ontop.js';
+import { holding } from './footing.js';
 import { flipTo, setLetter, sizeTo, dotProp } from './glyphlooks.js';
 
 const AGAIN = 2.5 * 60000;       // with Bit at most once in this long (ms), at normal activity
@@ -113,6 +114,7 @@ export async function dotBit(gG, gB) {
     await wait(400, gB);
     B.pose.eyes = 'up';
     G.anchor = null; G.moving = true;
+    holding(G, B);
     const empty = bh => (H - BAR) * bh / H;                   // its look's empty rows under the bar, at its height bh
     const seat = (bh = G.shape.bh) => { const q = topAt(B, 0); return q && { x: q.x, y: q.y + (empty(bh) - 3) * s }; };
     G.pose.eyes = 'up';

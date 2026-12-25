@@ -12,6 +12,7 @@ import { keepsStill } from '../activity.js';
 import * as world from '../world.js';
 import { SNOW_WEATHER } from './snow.js';
 import { baseOf } from '../travel.js';
+import { unseen as isCovered } from '../cover.js';
 import { fightDue, fightsBegun } from '../abilities/snowballfight.js';
 import { showerAt, snowedBetween, strengthAt } from './showers.js';
 import { createField, advance, clear, grow, setBottom, sync, hangs, moves, land, heapOn, depthAt, seenAt, mayLieAt, shelteredAt, take, put } from './field.js';
@@ -237,7 +238,9 @@ export function createWeather(host) {
     if (asleep.length) pick(asleep).wakeRequest = true;
   }
   // A snowball for the person, or once in a snowfall a flake for itself: a script for this companion (for its run token); else null.
+  // (Nothing for one that windows cover.)
   function notice(me) {
+    if (isCovered(me)) return null;
     const offer = balls() && field && offers.notice(me);
     if (offer) return offer;
     const gift = balls() && field && stacks.notice(me);
@@ -253,7 +256,7 @@ export function createWeather(host) {
 
   // What this one could do in the snow next: while it snows, by the clock, whether flakes are made or not, and for a while after.
   function things(me) {
-    const share = playful();
+    const share = isCovered(me) ? 0 : playful();
     if (!share) return [];
     let man = false;                                       // whether it could build a snowman just there
     const here = thingsInSnow(me, share, mayFight(), (...its) => { const script = builds(...its); man = !!script; return script; });

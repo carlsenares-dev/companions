@@ -8,12 +8,11 @@
 //   skins       as cleanOwnSkin (engine/own-file.js) gives them, in the order they are listed in
 //   animations  all there are for this companion, picked or not, each { colors, follows, on, play } as cleanAnimation gives it
 //   plays, does as the settings have them: { walk, fly, sleep, attack }, each the id of an animation, and the switches by the
-//               names of the moves, where one for now and then and a dance have the name playName gives them
+//               names of the moves, where one for now and then has the name playName gives it
 //   failed      called with the error of one that made the fitting throw: only that one is left out
-//   → design    base with the animations that play (layOwn in engine/own-play.js), those for now and then and the dances among
-//               its moves too (withPlays in engine/plays.js), and each skin under design.skins[id] after ours. Each skin is fitted to
-//               base, without any picture, and then its paint goes on the pictures as well (engine/play-paint.js). With nothing to
-//               lay in it is base itself
+//   → design    base with the animations that play (layOwn in engine/own-play.js), those for now and then among its idle moves
+//               too, and each skin under design.skins[id] after ours. Each skin is fitted to base, without any picture, and then
+//               its paint goes on the pictures as well (engine/play-paint.js). With nothing to lay in it is base itself
 //   → again     id -> what the person should look at in that skin (fitSkin), for each of the skins
 //   → gone      the ids of the skins that couldn't be fitted: they aren't in the design
 //   → rests     [{ id, why }], the animations that can't play now, whatever is worn, in the order they were given: "redrawn",
@@ -22,16 +21,14 @@
 //
 //   pushedOut(base, { animations, plays, does }, animation) → { why, out }, asked before it is kept
 //
-//   animation   a new one, or one in the place of that with its id. It counts as picked for its moment, or as switched on where does
-//               doesn't say otherwise
+//   animation   a new one, or one in the place of that with its id. It counts as picked for its moment
 //   → why       why it couldn't play itself, else null
 //   → out       the ids of those that play now and wouldn't have room beside it any more
 //
 // Which ones are to play: for walking, flying, sleeping and a bug the picked one, if it is for that moment, and all those for now
-// and then and all dances. There isn't room for many (Medusa has it for one of six pictures, Bit for seven), so they go in in this
-// order: walk, fly, sleep, attack, then those for now and then that are switched on, the dances that are, and last those for now and
-// then and the dances that are switched off, each by their ids. One that is switched off is there too where there is room, so Show
-// me has it.
+// and then. There isn't room for many (Medusa has it for one of six pictures, Bit for seven), so they go in in this order: walk,
+// fly, sleep, attack, then those for now and then by their ids, first all that are switched on. One that is switched off is there
+// too where there is room, so Show me has it.
 //
 // What plays stays the very same as long as nothing about it changed: design.plays and design.body are the same objects as in the
 // answer before, and an animation goes on in the middle (play-pictures.js asks for the same object). That holds when a skin, a
@@ -50,9 +47,10 @@ import { asBlock, asDrawing } from '../engine/block.js';
 import { fitPlay, layOwn } from '../engine/own-play.js';
 import { fitSkin } from '../engine/own-skin.js';
 import { paintPictures } from '../engine/play-paint.js';
-import { PICKED, SWITCHED } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import { withPlays } from '../engine/plays.js';
+
+const MOMENTS = ['walk', 'fly', 'sleep', 'attack'];
 
 // base -> { fits: a skin as text -> what fitSkin gave, laid: the animations in it (playsOn), alone: one that isn't picked, as
 // text -> why it rests }
@@ -78,7 +76,7 @@ function laidInto(base, { skins = [], animations = [], plays = {}, does = {} } =
 
 export function pushedOut(base, { animations = [], plays = {}, does = {} }, animation) {
   const { id, as } = animation.play, all = [...animations.filter(({ play }) => play.id !== id), animation];
-  const now = leftOf(base, { animations, plays, does }), next = leftOf(base, { animations: all, plays: PICKED.includes(as) ? { ...plays, [as]: id } : plays, does });
+  const now = leftOf(base, { animations, plays, does }), next = leftOf(base, { animations: all, plays: MOMENTS.includes(as) ? { ...plays, [as]: id } : plays, does });
   return { why: next.get(id) ?? null, out: [...next].filter(([one, why]) => one !== id && why === 'room' && !now.has(one)).map(([one]) => one) };
 }
 const leftOf = (base, set) => new Map(laidIn(asDrawing(base), toPlay(base, set), () => {}).left.map(({ id, why }) => [id, why]));
@@ -91,9 +89,8 @@ function tried(make, other, failed) {
 // ---------- animations ----------
 // Those that are to play, those that matter most first.
 function toPlay(base, { animations, plays, does }) {
-  const its = as => animations.filter(({ play }) => play.as === as), byId = (a, b) => (a.play.id < b.play.id ? -1 : 1), isOn = ({ play }) => does[playName(base, play)] !== false;
-  const picked = PICKED.flatMap(as => its(as).filter(({ play }) => play.id === plays[as])), switched = SWITCHED.flatMap(as => its(as).sort(byId));
-  return [...picked, ...switched.filter(isOn), ...switched.filter(one => !isOn(one))];
+  const idle = animations.filter(({ play }) => play.as === 'idle').sort((a, b) => (a.play.id < b.play.id ? -1 : 1)), isOn = ({ play }) => does[playName(base, play)] !== false;
+  return [...MOMENTS.flatMap(as => animations.filter(({ play }) => play.as === as && play.id === plays[as])), ...idle.filter(isOn), ...idle.filter(one => !isOn(one))];
 }
 
 // The animations of a set, laid into the base: { design, left (layOwn), texts, order, all, what, painted }. was: the same as it was

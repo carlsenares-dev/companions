@@ -349,10 +349,8 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads the code for them (3.6 kB gzip), and the first `party` the dancing
-(10.4 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
-that: call it early, and the first party doesn't wait for the files. While they load everybody goes on with what they do.
-When the dancing can't be had, the promise comes with an empty list.
+The first of these calls (`place` or `party`) loads the code for them (3.4 kB gzip); a page without them loads nothing of it.
+`party(false)` while none is on does only that: call it early, and the first party doesn't wait for the file.
 
 ## Page hints
 
@@ -654,7 +652,9 @@ tool, and nothing of another package goes in.
 The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
-Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`LEFT_OUT`).
+Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`LEFT_OUT`), and so does what a companion does
+only in snow, `"weather"` in its moves: `companionParts` in `parts.mjs` leaves it out unless a page that has weather asks for it
+(`{ snow: true }`), and `WITHOUT_SNOW` in `build.mjs` stands in where the same file has something for dry weather, too.
 
 The code for animations a person drew (`"plays"` in a design: `engine/plays.js` and what only that needs) isn't in the
 script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has
@@ -670,11 +670,6 @@ with a function that loads it, and the runtime asks for it when a duel or an evi
 are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
 with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
 looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
-
-What companions play together (`engine/together.js`: parties, dancing, file basketball) is a file of its own in the same way,
-`together-<hash>.js`, which the runtime asks for when a party or a game is due with somebody free for it, for a Show me of one or
-of a dance, and for the page's `party()` (`runtime/README.md`, Parties and games a host brings later). The build stops when
-anything else in the script or in a companion's file imports it. Who has a party on is in the script (`engine/party.js`).
 
 The sky windows (`engine/skywindows.js`), one of the general ways to travel, are a file of their own too, `sky-<hash>.js`. The
 script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that

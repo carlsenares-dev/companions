@@ -18,6 +18,7 @@ import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { free, beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
+import { holding } from './footing.js';
 import { takeOff, flyArc, touchDown, foldUp } from './pegasusflight.js';
 
 const AGAIN = 3 * 60000;                     // a ride at most once in this long (ms), at normal activity
@@ -61,6 +62,7 @@ export async function ride(gP, gR) {
     await wait(300, gP);
     // Up onto his back.
     R.anchor = null; R.moving = true; R.dest = null; mounted = true;
+    holding(R, P);
     await hopTo(() => saddle(P), gR);
     turnTo(R, dir); R.pose.sit = true; R.pose.armR = 'hold';
     await wait(300, gP);

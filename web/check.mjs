@@ -997,42 +997,6 @@ try {
     await page.close();
   }
 
-  // ---------- parties, dancing and file basketball: a file of their own, for a page with somebody to play with ----------
-  {
-    // (A party or a game is due at once, all the time.)
-    const own = file => `globalThis[Symbol.for('companions.modules')]['${file}']`;
-    const playing = `(!!${own('engine/party.js')}.partyOn() || [...${own('engine/stage.js')}.props].some(p => p.kind === 'file'))`;
-    const dueNow = page => page.eval(`${own('engine/activity.js')}.ACTIVITY.calm.together = 0;`);
-    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/together-[A-Z0-9]+\.js$/.test(u)).length;
-    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
-    await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    await dueNow(page);
-    await sleep(3000);
-    check(files(page) === 0, 'parties and games: a page with one companion never loads them', `${files(page)} times`);
-    await page.eval("return Companions.setOnScreen('explorer', true);");
-    const began = await page.waitFor(`return ${playing};`, 60000);
-    check(began && files(page) === 1, 'parties and games: two load them once one is due, and have it', `${began}, loaded ${files(page)} times`);
-    reportLogs(page, 'parties and games');
-    await page.eval('localStorage.clear(); sessionStorage.clear();');
-    await page.close();
-
-    // Their file isn't there: nobody misses it, and whoever asks for a dance hears that there is none.
-    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd', 'explorer'] }, blocked: ['*/web/dist/companions/together-*.js'] });
-    await without.waitFor('return window.__started && Companions.regions().length === 2;');
-    await dueNow(without);
-    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
-    await sleep(3000);
-    const automatic = files(without);
-    const asked = await without.eval(`const events = []; Companions.on('party', e => events.push(e));
-      return { shown: await Companions.showMe('clawd', 'dance.step'), danced: await Companions.party({ ms: 2000 }), events: events.length, on: Companions.regions().length, playing: ${playing} };`);
-    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
-    check(automatic === 1 && asked.shown === false && !asked.danced.length && !asked.events && asked.on === 2 && !asked.playing && !errors.length,
-      'parties and games: with their file missing there are none, a Show me and a party of the page\'s say so, the companions go on, and there is no error',
-      JSON.stringify({ automatic, ...asked, errors: errors.map(e => e.text).slice(0, 3) }));
-    await without.eval('localStorage.clear(); sessionStorage.clear();');
-    await without.close();
-  }
-
   // ---------- the sky windows: a file of their own, for whoever goes that way ----------
   {
     const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;

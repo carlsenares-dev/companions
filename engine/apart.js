@@ -6,6 +6,7 @@
 // over each other, and one of them steps aside.
 import { clockNow } from './clock.js';
 import { cast, bodyAt, spotPoint, spotScale, takesPlace } from './companion.js';
+import { unseen } from './cover.js';
 
 const LEAST = 20;              // no two stand closer than this, from feet to feet, however small they are (pixels of a drawing)
 const TOUCH = 3;               // their bodies may be over each other by so much (pixels of the smaller one's drawing)
@@ -50,7 +51,7 @@ const AGAIN = 10000;           // ms after a search that found no place
 
 const share = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) >= HIDES * Math.min(a1 - a0, b1 - b0);
 const hides = (a, b) => share(a.l, a.r, b.l, b.r) && share(a.t, a.b, b.t, b.b);
-const rests = me => !!me.anchor && !me.moving && !!me.bbox;
+const rests = me => !!me.anchor && !me.moving && !!me.bbox && !unseen(me);
 // One that sleeps at somebody's feet (me.beneath: underfoot.js) is there on purpose.
 const together = (a, b) => a.beneath === b || b.beneath === a;
 const over = (a, b) => rests(a) && rests(b) && hides(a.bbox, b.bbox) && !together(a, b);

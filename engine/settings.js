@@ -29,12 +29,11 @@
 // Those for now and then are switches in `does`, under the name of the move (playName in play-pictures.js), on at the start.
 // Like a skin, an animation can be chosen or switched off and not be there: what it is, is kept and written back, and counts
 // once its file is here (runtime/follow-own.js). (Of the switches the newest MOST_OFF: files that are gone for good.)
-// A switch there is no longer (ALWAYS in catalog.js) is written back as it was saved, too, and changes nothing.
 
 import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
-import { actionsFor, canByDefault, hasSwitch } from './catalog.js';
+import { actionsFor, canByDefault } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
 
@@ -104,7 +103,7 @@ export function applySettings(me, s = {}) {
   // the animations that aren't here, the last ones first: a choice goes to the end.)
   const actions = new Set(actionsFor(design).map(a => a.id)), own = `${design.id}.`;
   let room = MOST_OFF;
-  me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(([id, on]) => (!hasSwitch(id) ? typeof on === 'boolean' : actions.has(id) ? typeof on === 'boolean' && on !== canByDefault(design, id)
+  me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(([id, on]) => (actions.has(id) ? typeof on === 'boolean' && on !== canByDefault(design, id)
     : on === false && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0)).reverse());
   goBy(me);
 }

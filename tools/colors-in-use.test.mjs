@@ -61,7 +61,7 @@ const STEP = {
   renameSkin: (now, { one, n }) => source.renameSkin(now, one(now.skins ?? [])?.id, `Called ${n}`),
   removeSkin: (now, { one }) => source.removeSkin(now, one(now.skins ?? [])?.id),
   withSkins: (now, { one }) => source.withSkins(now, one([now.skins ?? [], []])),
-  pickMove: (now, { one }) => source.pickMove(now, one(['walk', 'sleep', 'attack', 'idle', 'dance']), one([null, 'liedown', one(now.plays ?? [])?.id])),
+  pickMove: (now, { one }) => source.pickMove(now, one(['walk', 'sleep', 'attack', 'idle']), one([null, 'liedown', one(now.plays ?? [])?.id])),
   // (Begun in the editor of animations; kept again, with other colors or without one of them; or as a file could have it, going along with anything.)
   keepPlay(now, { one, letter, color, n, chance }) {
     const old = one(now.plays ?? []), { design } = build(now), colors = { ...now.colors };
@@ -71,7 +71,7 @@ const STEP = {
       return source.keepPlay(now, { play: chance(0.7) ? { ...old, pictures } : old, colors, follows: chance(0.5) ? now.follows : {} }).source;
     }
     if (chance(0.3)) { const [a, b, c] = [letter(), letter(), one([...PAINT_LETTERS])]; colors[c] ??= color(); return source.keepPlay(now, { play: flat('sleep', [Array(6).fill((a + b + c).repeat(2))], { n }), colors, follows: { [a]: letter(), [c]: letter() } }).source; }
-    const answer = design && (now.plays?.length ?? 0) < 4 && animated(now, one(['walk', 'fly', 'sleep', 'attack', 'idle', 'dance']), n);
+    const answer = design && (now.plays?.length ?? 0) < 4 && animated(now, one(['walk', 'fly', 'sleep', 'attack', 'idle']), n);
     return answer ? source.keepPlay(now, answer).source : now;
   },
   pickPlay: (now, { one, chance }) => source.pickPlay(now, one(now.plays ?? [])?.id, chance(0.5)),
