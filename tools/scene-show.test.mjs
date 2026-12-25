@@ -489,6 +489,31 @@ test('a friend that comes along takes part: whoever climbs onto it stands on it 
   assert.ok(onIt > 60, `${onIt}`);
 });
 
+for (const [key, what] of [['parties', 'a party'], ['evil', 'one that turns evil']]) test(`the first thing a line does together is ${what}: the others take part`, async t => {
+  const { put, shows, me, cast, step, play } = await open(t), part = new Set();
+  put(...names(['bit', 'clawd', 'chrome']));
+  await shows('line', ['bit', 'clawd', 'chrome']); await step(20);
+  const at = new Map(cast().map(id => [id, me(id).x]));
+  assert.equal((await play(null, key, {}, () => { for (const id of cast()) if (key === 'parties' ? me(id).dancing : !me(id).evil && Math.abs(me(id).x - at.get(id)) > 3 * me(id).s) part.add(id); })).played, true);
+  assert.ok(part.size, 'nobody does');
+});
+
+// Whoever has read the page for a minute hasn't touched the picture for as long: nobody in it may take that for being alone and fall asleep.
+test('asked for after a long look at the page, a move with a friend plays, and so does a party', async t => {
+  const { put, shows, me, cast, step, play } = await open(t);
+  put(design('fox'));
+  await shows('wide', ['fox']); await step(4000);
+  let met = 0, slept = 0;
+  const sees = () => { for (const id of cast()) if (me(id).sleeping) slept++; if (cast().includes('bit') && Math.abs(me('bit').x - me('fox').x) < 40 * me('fox').s) met++; };
+  assert.equal((await play('fox', 'tailtap', {}, sees)).played, true);
+  assert.ok(met > 60 && !slept, `${met} together, ${slept} asleep`);
+  put(...names(['bit', 'clawd', 'chrome']));
+  await shows('line', ['bit', 'clawd', 'chrome']); await step(4000);
+  let dancing = 0;
+  assert.equal((await play(null, 'parties', {}, () => { sees(); dancing = Math.max(dancing, cast().filter(id => me(id).dancing).length); })).played, true);
+  assert.deepEqual([dancing, slept], [2, 0], 'two dance to what the third one plays');
+});
+
 test('the friends that come along are there, and so are the moves they come for', () => {
   for (const id of WITH_A_FRIEND) assert.ok(existsSync(new URL(`../engine/abilities/${id}.js`, import.meta.url)), id);
   assert.deepEqual([friendOf('bit'), friendOf('fox')], ['chrome', 'bit']);

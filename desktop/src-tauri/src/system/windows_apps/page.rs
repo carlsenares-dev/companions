@@ -350,12 +350,19 @@ const UP: usize = 12;
 /// What is at a point of the screen: which of the page's elements (`parts`: their ids and which they are) it is or lies in,
 /// and its frame. None: nothing that was read (another window; ours, while the pointer is on a companion).
 pub(super) unsafe fn at(uia: &Uia, parts: &HashMap<u64, usize>, x: i32, y: i32) -> Result<Option<Answer>> {
-    let mut el = uia.automation.ElementFromPointBuildCache(POINT { x, y }, &uia.page)?;
+    let el = uia.automation.ElementFromPointBuildCache(POINT { x, y }, &uia.page)?;
     let its = el_of(&el, None, false);
-    let mut id = its.id;
+    let part = holder(uia, parts, el, its.id);
+    #[cfg(test)]
+    super::live::ANSWERS.with_borrow_mut(|all| all.push((x, y, its.kind, its.rect, part.clone())));
+    Ok(part?.map(|part| Answer { part, rect: its.rect, named: parts.get(&its.id) == Some(&part) }))
+}
+
+/// Which of the page's elements it is or lies in.
+unsafe fn holder(uia: &Uia, parts: &HashMap<u64, usize>, mut el: IUIAutomationElement, mut id: u64) -> Result<Option<usize>> {
     for _ in 0..UP {
         if let Some(&part) = parts.get(&id) {
-            return Ok(Some(Answer { part, rect: its.rect }));
+            return Ok(Some(part));
         }
         el = match uia.walker.GetParentElementBuildCache(&el, &uia.page) {
             Ok(holder) => holder,
@@ -393,36 +400,19 @@ mod tests {
     #[test]
     #[ignore = "opens a browser"]
     fn live_a_long_list_in_a_page() {
+        use super::super::live::Shown;
         use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
-        use ::windows::core::w;
         use ::windows::Win32::UI::Accessibility::UIA_ListControlTypeId;
-        use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId, IsWindowVisible};
 
-        let browser = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].into_iter().find(|p| std::path::Path::new(p).exists()).expect("a browser");
         let uia = unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             Uia::new().expect("UI Automation")
-        };
-        // (By its process: the second one may open behind something.)
-        let window_of = |pid: u32| unsafe {
-            let (mut at, mut its) = (None, 0);
-            while let Ok(next) = FindWindowExW(None, at, w!("Chrome_WidgetWin_1"), None) {
-                GetWindowThreadProcessId(next, Some(&mut its));
-                if its == pid && IsWindowVisible(next).as_bool() {
-                    return Some(next);
-                }
-                at = Some(next);
-            }
-            None
         };
         let whole = Rect::new(-10_000, -10_000, 10_000, 10_000);
         // Rows, in how many groups, scrolled so far down, with a head that stays.
         let pages = [("30 rows", 30, 1, 0.0, false), ("3000 rows", 3000, 1, 0.0, false), ("20000 rows", 20_000, 1, 0.0, false), ("the middle of 20000 rows, under a head that stays", 20_000, 1, 0.5, true), ("the end of two groups of 10000 rows", 20_000, 2, 1.0, false)];
         let mut wrong = Vec::new();
         for (n, (name, rows, groups, down, head)) in pages.into_iter().enumerate() {
-            let folder = std::env::temp_dir().join(format!("companions-long-list-{}-{n}", std::process::id()));
-            std::fs::create_dir_all(&folder).unwrap();
-            let file = folder.join("list.html");
             let row = "`<li><a href=\"#${i}\">Row ${i}</a> of the list</li>`";
             let script = format!(
                 "const rows = Array.from({{ length: {rows} }}, (_, i) => {row}), each = {rows} / {groups}; \
@@ -430,18 +420,12 @@ mod tests {
                  list.scrollTop = {down} * (list.scrollHeight - list.clientHeight);"
             );
             let style = "body{margin:20px;font:16px sans-serif}ul{margin:0;padding:0;list-style:none}#list{height:360px;overflow:auto;border:1px solid #888}li{height:35px;border-bottom:1px solid #ccc}.group{height:auto;border:0}.head{position:sticky;top:0;background:#eee}";
-            std::fs::write(&file, format!("<!doctype html><meta charset=utf-8><title>List</title><style>{style}</style><button>One</button><ul id=list></ul><script>{script}</script>")).unwrap();
-            let mut child = std::process::Command::new(browser)
-                .args(["--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-audio-output", "--window-position=20,20", "--window-size=900,700"])
-                .arg(format!("--user-data-dir={}", folder.join("profile").display()))
-                .arg(format!("--app=file:///{}", file.display().to_string().replace('\\', "/")))
-                .spawn()
-                .unwrap();
+            let shown = Shown::page(&format!("list-{n}"), &format!("<!doctype html><meta charset=utf-8><title>List</title><style>{style}</style><button>One</button><ul id=list></ul><script>{script}</script>"));
             // The page's tree is built after the first question: until the list is in it, and has its first row.
             let (started, mut found) = (Instant::now(), None);
             while found.is_none() && started.elapsed() < Duration::from_secs(60) {
                 std::thread::sleep(Duration::from_millis(500));
-                let Some(window) = window_of(child.id()) else { continue };
+                let Some(window) = shown.window() else { continue };
                 found = unsafe {
                     let Ok(Some(doc)) = find_document(&uia, window) else { continue };
                     let list = uia.automation.CreatePropertyCondition(::windows::Win32::UI::Accessibility::UIA_ControlTypePropertyId, &::windows::Win32::System::Variant::VARIANT::from(UIA_ListControlTypeId.0)).unwrap();
@@ -452,8 +436,6 @@ mod tests {
             let opened = started.elapsed().as_millis();
             let Some((doc, list)) = found else {
                 wrong.push(format!("{name}: no list in the page"));
-                let _ = child.kill();
-                let _ = child.wait();
                 continue;
             };
             let edges = |e: Result<IUIAutomationElement>| e.map(|e| unsafe { el_of(&e, None, false).rect }).ok();
@@ -483,10 +465,6 @@ mod tests {
             if late.len() > 1 || late == [8] {
                 wrong.push(format!("{name}, cut short by their time or over it: reads {late:?}"));
             }
-            let _ = child.kill();
-            let _ = child.wait();
-            std::thread::sleep(Duration::from_secs(1));
-            let _ = std::fs::remove_dir_all(&folder);
         }
         assert!(wrong.is_empty(), "not all of it, or not in time: {wrong:?}");
     }

@@ -192,9 +192,11 @@ export async function shuffle(g) {
     const [p, q] = [8, 30].map(d => clamp(here + side * d * s, lo, hi)).sort((m, n) => m - n);
     return closestIn(besides(p, q, geo.y, unitOn(geo), body), clamp(here + side * far, lo, hi));
   };
+  // (Not the few steps that are left to an end when there is more room the other way.)
+  const room = side => Math.abs(clamp(here + side * 30 * s, lo, hi) - here), wayFrom = side => (room(side) < 8 * s && room(-side) > room(side) ? -side : side);
   let x = null;
   for (let tries = 4; tries > 0 && x === null; tries--) {
-    const side = chance(0.5) ? 1 : -1, far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
+    const side = wayFrom(chance(0.5) ? 1 : -1), far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
     if (at !== null && !busyIn(bodyAt(me, at, geo.y, s))) x = at;
   }
   if (x === null) return lookAround(g);

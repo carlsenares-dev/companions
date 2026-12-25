@@ -37,6 +37,8 @@
 mod controls;
 mod exe_icon;
 mod icons;
+#[cfg(test)]
+mod live;
 mod page;
 mod start_menu;
 mod taskbar;
@@ -543,10 +545,7 @@ impl Looker {
             let (snapshot, nudged, scrolled) = {
                 let mut st = shared.lock();
                 if !st.stop && !st.woken && (st.nudged.is_empty() || self.off) {
-                    // (A page that is asked what is at a point has the answer with the next pass: `covered`.)
-                    let asking = self.control.pace().factor() == 1 && self.seen.values().any(|s| s.page.as_ref().is_some_and(|p| p.cover.asking()));
-                    let tick = if self.off { TICK_OFF } else if asking { Duration::ZERO } else { TICK };
-                    st = shared.wake.wait_timeout(st, tick).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
+                    st = shared.wake.wait_timeout(st, self.tick()).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
                 }
                 if st.stop {
                     return;
@@ -587,6 +586,19 @@ impl Looker {
                 }
             }
             self.log_stats();
+        }
+    }
+
+    /// How long it waits for something to happen before the next wake-up. (A page that is asked what is at a point has the
+    /// answer with the next one: `covered`.)
+    fn tick(&self) -> Duration {
+        let asking = || self.control.pace().factor() == 1 && self.seen.values().any(|s| s.page.as_ref().is_some_and(|p| p.cover.asking()));
+        if self.off {
+            TICK_OFF
+        } else if asking() {
+            Duration::ZERO
+        } else {
+            TICK
         }
     }
 

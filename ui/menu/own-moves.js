@@ -117,8 +117,8 @@ export function createOwnMoves(ctx) {
     end(answer, now.was);
     redraw();
   }
-  // Undo and Redo of a choice (ctx.did): only while it's still as this one left it. is(): what is chosen now.
-  const didChoose = (id, what, was, to, is, put) => ctx.did?.({ name: t('frame.of', { name: itsName(id), what }), back: () => put(was), again: () => put(to), untouched: isBack => hasPage(id) && is(isBack ? was : to) });
+  // Undo and Redo of a choice (ctx.did): only while it's still as this one left it, and can be put back. is(): what is chosen now.
+  const didChoose = (id, what, was, to, is, put, canBe = () => true) => ctx.did?.({ name: t('frame.of', { name: itsName(id), what }), back: () => put(was), again: () => put(to), untouched: isBack => hasPage(id) && is(isBack ? was : to) && canBe(isBack ? to : was) });
 
   // One each: `one`, or null for what the companion does by itself. moments: those of the group (one for flying stands beside those for walking):
   // only one of all these is chosen. usual: what the companion does by itself, in words.
@@ -133,7 +133,7 @@ export function createOwnMoves(ctx) {
       if (answer.refused) { if (one) fail(one, answer.refused.text); else tell(`${itsName(id)}: ${answer.refused.text}`); return; }
       if (one) pushes(one, answer);
       // (What was picked before can be gone. It's picked again all the same, as it was, and plays as soon as it's back.)
-      if (!same(was) && same(to)) didChoose(id, one?.name ?? usual, was, to, same, set => during(pickAll(set, { evenGone: true })));
+      if (!same(was) && same(to)) didChoose(id, one?.name ?? usual, was, to, same, set => during(pickAll(set, { evenGone: true })), set => moments.every(as => (find({ for: id, id: set[as] })?.as ?? as) === as));
     });
   }
   function turn(one, on) {

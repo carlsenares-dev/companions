@@ -271,7 +271,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     if (mine !== turn || gone) return no('replaced');
     if (resting) return no('paused');
     if (!runtime || !now || !cast().length) return no('empty');
-    playing = true; hold();
+    playing = true; hold(); isThere();
     let answer;
     try { answer = await (now.scene === 'line' ? among(key, mine) : alone(id, key, how, mine)); } catch (e) { console.error(e); answer = no('failed'); }
     if (mine === turn) { playing = false; tidy(); }
@@ -353,6 +353,8 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     await coming.get(id)?.done;
     await inTurn(id, async () => { if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]); });
   }
+  // Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.
+  const lives = me => { if (!me.idle) runtime.commands.run(me, async () => {}); };
   async function beside({ id, at, from, joins }, me, mine) {
     await know(id);
     if (mine !== turn) return;                                 // (ended meanwhile: nobody comes any more)
@@ -361,10 +363,8 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     if (!cast().includes(one(id))) runtime.setOnScreen(id, true);
     if (joins) runtime.setCompanion(idOf(me), { activity: JOINS });
     stand(me, floor(from));
-    // (Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.)
-    if (one(id).idle) return;
-    runtime.commands.run(one(id), async () => {});
-    await frames(() => one(id)?.idle || mine !== turn);
+    lives(one(id));
+    await frames(() => one(id)?.idle || !cast().includes(one(id)) || mine !== turn);
   }
 
   // What all of them do now and then, among those who stand here, each time by another one: 'parties', 'fights', 'bugs' or 'evil'.
@@ -381,7 +381,10 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
       foe = near ? idOf(near) : friendOf(idOf(who));
       if (!near) { await know(foe); if (mine !== turn) return no('replaced'); slots.set(foe, { at: 0.75, row: 0 }); runtime.setCompanion(foe, { activity: STILL, size: 0 }); runtime.setOnScreen(foe, true); }
     }
-    if (key === 'parties' || key === 'evil') for (const me of [...cast()]) runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
+    if (key === 'parties' || key === 'evil') for (const me of [...cast()]) {
+      runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
+      if (me !== who) lives(me);
+    }
     return showMe(idOf(who), key === 'bugs' ? 'pests:bug' : habit, mine, key === 'fights' ? { with: foe } : {});
   }
   function halt() {
@@ -394,6 +397,9 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   // and then. Beside each other whoever it is on is named.
   let hear = null, theirs = null, ours = null, leading = false, began = 0, boxes = [], over = NONE;
   const input = { subscribe(listener) { hear = listener; return () => { hear = null; }; } };
+  // Whoever has asked for a move is there, however long ago the pointer was last over the picture. Else those who take part in it fall
+  // asleep, as they do on the screen when nobody has been at the computer for a while, and it never begins.
+  const isThere = () => hear?.({ type: 'idle', ms: 0 });
   function lead(on) { leading = on; ours = null; began = clockNow(); follow(); }
   function letGo() {
     if (!leading) return;
@@ -426,6 +432,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   function drawn() {
     if (!now) return;
     if (now.front || now.hidden) color();
+    if (playing) isThere();
     if (leading) follow();
     if (theirs || over !== NONE) tellOver();
   }
