@@ -1,6 +1,6 @@
 // Plays the animations a person drew for a companion, picture by picture ("plays" in its design; what each has is told in
 // play-pictures.js). One plays where the companion would do something by itself: it walks, sleeps, meets a bug, does
-// something now and then, dances, or a way of its own carries it through the air. What it would do otherwise stays in its design's
+// something now and then, or a way of its own carries it through the air. What it would do otherwise stays in its design's
 // "moves", so whenever there is no play, or it rests in the skin worn (playNow gives null), that comes.
 //
 //   playNow(me, as)                      the play for it, or null
@@ -8,8 +8,7 @@
 //   sleepIn(play)                        as an ability's sleep: made anew for each nap
 //   attackIn(play)                       as an ability's attack
 //   flying(me, trip)                     runs a way of its own with the pictures on it
-//   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves, and its
-//                                        dances as "dance", which no design has in its file
+//   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves
 //
 // Each begins with its first picture. Only the editor's preview wants another beginning: `me.playFrom` is the number of a
 // picture, which somebody just changed, or { ms }, how far into a round. The next one to play takes it, once.
@@ -23,7 +22,6 @@ import { animate, tick } from './core.js';
 import { seenBox, setShape, snapShape, standHere } from './companion.js';
 import { registerAbilities } from './abilities.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
-import { SWITCHED, isSwitched } from './play-moments.js';
 import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, untilNext } from './play-pictures.js';
 import { bringPlayer } from './plays-here.js';
 import { buildCompanion } from './rig.js';
@@ -124,7 +122,7 @@ export async function walkIn(play, ledge, toX, g, { stayTurned = false } = {}) {
 // ---------- now and then ----------
 async function idle(g, name) {
   const me = g.me, play = playOf(me, name);
-  if (play?.as !== 'idle') return;                             // (since it was picked it can be gone, or have become a dance)
+  if (!play) return;
   standHere(me);
   await turnTo(g, play.view);
   const from = beginsAt(me, play);
@@ -210,14 +208,11 @@ function edgesSeen(me, plain) {
 // The one place that makes them moves of the companion. What is registered for a name holds no design and no picture: it
 // looks for its play each time, so it's never an older one.
 export function withPlays(design) {
-  const own = (design.plays || []).filter(play => isSwitched(play.as)), moves = { ...design.moves };
+  const own = (design.plays || []).filter(play => play.as === 'idle');
   if (!own.length) return design;
-  for (const as of SWITCHED) {
-    const names = own.filter(play => play.as === as).map(play => playName(design, play));
-    if (names.length) moves[as] = [...new Set([...(moves[as] || []), ...names])];
-  }
-  registerAbilities(Object.fromEntries(own.map(play => { const name = playName(design, play); return [name, { label: play.label, idle: g => idle(g, name) }]; })));
-  return { ...design, moves };
+  const names = own.map(play => playName(design, play));
+  registerAbilities(Object.fromEntries(own.map(({ label }, i) => [names[i], { label, idle: g => idle(g, names[i]) }])));
+  return { ...design, moves: { ...design.moves, idle: [...new Set([...(design.moves?.idle || []), ...names])] } };
 }
 
 // What the engine asks for, of a companion that has some.
