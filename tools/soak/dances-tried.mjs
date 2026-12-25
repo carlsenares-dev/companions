@@ -1,8 +1,8 @@
-// Each new part taken out again, one at a time: which tests say so. And what an app from before dances does with them.
+// Each new part taken out again, one at a time, in a copy: which tests say so. node without.mjs <copy>
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-const root = process.cwd(), only = [];
+const root = process.cwd(), only = ['settings', 'called', 'name'];
 const OUT = [
   ['file: no limit of 8 s', 'engine/own-file.js', "return round <= LONGEST.dance ? {} : null;", 'return {};', ['own-file', 'own-file-outside']],
   ['file: 8 s is 20 s', 'engine/play-moments.js', 'dance: 8000', 'dance: 20000', ['own-file', 'design-check']],
@@ -13,10 +13,10 @@ const OUT = [
   ['taken off: only now and then', 'maker/source.js', "if (!isSwitched(as)) return value === id ? [] : [[as, value]];", "if (as !== 'idle') return value === id ? [] : [[as, value]];", ['made-plays']],
   ['taken off: an empty list stays', 'maker/source.js', '!taken || !ready.length', '!taken', ['made-plays']],
   ['laid in: not at all', 'runtime/own.js', 'switched = SWITCHED.flatMap', "switched = ['idle'].flatMap", ['own-play', 'dances']],
-  ['settings: asks for a pick', 'runtime/follow-own.js', "isSwitched(play.as) ? does", "play.as === 'idle' ? does", ['own-plays-kept', 'own-plays-from-outside']],
+  ['settings: asks for a pick', 'runtime/follow-own.js', "isSwitched(play.as) ? does", "play.as === 'idle' ? does", ['dances']],
   ['runs: no moves.dance', 'engine/plays.js', 'for (const as of SWITCHED) {', "for (const as of ['idle']) {", ['plays', 'own-play', 'dances']],
   ['called as now and then it plays', 'engine/plays.js', "if (play?.as !== 'idle') return;", 'if (!play) return;', ['plays', 'dances']],
-  ['name: not found', 'engine/play-pictures.js', 'isSwitched(play.as) &&', "play.as === 'idle' &&", ['plays', 'dances', 'own-plays-kept']],
+  ['name: not found', 'engine/play-pictures.js', 'isSwitched(play.as) &&', "play.as === 'idle' &&", ['plays']],
   ['catalog: no switch', 'engine/catalog.js', "...ownDance(design)].map", '].map', ['plays', 'dances']],
   ['Show me lists it', 'runtime/showme.js', "if (ownDance(me.design).includes(a.id)) continue;", '', ['dances']],
   ['guard: none for a dance', 'runtime/own-guard.js', "safely(me, play, () => its.frame(me, beat), false)", 'its.frame(me, beat)', ['dances-guard']],
@@ -39,4 +39,4 @@ for (const [what, path, from, to, tests] of OUT) {
 }
 
 execFileSync('git', ['fetch', '--quiet', '--depth=1', 'origin', process.argv[2]], { stdio: 'inherit' });
-execFileSync('node', ['--test', 'tools/dances.test.mjs', 'tools/dances-guard.test.mjs'], { stdio: 'inherit', env: { ...process.env, BEFORE_DANCES: process.argv[2] } });
+execFileSync('node', ['--test', 'tools/dances.test.mjs', 'tools/plays.test.mjs'], { stdio: 'inherit', env: { ...process.env, BEFORE_DANCES: process.argv[2] } });

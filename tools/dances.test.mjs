@@ -16,8 +16,8 @@ import { build } from '../maker/plans/free.js';
 import { menuOf } from '../ui/actions.js';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { pretendHost } from './lib/kept-window.mjs';
-import { animated, given, playId } from './lib/made-plays.mjs';
-import { momentsOf } from './lib/our-plays.mjs';
+import { animated, asDance, given, playId } from './lib/made-plays.mjs';
+import { momentsOf, sixOf } from './lib/our-plays.mjs';
 import { pretendRuntime } from './lib/pretend-runtime.mjs';
 
 const ID = 'my-000000007777', bit = read('bit'), MADE = momentsOf(bit), HOP = MADE.idle.play.id, DANCE = MADE.dance.play.id;
@@ -51,6 +51,25 @@ test('a dance is a switch among its dances, on at the start. Show me has none of
     runtime.commands.run(me, async g => { await ability(dance).idle(g); looks.push(me.pose.variant); });
     for (let i = 0; i < 40; i++) { await step(); if (me.pose.variant) looks.push(me.pose.variant); }
     assert.deepEqual([looks, live.errors], [[null], []]);
+  } finally { await live.stop(); }
+});
+
+test('a dance that is switched off makes room for one that had none, at once, and the page hears which rests now', async () => {
+  const live = await startLive({ designs: { bit: structuredClone(bit) }, options: { alive: false, gatherings: 'never', size: 3, companions: ['bit'] } }), { runtime, step, changes } = live, me = live.all.bit;
+  try {
+    const eight = Array.from({ length: 8 }, (_, i) => { const { play, ...file } = sixOf(MADE.idle, i + 1); return { ...file, play: asDance(play) }; });
+    const ids = eight.map(({ play }) => play.id), last = () => changes.findLast(({ type }) => type === 'own').rests, here = () => me.design.plays.map(({ id }) => id).sort();
+    runtime.setOwn('bit', { animations: eight });
+    await step(20);
+    const rested = last().map(({ id }) => id), [first] = ids, next = rested[0];
+    assert.ok(rested.length > 0 && !rested.includes(first), `${rested}`);
+    assert.deepEqual([here(), last()], [ids.filter(id => !rested.includes(id)), rested.map(id => ({ id, why: 'room' }))]);
+    runtime.setCompanion('bit', { does: { [`bit.${first}`]: false } });
+    await step(5);
+    assert.deepEqual([here().includes(next), here().includes(first), last().some(({ id }) => id === first)], [true, false, true]);
+    runtime.setCompanion('bit', { does: {} });
+    await step(5);
+    assert.deepEqual([here().includes(first), last().map(({ id }) => id), live.errors], [true, rested, []]);
   } finally { await live.stop(); }
 });
 

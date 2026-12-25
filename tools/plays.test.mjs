@@ -506,7 +506,7 @@ test('it rests in the skins it is told to, by their key and by the one a skin wa
 });
 
 test('as moves of the companion: names, label and switch, and nothing done when it isn\'t there', async () => {
-  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }, { as: 'dance', label: 'Sway' }, { as: 'dance' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
+  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }, { as: 'dance', view: 'side', label: 'Sway' }, { as: 'dance' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
   const whole = withPlays(design), names = design.plays.filter(p => p.as === 'idle').map(p => `${design.id}.${p.id}`);
   assert.deepEqual(whole.moves.idle, ['peekaboo', ...names]);
   // The dances have a list of their own, and there is none when it has none.
@@ -523,11 +523,12 @@ test('as moves of the companion: names, label and switch, and nothing done when 
   const { stage, me } = scene(design);
   assert.ok(can(me, names[0]) && can(me, dances[0]) && !can(me, design.plays[1].id));
   assert.deepEqual(actionsFor(me.design).slice(-4).map(it => [it.id, it.group, it.label, it.own]), [[names[0], 'idle', 'Wing dance', true], [names[1], 'idle', 'Play 2', true], [dances[0], 'dance', 'Sway', true], [dances[1], 'dance', 'Play 4', true]]);
-  // Called as something for now and then, a dance shows nothing.
-  const looks = [];
-  stage.run(me, async g => { await ability(dances[0]).idle(g); looks.push(me.pose.variant, me.busy); });
-  await stage.play(200, () => { if (me.pose.variant) looks.push(me.pose.variant); return !me.busy; });
-  assert.deepEqual(looks, [null, true]);
+  assert.deepEqual([...names, ...dances].map(name => playOf(me, name)?.id), [0, 2, 3, 4].map(i => design.plays[i].id));
+  // Called as something for now and then, a dance does nothing, and doesn't turn for it either.
+  const seen = [];
+  stage.run(me, async g => { await ability(dances[0]).idle(g); seen.push('over'); });
+  await stage.play(1000, () => { if (me.pose.variant || me.view !== 'front') seen.push([me.pose.variant, me.view]); return false; });
+  assert.deepEqual([seen, me.busy], [['over'], false]);
   me.anchor.rest = 'sit'; me.pose.sit = true;
   me.design.plays = me.design.plays.filter(p => p.as !== 'idle');
   let steps = 0;
