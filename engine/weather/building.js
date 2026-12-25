@@ -80,9 +80,8 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
     if (!free.length) return;
     // The larger of the two pushes the larger ball, and makes the head, too, a little way behind where it stood. Of a small one the other's ball is the head: that is the lower one's, since there is little room above who has it on its own.
     const large = me => (small ? me.shapes.normal.bh + me.shapes.normal.leg : 2 * halfOf(me, 1)) * sizeOf(me), big = alone || large(left) >= large(right) ? left : right, top = sizes.at(-1);
-    // What doesn't depend on the place: how far from the edge of a ball it stands of which half is `r`, and of a new one that it rolls till it is as large as that (`from`); and how far from the snowman's when it stands right beside all of that. (Its head and its hat are seen whole, whoever is taller.)
-    const frontAt = (me, dir, r) => { const half = r / sizeOf(me); return (me.shapes.normal.bw / 2 - roomFor(me, dir, [{ wide: half, tall: half, up: half }], { low: hoversBy(me) })) * sizeOf(me); };
-    const frontFor = (me, dir, r) => ({ from: Math.max(frontAt(me, dir, begun), frontAt(me, dir, r)), to: frontAt(me, dir, r) });
+    // What doesn't depend on the place: how far from a ball's middle it stands that it rolls till half of that is `r`; and how far from the snowman's when it stands right beside all of that. (Its head and its hat are seen whole, whoever is taller.)
+    const frontFor = (me, dir, r) => (me.shapes.normal.bw / 2 - Math.min(...[begun, r].map(half => half / sizeOf(me)).map(half => roomFor(me, dir, [{ wide: half, tall: half, up: half }], { low: hoversBy(me) })))) * sizeOf(me);
     const beside = (me, dir) => sizes[0] + (me.shapes.normal.bw / 2 - roomFor(me, dir, balls.map(({ across, tall, top }, k) => { const high = tall + (k === balls.length - 1 ? 5 : 0); return { wide: across / 2 * s / sizeOf(me), tall: high / 2 * s / sizeOf(me), up: (high / 2 - top - tall) * s / sizeOf(me), blunt: k > 0 }; }), { ever: true })) * sizeOf(me);
     const bodies = new Map(), bodyOf = (me, dir) => {
       const key = me === left ? dir : 2 * dir;
@@ -92,11 +91,11 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
     };
     const partOf = (me, dir, x, one) => {
       const { i, its, half, margin, front, headFront, beside, reach, tail } = bodyOf(me, dir), to = x - dir * (i ? sizes[0] + sizes[1] : 0), [least, most] = own.way, ends = x - dir * (own.back * s + reach);
-      const [a, b] = onScreen(me, its, Math.max(one.x1 + half, edge.x1 + margin), Math.min(one.x2 - half, edge.x2 - margin)), ofWay = at => ((to - at) * dir - begun - front.from) / S;
-      const way = clamp(stays ? own.likes : ofWay(me.x), least, clamp(ofWay(dir > 0 ? a : b), least, most)), from = to - dir * way * S, begins = from - dir * (begun + front.from);
-      const headTo = x - dir * (sizes[0] + top), headFrom = headTo - dir * own.short * S, heads = i || (small && !alone) ? begins : headFrom - dir * (begun + headFront.from);
+      const [a, b] = onScreen(me, its, Math.max(one.x1 + half, edge.x1 + margin), Math.min(one.x2 - half, edge.x2 - margin)), ofWay = at => ((to - at) * dir - begun - front) / S;
+      const way = clamp(stays ? own.likes : ofWay(me.x), least, clamp(ofWay(dir > 0 ? a : b), least, most)), from = to - dir * way * S, begins = from - dir * (begun + front);
+      const headTo = x - dir * (sizes[0] + top), headFrom = headTo - dir * own.short * S, heads = i || (small && !alone) ? begins : headFrom - dir * (begun + headFront);
       if ([begins, ends, heads].some(at => at < a - TINY || at > b + TINY)) return null;
-      return { me, dir, i, from, to, begins, pushed: to - dir * (sizes[i] + front.to), near: x - dir * beside, headFrom, headTo, heads, headPushed: headTo - dir * (top + headFront.to), ends, half,
+      return { me, dir, i, from, to, begins, pushed: to - dir * (sizes[i] + front), near: x - dir * beside, headFrom, headTo, heads, headPushed: headTo - dir * (top + headFront), ends, half,
         costs: Math.abs(begins - me.x) + (own.likes - way) ** 2 * S / 40 + own.tails * tail };
     };
     const places = [], step = stays ? every * S : S;
@@ -304,10 +303,9 @@ export function createBuilding({ kind, men, field, upToNow, lying }) {
     const { me, g, dir } = part, foot = footing(me), way = pushed - me.x, feet = stepping(me), [least, most] = own.way, [quick, long] = own.pushes;
     const ms = lerp(quick, long, clamp((Math.abs(to - from) / env.S - least) / (most - least), 0, 1)) * (i ? 0.75 : 1), [lean, deep] = own.leans;
     await scoops(part, { site }, i, from);
-    // (Where the ball touches it: a large one can lie over toes that a small one lies before, so as it grows it comes nearer. And squashed it is wider.)
-    const small = BEGINS / 2 * site.man.s, large = site.radius(i), first = from - me.x - dir * small, last = to - pushed - dir * large;
-    const front = () => lerp(first, last, clamp(((site.ball(i)?.R ?? small) - small) / (large - small), 0, 1));
-    site.roll(i, from, to, () => me.x + front() + dir * (me.shape.bw - me.shapes.normal.bw) / 2 * me.s);
+    // (Where the ball touches it: as in the end, and squashed it is wider.)
+    const front = to - pushed - dir * site.radius(i);
+    site.roll(i, from, to, () => me.x + front + dir * (me.shape.bw - me.shapes.normal.bw) / 2 * me.s);
     arm(part, dir, 'hold');
     const shoves = Math.max(2, Math.round(Math.abs(way) / (own.shoves * me.s)));
     let shove = -1;

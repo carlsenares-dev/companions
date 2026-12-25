@@ -22,7 +22,6 @@
 
 import { MADE_MOVES, MADE_DEFAULTS } from './made-moves.js';
 import { cleanName, isMadeId } from './made-name.js';
-import { LONGEST, MOMENTS, isSwitched } from './play-moments.js';
 import { isPicture, roundMs } from './play-pictures.js';
 import { armOf, armsKind, eachArm, fitsArm } from './arms.js';
 import { drawingOf } from './drawings.js';
@@ -561,7 +560,7 @@ const PICTURE = { art: need(ART), arms: need(only(false)), legs: need(NOTHING), 
 const PICTURES = { front: object(PICTURE, { drawn: true }), side: object({ ...PICTURE, tail: need(only(false)) }, { drawn: true }) };
 const ONLY_IN = { stride: 'walk', times: 'idle', hit: 'attack' };
 const PLAY = object({
-  id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(MOMENTS)), view: need(oneOf(['front', 'side'])),
+  id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(['walk', 'fly', 'sleep', 'attack', 'idle'])), view: need(oneOf(['front', 'side'])),
   back: core(value => (typeof value === 'boolean' ? value : WRONG)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
   steps: need(list(row(value => (typeof value === 'string' && isPicture(value) ? value : WRONG), MS), LIMITS.pictures, 1)),
 }, { then: fitPlay });
@@ -572,7 +571,7 @@ function fitPlay(play, c) {
   if (!numbers.every(n => /^(0|[1-9]\d?)$/.test(n) && n < LIMITS.pictures)) return WRONG;
   for (const [key, one] of Object.entries(ONLY_IN)) if (as === one ? play[key] === undefined : play[key] !== undefined) { if (as === one) return WRONG; c.note('dropped', key); delete play[key]; }
   if ((as === 'walk' || as === 'fly') && steps.length < 2) return WRONG;
-  if ((as === 'attack' && play.hit >= steps.length) || (play.times ?? 1) * roundMs(play) > (LONGEST[as] ?? Infinity)) return WRONG;
+  if ((as === 'idle' && play.times * roundMs(play) > 20000) || (as === 'attack' && (play.hit >= steps.length || roundMs(play) > 10000))) return WRONG;
 }
 
 // Its body without the pictures: [the body, { front, side } with the pictures by name]. They are read once it's known
@@ -617,7 +616,7 @@ export function cleanPlays(input, pictures, body, c) {
       const start = c.notes.length, got = c.within('*', read, value), leave = code => { c.notes.length = start; c.note(code, '*'); if (isObject(value)) gone.add(value.id); };
       if (got === WRONG) { leave('wrong'); continue; }
       const { play: { id, as, view }, looks } = got, more = Object.keys(looks).length;
-      if (out.filter(({ play }) => play.as === as).length >= (isSwitched(as) ? 12 : 1) || count[view] + more > LIMITS.looks) { leave('limit'); continue; }
+      if (out.filter(({ play }) => play.as === as).length >= (as === 'idle' ? 12 : 1) || count[view] + more > LIMITS.looks) { leave('limit'); continue; }
       had.add(id); count[view] += more; out.push(got);
     }
   });

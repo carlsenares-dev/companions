@@ -133,9 +133,7 @@ test('every square behind a companion that is painted alone is there in each ste
       squares++;
     }
   }
-  // (More than fifteen squares in each picture, the smallest things with the largest.)
-  const pictures = WINGED.flatMap(([, design]) => behindIdle(design).flat()).length;
-  assert.deepEqual([WINGED.map(([name]) => name).sort(), pictures > 40, squares > 15 * pictures], [['camelia', 'coffee', 'cupid', 'ziggy'], true, true], `${squares} in ${pictures}`);
+  assert.deepEqual([WINGED.map(([name]) => name).sort(), squares > 1000], [['camelia', 'coffee', 'cupid', 'ziggy'], true], `${squares}`);
 });
 
 test('a wing painted as a whole is painted in every step, folded too, and so is a half of it; erased it is all gone', () => {

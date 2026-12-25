@@ -569,7 +569,7 @@ function shuffle(random, windows, put, n) {
 // Minutes of it, looked at after every step. `flips`: the bottom of the screen is switched on and off, too.
 function wild(random, seed, { minutes = 2, flips = false } = {}) {
   let bottom = random() < 0.5, offSince = bottom ? null : 0, came = 0, went = 0, n = 0, air = [];
-  const page = lands(someWindows(random, 4), { at: beginning(seed), bottom }).snow().flurry({ seed, wind: between(random, -0.2, 0.2) }), put = {}, all = () => page.sum() + page.aside() + total([...page.field.away.values()].map(heap => total([...heap.h.slice(0, heap.n)])));
+  const page = lands(someWindows(random, 4), { at: beginning(seed), bottom }).snow().flurry({ seed, wind: between(random, -0.2, 0.2) }), put = {}, all = () => page.sum() + total([...page.field.away.values()].map(heap => total([...heap.h.slice(0, heap.n)])));
   const has = heap => total([...heap.h.slice(0, heap.n)]);
   for (let t = 0, ms = 0; t < minutes * MINUTE; t += ms) {
     const gap = random() < 0.003, was = page.windows, what = `after ${(t / SECOND).toFixed(1)} s`;
@@ -579,11 +579,10 @@ function wild(random, seed, { minutes = 2, flips = false } = {}) {
     if (t > 5 * MINUTE + 20 * SECOND && random() < 0.001) page.snow();
     page.now += ms; page.wall += ms;
     // The windows: nothing comes of it, what is gone fell off or was too little to stay, and whoever wasn't touched keeps all.
-    const before = all(), each = new Map([...page.field.heaps].map(([id, heap]) => [id, has(heap)])), hung = new Set([...page.field.heaps.values()].filter(heap => heap.goneAt != null).map(heap => heap.owner)), aside = page.aside();
+    const before = all(), each = new Map([...page.field.heaps].map(([id, heap]) => [id, has(heap)])), hung = new Set([...page.field.heaps.values()].filter(heap => heap.goneAt != null).map(heap => heap.owner));
     const fell = page.sync(gap), lost = before - all() - total(fell.map(one => one.units));
     assert.ok(lost >= -1e-6, `${what}: ${-lost} units more than before`);
-    // (What a window that came back has no room for is gone a moment later.)
-    if (was === page.windows && !hung.size) assert.ok((Math.abs(lost) < 1e-6 || (!page.aside() && Math.abs(lost - aside) < 1e-6)) && !fell.length, `${what}: ${lost} units gone and ${fell.length} lumps from windows that stay as they are`);
+    if (was === page.windows && !hung.size) assert.ok(Math.abs(lost) < 1e-6 && !fell.length, `${what}: ${lost} units gone and ${fell.length} lumps from windows that stay as they are`);
     went += total(fell.map(one => one.units)) + lost;
     for (const { x, y, units, to, toY } of fell) assert.ok([x, y, units, toY].every(Number.isFinite) && units > 0 && toY >= y && (to === null || page.field.heaps.has(to)), `${what}: a lump at (${x}, ${y}) with ${units} units, down to ${to} at ${toY}`);
     // What lies there lies on the top of its window, where that shows; only for a moment it hangs where one was.

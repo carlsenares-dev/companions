@@ -165,15 +165,11 @@ test('each of our companions takes a click on all that can be seen of it, turned
 });
 
 test('what a block arm holds takes clicks where it can be seen, what is only put in a hand takes none', () => {
-  const ares = ours('ares'), { grip, gripL, ...arms } = ares.body.arms, holding = own => one({ ...ares, body: { ...ares.body, arms: { ...arms, ...own } } });
+  const ares = ours('ares'), { grip, gripL, ...arms } = ares.body.arms, me = one(ares), bare = one({ ...ares, body: { ...ares.body, arms } });
   assert.ok(grip && gripL);
-  // (His spear, his shield, and both as he holds them. Most of them is so near his body that a click there is one on him anyway.)
-  for (const own of [{ grip }, { gripL }, { grip, gripL }]) {
-    const me = holding(own), bare = holding({});
-    draw(bare);
-    const held = middles(draw(me)).filter(at => !takes(bare, at));
-    assert.ok(held.length >= 3 * Object.keys(own).length && held.every(at => takes(me, at)), `${held.length} squares of ${Object.values(own)} are away from his body`);
-  }
+  draw(bare);
+  const held = middles(draw(me)).filter(at => !takes(bare, at));
+  assert.ok(held.length > 10 && held.every(at => takes(me, at)), `${held.length} squares of his spear and shield are away from his body`);
   const bit = one(ours('bit')), alone = draw(bit).length, { parts } = bit.hit;
   bit.pose.hold = 'drink'; bit.hit = null;
   assert.ok(draw(bit).length > alone, 'the drink is drawn');

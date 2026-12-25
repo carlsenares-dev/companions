@@ -3,7 +3,7 @@
 // off the screen, with another design on its way, or when the runtime ends. Nothing of that ends because of it (runtime/README.md,
 // "Skins and animations somebody made for a companion"), and no picture stays on.
 //   node --test tools/own-plays-together-from-outside.test.mjs        (SEEDS=20 for more of each)
-import { WIDE, isSwitched, marked, markedMoments, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
+import { WIDE, marked, markedMoments, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnBabies, hooks } from '../engine/acts.js';
@@ -12,7 +12,7 @@ import { duelOn } from '../engine/duel.js';
 import { travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
-import { leaningOf } from './lib/our-plays.mjs';
+import { leaningOf, madeId } from './lib/our-plays.mjs';
 
 const SEEDS = Number(process.env.SEEDS ?? 4), FLOOR_Y = 794;
 const all = files => Object.values(files);
@@ -32,8 +32,8 @@ function changes(live, id, seed, { throws = true } = {}) {
     changes: as => { if (now[as]) { at[as] = at[as] % 3 + 1; now[as] = versions[at[as] - 1][as]; broken.delete(as); set(); } },
     'gets another name': as => { if (now[as]) { now[as] = renamed(now[as], `Name ${++names}`); broken.delete(as); set(); } },
     'isn\'t picked': as => { const { [as]: out, ...rest } = plays; plays = rest; live.runtime.setCompanion(id, { plays }); },
-    'is picked': as => { if (!isSwitched(as)) { plays = { ...plays, [as]: versions[0][as].play.id }; live.runtime.setCompanion(id, { plays }); } },
-    'is switched': as => { live.runtime.setCompanion(id, { does: one([{}, { [`${id}.${versions[0][one(['idle', 'dance'])].play.id}`]: false }]) }); },
+    'is picked': as => { if (as !== 'idle') { plays = { ...plays, [as]: versions[0][as].play.id }; live.runtime.setCompanion(id, { plays }); } },
+    'is switched': as => { live.runtime.setCompanion(id, { does: one([{}, { [`${id}.${versions[0].idle.play.id}`]: false }]) }); },
     throws: as => {
       const play = live.all[id]?.design.plays?.find(play => play.as === as);
       if (!throws || !play || broken.has(as)) return;
@@ -43,7 +43,7 @@ function changes(live, id, seed, { throws = true } = {}) {
   return { did, get thrown() { return thrown; }, moments, files: () => now, plays: () => plays,
     do(way = one(Object.keys(ways)), as = one(moments)) { did.push(`${as} ${way}`); ways[way](as); },
     // The marks that nobody can see now: of what isn't here, in this version, or not picked.
-    stale: seen => seen.filter(mark => { const [as, which] = mark.split(' '); return !now[as] || Number(which.split('.')[0]) !== at[as] || (!isSwitched(as) && !plays[as]); }),
+    stale: seen => seen.filter(mark => { const [as, which] = mark.split(' '); return !now[as] || Number(which.split('.')[0]) !== at[as] || (as !== 'idle' && !plays[as]); }),
     whole() { for (const mend of mends) mend(); } };
 }
 // Nobody was lost, nothing but the broken animations threw, and each stands somewhere with no picture on.
@@ -170,7 +170,7 @@ test('one that comes only for a Show me shows it to the end and leaves again, fo
     runtime.setOnScreen(id, false);
     const what = `${id}, ${as}, ${way}`;
     assert.ok(await live.until(() => !live.cast.includes(live.all[id])), what);
-    const storm = changes(live, id, 1), it = live.begin(id, as, { name: storm.files()[as].play.id });
+    const storm = changes(live, id, 1), it = live.begin(id, as, { name: storm.files().idle.play.id });
     assert.ok(await live.until(() => live.seen().some(mark => mark.startsWith(as)), 3000), `${what}: it plays`);
     storm.do(way, as);
     for (let i = 0; i < 3000 && !it.over; i++) { await live.step(); if (!storm.thrown) assert.deepEqual(storm.stale(live.seen()), [], what); }
@@ -196,9 +196,9 @@ test('another Show me goes on to its own end, whatever becomes of the animations
 test('in the hand it stays there with no picture on, follows the pointer and falls when it is let go', () => forSeeds(async (seed, what) => {
   for (const id of ['bit', 'bee', 'snowman', 'clawd']) for (const as of [null, ...Object.keys(markedMoments(read(id)))]) await stand([id], async (live, me) => {
     const storm = changes(live, id, seed), says = `${what}, ${id}, ${as}`;
-    if (as) { live.begin(id, as, { name: storm.files()[as].play.id, by: 300 }); assert.ok(await live.until(() => live.seen().length, 1500), says); await live.step(seed); }
-    // Picked up in the middle of a picture, as high up as it is by now.
-    const at = { x: me.x, y: me.y - me.jump - 5 * me.s, pointerId: 3, pointerType: 'mouse' };
+    if (as) { live.begin(id, as, { name: storm.files().idle.play.id, by: 300 }); assert.ok(await live.until(() => live.seen().length, 1500), says); await live.step(seed); }
+    // Picked up in the middle of a picture.
+    const at = { x: me.x, y: me.y - 5 * me.s, pointerId: 3, pointerType: 'mouse' };
     live.input({ ...at, type: 'move', pressed: false }); live.input({ ...at, type: 'down' });
     for (let i = 1; i <= 6; i++) { live.input({ ...at, type: 'move', x: at.x + 5 * i, y: at.y - 40 * i, pressed: true }); await live.step(); }
     assert.ok(await live.until(() => me.held, 60), `${says}: it is picked up`);
@@ -251,8 +251,8 @@ test('home and out again: nothing of it ends, and once it is out it plays what i
 
 test('taken off the screen in the middle of a picture it is gone at once, and comes back as ever with what is here then', async () => {
   for (const id of ['dog', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id)))) for (const way of ['goes', 'changes', 'gets another name']) await stand([id, 'bit'], async (live, me) => {
-    const what = `${id}, ${as}, ${way}`, storm = changes(live, id, 1), { id: name } = storm.files()[as].play, before = live.looksLike(me);
-    live.begin(id, as, { name: storm.files()[as].play.id, by: 300 });
+    const what = `${id}, ${as}, ${way}`, storm = changes(live, id, 1), before = live.looksLike(me);
+    live.begin(id, as, { name: storm.files().idle.play.id, by: 300 });
     assert.ok(await live.until(() => live.seen().length, 1500), what);
     await live.step(3);
     live.runtime.setOnScreen(id, false);
@@ -263,7 +263,7 @@ test('taken off the screen in the middle of a picture it is gone at once, and co
     assert.ok(await live.until(() => me.idle && me.anchor, 1500), what);
     await live.step(8);
     assert.equal(live.looksLike(me), before, what);
-    const it = live.begin(id, as, { name, by: 120 }), marks = new Set();
+    const it = live.begin(id, as, { name: madeId(as === 'idle' ? 4 : 0), by: 120 }), marks = new Set();
     for (let i = 0; i < 2500 && !it.over; i++) { await live.step(); for (const mark of live.seen()) marks.add(mark.split('.')[0]); }
     assert.deepEqual([...marks], way === 'goes' ? [] : [`${as} ${way === 'changes' ? 2 : 1}`], what);
   });
@@ -344,7 +344,7 @@ test('another design comes in the middle of a picture: the files are laid into t
   for (const id of ['bit', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id)))) await stand([id], async live => {
     const files = markedMoments(read(id)), second = markedMoments(read(id), 2), { runtime, all: here } = live, what = `${id}, ${as}`, next = { ...read(id), about: 'Drawn anew' };
     give(live, id, files);
-    live.begin(id, as, { name: files[as].play.id, by: 300 });
+    live.begin(id, as, { name: files.idle.play.id, by: 300 });
     assert.ok(await live.until(() => live.seen().length, 1500), what);
     const old = here[id], on = runtime.replaceDesign(id, next);
     // While it is on its way, other files: they count for the one that is here, and for the next.
@@ -357,7 +357,7 @@ test('another design comes in the middle of a picture: the files are laid into t
     assert.ok(await live.until(() => here[id].idle, 1500), what);
     await live.step(4);
     assert.deepEqual([live.seen(), live.rests(id)], [[], {}], what);
-    const it = live.begin(id, as, { name: files[as].play.id, by: 120 }), marks = new Set();
+    const it = live.begin(id, as, { name: files.idle.play.id, by: 120 }), marks = new Set();
     for (let i = 0; i < 2500 && !it.over; i++) { await live.step(); for (const mark of live.seen()) marks.add(mark.split('.')[0]); }
     assert.deepEqual([...marks], [`${as} 2`], what);
   });
@@ -367,7 +367,7 @@ test('redrawn into somebody else it rests, and plays again when the old drawing 
   const files = markedMoments(read('bit')), { runtime, all: here } = live, seen = async as => { const it = live.begin('bit', as, { by: 100 }), marks = new Set(); for (let i = 0; i < 2500 && !it.over; i++) { await live.step(); for (const mark of live.seen()) marks.add(mark.split('.')[0]); } await live.until(() => here.bit.idle); return [...marks]; };
   give(live, 'bit', files);
   assert.equal(await runtime.replaceDesign('bit', { ...read('cactus'), id: 'bit' }), true);
-  assert.deepEqual(Object.values(live.rests('bit')), all(files).map(() => 'redrawn'));
+  assert.deepEqual(Object.values(live.rests('bit')), ['redrawn', 'redrawn', 'redrawn', 'redrawn']);
   assert.ok(here.bit.design === runtime.baseOf('bit') && await live.until(() => here.bit.idle));
   assert.deepEqual([await seen('walk'), await seen('sleep')], [[], []]);
   await runtime.replaceDesign('bit', read('bit'));
@@ -434,7 +434,7 @@ test('the runtime ends in the middle of a picture, right after a change of the f
   try {
     for (const id of ['bit', 'bee', 'clawd']) for (const as of Object.keys(markedMoments(read(id)))) for (const way of [null, 'goes', 'changes', 'throws']) await stand([id], async (live, me) => {
       const storm = changes(live, id, 1), what = `${id}, ${as}, ${way}`;
-      live.begin(id, as, { name: storm.files()[as].play.id, by: 300 });
+      live.begin(id, as, { name: storm.files().idle.play.id, by: 300 });
       assert.ok(await live.until(() => live.seen().length, 1500), what);
       await live.step(2);
       if (way) storm.do(way, as);

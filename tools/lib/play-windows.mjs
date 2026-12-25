@@ -1,7 +1,7 @@
 // Animations for Bit as an editor gives them, for tests of what is kept of them (maker/own-animations.js) in the windows of
 // skin-windows.mjs. Each has a number as one of its colors, and that is all that matters of it.
 //
-//   moved(n, id, as, name)        what the editor gives: { play, colors, follows, on }. as: any of the six moments. (Bit never flies, so one for
+//   moved(n, id, as, name)        what the editor gives: { play, colors, follows, on }. as: any of the five moments. (Bit never flies, so one for
 //                                 that can be kept and picked, and rests: "kind")
 //   whichPlay(animation)          its number, or null
 //   inPlay(text), inPlayDraft(text)      the same for a file and for the file of a draft
@@ -11,7 +11,7 @@ import { readDraft, readKept } from '../../engine/made-file.js';
 import { cleanAnimation } from '../../engine/own-file.js';
 import { madeId, momentsOf, sixOf } from './our-plays.mjs';
 
-export const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance'];
+export const FIVE = ['walk', 'fly', 'sleep', 'attack', 'idle'];
 const lettersOf = ({ colors }) => Object.keys(colors)[0];
 const BIT = design('bit'), files = momentsOf(BIT), { times, ...hops } = files.idle.play, whole = files.idle.on.art.map(row => row.replace(/[^.]/g, lettersOf(files.idle)));
 files.fly = { ...files.idle, play: { ...hops, as: 'fly', pictures: [whole, whole.with(0, whole[0].replace(/[^.]/, '.'))].map(art => ({ art, ms: 200 })) } };   // (flying they have to be as large as the main drawing)
