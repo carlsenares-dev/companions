@@ -32,7 +32,7 @@ export default {
       // ...and lets go, arm and all.
       p.armR = 'none';
       arm = looseArm(me);
-      const at = shoulder(me), from = { x: at.x + dir * 3 * s, y: at.y - 2 * s }, aim = () => ({ x: mite.x, y: mite.y - 3 * mite.s });
+      const at = shoulder(me), from = { x: at.x + dir * 4 * s, y: at.y - 2 * s }, aim = () => ({ x: mite.x, y: mite.y - 3 * mite.s });
       let to = aim();
       const ms = clamp(Math.hypot(to.x - from.x, to.y - from.y) / s * 9, 220, 560), t0 = clockNow();
       const whirl = () => { arm.rot = dir * (clockNow() - t0) * SPIN; };

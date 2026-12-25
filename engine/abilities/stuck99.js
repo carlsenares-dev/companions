@@ -31,7 +31,7 @@ export default {
       await push(g, q, 1500);
       setShape(me, 'normal', 'front');
       Object.assign(p, { eyes: 'up', variant: 'oh', legs: 'stand' });
-      tag = tagProp(me, '99.9%', { from: 1 });
+      tag = tagProp(me, '99.9%', { from: 4 });
       await animate(180, g, t => { tag.k = t; });
       await wait(650, g);
       p.variant = null;

@@ -37,7 +37,7 @@ const CAR_LEFT = -6, FLOOR = 4;                 // the car's left column, and th
 const WHEEL = { c: [0, 2], r: 3 };              // the wheel's middle (from her feet) and its radius
 const TEAM = [[21, 3], [17, 3]];                // where each hind stands (far, near): x from her middle, the ground y from her feet
 const POLE = [[6, 0], [12, -6]];                // from the car's front up to the near hind's chest
-const HAND = [2, -5];                           // her hands, where the reins start
+const HAND = [3, -7];                           // her hands, where the reins start
 const SPAN = { l: -10, r: 34, t: -24, b: 8 };   // what's drawn lies within these, her pixels around her feet
 const HOVER = 5, SPEED = 58;                    // how far above a surface it hangs, and its pixels per second through the air
 

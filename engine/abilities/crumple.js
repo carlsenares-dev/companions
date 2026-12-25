@@ -14,7 +14,7 @@ import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { paperDust } from './paperfall.js';
 
-const crinkle = me => fx.burst(me.x, me.y - 4 * me.s, me.s, paperDust(me), 8, 6, 0, 280);
+const crinkle = me => fx.burst(me.x, me.y - 5 * me.s, me.s, paperDust(me), 8, 6, 0, 280);
 
 // Down into a crumpled ball.
 async function crumpleUp(g) {
@@ -29,13 +29,13 @@ async function crumpleUp(g) {
 }
 
 // Beaten in a duel (by `from`): afterwards it's gone (alpha 0), its pose put back for when it returns.
-const BALL = 3.5, WIDE = 1;      // how far the ball's middle is above the ground, its pixels; so much more when it's on its side
+const BALL = 4.5, WIDE = 2;      // how far the ball's middle is above the ground, its pixels; so much more when it's on its side
 const ROLL = 2;                  // turns it rolls at most
 export async function crumpleDown(g, from) {
   const me = g.me, p = me.pose, s = me.s, x0 = me.x, geo = me.anchor && baseOf(me.anchor).geom();
   const dir = Math.sign(x0 - (from?.x ?? x0)) || me.face || 1;
   // As far as there's ground, in whole turns, so it comes to rest the right way up.
-  const free = geo ? Math.max(0, (dir > 0 ? geo.x2 - x0 : x0 - geo.x1) - 7 * s) : 0;
+  const free = geo ? Math.max(0, (dir > 0 ? geo.x2 - x0 : x0 - geo.x1) - 9 * s) : 0;
   const turns = Math.min(ROLL, Math.floor(free / (2 * Math.PI * BALL * s))), far = turns * 2 * Math.PI * BALL * s;
   me.moving = true;
   try {
@@ -91,7 +91,7 @@ export default {
       // A sigh.
       p.eyes = 'down';
       await wait(500, g);
-      fx.emit({ kind: 'square', x: me.x + 5 * s, y: me.y - 10 * s, vy: 3 * s, life: 700, size: 0.6, color: '#8FC8F2', fade: 1 });
+      fx.emit({ kind: 'square', x: me.x + 6 * s, y: me.y - 13 * s, vy: 3 * s, life: 700, size: 0.6, color: '#8FC8F2', fade: 1 });
       await wait(400, g);
       // Scrunched up into a ball, sulking a while.
       p.eyes = 'closed';
@@ -111,8 +111,8 @@ export default {
         pulse(me, 'stretch');
         await wait(280, g);
       }
-      fx.star(me.x - 4 * s, me.y - 11 * s, 420);
-      fx.star(me.x + 5 * s, me.y - 6 * s, 380);
+      fx.star(me.x - 5 * s, me.y - 14 * s, 420);
+      fx.star(me.x + 6 * s, me.y - 8 * s, 380);
       await happyHop(g, 1);
     } finally {
       p.variant = null;

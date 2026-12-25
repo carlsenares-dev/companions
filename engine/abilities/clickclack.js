@@ -15,14 +15,14 @@ import { designOf, drawTurned } from './weapons.js';
 import { shutter } from './diskparts.js';
 import { inkAt } from '../ink.js';
 
-const W = 6, H = 3;                        // its shutter, in its pixels
-const HOME = [0, -1.5];                    // the middle of it where it belongs, from its feet
+const W = 8, H = 5;                        // its shutter, in its pixels
+const HOME = [-0.5, -2.5];                 // the middle of it where it belongs, from its feet
 
 // Its shutter on its own: x, y (its middle, on screen), rot.
 export function loose(me) {
   const prop = { kind: 'diskshutter', owner: me, x: me.x + HOME[0] * me.s, y: me.y + HOME[1] * me.s, rot: 0, done: () => props.delete(prop), drawFront(now) {
     const look = me.evil ? evilLook(me.design, me.look) : me.look, { body } = designOf(me), art = body.variants.shutter.art;
-    const px = art.flatMap((row, r) => [...row].map((ch, c) => [c - (W - 1) / 2, r - (H - 1) / 2, '@' + ch, inkAt(body, 'front.shutter', c, r)]));
+    const px = art.flatMap((row, r) => [...row].map((ch, c) => [c - W / 2, r - (H - 1) / 2, '@' + ch, inkAt(body, 'front.shutter', c, r)]));
     drawTurned(px, prop.x, prop.y, me.s, prop.rot, look, now);
   } };
   props.add(prop);
@@ -52,9 +52,9 @@ export default {
       // Boing.
       off = loose(me);
       p.variant = null; p.form = 'bare'; p.eyes = 'wide';
-      const room = roomBeside(me, 9, { gap: 7 }), side = room?.side ?? 0, from = home(me), low = me.y - H / 2 * s;
+      const room = roomBeside(me, 12, { gap: 9 }), side = room?.side ?? 0, from = home(me), low = me.y - H / 2 * s;
       const far = room ? room.x : me.x;
-      for (const [x0, x1, y0, y1, high, ms, turns] of room ? [[from.x, lerp(from.x, far, 0.72), from.y, low, 13, 620, 2.5], [lerp(from.x, far, 0.72), far, low, low, 4, 260, 0.5]] : [[from.x, from.x, from.y, from.y, 19, 900, 3]]) {
+      for (const [x0, x1, y0, y1, high, ms, turns] of room ? [[from.x, lerp(from.x, far, 0.72), from.y, low, 17, 620, 2.5], [lerp(from.x, far, 0.72), far, low, low, 4, 260, 0.5]] : [[from.x, from.x, from.y, from.y, 26, 900, 3]]) {
         await animate(ms, g, t => { off.x = lerp(x0, x1, t); off.y = lerp(y0, y1, t) - 4 * high * s * t * (1 - t); off.rot = (side || 1) * turns * Math.PI * 2 * t; });
         fx.puff(off.x, off.y + 2 * s, s);
       }
@@ -64,14 +64,14 @@ export default {
         p.eyes = side > 0 ? 'right' : 'left'; await wait(520, g);
         p.eyes = 'down'; await wait(620, g);
         p.eyes = 'wide'; await wait(350, g);
-        await travelTo({ ledge: room.ledge, dx: room.dx - side * 9 * s, rest: 'stand' }, g, 'hop');
+        await travelTo({ ledge: room.ledge, dx: room.dx - side * 11 * s, rest: 'stand' }, g, 'hop');
         if (!me.anchor) return;
         setShape(me, 'normal', 'front');
         p.eyes = side > 0 ? 'right' : 'left';
         await wait(250, g);
       }
       // On with it. On its head?
-      const x = off.x, y = off.y, top = () => ({ x: me.x + HOME[0] * s, y: (me.bbox?.t ?? me.y - 11 * s) - (H / 2 - 1) * s });
+      const x = off.x, y = off.y, top = () => ({ x: me.x + HOME[0] * s, y: (me.bbox?.t ?? me.y - 16 * s) - (H / 2 - 1) * s });
       p.eyes = 'up';
       await animate(420, g, t => { const q = top(); off.x = lerp(x, q.x, t); off.y = lerp(y, q.y, t) - 4 * 7 * s * t * (1 - t); });
       const on = top(); Object.assign(off, on);

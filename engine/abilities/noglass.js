@@ -24,7 +24,7 @@ import { drawTurned } from './weapons.js';
 const AGAIN = 7 * 60000;         // a friend at most once in this long (ms), at normal activity, whichever of its moves it was
 const NEAR = 120;                // how far it may be from him (his pixels)
 const RIM = '#8C8A99', LIGHT = '#C9C7D6', DARK = '#5F5C6E', GLASS = '#CFE3EC', SHINE = '#EDF7FB', COMB = '#B9803F';
-const R = 5.4, HIGH = 10;        // the glass: its radius, and its middle over the ground (its pixels)
+const R = 5.4, HIGH = 11;        // the glass: its radius, and its middle over the ground (its pixels)
 
 // Its squares round its middle: the rim, the glass, and the stand down to the ground.
 const cells = [];
@@ -33,7 +33,7 @@ for (let r = -7; r <= 7; r++) for (let c = -7; c <= 7; c++) {
   if (d < R + 1.4) cells.push([c, r, d < R ? 'glass' : c + r < -4 ? LIGHT : RIM]);
 }
 const FACE = cells.filter(q => q[2] === 'glass'), RING = cells.filter(q => q[2] !== 'glass');
-const STAND = [[0, 7, DARK], [0, 8, RIM], [-1, 8, DARK], [1, 8, DARK], ...[-3, -2, -1, 0, 1, 2, 3].map(c => [c, 9, DARK])];
+const STAND = [[0, 7, DARK], [0, 8, RIM], [0, 9, RIM], [-1, 9, DARK], [1, 9, DARK], ...[-3, -2, -1, 0, 1, 2, 3].map(c => [c, 10, DARK])];
 
 function glassProp(me, room) {
   const s = me.s, M = { kind: 'shavingglass', owner: me, layer: -1, up: 0, shine: -1, comb: null, guest: null, fly: null, draw(now) {
@@ -91,7 +91,7 @@ export async function shave([g, gF]) {
     await wait(500, g);
     // The comb, down one side of his moustache and down the other.
     for (const side of [dir, -dir, dir]) {
-      for (let k = 0; k < 2; k++) await animate(330, g, t => { glass.comb = { x: side * (2.5 + 1.5 * t), y: -8 + 2 * t }; });
+      for (let k = 0; k < 2; k++) await animate(330, g, t => { glass.comb = { x: side * (3 + 1.5 * t), y: -8 + 3 * t }; });
       if (F && side === dir) { setShape(F, 'normal', 'front'); F.pose.eyes = to; }
     }
     glass.comb = null;

@@ -18,7 +18,7 @@ export default {
     const step = () => {
       if (Math.random() < SPARKLE * (me.hurry ? 3 : 1)) {
         const s = me.s;
-        fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - s, vx: rand(-3, 3) * s, vy: -rand(3, 7) * s, g: 20 * s,
+        fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-3, 3) * s, vy: -rand(3, 7) * s, g: 20 * s,
           life: rand(300, 480), size: rand(0.35, 0.55), color: pick(['#FFFFFF', '#FFF6C8', ...maneOf(me)]), shrink: true, fade: 0.9 });
       }
       return me.hurry ? 1.6 : 0.8;

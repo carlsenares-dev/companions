@@ -66,10 +66,10 @@ export function lineProp(me, way, color, s) {
 }
 
 // ---------- the carriage ----------
-// 24 by 17 of her pixels, its (0, 0) at the middle of its rails. A lit room behind her, its side in front of her with
+// 28 by 21 of her pixels, its (0, 0) at the middle of its rails. A lit room behind her, its side in front of her with
 // a big window, and the door under that window, which slides back.
-const W = 24, H = 17, HOLE = { c0: 10, c1: 21, r0: 3, r1: 9 }, DOOR_TO = 14;
-const PANE = '#BFE6FF', IN = 2;         // (IN: how high its floor is, her pixels)
+const W = 28, H = 21, HOLE = { c0: 11, c1: 24, r0: 3, r1: 11 }, DOOR_TO = 18;
+const PANE = '#BFE6FF', IN = 3;         // (IN: how high its floor is, her pixels)
 function shellPixels(color, door, dir) {
   const light = mixHex(color, 1.28), dark = mixHex(color, 0.74), px = [];
   for (let r = 0; r < H - 1; r++) {
@@ -79,14 +79,14 @@ function shellPixels(color, door, dir) {
         if (r <= HOLE.r1) continue;                                                    // the window
         if (r <= DOOR_TO && c > HOLE.c0 + (HOLE.c1 - HOLE.c0) * (1 - door)) continue;   // the door, as far as it's open
       }
-      const small = c >= 3 && c <= 7 && r >= 4 && r <= 8;                              // a little window at the back
+      const small = c >= 3 && c <= 8 && r >= 4 && r <= 9;                              // a little window at the back
       const tag = small ? (r - c === 1 || r - c === 0 ? '#F4FBFF' : PANE)
-        : r <= 1 ? light : r === 11 ? '#FFFFFF' : r >= H - 3 ? dark
-        : c === W - 2 && r >= 12 && r <= 13 ? '#FFF3A8' : (c === HOLE.c0 - 1 || c === HOLE.c1 + 1) && r >= HOLE.r0 && r <= DOOR_TO ? dark : color;
+        : r <= 1 ? light : r === 13 || r === 14 ? '#FFFFFF' : r >= H - 3 ? dark
+        : c === W - 2 && r >= 15 && r <= 16 ? '#FFF3A8' : (c === HOLE.c0 - 1 || c === HOLE.c1 + 1) && r >= HOLE.r0 && r <= DOOR_TO ? dark : color;
       px.push([c, r, tag]);
     }
   }
-  for (const c of [3, 4, 5, 17, 18, 19]) px.push([c, H - 1, '#3B3F4B'], [c, H - 2, '#3B3F4B']);
+  for (const c of [4, 5, 6, 20, 21, 22]) px.push([c, H - 1, '#3B3F4B'], [c, H - 2, '#3B3F4B']);
   return px.map(([c, r, t]) => [dir > 0 ? c - W / 2 : W / 2 - 1 - c, r - H, t]);
 }
 function carProp(me, color, dir) {
@@ -133,7 +133,7 @@ export default {
       await animate(140, g, t => { there.k = t; });
       // In rolls the carriage, and the door opens.
       car = carProp(me, color, dir);
-      await animate(380, g, t => { car.alpha = Math.min(1, t * 2); car.x = a.x - dir * 8 * s * (1 - easeOut(t)); });
+      await animate(380, g, t => { car.alpha = Math.min(1, t * 2); car.x = a.x - dir * 9 * s * (1 - easeOut(t)); });
       await animate(170, g, t => { car.door = t; });
       if (chance(0.4)) await say(g, 'All aboard!', 700);
       pulse(me, 'sideSquash');
@@ -154,7 +154,7 @@ export default {
       });
       if (stop) {
         await ride(0, 0.5, ms * 0.55);
-        fx.star(car.x, car.y - 20 * me.s, 380);
+        fx.star(car.x, car.y - 24 * me.s, 380);
         p.variant = 'lead'; await wait(260, g);
         p.variant = 'trail2'; await wait(300, g);
         p.variant = null; await wait(140, g);

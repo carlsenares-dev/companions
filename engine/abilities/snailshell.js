@@ -20,7 +20,7 @@ function lookAt(me, name, face) {
 function glisten(me, n = 4) {
   const s = me.s;
   for (let i = 0; i < n; i++) {
-    fx.emit({ kind: 'square', x: me.x + me.face * rand(1, 5) * s, y: me.y - rand(0, 3) * s, vx: rand(-6, 6) * s, vy: -rand(4, 9) * s, g: 40 * s,
+    fx.emit({ kind: 'square', x: me.x + me.face * rand(2, 6) * s, y: me.y - rand(0, 3) * s, vx: rand(-6, 6) * s, vy: -rand(4, 9) * s, g: 40 * s,
       life: rand(220, 340), size: rand(0.35, 0.55), color: pick(['#FFFFFF', '#E3F0FB', '#D3DFEE']), fade: 0.9 });
   }
 }
