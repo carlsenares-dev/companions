@@ -128,6 +128,7 @@ const PLAIN = 0.75, OWN = 1.5; // ... and how much a plain blow costs (blows.js)
 const BREATH = [500, 1000];    // ms after a hit in which nobody begins anything
 const ROUND_STEPS = 40 * Math.PI; // how far its legs have swung (pose.stride) stays between 0 and this, backwards too
 const LONGEST = 21000;         // ms of fighting before it's decided on hits left
+const OVERDUE = 4000;          // an attack that takes so many ms longer than it ever does is stuck, and broken off
 
 // From how far it fights: "far" for an attack that flies or reaches across ("range": "far" in the
 // ability: arrows, fireballs, beams, skulls, a tongue...), else up close, as with an attack somebody drew
@@ -270,6 +271,8 @@ function standIn(D, A, B) {
     set alpha(v) { if (take()) { at.alpha = v; B.alpha = clamp(v, 0, 1); } else at.alpha = v; },
     get face() { return -dir(); },
     set face(v) {},
+    // Whether A is right at it: no closer than this do the two of a duel ever get (bodies.js), so what runs until it is there ends by this.
+    get touched() { if (mode !== 'on' || !level(A, B)) return false; const P = outline(A, clockNow()), Q = outline(B, clockNow()); return Math.max(airBeside(P, Q), airBeside(Q, P)) <= 2 * env.S; },
     get ledge() { return null; },
     set ledge(v) { if (v === null && take()) S.air = true; },
     dx: 0,
@@ -519,6 +522,8 @@ async function perform(D, me, name, move, keep = false) {
     if (done || act.cut || !D.live()) continue;
     // (The blow that decided it has landed: what's left of that attack is broken off, unless it still has hold of the other.)
     if (D.decided && clockNow() - D.decided > 600 && ![...D.f.values()].some(q => q.heldBy) && f.hp > 0 && f.attack?.connected) act.cut = true;
+    // (One that never ends, whatever it waits for: the duel goes on without it.)
+    if (clockNow() > f.attack?.overAt) act.cut = true;
     // (Shots into thin air: after the second one it stops.)
     if (f.attack?.misses > 1 && !f.attack.close) act.cut = true;
     if (!keep && (noticed(D, me) || !fighting(D))) act.cut = true;
@@ -744,8 +749,9 @@ async function strike(D, g, m, S, how = null) {
   const gathers = how === 'big' ? 620 : S.final ? 340 : 0, winds = blow ? blow.wind * (how === 'quick' ? 0.5 : clamp(1 / f.quick, 0.85, 1.3)) : 0;
   const ready = blow ? gathers + winds : gathers || (how === 'quick' ? 110 : rand(230, 330)), dash = over ? clamp(gap / S0 * 8, 90, 230) : 0;
   const blowAt = clockNow() + ready + dash + T.first * tempo;
+  S.overAt = blowAt + (T.all - T.first) * Math.max(1, tempo) + OVERDUE;
   S.answerAt = S.baits ? blowAt - T.first + 60 : S.fate === 'hit' ? blowAt - 430 : blowAt - LEAD[S.way];
-  f.attack = S; f.lastMove = m.id; f.moves.push(m.id); f.doing = `${how ? how + ': ' : ''}${blow?.label ?? m.move.label ?? attackStyle(me.design)}, ${S.way ?? S.fate ?? ''}`;
+  S.id = m.id; f.attack = S; f.lastMove = m.id; f.moves.push(m.id); f.doing = `${how ? how + ': ' : ''}${blow?.label ?? m.move.label ?? attackStyle(me.design)}, ${S.way ?? S.fate ?? ''}`;
   try {
     if (blow) {
       if (gathers) await gather(g, foe, gathers);

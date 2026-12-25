@@ -169,3 +169,28 @@ test('struck up in the air it goes straight down, whatever way down it has other
   assert.equal(sled, false);
   assert.ok(downAt - hitAt < 1900, `down after ${downAt - hitAt} ms`);
 });
+
+// (Nobody gets closer to the other than beside it, so one that ran on until it was at the other's middle ran on for ever.)
+test('a horn charge is over when its horn is at the other, and the duel goes on', async () => {
+  const charges = [];
+  for (let seed = 0; seed < 10; seed++) {
+    const list = [];
+    await duel('unicorn', 'clawd', `horn ${seed}`, attacksOf(list));
+    for (const { by, from, to } of list.filter(({ at, by }) => by.design.id === 'unicorn' && at.id === 'horncharge')) charges.push(to - from);
+  }
+  assert.ok(charges.length > 5 && Math.max(...charges) < 4500, `each so many ms: ${charges}`);
+});
+
+test('an attack that never ends is broken off, and the duel goes on without it', async () => {
+  const { MOVES } = await import('../engine/abilities/unicornhorn.js'), { tick } = await import('../engine/core.js');
+  const real = MOVES.map(({ move }) => move.attack);
+  let stuck = 0;
+  for (const { move } of MOVES) move.attack = async g => { stuck++; for (;;) await tick(g); };
+  try {
+    const list = [], { D, A, ms } = await duel('unicorn', 'clawd', 'stuck', attacksOf(list));
+    const its = list.filter(({ by, to, from }) => by === A && to - from > 4000);
+    assert.ok(stuck > 0 && its.length > 0, `${stuck} got stuck`);
+    assert.ok(its.every(({ from, to }) => to - from < 9000), `${its.map(({ from, to }) => to - from)}`);
+    assert.ok(D.result && !D.result.off && ms < 60000, `${ms} ms`);
+  } finally { MOVES.forEach(({ move }, i) => { move.attack = real[i]; }); }
+});
