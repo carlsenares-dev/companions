@@ -58,7 +58,7 @@ export function basketPx(w, h, { handle = 0, eggs = [], filling = 'grass', now =
 // of sight with it.
 export function basketProp(me, { w, h, handle, eggs = [], filling = 'grass', held = false, lift = 0, ledge = null, x = me.x }) {
   const q = ledge?.geom(), seed = Math.floor(hash(w, h, eggs.length) * 999) + 1;
-  const b = { kind: 'basket', owner: me, w, h, handle, eggs: [...eggs], filling, held, ledge: q ? ledge : null, dx: q ? x - q.x1 : 0, x, y: q ? q.y : me.y, s: me.s, alpha: 1 };
+  const b = { kind: 'basket', redraw: 'still', owner: me, w, h, handle, eggs: [...eggs], filling, held, ledge: q ? ledge : null, dx: q ? x - q.x1 : 0, x, y: q ? q.y : me.y, s: me.s, alpha: 1 };
   const where = () => {
     if (!b.held) return { x: b.x, y: b.y };
     const p = pawsOf(me);

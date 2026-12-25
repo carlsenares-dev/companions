@@ -1,0 +1,263 @@
+// What companions do when it snows, each of them with the body it has. Once in a snowfall it catches a flake: it notices the first ones,
+// looks up and holds out a hand, a flake of its own sinks onto it, twinkles gold and is gone, and it hops for joy. About
+// two and a half seconds.
+//
+// Where it catches it goes by its body (catcher): on a hand with nothing in it that isn't up already; without one on its nose, if it has one; else
+// on top of its head or of the hat it wears, stretching up to it. Upside down without hands it gets it in the face.
+//
+// And where it stands in snow it plays with it now and then (thingsInSnow): a ball thrown up that comes down on its own head, or a snowball
+// fight with a friend that stands in it too (fight.js). Who stands somewhere else goes up into it now and then (goingup.js). The Snowman throws one up all year round, and has a fight of his own where no snow lies
+// (abilities/snowballfight.js). A few have a way with snow that is only theirs ("weather" in their moves, `snow` in the ability it names): that is what
+// they mostly do there by themselves.
+//
+// Once begun it needs nothing of the weather's, so it ends as ever when the snow is switched off meanwhile.
+
+import { ability } from '../abilities.js';
+import { clockNow } from '../clock.js';
+import { env, pick, tick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
+import { handPoint, setShape, pulse, standHere } from '../companion.js';
+import { armOf, armsKind, soleArm } from '../arms.js';
+import { props } from '../stage.js';
+import { hooks, findSpots, happyHop, lookAround, spots } from '../acts.js';
+import { can } from '../catalog.js';
+import { baseOf, travelTo } from '../travel.js';
+import { aloft } from '../wander.js';
+import { ownPart, mouthOf } from '../abilities/anybody.js';
+import { headPoint } from '../abilities/headglow.js';
+import { crown } from '../abilities/ontop.js';
+import { sameSurface } from '../abilities/company.js';
+import { fight, fightDue, practise, rival } from '../abilities/snowballfight.js';
+import { speck } from '../abilities/twinkle.js';
+import { SPARKS } from '../abilities/gilded.js';
+import { snowFight } from './fight.js';
+import { SNOW_WEATHER } from './snow.js';
+
+const HIGH = 16, FALL = 1150;          // how far above where it lands the flake begins (its pixels), and how long it takes down (ms)
+const CATCHES = { SEVERAL: 4, APART: 260 };             // how many it catches for a snowball, one so long after the other (ms)
+const HELD_OUT = 1.2;                  // an arm that rests turned out this far (radians) or further is held out already
+const AT_HAND = new Set([undefined, 'side', 'down', 'crossed']);      // how an arm is that it can hold out: hanging down, or folded
+const OTHER_WAY = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+// `report(error)` hears of an error in it; the companion goes on with its life as if nothing had been.
+export async function catchFlake(g, report) {
+  try { await caught(g, report); } catch (e) {
+    if (e instanceof Cancelled) throw e;
+    report(e);
+  }
+}
+
+async function caught(g, report) {
+  const { me } = g, p = me.pose, { eyes, armL, armR, legs } = p, { target, rot, rotAround } = me;
+  const over = Math.cos(rot) < 0, front = target.view === 'front', { at, arm, sees } = catcher(me, over);
+  const look = way => { p.eyes = over ? OTHER_WAY[way] : way; };      // (where it looks is told on the screen, and turned with it)
+  let flake = null;
+  try {
+    // It notices them, and looks up.
+    p.eyes = 'wide';
+    if (front) pulse(me, 'stretch');
+    await wait(220, g);
+    look('up');
+    await wait(260, g);
+    if (arm) p[arm] = 'hold';
+    else if (front && !over) setShape(me, 'tall');
+    // One comes down, and it watches it land.
+    flake = flakeFor(me, at, report);
+    await wait(FALL * 0.75, g);
+    look(sees);
+    await wait(FALL * 0.25 + 260, g);
+    // It twinkles and is gone.
+    const { x, y } = at(), s = me.s;
+    for (let k = 0; k < 8; k++) speck(me, x, y - s, { vx: 13 * s * Math.cos(k * Math.PI / 4 + 0.4), vy: 13 * s * Math.sin(k * Math.PI / 4 + 0.4), star: 0 });
+    await animate(400, g, t => { flake.twinkle = t; });
+    props.delete(flake);
+    // What a joy: a little hop. (Hanging it swings instead.)
+    p.eyes = 'closed';
+    if (arm) p[arm] = 'up';
+    me.target = target;
+    if (over) await animate(420, g, t => { me.rot = rot + 0.1 * Math.sin(t * 2 * Math.PI); });
+    else await happyHop(g, 1);
+  } finally {
+    props.delete(flake);
+    Object.assign(p, { eyes, armL, armR, legs });
+    Object.assign(me, { target, rot, rotAround, jump: 0 });
+  }
+}
+
+// Several one after the other, for a snowball where none lies (offers.js): it looks up, and they sink onto its hands, or onto its head.
+export async function catchFlakes(g) {
+  const { me } = g, p = me.pose, bare = armsKind((me.look?.design || me.design).body) === 'none', { SEVERAL, APART } = CATCHES, all = [];
+  p.eyes = 'up';
+  if (!bare) Object.assign(p, { armL: 'hold', armR: 'hold' });
+  try {
+    for (let k = 0; k < SEVERAL; k++) {
+      all.push(flakeFor(me, () => (bare ? crown(me) : handPoint(me, k % 2 ? 'L' : 'R')), () => {}));
+      await wait(APART, g);
+    }
+    await wait(FALL - APART / 2, g);
+  } finally { for (const flake of all) props.delete(flake); }
+}
+
+// Where it catches a flake: { at(): the point on the screen it comes to lie on, now, arm: the arm it holds out for that
+// ('armL', 'armR' or null), sees: where on the screen it looks to see it lie there }.
+function catcher(me, over) {
+  const body = (me.look?.design || me.design).body, side = me.target.view === 'side', forward = me.target.face < 0 ? 'left' : 'right';
+  const which = freeHand(me, body, side);
+  if (which) {
+    const arm = body.arms?.style === 'block' ? armOf(body.arms, which) : { width: 1 }, w = arm.width / 2;
+    const out = typeof arm.rest === 'number' ? arm.rest : { forward: side ? Math.PI / 2 : 0, up: Math.PI }[arm.rest] ?? 0;
+    const held = out >= HELD_OUT || arm.rest === 'forward', angle = held ? out : Math.PI / 2;
+    // (The hand's point is the middle of the arm's last row. It lies on the upper side of that, or on its end.)
+    const lift = held && arm.rest === 'forward' && !side ? 2 * w - 0.5 : w * Math.abs(Math.sin(angle)) + 0.5 * Math.abs(Math.cos(angle));
+    const inward = (w - 0.5) * Math.abs(Math.sin(angle));
+    return { arm: held ? null : 'arm' + which, sees: side ? forward : which === 'L' ? 'left' : 'right',
+      at: () => { const q = handPoint(me, which); return { x: q.x - Math.sign(q.x - me.x) * inward * me.s, y: q.y - lift * me.s }; } };
+  }
+  const nose = !body.level && ownPart(side ? body.side : body, 'nose');       // (what stays level is in a bowl: under glass)
+  if (nose) return { arm: null, sees: side ? forward : 'down', at: () => headPoint(me, 'nose') };
+  if (over) return { arm: null, sees: 'down', at: () => mouthOf(me) };
+  return { arm: null, sees: 'up', at: () => crown(me) };
+}
+
+// A hand it can hold out with nothing in it, not up for something else (behind its head as it lounges) and not off the screen: 'L' or 'R' as its
+// pose names them, or null. (From the front the left and the right one, by chance; side-on the near one, which armR moves.)
+function freeHand(me, body, side) {
+  if (armsKind(body) === 'none') return null;
+  const { arms = {} } = body, p = me.pose, full = p.hold || p.grip ? p.holdArm || 'R' : null;
+  if (side) return full || arms.grip || arms.gripL || !AT_HAND.has(p.armR) ? null : 'R';
+  const reach = me.s * (me.shape.bw / 2 + (arms.style === 'block' ? arms.length ?? 4 : 3));
+  const free = ['L', 'R'].filter(which => {
+    if (which === 'L' ? me.x - reach < 0 : me.x + reach > env.W) return false;
+    // (One arm alone holds whatever is held, and does what the missing one is told to.)
+    const pose = arms.only ? soleArm(p, which).pose : p['arm' + which], holds = arms.only ? full || arms.grip : which === full || arms[which === 'L' ? 'gripL' : 'grip'];
+    if (holds || !AT_HAND.has(pose)) return false;
+    const { missing, rows } = arms.style === 'block' ? armOf(arms, which) : { missing: arms.only && arms.only[0].toUpperCase() !== which };
+    return !missing && (!rows || rows.some(row => /[^. ]/.test(row)));      // (one can be drawn with nothing: the Lisp alien's left)
+  });
+  return free.length < 2 ? free[0] ?? null : chance(0.5) ? 'L' : 'R';
+}
+
+// A flake of its own coming down onto at(), swaying less and less, where it lies until `twinkle` (0 to 1) makes it a gold
+// sparkle that grows and is gone. It is a prettier one than the weather's others: a little star.
+const STAR = [[0, -2], [0, -1], [0, 1], [0, 2], [-1, 0], [1, 0], [-2, -1], [2, -1], [-2, 1], [2, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+function flakeFor(me, at, report) {
+  const flake = { kind: 'flake', owner: me, at, twinkle: 0 }, t0 = clockNow(), sway = rand(0, 2 * Math.PI);
+  // (What throws while it's drawn would cost its owner the place on the screen: runtime/index.js.)
+  flake.drawFront = now => {
+    try { drawFlake(at(), me.s, clamp((now - t0) / FALL, 0, 1), sway, flake.twinkle); } catch (e) { props.delete(flake); report(e); }
+  };
+  props.add(flake);
+  return flake;
+}
+// k: how far down it is, 0 to 1.
+function drawFlake(to, s, k, sway, twinkle) {
+  const { colors } = SNOW_WEATHER, ctx = env.ctx, u = Math.max(1, Math.round(env.S / 2));
+  const X = Math.round(to.x - u / 2 + Math.sin(sway + k * 6) * 2 * s * (1 - k)), Y = Math.round(to.y - u / 2 - 2 * u - HIGH * s * (1 - k));
+  const dot = (c, r, color, down = 0) => { ctx.fillStyle = color; ctx.fillRect(X + c * u, Y + r * u + down, u, u); }, seen = Math.min(1, k * 6);
+  if (twinkle < 0.25) {
+    // (As with the others, a faint darker edge under it shows it on something light.)
+    ctx.globalAlpha = 0.45 * seen;
+    for (const [c, r] of STAR) dot(c, r, colors.under, Math.max(1, Math.round(u / 2)));
+    ctx.globalAlpha = seen;
+    for (const [c, r] of STAR) dot(c, r, twinkle ? SPARKS[2] : colors.top);
+    dot(0, 0, twinkle ? SPARKS[0] : colors.cross);
+  } else {
+    const size = Math.round(5 * Math.sin(Math.PI * twinkle));
+    for (let n = size; n > 0; n--) for (const [c, r] of [[n, 0], [-n, 0], [0, n], [0, -n]]) dot(c, r, n > 1 ? SPARKS[2] : SPARKS[1]);
+    for (let n = size >> 1; n > 0; n--) for (const [c, r] of [[n, n], [-n, n], [n, -n], [-n, -n]]) dot(c, r, n > 1 ? SPARKS[3] : SPARKS[2]);
+    dot(0, 0, SPARKS[0]);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- in the snow ----------
+const UPRIGHT = new Set(['stand', 'sit', 'lounge']), ROOM = 6;           // how it is on a surface to play there; what is left between two that fight (its pixels)
+export const uprightOn = me => UPRIGHT.has(me.anchor?.rest);
+export const standsInIt = me => uprightOn(me) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
+
+// Whether the two could have a snowball fight where they are: both in the snow on the same surface, not right beside each other.
+export const inIt = (me, o) => sameSurface(me, o) && standsInIt(o) && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s;
+// Who would have one with it: the nearest one free there. (Neither where that would spoil something, before a snowman that is being built: `apart` in index.js.)
+const apart = me => hooks.weather?.apart?.(me) ?? false;
+export const friendFor = me => (apart(me) ? undefined : rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && inIt(me, o) && !apart(o)));
+// Begins it, for somebody who has a friend already (the Snowman), if both play in the snow and stand in it like that. Whether it did.
+export const fights = (me, friend) => can(me, 'weather') && can(friend, 'weather') && standsInIt(me) && inIt(me, friend) && fight(me, friend, { game: snowFight });
+
+// When each may do something in the snow by itself again: now and then, not all the time while it lies there. (After a fight a little sooner. The page has its next one after the shorter of the two at the earliest.)
+const again = new WeakMap();
+export const fightsAgain = () => fightDue(SNOW_WEATHER.playing.rematch[0]);
+export const enough = (me, wait = SNOW_WEATHER.playing.again) => again.set(me, clockNow() + rand(...wait));
+export const had = me => clockNow() < again.get(me);
+
+// What only this one does in the snow: whether it has done it. (It says false where there is no room for it.)
+const OFTEN = 2 / 3;                                                     // how often, of the times it plays there by itself
+const ownWay = ({ design }) => { const names = (design.moves?.weather ?? []).filter(name => ability(name)?.snow); return names.length ? ability(pick(names)) : null; };
+async function itsOwn(g, way) {
+  try { return await way.snow(g) !== false; } finally { hooks.weather?.wades?.(g, 0); }
+}
+// By itself: that, or a ball thrown up. For some never the ball (`always`: true, or whether it is so for this one now): it would spoil the joke.
+export async function alone(g) {
+  const way = ownWay(g.me), always = typeof way?.always === 'function' ? way.always(g.me) : way?.always;
+  if (way && (always || chance(OFTEN)) && await itsOwn(g, way)) return;
+  await (always ? lookAround(g) : practise(g));
+}
+
+// What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`, and one as likely as the other. `fights`: whether
+// there may be one now. builds(me, friend): how it would build a snowman (building.js), or null.
+export function thingsInSnow(me, share, fights, builds = () => null) {
+  if (!standsInIt(me) || had(me)) return [];
+  const friend = friendFor(me), rival = fights && fightsAgain() && friend, snowman = builds(me, friend), part = share / (1 + !!rival + !!snowman);
+  const byItself = g => { enough(me); return alone(g); };
+  return [['weather', part, byItself, 1.3], ...(rival ? [['weather', part, g => {
+    if (hooks.weather.thrower?.() || !fight(me, rival, { game: snowFight })) return byItself(g);      // (one throw at a time)
+    for (const one of [me, rival]) enough(one, SNOW_WEATHER.playing.rematch);
+  }, 2]] : []), ...(snowman ? [['weather', part, async g => {
+    if (!await snowman(g)) return byItself(g);
+    enough(me); if (friend) enough(friend);
+  }, 2]] : [])];
+}
+
+// For a Show me: where it plays. Null, if it can lie deep enough where that one is; else a place where it can, the nearest one, and rather one where it does already. (Null, too, where there is none.)
+function placeInSnow(me) {
+  const { mayLie, depthAt } = hooks.weather ?? {}, { deep, room } = SNOW_WEATHER.playing;
+  if (!mayLie || standsInIt(me) || (uprightOn(me) && mayLie(baseOf(me.anchor), me.x) >= room)) return null;
+  let place = null, nearest = Infinity;
+  for (let tries = 0; tries < 6 && !place; tries++) for (const { spot, x, y } of findSpots(me)) {      // (one place on each, another one every time)
+    const far = Math.hypot(x - me.x, y - me.y) * (depthAt(spot.ledge, x) >= deep ? 0.5 : 1);
+    if (UPRIGHT.has(spot.rest) && mayLie(spot.ledge, x) >= room && far < nearest) { place = spot; nearest = far; }
+  }
+  return place;
+}
+// It sees that it snows, and waits until it stands in some, where any can lie: more comes down on that one than elsewhere.
+async function firstSnow(g) {
+  const { me } = g, { settles, room } = SNOW_WEATHER.playing;
+  if (me.anchor?.rest === 'lean') standHere(me);             // (one that leans plays on its feet anyway: it gets up to wait)
+  if (!standsInIt(me)) hooks.weather?.snowsOn?.(g);
+  await wait(settles[0], g);
+  const since = clockNow(), comes = () => hooks.weather?.snows?.() && uprightOn(me) && hooks.weather.mayLie?.(baseOf(me.anchor), me.x) >= room;
+  while (comes() && !standsInIt(me) && clockNow() - since < settles[1]) await (hooks.weather.notice(me) ?? lookAround)(g);
+}
+
+// Asked to (Show me): what only it does, if there is something and room for it; else now and then a snowman, where one can be built, or a fight if there is snow and somebody for it,
+// or a ball in the air. Its own and the ball also without any snow. First it goes where snow can lie, up onto a window, if there is such a place; falls(me): it is there now, and it has to snow
+// if it doesn't yet and none lies there. `friend`: whoever a friend is needed for does it with that one, wherever it is. `what`: a 'fight' or a 'snowman' (goingup.js, plays), and nothing else: tells(reason)
+// hears why it can't be, and tells(null) when it begins.
+export async function playInSnow(g, falls = () => {}, { friend: named = null, what = null, tells = () => {} } = {}) {
+  const { me } = g, { comes } = SNOW_WEATHER.playing;
+  // (Switched on for this alone, the weather is there in a moment; one that was melting away hears of it then.)
+  for (const t0 = clockNow(); (!hooks.weather?.mayLie || hooks.weather.on?.() === false) && clockNow() - t0 < comes;) await tick(g);
+  if (what) { await hooks.weather?.plays?.(g, what, named, { falls, tells }); return; }
+  const place = placeInSnow(me) ?? (aloft(me) ? spots.near(me) || spots.far(me) : null);   // (from up in the air down onto something first)
+  if (place) await travelTo(place, g);
+  falls(me);
+  await firstSnow(g);
+  const way = ownWay(me);
+  if (way && await itsOwn(g, way)) return;
+  if (named) {
+    for (const one of chance(0.5) ? ['snowman', 'fight'] : ['fight']) if (await hooks.weather?.plays?.(g, one, named, { falls, tells })) return;
+    await alone(g);
+    return;
+  }
+  const friend = standsInIt(me) && friendFor(me), snowman = standsInIt(me) && chance(0.5) && hooks.weather.builds?.(me, friend, 'any');
+  if (snowman && await snowman(g)) return;
+  if (!friend || hooks.weather.thrower?.() || !fight(me, friend, { game: snowFight })) await alone(g);
+}

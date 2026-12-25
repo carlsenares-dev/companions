@@ -14,7 +14,7 @@ export default {
       const me = g.me, col = colorsOf(me);
       setShape(me, 'normal', 'front');
       me.pose.eyes = 'closed'; me.pose.sit = true;
-      const vault = { kind: 'obsidianvault', owner: me, shut: 0, dim: 0, drawFront() {
+      const vault = { kind: 'obsidianvault', redraw: 'still', owner: me, shut: 0, dim: 0, drawFront() {
         const s = me.s, ctx = env.ctx, x = Math.round(me.x - 7 * s), y = Math.round(me.y - 7 * s), w = Math.round(14 * s * vault.shut);
         ctx.fillStyle = '#D8CDE6'; ctx.fillRect(x, y + 5 * s, 14 * s, 2 * s);
         if (!w) return;

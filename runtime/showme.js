@@ -12,16 +12,19 @@
 //                             screen and free, then on screen, then the others
 //   partner(id, key)        → the one it takes when none is asked for, also the one an own thing of
 //                             its needs (the elf helps Santa), or null
-//   play(id, key, { with }) → resolves once the move is over: { played, reason }. played is false when
+//   play(id, key, { with, what }) → resolves once the move is over: { played, reason }. played is false when
 //                             it couldn't, and reason a word for why (null when it played): 'room' (no
 //                             free spot on screen for it), 'paused' (the runtime isn't running),
 //                             'partner' (nobody to take part, or not that one), 'elsewhere' (it's on
 //                             another screen), 'unknown' (no such key), 'nothing' (nothing came of it),
-//                             'replaced' (a newer Show me took it over) or 'failed' (an error in it, or
+//                             'replaced' (a newer Show me took it over, or somebody picked one of them up or
+//                             took it off while something loaded for it) or 'failed' (an error in it, or
 //                             its partner, ended it, or it had too many and stays off).
 //                             `elsewhere`: ids on screen in another runtime (the desktop's other
 //                             monitors), never brought here as visitors; `puff`: visitors leave in a
-//                             puff instead of walking off (a host whose companions hold still)
+//                             puff instead of walking off (a host whose companions hold still).
+//                             `what` ('weather' only): 'fight', a snowball fight, or 'snowman', and nothing else;
+//                             there `with` is who it does that with, though the menu offers nobody for it
 //   run(id, key, { with })  → the same, and only whether it played: true or false
 //
 // It interrupts whatever the companion is doing and plays while Alive is off and at Still too
@@ -31,16 +34,19 @@
 // companions in it take part in nothing else (index.js: joins).
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
+import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
+import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft, home } from '../engine/world.js';
 import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/travel.js';
-import { skyWindowsFit } from '../engine/skywindows.js';
+import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
+import { keepsStill } from '../engine/activity.js';
 import * as together from '../engine/together.js';
-import * as fights from '../engine/fights.js';
 import { play as playWithPointer } from '../engine/pointer.js';
+import { canWander } from '../engine/wander.js';
 import { leaveOver } from './edges.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
@@ -50,17 +56,21 @@ const ROLES = {
   'basketball.catch': 'basketball.throw', // catching: a shooter
   'party.join': 'party.host',             // joining a party: one who throws it
 };
+const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
 const PARTNER_WAIT = 6000;                // ms a friend has to get ready for an own thing done with it (one walking in needs a few seconds)
 const NAP = 12000;                        // ms of a nap (a click wakes it sooner)
 const LONGEST = 5 * 60000;                // ms after which a Show me counts as over, whatever happens
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
-// order), known(id), barred(id) (failed too often: it stays off), ready(ids), companion(id), started(),
+// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), weather (null for a
+// host without: brings the module's code, or null), letItSnow() (weather.js, show), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
 // free(me), joins(me, asker), emit.
 export function createShowMe(rt) {
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
   const waiting = new Set();              // promises waiting for a frame condition
+  let snow = null;                        // the weather's code, once a Show me needed it
+  let turns = 0;                          // which Show me was asked for first, while something loads for one
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
   // ---------- what there is to show ----------
@@ -69,6 +79,7 @@ export function createShowMe(rt) {
     const add = (key, action) => keys.push(ROLES[key] ? { key, action, partner: true } : { key, action });
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
+      if (a.id === 'weather' && !rt.weather) continue;
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
     if (home()) { add('home', null); add('out', null); }
@@ -96,6 +107,9 @@ export function createShowMe(rt) {
     }
     return [];
   }
+  // Whether one can be named for the snow: anybody who plays in it and joins in with others, wherever it is. (It isn't among the candidates: nobody has to be chosen for that.)
+  const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
+  const mayName = (me, key, id) => (key === 'weather' ? id !== me.design.id && rt.known(id) && !rt.barred(id) : candidates(me, key).includes(id));
   const partners = (id, key) => (ROLES[key] ? candidates(rt.companion(id), key) : []);
   const partnerOf = (me, key, away = new Set()) => candidates(me, key).find(id => !away.has(id)) ?? null;
 
@@ -121,7 +135,7 @@ export function createShowMe(rt) {
   // another place on it, and then all along the floor (`quick`: just one look).
   function spotFor(me, options, ok = always, quick = false) {
     const { only = null, filter = always } = options;
-    const trips = list => list.map(c => ({ ...c, far: tripLength(me, c.spot) })).filter(c => c.far >= LEAST && ok(c.spot));
+    const trips = list => acts.roomiest(list.map(c => ({ ...c, far: tripLength(me, c.spot) })).filter(c => c.far >= LEAST && ok(c.spot)));
     const pickFrom = list => (weighted(list.filter(c => c.far >= SEEN), c => c.w) ?? list.reduce((a, c) => (a?.far >= c.far ? a : c), null))?.spot ?? null;
     let near = [];
     for (let i = 0; i < (quick ? 1 : LOOKS); i++) {
@@ -254,7 +268,12 @@ export function createShowMe(rt) {
       if (me.anchor) { me.anchor.rest = 'lounge'; applyRest(me, me.anchor); }
       return true;                    // (it may lounge where it is, at once)
     },
-    wander: g => acts.flyAround(g),   // slowly through open air (engine/wander.js)
+    // Slowly through open air (engine/wander.js). Where there's none above it, it goes first to a place that has some.
+    async wander(g) {
+      const me = g.me;
+      if (!canWander(me)) await to(g, goal(me, [elsewhere], spot => standingAt(me, spot, () => canWander(me))));
+      await acts.flyAround(g);
+    },
     lean: g => to(g, acts.chooseSpot(g.me, { only: 'lean' })),
     text: g => to(g, acts.chooseSpot(g.me, { only: 'text' })),
     sunglasses: g => acts.sunglasses(g),
@@ -262,6 +281,12 @@ export function createShowMe(rt) {
     think: g => acts.think(g),
     async babies(g) { await acts.spawnBabies(g); await acts.goNear(g); },
     pointer: g => playWithPointer(g, { shown: true }),   // with wherever the pointer is (pointer.js)
+    weather(g) {
+      const session = sessions.get(g.me), { partner = null, what = null } = session ?? {};
+      if (!session?.asked) return snow.playInSnow(g, session?.snows?.falls);
+      const tells = reason => { if (what && sessions.get(session.me) === session) Object.assign(session, { played: !reason, reason }); };
+      return snow.playInSnow(g, session.snows.falls, { friend: partner, what, tells });
+    },
     nap: g => nap(g, false),
     bed: g => nap(g, true),
   };
@@ -270,17 +295,20 @@ export function createShowMe(rt) {
   function stepOf(me, key) {
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
+    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
+    if (isPlayName(key) && !playsFor(me.design)?.playOf(me, key)) return g => { couldnt(g.me, 'skin'); return true; };
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }
 
-  // Starts it: its runs (the runtime's), with the partner where it has one.
-  function start(me, key, partner) {
+  // Starts it: its runs (the runtime's), with the partner where it has one. `own`: the host's own version of a move that one
+  // does alone.
+  function start(me, key, partner, own) {
     const both = script => async (gA, gB) => { await Promise.all([out(gA), out(gB)]); await script(gA, gB); };
     switch (key) {
       case 'home': return rt.run(me, g => acts.goHome(g));
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => fights.duel(gA, gB)));
+      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(together.basketball));
@@ -298,9 +326,10 @@ export function createShowMe(rt) {
           await together.danceAlong(g, together.partyOn());
         });
       default: {
-        const step = stepOf(me, key);
-        // An own thing with a friend: the friend stops what it's doing and waits for it.
-        if (partner) rt.run(partner, async () => {});
+        const step = own || stepOf(me, key);
+        // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
+        const snowy = key === 'weather' && !!sessions.get(me)?.asked;
+        if (partner) rt.run(partner, snowy ? out : async () => {});
         return rt.run(me, async g => {
           await out(g);
           if (partner) { const t0 = clockNow(); while (!rt.free(partner) && clockNow() - t0 < PARTNER_WAIT) await tick(g); }
@@ -328,9 +357,11 @@ export function createShowMe(rt) {
   const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
   const run = async (id, key, options) => (await play(id, key, options)).played;
 
-  async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
+  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff = false, step = null } = {}) {
+    const turn = ++turns, before = new Map(rt.cast.map(m => [m, { held: m.held, member: !rt.visiting(m) }]));
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
+    if (what != null && !(key === 'weather' && WEATHER_PLAYS.includes(what))) throw new Error(`Unknown play for ${key}: ${what}`);
     if (rt.barred(id)) return no('failed');                    // failed too often: it stays off
     // `elsewhere`: on screen in another runtime (the desktop's other monitors), so not a visitor here.
     const away = new Set(elsewhere);
@@ -341,16 +372,25 @@ export function createShowMe(rt) {
     if (!me || !has(me, key)) return false;                    // (removed meanwhile)
     let partnerId = null;
     if (chosen != null) {
-      if (away.has(chosen) || !candidates(me, key).includes(chosen)) return no('partner');
+      if (away.has(chosen) || !mayName(me, key, chosen)) return no('partner');
       partnerId = chosen;
     } else partnerId = partnerOf(me, key, away);
     if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
+    const equipped = key === 'weather' ? !!(snow ??= await rt.weather())
+      : FIGHTS.has(key) ? !!rt.fights.code || await rt.fights.bring() : key !== 'skywindows' || await bringSky();
     if (rt.destroyed() || !rt.started()) return no('paused');
+    if (!equipped) return no('failed');                        // the weather's code, a fight or the sky windows, and they can't be had
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
+    // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
+    const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
+    if ([me, partner].some(m => m && newer(m))) return no('replaced');
+    if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
-    const session = { me, key, members: new Set([me, partner].filter(Boolean)), played: true, reason: null };
+    // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)
+    const asked = key === 'weather' && !!(partner || what);
+    const session = { me, key, partner, what, asked, turn, members: new Set([me, partner].filter(Boolean)), played: !what, reason: what ? 'nothing' : null };
     for (const m of session.members) {
       const older = sessions.get(m);
       if (older) Object.assign(older, { played: false, reason: 'replaced' });
@@ -358,8 +398,8 @@ export function createShowMe(rt) {
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
-    start(me, key, partner);
-    await frameUntil(over(session), LONGEST);
+    session.snows = key === 'weather' ? rt.letItSnow() : null;
+    try { start(me, key, partner, step); await frameUntil(over(session), LONGEST); } finally { session.snows?.over(); }
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.
     const alone = broken(session);

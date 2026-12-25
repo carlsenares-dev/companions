@@ -66,7 +66,7 @@ export async function play([g, ...friends]) {
     for (let k = 0; k < beats; k++) {
       song.beat = k + 1;
       note(me, { slow: side === 'B' });
-      if (side === 'B' && k % 2) fx.heart(me.x + 8 * me.s, me.y - 19 * me.s, me.s);
+      if (side === 'B' && k % 2) fx.heart(me.x + 6 * me.s, me.y - 14 * me.s, me.s);
       await move(g, side, k, true);
     }
     // The end of the side: clunk, and over it turns.
@@ -100,7 +100,7 @@ export default {
     const due = !me.idle || clockNow() - (me.playedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST) : [];
-    if (friends.length && hooks.playWith?.(me, friends, play)) { me.playedAt = clockNow(); return; }   // together from here
+    if (friends.length && hooks.playWith?.(me, friends, play, { alone: true })) { me.playedAt = clockNow(); return; }   // together from here
     await play([g]);
   },
 };

@@ -17,20 +17,17 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // His basket set down, its bottom middle at (0, 0), in his skin's wicker colors (L, l, d): the far
 // rim, behind him, and the front wall, over him. Wider at the top, woven.
-const TALL = 10;
+const TALL = 7;
 const rows = list => list.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [[c - line.length / 2, r - TALL, '@' + ch]])));
-const BACK = rows(['.dddddddddddddddddddd.']);
+const BACK = rows(['.dddddddddddddd.']);
 const FRONT = rows([
-  '......................',
-  'LlLlLlLlLlLlLlLlLlLlLl',
-  'dddddddddddddddddddddd',
-  '.LLLlLLLlLLLlLLLlLLLl.',
-  '.lLLLlLLLlLLLlLLLlLLL.',
-  '.LLLlLLLlLLLlLLLlLLLl.',
-  '..lLLLlLLLlLLLlLLLlL..',
-  '..LLLlLLLlLLLlLLLlLL..',
-  '..lLLLlLLLlLLLlLLLlL..',
-  '..dddddddddddddddddd..',
+  '................',
+  'LlLlLlLlLlLlLlLl',
+  'dddddddddddddddd',
+  '.LLLlLLLlLLLlLL.',
+  '.lLLLlLLLlLLLlL.',
+  '.LLLlLLLlLLLlLL.',
+  '.dddddddddddddd.',
 ]);
 const RIM = 1;                   // the row of the front drawing that's its rim (from the top)
 
@@ -38,7 +35,7 @@ const RIM = 1;                   // the row of the front drawing that's its rim 
 // hangs over the rim.
 function basketProp(me, ledge, x) {
   const q = ledge.geom(), s = me.s;
-  const b = { kind: 'krampusBasket', owner: me, ledge, dx: x - q.x1, x, y: q.y, s, alpha: 1, tongue: false };
+  const b = { kind: 'krampusBasket', redraw: 'still', owner: me, ledge, dx: x - q.x1, x, y: q.y, s, alpha: 1, tongue: false };
   b.draw = now => blit(BACK, b.x - s / 2, b.y, s, now, me.look);
   b.drawFront = now => {
     blit(FRONT, b.x - s / 2, b.y, s, now, me.look);

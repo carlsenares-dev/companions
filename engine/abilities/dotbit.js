@@ -11,7 +11,7 @@
 import { clockNow } from '../clock.js';
 import { tick, wait, animate, lerp, clamp, chance } from '../core.js';
 import { pulse } from '../companion.js';
-import { travelTo, hopTo, walkOn, arrive, baseOf } from '../travel.js';
+import { travelTo, hopTo, walkOn, arrive, fallDown, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -137,7 +137,9 @@ export async function dotBit(gG, gB) {
     // Down it hops, beside Bit, and is its A again.
     for (let k = TALL - 1; k >= 0; k--) { sizeTo(G, W, H + k); await hold(30); }
     G.pose.eyes = 'center';
-    const q = base.geom(), lo = q.x1 + 8 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 8 * s;
+    const q = base.geom();
+    if (!q) { await fallDown(gG); return; }                   // (their window is gone)
+    const lo = q.x1 + 8 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 8 * s;
     const land = clamp(B.x - side * (W + 3) * s, lo, hi), spot = { ledge: base, dx: land - q.x1, rest: 'stand' };
     await hopTo(() => ({ x: base.geom()?.x1 + spot.dx, y: base.geom()?.y ?? G.y }), gG);
     turn(G, 0);

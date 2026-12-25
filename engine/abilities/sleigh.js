@@ -24,30 +24,27 @@ import { EMPTY } from './weapons.js';
 // at the front, struts (k) and runners (K) curling up in front. Columns from Santa's middle (LEFT
 // is the first), rows from where he sits (TOP is the first).
 const SLEIGH = [
-  '..........................gGg.....',   // -9
-  '.........................gBBBG.....',   // -8
-  '........................gBBBBG.....',   // -7
-  'G......................BBBBBBG.....',   // -6
-  'BG....................BBBBBBG......',   // -5
-  'BBBBBBBBBBBBBBBBBBBBBBBBBBBG.......',   // -4  its rim
-  'GGGGGGGGGGGGGGGGGGGGGGGGGGG........',   // -3  the gold trim
-  'BBBBBBBBBBBBBBBBBBBBBBBBBBb........',   // -2
-  'bBBBBBBBBBBBBBBBBBBBBBBBBb....K....',   // -1
-  '.bbbbbbbbbbbbbbbbbbbbbbbb......K...',   //  0
-  '...k.........k.........k.......K...',   //  1
-  '...k.........k.........k......K....',   //  2
-  'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.....',   //  3  the runner
+  '..................gGg....',   // -7
+  '.................gBBBG...',   // -6
+  'G...............BBBBBG...',   // -5
+  'BG.............BBBBBG....',   // -4
+  'BBBBBBBBBBBBBBBBBBBG.....',   // -3  its rim
+  'GGGGGGGGGGGGGGGGGGG......',   // -2  the gold trim
+  'bBBBBBBBBBBBBBBBBBb...K..',   // -1
+  '.bbbbbbbbbbbbbbbbb.....K.',   //  0
+  '..k.......k......k.....K.',   //  1
+  'KKKKKKKKKKKKKKKKKKKKKKK..',   //  2  the runner
 ];
-const LEFT = -13, TOP = -9;
+const LEFT = -9, TOP = -7;
 const COLORS = { B: '#C8202A', b: '#8E1018', G: '#F2C230', g: '#B8891A', k: '#7A4A26', K: '#4A3020' };
 const PX = SLEIGH.flatMap((row, j) => [...row].flatMap((ch, i) => (ch === '.' ? [] : [[LEFT + i, TOP + j, COLORS[ch]]])));
 const BELL = ['#FFE27A', '#F2C230', '#B8891A'];
-const BELLS = [[16, -5], [14, -3], [11, -3]];    // on the scroll and along the trim
-const SPAN = { l: -15, r: 48, t: -18, b: 7 };     // what's drawn lies within these, around where he sits
-const FRONT = [16, -4];                           // where the harness starts
-const TEAM = [[36, 3], [32, 3]];                  // where each reindeer flies (far, near): the ground under its middle
-const NOSE = 44;                                  // how far in front of Santa the team reaches
-const HOVER = 4;                                  // how far above a surface it hangs
+const BELLS = [[11, -4], [8, -2], [5, -2]];      // on the scroll and along the trim
+const SPAN = { l: -11, r: 43, t: -18, b: 6 };     // what's drawn lies within these, around where he sits
+const FRONT = [11, -3];                           // where the harness starts
+const TEAM = [[31, 2], [27, 2]];                  // where each reindeer flies (far, near): the ground under its middle
+const NOSE = 39;                                  // how far in front of Santa the team reaches
+const HOVER = 3;                                  // how far above a surface it hangs
 const SPEED = 60;                                 // its pixels per second through the air, about
 const LEATHER = '#6B3A1E', REIN = '#4A2A14';
 const DUST = ['#FFFFFF', '#FFF3B0', '#FFE27A', '#F2C230'];
@@ -126,7 +123,7 @@ function sleighProp(me, x, y, dir) {
 function stardust(c, now) {
   const s = c.s;
   if (Math.random() < 0.75) {
-    const q = pointAt(c, rand(LEFT, 12), 3.5);
+    const q = pointAt(c, rand(LEFT, 11), 2.5);
     fx.emit({ kind: 'square', x: q.x, y: q.y, vx: -c.dir * rand(6, 16) * s, vy: rand(-2, 4) * s, life: rand(300, 600), size: rand(0.35, 0.7), color: pick(DUST), shrink: true, fade: 0.95 });
   }
   if (Math.random() < 0.05) { const q = pointAt(c, rand(LEFT, 0), rand(2, 6)); fx.star(q.x, q.y, 500); }
@@ -159,7 +156,7 @@ async function board(g, c) {
 // Through the air in one long arc to just over the spot, pitching with the climb.
 async function cruise(g, c, spot) {
   const S = g.me, s = S.s, charge = !!g.duel;
-  let end = spotPoint(S, spot);
+  let end = spotPoint(S, spot) || { x: c.x, y: c.y };         // (a wall can go while he gets in)
   const goal = () => { end = spotPoint(S, spot) || end; return { x: end.x, y: end.y - HOVER * s }; };
   const from = { x: c.x, y: c.y }, D = Math.abs(goal().x - from.x);
   const peak = Math.max(30 * s, Math.min(from.y, goal().y) - (charge ? 12 * s : clamp(D * 0.3 + 12 * s, 24 * s, 56 * s)));
@@ -183,8 +180,9 @@ export default {
   label: 'Flies in his sleigh',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
-    if (!spotPoint(me, spot)) return;
-    const dir = Math.sign(spotPoint(me, spot).x - me.x) || (me.x > env.W / 2 ? -1 : 1);
+    const to = spotPoint(me, spot);
+    if (!to) return;
+    const dir = Math.sign(to.x - me.x) || (me.x > env.W / 2 ? -1 : 1);
     // He raises a hand, and high in the sky there's a twinkle and a jingle.
     setShape(me, 'normal', 'front');
     Object.assign(p, { eyes: 'up', armR: 'up' });

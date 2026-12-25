@@ -7,7 +7,7 @@
 // Where there's no room to look around it ducks into its home and comes up in another.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, chance, lerp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, chance, lerp, rand, pick, easeOut, easeInOut, readable } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
@@ -208,7 +208,7 @@ export async function knock(g, dir) {
 // ---------- moving ----------
 // The sign beside a home it has left. It hangs askew, as they do.
 function toLet(me, x, y) {
-  const s = me.s, u = Math.max(1, Math.round(s * 0.5)), text = spoken('To let').toUpperCase(), w = textWidth(text) + 4, h = 9;
+  const u = Math.max(1, Math.round(readable(me.s) * 0.5)), text = spoken('To let').toUpperCase(), w = textWidth(text) + 4, h = 9;
   const sign = { kind: 'sign', owner: me, x, y, k: 0, drawFront() {
     const ctx = env.ctx, box = (c, r, cw, ch, color) => { ctx.fillStyle = color; ctx.fillRect(c * u, r * u, cw * u, ch * u); };
     ctx.save();

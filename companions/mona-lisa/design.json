@@ -1,0 +1,278 @@
+{
+ "id": "mona-lisa",
+ "name": "Mona Lisa",
+ "group": "Classics",
+ "about": "Leonardo painted her around 1503, and now she has come loose, frame and all. Her eyes follow your pointer everywhere, and she only smiles while nobody is looking: keep it still a moment. She walks out of one picture and into another, and paints portraits that all look a little like her. She was stolen once. She walked back.",
+ "body": {
+  "kind": "art",
+  "art": [
+   "dGGGGGGGGGGGd",
+   "G111HHHHH111g",
+   "G11HHHhHHH21g",
+   "G1HHhFFFhHH2g",
+   "G2HpqFFFPQH2g",
+   "G2HrsFFFROH3g",
+   "G3HuvFfFUVH3g",
+   "G4HhmFFFmhH5g",
+   "G5HHFMNMFHH6g",
+   "G5HHhFtFhHH6g",
+   "G5HDDDFDDDH5g",
+   "G8DDDDDDDDD5g",
+   "dggSFFfFFSggd",
+   "...KKKKKKK..."
+  ],
+  "palette": {
+   "1": "#A9BE9E",
+   "2": "#82A696",
+   "3": "#547E79",
+   "4": "#95BAAF",
+   "5": "#947E4D",
+   "6": "#C9AF76",
+   "7": "#6F5230",
+   "8": "#6F683C",
+   "G": "#FFD866",
+   "g": "#E0A32E",
+   "d": "#A87320",
+   "H": "#43291B",
+   "h": "#6E4529",
+   "F": "#F4D6A4",
+   "f": "#E0B684",
+   "D": "#46512E",
+   "K": "#46512E",
+   "S": "#A9712F",
+   "p": "#DDB27C",
+   "q": "#DDB27C",
+   "r": "#FFFBF0",
+   "s": "#2A1810",
+   "u": "#F4D6A4",
+   "v": "#F4D6A4",
+   "P": "#DDB27C",
+   "Q": "#DDB27C",
+   "R": "#FFFBF0",
+   "O": "#2A1810",
+   "U": "#F4D6A4",
+   "V": "#F4D6A4",
+   "m": "#BD7260",
+   "M": "#BD7260",
+   "N": "#B5655A",
+   "j": "#E0AC8C",
+   "n": "#8E3F3A",
+   "t": "#F4D6A4",
+   "T": "#F0566E",
+   "z": "#00000000"
+  },
+  "main": "G",
+  "eyes": {
+   "style": "none",
+   "at": [
+    [
+     3,
+     4
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "closed": {
+    "p": "F",
+    "q": "F",
+    "r": "h",
+    "s": "h",
+    "P": "F",
+    "Q": "F",
+    "R": "h",
+    "O": "h"
+   }
+  },
+  "arms": {
+   "style": "none",
+   "row": 12
+  },
+  "legs": {
+   "cols": [
+    4,
+    8
+   ],
+   "color": "#6E4529"
+  },
+  "head": {
+   "cols": [
+    3,
+    9
+   ],
+   "top": 1
+  },
+  "clothesRow": 10,
+  "mouths": [
+   [
+    6,
+    8
+   ]
+  ],
+  "paint": [
+   "G",
+   "g",
+   "d",
+   "D",
+   "K",
+   "S"
+  ],
+  "side": {
+   "art": [
+    ".........Gd",
+    "..HHHHH..Gd",
+    ".HHHHHHh.Gd",
+    "HHHHHhFF.Gd",
+    "HHHHhFpqFGd",
+    "HHHHhFrsFGd",
+    "HHHHhFuvfGd",
+    "HHHHhmFFFGd",
+    "HHHHhFMN.Gd",
+    "HHHHhFtF.Gd",
+    ".HHDDFF..Gd",
+    ".HHDDDDD.Gd",
+    "..DDSSSFFgd",
+    "..KKKKKK..."
+   ],
+   "eyes": [
+    [
+     6,
+     4
+    ]
+   ],
+   "legs": [
+    3,
+    6
+   ],
+   "head": {
+    "cols": [
+     1,
+     7
+    ],
+    "top": 1
+   },
+   "back": {
+    "col": 0,
+    "rows": [
+     5,
+     12
+    ]
+   },
+   "mouths": [
+    [
+     7,
+     8
+    ]
+   ]
+  }
+ },
+ "evil": {
+  "colors": {
+   "p": "#DDB27C",
+   "q": "#DDB27C",
+   "P": "#DDB27C",
+   "Q": "#DDB27C"
+  }
+ },
+ "moves": {
+  "always": "monaeyes",
+  "travel": [
+   "monaframe"
+  ],
+  "idle": [
+   "monamissing",
+   "monastill",
+   "monastolen",
+   "monapaints"
+  ],
+  "attack": "monastilllife",
+  "sleep": "monaoneeye"
+ },
+ "outfits": [
+  "head"
+ ],
+ "skins": {
+  "chalk": {
+   "label": "Red chalk",
+   "colors": {
+    "1": "#EAD3B8",
+    "2": "#DDB698",
+    "3": "#C88E70",
+    "4": "#F0DDC4",
+    "5": "#CFA083",
+    "6": "#E6CDB0",
+    "7": "#A9563A",
+    "8": "#BC7C5E",
+    "G": "#EAD9BA",
+    "g": "#CFB58D",
+    "d": "#A8885A",
+    "H": "#93402A",
+    "h": "#BF6A4C",
+    "F": "#F4E3CB",
+    "f": "#DDAE92",
+    "D": "#AD5236",
+    "K": "#AD5236",
+    "S": "#CB7657",
+    "p": "#E2BDA2",
+    "q": "#E2BDA2",
+    "P": "#E2BDA2",
+    "Q": "#E2BDA2",
+    "s": "#6E2A18",
+    "O": "#6E2A18",
+    "u": "#F4E3CB",
+    "v": "#F4E3CB",
+    "U": "#F4E3CB",
+    "V": "#F4E3CB",
+    "t": "#F4E3CB",
+    "m": "#BC6E52",
+    "M": "#BC6E52",
+    "N": "#AD5A40",
+    "T": "#D0644A",
+    "legs": "#93402A",
+    "j": "#DDA98E",
+    "n": "#7E3220"
+   }
+  },
+  "cleaned": {
+   "label": "Freshly cleaned",
+   "colors": {
+    "1": "#9CCBE4",
+    "2": "#7FB2CC",
+    "3": "#4C8CAB",
+    "4": "#84D0D0",
+    "5": "#B98C50",
+    "6": "#DDC58C",
+    "7": "#8F5630",
+    "8": "#67944A",
+    "G": "#FFE27A",
+    "g": "#F2B63C",
+    "d": "#C9862B",
+    "H": "#7A3D1C",
+    "h": "#A85F2E",
+    "F": "#FFE6CB",
+    "f": "#F2BE9F",
+    "D": "#2B7A6B",
+    "K": "#2B7A6B",
+    "S": "#E2503A",
+    "p": "#EFC6A2",
+    "q": "#EFC6A2",
+    "P": "#EFC6A2",
+    "Q": "#EFC6A2",
+    "s": "#3A2114",
+    "O": "#3A2114",
+    "u": "#FFE6CB",
+    "v": "#FFE6CB",
+    "U": "#FFE6CB",
+    "V": "#FFE6CB",
+    "t": "#FFE6CB",
+    "m": "#E07F78",
+    "M": "#E07F78",
+    "N": "#D4626A",
+    "legs": "#7A3D1C",
+    "j": "#F3BDA8",
+    "n": "#A63E4C"
+   }
+  }
+ }
+}

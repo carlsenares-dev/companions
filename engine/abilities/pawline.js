@@ -4,6 +4,7 @@
 import { clockNow } from '../clock.js';
 import { env, clamp } from '../core.js';
 import { props } from '../stage.js';
+import { hooks } from '../hooks.js';
 import { bobWalk } from './patter.js';
 
 const EVERY = 4;                 // its pixels from one print to the next
@@ -23,8 +24,8 @@ function printsProp(me, ledge) {
     }
     ctx.globalAlpha = a;
   }, step(now) {
-    const q = ledge.geom(), dx = q && me.x - q.x1, last = o.prints.at(-1);
-    if (q && (!last || Math.abs(dx - last.dx) >= EVERY * me.s)) o.prints.push({ dx, t: now, s: me.s });
+    const q = ledge.geom(), dx = q && me.x - q.x1, last = o.prints.at(-1), inSnow = hooks.weather?.depthAt?.(ledge, me.x) > 0;     // (snow has prints of its own)
+    if (q && !inSnow && (!last || Math.abs(dx - last.dx) >= EVERY * me.s)) o.prints.push({ dx, t: now, s: me.s });
   } };
   props.add(o);
   return o;

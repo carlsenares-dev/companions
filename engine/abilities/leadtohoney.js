@@ -65,6 +65,7 @@ async function beckon(g, hops = 2) {
 
 // Up onto the stump from where she stands, in one bound, and down on top of it (`up`), or off it to
 // beside it on the side `dir`. She stands on the stump by being that much off the ground (jump).
+// False when the window under it is gone by then.
 async function toTheTop(g, nest) {
   const me = g.me, p = me.pose, x0 = me.x, dir = Math.sign(nest.x - x0) || me.face;
   me.moving = true;
@@ -76,7 +77,9 @@ async function toTheTop(g, nest) {
   });
   me.x = nest.x; me.jump = STUMP_H * me.s; me.bob = 0;
   Object.assign(p, { variant: null, armR: 'side', legs: 'stand' });
+  if (!nest.ledge.geom()) return false;
   me.anchor = spotAt(nest.ledge, nest.x);
+  return true;
 }
 async function offTheTop(g, nest, dir) {
   const me = g.me, p = me.pose, q = nest.ledge.geom(), h = STUMP_H * me.s, to = q ? clamp(nest.x + dir * 15 * me.s, q.x1 + 7 * me.s, q.x2 - 7 * me.s) : nest.x;
@@ -86,7 +89,7 @@ async function offTheTop(g, nest, dir) {
   Object.assign(p, { variant: null, armR: 'side' });
   me.jump = 0;
   pulse(me, 'sideSquash');
-  if (q) me.anchor = spotAt(nest.ledge, to);
+  if (nest.ledge.geom()) me.anchor = spotAt(nest.ledge, to);
 }
 
 // Up there she looks out for whoever is still on the way, and hops and calls now and then.
@@ -183,7 +186,7 @@ export async function lead([g, f]) {
     const coming = travelTo(spotAt(base, way.x - dir * (STUMP_W / 2 + half + 1) * s), f, 'walk');
     coming.catch(() => {});
     await grow(g, nest);
-    await toTheTop(g, nest);
+    if (!await toTheTop(g, nest)) return;
     await waitUpThere(g, friend, dir, coming);
     await tada(g);
     p.variant = null;
@@ -253,7 +256,7 @@ async function alone(g) {
     setShape(me, 'normal', 'front');
     await wait(550, g);
     await beckon(g, 1);
-    await toTheTop(g, nest);
+    if (!await toTheTop(g, nest)) return;
     await tada(g);
     p.variant = null;
     // She looks at the honey, and at you, and at the honey.

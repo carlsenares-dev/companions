@@ -84,6 +84,29 @@
           "ttt....."
         ]]],
     "variants": {
+      "huddle": {
+        "art": [
+          ".E...........E.",
+          ".EE.........EE.",
+          ".EpE.......EpE.",
+          ".AppFFsFsFFppB.",
+          ".AAAFFsFsFFBBB.",
+          "AAAAFFFFFFFBBBB",
+          "AAkkkDDDDDkkkBB",
+          "sAyKKDDDDDKKuBs",
+          "AAAKKDWnWDKKBBB",
+          "sAADDWWWWWDDBBs",
+          ".AADDWmWmWDDBB.",
+          "....FFqqqFF....",
+          "....sFqqqFs....",
+          "....FFqqqFF....",
+          "....llqqqll....",
+          "....xfxfxfx...."
+        ],
+        "eyes": [],
+        "head": { "cols": [3, 11], "top": 3 },
+        "behind": [[10, 6, [".....rr.", "......rr", "......tt", "......tt", ".....rr.", "....tt..", "..ttt...", "ttt....."]]]
+      },
       "melt": {
         "art": [
           "....E.........E....",
@@ -194,6 +217,106 @@
           "head": { "cols": [11, 18], "top": 4 },
           "tail": { "at": [0.6, 4], "angle": 100, "tip": { "angle": 40 } }
         },
+        "dab": {
+          "art": [
+            ".............E...E........",
+            ".............EE..EE.......",
+            "............AEpE.EpE......",
+            "............AAFFsFFFF.....",
+            "...........AAAFFFVFFF.....",
+            "...........AAAFFFvFDD.....",
+            ".....BBBrAAsAAFFDVWWWn....",
+            "....BBsBAsAFAAFFDWWWm.....",
+            "....FBsBBsAFsfFFWWWW......",
+            "....fFFFFFFFFFFqq.........",
+            ".....fffffffffqllll.......",
+            ".....ll......ll..ll.......",
+            ".....xx......xx..xx......."
+          ],
+          "eyes": [[18, 4]],
+          "head": { "cols": [13, 20], "top": 3 },
+          "tail": { "at": [5, 7.4], "angle": 162, "tip": { "angle": -42 } }
+        },
+        "paw": {
+          "art": [
+            ".............E...E........",
+            ".............EE..EE.......",
+            "............AEpE.EpE......",
+            "............AAFFsFFFF.....",
+            "...........AAAFFFVFFF.....",
+            "...........AAAFFFvFDD.....",
+            ".....BBBrAAsAAFFDVWWWn....",
+            "....BBsBAsAFAAFFDWWWm.....",
+            "....FBsBBsAFsfFFWWWW......",
+            "....fFFFFFFFFFFqqlllxx....",
+            ".....fffffffffqlllllxx....",
+            ".....ll......ll...........",
+            ".....xx......xx..........."
+          ],
+          "eyes": [[18, 4]],
+          "head": { "cols": [13, 20], "top": 3 },
+          "tail": { "at": [5, 7.4], "angle": 162, "tip": { "angle": -42 } }
+        },
+        "paw2": {
+          "art": [
+            ".............E...E........",
+            ".............EE..EE.......",
+            "............AEpE.EpE......",
+            "............AAFFsFFFF.....",
+            "...........AAAFFFVFFF.....",
+            "...........AAAFFFvFDD.....",
+            ".....BBBrAAsAAFFDVWWWn....",
+            "....BBsBAsAFAAFFDWWWm.....",
+            "....FBsBBsAFsfFFWWWWxx....",
+            "....fFFFFFFFFFFqqlllxx....",
+            ".....fffffffffqlllll......",
+            ".....ll......ll...........",
+            ".....xx......xx..........."
+          ],
+          "eyes": [[18, 4]],
+          "head": { "cols": [13, 20], "top": 3 },
+          "tail": { "at": [5, 7.4], "angle": 162, "tip": { "angle": -42 } }
+        },
+        "hind": {
+          "art": [
+            ".............E...E........",
+            ".............EE..EE.......",
+            "............AEpE.EpE......",
+            "............AAFFsFFFF.....",
+            "...........AAAFFFVFFF.....",
+            "...........AAAFFFvFDD.....",
+            ".....BBBrAAsAAFFDVWWWn....",
+            "....BBsBAsAFAAFFDWWWm.....",
+            "....FBsBBsAFsfFFWWWW......",
+            "....fFFFFFFFFFFqq.........",
+            "xxlllllfffffffqq..........",
+            "xxlll...ll...ll...........",
+            "........xx...xx..........."
+          ],
+          "eyes": [[18, 4]],
+          "head": { "cols": [13, 20], "top": 3 },
+          "tail": { "at": [5, 7.4], "angle": 162, "tip": { "angle": -42 } }
+        },
+        "hind2": {
+          "art": [
+            ".............E...E........",
+            ".............EE..EE.......",
+            "............AEpE.EpE......",
+            "............AAFFsFFFF.....",
+            "...........AAAFFFVFFF.....",
+            "...........AAAFFFvFDD.....",
+            ".....BBBrAAsAAFFDVWWWn....",
+            "....BBsBAsAFAAFFDWWWm.....",
+            "....FBsBBsAFsfFFWWWW......",
+            "xxllfFFFFFFFFFFqq.........",
+            "xxlllllfffffffqq..........",
+            "........ll...ll...........",
+            "........xx...xx..........."
+          ],
+          "eyes": [[18, 4]],
+          "head": { "cols": [13, 20], "top": 3 },
+          "tail": { "at": [5, 7.4], "angle": 162, "tip": { "angle": -42 } }
+        },
         "kick1": {
           "art": [
             "....E...E..........",
@@ -256,7 +379,8 @@
     "no": ["lean", "parachute"],
     "attack": "bunnykick",
     "sleep": "bowlnap",
-    "idle": ["laserdot", "headbunt", "meltdown", "sitdown"]
+    "idle": ["laserdot", "headbunt", "meltdown", "sitdown"],
+    "weather": ["wetpaw"]
   },
   "evil": {
     "colors": {
@@ -423,6 +547,29 @@
               ".tt..."
             ]]],
         "variants": {
+          "huddle": {
+            "art": [
+              "...............",
+              ".EE.........EE.",
+              ".EpE.......EpE.",
+              "cEFFFFFFFFFFFEc",
+              "cFFFFFsFsFFFFFc",
+              "cFFFFFFFFFFFFFc",
+              "FFkkkFFnFFkkkFF",
+              "FFyKKFWmWFKKuFF",
+              "FFFKKWWmWWKKFFF",
+              "cFFFWWmWmWWFFFc",
+              ".cFFFWWWWWFFFc.",
+              "..cqqqqqqqqqc..",
+              "...cqqqqqqqc...",
+              "...cqqqqqqqc...",
+              "....cqqqqqc....",
+              "....xfxfxfx...."
+            ],
+            "eyes": [],
+            "head": { "cols": [3, 11], "top": 3 },
+            "behind": [[10, 6, ["...ttt", "..tttt", "..ttrt", "..tttt", "..rtt.", ".ttt..", ".tt..."]]]
+          },
           "melt": {
             "art": [
               "....E.........E....",
@@ -528,6 +675,106 @@
               "head": { "cols": [11, 18], "top": 4 },
               "tail": { "at": [0.6, 4], "angle": 100, "tip": { "angle": 40 } }
             },
+            "dab": {
+              "art": [
+                "..........................",
+                ".............EE..EE.......",
+                "............FEpFFEpF......",
+                "............FFFFsFFFF.....",
+                "...........cFFFFFVFFF.....",
+                "...........cFFFFFvFFnW....",
+                ".....BBBrAAcFFFFFVWWmW....",
+                "....BBsBAsAcFFFFFWWWm.....",
+                "....FBsBBsAFcqqqqqqq......",
+                "....fFFFFFFFFFFqq.........",
+                ".....fffffffffqllll.......",
+                ".....ll......ll..ll.......",
+                ".....xx......xx..xx......."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -30 } }
+            },
+            "paw": {
+              "art": [
+                "..........................",
+                ".............EE..EE.......",
+                "............FEpFFEpF......",
+                "............FFFFsFFFF.....",
+                "...........cFFFFFVFFF.....",
+                "...........cFFFFFvFFnW....",
+                ".....BBBrAAcFFFFFVWWmW....",
+                "....BBsBAsAcFFFFFWWWm.....",
+                "....FBsBBsAFcqqqqqqq......",
+                "....fFFFFFFFFFFqqlllxx....",
+                ".....fffffffffqlllllxx....",
+                ".....ll......ll...........",
+                ".....xx......xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -30 } }
+            },
+            "paw2": {
+              "art": [
+                "..........................",
+                ".............EE..EE.......",
+                "............FEpFFEpF......",
+                "............FFFFsFFFF.....",
+                "...........cFFFFFVFFF.....",
+                "...........cFFFFFvFFnW....",
+                ".....BBBrAAcFFFFFVWWmW....",
+                "....BBsBAsAcFFFFFWWWm.....",
+                "....FBsBBsAFcqqqqqqqxx....",
+                "....fFFFFFFFFFFqqlllxx....",
+                ".....fffffffffqlllll......",
+                ".....ll......ll...........",
+                ".....xx......xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -30 } }
+            },
+            "hind": {
+              "art": [
+                "..........................",
+                ".............EE..EE.......",
+                "............FEpFFEpF......",
+                "............FFFFsFFFF.....",
+                "...........cFFFFFVFFF.....",
+                "...........cFFFFFvFFnW....",
+                ".....BBBrAAcFFFFFVWWmW....",
+                "....BBsBAsAcFFFFFWWWm.....",
+                "....FBsBBsAFcqqqqqqq......",
+                "....fFFFFFFFFFFqq.........",
+                "xxlllllfffffffqq..........",
+                "xxlll...ll...ll...........",
+                "........xx...xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -30 } }
+            },
+            "hind2": {
+              "art": [
+                "..........................",
+                ".............EE..EE.......",
+                "............FEpFFEpF......",
+                "............FFFFsFFFF.....",
+                "...........cFFFFFVFFF.....",
+                "...........cFFFFFvFFnW....",
+                ".....BBBrAAcFFFFFVWWmW....",
+                "....BBsBAsAcFFFFFWWWm.....",
+                "....FBsBBsAFcqqqqqqq......",
+                "xxllfFFFFFFFFFFqq.........",
+                "xxlllllfffffffqq..........",
+                "........ll...ll...........",
+                "........xx...xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -30 } }
+            },
             "kick1": {
               "art": [
                 "...................",
@@ -628,6 +875,29 @@
               "ttt....."
             ]]],
         "variants": {
+          "huddle": {
+            "art": [
+              "EE...........EE",
+              "EpE.........EpE",
+              "EppE.......EppE",
+              ".EppE.....EppE.",
+              ".EppFFfFfFFppE.",
+              "..FFFfFFFfFFF..",
+              ".FkkkFFFFFkkkF.",
+              ".FyKKFfffFKKuF.",
+              ".FFKKFFnFFKKFF.",
+              "..FFFFFFFFFFF..",
+              "...FFFmFmFFF...",
+              "....fFFFFFf....",
+              "....FFfffFF....",
+              "....FFFFFFF....",
+              "....lFfffFl....",
+              "....xfxfxfx...."
+            ],
+            "eyes": [],
+            "head": { "cols": [3, 11], "top": 3 },
+            "behind": [[10, 6, [".....tt.", ".......t", ".......t", ".......t", "......t.", ".....t..", "...tt...", "ttt....."]]]
+          },
           "melt": {
             "art": [
               "....E.........E....",
@@ -733,6 +1003,106 @@
               "head": { "cols": [11, 18], "top": 4 },
               "tail": { "at": [0.6, 4], "angle": 100, "tip": { "angle": 40 } }
             },
+            "dab": {
+              "art": [
+                "...........EE...EE........",
+                "...........EpE..EpE.......",
+                "............EppE.EpE......",
+                ".............EpFfFFF......",
+                ".............FFFfVFFF.....",
+                ".............FFFfvFFF.....",
+                ".....BBBrAArFFFFFVFFFn....",
+                "....BBsBAsAFsFFFfFFFm.....",
+                "....FBsBBsAFsFfFFFF.......",
+                "....fFFFFFFFFFFqq.........",
+                ".....fffffffffqllll.......",
+                ".....ll......ll..ll.......",
+                ".....xx......xx..xx......."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.6, 7], "angle": 160, "tip": { "angle": -60 } }
+            },
+            "paw": {
+              "art": [
+                "...........EE...EE........",
+                "...........EpE..EpE.......",
+                "............EppE.EpE......",
+                ".............EpFfFFF......",
+                ".............FFFfVFFF.....",
+                ".............FFFfvFFF.....",
+                ".....BBBrAArFFFFFVFFFn....",
+                "....BBsBAsAFsFFFfFFFm.....",
+                "....FBsBBsAFsFfFFFF.......",
+                "....fFFFFFFFFFFqqlllxx....",
+                ".....fffffffffqlllllxx....",
+                ".....ll......ll...........",
+                ".....xx......xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.6, 7], "angle": 160, "tip": { "angle": -60 } }
+            },
+            "paw2": {
+              "art": [
+                "...........EE...EE........",
+                "...........EpE..EpE.......",
+                "............EppE.EpE......",
+                ".............EpFfFFF......",
+                ".............FFFfVFFF.....",
+                ".............FFFfvFFF.....",
+                ".....BBBrAArFFFFFVFFFn....",
+                "....BBsBAsAFsFFFfFFFm.....",
+                "....FBsBBsAFsFfFFFF.xx....",
+                "....fFFFFFFFFFFqqlllxx....",
+                ".....fffffffffqlllll......",
+                ".....ll......ll...........",
+                ".....xx......xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.6, 7], "angle": 160, "tip": { "angle": -60 } }
+            },
+            "hind": {
+              "art": [
+                "...........EE...EE........",
+                "...........EpE..EpE.......",
+                "............EppE.EpE......",
+                ".............EpFfFFF......",
+                ".............FFFfVFFF.....",
+                ".............FFFfvFFF.....",
+                ".....BBBrAArFFFFFVFFFn....",
+                "....BBsBAsAFsFFFfFFFm.....",
+                "....FBsBBsAFsFfFFFF.......",
+                "....fFFFFFFFFFFqq.........",
+                "xxlllllfffffffqq..........",
+                "xxlll...ll...ll...........",
+                "........xx...xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.6, 7], "angle": 160, "tip": { "angle": -60 } }
+            },
+            "hind2": {
+              "art": [
+                "...........EE...EE........",
+                "...........EpE..EpE.......",
+                "............EppE.EpE......",
+                ".............EpFfFFF......",
+                ".............FFFfVFFF.....",
+                ".............FFFfvFFF.....",
+                ".....BBBrAArFFFFFVFFFn....",
+                "....BBsBAsAFsFFFfFFFm.....",
+                "....FBsBBsAFsFfFFFF.......",
+                "xxllfFFFFFFFFFFqq.........",
+                "xxlllllfffffffqq..........",
+                "........ll...ll...........",
+                "........xx...xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.6, 7], "angle": 160, "tip": { "angle": -60 } }
+            },
             "kick1": {
               "art": [
                 "..EE...EE..........",
@@ -830,6 +1200,29 @@
               ".rr..."
             ]]],
         "variants": {
+          "huddle": {
+            "art": [
+              "s.............s",
+              ".E...........E.",
+              ".EE.........EE.",
+              ".EpEFFsFsFFEpE.",
+              ".EppFFsFsFFppE.",
+              "FFFFFFFFFFFFFFF",
+              "FFkkkFFFFFkkkFF",
+              "sFyKKFFFFFKKuFs",
+              "FFFKKFWnWFKKFFF",
+              "cFFFFWWWWWFFFFc",
+              "ccFFFWmWmWFFFcc",
+              "..ccqqqqqqqcc..",
+              "...cqqqqqqqc...",
+              "....sqqqqqs....",
+              "....FqqqqqF....",
+              "....xfxfxfx...."
+            ],
+            "eyes": [],
+            "head": { "cols": [3, 11], "top": 3 },
+            "behind": [[10, 6, ["...rrr", "..tttt", "..rrrr", "..tttt", "..rrr.", ".ttt..", ".rr..."]]]
+          },
           "melt": {
             "art": [
               "....E.........E....",
@@ -934,6 +1327,106 @@
               "eyes": [[16, 5]],
               "head": { "cols": [11, 18], "top": 4 },
               "tail": { "at": [0.6, 4], "angle": 100, "tip": { "angle": 40 } }
+            },
+            "dab": {
+              "art": [
+                ".............s...s........",
+                ".............E...E........",
+                ".............EEE.EE.......",
+                "............FEpFsFFFF.....",
+                "...........FFFFFFVFFF.....",
+                "...........FFFFFFvFFF.....",
+                ".....BBBrAAcFFFFFVWWWn....",
+                "....BBsBAsAccFFFFWWWm.....",
+                "....FBsBBsAFcqqqqWWW......",
+                "....fFFFFFFFFFFqq.........",
+                ".....fffffffffqllll.......",
+                ".....ll......ll..ll.......",
+                ".....xx......xx..xx......."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -25 } }
+            },
+            "paw": {
+              "art": [
+                ".............s...s........",
+                ".............E...E........",
+                ".............EEE.EE.......",
+                "............FEpFsFFFF.....",
+                "...........FFFFFFVFFF.....",
+                "...........FFFFFFvFFF.....",
+                ".....BBBrAAcFFFFFVWWWn....",
+                "....BBsBAsAccFFFFWWWm.....",
+                "....FBsBBsAFcqqqqWWW......",
+                "....fFFFFFFFFFFqqlllxx....",
+                ".....fffffffffqlllllxx....",
+                ".....ll......ll...........",
+                ".....xx......xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -25 } }
+            },
+            "paw2": {
+              "art": [
+                ".............s...s........",
+                ".............E...E........",
+                ".............EEE.EE.......",
+                "............FEpFsFFFF.....",
+                "...........FFFFFFVFFF.....",
+                "...........FFFFFFvFFF.....",
+                ".....BBBrAAcFFFFFVWWWn....",
+                "....BBsBAsAccFFFFWWWm.....",
+                "....FBsBBsAFcqqqqWWWxx....",
+                "....fFFFFFFFFFFqqlllxx....",
+                ".....fffffffffqlllll......",
+                ".....ll......ll...........",
+                ".....xx......xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -25 } }
+            },
+            "hind": {
+              "art": [
+                ".............s...s........",
+                ".............E...E........",
+                ".............EEE.EE.......",
+                "............FEpFsFFFF.....",
+                "...........FFFFFFVFFF.....",
+                "...........FFFFFFvFFF.....",
+                ".....BBBrAAcFFFFFVWWWn....",
+                "....BBsBAsAccFFFFWWWm.....",
+                "....FBsBBsAFcqqqqWWW......",
+                "....fFFFFFFFFFFqq.........",
+                "xxlllllfffffffqq..........",
+                "xxlll...ll...ll...........",
+                "........xx...xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -25 } }
+            },
+            "hind2": {
+              "art": [
+                ".............s...s........",
+                ".............E...E........",
+                ".............EEE.EE.......",
+                "............FEpFsFFFF.....",
+                "...........FFFFFFVFFF.....",
+                "...........FFFFFFvFFF.....",
+                ".....BBBrAAcFFFFFVWWWn....",
+                "....BBsBAsAccFFFFWWWm.....",
+                "....FBsBBsAFcqqqqWWW......",
+                "xxllfFFFFFFFFFFqq.........",
+                "xxlllllfffffffqq..........",
+                "........ll...ll...........",
+                "........xx...xx..........."
+              ],
+              "eyes": [[18, 4]],
+              "head": { "cols": [13, 20], "top": 3 },
+              "tail": { "at": [4.8, 7.2], "angle": 140, "tip": { "angle": -25 } }
             },
             "kick1": {
               "art": [

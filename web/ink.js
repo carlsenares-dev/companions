@@ -12,8 +12,8 @@ const REPLACED = new Set(['img', 'svg', 'video', 'canvas', 'iframe', 'object', '
 const LIMIT = 400;            // nodes looked at per line (a nav bar with many links)
 const LONGEST = 300;          // characters of a text node measured
 
-export function createInk(doc) {
-  const win = doc.defaultView;
+// `dom`: how the page's nodes are read (dom.js).
+export function createInk(doc, dom) {
   let ctx = null, broken = false;
   const offsets = new Map();  // font and text -> how far below its fragment's top the ink starts
 
@@ -70,30 +70,34 @@ export function createInk(doc) {
     const across = q => q.width > 0 && q.height > 0 && q.top < line.b && q.bottom > line.t;
     function visit(node) {
       if (++seen > LIMIT) return;
-      if (node.nodeType === 3) {
-        if (!/\S/.test(node.data) || !node.parentElement) return;
-        const cs = win.getComputedStyle(node.parentElement);
+      const type = dom.nodeType(node);
+      if (type === 3) {
+        const text = dom.nodeValue(node).trim(), parent = dom.parentElement(node);
+        if (!text || !parent) return;
+        const cs = dom.style(parent);
         if (cs.visibility !== 'visible') return;
         range.selectNodeContents(node);
         let top = Infinity;
         for (const q of range.getClientRects()) if (onLine(q)) top = Math.min(top, q.top);
-        if (top < Infinity) best = Math.min(best, top + offsetOf(cs, node.data.trim()));
+        if (top < Infinity) best = Math.min(best, top + offsetOf(cs, text));
         return;
       }
-      if (node.nodeType !== 1 || SKIP.has(node.localName)) return;
-      const cs = win.getComputedStyle(node);
+      const name = type === 1 && dom.localName(node);
+      if (!name || SKIP.has(name)) return;
+      const cs = dom.style(node);
       if (cs.display === 'none' || parseFloat(cs.opacity) < 0.05) return;
-      const replaced = REPLACED.has(node.localName);
+      const replaced = REPLACED.has(name);
       if (cs.visibility === 'visible' && (replaced || paints(cs))) {
-        for (const q of node.getClientRects()) if (across(q)) best = Math.min(best, q.top);
+        for (const q of dom.getClientRects(node)) if (across(q)) best = Math.min(best, q.top);
       }
       if (replaced) return;
-      for (const child of (node.shadowRoot || node).childNodes) visit(child);
+      inside(dom.shadowRoot(node) || node);
     }
+    function inside(node) { for (let n = dom.firstChild(node); n && seen <= LIMIT; n = dom.nextSibling(n)) visit(n); }
     for (const [first, last] of runs) {
-      if (!first) { for (const child of el.childNodes) visit(child); continue; }
-      if (!first.isConnected || !last.isConnected) continue;
-      for (let n = first; n; n = n.nextSibling) { visit(n); if (n === last) break; }
+      if (!first) { inside(el); continue; }
+      if (!dom.isConnected(first) || !dom.isConnected(last)) continue;
+      for (let n = first; n && seen <= LIMIT; n = dom.nextSibling(n)) { visit(n); if (n === last) break; }
     }
     return best < Infinity ? best : null;
   }

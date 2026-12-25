@@ -102,11 +102,16 @@ export async function tryingOn([g, ...friends]) {
       o.pose.eyes = me.x < o.x ? 'left' : 'right';
       shadow = await slipIn(g, o, side);
       if (!shadow) continue;
-      o.pose.eyes = side > 0 ? 'right' : 'left';
+      if (isCurrent(f)) o.pose.eyes = side > 0 ? 'right' : 'left';
       // It looks itself over.
-      for (const e of ['down', 'left', 'right']) { shadow.look = e; await wait(420, g); }
-      shadow.look = 'center'; shadow.eyes = 0.3;
-      await wait(420, g);
+      for (const e of ['down', 'left', 'right']) if (isCurrent(f)) { shadow.look = e; await wait(420, g); }
+      if (isCurrent(f)) { shadow.look = 'center'; shadow.eyes = 0.3; await wait(420, g); }
+      if (!isCurrent(f)) {                                     // (called away: it doesn't go along, and gets up where it lies)
+        props.delete(shadow); shadow = null;
+        me.alpha = 1;
+        await getUp(g);
+        continue;
+      }
       await slipOut(g, o, shadow);
       shadow = null;
       const text = verdict(o, said);

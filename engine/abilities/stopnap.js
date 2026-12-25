@@ -24,7 +24,7 @@ export default {
       // Up and along, where there's room for both and to come down again on the other side.
       const high = q ? clamp(Math.min(HIGH, (q.room == null ? Infinity : (q.room - heightOf(me)) / s), (q.y - heightOf(me)) / s), 0, HIGH) * s : 0;
       const fits = way => q && me.x + way * 2 * high >= q.x1 + 9 * s && me.x + way * 2 * high <= q.x2 - 9 * s, way = fits(1) ? 1 : fits(-1) ? -1 : 0;
-      const nap = { kind: 'stopnap', owner: me, draw() {}, way, high: way ? high : 0, dx: me.anchor?.dx ?? 0, level: 0 };
+      const nap = { kind: 'stopnap', redraw: 'still', owner: me, draw() {}, way, high: way ? high : 0, dx: me.anchor?.dx ?? 0, level: 0 };
       naps.set(me, nap);
       props.add(nap);
       p.eyes = way < 0 ? 'left' : 'right';

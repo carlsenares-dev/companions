@@ -37,7 +37,7 @@ export default {
       me.pose.eyes = 'closed';
       await wait(300, g);
       // The seal, pressed on: big, then down to size.
-      const seal = { kind: 'seal', owner: me, size: 0, drawFront(now) {
+      const seal = { kind: 'seal', redraw: 'still', owner: me, size: 0, drawFront(now) {
         if (me.view !== 'front') return;
         const at = sealAt(me), k = Math.max(1, Math.round(me.s * 0.6 * seal.size));
         blit(SEAL, at.x - k / 2, at.y - k / 2, k, now, null);

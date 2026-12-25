@@ -40,7 +40,9 @@ function clipped(c) {
 
 // The earth splitting open at x on `ledge`: a crack, rubble and fire flying, the ground shaking.
 async function splitOpen(g, ledge, x, len) {
-  const me = g.me, s = me.s, y = ledge.geom().y, crack = crackProp(me, x, y, { len, ledge }), fire = fireOf(me);
+  const q = ledge.geom();
+  if (!q) return null;                                         // (its window went away meanwhile)
+  const me = g.me, s = me.s, y = q.y, crack = crackProp(me, x, y, { len, ledge }), fire = fireOf(me);
   slam(me, x, y, 0.7);
   fx.burst(x, y - s, s, RUBBLE, 14, 14, 60, 560);
   await animate(420, g, t => {
