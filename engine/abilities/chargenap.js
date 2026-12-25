@@ -22,7 +22,7 @@ const naps = new WeakMap();
 
 // Where its cord comes out (the back of its side view, low down) and where the socket is: on the
 // surface just behind it.
-const port = me => pointOf(me, [0, 11]);
+const port = me => pointOf(me, [0, 9]);
 const socketAt = (me, back) => ({ x: me.x + back * (me.shapes.side.bw / 2 + 2.5) * me.s, y: me.y });
 
 // The socket and the cord, drawn behind it: the cord sags from its back to the socket, `reach` of
@@ -98,7 +98,7 @@ export default {
       // Charged up: it beams.
       setShape(me, 'normal', 'front');
       me.pose.variant = 'happy';
-      fx.star(me.x + 4 * me.s, (me.bbox ? me.bbox.t : me.y - 18 * me.s), 420);
+      fx.star(me.x + 3 * me.s, (me.bbox ? me.bbox.t : me.y - 14 * me.s), 420);
       await wait(700, g);
       me.pose.variant = null;
     },

@@ -119,14 +119,16 @@ export function onSurface(me, x) {
 // hand's side when positive), facing you: up it goes, and down, a puff of dust. Its hand is empty
 // until pullSpear. Returns the spear stuck in the ground (a prop), or null if it carries none.
 const DUST = ['#EDE7DF', '#D8CFC2'];
-const SINK = 2;                  // how deep it goes into the ground, its pixels
+const SINK = 1;                  // how deep it goes into the ground, its pixels
 export async function plantSpear(g, at = 9) {
   const me = g.me, p = me.pose, s = me.s, name = weaponOf(me);
-  if (!itemPx(me, name).length) return null;
+  const px = itemPx(me, name);
+  if (!px.length) return null;
   p.armR = 'up';
   await wait(260, g);
   Object.assign(p, { grip: EMPTY, armR: 'hold' });
-  const handle = me.y - (5.5 - SINK) * s, x = onSurface(me, me.x + at * s);   // its handle, with its butt that deep in the ground
+  const below = Math.max(...px.map(([, r]) => r)) + 0.5;                      // from its handle to its butt
+  const handle = me.y - (below - SINK) * s, x = onSurface(me, me.x + at * s);   // its handle, with its butt that deep in the ground
   const stuck = itemProp(me, name, { x, y: handle - 8 * s, angle: 0.06 });
   await animate(120, g, t => { stuck.y = handle - 8 * s * (1 - easeOut(t)); });
   fx.burst(x, me.y, s, DUST, 6, 5, 10, 300);

@@ -11,7 +11,7 @@ import * as fx from '../particles.js';
 import pumpkinhop from './pumpkinhop.js';
 import { brew, brim, hopDrop } from './mugparts.js';
 
-const PUSH = 15;                 // its pixels per push
+const PUSH = 12;                 // its pixels per push
 const GLIDE = 720;               // ms per push
 const TIP = 0.07;                // how far it tips (radians)
 const SPILL = 0.18;              // how often a drop goes over at the end of a slide
@@ -19,7 +19,7 @@ const DRIES = 2600;              // ms until its stain has dried up
 
 // A drop over the rim, and the little stain it leaves on the ground.
 function spill(me, dir) {
-  const s = me.s, at = brim(me), g = 90 * s, color = brew(me)[2], x = at.x + dir * 6 * s, vx = dir * 7 * s, vy = -24 * s;
+  const s = me.s, at = brim(me), g = 90 * s, color = brew(me)[2], x = at.x + dir * 5 * s, vx = dir * 7 * s, vy = -24 * s;
   const ground = me.y, fall = ground - s / 2 - at.y, ms = 1000 * (-vy + Math.sqrt(vy * vy + 2 * g * fall)) / g;
   fx.emit({ kind: 'square', x, y: at.y, vx, vy, g, life: ms, size: 0.9, color, fade: 1 });
   later(() => fx.emit({ kind: 'sprite', art: [[-1, 0, color], [0, 0, color], [1, 0, color], [3, 0, color]], x: x + vx * ms / 1000, y: ground - s, life: DRIES, scale: s, fade: 0.7 }), ms);

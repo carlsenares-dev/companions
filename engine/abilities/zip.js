@@ -9,14 +9,14 @@ import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 import { squish, turn } from './bounce.js';
 
-const DASH = 14;                 // its pixels per dash, at most
-const DASH_MS = 300;             // ms for a whole dash
+const DASH = 12;                 // its pixels per dash, at most
+const DASH_MS = 270;             // ms for a whole dash
 const LEAN = 0.12;               // how far it leans into a dash (radians)
 
 // A bit streaming off behind it, in its header's or its body's color.
 function bit(me, dir) {
   const s = me.s, color = me.look.color(Math.random() < 0.5 ? '@O' : '@B', 0, 0, clockNow());
-  fx.emit({ kind: 'square', x: me.x - dir * rand(6, 9) * s, y: me.y - rand(2, 10) * s, vx: -dir * rand(4, 9) * s, vy: rand(-1, 1) * s,
+  fx.emit({ kind: 'square', x: me.x - dir * rand(5, 7) * s, y: me.y - rand(1, 8) * s, vx: -dir * rand(4, 9) * s, vy: rand(-1, 1) * s,
     life: rand(220, 360), size: rand(0.4, 0.6), color, shrink: true, fade: 0.9 });
 }
 

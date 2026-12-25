@@ -4,7 +4,7 @@
 //
 // For a companion that carries a shield in front of it when it's turned (Ares's side view, a
 // hoplite's round shield): "front" in its side view says how far ahead of its middle the shield's
-// face is (its pixels), 5 if it doesn't say.
+// face is (its pixels), 4 if it doesn't say.
 
 import { wait, animate, lerp, clamp, easeOut, easeInOut, rand, pick } from '../core.js';
 import { setShape, pulse } from '../companion.js';
@@ -33,7 +33,7 @@ export default {
   label: 'Shield charge',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
-    const front = me.design.body.side?.front ?? 5;
+    const front = me.design.body.side?.front ?? 4;
     setShape(me, 'side', 'side', dir);
     await wait(220, g);
     let flight = null;
@@ -59,7 +59,7 @@ export default {
       });
       // Clang: it stops dead, and the pest goes flying.
       p.legs = 'stand';
-      const at = { x: me.x + dir * front * s, y: me.y - 6 * s };
+      const at = { x: me.x + dir * front * s, y: me.y - 5 * s };
       fx.burst(at.x, at.y, s, CLANG, 14, 13, 0, 340);
       fx.star(at.x, at.y - 3 * s, 420); fx.star(at.x + dir * 3 * s, at.y + 2 * s, 300);
       pulse(me, 'sideSquash');

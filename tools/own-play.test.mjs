@@ -111,8 +111,7 @@ test('in all our skins it plays in it looks as the companion stands there, also 
       seen++; if ((view === 'side' ? skin.body?.side : skin.body)?.variants) withLooks++;
     }
   }
-  // ("almost" has more colors than a picture can have.)
-  assert.deepEqual([...new Set(far)].filter(one => !one.startsWith('almost')), []);
+  assert.deepEqual([...new Set(far)], []);
   assert.ok(seen > 500 && withLooks > 30, `${seen} ${withLooks}`);
 });
 
@@ -134,20 +133,6 @@ test('why each rests, in one list and in the order they were given, and nothing 
 // ---------- which of them, and in which order ----------
 const bit = frozen(read('bit')), hop = madeOf(bit, 'hop', 'idle'), twelve = frozen(Array.from({ length: 12 }, (_, i) => sixOf(hop, i + 11))), off = (...ids) => Object.fromEntries(ids.map(id => [`bit.${id}`, false]));
 const WALK = frozen(madeOf(bit, 'still', 'walk', { n: 90 })), SLEEP = frozen(madeOf(bit, 'breathe', 'sleep', { n: 91 })), BUG = frozen(madeOf(bit, 'still', 'attack', { n: 92 })), picked = { walk: WALK.play.id, sleep: SLEEP.play.id, attack: BUG.play.id };
-
-const dance = file => renamed(file, { as: 'dance', times: undefined });
-
-test('dances go in after those for now and then that are on, and those that are off after both; their names are among its own dances', () => {
-  const [a, b, c, d] = twelve, ids = [a, b, c, d].map(({ play }) => play.id), animations = [dance(d), b, dance(a), c], names = ids.map(id => `bit.${id}`);
-  const { design, rests } = effective(bit, { animations }, never);
-  assert.deepEqual([idsIn(design), rests, design.moves], [[1, 2, 0, 3].map(i => ids[i]), [], { ...bit.moves, idle: [...bit.moves.idle, names[1], names[2]], dance: [names[0], names[3]] }]);
-  // (Of the same companion the order stays as it was, as long as all have room.)
-  assert.deepEqual(idsIn(effective(frozen(read('bit')), { animations, does: off(ids[1], ids[0]) }, never).design), [2, 3, 1, 0].map(i => ids[i]), 'switched off');
-  assert.ok(!('dance' in bit.moves) && !('dance' in effective(bit, { animations: [b] }, never).design.moves));
-  // More of both than have room: a dance waits before one for now and then does.
-  const many = effective(bit, { animations: [...twelve.slice(0, 6).map(dance), ...twelve.slice(6)] }, never), first = twelve.map(({ play }) => play.id);
-  assert.deepEqual([idsIn(many.design), many.rests], [[...first.slice(6), first[0]], first.slice(1, 6).map(id => ({ id, why: 'room' }))]);
-});
 
 test('the picked ones go in first, then those for now and then that are switched on, by their ids', () => {
   const animations = frozen([...twelve].reverse()), all = twelve.map(({ play }) => play.id), alone = effective(bit, { animations }, never);
@@ -183,9 +168,6 @@ test('asked before it is kept: which ones wouldn\'t have room any more, and whet
   const { out, why } = pushedOut(bit, { animations: seven, plays: {} }, renamed(sixOf(hop, 5), { as: 'attack', times: undefined, hit: 5 }));
   assert.deepEqual([why, out], [null, [all[6]]], 'one for a moment counts as picked');
   assert.deepEqual(pushedOut(bit, { animations: seven }, renamed(seven[3], { name: 'Again' })), { why: null, out: [] });
-  // A dance has room after those for now and then: it takes none of theirs.
-  assert.deepEqual(pushedOut(bit, { animations: seven }, dance(sixOf(hop, 1))), { why: 'room', out: [] });
-  assert.deepEqual(pushedOut(bit, { animations: seven.map(dance) }, sixOf(hop, 99)), { why: null, out: [all[6]] });
   assert.deepEqual(pushedOut(bit, {}, renamed(WALK, { as: 'fly', stride: undefined })), { why: 'kind', out: [] });
   // Nothing comes of asking.
   assert.equal(effective(bit, { animations: seven }, never).design.plays, before.design.plays);

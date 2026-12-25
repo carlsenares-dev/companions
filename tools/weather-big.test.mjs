@@ -337,7 +337,7 @@ const LINES = {
   'one at Still': { gets: id => desk.runtime.setCompanion(id, { activity: 'still' }), costs: false, falls: false, specks: true },
   'one that sleeps at Still': { gets: id => { desk.runtime.setCompanion(id, { activity: 'still' }); THERE.sleeps(id); }, costs: true, falls: true },
   // (Nobody there is today is too long for one of 11 of its pixels: so here smaller ones count as large.)
-  'one that is too long for it': { large: 5, r: 8, id: 'dino', gets: bare, costs: true, falls: true },
+  'one that is too long for it': { large: 5, r: 6.5, id: 'word', gets: bare, costs: true, falls: true },
 };
 for (const [who, { id = 'bit', r = 13, large = hits.large, gets = () => {}, host = {}, costs, falls, specks = costs }] of Object.entries(LINES)) {
   test(`${who} isn't taken along: the ball goes on${costs ? ', a share slower' : ''}`, async () => {
@@ -504,8 +504,8 @@ test('one that is on somebody\'s back or in the air by what the runtime saw at t
 test('one that only just fits doesn\'t dip into the ground either while it gets in', async () => {
   const was = hits.large;
   hits.large = 5;
-  await rolls('dino', 9.05, { gets: bare }).finally(() => { hits.large = was; });
-  const me = desk.me('dino'), deep = [];
+  await rolls('word', 7.05, { gets: bare }).finally(() => { hits.large = was; });
+  const me = desk.me('word'), deep = [];
   await desk.until(() => ball().rider);
   while (ball() && !(inside() && desk.world.now > ball().since + 2 * riding.draws)) { await desk.play(1); deep.push(lowestOf(me) - TOP); }
   assert.ok(inside() && Math.max(...deep) < 1.1, `${deep}`);

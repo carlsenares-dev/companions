@@ -62,11 +62,11 @@ export async function heal(gA, gF) {
 
 // Alone: a moment in his own sunbeam.
 async function bask(g) {
-  const me = g.me, s = me.s, beam = sunbeam(me, () => ({ x: me.x, y: me.y }), { w: 14 });
+  const me = g.me, s = me.s, beam = sunbeam(me, () => ({ x: me.x, y: me.y }), { w: 12 });
   try {
     await animate(500, g, t => { beam.alpha = t; });
     me.pose.eyes = 'closed';
-    motes(me, me.x, me.y - 10 * s, { n: 8, spread: 6 });
+    motes(me, me.x, me.y - 7 * s, { n: 8, spread: 5 });
     await wait(1600, g);
     me.pose.eyes = 'center';
     await animate(500, g, t => { beam.alpha = 1 - t; });

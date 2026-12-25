@@ -43,7 +43,7 @@ export default {
         mote(me, me.x, me.y - 2 * me.s);
       });
       const q = goal(); Object.assign(me, { x: q.x, y: q.y, s: s1 });
-      sparkle(me, me.x, me.y - 8 * me.s, 10, 6);
+      sparkle(me, me.x, me.y - 7 * me.s, 10, 6);
       await animate(180, g, t => { me.alpha = t; });
       setShape(me, 'normal', 'front');
       p.armL = 'head'; p.armR = 'side'; p.eyes = 'closed';

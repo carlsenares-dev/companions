@@ -35,7 +35,7 @@ export const inkOf = me => me.look.eyes?.iris || me.look.eye || '#1B2A40';
 // A flip, like a split-flap letter turning over: it folds flat toward its middle, change() makes it
 // something else (another letter, another typeface) at the flattest moment, a few specks flying
 // off, and it unfolds again.
-const FOLD = [4, 8, 12, 8, 4, 0];        // rows folded away in each step
+const FOLD = [3, 6, 9, 6, 3, 0];        // rows folded away in each step
 export async function flip(g, change, { ms = 40 } = {}) {
   const me = g.me, base = me.view === 'side' ? me.shapes.side : me.shapes.normal, s = me.s, jump = me.jump;
   let changed = false;
@@ -46,7 +46,7 @@ export async function flip(g, change, { ms = 40 } = {}) {
         change(); changed = true;
         const y = me.y - jump - (base.bh / 2) * s;
         for (let j = 0; j < 5; j++) {
-          fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: y + rand(-1, 1) * s, vx: rand(-6, 6) * s, vy: rand(-6, -2) * s,
+          fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: y + rand(-1, 1) * s, vx: rand(-6, 6) * s, vy: rand(-6, -2) * s,
             life: rand(220, 360), size: rand(0.4, 0.7), color: j % 2 ? '#FFFFFF' : colorOf(me, 'L'), shrink: true, fade: 0.9 });
         }
       }
@@ -85,12 +85,12 @@ export function caretProp(me, x, y, h) {
 // dark edges and underside, its bottom middle at (x, y), squashed `flat` rows, drawn in front.
 export function dotProp(me, n) {
   const dot = { kind: 'glyphDot', owner: me, x: me.x, y: me.y, n, flat: 0, alpha: 1, drawFront(now) {
-    const ctx = env.ctx, s = me.s, w = dot.n + dot.flat, h = dot.n - dot.flat;
+    const ctx = env.ctx, s = me.s, w = dot.n + dot.flat, h = dot.n - dot.flat, foot = Math.max(2 + w % 2, w - 4);
     const x = Math.round(dot.x - (w / 2) * s), y = Math.round(dot.y - (h + 1) * s), a = ctx.globalAlpha;
     ctx.globalAlpha = a * dot.alpha;
     const rect = (c, r, cw, rh, k) => { ctx.fillStyle = colorOf(me, k, now); ctx.fillRect(x + c * s, y + r * s, cw * s, rh * s); };
     rect(1, 0, w - 2, 1, 'L'); rect(0, 1, w - 1, h - 2, 'B'); rect(0, 1, 1, h - 2, 'L');
-    rect(w - 1, 1, 1, h - 2, 'D'); rect(1, h - 1, w - 2, 1, 'D'); rect(2, h, w - 4, 1, 'd');
+    rect(w - 1, 1, 1, h - 2, 'D'); rect(1, h - 1, w - 2, 1, 'D'); rect((w - foot) / 2, h, foot, 1, 'd');
     ctx.globalAlpha = a;
   } };
   props.add(dot);

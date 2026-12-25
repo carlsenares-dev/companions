@@ -15,7 +15,7 @@ import { turnTo } from './jump.js';
 import { tuckIn, tremble, comeOut } from './snailshell.js';
 import { leave } from './trail.js';
 
-const SLICK = 13;                    // how far its slick spreads in front of its shell, its pixels
+const SLICK = 11;                    // how far its slick spreads in front of its shell, its pixels
 
 export default {
   label: 'Hides in its shell',

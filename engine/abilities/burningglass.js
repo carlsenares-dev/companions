@@ -18,7 +18,7 @@ function light(me, lens, focus) {
   const o = { kind: 'sunbeam', owner: me, on: 0, alpha: 1 };
   o.drawFront = now => {
     if (o.on <= 0) return;
-    const { x, y } = lens.at(), q = focus(), s = me.s, r = 6.5 * s, ctx = env.ctx, away = -me.face * 0.45 * y;
+    const { x, y } = lens.at(), q = focus(), s = me.s, r = 5.5 * s, ctx = env.ctx, away = -me.face * 0.45 * y;
     ctx.save(); ctx.fillStyle = SUN;
     ctx.globalAlpha = 0.24 * o.on;
     ctx.beginPath(); ctx.moveTo(x - r + away, 0); ctx.lineTo(x + r + away, 0); ctx.lineTo(x + r, y); ctx.lineTo(x - r, y); ctx.fill();
@@ -51,7 +51,7 @@ export default {
     try {
       setShape(me, 'side', 'side', dir);
       p.eyes = 'center';
-      const held = () => ({ x: me.x + dir * 10 * s, y: me.y - 15 * s });
+      const held = () => ({ x: me.x + dir * 8 * s, y: me.y - 12 * s });
       const over = () => (duel ? eyeOf(mite.foe, -dir) : { x: mite.x, y: mite.y - 2.5 * s });
       let k = 1;
       lens = bigLens(me, () => { const a = held(), b = over(); return { x: lerp(a.x, b.x, k), y: Math.min(lerp(a.y, b.y, k), me.y - 5 * s) }; });
@@ -69,7 +69,7 @@ export default {
       // The spot of light, from his own shoes on.
       let m = 0;
       let gone = null;
-      const spot = () => { if (gone) return gone; const up = topOf(mite); return { x: lerp(me.x + dir * 7 * s, up.x - dir * (duel ? 0 : 1.5 * s), m), y: groundOf(mite) - m * m * (duel ? up.h * 0.45 : up.h) }; };
+      const spot = () => { if (gone) return gone; const up = topOf(mite); return { x: lerp(me.x + dir * 6 * s, up.x - dir * (duel ? 0 : 1.5 * s), m), y: groundOf(mite) - m * m * (duel ? up.h * 0.45 : up.h) }; };
       sun = light(me, lens, spot);
       await animate(duel ? 120 : 260, g, t => { sun.on = t; });
       await animate(duel ? 260 : 800, g, t => { m = easeOut(t); });

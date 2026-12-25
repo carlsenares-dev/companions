@@ -25,7 +25,7 @@ const ours = read('companions/index.json').map(id => read(`companions/${id}/desi
 const made = Array.from({ length: Number(process.env.DRAWINGS) || 200 }, (_, seed) => (seed % 2 ? anySource : anyWalker)(seed)).flatMap((source, seed) => { const { design } = build(source); return design ? [{ design, source, seed }] : []; });
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const idOf = n => `my-${String(n).padStart(12, '0')}`, ONE = idOf(1);
-const FIELDS = { idle: { times: 1 }, walk: { stride: 3 }, attack: { hit: 0 }, sleep: {}, fly: {}, dance: {} };
+const FIELDS = { idle: { times: 1 }, walk: { stride: 3 }, attack: { hit: 0 }, sleep: {}, fly: {} };
 // Pictures as a play the check of files has nothing to say about.
 function play(arts, letters, { as = 'idle', view = 'front', id = ONE, ...more } = {}) {
   const got = cleanPlay({ id, name: 'Test', as, view, ...FIELDS[as], pictures: arts.map(art => (Array.isArray(art) ? { art, ms: 200 } : { ms: 200, ...art })), ...more }, letters);
@@ -58,9 +58,9 @@ test('there and back: standing as a picture, it looks as it stands', () => {
     if (all.length) odd.set(name, all.join());
   };
   for (const design of ours) for (const view of VIEWS) back(design, view, `${design.id} ${view}`);
-  // The clock's hands go round over every picture, and the light of the mantis shrimp flickers in them too. In "robot" an
-  // arm hides a square of an eye: the engine would draw it, so what is painted stays.
-  assert.deepEqual(Object.fromEntries(odd), { 'robot side': 'eyes', 'mantis-shrimp front': 'squares', 'mantis-shrimp side': 'squares', 'clock front': 'squares' });
+  // The clock's hands go round over every picture, and the light of the mantis shrimp flickers in them too. (Where an arm
+  // hides a square of an eye, what is painted would stay, as the engine would draw all of it. None of ours stands like that now.)
+  assert.deepEqual(Object.fromEntries(odd), { 'mantis-shrimp front': 'squares', 'mantis-shrimp side': 'squares', 'clock front': 'squares' });
   odd.clear();
   for (const { design, source, seed } of made) for (const view of VIEWS) for (const colors of [undefined, source.colors]) back(design, view, `made ${seed} ${view}`, colors);
   assert.deepEqual([...odd].filter(([, what]) => what !== 'eyes'), []);
@@ -131,7 +131,7 @@ test('behind the eyes comes the color the picture has there, also when that is a
     if (!art || !parts.eyes.length) continue;
     const its = new Set(parts.eyes.flat().map(String)), red = art.map((row, r) => [...row].map((ch, c) => (ch === '.' || its.has(`${c},${r}`) ? ch : '0')).join('')), all = { ...colors, 0: '#e01818' };
     const { design: laid } = layPlays(design, [play([red], all, { view })], { colors: all }), look = looksIn(laid, view)[`${ONE}-0`];
-    if (!look.eyes.length) continue;                                                // (robot: an arm lies over an eye)
+    if (!look.eyes.length) continue;                                                // (an arm lies over an eye)
     const under = look.art.flatMap((row, r) => [...row].filter((ch, c) => its.has(`${c},${r}`))).filter(ch => ch !== '.');
     assert.deepEqual([...new Set(under)].map(ch => laid.body.palette[ch].toLowerCase()), under.length ? ['#e01818'] : [], `${design.id} ${view}`);
     seen++;
@@ -206,7 +206,7 @@ test('ours as they stand, in each skin of their own: a picture shuts its eyes as
     const { art, colors, follows, parts } = standingFigure(design, view) || {};
     if (!parts?.eyes.length) continue;
     const { design: laid } = layPlays(design, [play([art], colors, { view })], { colors, follows }), { design: still, pose } = standsAtRest(design, view), eyes = parts.eyes.flat().map(([c, r]) => `${c - Math.floor(art[0].length / 2)},${r - art.length + 1}`);
-    if (looksIn(laid, view)[`${ONE}-0`].eyes?.length === 0) continue;              // (robot from the side: painted in)
+    if (looksIn(laid, view)[`${ONE}-0`].eyes?.length === 0) continue;              // (an arm lies over an eye: painted in)
     for (const key of ['original', ...Object.entries(design.skins || {}).filter(([, { body }]) => !body).map(([skin]) => skin)]) {
       const worn = lookFor(design, key), rest = laidFlat(buildCompanion(still, { ...pose, eyes: 'closed' }, 0), worn), low = figureOf(design, view).lowest, was = new Map([...rest.values()].map(({ c, r, tag }) => [`${c},${r - low}`, colorOf(tag, c, r, 0, worn).slice(0, 7).toLowerCase()]));   // (glitter goes by the place)
       const is = shown(laid, 0, { look: lookFor(laid, key), pose: { eyes: 'closed', time: noon } });
@@ -327,7 +327,7 @@ test('all of ours: their eyes, a hat, clothes and what a skin adds go with the b
       PLACES.forEach((by, i) => assert.equal(differ(at(i), shift(first, by)), 0, `${design.id} ${view} ${JSON.stringify(pose)} ${by}`));
     }
   }
-  assert.deepEqual(stiff, ['robot side']);                        // (an arm lies over its eye)
+  assert.deepEqual(stiff, []);                                    // (one with an arm over its eye would be)
   assert.ok(seen > 150, String(seen));
 });
 
@@ -533,7 +533,7 @@ test('no letter that something else is drawn for now and then, nor one that can 
 });
 
 test('a limb keeps the color it has in a skin of its own, also when the body has the same one', () => {
-  const pink = '#ff70b0', panda = byId('panda'), rosy = { ...panda, skins: { ...panda.skins, rosy: { label: 'Rosy', colors: { legs: pink } } } }, { art, colors, follows, parts } = standingFigure(rosy, 'front');
+  const pink = '#ff70b0', android = byId('android'), rosy = { ...android, skins: { ...android.skins, rosy: { label: 'Rosy', colors: { legs: pink } } } }, { art, colors, follows, parts } = standingFigure(rosy, 'front');
   const { design, left } = layPlays(rosy, [play([art], colors)], { colors, follows }), count = look => [...shown(design, 0, { look }).values()].filter(color => color === pink).length;
   assert.deepEqual([left, cleanDesign(design).notes], [[], cleanDesign(rosy).notes]);
   assert.equal(count(lookFor(design, 'rosy')), art.join('').split(Object.keys(follows).find(ch => follows[ch] === 'legs')).length - 1);
@@ -561,11 +561,9 @@ test('ours in each skin of their own: as a picture they have the colors they hav
       if (n) odd.set(`${design.id} ${view}`, Math.max(n, odd.get(`${design.id} ${view}`) || 0));
     }
   }
-  // "almost" has more letters than a figure at rest gets, two have what goes on over every picture, "robot" keeps its painted
-  // eyes from the side, and a thin arm behind the body is a shade darker, which only a color of its own can be.
-  const { 'almost front': a, 'almost side': b, ...others } = Object.fromEntries(odd);
-  assert.ok(a && b && seen > 800);
-  assert.deepEqual(others, { 'robot side': 9, 'ghost side': 1, 'mantis-shrimp front': 8, 'mantis-shrimp side': 8, 'cassette side': 1, 'clock front': 6, 'mail side': 1, 'steam side': 1 });
+  // Two have what goes on over every picture, and a thin arm behind the body is a shade darker, which only a color of its own can be.
+  assert.ok(seen > 800);
+  assert.deepEqual(Object.fromEntries(odd), { 'ghost side': 1, 'mantis-shrimp front': 8, 'mantis-shrimp side': 8, 'cassette side': 1, 'clock front': 6, 'mail side': 1, 'steam side': 1 });
 });
 
 // ---------- looks ----------
@@ -697,7 +695,7 @@ test('one of ours that has more than the check lets anybody have: only the pictu
   const colors = { b: '#abcdef' };
   for (const id of ['ares', 'slime', 'medusa', 'goldfish', 'duck', 'jellyfish', 'cupid']) {
     const design = frozen(byId(id)), w = design.body.art[0].length, h = design.body.art.length, floats = ['jellyfish', 'cupid'].includes(id), pair = (w, h) => [Array(h).fill('b'.repeat(w)), Array(h).fill(`${'b'.repeat(w - 1)}.`)];
-    const plays = ['walk', 'fly', 'idle', 'dance'].map((as, k) => play(pair(w, h), colors, { as, id: idOf(k) })), { design: laid, left } = layPlays(design, plays, { colors });
+    const plays = ['walk', 'fly', 'idle'].map((as, k) => play(pair(w, h), colors, { as, id: idOf(k) })), { design: laid, left } = layPlays(design, plays, { colors });
     assert.deepEqual(left, [{ id: idOf(floats ? 0 : 1), why: 'kind' }], id);
     const { plays: _, body, ...rest } = laid, { body: own, ...others } = design;
     assert.deepEqual([rest, body.art, Object.keys(own.variants || {})], [others, own.art, Object.keys(body.variants).filter(name => !isPicture(name))]);
@@ -720,7 +718,7 @@ test('heaps of plays by chance: the check takes the design without a word, the s
     const letters = Object.keys(colors);
     if (!letters.length) continue;
     const plays = Array.from({ length: pick([1, 2, 3, 17]) }, (_, k) => {
-      const as = pick(['idle', 'dance', 'idle', 'walk', 'fly', 'sleep', 'attack']), view = pick(VIEWS), main = (view === 'side' ? design.body.side?.art : design.body.art) ?? ['KKKK'], stand = stands[view]?.art;
+      const as = pick(['idle', 'idle', 'idle', 'walk', 'fly', 'sleep', 'attack']), view = pick(VIEWS), main = (view === 'side' ? design.body.side?.art : design.body.art) ?? ['KKKK'], stand = stands[view]?.art;
       const w = as === 'fly' && chance(0.8) ? main[0].length : Math.max(4, Math.min(48, pick([main[0].length, main[0].length + 2, 47, 48, whole(4, 24)]))), h = as === 'fly' && chance(0.8) ? main.length : pick([main.length, 48, whole(2, 24)]), holes = pick([0, 0.4, 0.99]);
       // (Noise, or the standing one a little moved, with a few squares painted over.)
       const picture = () => { const cells = Array.from({ length: h }, () => Array.from({ length: w }, () => (stand && holes || chance(holes) ? '.' : pick(letters)))), left = Math.floor(w / 2) - Math.floor((stand?.[0].length ?? 0) / 2) + whole(-2, 2), top = h - (stand?.length ?? 0) - whole(0, 2);

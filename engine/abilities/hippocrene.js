@@ -16,8 +16,8 @@ import { column, ripple, drops } from './water.js';
 import { speck } from './twinkle.js';
 import { rear } from './thunderhooves.js';
 
-const R = 8;                     // the spring's size: its water reaches this many of his pixels either side
-const AHEAD = 16;                // its middle, this many of his pixels in front of him
+const R = 7;                     // the spring's size: its water reaches this many of his pixels either side
+const AHEAD = 13;                // its middle, this many of his pixels in front of him
 
 export default {
   label: 'Strikes a spring from the ground',
@@ -59,7 +59,7 @@ export default {
       // He drinks.
       await animate(500, g, t => { p.nod = easeInOut(t); });
       for (let k = 0; k < 3; k++) {
-        ripple(me, me.x + side * 10 * s, y(), water, 6);
+        ripple(me, me.x + side * 8 * s, y(), water, 6);
         await animate(420, g, t => { p.nod = 0.9 + 0.1 * Math.cos(t * Math.PI * 2); });
       }
       await animate(380, g, t => { p.nod = 1 - easeInOut(t); });

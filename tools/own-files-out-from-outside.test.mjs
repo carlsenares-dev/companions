@@ -230,7 +230,7 @@ for (const other of ['preview', 'app']) both(`Saved here and taken in on another
   try {
     const guest = await finish(there.open());
     let n = 0;
-    for (const companion of [BIT, CLAWD, JELLY]) for (const [what, as] of [['skins'], ['animations', companion === JELLY ? 'fly' : 'walk'], ['animations', 'sleep'], ['animations', 'attack'], ['animations', 'idle'], ['animations', 'dance']]) {
+    for (const companion of [BIT, CLAWD, JELLY]) for (const [what, as] of [['skins'], ['animations', companion === JELLY ? 'fly' : 'walk'], ['animations', 'sleep'], ['animations', 'attack'], ['animations', 'idle']]) {
       const id = idFor(++n), made = fileFor(what, 200 + n, id, { companion, as, name: `Nr ${n}` });
       await takes(finish, window, made);
       const { text } = await finish(fileOut(w, window, what, companion, id));
@@ -240,11 +240,11 @@ for (const other of ['preview', 'app']) both(`Saved here and taken in on another
         assert.equal(there.chosen(companion).skin, 'original', 'it is only kept, until somebody puts it on');
         accepted(await finish(guest.skins.wear(companion, id)), id);
         assert.deepEqual([there.chosen(companion).skin, guest.skins.list(companion).skins.map(row => [row.id, row.worn, row.look])], [id, [[id, true, null]]]);
-      } else if (as === 'idle' || as === 'dance') {
-        // (One for now and then and a dance play as soon as they're here, and can be switched off.)
-        assert.deepEqual([rowOf(guest, companion, id).on, guest.playing(companion, as)], [true, [id]]);
+      } else if (as === 'idle') {
+        // (One for now and then plays as soon as it's here, and can be switched off.)
+        assert.deepEqual([rowOf(guest, companion, id).on, guest.playing(companion, 'idle')], [true, [id]]);
         accepted(await finish(guest.animations.turn(companion, id, false)), id);
-        assert.deepEqual([rowOf(guest, companion, id).on, guest.playing(companion, as)], [false, []]);
+        assert.deepEqual([rowOf(guest, companion, id).on, guest.playing(companion, 'idle')], [false, []]);
       } else {
         assert.deepEqual(guest.playing(companion, as), [], 'until somebody picks it');
         const answer = accepted(await finish(guest.animations.pick(companion, as, id)), id);

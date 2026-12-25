@@ -1,5 +1,5 @@
 // Animations somebody makes for a companion (maker/own-animations.js), by chance: one or two windows make, change, use, pick, switch,
-// rename, replace, discard, delete and bring back the same few, for all six moments, and choose a skin in between, while requests are refused
+// rename, replace, discard, delete and bring back the same few, for all five moments, and choose a skin in between, while requests are refused
 // or answered late and in another order, and changes are told late and twice. Any window can be closed at any moment.
 //   node --test tools/own-animations-chance.test.mjs                    some sequences: seconds
 //   PLAY_RUNS=500 node --test tools/own-animations-chance.test.mjs      so many (PLAY_START: the first one's number)
@@ -14,7 +14,7 @@ import { colored, settle, skinWindows } from './lib/skin-windows.mjs';   // (fir
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { lastChosen } from './lib/last-chosen.mjs';
-import { inPlay, inPlayDraft, moved, whichPlay } from './lib/play-windows.mjs';
+import { FIVE, inPlay, inPlayDraft, moved, whichPlay } from './lib/play-windows.mjs';
 import { readDraft, writeDraft } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
@@ -24,8 +24,8 @@ mock.timers.enable({ apis: ['setTimeout'] });
 // (The ids are by chance too, and in the order of the lists: the same ones each time a sequence is played.)
 let byId = Math.random;
 mock.method(globalThis.crypto, 'getRandomValues', bytes => bytes.map(() => Math.floor(byId() * 256)));
-const BIT = 'bit', IDLE = 'idle', MOMENTS = ['walk', 'fly', 'sleep', 'attack'], ALL = [...MOMENTS, IDLE], isSwitched = as => as === IDLE || as === 'dance', SKINS = ['my-0000000000s1', 'my-0000000000s2'], refusal = () => Object.assign(new Error('write-failed'), { code: 'write-failed' });
-const switchOf = id => `does:${BIT}.${id}`, slotOf = (as, id) => (isSwitched(as) ? switchOf(id) : as);
+const BIT = 'bit', IDLE = 'idle', MOMENTS = FIVE.filter(as => as !== IDLE), SKINS = ['my-0000000000s1', 'my-0000000000s2'], refusal = () => Object.assign(new Error('write-failed'), { code: 'write-failed' });
+const switchOf = id => `does:${BIT}.${id}`, slotOf = (as, id) => (as === IDLE ? switchOf(id) : as);
 const valueIn = ({ skin = 'original', plays = {}, does = {} } = {}, slot) => (slot === 'skin' ? skin : slot.startsWith('does:') ? does[slot.slice(5)] !== false : plays[slot] ?? null);
 
 // Every number is painted on the one its window had. At each step whatever was confirmed as kept has to be on the disk, itself or
@@ -34,8 +34,6 @@ const valueIn = ({ skin = 'original', plays = {}, does = {} } = {}, slot) => (sl
 async function byChance(seed) {
   byId = randomFrom(seedOf(`ids ${seed}`));
   const random = randomFrom(seedOf(`animations ${seed}`)), chance = p => random() < p, one = list => list[Math.floor(random() * list.length)], most = WINDOWS ?? 1 + (seed % 2);
-  // (Of those for now and then some are dances, by chance of its own: each number stays the sequence it was.)
-  const dances = randomFrom(seedOf(`dances ${seed}`)), moment = () => { const as = one(ALL); return as === IDLE && dances() < 0.4 ? 'dance' : as; };
   const trail = [], waiting = [];                              // waiting: { key, go }, what can happen next; those with the same key in order
   let calm = false, clock = 0, isCrossed = false;
   const sometime = (key = null) => (calm && !waiting.length ? Promise.resolve() : new Promise(go => waiting.push({ key, go })));
@@ -103,7 +101,7 @@ async function byChance(seed) {
       return promise.then(answer => {
         Object.assign(it, { answered: ++clock, isRefused: !!answer.refused, isIt: !answer.refused && (it.slot.startsWith('does:') ? answer.on === it.value : answer.on ?? answer.worn ?? false) });
         // (It went on as one of its own.)
-        if (it.used && answer.id) { it.id = answer.id; it.slot = slotOf(it.as, answer.id); if (!isSwitched(it.as)) it.value = answer.id; }
+        if (it.used && answer.id) { it.id = answer.id; it.slot = slotOf(it.as, answer.id); if (it.as !== IDLE) it.value = answer.id; }
         return answer;
       });
     };
@@ -118,9 +116,9 @@ async function byChance(seed) {
     };
     const rows = () => animations.list(BIT), kept = () => one([...rows().animations, null]);
     return {
-      fresh() { const as = moment(); animations.open(BIT, { as }).then(({ id }) => { if (id && !window.closed) { has = { id, n: null, as, name: one(['', 'Hop', 'Nap']) }; color(); } }); },
+      fresh() { const as = one(FIVE); animations.open(BIT, { as }).then(({ id }) => { if (id && !window.closed) { has = { id, n: null, as, name: one(['', 'Hop', 'Nap']) }; color(); } }); },
       color() { if (has) color(); },
-      moment() { if (has) { has.as = moment(); color(); } },
+      moment() { if (has) { has.as = one(FIVE); color(); } },
       open() {
         const { animations: ours, drafts } = rows(), id = one([...ours, ...drafts, { id: null }]).id;
         if (id) { has = null; animations.open(BIT, { animation: id }).then(({ id: its, editor }) => { if (editor) has = { id: its, n: whichPlay(editor), as: editor.play.as, name: editor.name }; }); }
@@ -128,17 +126,17 @@ async function byChance(seed) {
       use() {
         if (!has) return;
         const mine = has;
-        if (chance(0.3)) mine.as = moment();
+        if (chance(0.3)) mine.as = one(FIVE);
         const { n, as } = mine;
         using.set(n, (using.get(n) ?? 0) + 1);
-        chooses(slotOf(as, mine.id), isSwitched(as) ? true : mine.id, animations.use(BIT, mine.id, { ...moved(n, mine.id, as), name: mine.name }), { used: n, id: mine.id, from: mine.id, as }).then(answer => {
+        chooses(slotOf(as, mine.id), as === IDLE ? true : mine.id, animations.use(BIT, mine.id, { ...moved(n, mine.id, as), name: mine.name }), { used: n, id: mine.id, from: mine.id, as }).then(answer => {
           follow(mine, answer);
           if (['kept', 'as-new'].includes(answer.became)) confirmed.add(n);
           using.set(n, using.get(n) - 1);
         });
       },
-      pick() { const it = kept(); if (!isSwitched(it?.as)) { const as = it?.as ?? one(MOMENTS); chooses(as, it?.id ?? null, animations.pick(BIT, as, it?.id ?? null)); } },
-      turn() { const it = one([...rows().animations.filter(({ as }) => isSwitched(as)), null]), on = chance(0.5); if (it) chooses(switchOf(it.id), on, animations.turn(BIT, it.id, on)); },
+      pick() { const it = kept(); if (it?.as !== IDLE) { const as = it?.as ?? one(MOMENTS); chooses(as, it?.id ?? null, animations.pick(BIT, as, it?.id ?? null)); } },
+      turn() { const it = one([...rows().animations.filter(({ as }) => as === IDLE), null]), on = chance(0.5); if (it) chooses(switchOf(it.id), on, animations.turn(BIT, it.id, on)); },
       wear() { const id = one([...SKINS, null]); chooses('skin', id ?? 'original', skins.wear(BIT, id)); },
       rename() { const it = kept(); if (it) animations.rename(BIT, it.id, one(['Hop', 'Nap', 'Kick'])); },
       remove() { const it = kept(); if (it) asks(removed, asking(animations.remove(BIT, it.id)), { id: it.id }).then(({ rev }) => { if (rev) gone.push([it.id, rev]); }); },
