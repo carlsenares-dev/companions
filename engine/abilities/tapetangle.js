@@ -36,7 +36,7 @@ function tangleProp(me) {
 }
 
 export default {
-  label: 'Tape mess',
+  label: 'Gets its tape in a tangle',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

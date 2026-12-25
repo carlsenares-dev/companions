@@ -31,7 +31,7 @@ function dotProp(me, x, y) {
 }
 
 export default {
-  label: 'Hunts red dot',
+  label: 'Hunts a red dot',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

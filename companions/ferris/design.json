@@ -56,7 +56,6 @@
       "color": "#E04500",
       "splay": { "hip": 9, "reach": [-5, -4, -3, 3, 4, 5] }
     },
-    "clothesRow": 9,
     "head": { "cols": [3, 12], "top": 1 },
     "variants": {
       "tucked": {

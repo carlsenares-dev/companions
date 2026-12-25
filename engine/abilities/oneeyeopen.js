@@ -29,7 +29,7 @@ async function dig(g, mound, to, ms) {
 const bury = me => { if (me.burrow) props.delete(me.burrow); me.burrow = null; me.sink = 0; };
 
 export default {
-  label: 'One eye open',
+  label: 'Sleeps with one eye open',
   sleep: {
     // The z's come from the eye that's asleep.
     zeds: me => ({ x: me.x + (me.pose.variant === 'winkl' ? 5 : -3) * me.s, y: me.y - 6 * me.s }),

@@ -39,7 +39,7 @@ function flyingShield(me, name) {
 }
 
 export default {
-  label: 'Shield throw',
+  label: 'Throws its shield',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, name = me.design.body.arms?.gripL || 'aspis';

@@ -48,7 +48,7 @@ const drops = (x, y, s, color, n, power) => {
 };
 
 export default {
-  label: 'Hops on air',
+  label: 'Skips across like a flat stone',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

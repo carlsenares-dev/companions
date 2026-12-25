@@ -121,7 +121,7 @@ export async function oops(gF, gB) {
 }
 
 export default {
-  label: 'Wrong snack',
+  label: 'Snaps up the bee by mistake',
   partners: ['bee'],
   async idle(g) {
     const me = g.me;

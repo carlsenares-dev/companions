@@ -18,7 +18,7 @@ const patting = (me, now) => (now - me.napFrom) % EVERY - (EVERY - PATS);
 const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), rot: lerp(a.rot, b.rot, k) });
 
 export default {
-  label: 'Holds own hand',
+  label: 'Sleeps holding his own hand',
   sleep: {
     zeds: me => ({ x: me.x + me.face * 6.5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {

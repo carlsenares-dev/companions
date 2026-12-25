@@ -44,7 +44,7 @@ async function scratch(g, dir, foot) {
 }
 
 export default {
-  label: 'Finds popcorn',
+  label: 'Scratches up corn that pops',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -26,7 +26,7 @@ function bezier([a, b, c, d], t) {
 const roughLength = ([a, b, c, d]) => (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - b.x, c.y - b.y) + Math.hypot(d.x - c.x, d.y - c.y) + Math.hypot(d.x - a.x, d.y - a.y)) / 2;
 
 export default {
-  label: 'Storm ride',
+  label: 'Rides a storm cloud',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

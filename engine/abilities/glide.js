@@ -15,7 +15,7 @@ export const rippleLook = me => GLIDE[Math.floor((me.pose.stride || 0) * 1.3) % 
 export const tailEnd = me => me.x - (me.view === 'side' ? me.face : 0) * (me.shape.bw / 2 - 2) * me.s;
 
 export default {
-  label: 'Glides',
+  label: 'Glides along, leaving a sparkly trail',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();     // already there

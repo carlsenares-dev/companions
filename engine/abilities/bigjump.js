@@ -17,7 +17,7 @@ const PAD = 20;                  // a stretch of ground to land on in between (i
 const fadeOut = (g, o) => animate(300, g, t => { o.alpha = 1 - t; }).finally(() => props.delete(o));
 
 export default {
-  label: 'Big jump',
+  label: 'A big jump',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     const end = spotPoint(me, spot);

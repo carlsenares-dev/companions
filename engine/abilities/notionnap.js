@@ -23,7 +23,7 @@ function toggle(me) {
 }
 
 export default {
-  label: 'Folds up',
+  label: 'Collapses its page to sleep',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, n = toggle(me);

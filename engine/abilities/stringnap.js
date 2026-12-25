@@ -46,7 +46,7 @@ function cross(me) {
 const limp = me => { Object.assign(me.pose, { armL: LIMP, armR: LIMP, legs: 'stand', sit: false }); };
 
 export default {
-  label: 'Puppet nap',
+  label: 'Hangs from his strings',
   sleep: {
     zeds: me => ({ x: me.x + 7 * me.s, y: headTop(me) + 4 * me.s }),
     async fallAsleep(g) {

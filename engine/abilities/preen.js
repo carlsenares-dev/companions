@@ -7,7 +7,7 @@ import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 
 export default {
-  label: 'Cleans feathers',
+  label: 'Preens',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, v = me.design.body.side?.variants;
     if (me.anchor?.rest !== 'stand' || !v?.preen || !v.preen2) return;

@@ -131,7 +131,7 @@ async function runDown({ face }, g, from) {
 }
 
 export default {
-  label: 'Runs up walls',
+  label: 'Runs up and down the sides of windows',
 
   // A small jump: a leap when it goes somewhere, a hop on the spot facing you.
   async hop(target, g, toScale) {

@@ -115,7 +115,7 @@ const WAYS = {
 const noseOrTop = me => (me.design.body.nose ? noseOf(me) : { x: me.x, y: me.bbox ? me.bbox.t : me.y - 14 * me.s });
 
 export default {
-  label: 'Melts snow',
+  label: 'Melts the snow around it',
   async snow(g) {
     const { me } = g, p = me.pose, snow = isHot(me) && snowUnder(g), way = WAYS[me.design.id];
     if (!snow || !way) return false;

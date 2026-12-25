@@ -63,6 +63,6 @@ export function faceOf(me, { loose = frameless(me), hung = !!me.hungOn && props.
 }
 
 export default {
-  label: 'Watches you',
+  label: 'Never takes her eyes off you',
   swap: me => faceOf(me),
 };

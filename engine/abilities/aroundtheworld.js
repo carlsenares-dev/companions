@@ -17,7 +17,7 @@ const BLOW = 0.42;               // where in the second round it hits (radians p
 const APART = 13;                // how far from the pest it starts, its pixels
 
 export default {
-  label: 'Big loop',
+  label: 'Around the world',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     let str = null, y0 = me.y;

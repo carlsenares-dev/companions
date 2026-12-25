@@ -345,7 +345,7 @@
       }
     },
     "plastic": {
-      "label": "Plastic",
+      "label": "From the hardware store",
       "colors": {
         "M": "#F0476B", "L": "#FF86A0", "D": "#BE2B50", "d": "#BE2B50", "B": "#FFFFFF", "h": "#FFFFFF", "e": "#BE2B50", "R": "#FFD23F",
         "r": "#FFFFFF", "Y": "#35C6E8", "y": "#1E97BC", "W": "#FFD23F", "w": "#D9A71E", "V": "#5BD68A", "v": "#36A865", "X": "#7C5CFF",

@@ -269,7 +269,7 @@
   "outfits": ["head"],
   "skins": {
     "ink": {
-      "label": "Ink drawing",
+      "label": "Magazine drawing",
       "colors": {
         "H": "#D8D4CA",
         "h": "#8E8B87",
@@ -309,7 +309,7 @@
       }
     },
     "hound": {
-      "label": "Moor at night",
+      "label": "Night on the moor",
       "colors": {
         "H": "#3E4C63",
         "h": "#2C374B",
@@ -349,7 +349,7 @@
       }
     },
     "carbuncle": {
-      "label": "Blue jewel",
+      "label": "Blue Carbuncle",
       "colors": {
         "H": "#4E86D8",
         "h": "#2F62B4",

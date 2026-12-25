@@ -16,7 +16,7 @@ const HEAP = 4;                  // how high the heap is in front of it, its pix
 const nests = new WeakMap();
 
 export default {
-  label: 'Nest nap',
+  label: 'Burrows into its bedding to sleep',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (1 - me.sink) * (me.shape.bh + me.shape.leg) * me.s }),
     async fallAsleep(g) {

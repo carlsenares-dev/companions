@@ -48,7 +48,7 @@ export async function nodOff(g, ms = 2600) {
 }
 
 export default {
-  label: 'Yawns',
+  label: 'Yawns an enormous yawn',
   async idle(g) {
     const me = g.me;
     standHere(me);

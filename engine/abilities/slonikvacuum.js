@@ -47,7 +47,7 @@ async function suckIn(g, mite, ms) {
 }
 
 export default {
-  label: 'Trunk vacuum',
+  label: 'VACUUMs pests away',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

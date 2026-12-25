@@ -277,7 +277,7 @@ export async function stopped([g, f]) {
 }
 
 export default {
-  label: 'Chases berry',
+  label: 'Chases a berry that rolls away',
   async idle(g) {
     const me = g.me;
     if (!me.design.body.side?.neck) return;

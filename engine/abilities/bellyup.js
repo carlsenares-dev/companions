@@ -12,7 +12,7 @@ import { standHere } from '../acts.js';
 const BREATH = 2600;             // ms in and out
 
 export default {
-  label: 'Sleeps on back',
+  label: 'Sleeps on its back, paws up',
   sleep: {
     // Its z's rise from its head, at the front.
     zeds: me => ({ x: me.x + me.face * 6 * me.s, y: me.y - 9 * me.s }),

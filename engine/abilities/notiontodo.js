@@ -10,7 +10,7 @@ import { panel, checkbox, box, BLUE, GREY } from './notionparts.js';
 import { confetti } from './confetti.js';
 
 export default {
-  label: 'Checks boxes',
+  label: 'Ticks off its to-dos',
   range: 'far',
   async idle(g) {
     const me = g.me, p = me.pose, page = panel(me); page.open = 0;

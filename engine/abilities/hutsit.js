@@ -12,7 +12,7 @@ import { groundOf, onSurfaceOf } from './weapons.js';
 import { legsTo, settle, getUp, wiggle, puff, LIGHT, DUST } from './hutparts.js';
 
 export default {
-  label: 'House drop',
+  label: 'Sits down on it',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

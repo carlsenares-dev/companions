@@ -26,7 +26,7 @@ function lying(me, on) {
 const lower = me => me.shapes.side.bh + me.shapes.side.leg - me.design.body.side.variants.kush.art.length;
 
 export default {
-  label: 'Folds legs',
+  label: 'Folds its legs and sleeps upright',
   sleep: {
     zeds: me => { const q = headTop(me); return { x: q.x + me.face * 3 * me.s, y: q.y - me.s }; },
     async fallAsleep(g) {

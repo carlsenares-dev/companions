@@ -11,7 +11,7 @@ import { tuckIn, comeOut } from './snailshell.js';
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export default {
-  label: 'Shell hop',
+  label: 'Hops in its shell',
   async hop(target, g, toScale = g.me.s) {
     const me = g.me;
     let end = target();

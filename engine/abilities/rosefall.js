@@ -104,7 +104,7 @@ async function underRose(g, spot, end, from) {
 }
 
 export default {
-  label: 'Rose parachute',
+  label: 'Floats down under a rose',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

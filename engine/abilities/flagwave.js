@@ -118,7 +118,7 @@ export async function waving([g, gO]) {
 }
 
 export default {
-  label: 'Waves flag',
+  label: 'Waves its flag',
   async idle(g) {
     const me = g.me;
     // With a friend not too often (or never, as the screen's pace for getting together says); asked to, always.

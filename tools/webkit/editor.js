@@ -761,7 +761,7 @@ const PARTS = {
     const right = card(); await me.key('Home'); const home = card(); await me.key('End');
     check('two tabs, and the arrow keys, Home and End open them', right.chosen === 'tab:moves' && right.body && !right.moves && home.chosen === 'tab:body' && !home.body && card().chosen === 'tab:moves' && me.on() === me.one(tab('moves')), { right, home });
     await until(() => me.one(`${sleep} small`).textContent);
-    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down; When a bug turns up: Stomp; Now and then: Hide and peek + 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
+    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down to sleep; When a bug turns up: Stomps; Now and then: Plays peekaboo and 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
     check('and no worker is there before a row is open', running.workers.size === 0 && !me.told.length);
 
     // The pictures.
@@ -773,7 +773,7 @@ const PARTS = {
 
     // A click: one step, the mark, and it plays once.
     await me.click(tile('sleep', 'dig'));
-    check('a click picks a move, in one step', me.told.length === 1 && picks().sleep === 'dig' && on().join() === 'move:sleep:dig' && me.one(tile('sleep', 'dig')).getAttribute('aria-checked') === 'true' && me.one(`${sleep} small`).textContent === 'Digs in', { told: me.told.length, picks: picks(), on: on() });
+    check('a click picks a move, in one step', me.told.length === 1 && picks().sleep === 'dig' && on().join() === 'move:sleep:dig' && me.one(tile('sleep', 'dig')).getAttribute('aria-checked') === 'true' && me.one(`${sleep} small`).textContent === 'Digs into the ground', { told: me.told.length, picks: picks(), on: on() });
     check('and the preview plays it', await until(() => asked.includes('nap')), { asked });
     await until(() => me.now().source.picks.sleep); asked.length = 0;
     await me.click(tile('sleep', 'dig'));
@@ -809,7 +809,7 @@ const PARTS = {
 
     // Something it lacks.
     await me.click(attack); const steps = me.told.length;
-    check('a move it has no arms for is gray, with its name and what it needs', me.one(tile('attack', 'sword')).matches('.ed-gray') && me.one(tile('attack', 'sword')).textContent === 'Sword swingNeeds arms', { said: me.one(tile('attack', 'sword')).textContent });
+    check('a move it has no arms for is gray, with its name and what it needs', me.one(tile('attack', 'sword')).matches('.ed-gray') && me.one(tile('attack', 'sword')).textContent === 'Swings a swordNeeds arms', { said: me.one(tile('attack', 'sword')).textContent });
     await me.click(tile('attack', 'sword'));
     check('a click on it leads to where arms are added, and adds none', card().chosen === 'tab:body' && me.one('[data-focus="known:arms"]').getAttribute('aria-expanded') === 'true' && me.on() === me.one('[data-focus="known:arms"]') && me.told.length === steps, { on: me.on()?.dataset.focus });
     await me.click('[data-focus="ready:arms:block"]'); await me.click(tab('moves'));
@@ -817,7 +817,7 @@ const PARTS = {
     check('with arms it can be picked', picks().attack === 'sword' && !me.one('.ed-gray'));
     await me.click(tab('body')); if (me.one('[data-focus="known:arms"]').getAttribute('aria-expanded') !== 'true') await me.click('[data-focus="known:arms"]');
     await me.click('[data-focus="known:arms:none"]'); await me.click(tab('moves')); await until(() => words('attack'));
-    check('without them again the pick waits, and the row says so', picks().attack === 'sword' && words('attack') === 'Sword swing: needs arms. Until then: Stomp.' && on().join() === 'move:attack:stomp' && me.one(tile('attack', 'sword')).matches('.ed-gray.ed-waits'), { words: words('attack'), on: on() });
+    check('without them again the pick waits, and the row says so', picks().attack === 'sword' && words('attack') === 'Swings a sword: needs arms. Until then: Stomps.' && on().join() === 'move:attack:stomp' && me.one(tile('attack', 'sword')).matches('.ed-gray.ed-waits'), { words: words('attack'), on: on() });
 
     // With the pointer: what everyone does, or one of three. There is one in each picture, and the preview shows one of its own
     // until the person's is over it.
@@ -825,10 +825,10 @@ const PARTS = {
     const pointer = '[data-focus="moment:pointer"]', arrow = () => me.one('iframe').contentDocument.getElementById('pointer'), told = me.told.length;
     await me.click(pointer); await until(() => drawn(me) === 4);
     const arrows = me.all('.ed-tile canvas').map(one => has(one, '#1b1d22'));
-    check('with the pointer: four tiles, each with one in its picture, none behind "More", and no word about a switch nobody told it of', me.all('.ed-tile b').map(one => one.textContent).join() === 'Jumps up at it,Chases pointer,Catches pointer,Plays fetch' && arrows.every(n => n > 20) && !me.one('.ed-more') && on().join() === 'move:pointer:plain' && !words('pointer'), { names: me.all('.ed-tile b').map(one => one.textContent), arrows, on: on(), words: words('pointer') });
+    check('with the pointer: four tiles, each with one in its picture, none behind "More", and no word about a switch nobody told it of', me.all('.ed-tile b').map(one => one.textContent).join() === 'Jumps up at it,Chases the pointer,Tags the pointer,Plays fetch' && arrows.every(n => n > 20) && !me.one('.ed-more') && on().join() === 'move:pointer:plain' && !words('pointer'), { names: me.all('.ed-tile b').map(one => one.textContent), arrows, on: on(), words: words('pointer') });
     asked.length = 0; await me.click(tile('pointer', 'nekochase'));
     const there = await until(() => !arrow().hidden), stage = me.one('.ed-stage'), b = stage.getBoundingClientRect(), inFrame = arrow().getBoundingClientRect(), over2 = (type, x, y) => stage.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse' }));
-    check('a click picks one, in one step, and the preview plays it with a pointer that is all in it', there && asked.join() === 'pointer' && picks().pointer === 'nekochase' && me.told.length === told + 1 && me.one(`${pointer} small`).textContent === 'Chases pointer' && inFrame.left >= 0 && inFrame.right <= b.width && inFrame.top >= 0 && inFrame.bottom <= b.height, { there, asked, picks: picks(), place: [inFrame.left, inFrame.top].map(Math.round) });
+    check('a click picks one, in one step, and the preview plays it with a pointer that is all in it', there && asked.join() === 'pointer' && picks().pointer === 'nekochase' && me.told.length === told + 1 && me.one(`${pointer} small`).textContent === 'Chases the pointer' && inFrame.left >= 0 && inFrame.right <= b.width && inFrame.top >= 0 && inFrame.bottom <= b.height, { there, asked, picks: picks(), place: [inFrame.left, inFrame.top].map(Math.round) });
     over2('pointermove', b.left + 30, b.top + 40); const own = await until(() => arrow().hidden, 2000);
     over2('pointerleave', b.left - 5, b.top + 40); const back = await until(() => !arrow().hidden, 2000);
     check('the person’s own takes its place while it is over the preview', own && back, { own, back });
@@ -882,7 +882,7 @@ const PARTS = {
     } finally { window.matchMedia = media; }
 
     // Whether it plays with the pointer by itself is a switch on its page: where the host says that is off, the open row does too.
-    for (const [isOn, text] of [[() => false, '“Pointer play” is off. You can switch it on under “Pastimes” on its page.'], [() => true, '']]) {
+    for (const [isOn, text] of [[() => false, '“Plays with the pointer” is off. You can switch it on under “Pastimes” on its page.'], [() => true, '']]) {
       const hosted = open({ source: bare, isOn }); await hosted.click(tab('moves')); await until(() => hosted.one(`${sleep} small`).textContent);
       const closed = hosted.one('.ed-known[data-part="pointer"] > .ed-words').textContent; await hosted.click(pointer); await until(() => hosted.one(tile('pointer', 'fetchball'))); await hosted.click(tile('pointer', 'fetchball'));
       const says = hosted.one('.ed-known[data-part="pointer"] > .ed-words');

@@ -28,7 +28,7 @@ function stayHere(me, base) {
 // Up close: down it squashes, springs over onto the pest and lands on it flat as a pancake. A bug is
 // squashed (in a duel the other is knocked back), and it springs back off and wobbles into shape.
 const squashFlat = {
-  label: 'Squash',
+  label: 'Squashes it flat',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -93,7 +93,7 @@ function pixelProp(me) {
 // From afar: three of its pixels, flicked off its top corner one after another, each in a little
 // arc at the pest; the last one knocks it over.
 const flick = {
-  label: 'Pixel shots',
+  label: 'Flicks pixels at it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -157,7 +157,7 @@ function mosaicProp(me, at, cols, rows, colors) {
 }
 
 const pixelate = {
-  label: 'Pixelate',
+  label: 'Pixelates it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -203,7 +203,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Pixel attacks',
+  label: 'Squashes, flicks pixels, pixelates',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

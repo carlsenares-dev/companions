@@ -164,7 +164,7 @@ async function bySons(g, spot, end, from) {
 }
 
 export default {
-  label: 'Floats down',
+  label: 'Descends like a god',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

@@ -132,7 +132,7 @@ export async function impossible([g, gF]) {
 }
 
 export default {
-  label: 'Bread ladder',
+  label: 'Builds a ladder out of bread',
   async idle(g) {
     const me = g.me;
     standHere(me);

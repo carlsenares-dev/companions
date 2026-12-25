@@ -2,6 +2,6 @@
 import { bobWalk } from './patter.js';
 
 export default {
-  label: 'Elephant walk',
+  label: 'Pads along',
   walk: (ledge, toX, g, opts) => bobWalk(ledge, toX, g, opts, 0.3),
 };

@@ -31,7 +31,7 @@ const EGG = sprite(['.EE.', 'EEEe', 'EEEe', '.ee.'].join('\n'), COLORS, -2, -4);
 const LEAN = [0, 1, 0, -1, 0];             // how crooked it stacks
 
 export default {
-  label: 'Stacks things',
+  label: 'Stacks up its work',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

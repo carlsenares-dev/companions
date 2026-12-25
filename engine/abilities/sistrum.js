@@ -95,7 +95,7 @@ export async function rattle(g, st, ms, fn = () => {}) {
 const SPEED = 48;            // how fast the rings roll out, her pixels a second
 
 export default {
-  label: 'Magic rattle',
+  label: 'Rattles her sistrum',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, sun = sunOf(me);
     let st = null, rings = null;

@@ -13,7 +13,7 @@ import { looseArm, shoulder, screwIn } from './loosearm.js';
 const SPIN = 0.024;              // how fast it whirls (radians per ms)
 
 export default {
-  label: 'Arm throw',
+  label: 'Throws his arm',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;

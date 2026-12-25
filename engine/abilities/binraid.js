@@ -153,7 +153,7 @@ async function ownCan(g) {
 }
 
 export default {
-  label: 'Robs Binny',
+  label: 'Raids the bin',
   partners: ['recycle-bin'],
   async idle(g) {
     const me = g.me;

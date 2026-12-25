@@ -17,7 +17,7 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 const RING = [[1, 0], [2, 0], [0, 1], [3, 1], [0, 2], [3, 2], [1, 3], [2, 3]], DOT = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 
 export default {
-  label: 'Punch jump',
+  label: 'Punches the ground and is off',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

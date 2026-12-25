@@ -159,6 +159,6 @@ export async function guessing(g, who = null) {
 }
 
 export default {
-  label: 'Picture quiz',
+  label: 'Guesses what is loading',
   idle: g => guessing(g),
 };

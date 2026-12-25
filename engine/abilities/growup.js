@@ -18,7 +18,7 @@ const HAT = sprite(['..HHHHH..', '.HHhHHHH.', '.HHhHHHH.', '.RRRRRRR.', 'HHHHHHH
 const TACHE = sprite(['M.......M', 'MMMM.MMMM', '.MMMMMMM.'].join('\n'), { M: '#5A3A2E' }, -4, -1);
 
 export default {
-  label: 'Acts grown-up',
+  label: 'Tries to be grown up',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

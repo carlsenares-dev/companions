@@ -177,7 +177,7 @@ async function alight(g, c, spot) {
 }
 
 export default {
-  label: 'Flying sleigh',
+  label: 'Flies in his sleigh',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     const to = spotPoint(me, spot);

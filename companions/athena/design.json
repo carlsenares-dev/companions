@@ -385,7 +385,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#5A3A20", "lid": "@s" }
     },
     "parthenos": {
-      "label": "Gold statue",
+      "label": "Parthenos",
       "colors": {
         "U": "#FFF3B0",
         "u": "#F2C230",
@@ -539,7 +539,7 @@
       "fx": "gold"
     },
     "promachos": {
-      "label": "Bronze statue",
+      "label": "Promachos",
       "colors": {
         "U": "#FFF3B0",
         "u": "#F2C230",
@@ -637,7 +637,7 @@
       "eyes": { "white": "#EAFFF6", "iris": "#25584C", "lid": "@s" }
     },
     "glaukopis": {
-      "label": "Owl eyes",
+      "label": "Glaukopis",
       "colors": {
         "U": "#EFE4CC",
         "u": "#8C6A48",
@@ -825,7 +825,7 @@
       "eyes": { "white": "#FFF6D0", "iris": "#EFA91E", "lid": "@s" }
     },
     "neith": {
-      "label": "Egyptian",
+      "label": "Neith",
       "colors": {
         "U": "#F26450",
         "u": "#C8301F",
@@ -987,7 +987,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#1A120C", "lid": "#1A120C" }
     },
     "panathenaia": {
-      "label": "Festival",
+      "label": "Panathenaia",
       "colors": {
         "U": "#C890F0",
         "u": "#7A3AA8",

@@ -31,7 +31,7 @@ export const MOVES = [
 const FAR = 30;
 
 export default {
-  label: 'Arrow attacks',
+  label: 'Silver arrows, her hounds and the moon',
   range: 'far',
   moves: MOVES,
   // Each of her moves on its own (the gallery shows them all on her moves sheet): [label, attack(g, mite)].

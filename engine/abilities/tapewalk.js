@@ -9,7 +9,7 @@ import { arcHeight } from './bounce.js';
 import { onTape } from './triptape.js';
 
 export default {
-  label: 'Tape walk',
+  label: 'Walks and hops with its reels turning',
   walk: (ledge, toX, g, opts = {}) => onTape(g, () => walkOn(ledge, toX, g, { ...opts, style: 'walk' }), { from: ledge }),
   // A hop to target() (read live), its arms up.
   hop: (target, g, toScale = g.me.s) => onTape(g, async () => {

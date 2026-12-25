@@ -208,7 +208,7 @@ function half(g, x, y, s, k) {
 }
 
 export default {
-  label: 'Carries egg',
+  label: 'Finds an egg on its feet',
   async idle(g) {
     if (itsTurn(g.me, 'egg', 12, 24)) await hatch(g);
   },

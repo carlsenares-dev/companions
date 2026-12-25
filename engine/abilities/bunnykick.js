@@ -34,7 +34,7 @@ export async function stalk(g, dir, ms = 900) {
 }
 
 export default {
-  label: 'Bunny kick',
+  label: 'Bunny-kicks it',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);

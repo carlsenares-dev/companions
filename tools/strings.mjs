@@ -2,7 +2,7 @@
 // Every English text the menu and the companions show, each with its key, collected from where it
 // lives: the menu's own (ui/strings.js); the companions' names, descriptions and own skins (their
 // design.json); the catalog's actions, the labels of the abilities they use and of those a companion
-// made in the editor can have (engine/made-moves.js), those of each move of an attack, the shared skins, outfits, parachute patterns,
+// made in the editor can have (engine/made-moves.js), the shared skins, outfits, parachute patterns,
 // behavior levels and sizes (the keys ui/content.js lists); and what companions say
 // (engine/speech.js: the words in say() and speak() calls, in saying() and spoken(), and the desktop
 // app's bubbles). It writes them as i18n/source/en.json, the English the translators work from, in
@@ -48,7 +48,6 @@ const HOST_SAYS = [
   ['desktop/src-tauri/src/panel.rs', 'CLICK_HINT'],
   ['desktop/src-tauri/src/tray.rs', 'HINT'],
   ['desktop/src-tauri/src/macos/accessibility.rs', 'OFFER'],
-  ['desktop/src-tauri/src/macos/accessibility.rs', 'AGAIN'],
 ];
 // Where companions' words are looked for (their say() and speak() calls, saying() and spoken()).
 const CODE = ['engine', 'runtime', 'ui', 'web', 'desktop/app', 'preview'];
@@ -349,9 +348,6 @@ export async function collect() {
   const owner = new Map();
   for (const id of ids) for (const file of closure(abilityNames(designs[id]))) if (!owner.has(file)) owner.set(file, id);
 
-  // The moves an attack is made of: each is a switch of its own.
-  const putMoves = (name, part) => { for (const { id, label, move } of ability(name)?.moves ?? []) put(`attack.${name}.${id}`, label ?? move.label, part); };
-
   // Each companion: its name, description, own skins, its abilities' labels and what it says.
   for (const id of ids) {
     const d = designs[id];
@@ -363,7 +359,6 @@ export async function collect() {
       const label = ability(name)?.label;
       if (label) put(`ability.${name}`, label, id);
       else if (!entries.has(`ability.${name}`)) problems.push(`engine/abilities/${name}.js: no label (the menu would show "${name}")`);
-      putMoves(name, id);
     }
     for (const s of speech.said.filter(s => owner.get(s.file) === id)) put(`say.${s.text}`, s.text, id);
   }
@@ -373,12 +368,11 @@ export async function collect() {
     for (const [key, label] of Object.entries(adds.clothes || {})) put(`clothes.${key}`, label, 'shared');
     for (const [key, label] of Object.entries(adds.blocks || {})) put(`block.${key}`, label, 'shared');
     for (const name of names) if (!entries.has(`ability.${name}`)) put(`ability.${name}`, ability(name).label, 'shared');
-    for (const name of names) putMoves(name, 'shared');
     for (const file of closure(names)) if (!owner.has(file)) owner.set(file, 'plan');
   }
   for (const s of speech.said.filter(s => owner.get(s.file) === 'plan')) put(`say.${s.text}`, s.text, 'shared');
   // The labels of the moves only a companion made in the editor has, and what it says doing them.
-  for (const name of made) { put(`ability.${name}`, ability(name)?.label, 'shared'); putMoves(name, 'shared'); }
+  for (const name of made) put(`ability.${name}`, ability(name)?.label, 'shared');
   for (const file of closure(made)) if (!owner.has(file)) owner.set(file, 'made');
   for (const s of speech.said.filter(s => owner.get(s.file) === 'made')) put(`say.${s.text}`, s.text, 'shared');
   // Said by the engine for everyone, or by a host. (An ability no companion in the menu uses yet,

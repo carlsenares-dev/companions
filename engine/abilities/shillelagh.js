@@ -15,7 +15,7 @@ const DUST = ['#EDE7DF', '#D8CFC2', '#C9BFB1'], STARS = ['#FFFFFF', '#FFF3A8', '
 const READY = [Math.PI * 0.3, Math.PI * 0.25], UP = [Math.PI * 0.95, -0.35], DOWN = [Math.PI * 0.38, Math.PI * 0.72];   // held up in front, raised over his head, brought down
 
 export default {
-  label: 'Stick hit',
+  label: 'Shillelagh bonk',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1;
     turnTo(me, dir);

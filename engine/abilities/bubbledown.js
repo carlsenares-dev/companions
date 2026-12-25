@@ -45,7 +45,7 @@ function bubbleProp(me) {
 }
 
 export default {
-  label: 'Speech bubble',
+  label: 'Floats down in a speech bubble',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s;
