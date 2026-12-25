@@ -1498,7 +1498,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         if (!uppermost()) {
           // (On the window's edge, away from whoever makes them up there.)
           const { l, r, t } = inWorld(behind.key), x = [0.35, 0.65].map(part => u(l + (r - l) * part)).sort((a, b) => Math.abs(here(TWO).x - b) - Math.abs(here(TWO).x - a))[0];
-          const end = await brings(b => ({ x, y: t - b.r - 4 }));
+          // (Enough has to lie there for a ball to stand in it: a shower brings that within a minute or so.)
+          let end = await brings(b => ({ x, y: t - b.r - 4 }));
+          for (let k = 0; k < 4 && end.state === 'lying'; k++) { await sleep(20000); end = await brings(b => ({ x, y: t - b.r - 4 })); }
           if (end.state !== 'put') throw new NotTested(`no snow lies there yet: it is ${end.state}`);
           await until('the first one takes clicks', () => (uppermost() ? null : 'it does not'), 5000);
         }
