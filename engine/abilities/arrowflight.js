@@ -41,7 +41,7 @@ function heartTrail(me) {
 }
 
 export default {
-  label: 'Follows his arrow along a trail of hearts',
+  label: 'Follows arrow',
   goes: (me, spot) => tripLength(me, spot) >= NEAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;

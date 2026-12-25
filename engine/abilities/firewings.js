@@ -73,7 +73,7 @@ export async function touchDown(g, fire = fireOf(g.me)) {
 }
 
 export default {
-  label: 'Flies on wings of fire',
+  label: 'Fire wings',
   async travel(spot, g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     let end = spotPoint(me, spot);

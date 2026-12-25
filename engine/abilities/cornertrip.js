@@ -107,7 +107,7 @@ function wayTo(me, spot, start, end, edgesNow, speed) {
 }
 
 export default {
-  label: 'Bounces there in straight lines',
+  label: 'Zigzags',
   hop,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot), target = baseOf(spot), start = from?.geom() ? from : null;

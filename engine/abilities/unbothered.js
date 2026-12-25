@@ -57,7 +57,7 @@ async function nudge(g, mite) {
 }
 
 export default {
-  label: 'Unbothered, then a nudge',
+  label: 'Calm push',
   async attack(g, mite) {
     if (mite.foe) return nudge(g, mite);
     const me = g.me, p = me.pose, s = me.s, side = Math.sign(mite.x - me.x) || 1, half = me.shape.bw / 2 * s;

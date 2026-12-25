@@ -30,7 +30,7 @@ export async function discover(g, what, at) {
 }
 
 export default {
-  label: 'Discovers the castle, again',
+  label: 'Finds castle',
   async idle(g) {
     const me = g.me, p = me.pose, castle = () => ({ x: me.x - 5 * me.s, y: me.y - 5 * me.s });
     let other = null;

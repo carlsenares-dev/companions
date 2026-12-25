@@ -80,7 +80,7 @@ export async function hop(g, target, { over = LOW, ms = 300, crouch = 110, land 
 }
 
 export default {
-  label: 'Bounds off in big hops',
+  label: 'Bunny hops',
 
   // Along its surface in little hops, sitting up now and then on a long way.
   async walk(ledge, toX, g, { stayTurned = false } = {}) {

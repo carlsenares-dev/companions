@@ -190,7 +190,7 @@ export async function formatted(gG, gC) {
 }
 
 export default {
-  label: 'Tries on typefaces, and Cursor formats it',
+  label: 'Changes font',
   // Who it does this with (Show me brings Cursor on screen when it isn't: runtime/showme.js).
   partners: ['cursor'],
   async idle(g) {

@@ -102,7 +102,7 @@ async function colorBeside(me) {
 }
 
 export default {
-  label: 'Changes color to blend in',
+  label: 'Camouflage',
   async idle(g) {
     const me = g.me, p = me.pose, now = clockNow();
     if (me.idle && now < (me.camoAgain || 0)) return;      // not long ago (asked to, a Show me, always)

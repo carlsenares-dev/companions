@@ -136,7 +136,7 @@ async function pingMe(g) {
 }
 
 export default {
-  label: 'Pings the others',
+  label: 'Pings friends',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

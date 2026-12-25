@@ -832,7 +832,7 @@
       }
     },
     "rainbowplumage": {
-      "label": "Rainbow plumage",
+      "label": "Colorful",
       "colors": {
         "B": "#F2434A",
         "b": "#B82A36",
@@ -1361,7 +1361,7 @@
       }
     },
     "fenghuang": {
-      "label": "Fenghuang",
+      "label": "Chinese",
       "colors": {
         "H": "#FFD24A",
         "h": "#D99A2E",
@@ -1937,7 +1937,7 @@
       }
     },
     "bennu": {
-      "label": "Bennu",
+      "label": "Egyptian",
       "colors": {
         "T": "#8FA8BC",
         "t": "#5E7690",

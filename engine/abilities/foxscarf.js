@@ -147,7 +147,7 @@ export async function lent([g, gF]) {
 }
 
 export default {
-  label: 'Keeps a friend warm',
+  label: 'Warms friend',
   async idle(g) {
     const me = g.me;
     standHere(me);

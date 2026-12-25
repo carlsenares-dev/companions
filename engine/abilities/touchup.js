@@ -41,7 +41,7 @@ function thin(me, k) {
 }
 
 export default {
-  label: 'Dyes the spot he missed',
+  label: 'Paints tail',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

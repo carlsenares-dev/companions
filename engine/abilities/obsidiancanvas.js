@@ -7,7 +7,7 @@ import { colorsOf, edge } from './obsidianparts.js';
 
 const CARDS = [[-10, -9, '#E6D6FC'], [1, -13, '#D4E7F0'], [5, -3, '#F4DEBD']];
 export default {
-  label: 'Arranges a tiny canvas',
+  label: 'Sorts cards',
   async idle(g) {
     const me = g.me, s = me.s, k = Math.max(1, Math.round(s * 0.65)), col = colorsOf(me);
     setShape(me, 'normal', 'front');

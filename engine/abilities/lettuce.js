@@ -37,7 +37,7 @@ function leafPx(bites, dir) {
 }
 
 export default {
-  label: 'Munches a lettuce leaf',
+  label: 'Eats leaf',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

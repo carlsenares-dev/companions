@@ -70,8 +70,6 @@ bringPlayer({
     if (mite.alive && !mite.foe) await attackOf(g.me)(g, mite);
   },
 
-  attackTime: (me, play) => safely(me, play, () => player.attackTime(me, play)),
-
   // (The nap goes on between these: sleepOn in acts.js.)
   sleepIn(play) {
     const its = player.sleepIn(play);

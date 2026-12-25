@@ -48,7 +48,7 @@ function cordProp(me, back) {
 }
 
 export default {
-  label: 'Plugs in to charge',
+  label: 'Charging nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

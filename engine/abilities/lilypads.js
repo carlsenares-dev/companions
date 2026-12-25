@@ -40,7 +40,7 @@ async function gone(g, pad) {
 }
 
 export default {
-  label: 'Hops over lily pads',
+  label: 'Water lilies',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, u = s * Math.max(1, Math.round(me.shapes.normal.bw / SEAT));   // (u: the pads' pixels)
     let end = spotPoint(me, spot);

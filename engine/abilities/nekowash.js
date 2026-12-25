@@ -31,7 +31,7 @@ export async function wash(g, rounds = 3) {
 }
 
 export default {
-  label: 'Washes its face',
+  label: 'Washes face',
   async idle(g) {
     const p = g.me.pose;
     await sitUp(g);

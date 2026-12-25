@@ -19,7 +19,7 @@ const SHIFT = 1.5;               // leaning down it is longer, and its middle no
 const SNOUT = [18, 3], NOSE = [13, 3];   // the tip of its snout, down there and up here
 
 export default {
-  label: 'Wants to pick up that snowball',
+  label: 'Wants snowball',
   always: true,
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, room = d => snow.room(d, (SHOVES * FAR + SHIFT) * s, AHEAD + SIZES.at(-1));

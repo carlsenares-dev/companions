@@ -14,7 +14,7 @@ const HIGH = 5;                  // how far up it gets (its pixels), and as far 
 const naps = new WeakMap();
 
 export default {
-  label: 'Stops in mid-air',
+  label: 'Mid-air nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, s = me.s, p = me.pose;

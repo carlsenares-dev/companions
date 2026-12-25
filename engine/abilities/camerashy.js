@@ -133,7 +133,7 @@ function streak(me, dir) {
 }
 
 export default {
-  label: 'Never lets itself be photographed',
+  label: 'Camera shy',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

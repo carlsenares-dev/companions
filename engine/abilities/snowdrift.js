@@ -49,7 +49,7 @@ function capProp(me) {
 }
 
 export default {
-  label: 'Sleeps as the snow settles on it',
+  label: 'Snow nap',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 16 * me.s) - 3 * me.s }),
     async fallAsleep(g) {

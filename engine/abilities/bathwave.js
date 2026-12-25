@@ -63,7 +63,7 @@ function spray(w, s, n, power = 1) {
 }
 
 export default {
-  label: 'Washes it away',
+  label: 'Bath wave',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor ? baseOf(me.anchor) : null, q = base?.geom();

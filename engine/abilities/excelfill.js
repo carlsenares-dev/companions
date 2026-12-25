@@ -7,7 +7,7 @@ import { copiesProp } from './superposition.js';
 import { selection, GREEN, PALE } from './excelparts.js';
 
 export default {
-  label: 'Rides the fill handle',
+  label: 'Drags cells',
   async travel(spot,g) {
     const me=g.me,p=me.pose,s0=me.s,x0=me.x,y0=me.y;
     let end=spotPoint(me,spot); if(!end)return;

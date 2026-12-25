@@ -6,7 +6,7 @@ import { props } from '../stage.js';
 import { status } from './teamsui.js';
 
 export default {
-  label: 'Changes its status',
+  label: 'Changes status',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

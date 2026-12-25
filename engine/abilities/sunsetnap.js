@@ -50,7 +50,7 @@ function duskWhile(me, nap) {
 const warm = col => (/^#[0-9A-Fa-f]{6}$/.test(col) ? col : '#F08A3A');
 
 export default {
-  label: 'Sleeps as the sun sets',
+  label: 'Sunset nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {

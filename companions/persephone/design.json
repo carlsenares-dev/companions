@@ -240,7 +240,7 @@
   },
   "skins": {
     "proserpina": {
-      "label": "Proserpina",
+      "label": "Roman",
       "colors": {
         "H": "#8A3A1E",
         "h": "#5A2210",
@@ -401,7 +401,7 @@
       }
     },
     "kore": {
-      "label": "Kore",
+      "label": "Girl",
       "colors": {
         "H": "#A0602E",
         "h": "#6E3E1A",
@@ -691,7 +691,7 @@
       "season": "winter"
     },
     "golden": {
-      "label": "Golden Persephone",
+      "label": "Golden queen",
       "colors": {
         "H": "#8A5A14",
         "h": "#5A3A0A",

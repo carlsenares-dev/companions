@@ -50,7 +50,7 @@ function dreamsProp(me) {
 }
 
 export default {
-  label: 'Dead but dreaming',
+  label: 'Dreams',
   sleep: {
     zeds: () => false,
     async fallAsleep(g) {

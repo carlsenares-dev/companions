@@ -29,7 +29,7 @@ async function until(g, on, ms = 0) {
 }
 
 export default {
-  label: 'Its cursor gets away',
+  label: 'Chases cursor',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

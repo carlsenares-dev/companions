@@ -22,7 +22,7 @@ const hovers = now => [Math.round(Math.sin(now / 1300) * 1.2), Math.round(Math.s
 const flat = now => (Math.sin(now / 1500) > 0.2 ? FLAT - 1 : FLAT);
 
 export default {
-  label: 'Sleeps awake and asleep at once',
+  label: 'Half asleep',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

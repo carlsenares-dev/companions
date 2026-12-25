@@ -305,7 +305,7 @@ async function tok(g, nest, dir) {
 }
 
 export default {
-  label: 'Leads the way to honey',
+  label: 'Leads to honey',
   // Who it's best with (Show me brings the bee on screen when nobody's there: runtime/showme.js).
   partners: ['bee'],
   async idle(g) {

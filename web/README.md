@@ -8,8 +8,8 @@ build step on your side, no account, no cookies. A page loads only the script (1
 the files of those on screen (8.2–60.8 kB each, including shared parts; those shared parts load
 once). A visitor who reaches for the settings also gets the menu (72.8 kB gzip), what plays a Show
 me (5.3 kB gzip) and, opening them, every design, for the pictures and descriptions (233.9 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (37.4 kB gzip, including
-shared parts; what is only theirs may have 30.5 kB, `tools/web-build.test.mjs`). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
+fight, the fights come once a duel is due, which is after an hour or two (17.5 kB gzip, including
+shared parts). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
 minutes (10.4 kB gzip, including shared parts), the sky windows once somebody would go by them (8.0 kB gzip, including shared
 parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
@@ -161,7 +161,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
 | `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them, and all of them while it is over a control it can't leave): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
-| `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
+| `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, each attack of one that has several (`'attack.hoplite.thrust'`), `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
 | `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. The first one loads the code that plays them (5.3 kB gzip) and begins once it's here, unless the visitor has been at the settings, which bring it along. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
 | `party({ ms, beat })`, `party(false)` | Everybody dances, at once. Returns a promise of who did, once the last has stopped: see [A party](#a-party). |

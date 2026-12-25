@@ -45,7 +45,7 @@ export function cornerOf(me) {
 }
 
 export default {
-  label: 'Naps in a corner',
+  label: 'Corner nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, corner = cornerOf(me);

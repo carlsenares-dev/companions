@@ -2,11 +2,11 @@
 // not) with its Show me buttons, in six groups. Its attacks are with the pests and fights. Show me's buttons come from the runtime (runtime.showMe:
 // which keys a companion has, for which action, and who could be its partner); the menu has their
 // labels, and plays one through the host's showMe hook.
-import { actionsFor, can, ownIdle, ownTravel } from '../engine/catalog.js';
+import { actionsFor, can, hasSwitch, ownIdle, ownTravel, turn } from '../engine/catalog.js';
 import { keepsStill } from '../engine/activity.js';
 import { asChosen } from '../engine/settings.js';
 import { t, STRINGS } from './strings.js';
-import { actionName, attackName, sleepName, walkName, hopName, companionName } from './content.js';
+import { actionName, attackName, walkName, hopName, companionName } from './content.js';
 import { h, icon, card, switchButton, hint, oneStop } from './dom.js';
 import { language } from '../engine/i18n.js';
 import { smallPicture, LIST_BOX } from './portrait.js';
@@ -39,13 +39,12 @@ export function menuOf(me, keys, extra = [], everyone = []) {
   const loose = keysOf(null);
   const walk = loose.filter(k => k.key === 'near' || k.key === 'far'), home = loose.filter(k => k.key === 'home' || k.key === 'out'), ball = loose.filter(k => k.key.startsWith('basketball.'));
   groups.travel.push({ id: 'walk', always: true, label: t('walksHops'), sub: [walkName(design), hopName(design)].filter(Boolean).join(' · '), keys: walk });
-  const list = actionsFor(design);
+  const list = actionsFor(design).filter(a => hasSwitch(a.id));
   const others = new Set(everyone.filter(o => o !== me).flatMap(o => [...ownTravel(o.design), ...ownIdle(o.design)]));
   for (const a of [...list.filter(a => a.own), ...list.filter(a => !a.own)]) {
     if (a.id === 'weather' && !keysOf(a.id).length) continue;   // (a host without weather, like the website)
     const row = { id: a.id, action: a, label: actionName(a), only: a.own && !others.has(a.id), sub: '', keys: keysOf(a.id) };
     if (a.id === 'pests') row.sub = t('pestsFight', { attack: attackName(design) });
-    if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in a bed" …
     const group = a.id === 'pests' || a.id.startsWith('fight.') ? 'fight' : a.group === 'together' ? 'games' : a.group;
     groups[group].push(row);
   }
@@ -66,7 +65,7 @@ export function actionCards(ctx, me, menu) {
   return menu.map(g => {
     const n = countOn(me, g), m = switchable(g).length;
     const all = (key, text, on) => h('button', { type: 'button', 'aria-label': `${text}: ${g.title}`, 'data-focus': `${key}:${g.key}`,
-      onclick: () => ctx.setMany(`${key}:${g.key}`, `${text}: ${g.title}`, does => { for (const r of switchable(g)) does[r.id] = on; }) }, text);
+      onclick: () => ctx.setMany(`${key}:${g.key}`, `${text}: ${g.title}`, does => { for (const r of switchable(g)) turn(me.design, does, r.id, on); }) }, text);
     return card({ section: g.key, icon: ICONS[g.key], title: g.title, extra: [
       m ? h('span', { class: 'count' }, t('countOn', { n, m })) : null,
       m > 1 ? h('span', { class: 'bulk' }, all('allOn', t('allOn'), true), all('allOff', t('allOff'), false)) : null,
@@ -82,7 +81,7 @@ function actionRow(ctx, me, row) {
   const id = me.design.id, on = row.always || can(asChosen(me), row.id);
   const wide = ctx.columns === 2 && (row.keys.length > 1 || row.sub.length > 40);
   const toggle = switchButton({ on, title: on ? t('doesIt') : t('doesntDoIt'), label: row.label, focus: `does:${row.id}`,
-    onToggle: v => ctx.setDoes(does => { does[row.id] = v; }) });
+    onToggle: v => ctx.setDoes(does => turn(me.design, does, row.id, v)) });
   return h('div', { class: 'act' + (on ? '' : ' off') + (wide ? ' wide' : '') + (row.always ? ' always' : '') },
     row.always ? h('span', { class: 'always-dot', 'aria-hidden': 'true' }) : toggle,
     h('div', { class: 'act-text' },
