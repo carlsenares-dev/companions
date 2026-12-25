@@ -14,12 +14,12 @@ const all = Object.fromEntries(IDS.map(id => { const me = makeCompanion(read(`${
 
 // The menu as it is with these companions on the screen; `more` is what differs from a host that has everything.
 function begin(on = ['bit', 'clawd'], more = {}) {
-  const place = createPlace(), at = { on: [...on], stopped: [], gone: [], hidden: false, narrow: false, notices: [], changed: [], density: 'comfortable', has: { make: true, hide: true }, ...more }, did = [];
+  const place = createPlace(), at = { on: [...on], stopped: [], gone: [], fresh: [], hidden: false, narrow: false, notices: [], changed: [], density: 'comfortable', has: { make: true, hide: true }, ...more }, did = [];
   const does = {
     place, runtime: { inspect: { all } }, look: { get density() { return at.density; } }, has: at.has,
     around: { onScreen: me => ({ on: at.on.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), mine: { deletedRows: () => at.gone } },
     isHidden: () => at.hidden, isNarrow: () => at.narrow, onScreen: () => at.on, unfinished: () => new Set(at.changed), notices: () => at.notices,
-    shows: what => did.push(['shows', what]), along() {}, redraw() {}, back: () => did.push('back'), hide: () => did.push('hide'), go: (page, more) => did.push(more ? [page, more.id] : page), openMake: () => did.push('make'), companion: id => did.push(id), put: (id, to) => did.push([id, to]), tab() {},
+    known: { isNew: id => at.fresh.includes(id), isUsed: () => true }, shows: what => did.push(['shows', what]), along() {}, redraw() {}, back: () => did.push('back'), hide: () => did.push('hide'), go: (page, more) => did.push(more ? [page, more.id] : page), openMake: () => did.push('make'), companion: id => did.push(id), put: (id, to) => did.push([id, to]), tab() {},
   };
   place.go('everyone');
   return { place, at, did, tree: () => side(place, does), page: (is, ...content) => page(place, does, is, ...content) };

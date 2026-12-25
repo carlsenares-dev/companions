@@ -2,6 +2,7 @@
   "id": "almost",
   "name": "Almost",
   "group": "Originals",
+  "kind": "progress bar",
   "about": "A progress bar with a face. It fills up as it walks, and at 99 % it's stuck, one step from where it was going, and waits. Friends push. The time left is three seconds, then nine thousand years. Once in a very long while it does get to 100 %, and everyone cheers. That was part 1 of 38.",
   "body": {
     "kind": "art",

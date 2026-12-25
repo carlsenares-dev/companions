@@ -318,7 +318,7 @@ export async function collect() {
 
   // What every companion shares.
   const groups = [...new Set([...content.GROUP_ORDER, ...ids.map(id => designs[id].group || 'Others')])];
-  for (const group of groups) put(`group.${group}`, group, 'shared');
+  for (const group of groups) put(`group.${group}`, content.groupInEnglish(group), 'shared');
   for (const [key, { label }] of Object.entries(OWN_LEVELS)) put(`level.${key}`, label, 'shared');
   for (const step of Object.keys(SIZES).map(Number).sort((a, b) => a - b)) put(`size.${step}`, SIZES[step], 'shared');
   for (const [key, { label }] of Object.entries(SKINS)) put(`skin.${key}`, label, 'shared');
@@ -352,10 +352,11 @@ export async function collect() {
   // The moves an attack is made of: each is a switch of its own.
   const putMoves = (name, part) => { for (const { id, label, move } of ability(name)?.moves ?? []) put(`attack.${name}.${id}`, label ?? move.label, part); };
 
-  // Each companion: its name, description, own skins, its abilities' labels and what it says.
+  // Each companion: its name, what it is, its description, own skins, its abilities' labels and what it says.
   for (const id of ids) {
     const d = designs[id];
     put(`companion.${id}.name`, d.name, id);
+    if (d.kind) put(`companion.${id}.kind`, d.kind, id);
     put(`companion.${id}.about`, d.about, id);
     for (const [key, label] of Object.entries(d.clothes || {})) put(`clothes.${key}`, label, id);
     for (const key of skinsFor(d).filter(k => !SKINS[k])) put(`skin.${id}.${key}`, lookFor(d, key).label, id);

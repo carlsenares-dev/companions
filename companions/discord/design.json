@@ -2,6 +2,7 @@
   "id": "discord",
   "name": "Disco",
   "group": "Apps",
+  "kind": "chat app",
   "about": "Discord, brought to life: Clyde on blurple. It types and types, and then says \"ok\", takes its face off to play itself with it, and gives a friend a new role with the ban hammer, as light as a feather. It hops along the three typing dots, pings the others, loves a party and bans pests.",
   "body": {
     "kind": "art",

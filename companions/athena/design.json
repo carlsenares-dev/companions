@@ -2,6 +2,7 @@
   "id": "athena",
   "name": "Athena",
   "group": "Mythology",
+  "kind": "wisdom goddess",
   "about": "Athena, the Greek goddess of wisdom and of strategy in war: a crested Corinthian helmet pushed up on her head, long hair, the golden aegis with the Gorgon's head, her spear, her shield with Medusa on it, and her owl. Six outfits of her own: Minerva, Parthenos, Promachos, Glaukopis, Neith and Panathenaia.",
   "body": {
     "kind": "art",

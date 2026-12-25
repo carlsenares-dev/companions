@@ -2,6 +2,7 @@
   "id": "hades",
   "name": "Hades",
   "group": "Mythology",
+  "kind": "underworld god",
   "about": "Hades, the Greek god of the underworld: a crown of black iron burning with blue-green underworld fire, pale skin, glowing eyes, a black beard, dark robes and cloak, and his two-pronged bident. Six outfits of his own: Pluto, Lord of Riches, Helm of Darkness, Styx, Elysium and Tartarus.",
   "body": {
     "kind": "art",

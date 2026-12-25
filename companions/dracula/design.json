@@ -2,6 +2,7 @@
   "id": "dracula",
   "name": "Dracula",
   "group": "Classics",
+  "kind": "vampire",
   "about": "The Count from the book: an old man with white hair, a long white moustache, two long teeth and a black cloak, and a polite host. He crawls down the wall of his castle head first, like a lizard, his cloak spread out, and looks round at you on the way. No mirror shows him. He sleeps in a box of earth, with his eyes open.",
   "body": {
     "kind": "art",

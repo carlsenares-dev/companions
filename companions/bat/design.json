@@ -2,6 +2,7 @@
   "id": "bat",
   "name": "Nibbles",
   "group": "Critters",
+  "kind": "bat",
   "about": "Nibbles, a round little bat with big ears and one tiny fang, who is secretly a tiny vampire: in a puff of smoke he is Count Nibbles, slicked hair, high collar and cape, to walk about and to deal with pests (a cape swirl, or a little nibble that turns them pale), and back into a bat to fly. He sleeps hanging upside down under title bars, lines of text and windows, wrapped in his wings, hangs around up there, hides in his wings or behind his cape, sips a tomato juice box and counts, like the Count.",
   "body": {
     "kind": "art",

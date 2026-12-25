@@ -50,7 +50,7 @@ The older parts take what they need from around them in one object, `ctx`. Most 
 more: `() => null`. What they remember while the page is open (`{ open, at }`) is an object from `place.still('recolor', () => ({ … }))`.
 
 `parts.js` has the parts: `icon`, `sw` (switch), `check`, `btn`, `link`, `value` (a button with its menu), `more` (three dots), `group`,
-`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `note`, `sign`, `done`. `pics.js` has
+`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `note`, `sign`, `done`. `pics.js` has
 `pic(me, {…})`, a small picture; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
 `moves(canvas, me)` lets one hop about while the pointer is on it, `stop(canvas)` ends that.
 
@@ -73,8 +73,9 @@ Ask when you draw, and keep nothing:
 - A switch of a companion shows `can(asChosen(me), id)` (`engine/catalog.js`, `engine/settings.js`) and stillness
   `keepsStill(asChosen(me))`: what was chosen, not what a page wants of it for a moment.
 - `place`: `page`, `id`, `tab`, `step`, `kind`, `query` (`place.js`). `place.isOpen(key)`: whether that fold is open.
-- `place.still(key, make)`: `make()` once, and the same until the page is left. **Every order that something on the page can change needs
+- `place.still(key, make)`: `make()` once, and the same until the page is left (Back brings it again with the page). **Every order that something on the page can change needs
   it** (those on the screen first, new ones first): whoever is switched on stays under the pointer.
+- `does.known`: `isNew(id)`, `isUsed(id)` (was ever on the screen), from `known.js`, which keeps both lists.
 - `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `density`, `moves`, `dots`).
 - `does.has`: what this host has, see below.
 
@@ -109,9 +110,8 @@ page leaves it a place and asks nothing of it.
   a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null)` when it leaves (`onpointerleave`, `onfocusout`). Nothing is saved, and the
   short waits are in there.
 - **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
-  `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
-  can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
-  way: `runtime.ready([id])` brings them.
+  `{ played, reason }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or can't show
+  that one, it plays on the screen. The moves of one that isn't on the screen can still be on their way: `runtime.ready([id])` brings them.
 - `does.snow(on)`: snow in it, to look at.
 
 ## Going somewhere
@@ -119,7 +119,7 @@ page leaves it a place and asks nothing of it.
 `does.go(page, more)`: a page from its start, as from the side bar. `does.into(page, more)`: a page that belongs to this one; Back leads
 here again, at the same height, with the focus on what was pressed. `more` is `{ id, tab, step, kind, query }`. `does.companion(id)`,
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
-`does.openMake()`. `does.reveal(element)` brings what has just opened into view.
+`does.openMake()`.
 
 A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. The step
 `apps` is fixed: `page(place, does, { title, body: does.appsPlace })`, with `does.around.icons.page()` put into `does.appsPlace`

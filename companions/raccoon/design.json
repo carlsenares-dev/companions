@@ -2,6 +2,7 @@
   "id": "raccoon",
   "name": "Ringo",
   "group": "Critters",
+  "kind": "raccoon",
   "about": "Ringo, a round little raccoon with a black bandit's mask, a ringed tail and clever little hands. It tiptoes about like a little bandit, scrambles up the sides of windows and drops down off edges, and for far trips hops into a trash can and pops out of another, wearing the lid. It raids Binny the bin (or a trash can of its own) and comes out with a banana peel on its head, washes its apple in a little pond before it eats it, 'borrows' a friend's hat or something shiny and gives it back, and tries to sneak off with the bee's honey jar (the bee shares). Pests get caught and munched like a snack, a scratch flurry or a banana peel to slip on. It sleeps curled up in a cardboard box, its tail hanging out.",
   "body": {
     "kind": "art",

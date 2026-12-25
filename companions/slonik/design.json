@@ -2,6 +2,7 @@
   "id": "slonik",
   "name": "Slonik",
   "group": "Mascots",
+  "kind": "elephant",
   "about": "PostgreSQL's little blue elephant: big ears, ivory tusks and a long, curious trunk. It trumpets, showers itself, remembers a friend's little game perfectly and VACUUMs pests away; far off it rides a stream it sprays, and naps with its trunk tucked in.",
   "body": {
     "kind": "art",
