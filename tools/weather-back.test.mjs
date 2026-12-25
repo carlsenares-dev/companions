@@ -109,25 +109,25 @@ test('a pointer has a place of a moment ago only when it was here then and can h
 });
 
 test('on its way it hits nobody and has no boxes', async () => {
-  await withSome({ clawd: 1100, cursor: 880 });
-  desk.runtime.setCompanion('cursor', { size: 2 });
+  await withSome({ clawd: 1100, zeus: 880 });
+  desk.runtime.setCompanion('zeus', { size: 2 });
   await desk.play(300);
-  await throwsAt('cursor', { from: -360 });                                  // (so Cursor has something to do, and isn't hit again for a while)
-  await desk.until(() => me('cursor').idle, 30 * SECOND);
+  await throwsAt('zeus', { from: -360 });                                  // (so Zeus has something to do, and isn't hit again for a while)
+  await desk.until(() => me('zeus').idle, 30 * SECOND);
   await desk.play(back.again);
   await throwsAt('clawd', { from: 300 });
-  desk.mouse.to({ x: 760, y: 420 });                                      // (just past Cursor, who is tall: it comes down through it)
+  desk.mouse.to({ x: 760, y: 420 });                                      // (just past Zeus: it comes down through him)
   await desk.until(() => returns() && ball().state === 'flying', 8 * SECOND);
-  const { gen } = me('cursor');
+  const { gen } = me('zeus');
   let through = false;
   while (ball().state === 'flying') {
-    const { l, r, t } = me('cursor').bbox;
+    const { l, r, t } = me('zeus').bbox;
     through ||= ball().x > l && ball().x < r && ball().y > t;
     assert.equal(desk.boxes(), null);
     await desk.play(1);
   }
-  assert.ok(through, 'it came past it');
-  assert.equal(me('cursor').gen, gen);
+  assert.ok(through, 'it came past him');
+  assert.equal(me('zeus').gen, gen);
 });
 
 // ---------- it doesn't come ----------

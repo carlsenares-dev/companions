@@ -31,7 +31,7 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
-import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
+import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
@@ -701,19 +701,6 @@ async function snowfallsSheet(designs) {
     inCell(sheet.ctx, cell, o.show);
     drawText(sheet.ctx, label, cell.x + 5, cell.y + 8, SMALL, look.ink);
   }, { ...SNOWY, ...look, dark: look.window, S, w, h, floor: 129, started });
-  return sheet;
-}
-// What lies behind a window in front, as that goes: after the shower, and in the middle of one.
-async function snowCoveredSheet(designs) {
-  const desk = { ...SNOWY, S: 3, w: 156, h: 66, floor: 70 }, SECOND = 1000, MINUTE = 60 * SECOND, a = [8, 32, 148, 62], c = [58, 0, 104, 52], rows = [['After the\nshower', 6 * MINUTE], ['While it\nsnows', 2.5 * MINUTE]], cols = ['a window in front', 'it is closed', 'two minutes later'];
-  const sheet = makeSheet({ file: 'weather-snow-covered.png', group: 'Weather', title: 'Snow behind a window', rows: rows.length, cols: cols.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: rows.map(([label]) => label),
-    about: 'Behind a window in front no snow comes to lie. Under a dry sky it stays that way when that window is gone: the snow beside it stays where it is, and no more grows. While it snows the bare place fills up slowly.' });
-  for (const [r, [label, ms]] of rows.entries()) await snowScene(designs, `snow-covered:${label}`, { a, c }, [['fox', 'a', 122]], async o => {
-    const shows = k => { const cell = sheet.open(r, k); inCell(sheet.ctx, cell, o.show); drawText(sheet.ctx, cols[k], cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
-    await o.pass(ms); await o.play(20 * SECOND); shows(0);
-    o.windows = { a }; await o.play(100); shows(1);
-    await o.pass(2 * MINUTE); shows(2);
-  }, desk);
   return sheet;
 }
 // The trails that walkers leave in it: on a window and on the floor, a small one, a huge one, one that has no feet and one that floats.
@@ -1418,9 +1405,6 @@ const HIT = { S: 3, w: 72, h: 46, sky: SNOWY.sky, start: ['floor', 42], blocks: 
 const hitRows = rows => ds => rows.map(([id, how, size = 0]) => ({ design: ds[id], label: [ds[id].name, { edge: 'at the edge', asleep: 'asleep', air: 'in the air', hang: 'hanging', sit: 'sitting', lean: 'leaning' }[how],
   { '-1': 'tiny', 2: 'huge' }[size]].filter(Boolean).join('\n'), setup: me => { me.stripRest = how; me.size = size; } }));
 
-// Who throws a file in file basketball, and to whom: [thrower, catcher, words, where the catcher is, the thrower's size].
-const SHOTS = [['clawd', 'explorer', '', 80], ['medusa', 'recycle-bin', 'to the left', 8], ['dino', 'explorer', 'to the left', 8], ['leprechaun', 'recycle-bin', '', 80], ['terminal', 'explorer', 'tiny', 80, -2], ['terminal', 'explorer', 'huge', 80, 2]];
-
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
   const t0 = performance.now(), beatMs = 60000 / BPM;
@@ -1590,11 +1574,6 @@ const STRIPS = [
   { ...ACT, id: 'glitch', title: 'Glitch', w: 56, start: ['floor', 16], cast: ['clawd', 'vscode', 'ferris', 'duck', 'neko', 'recycle-bin'],
     about: 'Rarely a glitch turns up instead of a bug: a missing-texture cube in a color scheme of its own that loads in out of static, jitters and skips. Hit, it shatters into pixels; scared off, it switches off.',
     run: g => acts.pestFight(g, g.me.anchor, 'glitch') },
-  // File basketball (engine/together.js): one shot each, by arms of every kind.
-  { id: 'file-basketball', title: 'File basketball', S: 3, w: 88, h: 50, frames: 12, wrap: 6, start: ['floor', 44], cast: ['clawd', 'explorer', 'medusa', 'recycle-bin', 'dino', 'leprechaun', 'terminal'],
-    about: 'Now and then, while somebody who can open up is on screen, one with an arm throws files to it, 3 to 5 of them (here one): it takes a file, dribbles it once (or tosses it up, with a hand that is close to the ground) and throws it in a high arc, and the catcher runs or dives to where it comes down. What the thrower carries is put away meanwhile. Not every file goes in.',
-    rows: ds => SHOTS.map(([id, to, how, at, size = 0]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'), setup: me => { me.size = size; }, with: [{ design: ds[to], start: ['floor', at] }] })),
-    run: (g, w, [other]) => basketball(g, other, 1) },
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
@@ -3225,11 +3204,9 @@ function moreTravelStrips(design) {
   }));
 }
 
-// A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
-// boxes, a game's obstacles): so many times as large a world.
-const ROOMY = { onemorebox: 2, dinogame: 2 };
+// A row for each thing of its own it does now and then while it rests (the capybara grazing).
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
-  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
+  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8,
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
 }));
 
@@ -3312,7 +3289,7 @@ async function movesSheet(design) {
     return row;
   };
   const strips = [...MOVES.map(rowFor),
-    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, Math.max(k, st.roomy ?? 1)));
+    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, k));
   const n = 6, cellW = Math.max(...strips.map(st => st.w * st.S)), cellH = Math.max(...strips.map(st => st.h * st.S));
   const sheet = makeSheet({
     file: `${folder(design)}/moves.png`, group: groupOf(design), title: `${design.name}: moves`,
@@ -3364,7 +3341,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -3408,7 +3385,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => pestsSheet());
   await add(() => weatherSheet(designs));
   await add(() => snowfallsSheet(designs));
-  await add(() => snowCoveredSheet(designs));
   await add(() => footprintsSheet(designs));
   await add(() => snowCapsSheet(designs));
   await add(() => snowballOfferSheet(designs));

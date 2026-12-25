@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { cleanDesign, DesignError, LIMITS, NAMES, NEEDS, COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS } from '../engine/design-check.js';
 import { MADE_MOVES, MADE_DEFAULTS } from '../engine/made-moves.js';
-import { ACTIONS, ALWAYS, can } from '../engine/catalog.js';
+import { ACTIONS } from '../engine/catalog.js';
 import { clickable } from '../engine/clickable.js';
 import { OUTFITS } from '../engine/outfits.js';
 import { LIMITS as FILE, readKept } from '../engine/made-file.js';
@@ -64,15 +64,6 @@ test('nothing that comes out belongs to what went in', () => {
   assert.ok(!MADE_DEFAULTS.legs.idle.includes('x') && !MADE_DEFAULTS.legs.travel.includes('x'));
 });
 
-// File basketball was two switches once. A companion that somebody made while it was has them, on or off.
-test('the old switches of file basketball pass, and mean nothing', () => {
-  for (const on of [true, false]) {
-    const does = { 'basketball.throw': on, 'basketball.catch': on, nap: false }, one = ours.find(d => d.id === 'terminal'), { design, notes } = clean({ ...one, does });
-    assert.deepEqual([design.does, paths(notes).filter(note => note.includes('does'))], [does, []]);
-    assert.deepEqual(['basketball.throw', 'basketball.catch', 'nap'].map(id => can({ design }, id)), [true, false, false], `both ${on}`);   // (it has arms, and doesn't open up)
-  }
-});
-
 test('the names written down in the check are the engine\'s', async () => {
   await import('./live-runtime.mjs');                       // (sets up a page without a browser)
   const { SKINS } = await import('../engine/skins.js'), { ITEMS } = await import('../engine/props.js');
@@ -80,7 +71,7 @@ test('the names written down in the check are the engine\'s', async () => {
   assert.deepEqual(NAMES.shared, Object.keys(SKINS));
   assert.deepEqual(NAMES.items, Object.keys(ITEMS));
   assert.deepEqual(NAMES.hats, Object.keys(OUTFITS.head));
-  assert.deepEqual(NAMES.actions, [...ACTIONS, ...ALWAYS].map(a => a.id));
+  assert.deepEqual(NAMES.actions, ACTIONS.map(a => a.id));
   assert.deepEqual(NAMES.arms, [...rig.match(/const ARM_ANGLE = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map(m => m[1]));
   assert.deepEqual([...NAMES.effects].sort(), [...new Set([...skins.matchAll(/kind === '(\w+)'/g)].map(m => m[1]))].filter(n => n !== 'art').sort());
   // Every kind of need the table of moves uses is one the check can look for.

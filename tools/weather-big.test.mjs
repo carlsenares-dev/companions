@@ -327,9 +327,6 @@ test('what counts is how large it is beside them: a tiny one goes along in a sma
 // Everybody it can't take along: how they get there, and what comes of it: whether it costs the ball some speed, whether they fall over and whether the ball goes on.
 const nowhere = (id, kind, rest = 'stand') => { const me = desk.me(id), ledge = { id: 'made-up', ownerId: null, kind, geom: () => ({ x1: 700, x2: 900, y: me.y, room: 500 }) }; return { ledge, dx: 100, rest }; };
 const goesOn = (id, fn) => { const me = desk.me(id); desk.runtime.commands.run(me, async g => { fn(me); for (;;) await wait(1000, g); }); };
-// Somebody long, from the eyes down so many of its pixels: a ball as wide as that just has room.
-const LONG = { id: 'kratt', rows: 13 };
-const isLong = id => assert.deepEqual([LONG.rows - 0.1, LONG.rows].map(wide => fits(desk.me(id), wide * S)), [false, true], `${id} is ${LONG.rows} long`);
 const LINES = {
   'one that can\'t be hit': { host: { hittable: () => 'no' }, costs: false, falls: false },
   'one that is busy with others': { host: { hittable: () => 'busy' }, costs: false, falls: false, specks: true },
@@ -339,14 +336,14 @@ const LINES = {
   'one that hovers': { id: 'ghost', gets: id => goesOn(id, me => { me.anchor = nowhere(id, 'air'); }), costs: true, falls: true },
   'one at Still': { gets: id => desk.runtime.setCompanion(id, { activity: 'still' }), costs: false, falls: false, specks: true },
   'one that sleeps at Still': { gets: id => { desk.runtime.setCompanion(id, { activity: 'still' }); THERE.sleeps(id); }, costs: true, falls: true },
-  // (Nobody there is today is too long for one of 11 of its pixels: so here smaller ones count as large. They don't roll as far.)
-  'one that is too long for it': { large: 5, r: LONG.rows / 2 - 0.1, from: 200, id: LONG.id, gets: id => { isLong(id); bare(); }, costs: true, falls: true },
+  // (Nobody there is today is too long for one of 11 of its pixels: so here smaller ones count as large.)
+  'one that is too long for it': { large: 5, r: 6.5, id: 'word', gets: bare, costs: true, falls: true },
 };
-for (const [who, { id = 'bit', r = 13, large = hits.large, from, gets = () => {}, host = {}, costs, falls, specks = costs }] of Object.entries(LINES)) {
+for (const [who, { id = 'bit', r = 13, large = hits.large, gets = () => {}, host = {}, costs, falls, specks = costs }] of Object.entries(LINES)) {
   test(`${who} isn't taken along: the ball goes on${costs ? ', a share slower' : ''}`, async () => {
     const was = hits.large;
     hits.large = large;
-    await rolls(id, r, { host, from, gets: async () => { gets(id); await desk.play(50); } }).finally(() => { hits.large = was; });
+    await rolls(id, r, { host, gets: async () => { gets(id); await desk.play(50); } }).finally(() => { hits.large = was; });
     const me = desk.me(id), { gen } = me, { lost, there } = await meets(id);
     assert.ok(there, 'it goes on');
     assert.equal(ball().rider, null, 'its seat is still free');
@@ -507,8 +504,8 @@ test('one that is on somebody\'s back or in the air by what the runtime saw at t
 test('one that only just fits doesn\'t dip into the ground either while it gets in', async () => {
   const was = hits.large;
   hits.large = 5;
-  await rolls(LONG.id, LONG.rows / 2 + 0.05, { from: 200, gets: () => { isLong(LONG.id); bare(); } }).finally(() => { hits.large = was; });
-  const me = desk.me(LONG.id), deep = [];
+  await rolls('word', 7.05, { gets: bare }).finally(() => { hits.large = was; });
+  const me = desk.me('word'), deep = [];
   await desk.until(() => ball().rider);
   while (ball() && !(inside() && desk.world.now > ball().since + 2 * riding.draws)) { await desk.play(1); deep.push(lowestOf(me) - TOP); }
   assert.ok(inside() && Math.max(...deep) < 1.1, `${deep}`);
