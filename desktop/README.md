@@ -796,11 +796,12 @@ sides of it.
 What is at a point isn't always what is seen there: a picture that takes no clicks answers with what holds it, and a card
 under one clear link with the link. That is told from a panel the page doesn't tell of like this. A link or button over the
 whole of a part, smaller than half the page and with nothing in it, and a card that holds the part and little else, cover
-nothing. Where a larger holder answers for a part that was never there itself, up to two things beside it that people read or
+nothing. (The card's own frame is around the part. A row of a panel that wasn't read yet is as small, but only lies over it.) Where a larger holder answers for a part that was never there itself, up to two things beside it that people read or
 click are asked for, in two directions: when they are there, no panel lies over them and the part takes no clicks; when they
 aren't, or there is none within 80 points, it counts as covered (a place on nothing is worse than a line without one). WebKit
 tells the whole frame of a part that shows only as far as the edge of a box that scrolls (`cut_by`): only what is in the same box tells about such a part,
-nothing whose own middle is cut off is asked, and beyond that edge it counts as covered.
+nothing whose own middle is cut off is asked, and beyond that edge it counts as covered. A box that something in it shows wholly outside of
+cuts nothing off: what is really cut off WebKit doesn't tell of.
 
 Only lines are asked for. What else a panel hides (a heading, a word) goes by the frame of what answered for a covered line: all that lies wholly in it
 and comes before it in the page, or is on the same side of it as that line, is hidden too and in nobody's way on the lines that show (`Cover::behind`).
@@ -844,8 +845,12 @@ page, a button without a box among others and a card in the page's own color loo
 lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
 one inside a picture. In a page whose lines are all other ones every few seconds companions choose few of them. Behind a panel that the page doesn't tell of (Safari often
 doesn't), or that never answers itself because something in it lies over every point that is asked, a hidden heading or word still counts as being
-in the way: a line in or beside the panel has a place by hand only where one reaches into the room above it. An SVG picture in Safari that
-another SVG picture hides which the page doesn't tell of is taken to show. A chat's message box often tells only of its line of words (one lower than 28 points counts as
+in the way: a line in or beside the panel has a place by hand only where one reaches into the room above it. In Safari a panel's own SVG picture can
+pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
+in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
+box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Also where they cover something** off,
+whoever sits on a line that an open panel leaves free falls when what is in the panel scrolls: what the panel hides is out of the way only while
+the panel itself answers at some point, and a row of it may be there next. A chat's message box often tells only of its line of words (one lower than 28 points counts as
 that) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
 that covers only one end of the lines, or one or two of them, can take 20 seconds and more to be noticed when it opens or closes (in 6 of
 120 made-up runs a covered piece was still offered after 90), and one that opens again while the lines are
@@ -1103,6 +1108,18 @@ a thumbnail of Stage Manager's) has no places until both agree.
   | 20,000 | 19 to 55 MB | 0.3 / 0.7 | 2.7 to 3.8 / 4.9 to 6.1 | 4.2 to 5.0 / 4.3 to 5.7 | 15 to 40 ms |
 
   The first places in the page came 1.1 to 1.2 s after the finder first saw the window, however long the page.
+- **What sitting in a page costs** (`tests/lines/costs.mjs`: a made-up page of 25 pictures, 96 elements, in Chrome on a Mac of
+  GitHub's, an unoptimized build, companions of size 3, one run of 60 s for each; the same page still, and changing twice a second).
+  Calls into Chrome a second, and the milliseconds a second the finder waited in them:
+
+  | Companions on its lines | mains: still / changing | battery: still / changing |
+  |---|---|---|
+  | 1 | 36 calls, 14 ms / 40 calls, 16 ms | 19 calls, 6 ms / 23 calls, 10 ms |
+  | 4 | 38 calls, 19 ms / 40 calls, 16 ms | 23 calls, 11 ms / 23 calls, 10 ms |
+  | 8 | 39 calls, 14 ms / 40 calls, 15 ms | 23 calls, 11 ms / 24 calls, 11 ms |
+
+  The page is read 6 times a minute, on battery 3 times, changing or not. Chrome's answering is in these milliseconds. What the finder
+  works out between the calls isn't, nor what Chrome spends on telling of a page that changes (the table above).
 - **Not read** either: terminals (Warp has no geometry for its lines, Terminal's rows are as wide
   as the window), what the rows of lists and tables hold (they are only kept free), a Finder window's icons, and apps
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
@@ -2014,7 +2031,8 @@ question and what the browser said is printed. `tests/lines/costs.mjs` measures 
 companions sitting in a page cost: the calls a second with 1, 4 and 8 of them, on mains and on battery, in a page of 25 pictures that
 is still and in one that keeps changing, which may cost twice as much at most.
 On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
-panel opens and closes by itself (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question.
+panel opens and closes by itself (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
+window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
 
 ## Layout
 

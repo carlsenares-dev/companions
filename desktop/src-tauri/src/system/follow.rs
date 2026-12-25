@@ -32,6 +32,8 @@ pub const TITLES: [&str; 3] = ["Before", "Open", "After"];
 /// So long after it opened companions choose none of the places it hides any more, and so long after it closed all are back.
 const SAFE: u64 = 3000;
 const BACK: u64 = 12_000;
+/// The page changes first and its window's title after it, by so much at most.
+const TITLE: u64 = 1000;
 /// Which part of the places that companions choose has to be on a line.
 const ENOUGH: f64 = 0.9;
 
@@ -65,6 +67,19 @@ impl Place {
 /// The places as they were told while the page had one of its titles: from how many milliseconds after it got it, and which.
 /// The first ones after a change are those from before it, at 0.
 pub type Told = Vec<(u64, Vec<Place>)>;
+
+/// The page has its title number `k` now, and had the one before for `shown` milliseconds. It had changed a moment before that,
+/// and the finder may have seen it: what was told last under the old title counts for the new one.
+pub fn turned(told: &mut [Told; 3], k: usize, shown: u64) {
+    if k == 0 {
+        return told[0].push((0, Vec::new()));
+    }
+    let before = &mut told[k - 1];
+    let kept = before.iter().take_while(|(after, _)| *after == 0 || after + TITLE < shown).count();
+    let early = before.split_off(kept);
+    let last = before.last().map(|(_, places)| places.clone()).unwrap_or_default();
+    told[k] = std::iter::once(last).chain(early.into_iter().map(|(_, places)| places)).map(|places| (0, places)).collect();
+}
 
 /// Since when it holds to the end.
 fn since(told: &Told, holds: impl Fn(&[Place]) -> bool) -> Option<u64> {

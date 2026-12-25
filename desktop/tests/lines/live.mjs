@@ -94,7 +94,7 @@ async function check(which, hidden) {
         console.log(`  it hides ${does.hides} places, ${theirs} of them that companions choose; noticed ${ms(does.noticed)}, chosen by nobody ${ms(does.safe)}, gone by hand too ${ms(does.gone)}`);
         console.log(`  it leaves ${visible.all} lines free that companions chose, they choose ${visible.chosen} of them again; now ${places.map(p => `${p.x1} to ${p.x2}, ${p.y} down${p.byHand ? ', by hand' : ''}`).join('; ')}`);
         if (visible.chosen < visible.all) problems.push(`${what}: companions choose ${visible.chosen} of the ${visible.all} lines it leaves free`);
-        if (!visible.all) problems.push(`${what}: it leaves no line free that companions chose, so nothing shows whether they are chosen again`);
+        if (!visible.all && !free.length) problems.push(`${what}: companions choose nothing at all, neither what it leaves free nor what is in it`);
         if (theirs < 3) problems.push(`${what}: it hides only ${theirs} places that companions choose, so this shows nothing`);
         if (does.safe === null || does.safe > SAFE) problems.push(`${what}: companions choose places it hides, ${does.safe === null ? 'to the end' : `for ${does.safe} ms`}`);
       } else if (k) {

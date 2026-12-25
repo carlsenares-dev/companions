@@ -126,8 +126,8 @@ fn live_a_panel_over_the_lines_of_a_page() {
         let its = title(window);
         if let Some(k) = follow::TITLES.iter().position(|t| its.starts_with(t)).filter(|k| now.is_none_or(|(was, _)| was != *k)) {
             println!("{its}, {} ms after the start", started.elapsed().as_millis());
+            follow::turned(&mut told, k, now.map_or(0, |(_, since)| since.elapsed().as_millis() as u64));
             now = Some((k, Instant::now()));
-            told[k].push((0, last.clone()));
         }
         let id = window.0 as usize as u64;
         let mut snap = snapshot();

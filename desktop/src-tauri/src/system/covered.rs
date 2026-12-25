@@ -369,7 +369,8 @@ fn sat_on<'a>(s: &'a Spot, bodies: &'a [Rect]) -> impl Iterator<Item = i32> + 'a
 
 /// What is at a point just inside a part's line says of it. Whatever is in the part, or ends on the same line (then a line is
 /// there all the same), covers nothing. Nor does a clear link laid over the whole of it, or the card that holds it and
-/// little else: then the part takes no clicks. None: an answer that isn't at the point (what an app said about another one,
+/// little else: then the part takes no clicks. (The card is around it. A row of a panel that wasn't read yet is as small,
+/// and all that is known to hold it holds the part as well.) None: an answer that isn't at the point (what an app said about another one,
 /// its menu bar while it is hidden) says nothing, no answer doesn't either.
 fn over(parts: &[Part], i: usize, y: i32, point: &Point, answer: Option<Answer>) -> Option<Said> {
     let a = answer.filter(|a| (a.rect.left..=a.rect.right).contains(&point.x) && (a.rect.top..=a.rect.bottom).contains(&point.y) && a.part < parts.len())?;
@@ -384,7 +385,8 @@ fn over(parts: &[Part], i: usize, y: i32, point: &Point, answer: Option<Answer>)
     let area = |r: &Rect| r.width() as i64 * r.height() as i64;
     let link = matches!(part.role, Role::Control | Role::Button);
     if within(parts, i, a.part) {
-        let close = link || (matches!(part.role, Role::Container | Role::Item) && area(&a.rect) <= 3 * area(&of));
+        let around = Rect::new(a.rect.left - SAME, a.rect.top - SAME, a.rect.right + SAME, a.rect.bottom + SAME).contains(&of);
+        let close = link || (matches!(part.role, Role::Container | Role::Item) && around && area(&a.rect) <= 3 * area(&of));
         return Some(if close { Said::Shows } else { Said::Holder });
     }
     let page = parts.iter().find(|p| p.role == Role::Document).map_or(a.rect, |p| p.rect);
@@ -407,11 +409,13 @@ fn within(parts: &[Part], k: usize, holder: usize) -> bool {
 }
 
 /// What holds part `k` and may show only a piece of it (a page that scrolls inside another one): the part reaches out of it, but
-/// WebKit tells its whole frame. Not a smaller one: a link around a picture is often no taller than a line of text.
+/// WebKit tells its whole frame. Not a smaller one: a link around a picture is often no taller than a line of text. Nor one with
+/// something in it that shows wholly outside: what it holds runs on beyond it (a box as high as the window, scrolled away).
 fn cut_by(parts: &[Part], k: usize) -> impl Iterator<Item = usize> + '_ {
     let (r, area) = (parts[k].rect, |r: Rect| r.width() as i64 * r.height() as i64);
     let inside = move |h: Rect| Rect::new(h.left - SAME, h.top - SAME, h.right + SAME, h.bottom + SAME).contains(&r);
-    holders(parts, k).filter(move |&h| area(parts[h].rect) > area(r) && !inside(parts[h].rect))
+    let runs_on = move |h: usize| parts.iter().enumerate().any(|(k, p)| p.shown() && area(p.rect) > 0 && p.rect.intersect(&parts[h].rect).is_none() && within(parts, k, h));
+    holders(parts, k).filter(move |&h| area(parts[h].rect) > area(r) && !inside(parts[h].rect) && !runs_on(h))
 }
 
 /// Whether part `k` is cut off before it gets to this point.
@@ -960,8 +964,9 @@ mod tests {
         bodies: Vec<Rect>,
         /// A panel over the page that it doesn't tell of.
         panel: Option<Rect>,
-        /// What is in the panel, as far as an answer tells its frame.
+        /// What is in the panel, as far as an answer tells its frame, and the part that is known to hold it.
         things: Vec<Rect>,
+        under: usize,
         /// Where the page says nothing: it answers with something that is elsewhere, by its frame.
         mute: Option<Rect>,
         /// Parts that take no clicks: what is behind them answers.
@@ -974,7 +979,7 @@ mod tests {
 
     impl Finder {
         fn new(parts: Vec<Part>) -> Finder {
-            let mut f = Finder { parts, cover: Cover::default(), places: Vec::new(), bodies: Vec::new(), panel: None, things: Vec::new(), mute: None, silent: Vec::new(), browser: Browser::new(Duration::from_millis(5)), at_once: false, now: Instant::now() };
+            let mut f = Finder { parts, cover: Cover::default(), places: Vec::new(), bodies: Vec::new(), panel: None, things: Vec::new(), under: 0, mute: None, silent: Vec::new(), browser: Browser::new(Duration::from_millis(5)), at_once: false, now: Instant::now() };
             f.measure();
             f
         }
@@ -993,7 +998,7 @@ mod tests {
                 return Some(Answer { part: 0, rect: Rect::new(5000, 0, 5180, 180) });
             }
             if let Some(thing) = self.things.iter().find(|r| looked && self.panel.is_some() && inside(r)) {
-                return Some(Answer { part: 0, rect: *thing });
+                return Some(Answer { part: self.under, rect: *thing });
             }
             let part = if looked && self.panel.is_some_and(|r| inside(&r)) { 0 } else { (0..self.parts.len()).rfind(|k| inside(&self.parts[*k].rect) && !self.silent.contains(k))? };
             Some(Answer { part, rect: self.parts[part].rect })
@@ -1409,6 +1414,44 @@ mod tests {
         assert_eq!(over(&parts, 2, 200, &point, Some(Answer { part: 5, rect: Rect::new(0, 700, 1000, 800) })), None);
     }
 
+    /// A panel that wasn't read yet: what is in it answers with its own frame, and with the page's part that holds both. A row
+    /// of it over a picture is no card around the picture.
+    #[test]
+    fn a_row_of_a_panel_nobody_has_read_yet_covers_what_it_doesnt_surround() {
+        let parts = page(&[(Role::Document, None, [0, 0, 1000, 800]), (Role::Container, Some(0), [0, 0, 1000, 700]), (Role::Image, Some(1), [600, 200, 780, 380])]);
+        let point = Point { x: 690, y: 203, line: (2, Side::Top) };
+        let says = |[l, t, r, b]: [i32; 4]| over(&parts, 2, 200, &point, Some(Answer { part: 1, rect: Rect::new(l, t, r, b) }));
+        assert_eq!(says([500, 160, 920, 228]), Some(Said::Holder), "the row");
+        assert_eq!(says([590, 190, 790, 420]), Some(Said::Shows), "a card around it");
+        assert_eq!(says([601, 190, 779, 420]), Some(Said::Shows), "to within a point");
+        // So the first question that meets the row tells that something came.
+        let mut f = Finder::new(parts.clone());
+        f.passes(3000);
+        assert_eq!(f.on(200), [(604, 776, false)]);
+        (f.panel, f.things) = (Some(Rect::new(0, 0, 1000, 700)), vec![Rect::new(500, 160, 920, 228)]);
+        f.under = 1;
+        assert!(f.notices() && f.on(200).iter().all(|(.., by_hand)| *by_hand), "{:?}", f.places);
+        f.passes(2000);
+        assert!(f.on(200).is_empty(), "{:?}", f.places);
+    }
+
+    /// A box as high as the window, whose pictures run on below it, once the page is scrolled: they show, and the box tells
+    /// nothing about them, however much of it is still told of.
+    #[test]
+    fn a_box_that_ends_above_what_it_holds_cuts_nothing_off() {
+        for main in [[0, -600, 1000, 200], [0, 0, 1000, 200], [0, 0, 1000, 400]] {
+            let picture = |x: i32| (Role::Image, Some(1), [x, 300, x + 300, 500]);
+            let word = |x: i32| (Role::Label, Some(1), [x, 510, x + 200, 530]);
+            let mut f = Finder::new(page(&[(Role::Document, None, [0, 0, 1000, 800]), (Role::Container, Some(0), main), picture(100), word(100), picture(500), word(500)]));
+            (f.silent, f.at_once) = (vec![2, 4], true);
+            f.passes(6000);
+            assert_eq!((f.on(300).len(), f.on(500).len()), (2, 2), "{main:?}: {:?}", f.places);
+            f.panel = Some(VIEW);
+            f.passes(6000);
+            assert!(f.on(300).is_empty() && f.on(500).is_empty(), "{main:?}: {:?}", f.places);
+        }
+    }
+
     /// Six pictures under each other and a bar with a button along the bottom, which no panel covers: 14 lines.
     fn long_page() -> Vec<Part> {
         let mut parts = vec![(Role::Document, None, [0, 0, 1000, 800])];
@@ -1726,6 +1769,15 @@ mod tests {
             let since = told[1].iter().rposition(|(_, places)| free(places) < 2).map(|k| told[1][k + 1].0);
             assert!(since.is_some_and(|t| t < 6000), "{late} ms late: {since:?}");
         }
+        // It closed and the finder saw that before the title said so: what was told just before counts for the new title.
+        let mut told = watched(5);
+        let (gone, back) = (told[1].last().unwrap().1.clone(), told[2].last().unwrap().1.clone());
+        told[1].extend([(14_737, Vec::new()), (14_791, back.clone())]);
+        assert_eq!(follow::verdict(&told).1.len(), 2, "as it stands");
+        told[2].clear();
+        follow::turned(&mut told, 2, 14_884);
+        assert_eq!((&told[1].last().unwrap().1, &told[2]), (&gone, &vec![(0, gone.clone()), (0, Vec::new()), (0, back.clone())]));
+        assert!(follow::verdict(&told).1.is_empty(), "{:?}", follow::verdict(&told));
         let told = watched(5);
         let wrong = |change: &dyn Fn(&mut [Told; 3])| {
             let mut told = told.clone();
