@@ -361,10 +361,6 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     if (!cast().includes(one(id))) runtime.setOnScreen(id, true);
     if (joins) runtime.setCompanion(idOf(me), { activity: JOINS });
     stand(me, floor(from));
-    // (Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.)
-    if (one(id).idle) return;
-    runtime.commands.run(one(id), async () => {});
-    await frames(() => one(id)?.idle || mine !== turn);
   }
 
   // What all of them do now and then, among those who stand here, each time by another one: 'parties', 'fights', 'bugs' or 'evil'.

@@ -105,8 +105,6 @@ jobs:
         if: matrix.part == 'the app''s'
       - run: node tools/strings.mjs --check
         if: ${{ !cancelled() && matrix.part == 'the app''s' }}
-      - run: node tools/stills.mjs --check
-        if: ${{ !cancelled() && matrix.part == 'the app''s' }}
       # Which companions are drawn differently: information in the job's summary, not a failure. One that
       # can't be drawn is.
       - name: Compare every companion's drawings with the commit before

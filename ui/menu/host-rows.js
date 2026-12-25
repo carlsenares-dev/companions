@@ -55,5 +55,5 @@ export const versionRow = ({ version, look }) => ({ key: 'version', label: t('se
   async go() {
     let found = null;
     try { found = await look(); } catch (error) { console.error(error); }
-    return t(typeof found === 'string' && Object.hasOwn(FOUND, found) ? FOUND[found] : 'settings.unknown');
+    return t(FOUND[found] ?? 'settings.unknown');
   } });

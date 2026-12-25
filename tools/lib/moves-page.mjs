@@ -95,7 +95,7 @@ export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', liv
   const button = key => { const el = find(key); if (!el) throw new Error(`There is no ${key}: ${container.querySelectorAll('[data-focus]').map(one => one.dataset.focus).filter(one => /my-|^moves:/.test(one)).join(', ')}`); return el; };
   const rowOf = one => {
     const name = one.querySelector('.name'), small = text(one.querySelector('small')), check = one.querySelector('.check'), says = small ? `: ${small}` : '', isOn = check?.getAttribute('aria-checked') === 'true';
-    const called = one.querySelector('input') ? `[${one.querySelector('input').value}]` : text(name).slice(0, small && name.querySelector('small') ? -small.length : undefined);   // (with a picture, the words stand on that)
+    const called = one.querySelector('input') ? `[${one.querySelector('input').value}]` : text(name).slice(0, small ? -small.length : undefined);
     return `${isOn ? `(${called})` : called}${says}`;
   };
   return Object.assign(its, {

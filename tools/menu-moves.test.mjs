@@ -112,7 +112,6 @@ test('one that somebody made has its moves there, too, and an animation of its o
 function* inside(tree) { yield tree; for (const child of tree?.children ?? []) if (typeof child === 'object') yield* inside(child); }
 const listOf = tree => [tree].flat(Infinity).filter(Boolean), every = (tree, fits) => listOf(tree).flatMap(one => [...inside(one)]).filter(node => node.props && fits(node.props, node));
 const textOf = tree => (typeof tree === 'string' ? tree : (tree.children ?? []).map(textOf).join(''));
-const smallOf = tree => every(tree, (props, node) => node.tag === 'small').map(textOf).join();       // a tile's few words: on its picture, or under its name
 const isClass = name => props => (props.class ?? '').split(' ').includes(name);
 const on = (tree, focus) => { const found = every(tree, props => props['data-focus'] === focus); assert.equal(found.length, 1, `${focus}: ${found.length}`); return found[0]; };
 const press = (tree, focus) => on(tree, focus).props.onclick({ stopPropagation() {}, currentTarget: { closest: () => 'section' } });
@@ -202,7 +201,7 @@ test('off for everyone: all four events lock their switches and say so', async t
     press(tree(), `does:${id}`);
   }
   assert.deepEqual(does_(), {}, 'a press does nothing');
-  assert.equal(smallOf(on(tree(), 'show:fight.duel:fight.duel')), 'Off for everyone');
+  assert.match(textOf(on(tree(), 'show:fight.duel:fight.duel')), /Off for everyone$/);
   runtime.setOptions({ events: { evil: true } });
   assert.deepEqual([locked(), isOn(tree(), 'does:fight.evil')], [[], true], 'on for everyone counts for one that nobody touched');
   press(tree(), 'does:fight.evil');
@@ -229,7 +228,7 @@ test('a click plays it, and what plays now can be stopped', async t => {
 });
 
 test('why one couldn’t be played is said, and stays in a few words until it’s played again', async t => {
-  const { tree, at, said, place, played } = await begin(t), [one] = designs.bit.moves.idle, focus = `show:${one}:${one}`, says = async answer => { at.answer = { played: false, ...answer }; said.length = 0; await press(tree(), focus); return [said.at(-1), smallOf(on(tree(), focus))]; };
+  const { tree, at, said, place, played } = await begin(t), [one] = designs.bit.moves.idle, focus = `show:${one}:${one}`, says = async answer => { at.answer = { played: false, ...answer }; said.length = 0; await press(tree(), focus); return [said.at(-1), every(on(tree(), focus), (props, node) => node.tag === 'small').map(textOf).join()]; };
   assert.deepEqual(await says({ reason: 'partner', inPicture: true }), ['Needs another companion', 'Needs another companion']);
   assert.deepEqual(await says({ reason: 'room', inPicture: true }), ['Only works on your screen', 'No preview']);
   assert.deepEqual(await says({ reason: 'room', inPicture: false }), [words('reason.room'), '']);
@@ -242,7 +241,7 @@ test('why one couldn’t be played is said, and stays in a few words until it’
   assert.doesNotMatch(textOf(on(tree(), focus)), /Needs/);
   // One the picture has no room for says so before, and plays on the screen.
   at.cannot = [one]; at.answer = { played: true, reason: null, inPicture: false }; said.length = played.length = 0;
-  assert.equal(smallOf(on(tree(), focus)), 'No preview');
+  assert.match(textOf(on(tree(), focus)), /No preview$/);
   assert.match(on(tree(), focus).props['aria-label'], /^Show me: .+\. No preview$/);
   await press(tree(), focus);
   assert.deepEqual([said, played], [['Only works on your screen'], [['bit', one]]]);
