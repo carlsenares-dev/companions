@@ -185,7 +185,7 @@ export function hatAbove(me, own = false) {
 // Where a person put it by hand it may stay, whatever it covers (me.put: that surface).
 export const fits = (me, ledge, s = spotScale(me, { ledge })) => {
   const room = ledge.geom()?.room;
-  return (room == null || room >= heightOf(me, s) || me.put?.id === ledge.id) && clearsTop(me, ledge, s);
+  return (room == null || room >= heightOf(me, s) || (!!me.put && me.put.id === ledge.id)) && clearsTop(me, ledge, s);
 };
 // Whether it would still fit there with something else on its head (the nightcap, before it puts that on).
 export function fitsWearing(me, ledge, head) {

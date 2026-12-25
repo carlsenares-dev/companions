@@ -583,8 +583,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // An edge that isn't told any more, but one of the same window is there now (sameLine): what a companion does with it goes on on that (goOnAs in
     // world.js), as long as that is still free where it matters. First where it is going, also while it is out of sight, or its own place, when it
     // moves about on that (windup.js). `aims`: where that edge was in the last frame (its window may have been dragged on the way).
-    // (With its old name it is the same handle, of which another part is left.)
-    const goesOn = (place, now, x1) => { if (now === place.ledge) place.dx += x1 - now.x1; else place.ledge.goOnAs(now, x1); };
+    // (While its old name is still told that is only a part of it, which others may be on: then the place itself is put on what is there now.)
+    function goesOn(me, place, now, x1) {
+      if (!place.ledge.geom()) { place.ledge.goOnAs(now, x1); return; }
+      Object.assign(place, { ledge: now, dx: place.dx + x1 - now.x1 });
+      if (me.put && place === me.anchor) me.put = now;
+    }
     const aims = new WeakMap(), aimOf = me => (me.moving ? me.dest ?? me.anchor : null);
     function aimAt(me) {
       const ledge = aimOf(me)?.ledge, g = ledge?.kind === 'edge' && ledge.geom();
@@ -594,7 +598,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const to = aimOf(me), was = to?.ledge;
       if (was?.kind !== 'edge' || to.back || !placeGone(me, to)) return;
       const aim = aims.get(me), at = aim?.ledge === was ? aim : was, now = sameLine(was, at.x1 + to.dx, at.y);
-      if (now && (!now.byHand || to === me.anchor)) goesOn(to, now, at.x1);
+      if (now && (!now.byHand || to === me.anchor)) goesOn(me, to, now, at.x1);
     }
     // Then what it stands on or moves along, where its feet are. A walk to a place that is gone ends there. `stood`: where that edge was in the
     // last frame (goAlong).
@@ -602,7 +606,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const { along } = me, spot = me.moving ? null : me.anchor;
       if (spot?.ledge.kind === 'edge' && !spotPoint(me, spot)) {
         const now = sameLine(spot.ledge, me.x, me.y);
-        if (now) goesOn(spot, now, me.x - spot.dx);
+        if (now) goesOn(me, spot, now, me.x - spot.dx);
       }
       if (along?.kind !== 'edge') return;
       if (!along.geom()) {
@@ -677,7 +681,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       keepsLine(me, was);
       if (me.idle && me.anchor && !me.moving && !me.sleeping && me.atIt !== me.gen) toNewName(me);   // (in the middle of nothing)
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
-      const pt = resting ? spotPoint(me, me.anchor) : null;
+      const pt = resting ? spotPoint(me, newName(me.anchor)) : null;
       // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
       // is gone: its move ends there, resting or not, and never goes on to read where a closed window is. And so it
       // does, awake or asleep, once that is too high up: from as high as all of it shows (over-top.js). Hanging
@@ -762,7 +766,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       weather.step(now);
       for (const me of [...cast]) {
         try {
-          blink(me, now); morph(me, now); follow(me, now); gaze(me);
+          blink(me, now); morph(me, now); follow(me, now); keepsSize(me); gaze(me);
           acts.updateBabies(me, now);
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
@@ -1244,7 +1248,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     function resize() {
       applySize(); refreshWorld();
-      for (const me of Object.values(all)) me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
+      for (const me of Object.values(all)) { me.resized = me.gen; keepsSize(me); }
+    }
+    // Many moves put the size back on that they began with, frame by frame or as they end. After it was changed it keeps the new one, until
+    // it is at rest again or does something else.
+    function keepsSize(me) {
+      if (me.resized !== me.gen) return;
+      me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
+      if (me.idle && !me.moving && !me.sleeping && me.atIt !== me.gen) me.resized = null;
     }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
