@@ -45,7 +45,7 @@ export default {
   label: 'A school of sharks',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, water = waterOf(me), toward = Math.sign(me.x - mite.x) || -1, duel = !!mite.foe;
+    const me = g.me, s = me.s, water = waterOf(me), toward = Math.sign(me.x - mite.x) || -1;
     const ground = () => groundOf(mite);
     const mid = pinned(mite, onSurfaceOf(mite, mite.x, SEA * s));
     const sea = pool(me, mid().x, mid().y, water, { r: 0, look: 'calm' });
@@ -58,7 +58,7 @@ export default {
       const m = mid(), dt = Math.min(0.05, (now - last) / 1000), list = [];
       last = now;
       for (const f of fins) {
-        f.a += dt * (duel ? 8 : 2.4);
+        f.a += dt * 2.4;
         if (f.up <= 0) continue;
         const x = Math.cos(f.a) * f.r, y = Math.sin(f.a) * f.r * 0.28, way = Math.sin(f.a) > 0 ? -1 : 1, rise = Math.round((1 - f.up) * 3);
         for (const [c, r, color] of FIN) if (r + rise < 3) list.push([Math.round(x) + (way > 0 ? c : 2 - c), Math.round(y) + r - 3 + rise, color]);
@@ -78,13 +78,13 @@ export default {
     props.add(school); props.add(leaper);
     try {
       // The ground turns to sea around it, and the fins come cutting through, circling closer.
-      await animate(duel ? 240 : 600, g, t => { sea.r = SEA * easeOut(t); Object.assign(sea, mid()); });
-      for (const f of fins) animate(duel ? 160 : 400, g, t => { f.up = t; }).catch(() => {});
-      await animate(duel ? 720 : 1500, g, t => { Object.assign(sea, mid()); for (const f of fins) f.r = lerp(SEA - 3, 8, easeInOut(t)); if (Math.random() < 0.15) drops(me, mid().x + rand(-10, 10) * s, mid().y, water, { n: 1, speed: 10 }); });
+      await animate(600, g, t => { sea.r = SEA * easeOut(t); Object.assign(sea, mid()); });
+      for (const f of fins) animate(400, g, t => { f.up = t; }).catch(() => {});
+      await animate(1500, g, t => { Object.assign(sea, mid()); for (const f of fins) f.r = lerp(SEA - 3, 8, easeInOut(t)); if (Math.random() < 0.15) drops(me, mid().x + rand(-10, 10) * s, mid().y, water, { n: 1, speed: 10 }); });
       // The fins dive; a moment; then the big one bursts up out of the water under it, jaws wide.
-      await animate(duel ? 100 : 250, g, t => { for (const f of fins) f.up = 1 - t; });
+      await animate(250, g, t => { for (const f of fins) f.up = 1 - t; });
       bubbles(me, mite.x, ground(), water, 4);
-      if (!duel) await wait(350, g);
+      await wait(350, g);
       const m0 = mid(), x0 = mite.x - big.dir * 5 * s, top = ground() - 16 * s;
       big.shown = true; big.open = true;
       splash(me, x0, m0.y, water, 1.6);
@@ -102,10 +102,10 @@ export default {
       });
       // Snap: it's gone.
       big.open = false;
-      if (!mite.missed) mite.hit = 1;
+      mite.hit = 1;
       fx.burst(mite.x, mite.y - 2 * s, s, ['#FFFFFF', water[0], ...mite.colors.slice(0, 2)], 10, 10, 20, 320);
       fx.star(mite.x, mite.y - 4 * s, 360);
-      if (!mite.missed) mite.alive = false;                    // (in a duel: snapped at nothing)
+      mite.alive = false;
       props.delete(mite);
       // It turns over at the top and falls back in with a great splash.
       const x1 = big.x, y1 = big.y;
@@ -115,16 +115,14 @@ export default {
       });
       big.shown = false;
       splash(me, x1 + big.dir * 7 * s, m0.y, water, 2);
-      // The fins go round once more, sink, and the sea is ground again. (In a duel it closes over the big one at once.)
-      if (!duel) {
-        for (const f of fins) { f.r = 9; animate(300, g, t => { f.up = t; }).catch(() => {}); }
-        await wait(900, g);
-        await animate(300, g, t => { for (const f of fins) f.up = 1 - t; });
-      }
-      await animate(duel ? 340 : 500, g, t => { sea.r = SEA * (1 - easeInOut(t)); });
+      // The fins go round once more, sink, and the sea is ground again.
+      for (const f of fins) { f.r = 9; animate(300, g, t => { f.up = t; }).catch(() => {}); }
+      await wait(900, g);
+      await animate(300, g, t => { for (const f of fins) f.up = 1 - t; });
+      await animate(500, g, t => { sea.r = SEA * (1 - easeInOut(t)); });
     } finally {
       props.delete(school); props.delete(leaper); props.delete(sea);
     }
-    if (mite.alive && !mite.missed) killMite(mite);
+    if (mite.alive) killMite(mite);
   },
 };

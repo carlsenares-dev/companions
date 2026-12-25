@@ -201,10 +201,6 @@ pub fn run() {
             macos::accessibility::ask_accessibility,
             #[cfg(target_os = "macos")]
             macos::accessibility::offer_accessibility,
-            #[cfg(target_os = "macos")]
-            macos::desktop_pictures::desktop_pictures_state,
-            #[cfg(target_os = "macos")]
-            macos::desktop_pictures::ask_desktop_pictures,
         ])
         .setup(move |app| {
             // macOS: no Dock icon and no menu bar of its own, like any menu bar app (the bundle's
@@ -242,8 +238,6 @@ pub fn run() {
             }
             // Where companions go, before anything is looked at.
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
-            #[cfg(target_os = "macos")]
-            macos::desktop_pictures::start(&opened.settings);
             app.manage(opened.settings);
             app.manage(made);
             app.manage(drafts);

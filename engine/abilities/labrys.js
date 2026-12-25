@@ -8,7 +8,7 @@
 // It needs block arms, a spear it carries (its weapon) and a "labrys" among its own items
 // (weapons.js); the flash of the swap takes its outfit's fire (fire.js).
 
-import { wait, animate, lerp, clamp, rand, pick, paced, easeOut, easeInOut } from '../core.js';
+import { wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -71,18 +71,18 @@ export async function swap(g, from, to, angle) {
 export default {
   label: 'Double axe',
   async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, spear = weaponOf(me), fire = fireOf(me), duel = !!mite.foe;
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, spear = weaponOf(me), fire = fireOf(me);
     if (!itemPx(me, AXE).length) return;
     const a0 = carryAngle(me);
     const ground = () => groundOf(mite);
     setShape(me, 'side', 'side', dir);
-    await wait(duel ? 80 : 180, g);
+    await wait(180, g);
     try {
-      await swap(duel ? paced(g, 0.55) : g, spear, AXE, a0);
+      await swap(g, spear, AXE, a0);
       // Down into a crouch, the axe raised behind its head.
       me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
       p.legs = 'spread';
-      await animate(duel ? 240 : 420, g, t => {
+      await animate(420, g, t => {
         hold(me, lerp(RAISED, BACK, easeInOut(t)));
         me.rot = -dir * 0.06 * easeOut(t);
         if (Math.random() < 0.3) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(0, 1) * s, vx: rand(-4, 4) * s, vy: -rand(2, 6) * s,
@@ -96,7 +96,7 @@ export default {
       Object.assign(p, { legs: 'walk', stride: 1.2 });
       fx.burst(me.x, me.y, s, DUST, 12, 10, 20, 460);
       const x0 = me.x, half = () => lerp(x0, land(), 0.75);
-      await shove(g, half, duel ? 480 : 760, easeOut, t => {
+      await shove(g, half, 760, easeOut, t => {
         me.jump = high * Math.sin(Math.PI / 2 * Math.min(1, t * 1.25));
         hold(me, lerp(BACK, DRAWN, easeOut(t)));
         me.rot = dir * lerp(-0.06, -0.12, t);
@@ -105,7 +105,7 @@ export default {
       // ...and down it crashes, the axe coming over its head.
       const x1 = me.x;
       me.moving = true;
-      await shove(g, () => lerp(x1, land(), 1), duel ? 190 : 240, t => t, t => {
+      await shove(g, () => lerp(x1, land(), 1), 240, t => t, t => {
         me.jump = high * (1 - t * t);
         hold(me, lerp(DRAWN, STRUCK, t * t), 0.15 * t);
         me.rot = dir * lerp(-0.12, 0.14, t);
@@ -126,24 +126,24 @@ export default {
       fx.burst(at.x, at.y - 2 * s, s, ['#FFFFFF', '#FFFFFF', ...fire.slice(0, 3)], 16, 16, 0, 360);
       fx.star(at.x, at.y - 5 * s, 520); fx.star(at.x - 6 * s, at.y - 2 * s, 380); fx.star(at.x + 6 * s, at.y - 3 * s, 380);
       await wait(90, g);                                   // (a beat of stillness, for the weight of it)
-      await animate(duel ? 200 : 360, g, t => { me.bob = Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 0.8 * s); me.rot = dir * 0.14 * (1 - easeOut(t) * 0.5); });
+      await animate(360, g, t => { me.bob = Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 0.8 * s); me.rot = dir * 0.14 * (1 - easeOut(t) * 0.5); });
       me.bob = 0;
-      if (!duel) await wait(260, g);
+      await wait(260, g);
       // It wrenches the axe free and stands.
       p.legs = 'stand';
       setShape(me, 'side', 'side', dir);
-      await animate(duel ? 180 : 320, g, t => { hold(me, lerp(STRUCK, RAISED, easeInOut(t)), 0.15 * (1 - t)); me.rot = dir * 0.07 * (1 - t); });
+      await animate(320, g, t => { hold(me, lerp(STRUCK, RAISED, easeInOut(t)), 0.15 * (1 - t)); me.rot = dir * 0.07 * (1 - t); });
       me.rot = 0;
-      if (!duel) await wait(160, g);
+      await wait(160, g);
       // And back to its spear.
-      await swap(duel ? paced(g, 0.35) : g, AXE, spear, Math.PI - RAISED);
-      await animate(duel ? 120 : 260, g, t => holdAt(me, lerp(RAISED, 0, easeInOut(t)), lerp(0, a0, easeInOut(t))));
+      await swap(g, AXE, spear, Math.PI - RAISED);
+      await animate(260, g, t => holdAt(me, lerp(RAISED, 0, easeInOut(t)), lerp(0, a0, easeInOut(t))));
     } finally {
       Object.assign(p, { grip: null, wrist: 0, armR: 'side', legs: 'stand', stride: 0, tail: 0 });
       me.rot = 0; me.jump = 0; me.bob = 0; me.moving = false;
     }
     if (mite.alive) killMite(mite);
     setShape(me, 'normal', 'front');
-    await wait(duel ? 60 : 180, g);
+    await wait(180, g);
   },
 };

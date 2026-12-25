@@ -3,7 +3,7 @@
 // Used by his touch, his apple, his coins and the river Pactolus. Not an ability itself.
 
 import { clockNow } from '../clock.js';
-import { env, density, rand, pick } from '../core.js';
+import { env, rand, pick } from '../core.js';
 import { props } from '../stage.js';
 import { ramp, lightness, hexToRgb, rgbToHex } from '../color.js';
 import * as fx from '../particles.js';
@@ -46,7 +46,7 @@ export function ting(x, y, s) {
 // its feet, more than any pest needs.
 const SNAP = { l: -8, r: 8, t: -11, b: 3 };
 export function statueOf(owner, mite) {
-  const s = mite.s, dpr = density();
+  const s = mite.s, dpr = window.devicePixelRatio || 1;
   const left = Math.round(mite.x + SNAP.l * s), top = Math.round(mite.y + SNAP.t * s), w = (SNAP.r - SNAP.l) * s, h = (SNAP.b - SNAP.t) * s;
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr);

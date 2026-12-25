@@ -36,7 +36,7 @@ use objc2_app_kit::{
     NSColor, NSPanel, NSResponder, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
     NSWindowStyleMask,
 };
-use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
+use objc2_core_graphics::{kCGDockWindowLevel, CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
@@ -308,11 +308,15 @@ pub fn should_raise(_native: &Native, _active: u64, _area: Rect, _taskbars: &[u6
 /// The cursor in points (CoreGraphics' global space: the main display's top-left, y down) and
 /// which mouse buttons are down. Thread-safe: the tracker calls it from its own thread.
 pub fn pointer() -> Option<Pointer> {
-    let (x, y) = crate::system::pointer_at()?;
+    let event = CGEvent::new(None)?;
+    let at = CGEvent::location(Some(&event));
+    if !at.x.is_finite() || !at.y.is_finite() {
+        return None;
+    }
     let down = |button| CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, button);
     // (3 and 4: the two at the side.)
     let buttons = buttons([CGMouseButton::Left, CGMouseButton::Right, CGMouseButton::Center, CGMouseButton(3), CGMouseButton(4)].map(down));
-    Some(Pointer { x, y, buttons })
+    Some(Pointer { x: at.x.floor() as i32, y: at.y.floor() as i32, buttons })
 }
 
 // ---------- measurements ----------

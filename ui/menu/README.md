@@ -109,10 +109,9 @@ page leaves it a place and asks nothing of it.
   a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null)` when it leaves (`onpointerleave`, `onfocusout`). Nothing is saved, and the
   short waits are in there.
 - **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
-  `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
-  can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
-  way: `runtime.ready([id])` brings them.
-- `does.snow(on)`: snow in it, to look at.
+  `{ played, reason }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or can't show
+  that one, it plays on the screen. The moves of one that isn't on the screen can still be on their way: `runtime.ready([id])` brings them.
+- `does.lives`: whether a move can be shown in it now. `does.snow(on)`: snow in it, to look at.
 
 ## Going somewhere
 
@@ -158,8 +157,9 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 
 Without `make` there are no companions of one's own either: no "Yours", no unfinished ones, no files.
 
-What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, each a list of plain data, asked at
-every drawing (`preview/menu-host.js` has some of each). They are `does.host.settings`.
+What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, and under Size on Everyone:
+`settings.size()`. Each gives a list of plain data, asked at every drawing (`preview/menu-host.js` has some of each).
+`hostRows(does, does.host.settings.walk)` (`host-rows.js`) draws them, and gives nothing where a host has none.
 
 | Row | |
 |---|---|

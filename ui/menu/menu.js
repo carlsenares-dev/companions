@@ -46,7 +46,7 @@ const EDGE = 8;                              // how far a small menu keeps from 
 // showMe(id, key, { with }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
 // everyone: { hidden(), hide(on) }: everyone goes for a while, and whether they are gone. hide may be a promise.
 // opens: { of(id), set(id, on), all(on), saved(), restore(saved) }: which companions open this menu when they're clicked.
-// settings: { app, computer, walk, about }: the host's rows in Settings, each a function that gives them as plain data (README.md).
+// settings: { app, computer, walk, about, size }: the host's rows in Settings and under Size, each a function that gives them as plain data (README.md).
 // scene: createScene (maker/scene-link.js): the big picture lives. Without it a still one is there.
 // snow(): whether snow is something to set, for a host where it has to have snowed once. rows(me): the host's own rows for one of them.
 // made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
@@ -133,26 +133,21 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
       tryAt = setTimeout(() => { place.trying = what ?? null; queue(); }, what ? (place.trying ? TRY_NEXT : TRY) : TRY_OVER);
     },
     // Plays one of its moves in the big picture, or on the screen where that can't show it. The one that plays already is ended.
-    // Resolves to { played, reason, inPicture } once it's over: runtime/showme.js has the reasons ('replaced' for one that was ended
-    // here), inPicture says which of the two it was. isPlaying(id, key, how): whether that one is on. cannotShow(id, key): one of the
-    // few the living picture has no room for.
+    // Resolves to { played, reason } once it's over: runtime/showme.js has the reasons. isPlaying(id, key, how): whether that one is on.
     async play(id, key, how = {}) {
       const isAgain = does.isPlaying(id, key, how), isLive = picture.lives && picture.shows(id, key);
-      if (playing && !playing.isLive && (isAgain || playing.id !== id)) endOnScreen(playing.id);
       stopPlaying();
       if (isAgain) { queue(); return { played: true, reason: null }; }
-      const mine = playing = { id, key, how, isLive };
+      const mine = playing = { id, key, how };
       queue();
       let answer;
       try { answer = isLive ? await picture.play(id, key, how) : await onTheScreen(id, key, how); } catch (error) { console.error(error); answer = { played: false, reason: 'failed' }; }
-      if (playing !== mine) return { played: false, reason: 'replaced', inPicture: isLive };
-      playing = null;
-      queue();
-      return { ...answer, inPicture: isLive };
+      if (playing === mine) { playing = null; queue(); }
+      return answer;
     },
     isPlaying: (id, key, how = {}) => !!playing && isSame([playing.id, playing.key, playing.how], [id, key, how]),
-    cannotShow: (id, key) => !!scene && !picture.shows(id, key),
     stop() { stopPlaying(); queue(); },
+    get lives() { return picture.lives; },   // whether a move can be shown in it now
     snow(on) { picture.snow(on); },
 
     along,
@@ -168,9 +163,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const answer = await (showMe ? showMe(id, key, how) : runtime.showMe?.play?.(id, key, how));
     return typeof answer === 'object' && answer ? answer : { played: !!answer, reason: answer ? null : 'failed' };
   }
-  // One that plays on this page's own screen ends, and that companion goes on with its life. (Those of a host's other pages play to
-  // their end: there is no way to call them off. And so do all of them when only the page in the menu is left, to be seen on the screen.)
-  function endOnScreen(id) { if (!showMe && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
   // Another page comes: what belonged to the last one is over.
   function leaving() {
     around.maker?.leave();

@@ -2,7 +2,7 @@
 // and clicks it away (a click ring, and it flips over), double-clicks it open (two rings, and it
 // pops), or grabs it and drags it into the bin: a little one pops up beside it (or, with
 // Binny the waste-paper basket close by, into Binny), in it goes, the lid shuts and the bin is gone. In a
-// duel each is a blow; the bin is bigger then, and the other sits in it, the lid on its head, and pops out again.
+// duel each is a blow; dragged into the bin, the other is gone a moment and pops back out.
 
 import { wait, animate, lerp, clamp, weighted } from '../core.js';
 import { cast, pulse } from '../companion.js';
@@ -12,7 +12,6 @@ import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { become, asArrow, clickRing } from './cursorshapes.js';
-import { grab, homeOf, inside, sizeOf, throwOut, upToEyes } from './caught.js';
 
 // Its tip turned toward the pest (a smooth turn of the whole drawing, around its middle).
 async function aim(g, mite) {
@@ -81,75 +80,7 @@ function binProp(me, x, y) {
   return bin;
 }
 
-// The bin in a duel, `w` of its owner's pixels wide, standing on x, y: only so much of it has come up as `grown` says. Its lid is where
-// `lid` says, in its pixels over the rim (null: off).
-const TALL = 10;
-function bigBin(me, w, x, y) {
-  const s = me.s, half = Math.floor(w / 2), px = [], bin = { kind: 'bin', owner: me, x, y, grown: 0, lid: null };
-  for (let c = 0; c < w; c++) {
-    px.push([c - half, -TALL, BIN.L], [c - half, -TALL + 1, BIN.l]);
-    if (c > 0 && c < w - 1) for (let r = 2; r < TALL; r++) if (r < TALL - 1 || (c > 1 && c < w - 2)) px.push([c - half, r - TALL, r === TALL - 1 ? BIN.D : c % 3 === 2 ? BIN.b : BIN.B]);
-  }
-  const lid = [];
-  for (let c = 0; c < w; c++) lid.push([c - half, 0, BIN.l], ...(c > 0 && c < w - 1 ? [[c - half, -1, BIN.L]] : []), ...(Math.abs(c - half) < 2 ? [[c - half, -2, BIN.l]] : []));
-  bin.drawFront = now => {
-    const up = Math.round(TALL * bin.grown);
-    blit(px.filter(([, r]) => r < up - TALL).map(([c, r, col]) => [c, r + TALL - up, col]), bin.x, bin.y, s, now, null);
-    if (bin.lid !== null) blit(lid, bin.x, bin.y - (TALL + 1) * s - Math.round(bin.lid * s), s, now, null);
-  };
-  props.add(bin);
-  return bin;
-}
-
-// In a duel: the fist closes on the other and swings it overhead into a bin on its other side. It looks out over the rim, the lid comes
-// down on its head, twice, and out it pops.
-async function binned(g, mite) {
-  const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, F = mite.foe, s0 = mite.s, { w, h } = sizeOf(F), small = Math.max(1, Math.round(s0 * 0.67));
-  const wide = Math.ceil(w * small / s) + 4, geo = me.anchor && baseOf(me.anchor).geom(), far = (sizeOf({ shape: me.shape }).w / 2 + wide / 2 + 1) * s;
-  const bin = bigBin(me, wide, geo ? clamp(me.x - dir * far, geo.x1 + wide / 2 * s, geo.x2 - wide / 2 * s) : me.x - dir * far, me.y);
-  let it = null;
-  try {
-    fx.puff(bin.x, bin.y - 4 * s, s);
-    await animate(200, g, t => { bin.grown = t; });
-    become(me, 'grab');
-    pulse(me, 'squash');
-    await wait(140, g);
-    if (!grab(mite)) { await wait(260, g); return; }
-    const home = homeOf(mite), rim = () => bin.y - TALL * s, low = upToEyes(F), from = { x: F.x, y: F.y - (h / 2) * s0 };
-    // Its middle when it sits in there, looking out.
-    let bob = 0, k = 0;
-    const seat = () => rim() + (low - h / 2) * small;
-    me.rotAround = 'feet';
-    // (In front of everybody: it goes over the fist, and into the bin.)
-    it = inside(me, mite, now => ({ x: lerp(from.x, bin.x, k), y: lerp(from.y, seat(), k) - 11 * s * Math.sin(Math.PI * k) - bob * s, s: k > 0.6 ? small : s0, rot: k < 1 ? -dir * 2 * Math.PI * k : 0.06 * Math.sin(now / 60),
-      ...(k > 0.75 && { clip: { l: -1e5, t: -1e5, r: 1e5, b: rim() } }), pose: k < 1 ? {} : { eyes: Math.floor(now / 170) % 2 ? 'left' : 'right' } }));
-    await animate(430, g, t => { k = t; me.rot = -dir * 0.3 * Math.sin(Math.PI * t); });
-    k = 1; me.rot = 0;
-    fx.burst(bin.x, rim(), s, [BIN.L, '#FFFFFF', ...mite.colors.slice(0, 2)], 8, 8, 20, 300);
-    // The lid, down on its head.
-    const top = (h - low) * small / s;
-    for (let n = 0; n < 2; n++) {
-      await animate(120, g, t => { bin.lid = top + (n ? 4 : 9) * (1 - t * t); bob = 0; });
-      fx.burst(bin.x, rim() - top * s, s, ['#FFFFFF', BIN.L], 5, 8, 0, 200);
-      await animate(120, g, t => { bob = -1.5 * Math.sin(Math.PI * t); bin.lid = top + bob + (n ? 0 : 4 * t); });
-    }
-    // And out: the lid flies off.
-    props.delete(it);
-    const lid = animate(260, g, t => { bin.lid = top + 14 * t; if (t === 1) bin.lid = null; }).then(() => animate(160, g, t => { bin.grown = 1 - t; }));
-    lid.catch(() => {});
-    await throwOut(g, mite, home, { from: { x: bin.x, y: seat() - 2 * s, s: small }, s: s0, ms: 440, high: 13 });
-    mite.down();
-    await lid;
-  } finally {
-    for (const prop of [bin, it]) if (prop) props.delete(prop);
-    me.rot = 0;
-    asArrow(me);
-  }
-  await wait(80, g);
-}
-
 async function intoTheBin(g, mite) {
-  if (mite.foe) { await binned(g, mite); return; }
   const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
   await close(g, mite);
   // Binny close by and about takes it; else a bin of its own pops up on its other side.

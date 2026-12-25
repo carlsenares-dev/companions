@@ -137,8 +137,7 @@ export default `
   & .tabs { flex-wrap: wrap; height: auto; min-height: var(--tabs-high); }
   & .tabs > [role="tablist"] { height: var(--tabs-high); }
   & .told { inset-inline: 0; max-width: calc(100% - 2 * var(--space-4)); }
-  & .columns, & .inside { grid-template-columns: minmax(0, 1fr); }
-  & .columns > * + * { margin-top: var(--space-5); }
+  & .inside { grid-template-columns: minmax(0, 1fr); }
   & .line { flex-wrap: wrap; }
 }
 @media (pointer: coarse) { &.tree { --row-high: 48px; --row-low: 40px; --item-high: 48px; --control-low: 36px; --control-high: 40px; } & input[type="text"] { font-size: 16px; } }   /* (16: an iPhone zooms in at a field with smaller letters) */

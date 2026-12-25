@@ -148,20 +148,6 @@ for (const [what, id, key, how, saw] of [
   assert.deepEqual([cast(), me(id).activity, errors], [[id], 'still', []]);
 });
 
-test('the last resort is seen where there is room for it, with somebody it strikes, and both are in the picture all along', async t => {
-  const { put, shows, me, cast, step, play, scenery, errors } = await open(t);
-  put(design('ares'));
-  await shows('wide', ['ares']); await step(20);
-  const others = new Set(), out = []; let struck = false, windows = 0;
-  const answer = await play('ares', 'fight.ultra', {}, () => {
-    windows = Math.max(windows, scenery.boxes.length);
-    for (const id of cast()) { const { bbox } = me(id); if (id !== 'ares') { others.add(id); struck ||= me(id).pose.sit; } if (bbox.l < 0 || bbox.r > 866) out.push(id); }
-  });
-  assert.deepEqual([answer.played, answer.moved, [...others], struck, windows, out], [true, true, ['bit'], true, 0, []]);
-  await step(5);
-  assert.deepEqual([cast(), me('ares').activity, errors], [['ares'], 'still', []]);
-});
-
 test('one move of an attack that is made of several is that one, also where another or that one is switched off', async t => {
   const { put, shows, step, play, me } = await open(t), ares = design('ares');
   put(ares);

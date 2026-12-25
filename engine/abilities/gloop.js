@@ -1,18 +1,15 @@
 // Gloop (a slime): it gathers itself, leaps on the pest with its mouth wide open and lands right over it.
 // Round and round the pest goes in its tummy, smaller and smaller, and up comes a burp in its colors.
-// In a duel it's somebody that goes round in there, seen through the goo, until the burp brings them up.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, clamp, isCurrent } from '../core.js';
+import { wait, animate, lerp, clamp, isCurrent, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere, miteTo } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { drops, findOf, setSize, show, tummy, mouth } from './goo.js';
-import { grab, inside as within, sizeOf, throwOut } from './caught.js';
-import { pinned } from './weapons.js';
+import { drops, findOf, show, tummy, mouth } from './goo.js';
 
 // Bits of the pest going round in its tummy, fewer and fewer.
 function swirl(me, colors) {
@@ -26,37 +23,6 @@ function swirl(me, colors) {
   } };
   props.add(it);
   return it;
-}
-
-// In a duel: it has the other one in it, big as it is, and swells. Twice round, and up it comes, down onto its feet beside it.
-async function tummyful(g, mite, dir, geo) {
-  const me = g.me, s = me.s, p = me.pose, F = mite.foe, s0 = mite.s, { bw, bh } = me.shapes.normal;
-  drops(me, me.x, me.y - s, 9, { spread: 12 });
-  if (!grab(mite)) { p.variant = null; p.eyes = 'wide'; pulse(me, 'sideSquash'); await wait(280, g); return; }
-  const { w, h } = sizeOf(F), small = Math.max(1, Math.min(Math.round(s0 * 0.7), Math.floor(1.25 * bw * s / Math.max(w, h)))), t0 = clockNow();
-  // Beside it, on the side it came from the other one, or where there's room.
-  const on = dir * ((w * s0 + bw * s) / 2 + 2 * s), room = x => !geo || (x > geo.x1 + 6 * s && x < geo.x2 - 6 * s);
-  const to = pinned(mite, room(me.x + on) || !room(me.x - on) ? me.x + on : me.x - on);
-  let it = null;
-  try {
-    show(me, 'none');
-    p.variant = null; p.eyes = 'closed';
-    setShape(me, 'normal', 'front');
-    setSize(me, bw + 4, bh + 2);
-    const middle = now => { const a = (now - t0) / 95; return { x: me.x + Math.cos(a) * 1.2 * s, y: me.y - (me.shape.bh * 0.42 - Math.sin(a) * 0.8) * s }; };
-    it = within(me, mite, now => ({ ...middle(now), s: small, rot: dir * (now - t0) / 130, alpha: 0.9, clip: { l: me.bbox.l + s, t: me.bbox.t + s, r: me.bbox.r - s, b: me.y - s } }));
-    for (let k = 0; k < 4; k++) { setSize(me, bw + (k % 2 ? 2 : 6), bh + (k % 2 ? 5 : 1)); await wait(140, g); }
-    // Up it comes.
-    p.variant = 'gulp'; p.eyes = 'wide';
-    const top = middle(clockNow());
-    props.delete(it);
-    setSize(me, bw, bh);
-    pulse(me, 'squash');
-    drops(me, me.x, me.y - bh * s, 8, { spread: 9 });
-    await throwOut(g, mite, to, { from: { ...top, s: small }, s: s0, ms: 420, high: 9 });
-    mite.down();
-    await wait(80, g);
-  } finally { if (it) props.delete(it); }
 }
 
 export default {
@@ -80,7 +46,7 @@ export default {
         await animate(360, g, t => { me.x = lerp(x0, x1, t); me.jump = 4 * 7 * s * t * (1 - t); });
       } finally { if (isCurrent(g)) { me.moving = false; me.jump = 0; } }
       if (geo && me.anchor) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
-      if (mite.foe) { await tummyful(g, mite, dir, geo); return; }
+      const from = { x: mite.x, y: mite.y }, s0 = mite.s;
       mite.hit = 1;
       mite.alive = false;
       props.delete(mite);
@@ -96,6 +62,15 @@ export default {
       p.variant = 'gulp'; p.eyes = 'wide';
       const top = mouth(me);
       fx.burst(top.x + dir * 2 * s, top.y - s, s, mite.colors.slice(0, 3), 8, 5, -12, 520);
+      if (mite.foe) {                                   // in a duel (fights.js) the other comes back out, in an arc, beside it
+        const on = dir * 14 * s, room = x => !geo || (x > geo.x1 + 6 * s && x < geo.x2 - 6 * s);
+        const x2 = room(me.x + on) || !room(me.x - on) ? me.x + on : me.x - on;
+        mite.alpha = 1;
+        await animate(450, g, t => {
+          mite.x = lerp(top.x, x2, easeOut(t)); mite.y = lerp(top.y, from.y, t) - 4 * 6 * s * t * (1 - t);
+          mite.s = Math.max(1, Math.round(lerp(s0 * 0.4, s0, t)));
+        });
+      }
       await wait(300, g);
       show(me, find);
       p.variant = 'happy';
