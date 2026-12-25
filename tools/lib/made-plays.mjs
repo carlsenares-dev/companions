@@ -25,8 +25,7 @@ export const lettersOf = play => new Set(play.pictures.flatMap(({ art }) => [...
 
 export function animated(source, as, n, { id = playId(n), name = `Animation ${n}`, squares = 2, does } = {}) {
   const design = withoutPlays(build(source, { name: 'Pebble' }).design), { colors, follows = {}, plays = [] } = source, { whole, one, color } = byChance(`animation ${n}`);
-  const isDance = as === 'dance';                              // (begun as one for now and then: so the test needs no editor that has dances)
-  const work = createPlayWork({ design, colors, follows, reserved: Object.keys(colors), others: { plays, colors, follows }, as: isDance ? 'idle' : as, name, id }), ways = work.ways();
+  const work = createPlayWork({ design, colors, follows, reserved: Object.keys(colors), others: { plays, colors, follows }, as, name, id }), ways = work.ways();
   if (!ways.length) return null;
   work.begin(one(ways).id);
   const { pictures } = work.row();
@@ -38,7 +37,7 @@ export function animated(source, as, n, { id = playId(n), name = `Animation ${n}
   });
   const { out, problem } = work.result();
   if (problem) throw new Error(`That animation can't be kept: ${problem}`);
-  return isDance ? { ...out, play: asDance(out.play) } : out;
+  return out;
 }
 // One for now and then as a dance: how often it plays is no field of that.
 export const asDance = ({ times, ...play }) => ({ ...play, as: 'dance' });

@@ -96,13 +96,11 @@ export function drawn(n, { companion = BIT, as = 'idle', id = idFor(1), way = 's
   const text = `${companion} ${as} ${way}`, isUsual = base === designOf(companion);
   let out = isUsual ? begun.get(text) : null;
   if (!out) {
-    // (A dance is begun as one for now and then, and then has no times: so this asks for no editor that has dances.)
-    const its = as === 'dance' ? 'idle' : as, work = createPlayWork({ design: base, as: its, name: '', id });
-    if (work.state().as !== its) throw new Error(`${companion} has no ${as}`);
+    const work = createPlayWork({ design: base, as, name: '', id });
+    if (work.state().as !== as) throw new Error(`${companion} has no ${as}`);
     work.begin(work.ways().some(one => one.id === way) ? way : 'still');
     ({ out } = work.result());
     if (!out) throw new Error(`${companion}, ${as}: ${work.result().problem}`);
-    if (as === 'dance') { const { times, ...play } = out.play; out = { ...out, play: { ...play, as } }; }
     if (isUsual) begun.set(text, out);
   }
   const its = numbered(structuredClone({ ...out, play: { ...out.play, id } }), n), clean = cleanAnimation({ for: companion, ...its });
