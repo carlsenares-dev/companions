@@ -6,21 +6,19 @@
   "body": {
     "kind": "art",
     "art": [
-      ".....OOOO.....",
-      "...OOOROOOR...",
-      "..OhhRQRORQR..",
-      ".OhhOOROOORdO.",
-      ".OhOOOOROOdOO.",
-      ".OOOOOOOOOOOO.",
-      ".OOOOOOOOOOOO.",
-      ".OOOOOOOOOOOO.",
-      ".OPPOOOOOOPPO.",
-      "..OOOOmmOOOO..",
-      ".OOROOOOOOROO.",
-      "OORQROOOORQROO",
-      "OO.RO.RO.OR.OO",
-      "S..BB.BB.BB..S",
-      "...SB.BS.SB..."
+      "....OOOO....",
+      "..hhORORQR..",
+      ".hhORQROROd.",
+      ".hOOOROOOdO.",
+      ".OOOOOOOOOO.",
+      ".OOOOOOOOOO.",
+      ".PPOOOOOOPP.",
+      "..OOOmmOOO..",
+      ".OROOOOOORO.",
+      "OOQROOOORQOO",
+      "OO.R.OO.R.OO",
+      "S..B.BB.B..S",
+      "...S.SB.S..."
     ],
     "palette": {
       "O": "#F2876A",
@@ -35,221 +33,129 @@
       "B": "#F2876A"
     },
     "main": "O",
-    "keep": [
-      "P",
-      "m"
-    ],
-    "eyes": {
-      "style": "bead",
-      "at": [
-        [
-          3,
-          5
-        ],
-        [
-          9,
-          5
-        ]
-      ],
-      "color": "#2B1A22"
-    },
-    "arms": {
-      "style": "none",
-      "row": 11,
-      "at": 1
-    },
-    "legs": {
-      "style": "none",
-      "length": 0
-    },
-    "head": {
-      "cols": [
-        2,
-        11
-      ],
-      "top": 0
-    },
-    "clothesRow": 10,
-    "cycle": {
-      "variants": [
-        "",
-        "wave"
-      ],
-      "every": 700
-    },
+    "keep": ["P", "m"],
+    "eyes": { "style": "bead", "at": [[2, 3], [8, 3]], "color": "#2B1A22" },
+    "arms": { "style": "none", "row": 9, "at": 1 },
+    "legs": { "style": "none", "length": 0 },
+    "head": { "cols": [1, 10], "top": 0 },
+    "clothesRow": 8,
+    "cycle": { "variants": ["", "wave"], "every": 700 },
     "variants": {
       "wave": {
         "art": [
-          ".....OOOO.....",
-          "...OOOROOOR...",
-          "..OhhRQRORQR..",
-          ".OhhOOROOORdO.",
-          ".OhOOOOROOdOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OPPOOOOOOPPO.",
-          "..OOOOmmOOOO..",
-          ".OOROOOOOOROO.",
-          "OORQROOOORQROO",
-          "OO.RO.RO.OR.OO",
-          "SB.BB.BB.BB.BS",
-          "...BS.SB.BS..."
+          "....OOOO....",
+          "..hhORORQR..",
+          ".hhORQROROd.",
+          ".hOOOROOOdO.",
+          ".OOOOOOOOOO.",
+          ".OOOOOOOOOO.",
+          ".PPOOOOOOPP.",
+          "..OOOmmOOO..",
+          ".OROOOOOORO.",
+          "OOQROOOORQOO",
+          "OO.R.OO.R.OO",
+          "SB.B.BB.B.BS",
+          "..S..BS..S.."
         ]
       },
       "walk1": {
         "art": [
-          ".....OOOO.....",
-          "...OOOROOOR...",
-          "..OhhRQRORQR..",
-          ".OhhOOROOORdO.",
-          ".OhOOOOROOdOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OPPOOOOOOPPO.",
-          "..OOOOmmOOOO..",
-          ".OOROOOOOOROO.",
-          "OORQROOOORQROO",
-          "OO.RO.RO.OR.OO",
-          "B.BB.BB.BB.BB.",
-          "S.S..S..S..S.."
+          "....OOOO....",
+          "..hhORORQR..",
+          ".hhORQROROd.",
+          ".hOOOROOOdO.",
+          ".OOOOOOOOOO.",
+          ".OOOOOOOOOO.",
+          ".PPOOOOOOPP.",
+          "..OOOmmOOO..",
+          ".OROOOOOORO.",
+          "OOQROOOORQOO",
+          "OO.R.OO.R.OO",
+          "B.B.BB.B.BB.",
+          "S.S.S..S.S.."
         ]
       },
       "walk2": {
         "art": [
-          ".....OOOO.....",
-          "...OOOROOOR...",
-          "..OhhRQRORQR..",
-          ".OhhOOROOORdO.",
-          ".OhOOOOROOdOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OPPOOOOOOPPO.",
-          "..OOOOmmOOOO..",
-          ".OOROOOOOOROO.",
-          "OORQROOOORQROO",
-          "OO.RO.RO.OR.OO",
-          ".BB.BB.BB.BB.B",
-          "..S..S..S..S.S"
+          "....OOOO....",
+          "..hhORORQR..",
+          ".hhORQROROd.",
+          ".hOOOROOOdO.",
+          ".OOOOOOOOOO.",
+          ".OOOOOOOOOO.",
+          ".PPOOOOOOPP.",
+          "..OOOmmOOO..",
+          ".OROOOOOORO.",
+          "OOQROOOORQOO",
+          "OO.R.OO.R.OO",
+          ".BB.B.BB.B.B",
+          "..S.S..S.S.S"
         ]
       },
       "ball": {
         "art": [
-          "....OORO....",
-          "..OOORQROR..",
-          ".OhhOORORQR.",
-          ".OhOOOOOORO.",
-          "OOOOOOOOOOOO",
-          "OOOOOOOOOOOO",
-          "OPPOOOOOOPPO",
-          "SOOOOmmOOOOS",
-          "BSBBSBBSBBSB",
-          ".OSO.OO.OSO."
+          "...OOOO...",
+          ".OhhOOROO.",
+          "OhhOORQROO",
+          "OOOOOOROOO",
+          "OOOOOOOOOO",
+          "OPPOOOOPPO",
+          "SOOOmmOOOS",
+          "BSBBSBBSBB",
+          ".OSO.OOSO."
         ],
-        "eyes": [
-          [
-            2,
-            4
-          ],
-          [
-            8,
-            4
-          ]
-        ]
+        "eyes": [[2, 3], [6, 3]]
       },
       "tuck": {
         "art": [
-          ".....OOOO.....",
-          "...OOOROOOR...",
-          "..OhhRQRORQR..",
-          ".OhhOOROOORdO.",
-          ".OhOOOOROOdOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OOOOOOOOOOOO.",
-          ".OPPOOOOOOPPO.",
-          "..OOOOmmOOOO..",
-          "..OROOOOOORO..",
-          "..RQROOOORQR..",
-          "...RO.RO.OR...",
-          "...BB.BB.BB...",
-          "...S..SS..S..."
+          "....OOOO....",
+          "..hhORORQR..",
+          ".hhORQROROd.",
+          ".hOOOROOOdO.",
+          ".OOOOOOOOOO.",
+          ".OOOOOOOOOO.",
+          ".PPOOOOOOPP.",
+          "..OOOmmOOO..",
+          "..ROOOOOOR..",
+          "..QROOOORQ..",
+          "...R.OO.R...",
+          "...B.BB.B...",
+          "...S.SS.S..."
         ]
       }
     },
     "side": {
       "art": [
-        "....OOOOO.....",
-        "..OOOROOORO...",
-        ".OhhRQRdRQRO..",
-        "OhhOOROOOROOO.",
-        "OhOOOOOOOdOOO.",
-        "OOOOdOOOOOOOO.",
-        "OOOOOOOOOOOOOO",
-        ".OOOOOOOOOOOOO",
-        "..OOOROOOOOOOO",
-        "..OORQROOOOPPO",
-        "...OOROOOOOOmO",
-        "..OOOOOOOROOO.",
-        "OOO.OOO.OO.ORO",
-        "S..BB..BB.BB.S",
-        "...SB..BS..BS."
+        "...OOOOO....",
+        ".hhOOROORO..",
+        "hhOORQRORQR.",
+        "hOOOOROOORO.",
+        "OOOOdOOOOOO.",
+        "OOOOOOOOOOOO",
+        ".OOOOOOOOOOO",
+        ".OOOROOOOPPO",
+        "..ORQROOOOmO",
+        "..OOROOOOOO.",
+        "OO.OO.OO.OOO",
+        "S..BB.BB..BS",
+        "...SB.BS..S."
       ],
-      "eyes": [
-        [
-          8,
-          6
-        ]
-      ],
-      "armRow": 11,
-      "armCol": 9,
-      "head": {
-        "cols": [
-          1,
-          12
-        ],
-        "top": 0
-      },
-      "back": {
-        "col": 1,
-        "rows": [
-          2,
-          8
-        ]
-      }
+      "eyes": [[7, 4]],
+      "armRow": 9,
+      "armCol": 7,
+      "head": { "cols": [1, 10], "top": 0 },
+      "back": { "col": 0, "rows": [2, 7] }
     }
   },
-  "outfits": [
-    "head"
-  ],
+  "outfits": ["head"],
   "skins": {
     "blueringed": {
       "label": "Blue-ringed",
-      "colors": {
-        "O": "#E8BE5A",
-        "o": "#C99B38",
-        "d": "#DCAE4C",
-        "h": "#F8DC92",
-        "S": "#FFF2CC",
-        "R": "#2E8BFF",
-        "Q": "#2A2118",
-        "B": "#E8BE5A"
-      }
+      "colors": { "O": "#E8BE5A", "o": "#C99B38", "d": "#DCAE4C", "h": "#F8DC92", "S": "#FFF2CC", "R": "#2E8BFF", "Q": "#2A2118", "B": "#E8BE5A" }
     },
     "mimic": {
       "label": "Mimic",
-      "colors": {
-        "O": "#8C5836",
-        "o": "#6E4026",
-        "d": "#9E6A44",
-        "h": "#BC875E",
-        "S": "#F6E6CC",
-        "R": "#8C5836",
-        "Q": "#8C5836",
-        "B": "#F4E3C8"
-      }
+      "colors": { "O": "#8C5836", "o": "#6E4026", "d": "#9E6A44", "h": "#BC875E", "S": "#F6E6CC", "R": "#8C5836", "Q": "#8C5836", "B": "#F4E3C8" }
     },
     "dumbo": {
       "label": "Dumbo",
@@ -265,46 +171,7 @@
         "Q": "#FAD3D5",
         "B": "#FAD3D5"
       },
-      "extra": {
-        "front": [
-          [
-            -1,
-            2,
-            [
-              "FF.",
-              "FFF",
-              ".FF"
-            ]
-          ],
-          [
-            12,
-            2,
-            [
-              ".FF",
-              "FFF",
-              "FF."
-            ]
-          ]
-        ],
-        "side": [
-          [
-            0,
-            1,
-            [
-              "FF.",
-              "FFF"
-            ]
-          ],
-          [
-            1,
-            3,
-            [
-              "FFF",
-              ".FF"
-            ]
-          ]
-        ]
-      }
+      "extra": { "front": [[-1, 1, ["FF.", "FFF", ".FF"]], [10, 1, [".FF", "FFF", "FF."]]], "side": [[0, 0, ["FF.", "FFF"]], [1, 2, ["FFF", ".FF"]]] }
     },
     "glass": {
       "label": "Glass",
@@ -320,79 +187,29 @@
         "Q": "#D8EEF6",
         "B": "#D8EEF6"
       },
-      "opacity": {
-        "O": 0.5,
-        "o": 0.55,
-        "d": 0.6,
-        "h": 0.8,
-        "S": 0.7,
-        "P": 0.75,
-        "R": 0.5,
-        "Q": 0.5,
-        "B": 0.5
-      },
+      "opacity": { "O": 0.5, "o": 0.55, "d": 0.6, "h": 0.8, "S": 0.7, "P": 0.75, "R": 0.5, "Q": 0.5, "B": 0.5 },
       "eye": "#1E2A3A"
     },
     "giantred": {
       "label": "Giant red",
-      "colors": {
-        "O": "#C53A2E",
-        "o": "#992520",
-        "d": "#E36A55",
-        "h": "#E9806C",
-        "S": "#FFD4C4",
-        "P": "#FF8FA3",
-        "R": "#C53A2E",
-        "Q": "#C53A2E",
-        "B": "#C53A2E"
-      }
+      "colors": { "O": "#C53A2E", "o": "#992520", "d": "#E36A55", "h": "#E9806C", "S": "#FFD4C4", "P": "#FF8FA3", "R": "#C53A2E", "Q": "#C53A2E", "B": "#C53A2E" }
     },
     "violet": {
       "label": "Violet",
-      "colors": {
-        "O": "#9C6BDB",
-        "o": "#7A4BB7",
-        "d": "#B58DEA",
-        "h": "#CDB2F6",
-        "S": "#EEE2FF",
-        "P": "#FF8DC0",
-        "R": "#9C6BDB",
-        "Q": "#9C6BDB",
-        "B": "#9C6BDB"
-      }
+      "colors": { "O": "#9C6BDB", "o": "#7A4BB7", "d": "#B58DEA", "h": "#CDB2F6", "S": "#EEE2FF", "P": "#FF8DC0", "R": "#9C6BDB", "Q": "#9C6BDB", "B": "#9C6BDB" }
     },
     "bubblegum": {
       "label": "Bubblegum",
-      "colors": {
-        "O": "#FF9FC6",
-        "o": "#EE7AAA",
-        "d": "#FFB6D4",
-        "h": "#FFD3E5",
-        "S": "#FFF0F6",
-        "P": "#FF5C93",
-        "R": "#FF9FC6",
-        "Q": "#FF9FC6",
-        "B": "#FF9FC6"
-      }
+      "colors": { "O": "#FF9FC6", "o": "#EE7AAA", "d": "#FFB6D4", "h": "#FFD3E5", "S": "#FFF0F6", "P": "#FF5C93", "R": "#FF9FC6", "Q": "#FF9FC6", "B": "#FF9FC6" }
     }
   },
   "moves": {
     "walk": "tentaclewalk",
     "hop": "tentaclewalk",
-    "travel": [
-      "tentacleswing"
-    ],
-    "no": [
-      "lean",
-      "jetpack"
-    ],
+    "travel": ["tentacleswing"],
+    "no": ["lean", "jetpack"],
     "attack": "inkfight",
     "sleep": "jarnap",
-    "idle": [
-      "camouflage",
-      "jarhide",
-      "tentaclejuggle",
-      "bighug"
-    ]
+    "idle": ["camouflage", "jarhide", "tentaclejuggle", "bighug"]
   }
 }

@@ -30,7 +30,7 @@ export default {
       p.eyes = 'center';
       await wait(900, g);
       // The grin goes for a walk, as far as there's room.
-      const q = baseOf(me.anchor)?.geom(), s = me.s, room = q ? [q.x1 + 8 * s - me.x, q.x2 - 6 * s - me.x].map(v => v / s) : [0, 0];
+      const q = baseOf(me.anchor)?.geom(), s = me.s, room = q ? [q.x1 + 7 * s - me.x, q.x2 - 5 * s - me.x].map(v => v / s) : [0, 0];
       const right = clamp(9, 0, Math.max(0, room[1])), left = clamp(-9, Math.min(0, room[0]), 0);
       for (const to of [left, right]) {
         const from = grin.x, ms = 90 * Math.abs(to - from) + 120;
@@ -62,7 +62,7 @@ export default {
         p.eyes = 'center';
         await comeBack(g, it, ['ears', 'head']);
       }
-      fx.star(me.x + 4 * s, me.y - 13 * s, 360);
+      fx.star(me.x + 4 * s, me.y - 12 * s, 360);
       await comeBack(g, it, ['body', 'tail'], 300);
     } finally {
       cat.done();

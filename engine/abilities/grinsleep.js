@@ -11,7 +11,7 @@ const BREATH = 1500;                       // ms in, and as long out
 export default {
   label: 'Sleeps with only its grin showing',
   sleep: {
-    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 10 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 9 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       standHere(me);

@@ -66,8 +66,8 @@ export async function mixBit(gR, gB) {
     await animate(160, gR, u => { for (const b of t.bars) b.dx = lerp(homeDx(R, b.i), huddleDx(R, b.i), u); });
     for (const b of t.bars) b.alpha = 0;
     t.pixel = { a: 1, up: 0, look: B.look, letters: AS_BIT, eyes: toBit, glow: { color: main, a: 1 } };
-    fx.burst(R.x, R.y - 8 * s, s, [main, '#FFFFFF'], 14, 11, 0, 420);
-    fx.star(R.x + 7 * s, R.y - 15 * s, 420);
+    fx.burst(R.x, R.y - 5 * s, s, [main, '#FFFFFF'], 14, 11, 0, 420);
+    fx.star(R.x + 6 * s, R.y - 10 * s, 420);
     animate(500, gR, u => { t.pixel.glow.a = 1 - 0.8 * u; }).catch(() => {});
     // Bit stares at it...
     B.pose.eyes = 'wide';
@@ -88,11 +88,11 @@ export async function mixBit(gR, gB) {
     // Bit giggles, a heart, and the copy pops back into three.
     B.pose.eyes = 'closed';
     pulse(B, 'squash');
-    fx.heart((R.x + B.x) / 2, Math.min(R.y, B.y) - 20 * s, s);
+    fx.heart((R.x + B.x) / 2, Math.min(R.y, B.y) - 17 * s, s);
     await wait(500, gR);
     t.pixel = null;
     for (const b of t.bars) { b.alpha = 1; b.fill = 1; b.dx = homeDx(R, b.i); b.eyes = toBit; b.k = 1; }
-    fx.burst(R.x, R.y - 8 * s, s, [0, 1, 2].map(i => barColor(look, i, 0)), 10, 9, 0, 320);
+    fx.burst(R.x, R.y - 5 * s, s, [0, 1, 2].map(i => barColor(look, i, 0)), 10, 9, 0, 320);
     await wait(90, gR);
     for (const b of t.bars) b.k = 0;
     // A bow, one after another, and Bit hops for joy.

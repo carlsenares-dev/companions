@@ -13,16 +13,15 @@ import * as fx from '../particles.js';
 
 // Each doodle: its ink and its cells ([col, row] on the note's front), in the order they're drawn.
 export const DOODLES = {
-  heart: { ink: '#E8506A', cells: [[1, 10], [2, 9], [3, 10], [4, 9], [5, 10], [5, 11], [4, 12], [3, 13], [2, 12], [1, 11],
-    [2, 10], [3, 11], [4, 10], [2, 11], [4, 11], [3, 12]] },
-  check: { ink: '#3FAE5A', cells: [[1, 11], [1, 12], [2, 12], [2, 13], [3, 12], [3, 11], [4, 11], [4, 10], [5, 10], [5, 9]] },
-  star: { ink: '#F0662A', cells: [[3, 9], [2, 10], [3, 10], [4, 10], [1, 11], [2, 11], [3, 11], [4, 11], [5, 11], [2, 12], [3, 12], [4, 12], [2, 13], [4, 13]] },
-  note: { ink: '#4E6FD8', cells: [[2, 13], [3, 13], [2, 12], [3, 12], [4, 12], [4, 11], [4, 10], [4, 9], [5, 9], [5, 10]] },
+  heart: { ink: '#E8506A', cells: [[0, 8], [1, 7], [2, 8], [3, 7], [4, 8], [3, 9], [2, 10], [1, 9], [1, 8], [3, 8], [2, 9]] },
+  check: { ink: '#3FAE5A', cells: [[0, 8], [0, 9], [1, 9], [1, 10], [2, 9], [2, 8], [3, 8], [3, 7]] },
+  star: { ink: '#F0662A', cells: [[2, 7], [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [1, 9], [2, 9], [3, 9], [1, 10], [3, 10]] },
+  note: { ink: '#4E6FD8', cells: [[0, 10], [1, 10], [0, 9], [1, 9], [2, 9], [2, 8], [2, 7], [3, 7], [3, 8]] },
 };
-const WRITING = { ink: '#6A6676', cells: [[6, 12], [7, 11], [8, 12], [9, 11]] };   // a scribbled line
+const WRITING = { ink: '#6A6676', cells: [[5, 9], [6, 8], [7, 9]] };   // a scribbled line
 
 // The pencil, upright, its point at the bottom left: eraser, band, yellow, wood, point.
-const PENCIL = ['EE', 'gg', 'Yy', 'Yy', 'ww', 'k.'];
+const PENCIL = ['EE', 'gg', 'Yy', 'ww', 'k.'];
 const PENCIL_COLORS = { E: '#F29AAE', g: '#B9C0CA', Y: '#FFD24A', y: '#E6B32E', w: '#F1D3A6', k: '#3A3A44' };
 const pencilPx = PENCIL.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - PENCIL.length + 1, PENCIL_COLORS[ch]]])));
 
@@ -78,8 +77,8 @@ export default {
       p.eyes = 'center';
       await wait(300, g);
       if (name === 'check') await say(g, 'Done!', 1000);
-      else if (name === 'heart') fx.heart(me.x - 3 * me.s, me.y - 15 * me.s, me.s);
-      else fx.star(me.x - 4 * me.s, me.y - 15 * me.s, 450);
+      else if (name === 'heart') fx.heart(me.x - 2 * me.s, me.y - 12 * me.s, me.s);
+      else fx.star(me.x - 3 * me.s, me.y - 12 * me.s, 450);
       await happyHop(g, 1);
       await wait(2200, g);
       await fadeInk(g, ink);

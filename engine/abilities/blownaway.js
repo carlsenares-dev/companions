@@ -24,7 +24,7 @@ export default {
       setShape(me, 'side', 'side', dir);
       p.variant = 'loud'; p.pace = 4; pulse(me, 'sideSquash');
       rings = ringsProp(me, { dir, far: 40 });
-      sky = skyProp(me, { wide: 24, tall: 16 });
+      sky = skyProp(me, { wide: 21, tall: 14 });
       let flight = null;
       await animate(duel ? 420 : 1250, g, t => {
         me.rot = -dir * 0.1 + 0.03 * Math.sin(clockNow() / 21); sky.big = Math.min(0.9, t * 5); sky.fast = 5;
@@ -32,7 +32,7 @@ export default {
           if (duel) { mite.hit = 1; killMite(mite); flight = Promise.resolve(); }
           else flight = knockFlying(g, mite, dir, { far: 46, high: 9, ms: 950 });
         }
-        if (!duel && Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x + dir * 9 * s, y: me.y - (3 + Math.random() * 10) * s, vx: dir * 40 * s, vy: 0, life: 380, size: 0.5, color: Math.random() < 0.5 ? '#E9702B' : '#3F6CA8', fade: 0.6 });
+        if (!duel && Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x + dir * 9 * s, y: me.y - (2 + Math.random() * 9) * s, vx: dir * 40 * s, vy: 0, life: 380, size: 0.5, color: Math.random() < 0.5 ? '#E9702B' : '#3F6CA8', fade: 0.6 });
       });
       rings.on = false; p.pace = 1; p.variant = 'calm'; me.rot = 0;
       const calm = skyTo(g, sky, 0, duel ? 160 : 500);

@@ -19,7 +19,7 @@ import { noseOf, wisp } from './smokering.js';
 const BEAT = 42;                  // ms per look of a wingbeat: as fast as its little wings go
 const HARD = 30;                  // ... flapping harder still, to catch itself
 const SPEED = 17;                 // its pixels per second (the phoenix flies at 34)
-const LIFT = 5;                   // how far it struggles up off the ground before it's away, its pixels
+const LIFT = 4;                   // how far it struggles up off the ground before it's away, its pixels
 const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
 const SWEAT = '#9FD3F5';
 

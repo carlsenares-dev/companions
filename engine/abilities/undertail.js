@@ -18,7 +18,7 @@ const BREATH = 1300;                 // ms in, and as long out
 const EVERY = 3;                     // every third z is a rude one
 const RISE = 1900;                   // ms it drifts up for
 
-const noseOf = me => ({ x: me.x - 6 * me.s, y: me.y - 10 * me.s });
+const noseOf = me => ({ x: me.x - 4.5 * me.s, y: me.y - 8 * me.s });
 
 // A small rude symbol drifting up from its nose.
 function mutter(me) {

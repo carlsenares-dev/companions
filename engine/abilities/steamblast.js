@@ -17,7 +17,7 @@ export default {
     let shot = null;
     try {
       await animate(650, g, t => { crank(me, t * t * 18); me.rot = -dir * 0.1 * t; });
-      const s = me.s, a = { x: me.x + dir * 5 * s, y: me.y - 8 * s }, b = { x: mite.x, y: mite.y - 2 * mite.s };
+      const s = me.s, a = { x: me.x + dir * 4 * s, y: me.y - 7 * s }, b = { x: mite.x, y: mite.y - 2 * mite.s };
       const start = clockNow();
       shot = { kind: 'steamBlast', owner: me, drawFront(now) {
         for (let i = 0; i < 3; i++) {

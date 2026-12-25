@@ -16,19 +16,17 @@ import { hold } from './meltdown.js';
 
 // The bowl, its bottom middle at (0, 0): the glass G, its shine H, its rim R.
 const BOWL = [
-  '...RRRRRRRRRRRRRRR...',
-  '..G...............G..',
-  '.G.................G.',
-  'G..................HG',
-  'G.H.................G',
-  'G.H.................G',
-  'G...................G',
-  '.G.................G.',
-  '..G...............G..',
-  '...GGGGGGGGGGGGGGG...',
+  '...RRRRRRRRRRR...',
+  '..G...........G..',
+  '.G.............G.',
+  'G.H............HG',
+  'G.H.............G',
+  'G...............G',
+  '.G.............G.',
+  '...GGGGGGGGGGG...',
 ];
 const GLASS = { G: '#A9CFE2', H: '#FFFFFF', R: '#CBE6F2' };
-const BOWL_PX = BOWL.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 10, r - BOWL.length, GLASS[ch]]])));
+const BOWL_PX = BOWL.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 8, r - BOWL.length, GLASS[ch]]])));
 const RIM = BOWL.length;         // from the ground to the rim, its pixels
 const naps = new WeakMap();
 
@@ -39,12 +37,12 @@ function bowlProp(me) {
     // The tail over the rim, its tip twitching now and then.
     if (b.tail) {
       const color = k => me.look.color(k, 0, 0, now), flick = twitches(now) ? Math.sin(now / 90) > 0 ? 1 : 0 : 0;
-      const rows = [[8, -11, 't'], [10, -11, 't'], [11, -10, 'r'], [12, -9, 't'], [12, -8, 't'], [12, -7, 'r'], [12, -6, 't'], [13, -5, 't'], [14 + flick, -4, 'r'], [16 + flick, -4 - flick, 'r'], [17 + flick, -5 - flick, 't']];
+      const rows = [[6, -9, 't'], [8, -9, 't'], [9, -8, 'r'], [10, -7, 't'], [10, -6, 'r'], [10, -5, 't'], [11, -4, 't'], [12 + flick, -3, 'r'], [14 + flick, -3 - flick, 'r'], [15 + flick, -4 - flick, 't']];
       for (const [c, r, k] of rows) { ctx.fillStyle = color('@' + k); ctx.fillRect(Math.round(me.x + c * s), Math.round(me.y + r * s), 2 * s, s); }
     }
     ctx.globalAlpha = a * b.alpha * 0.16;                      // the glass itself, faintly
     ctx.fillStyle = '#CFEAF6';
-    BOWL.forEach((row, r) => { const l = row.search(/[^.]/) + 1; if (r && r < RIM - 1) ctx.fillRect(Math.round(me.x + (l - 10) * s), Math.round(me.y + (r - RIM) * s), (21 - 2 * l) * s, s); });
+    BOWL.forEach((row, r) => { const l = row.search(/[^.]/) + 1; if (r && r < RIM - 1) ctx.fillRect(Math.round(me.x + (l - 8) * s), Math.round(me.y + (r - RIM) * s), (17 - 2 * l) * s, s); });
     ctx.globalAlpha = a * b.alpha * 0.9;
     blit(BOWL_PX, me.x, me.y, s, now, null);
     ctx.globalAlpha = a;
@@ -58,7 +56,7 @@ const pouredOf = me => { const a = me.design.body.variants.poured.art; return { 
 export default {
   label: 'Naps poured into a bowl',
   sleep: {
-    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 19 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 17 * me.s }),
     async fallAsleep(g) {
       const me = g.me, s = me.s, p = me.pose, q = pouredOf(me);
       standHere(me);
@@ -79,7 +77,7 @@ export default {
       p.eyes = 'closed';
       // In it goes: thin at first, then it spreads and fills the bowl, slopping up and down.
       p.legs = 'none';
-      await animate(520, g, t => { me.jump = lerp(RIM - 1, 2, easeInOut(t)) * s; hold(me, 15 - 2 * Math.sin(Math.PI * t), 14 + 3 * Math.sin(Math.PI * t)); });
+      await animate(520, g, t => { me.jump = lerp(RIM - 1, 2, easeInOut(t)) * s; hold(me, 13 - 2 * Math.sin(Math.PI * t), 12 + 3 * Math.sin(Math.PI * t)); });
       me.jump = s;
       p.variant = 'poured';
       nap.bowl.tail = true;
@@ -105,7 +103,7 @@ export default {
         // Out of it, long and thin, and down.
         if (nap.bowl) nap.bowl.tail = false;
         p.variant = null;
-        await animate(480, g, t => { me.jump = lerp(1, RIM - 1, easeInOut(t)) * s; hold(me, 15 - 3 * Math.sin(Math.PI * t), 14 + 5 * Math.sin(Math.PI * t)); });
+        await animate(480, g, t => { me.jump = lerp(1, RIM - 1, easeInOut(t)) * s; hold(me, 13 - 3 * Math.sin(Math.PI * t), 12 + 4 * Math.sin(Math.PI * t)); });
         p.legs = 'stand';
         me.shape = { ...me.shapes.normal };
         setShape(me, 'normal', 'front');

@@ -26,7 +26,7 @@ export default {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, dir = Math.sign(mite.x - me.x) || 1;
     let drop = null, blot = null;
     try {
-      if (!mite.foe) await miteTo(g, mite, me.x + dir * 24 * s, 600);
+      if (!mite.foe) await miteTo(g, mite, me.x + dir * 21 * s, 600);
       turnTo(me, dir);
       pulse(me, 'sideSquash');
       await wait(80, g);
@@ -34,7 +34,7 @@ export default {
       clap(me); feathers(me, 2);
       me.moving = true;
       // Over it.
-      const up = headroom(me, 26), aim = mite.x;
+      const up = headroom(me, 22), aim = mite.x;
       await animate(clamp(Math.abs(aim - x0) / (52 * s), 0.45, 1.5) * 1000, g, t => {
         me.x = lerp(x0, aim, easeInOut(t));
         me.jump = up * Math.min(1, Math.sin(Math.PI * Math.min(0.5, t * 0.75)) + 0.08 * Math.sin(t * 20));

@@ -20,8 +20,8 @@ const ROCK = 0.09;               // how far it rocks either way (radians)
 
 // Little squeak marks flying off its wheel.
 function squeak(me) {
-  const q = pointOf(me, [6, 15]), s = me.s;
-  for (const dx of [-1, 1]) fx.emit({ kind: 'square', x: q.x + dx * 4 * s, y: q.y - 2 * s, vx: dx * 9 * s, vy: -6 * s, life: 220, size: 0.45, color: '#FFFFFF', shrink: true, fade: 1 });
+  const q = pointOf(me, [5, 11]), s = me.s;
+  for (const dx of [-1, 1]) fx.emit({ kind: 'square', x: q.x + dx * 3 * s, y: q.y - 2 * s, vx: dx * 9 * s, vy: -6 * s, life: 220, size: 0.45, color: '#FFFFFF', shrink: true, fade: 1 });
 }
 
 // Rocking back and forth on its wheel, `n` times; stiff: it sticks at each turn and squeaks.
@@ -56,7 +56,7 @@ export default {
       props.add(can);
       await wait(400, g);
       for (let k = 0; k < 2; k++) {
-        const h = handPoint(me, 'R'), tip = { x: h.x + SPOUT[0] * s, y: h.y + SPOUT[1] * s }, hub = pointOf(me, [7, 15]);
+        const h = handPoint(me, 'R'), tip = { x: h.x + SPOUT[0] * s, y: h.y + SPOUT[1] * s }, hub = pointOf(me, [6, 11]);
         for (let i = 0; i < 5; i++) {
           const life = rand(330, 420), T = life / 1000;
           fx.emit({ kind: 'square', x: tip.x, y: tip.y, vx: (hub.x - tip.x) / T, vy: (hub.y - tip.y) / T - 0.5 * 60 * s * T,
@@ -65,7 +65,7 @@ export default {
         await wait(450, g);
       }
       props.delete(can); can = null;
-      fx.star(pointOf(me, [8, 14]).x, pointOf(me, [8, 14]).y, 360);
+      fx.star(pointOf(me, [7, 10]).x, pointOf(me, [7, 10]).y, 360);
       // Smooth and quiet now, and a happy wave.
       p.eyes = 'center';
       p.variant = 'happy';

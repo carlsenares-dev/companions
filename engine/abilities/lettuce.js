@@ -14,12 +14,11 @@ import { shove } from './weapons.js';
 
 const GREENS = { L: '#9BD86A', l: '#6DB648', v: '#E6F8C8', d: '#4E9A3A' };
 const LEAF = [
-  '.lLlLlL.',
-  'lLLvLLLl',
-  'LlLvLvLL',
-  'lLvvLLlL',
-  'LLLvLLLl',
-  '.dlvldd.',
+  '.lLlL.',
+  'lLvLLl',
+  'LvLvLL',
+  'LLvLlL',
+  '.dvld.',
 ];
 const BITES = 4;
 const BITS = ['#9BD86A', '#6DB648', '#E6F8C8'];
@@ -47,7 +46,7 @@ export default {
     setShape(me, 'normal', 'front');
     await wait(200, g);
     const dir = me.face || 1, m = mouthOf(me);
-    const x = m.x + dir * 5 * s;
+    const x = m.x + dir * 4 * s;
     if (x < geo.x1 + 3 * s || x > geo.x2 - 3 * s) return;
     const leaf = { kind: 'lettuce', owner: me, ledge: base, dx: x - geo.x1, x, y: geo.y, bites: 0 };
     leaf.draw = now => { if (leaf.bites < BITES) blit(leafPx(leaf.bites, -dir), leaf.x, leaf.y, s, now, null); };
@@ -75,7 +74,7 @@ export default {
       }
       // All gone: a happy sigh.
       p.variant = 'bliss'; p.eyes = 'closed';
-      fx.heart(me.x, me.y - 16 * s, s);
+      fx.heart(me.x, me.y - 14 * s, s);
       await wait(900, g);
       if (chance(0.5)) { pulse(me, 'squash'); await wait(300, g); }
     } finally {

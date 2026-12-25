@@ -14,7 +14,7 @@ import * as fx from '../particles.js';
 const SPEED = 26;                // its pixels per second
 
 // n wisps of its wool, in its own colors, drifting off from (x, y).
-export function wisps(me, n, { x = me.x, y = me.y - me.jump - 7 * me.s, spread = 9, vx = 0, rise = 3, life = 800 } = {}) {
+export function wisps(me, n, { x = me.x, y = me.y - me.jump - 6 * me.s, spread = 6, vx = 0, rise = 3, life = 800 } = {}) {
   const s = me.s, tag = ['@l', '@W', '@w'];
   for (let i = 0; i < n; i++) {
     const color = me.look.color(tag[i % 3], 0, 0, 0), px = x + rand(-spread, spread) * s, py = y + rand(-spread, spread) * 0.6 * s;
@@ -63,13 +63,13 @@ export default {
         me.y = lerp(lerp(y0, peak, up), end.y, down);
         me.bob = Math.round(Math.sin(now / 420) * 1.5) * s;
         me.rot = 0.04 * Math.sin(now / 650);
-        if (now > next) { next = now + 150; wisps(me, 1, { x: me.x - dir * 13 * s, y: me.y - me.jump - 6 * s, spread: 3, vx: -dir * 3 * s, rise: 1, life: 950 }); }
+        if (now > next) { next = now + 150; wisps(me, 1, { x: me.x - dir * 9 * s, y: me.y - me.jump - 5 * s, spread: 3, vx: -dir * 3 * s, rise: 1, life: 950 }); }
         if (t >= 1) break;
       }
       me.bob = 0; me.rot = 0;
       // Poof: the air goes out of it and its legs come down.
       p.eyes = 'closed';
-      wisps(me, 8, { rise: 7, spread: 11 });
+      wisps(me, 8, { rise: 7, spread: 8 });
       become(me, null);
       p.legs = 'stand';
       setShape(me, 'side', 'side', dir);
@@ -82,7 +82,7 @@ export default {
       if (p.variant === 'cloud') p.variant = null;
       Object.assign(p, { legs: 'stand', eyes: 'center' });
     }
-    if (chance(0.3)) wisps(me, 1, { y: me.y - 16 * s });
+    if (chance(0.3)) wisps(me, 1, { y: me.y - 12 * s });
     setShape(me, 'normal', 'front');
     await wait(160, g);
   },
