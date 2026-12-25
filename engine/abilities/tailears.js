@@ -199,7 +199,7 @@ async function alone(g) {
 export const cheese = tokens => (tokens.length > 1 ? together(tokens) : alone(tokens[0]));
 
 export default {
-  label: 'Bunny ears',
+  label: 'His tail makes ears behind heads',
   async idle(g) {
     const me = g.me;
     standHere(me);

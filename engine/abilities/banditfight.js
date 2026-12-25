@@ -91,7 +91,7 @@ const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'Bandit attacks',
+  label: 'Munches it, scratches, or a banana peel',
   range: 'near',
   moves: MOVES.filter(m => m.duel > 0),
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

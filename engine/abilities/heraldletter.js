@@ -72,7 +72,7 @@ export async function deliverDispatch(gH, gF) {
 }
 
 export default {
-  label: 'Brings letters',
+  label: 'Delivers a message from Olympus',
   partners: ['zeus', 'athena', 'clawd', 'mail'],
   async idle(g) {
     const me = g.me;

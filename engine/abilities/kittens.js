@@ -113,7 +113,7 @@ function scuffle(me, at, coats) {
 }
 
 export default {
-  label: 'Calls kittens',
+  label: 'Calls her sacred kittens',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const kits = [];

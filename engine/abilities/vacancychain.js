@@ -96,7 +96,7 @@ export async function chain([g, gO]) {
 }
 
 export default {
-  label: 'Gives house',
+  label: 'Leaves its old home to a friend',
   partners: ['ferris', 'snail', 'clawd'],
   async idle(g) {
     const me = g.me;

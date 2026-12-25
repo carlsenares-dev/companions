@@ -13,7 +13,7 @@ import { threadProp, reach, hold, hanging, landed } from './webthread.js';
 const FUN = { up: 11, wide: 10, swings: 3 };           // how far up, how far to each side, how often
 
 export default {
-  label: 'Swings',
+  label: 'Swings to and fro on his thread',
   async idle(g) {
     const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q || q.at || base.kind === 'text') return;

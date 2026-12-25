@@ -17,7 +17,7 @@ const TOSSES = [16, 22, 30];        // how high each toss goes, its pixels
 const SMOKE = ['#8C8792', '#6E6A72', '#B4B0B8'];
 
 export default {
-  label: 'Juggles',
+  label: 'Juggles a crackling bolt',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), a0 = carryAngle(me), dir = Math.random() < 0.5 ? 1 : -1;
     setShape(me, 'side', 'side', dir);

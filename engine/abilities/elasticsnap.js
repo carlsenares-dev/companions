@@ -18,7 +18,7 @@ const CLOSE = 12;                      // how close it lets the pest come (its p
 const lean = (me, a) => { me.rot = a; me.jump = Math.abs(Math.sin(a)) * 6 * me.s; };
 
 export default {
-  label: 'Elastic snap',
+  label: 'Snaps like elastic',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);

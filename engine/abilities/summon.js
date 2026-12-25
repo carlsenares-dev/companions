@@ -58,7 +58,7 @@ function fireCrack(me, x0, x1, y, fire, run = 380) {
 }
 
 export default {
-  label: 'Calls beasts',
+  label: 'Summons the creatures of its myths',
   range: 'far',
   // which: the one to call (an id from CREATURES), else any but the last.
   async attack(g, mite, which = null) {

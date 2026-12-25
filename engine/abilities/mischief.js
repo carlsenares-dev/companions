@@ -17,7 +17,7 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'Stick and coin',
+  label: 'Shillelagh or a gold coin',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

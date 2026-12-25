@@ -50,7 +50,7 @@ function burstProp(me, at, light) {
 }
 
 export default {
-  label: 'Bright flash',
+  label: 'A dazzling flash',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = loveOf(me);
     const heart = () => ({ x: me.x, y: me.y - 12 * s });

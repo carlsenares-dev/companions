@@ -30,7 +30,7 @@ YYYYY
 const HANG = 7;                  // from the cable's end to the roof it holds, its pixels
 
 export default {
-  label: 'Crane ride',
+  label: 'Lifted by a crane',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

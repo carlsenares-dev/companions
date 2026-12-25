@@ -224,7 +224,7 @@ async function itself(g) {
 }
 
 export default {
-  label: 'Stops time',
+  label: 'Stops time for a moment',
   async idle(g) {
     const me = g.me;
     standHere(me);

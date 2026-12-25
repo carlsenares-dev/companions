@@ -78,7 +78,7 @@ function bonk(me, mite, x, y) {
 }
 
 const egg = {
-  label: 'Egg roll',
+  label: 'Bowls an egg',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || me.face || 1, look = eggLook({ golden: 1 / 20 });
     let o = null;
@@ -134,7 +134,7 @@ const egg = {
 };
 
 const carrot = {
-  label: 'Carrot throw',
+  label: 'Throws a carrot',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || me.face || 1;
     let o = null;
@@ -194,7 +194,7 @@ const carrot = {
 const MOVES = [{ id: 'egg', move: egg, duel: 1.2 }, { id: 'carrot', move: carrot, duel: 1 }];
 
 export default {
-  label: 'Egg and carrot',
+  label: 'Bowls an egg or throws a carrot',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

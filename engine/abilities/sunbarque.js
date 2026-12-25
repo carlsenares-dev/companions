@@ -72,7 +72,7 @@ function wake(o, me) {
 const SPEED = 52;  // her pixels per second through the sky, about
 
 export default {
-  label: 'Sun boat',
+  label: 'Sails the barque of the sun',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

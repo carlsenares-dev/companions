@@ -16,7 +16,7 @@ const STEP = 620;                // ms for a reach and a catch-up
 const front = t => easeInOut(clamp(t / 0.55, 0, 1)), back = t => easeInOut(clamp((t - 0.42) / 0.58, 0, 1));
 
 export default {
-  label: 'Slides along',
+  label: 'Slinks along the ground',
 
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, s = me.s, { bw, bh } = me.shapes.normal, reach = Math.min(REACH, bw);

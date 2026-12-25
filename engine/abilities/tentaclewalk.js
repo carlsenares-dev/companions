@@ -10,7 +10,7 @@ import { springTo } from './tentacle.js';
 import { pullUp, lowerDown } from './tentacleswing.js';
 
 export default {
-  label: 'Tentacle walk',
+  label: 'Walks on curling tentacles',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;
     let done = false;

@@ -165,7 +165,7 @@ async function slide(spot, g) {
 }
 
 export default {
-  label: 'Light slide',
+  label: 'Slides down a string of lights',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, start = from || (me.anchor ? baseOf(me.anchor) : null);

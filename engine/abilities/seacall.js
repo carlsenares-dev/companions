@@ -25,7 +25,7 @@ const RAISED = 2.25, UP = 0.3, STRUCK = 1.1;   // its arm raised high and the tr
 export const CREATURES = [['hippocampi', hippocampi, 'wave'], ['kraken', kraken, 'deep'], ['sharks', sharks, 'deep']];
 
 export default {
-  label: 'Sea creatures',
+  label: 'Calls the creatures of the sea',
   range: 'far',
   // which: the one to call (an id from CREATURES), else any but the last.
   async attack(g, mite, which = null) {

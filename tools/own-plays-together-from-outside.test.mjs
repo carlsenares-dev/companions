@@ -7,6 +7,7 @@ import { WIDE, isSwitched, marked, markedMoments, picksOf, read, renamed, stand 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnBabies, hooks } from '../engine/acts.js';
+import { clockNow } from '../engine/clock.js';
 import { tick, wait } from '../engine/core.js';
 import { duelOn } from '../engine/duel.js';
 import { travelTo } from '../engine/travel.js';
@@ -69,7 +70,7 @@ const throwing = { throws: true };
 
 // ---------- in a duel ----------
 // (Bit and the snowman have an attack of several moves, and keep those in a duel: engine/fights.js.)
-for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'bit']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(); await forSeeds((seed, what) => stand([one, other], async (live, A, B) => {
+for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'bit']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(), fight = (seed, what = `seed ${seed}`) => stand([one, other], async (live, A, B) => {
   const { runtime, step } = live, storms = [one, other].map(id => changes(live, id, seed)), random = randomFrom(seedOf(`duel ${seed}`));
   await step(seed);
   runtime.commands.startDuel(seed % 2 ? A : B, seed % 2 ? B : A);
@@ -83,15 +84,56 @@ for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'c
   }
   assert.ok(duel.over && !duel.result?.off, `${what}: it was decided: ${JSON.stringify(duel.result && Object.keys(duel.result))}`);
   await atLast(live, [one, other], storms, what);
-}, throwing)); assert.ok(blows.has('attack'), `they fought in their pictures, too: ${[...blows]}`); });
+}, throwing);
+await forSeeds(fight);
+// (One with a single attack of its own keeps that for a special moment: not in every duel.)
+for (let seed = SEEDS + 1; !blows.has('attack') && seed <= SEEDS + 12; seed++) await fight(seed);
+assert.ok(blows.has('attack'), `they fought in their pictures, too: ${[...blows]}`); });
+
+// (A file may take 10 s for its attack.)
+test('in a duel a long attack somebody made plays to its end, and hits or is dodged at its own time', () => stand(['dog', 'duck'], async (live, dog, duck) => {
+  const files = markedMoments(read('dog')), { play } = files.attack, times = [5000, 2200];
+  files.attack = { ...files.attack, play: { ...play, hit: 1, pictures: play.pictures.map((picture, i) => ({ ...picture, ms: times[i] })) } };
+  give(live, 'dog', files);
+  // (Which picture is on: a picture that stays isn't painted anew in every frame.)
+  const pictureOn = () => (dog.pose.variant?.startsWith(play.id) ? Number(dog.pose.variant.split('-').at(-1)) : null), seen = [];
+  for (let i = 0; i < 20 && seen.length < 4; i++) {
+    assert.ok(await live.until(() => dog.idle && duck.idle, 3000));
+    live.runtime.commands.startDuel(dog, duck);
+    assert.ok(await live.until(() => duelOn()));
+    const duel = duelOn(), its = duel.f.get(dog), other = duel.f.get(duck);
+    await live.until(() => {
+      const on = pictureOn(), { attack } = its;
+      if (on !== null && attack) {
+        let one = seen.find(({ of }) => of === attack);
+        if (!one) seen.push(one = { of: attack, from: clockNow(), last: 0, dodged: null });
+        Object.assign(one, { last: on, to: clockNow() });
+        if (other.dodging) one.dodged ??= clockNow() - one.from;
+      }
+      return duelOn() !== duel;
+    }, 6000);
+  }
+  assert.ok(seen.length >= 4, `it attacked in its pictures ${seen.length} times`);
+  for (const { last, from, to, dodged } of seen) {
+    assert.ok(last === 1 && to - from > 7000, `it got to picture ${last} and was over after ${Math.round(to - from)} ms`);
+    assert.ok(dodged === null || dodged > 4000, `the other got out of its way after ${Math.round(dodged)} ms`);
+  }
+}));
 
 test('in a duel one blow with a broken animation comes to nothing, and it goes on fighting its own way', () => stand(['dog', 'duck'], async (live, dog, duck) => {
   const files = markedMoments(read('dog'));
   give(live, 'dog', files);
-  live.runtime.commands.startDuel(dog, duck);
-  assert.ok(await live.until(() => live.seen().some(mark => mark.startsWith('attack')), 3000), 'it fights in its pictures');
-  const duel = duelOn(), whole = live.broken('dog', files.attack.play.id, 'drawn'), { gen } = dog;
-  assert.ok(await live.until(() => live.errors.length));
+  const whole = live.broken('dog', files.attack.play.id, 'drawn');
+  // (Its own attack comes after a plain blow or two, and not in a duel it loses before that.)
+  let duel, gen;
+  for (let i = 0; i < 6 && !live.errors.length; i++) {
+    assert.ok(await live.until(() => dog.idle && duck.idle, 3000));
+    live.runtime.commands.startDuel(dog, duck);
+    assert.ok(await live.until(() => duelOn()));
+    [duel, gen] = [duelOn(), dog.gen];
+    await live.until(() => live.errors.length || duelOn() !== duel, 6000);
+  }
+  assert.ok(live.errors.length, 'it fights in its pictures');
   assert.deepEqual([live.rests('dog'), duelOn() === duel, dog.gen === gen, live.cast.includes(dog), live.failed()], [{ [files.attack.play.id]: 'wrong' }, true, true, true, []]);
   await live.step();
   assert.deepEqual(live.seen(), []);

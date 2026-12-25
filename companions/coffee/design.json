@@ -456,7 +456,7 @@
       "extra": {"front": [[3, 1, ["mm", "mn"]], [6, 1, ["mm", "nm"]]], "side": [[3, 1, ["mm", "mn"]], [6, 1, ["mm", "nm"]]]}
     },
     "kintsugi": {
-      "label": "Gold cracks",
+      "label": "Kintsugi",
       "colors": {
         "W": "#8DA7B4",
         "R": "#B7CAD3",

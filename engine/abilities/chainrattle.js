@@ -59,7 +59,7 @@ export async function shake(g, ms = 700) {
 }
 
 export default {
-  label: 'Shakes chains',
+  label: 'Rattles his chains',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

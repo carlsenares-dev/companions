@@ -196,7 +196,7 @@ export async function guardBed([mine, others]) {
 }
 
 export default {
-  label: 'Guards bed',
+  label: 'Shares its bed, after a while',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

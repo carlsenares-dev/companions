@@ -13,7 +13,7 @@ const DREAM = [2500, 6500];       // ms between twitches while it sleeps
 const TWITCH = 240;               // ms an antenna stays up when it twitches
 
 export default {
-  label: 'Antenna nap',
+  label: 'Dozes off, antennae drooping',
   sleep: {
     // Its z's rise from above its head, a little to the side.
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 18 * me.s) + 3 * me.s }),

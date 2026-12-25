@@ -56,7 +56,7 @@ function boxProp(me, ledge, x) {
 }
 
 export default {
-  label: 'Box nap',
+  label: 'Naps in a cardboard box',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (1 - me.sink) * (me.shape.bh + me.shape.leg) * me.s + me.s }),
     async fallAsleep(g) {

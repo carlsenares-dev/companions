@@ -26,7 +26,7 @@ function flyProp(me, x, y) {
 }
 
 export default {
-  label: 'Catches fly',
+  label: 'Catches a fly, the second time',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

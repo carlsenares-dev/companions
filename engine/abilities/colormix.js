@@ -54,7 +54,7 @@ export async function huddleUp(g, t, { heart = false, bounce = true } = {}) {
 }
 
 export default {
-  label: 'Mixes colors',
+  label: 'Does a color-mixing dance',
   async idle(g) {
     const me = g.me;
     standHere(me);

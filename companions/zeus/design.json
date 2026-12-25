@@ -515,7 +515,7 @@
       "fx": "charged"
     },
     "golden": {
-      "label": "Golden god",
+      "label": "Golden Olympian",
       "colors": {
         "H": "#FFF3B0",
         "h": "#FFD95A",
@@ -836,7 +836,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#2F6FE0", "lid": "@s" }
     },
     "ammon": {
-      "label": "Ram horns",
+      "label": "Zeus Ammon",
       "colors": {
         "H": "#5C4A3E",
         "h": "#3E3029",

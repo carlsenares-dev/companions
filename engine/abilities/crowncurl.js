@@ -10,7 +10,7 @@ import { howlRings } from './bluedye.js';
 const DREAM = 6400, HOWLS = 1500;        // ms from one howl to the next, and how long it takes
 
 export default {
-  label: 'Crown nap',
+  label: 'Curls up, his crown over his eyes',
   sleep: {
     zeds: me => (me.pose.variant === 'dream' ? false : { x: me.x + me.face * 4 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {

@@ -386,9 +386,7 @@ jobs:
           get -o "$name" "https://github.com/electron/electron/releases/download/$tag/$name"
           got="$(node -p 'require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(process.argv[1])).digest("hex")' "$name")"
           [ "$got" = "$sum" ] || { echo "::error::$name is not the file VS Code lists: $got"; exit 1; }
-          mkdir electron
-          # (GitHub's Windows has no unzip; the tar of Windows itself opens a zip, the one of Git doesn't.)
-          if [ "$RUNNER_OS" = Windows ]; then "$SYSTEMROOT/System32/tar.exe" -xf "$name" -C electron; else unzip -q "$name" -d electron; fi
+          unzip -q "$name" -d electron
           echo "ABOUT=VS Code $version has Electron $tag" >> "$GITHUB_ENV"
       - name: WebView2 and the screen
         if: runner.os == 'Windows'

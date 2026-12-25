@@ -242,7 +242,7 @@ export async function trial(g, name) {
 }
 
 export default {
-  label: 'Nothing hurts',
+  label: 'Shrugs off whatever happens to it',
   async idle(g) {
     const me = g.me;
     standHere(me);

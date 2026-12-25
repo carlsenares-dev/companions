@@ -13,7 +13,7 @@ const HIGH = 26;                 // how high above it the shooting star goes by,
 const SPAN = 46;                 // how far across it streaks, its pixels
 
 export default {
-  label: 'Makes wishes',
+  label: 'Makes a wish on a shooting star',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, light = starlightOf(me);
     const top = me.bbox ? me.bbox.t : me.y - 20 * s, dir = Math.random() < 0.5 ? 1 : -1;

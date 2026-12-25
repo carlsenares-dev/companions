@@ -68,6 +68,6 @@ export async function leap(target, g, { toScale = g.me.s, quick = 0, over = null
 }
 
 export default {
-  label: 'Frog jump',
+  label: 'Leaps along',
   hop: (target, g, toScale) => leap(target, g, { toScale }),
 };

@@ -131,7 +131,7 @@ async function landInShadow(g, spot) {
 }
 
 export default {
-  label: 'Soul fall',
+  label: 'Descends on the souls of the dead',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

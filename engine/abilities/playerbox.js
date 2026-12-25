@@ -334,7 +334,7 @@ async function peeks(g, box, dir) {
 }
 
 export default {
-  label: 'Cushion box',
+  label: 'Puts it in a box of cushions',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;

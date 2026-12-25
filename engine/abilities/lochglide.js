@@ -10,7 +10,7 @@ const SPEED = 12;                // her pixels a second
 const WAVE = 300;                // ms for a rise and fall of her humps, in radians
 
 export default {
-  label: 'Swims along',
+  label: 'Glides along in water',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;
     let q = ledge.geom();

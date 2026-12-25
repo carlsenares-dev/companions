@@ -30,7 +30,7 @@ function boxProp(me, x0, y0) {
 }
 
 export default {
-  label: 'Selection box',
+  label: 'Rides a drag-select box',
   async travel(spot, g) {
     const me = g.me, s0 = me.s;
     let end = spotPoint(me, spot);

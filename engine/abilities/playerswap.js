@@ -171,7 +171,7 @@ function upright(g) {
 }
 
 export default {
-  label: 'Swaps blocks',
+  label: 'Swaps a block with a friend',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

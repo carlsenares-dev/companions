@@ -142,7 +142,7 @@ export async function shave([g, gF]) {
 }
 
 export default {
-  label: 'No reflection',
+  label: 'Isn\'t in the glass',
   async idle(g) {
     const me = g.me;
     standHere(me);

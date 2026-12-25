@@ -10,7 +10,7 @@ import { EMPTY, itemPx, drawTurned } from './weapons.js';
 import { starlightOf } from './starlight.js';
 
 export default {
-  label: 'Plays lyre',
+  label: 'Plays his tortoise-shell lyre',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, light = starlightOf(me);
     standHere(me); setShape(me, 'normal', 'front');

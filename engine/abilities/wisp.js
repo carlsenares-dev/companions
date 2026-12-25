@@ -22,7 +22,7 @@ const WISP = ['.f.', '.ff.', 'fffff', 'fefef', 'fffff', '.fff.'];
 const SKULL = { shut: ['.fff.', 'fffff', 'fefef', 'ffeff', '.fff.', '.f.f.'], open: ['.fff.', 'fffff', 'fefef', 'ffeff', '.fff.', '.....', '.f.f.'] };
 
 export default {
-  label: 'Plays with fire',
+  label: 'Plays with a flame',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me);
     if (!me.anchor || me.anchor.rest === 'lean') return;

@@ -9,7 +9,7 @@ const SPEED = 12;                // his pixels a second
 const SOFT = 340;                // ms until he's at full speed
 
 export default {
-  label: 'Glides',
+  label: 'Glides without a step',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

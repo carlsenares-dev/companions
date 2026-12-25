@@ -17,7 +17,7 @@ function stow(me) {
 }
 
 export default {
-  label: 'Bucket nap',
+  label: 'Asleep, put away',
   sleep: {
     zeds: me => ({ x: me.x + 6 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {

@@ -96,7 +96,7 @@ export async function ring(g) {
 }
 
 export default {
-  label: 'Rings alarm',
+  label: 'Rings its alarm',
   range: 'far',
   async idle(g) {
     const me = g.me;

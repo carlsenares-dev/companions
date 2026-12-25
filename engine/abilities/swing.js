@@ -33,7 +33,7 @@ async function armTo(g, [from, lean0], [to, lean1], ms, ease, onFrame) {
 }
 
 export default {
-  label: 'Weapon swing',
+  label: 'Swings its weapon',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     if (armsOf(me) !== 'block') return attackWith('sword')(g, mite);

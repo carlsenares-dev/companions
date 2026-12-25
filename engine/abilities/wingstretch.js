@@ -10,7 +10,7 @@ import * as fx from '../particles.js';
 import { feather, wingColors } from './pegasusflight.js';
 
 export default {
-  label: 'Stretches wings',
+  label: 'Stretches his wings',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

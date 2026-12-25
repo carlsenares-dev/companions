@@ -78,7 +78,7 @@ function landingFlake(me, at, ms) {
 }
 
 export default {
-  label: 'Enjoys snow',
+  label: 'Enjoys the falling snow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, nose = me.design.body.nose;
     setShape(me, 'normal', 'front');
