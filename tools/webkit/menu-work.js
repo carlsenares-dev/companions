@@ -43,8 +43,8 @@ await part("a companion's page", async () => {
 });
 
 await part('a change on the page', async () => {
-  const isOn = () => focusOn('does:think').getAttribute('aria-checked'), was = isOn();
-  const pressed = await work(() => press(focusOn('does:think'), () => isOn() !== was));
+  const isOn = () => focusOn('does:nap').getAttribute('aria-checked'), was = isOn();
+  const pressed = await work(() => press(focusOn('does:nap'), () => isOn() !== was));
   check('a switch: nothing of the list is made anew', said(pressed), pressed.read === 0 && !pressed.made.length);
   const size = await work(() => press(focusOn('size:1'), () => focusOn('size:1').getAttribute('aria-checked') === 'true'));
   check('its size: the same', said(size), size.read === 0 && !size.made.length);

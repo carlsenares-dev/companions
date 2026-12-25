@@ -8,13 +8,8 @@
 // can't do (no bed, nothing to open up) or never does ("no" in its "moves") is never on and
 // doesn't show in the menu.
 //
-// Parties, fights, bugs and turning evil can also be switched for everyone at once (EVENTS below, forAll in activity.js). Off for
-// everyone wins over all there is for one companion; on for everyone counts for each one whose own switch nobody has touched.
-//
 // Walking, hopping and choosing spots always work: without them a companion couldn't move. File basketball has no switch
-// either (ALWAYS below): who throws and who catches goes by the body alone. Nor have naps and the ready dances (hasSwitch).
-//
-// Each attack of one that has several is a switch, too (attackMoves below), beside the actions and not among them.
+// either (ALWAYS below): who throws and who catches goes by the body alone.
 //
 // A dance somebody made for a companion is a switch of its own beside the ready ones. (No design.json has any: withPlays in
 // plays.js puts their names among its moves.)
@@ -34,8 +29,7 @@
 //   "pace":   how fast it walks next to the others (0.6: slow, heavy steps)
 //   "pointer": its own way to play with the pointer, an ability (pointer.js; Neko chasing it)
 
-import { ability, BUILT_IN } from './abilities.js';
-import { forAll } from './activity.js';
+import { ability } from './abilities.js';
 import { armsSeen } from './arms.js';
 
 export const walkStyle = design => design.moves?.walk || 'walk';
@@ -114,43 +108,14 @@ export const ALWAYS = [
   { id: 'basketball.throw', needs: ({ body }) => armsSeen(body).length > 0 && !(body.arms?.length > body.art?.length) },
   { id: 'basketball.catch', needs: canOpen },
 ];
-const IS_ALWAYS = new Set(ALWAYS.map(a => a.id));
-// Naps and the ready dances have no switch any more either, so what was saved for them counts for nothing. A design's "does" can
-// still leave one out, and so can a page for a while (forNow in the runtime): a nap would spoil a scene.
-const NO_SWITCH = new Set([...IS_ALWAYS, 'nap', ...ACTIONS.filter(a => a.group === 'dance').map(a => a.id)]);
+const NO_SWITCH = new Set(ALWAYS.map(a => a.id));
 export const hasSwitch = id => !NO_SWITCH.has(id);
-
-// What can be switched for everyone at once, and which actions each of them is.
-export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'] };
-const EVENT_OF = new Map(Object.entries(EVENTS).flatMap(([event, ids]) => ids.map(id => [id, event])));
-export const eventOf = id => EVENT_OF.get(id) ?? null;
-// Of what was saved or a host gave: the events there are, each true or false.
-export const cleanEvents = given => Object.fromEntries(Object.keys(EVENTS).filter(event => typeof given?.[event] === 'boolean').map(event => [event, given[event]]));
-// true or false when somebody switched it for everyone, else undefined.
-const forEveryone = id => forAll.events[EVENT_OF.get(id)];
-
-// The attacks of one that has several ("moves" in its ability): [{ id, label, move }], the id "attack.<style>.<move>" and `move` as the
-// ability has it. Each is a switch, on at the start, and a Show me. None for one with a single attack, and none before its
-// abilities are loaded.
-export function attackMoves(design) {
-  const style = attackStyle(design), moves = ability(style)?.moves ?? [];
-  return moves.length > 1 ? moves.map(move => ({ id: `attack.${style}.${move.id}`, label: move.label ?? move.move.label, move })) : [];
-}
-// One of them by its id. Before its abilities are loaded anything that is called like one: what somebody chose isn't to be
-// lost because it's asked about too early (settings.js).
-function attackBy(design, id) {
-  const style = attackStyle(design);
-  if (BUILT_IN.has(style) || !id.startsWith(`attack.${style}.`)) return null;
-  const label = ability(style) ? attackMoves(design).find(one => one.id === id)?.label : id;
-  return label === undefined ? null : { id, group: 'attack', label };
-}
 
 const BY_ID = new Map([...ACTIONS, ...ALWAYS].map(a => [a.id, a]));
 
-// An action by id: one from the list, one of the design's own ways to travel, things to do or dances, or one of its attacks.
+// An action by id: one from the list, or one of the design's own ways to travel, things to do or dances.
 function actionOf(design, id) {
   if (BY_ID.has(id)) return BY_ID.get(id);
-  if (id.startsWith('attack.')) return attackBy(design, id);
   if (ownTravel(design).includes(id)) return { id, group: 'travel', label: ability(id)?.label || id, own: true };
   if (ownIdle(design).includes(id)) return { id, group: 'idle', label: ability(id)?.label || id, own: true };
   if (ownDance(design).includes(id)) return { id, group: 'dance', label: ability(id)?.label || id, own: true };
@@ -165,36 +130,23 @@ export function possible(design, id) {
 }
 
 // The actions a design can do at all, in the list's order, its own ways to travel first and its
-// own things to do and dances last. (Not its single attacks: attackMoves.)
+// own things to do and dances last.
 export const actionsFor = design => [...ownTravel(design).map(id => actionOf(design, id)), ...ACTIONS.filter(a => possible(design, a.id)),
   ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
 
 // On unless set otherwise: a general way to travel starts off for a companion with its own ways.
 const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
 
-// Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
-// all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
+// Does this companion do it (by default, or as the person set it)? No for what it can't do at all, also
+// another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
 // checks that every action the code asks about is there).
 export function can(me, id) {
-  if (!possible(me.design, id) || forEveryone(id) === false) return false;
-  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? canByDefault(me.design, id));
+  if (!possible(me.design, id)) return false;
+  return !hasSwitch(id) || (me.does?.[id] ?? me.design.does?.[id] ?? onByDefault(me.design, actionOf(me.design, id)));
 }
 
 // What it would do without the person's settings.
 export function canByDefault(design, id) {
   if (!possible(design, id)) return false;
-  return IS_ALWAYS.has(id) || (design.does?.[id] ?? onByDefault(design, actionOf(design, id)));
-}
-
-// Turns a switch in `does`, a companion's own ones as they are saved (setCompanion). What it does without a choice of its own isn't
-// one: switched back to that, the choice goes, and the companion follows what is on for everyone again.
-export function turn(design, does, id, on) {
-  delete does[id];                                         // (the newest is the last: settings.js)
-  if (on !== (forEveryone(id) || canByDefault(design, id))) does[id] = on;
-}
-
-// The attacks that are on, of one that has several. All of them if none is.
-export function attacksOn(me) {
-  const all = attackMoves(me.design), on = all.filter(({ id }) => can(me, id));
-  return on.length ? on : all;
+  return !hasSwitch(id) || (design.does?.[id] ?? onByDefault(design, actionOf(design, id)));
 }

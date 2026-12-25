@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
@@ -794,11 +794,29 @@ kept. Of a line that shows only in part, each part long enough is a place: a but
 sides of it.
 
 What is at a point isn't always what is seen there: a picture that takes no clicks answers with what holds it, and a card
-under one clear link with the link. That is told from a panel the page doesn't tell of like this. A link or button over the
-whole of a part, smaller than half the page and with nothing in it, and a card that holds the part and little else, cover
-nothing. Where a larger holder answers for a part that was never there itself, up to two things beside it that people read or
-click are asked for, in two directions: when they are there, no panel lies over them and the part takes no clicks; when they
-aren't, or there is none within 80 points, it counts as covered (a place on nothing is worse than a line without one).
+under one clear link with the link. **An answer makes sure only of what it names** (`over`):
+
+- The part itself or something in it: the line shows. So it does when a link or a button that holds the part answers: that is one
+  thing with it.
+- Another thing: it covers the line, from edge to edge. Not when it ends on the same line, then a line is there all the same,
+  nor when it is a clear link over the whole of the part, smaller than half the page and with nothing in it.
+- Only what holds the part, however small that is and wherever it ends: nothing is sure. A panel the page doesn't tell of answers
+  with just that in Safari and on Windows, and so does a part that takes no clicks. (Chrome tells such a panel's own frame; one that isn't
+  around the part covers it so far.) Was the part there itself before, at any point, it is covered. If it never was, up to two
+  things beside it that people read or click are asked for, in two directions (`witnesses`). When they are there, the part most likely
+  takes no clicks: its lines are places by hand, and nobody goes there on their own (`Known::guess`), since what is beside a line
+  says nothing about what lies just there, a notice that was open before the page was read. When they aren't, or there is none within 80 points,
+  it counts as covered (a place on nothing is worse than a line without one).
+
+Such a guess is asked for again at every turn of its line, the part itself first, so its lines are sure once a notice closes (after 2 to 8 seconds in
+made-up pages). WebKit
+tells the whole frame of a part that shows only as far as the edge of a box that scrolls (`cut_by`): only what is in the same box tells about such a part,
+nothing whose own middle is cut off is asked, and beyond that edge it counts as covered. A box that something in it shows wholly outside of
+cuts nothing off (`open`): what is really cut off WebKit doesn't tell of.
+
+Only lines are asked for. What else a panel hides (a heading, a word) goes by the frame of what answered for a covered line: all that lies wholly in it
+and comes before it in the page, or is on the same side of it as that line, is hidden too and in nobody's way on the lines that show (`Cover::behind`).
+What sticks out from under it, even a little, is in the way.
 
 **Only an answer makes a line sure** (`Known::doubt`): nobody chooses one of its places before the page said that it shows
 there. That goes for a line that is new (the page was opened or scrolled, or what it holds has moved), for all of them after something came or went
@@ -806,11 +824,16 @@ there. That goes for a line that is new (the page was opened or scrolled, or wha
 overlay on Windows), or the question fails. Whoever is there, or on the way there, isn't sent away, and a person can still put one there. That is
 a mark of its own (`Hold` in `system/mod.rs`), apart from the places by hand: it holds whether those are switched on or off, and such a line
 doesn't count among the forty of them. With many lines it takes seconds until all were asked for, and in a page that never answers
-nobody chooses a line at all.
+nobody chooses a line at all. The same goes for a page that never answers for six of its lines or more, when those weigh more than the others: they
+take the six places that companions choose from (`choose` in `spots.rs`), and nobody goes to the page's other lines on their own. A person can
+still put one on any of them (`SpotRules::by_hand`).
 
-Safari answers at once, and for a picture that is an SVG with the document in it: something nothing holds, with the right size
-in a wrong place. It is taken for the last picture of that size at the point (`picture` in `macos/apps/page.rs`). Where there is none
-(the page doesn't tell of a picture without a description, or shows it larger or smaller than it is), that is an answer that says nothing.
+WebKit answers at once, but for a picture that is an SVG not with the picture (`macos/apps/page.rs`). Safari says the page's own scroll area
+there, and nowhere else on a page: it is taken for the last picture at the point that never answered for itself, as photos do, and
+if there is none for something the page doesn't tell of (`svg`). Other apps' pages say the document in the picture, something
+nothing holds, with the right size in a wrong place: that is the last picture of that size (`picture`). Where there is none (the page
+doesn't tell of a picture without a description, shows it cropped or with room around it, or shows the same file elsewhere in another
+size), it is an answer that says nothing.
 
 A line that is only a guess is asked for once somebody is on it.
 
@@ -828,11 +851,20 @@ five seconds and 1.5 questions a second (`Allowance`), so it costs at most about
 scrolled or jumps is always read again. On battery all of this goes at half the pace. Something over it for less than two seconds (a menu) leaves them where
 they are, and so does a read that misses it; nobody new goes there meanwhile.
 
-Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the
-page, a button without a box among others and a card in the page's own color look like others too. The other way round, some
+Known limits: a page tells of frames that nothing draws, and companions choose such a place as readily as another: a field that tells only of
+its words and not of its box, lettering with room around it, a round picture, one that is clear at its edges or fades into the page, a button without a box among
+others, a card in the page's own color, a table without lines. They stand on nothing then. On 27 public pages 125 of 147 places that they
+chose lay on an edge one can see (at size 3; measured in the pictures, and where nothing was measured looked at one by one), so that is about one in seven. Nothing a page tells sets these apart, and the app doesn't look at the screen's pixels. The other way round, some
 lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
-one inside a picture. In a page whose lines are all other ones every few seconds companions choose few of them. A chat's message box often tells only of its line of words (one lower than 28 points counts as
-that) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
+one inside a picture. Pictures that take no clicks have places by hand only, unless a link holds them. In a page whose lines are all other ones every few seconds companions choose few of them. Behind a panel that the page doesn't tell of (Safari often
+doesn't), or that never answers itself because something in it lies over every point that is asked, a hidden heading or word still counts as being
+in the way: a line in or beside the panel has a place by hand only where one reaches into the room above it. In Safari a panel's own SVG picture can
+pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
+in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
+box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Also where they cover something** off,
+whoever sits on a line that an open panel leaves free falls when what is in the panel scrolls: what the panel hides is out of the way only while
+the panel itself answers at some point, and a row of it may be there next. A chat's message box often tells only of its line of words (one up to 31 points high counts as
+that; that it is 31 and not 27 rests on the boxes for code of one site) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
 that covers only one end of the lines, or one or two of them, can take 20 seconds and more to be noticed when it opens or closes (in 6 of
 120 made-up runs a covered piece was still offered after 90), and one that opens again while the lines are
 still asked for is followed line by line. While a browser hangs, a question on Windows can take a second in every pass until the next read of the
@@ -1089,6 +1121,18 @@ a thumbnail of Stage Manager's) has no places until both agree.
   | 20,000 | 19 to 55 MB | 0.3 / 0.7 | 2.7 to 3.8 / 4.9 to 6.1 | 4.2 to 5.0 / 4.3 to 5.7 | 15 to 40 ms |
 
   The first places in the page came 1.1 to 1.2 s after the finder first saw the window, however long the page.
+- **What sitting in a page costs** (`tests/lines/costs.mjs`: a made-up page of 25 pictures, 96 elements, in Chrome on a Mac of
+  GitHub's, an unoptimized build, companions of size 3, one run of 60 s for each; the same page still, and changing twice a second).
+  Calls into Chrome a second, and the milliseconds a second the finder waited in them:
+
+  | Companions on its lines | mains: still / changing | battery: still / changing |
+  |---|---|---|
+  | 1 | 36 calls, 14 ms / 40 calls, 16 ms | 19 calls, 6 ms / 23 calls, 10 ms |
+  | 4 | 38 calls, 19 ms / 40 calls, 16 ms | 23 calls, 11 ms / 23 calls, 10 ms |
+  | 8 | 39 calls, 14 ms / 40 calls, 15 ms | 23 calls, 11 ms / 24 calls, 11 ms |
+
+  The page is read 6 times a minute, on battery 3 times, changing or not. Chrome's answering is in these milliseconds. What the finder
+  works out between the calls isn't, nor what Chrome spends on telling of a page that changes (the table above).
 - **Not read** either: terminals (Warp has no geometry for its lines, Terminal's rows are as wide
   as the window), what the rows of lists and tables hold (they are only kept free), a Finder window's icons, and apps
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
@@ -1994,10 +2038,14 @@ above it along at least 24 pixels, in the same way; #ddd on white counts, a phot
 `tests/lines/check.mjs` is the test: it runs the made-up pages after the app's own tests on macOS and is red when one of them has
 a place where nothing is drawn, or fewer lines have one, or take who is let go at them, than before. `tests/lines.test.mjs` tests what counts as a line.
 `tests/lines/live.mjs` tries the real thing, on a Mac nobody works on: the made-up player in Chrome and in Safari, its queue opened over
-the page and closed again while the finder reads it. Three seconds after it opened nobody may choose a place it hides, and 12 seconds after it
-closed (Safari: 20) all are back; how long the browser took for a question is printed. `tests/lines/costs.mjs` measures there what
+the page and closed again while the finder reads it, for companions of size 3 (the app's own) and in Chrome once more of size 5. Three seconds after it opened nobody may choose a place it hides,
+the lines it leaves free are chosen again while it is open, if only on another stretch of them, and 12 seconds after it closed (Safari: 20) all are back; every
+question and what the browser said is printed. `tests/lines/costs.mjs` measures there what
 companions sitting in a page cost: the calls a second with 1, 4 and 8 of them, on mains and on battery, in a page of 25 pictures that
 is still and in one that keeps changing, which may cost twice as much at most.
+On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
+panel opens and closes by itself (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
+window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
 
 ## Layout
 

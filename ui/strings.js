@@ -4,7 +4,6 @@
 // is an object of plural forms (engine/i18n.js). The names of things companions have and do (their
 // actions, skins, outfits, groups, behavior levels) are content: ui/content.js.
 import { tr } from '../engine/i18n.js';
-import { TEXTS } from './menu/texts/index.js';
 
 export const STRINGS = {
   appName: 'Companions',
@@ -1088,9 +1087,6 @@ export const STRINGS = {
   'editor.pose.talking': 'Talking',
   'editor.pose.peeking': 'Peeking',
   'editor.pose.roaring': 'Roaring',
-
-  // the pages of ui/menu/, each with its own
-  ...TEXTS,
 };
 
 // A menu text in the current language.

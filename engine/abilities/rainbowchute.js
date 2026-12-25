@@ -9,7 +9,7 @@ import { clamp, lerp, rand, pick, tick, wait, animate } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { rainbowProp, lean } from './rainbowarch.js';
+import { rainbowProp, lean } from './rainbowslide.js';
 import { maneOf } from './hornmagic.js';
 
 const GLINT = ['#FFFFFF', '#FFF6C8'];

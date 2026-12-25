@@ -84,7 +84,7 @@ const munch = {
 };
 
 const MOVES = [
-  { id: 'munch', move: munch, label: 'Quick snack', near: 3, far: 2, duel: 0 },
+  { id: 'munch', move: munch, near: 3, far: 2, duel: 0 },
   { id: 'scratch', move: scratchflurry, near: 2, far: 1, duel: 2 },
   { id: 'peel', move: bananapeel, near: 1, far: 2, duel: 1.5, reach: 44 },
 ];
@@ -93,7 +93,7 @@ const FAR = 20;
 export default {
   label: 'Bandit attacks',
   range: 'near',
-  moves: MOVES,
+  moves: MOVES.filter(m => m.duel > 0),
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),
   async attack(g, mite) {
     const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s;
