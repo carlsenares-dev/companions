@@ -17,14 +17,15 @@
 // maker/source.js, only a file from somewhere else can have it.
 //
 // They go in in this order, so of those that are too many together the same ones stay out each time: walk, fly, sleep, attack,
-// and those for now and then in the order they were picked. All skins are in before: an animation never pushes one out, and
+// then those for now and then and the dances, each in the order they were picked. All skins are in before: an animation never pushes one out, and
 // each is fitted to the body without pictures (skins.js). In a skin a picture shows what "follows" says, and where a square of it is one
 // of the companion as it stands, only moved, all that is painted on that one there, eyes too (engine/play-paint.js, which is told
 // what the ready animations look like on this body today: engine/beginnings.js). That is written into the skin, a grid for each picture,
 // so a file with many skins and many pictures is full much sooner.
 //
 // What the companion does by itself plays wherever one of its own can't, as if nothing was picked there. For now and then
-// somebody can want just theirs: with no move picked beside them it does nothing else, as long as one of them plays.
+// somebody can want just theirs: with no move picked beside them it does nothing else, as long as one of them plays. (The ready
+// dances aren't picked: they are switches of the companion's settings, as with ours.)
 //
 // What somebody sees of an animation after each change of the drawing (../source.js). Its pictures stay as they were painted:
 //   paint, fill, lay,     the pictures are as before, also when an arm is somewhere else now. The engine's eyes and painted ones

@@ -375,7 +375,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const snowAt = (x, y) => y < FLOOR.y || (x > 0.2 * W && x < 0.8 * W && !is('no snow lies on the floor'));
     function makesOne(anywhere = false) {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
-      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || (!anywhere && (far < 15 || far > 78)) || is('no ball ever comes') || (given && is('only one ball ever comes')) || isBare()) return;
+      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || (!anywhere && (far < 15 || far > 78)) || is('no ball ever comes') || (given && (is('only one ball ever comes') || is('nobody makes another ball'))) || isBare()) return;
       given++;
       const f = open.get(stack.at(-1));
       if (f && (is('every odd ball rolls together on the window') && given % 2 || is('every even ball rolls together on the window') && given % 2 === 0)) {
@@ -387,6 +387,20 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       ballIs('offered');
       const mine = ball;
       at(8000, () => { if (ball === mine && ball.state === 'offered') ballIs('lying', { y: c.y - R }); });
+    }
+    // Rubbed to and fro through the snow on the front window's edge, away from the hill: after the third stroke one rolls together beside the pointer.
+    let strokes = [];                    // { t, from, to }
+    function rubs() {
+      const f = open.get(stack.at(-1)), { x, y } = pointer;
+      if (pointer.down || !f || !snowOn || isBare() || y >= f.y || y < f.y - 9 || x < f.x || x > f.x + f.width || hillParts().some(p => x >= p.left && x < p.right)) { strokes = []; return; }
+      const last = strokes.at(-1), way = last && Math.sign(last.to - last.from);
+      if (!last || (way && Math.sign(x - last.to) === -way)) strokes.push({ t: time, from: last?.to ?? x, to: x }); else last.to = x;
+      const three = strokes.slice(-3);
+      if (three.length < 3 || three.some(s => Math.abs(s.to - s.from) < 24) || time - three[0].t > 2000) return;
+      strokes = [];
+      if (['rubbing gives no ball', 'no ball ever comes', 'only one ball ever comes'].some(is) || (ball && ball.state !== 'lying')) return;
+      if (ball) ballGoes();
+      at(500, () => { if (!ball && snowOn) { ball = { x: x + 18, y: f.y - R }; ballIs('lying'); } });
     }
     function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
     // Pressed into what stands or lies in the snow: a ball comes out of it once the pointer moves.
@@ -434,6 +448,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     the.pointed = () => {
       const { x, y } = pointer;
       at(2000, () => { if (pointer.x === x && pointer.y === y) makesOne(); });
+      rubs();
       if (ball?.ready) ball.under = Math.hypot(x - ball.x, y - ball.y) < R && (ball.under || time - ball.since < 100);
       if (pointer.down && onBall() && is('a ball takes a press that began elsewhere')) { say({ kind: 'capture', active: true, companion: null }); takeBall(); }
       if (pulls && Math.hypot(x - pulls.from.x, y - pulls.from.y) >= 3 && !(is('nothing comes out of a hill') && !pulls.man)) {

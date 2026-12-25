@@ -134,12 +134,12 @@ test('chosen for one that isn\'t on screen it\'s saved, and plays after another 
   const host = createKept({ setOnScreen() {} }), picks = {};
   const saved = await page(['bit'], async ({ animations, sets: { bit }, saved: storage, cast }) => {
     assert.equal(cast.length, 0);
-    for (const { play } of bit) if (play.as === 'idle') await animations.turn('bit', play.id, false); else { picks[play.as] = play.id; assert.equal((await animations.pick('bit', play.as, play.id)).on, true); }
+    for (const { play } of bit) if (['idle', 'dance'].includes(play.as)) await animations.turn('bit', play.id, false); else { picks[play.as] = play.id; assert.equal((await animations.pick('bit', play.as, play.id)).on, true); }
     return Object.fromEntries(storage);
   }, { host, here: [] });
   await page(['bit'], async ({ animations }, me) => {
     const { animations: rows } = animations.list('bit');
-    assert.deepEqual(rows.map(({ as, on }) => [as, on]).sort(), [['attack', true], ['idle', false], ['sleep', true], ['walk', true]]);
+    assert.deepEqual(rows.map(({ as, on }) => [as, on]).sort(), [['attack', true], ['dance', false], ['idle', false], ['sleep', true], ['walk', true]]);
     for (const [as, id] of Object.entries(picks)) assert.equal(playAs(me, as)?.id, id);
   }, { host, saved });
 });

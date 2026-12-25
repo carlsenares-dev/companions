@@ -344,7 +344,6 @@ export const STRINGS = {
   allOff: 'All off',
   walksHops: 'Walks and hops',
   homeOut: 'Goes home and comes out',
-  playsBasketball: 'Plays file basketball',
   own: 'only {name}',   // beside something only this companion can do
   pestsFight: 'Fights them: {attack}',
   togetherHint: 'Parties, games and fights happen now and then for the whole screen, more rarely than anything else.',
@@ -747,6 +746,7 @@ export const STRINGS = {
   'editor.when.sleep': 'When it sleeps',
   'editor.when.attack': 'When a bug turns up',
   'editor.when.idle': 'Now and then',
+  'editor.when.dance': 'Dances',
   'editor.when.pointer': 'With the mouse pointer',
   'editor.general': 'Jetpack, hook and more',
   'editor.jumpsAtIt': 'Jumps up at it',
@@ -942,6 +942,7 @@ export const STRINGS = {
   'editor.play.begins': 'What it can do',
   'editor.play.beginHow': 'Click one. Then change what you like, picture by picture.',
   'editor.play.beginIdle': 'It does this by itself now and then. Click one, then change it picture by picture.',
+  'editor.play.beginDance': 'It does this at parties, to the beat. Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },
