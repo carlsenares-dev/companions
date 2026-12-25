@@ -25,6 +25,7 @@ use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Probl
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
 use crate::settings::Settings;
+use crate::system::Engine;
 use crate::Parts;
 
 pub const LABEL: &str = "settings";
@@ -147,6 +148,8 @@ pub struct PanelConfig {
     /// Whether this system finds places inside apps, so the page shows "Where companions go"
     /// (Windows and macOS).
     places: bool,
+    /// Of which engines the pages are read until somebody chooses (`Engine::pages_on`).
+    pages_on: Vec<Engine>,
     /// The taskbar is the Dock (macOS): its row is the Dock's icons, not a search box.
     dock: bool,
     /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
@@ -786,6 +789,7 @@ pub async fn settings_attach(
             click_opens_by_default: crate::cast::DEFAULT_CAST,
             over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
             places: cfg!(any(windows, target_os = "macos")),
+            pages_on: [Engine::Chromium, Engine::WebKit].into_iter().filter(|e| e.pages_on()).collect(),
             dock: cfg!(target_os = "macos"),
             #[cfg(target_os = "macos")]
             accessibility: Some(crate::system::trusted()),

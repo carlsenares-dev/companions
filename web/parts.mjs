@@ -14,7 +14,13 @@ import { PLANS } from '../engine/plans.js';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ABILITIES = path.join(ROOT, 'engine/abilities');
 
-const readDesign = async id => JSON.parse(await fs.readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+// A companion's design. Its own ways with snow ("weather" in its moves) only for a host with weather (`snow`): the script for websites
+// has none (LEFT_OUT in web/build.mjs), and what they need would load with it for nothing.
+async function readDesign(id, { snow = false } = {}) {
+  const design = JSON.parse(await fs.readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+  if (!snow) delete design.moves?.weather;
+  return design;
+}
 
 // Every companion there is, in the order of companions/index.json.
 export const companionIds = async () => JSON.parse(await fs.readFile(path.join(ROOT, 'companions/index.json'), 'utf8'));
@@ -61,16 +67,16 @@ async function drawnBy(names) {
 }
 
 // One entry per companion (its design, its abilities, the designs they draw) and one with every design (`designs`).
-export async function companionParts(ids) {
+export async function companionParts(ids, { snow = false } = {}) {
   const designs = {}, entries = {};
-  for (const id of ids) designs[id] = await readDesign(id);
+  for (const id of ids) designs[id] = await readDesign(id, { snow });
   for (const id of ids) {
     const names = [...new Set(abilityNames(designs[id]))].sort();
     for (const name of names) await fs.access(path.join(ABILITIES, name + '.js'));
     const extra = {};
     for (const other of await drawnBy(names)) {
       if (other === id) continue;
-      extra[other] = designs[other] ?? await readDesign(other);
+      extra[other] = designs[other] ?? await readDesign(other, { snow });
     }
     const drawn = [designs[id], ...Object.values(extra)];
     entries[id] = [

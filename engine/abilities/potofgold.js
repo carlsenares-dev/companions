@@ -8,6 +8,7 @@
 
 import { env, rand, pick, hash } from '../core.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 
@@ -51,10 +52,10 @@ const BACK = cells(HEAP_BACK, RIM + HEAP_FRONT.length), FRONT_HEAP = cells(HEAP_
 export function potProp(owner, { ledge = null, x, y, s, lid = 0, front = true }) {
   const q = ledge?.geom();
   const pot = { kind: 'potOfGold', redraw: 'drift', owner, ledge: q ? ledge : null, dx: q ? x - q.x1 : 0, x, y: q ? q.y : y, s, alpha: 1, lid, front, seed: Math.floor(rand(1, 999)) };
-  const glint = (px, now) => {
-    const k = Math.floor(now / 140), i = Math.floor(hash(k, pot.seed, 3) * px.length);
-    return hash(k, pot.seed, 4) < 0.35 ? px.map((p, j) => (j === i ? [p[0], p[1], GOLD.W] : p)) : px;
-  };
+  // Which coin of these glints at a time (-1: none), and they with it.
+  const which = (px, now) => { const k = Math.floor(now / 140); return hash(k, pot.seed, 4) < 0.35 ? Math.floor(hash(k, pot.seed, 3) * px.length) : -1; };
+  const glint = (px, now) => { const i = which(px, now); return i < 0 ? px : px.map((p, j) => (j === i ? [p[0], p[1], GOLD.W] : p)); };
+  changesBy(pot, now => `${which(BACK, now)}|${which(FRONT_HEAP, now + 70)}`);
   const lidPx = () => LID_PX.map(([c, r, col]) => [c, r - Math.round((1 - pot.lid) * 6), col]);
   const back = now => {
     if (pot.lid < 1) blit(glint(BACK, now), pot.x - s / 2, pot.y, s, now, null);

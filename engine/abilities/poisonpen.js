@@ -31,10 +31,10 @@ export async function writeOne(g) {
     lookAs(me, 'up', dir);
     await wait(200, g);
     scroll = openScroll(me, { ink: 0 });
-    await animate(300, g, t => { scroll.rows = 7 * t; });
+    await animate(300, g, t => { scroll.rows = 5 * t; });
     // The quill goes along the lines as they fill.
     quill = { kind: 'quill', owner: me, busy: true, drawFront(now) {
-      const at = cellPoint(me, [15, 9 + 6 * scroll.ink]), along = quill.busy ? Math.sin(clockNow() / 70) * 2 : 0;
+      const at = cellPoint(me, [12, 8 + 4 * scroll.ink]), along = quill.busy ? Math.sin(clockNow() / 70) * 2 : 0;
       blit(dir < 0 ? mirror(QUILL) : QUILL, Math.round(at.x + dir * along * s), Math.round(at.y), s, now, null);
     } };
     props.add(quill);
@@ -60,7 +60,7 @@ export async function writeOne(g) {
     laugh.catch(() => {});
     await snicker(g, 1100);
     await laugh;
-    await animate(260, g, t => { scroll.rows = 7 * (1 - t); });
+    await animate(260, g, t => { scroll.rows = 5 * (1 - t); });
   } finally {
     if (quill) props.delete(quill);
     scroll?.close();

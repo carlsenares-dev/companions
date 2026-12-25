@@ -19,8 +19,9 @@ export default {
     const me = g.me, p = me.pose, a = me.anchor;
     if (a?.rest !== 'stand' || a.dx === undefined) return;
     const arms = me.design.body.arms, rest = typeof arms?.rest === 'number' ? arms.rest : Math.PI;
-    const baseDx = a.dx, t0 = clockNow();
-    let last = -1;
+    const t0 = clockNow();
+    let last = -1, off = 0;
+    const shuffle = to => { a.dx += to - off; off = to; };     // (from its place, wherever its window takes that meanwhile)
     try {
       for (;;) {
         await tick(g);
@@ -31,7 +32,7 @@ export default {
         p.armL = rest - (beat % 2 ? 0 : drop);
         p.armR = rest - (beat % 2 ? drop : 0);
         me.jump = s * Math.sin(Math.PI * f);
-        a.dx = baseDx + SHUFFLE * s * Math.sin(Math.PI * k / 2);
+        shuffle(SHUFFLE * s * Math.sin(Math.PI * k / 2));
         if (beat !== last) {
           last = beat;
           p.legs = beat % 2 ? 'walkA' : 'walkB';
@@ -46,7 +47,7 @@ export default {
         }
       }
     } finally {
-      me.jump = 0; a.dx = baseDx;
+      me.jump = 0; shuffle(0);
       Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'center' });
     }
     fx.heart(me.x, me.y - 12 * me.s, me.s);

@@ -13,7 +13,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { shadowPool, soulsProp, smoke, hurried } from './souls.js';
 
-const WIDE = 9;                  // the pool, its pixels either side of the middle
+const WIDE = 8;                  // the pool, its pixels either side of the middle
 
 // Down into a pool at its feet, slowly (ms), and the pool goes. (Also for other moves.)
 export async function sinkAway(g, ledge, ms = 1200) {
@@ -24,7 +24,7 @@ export async function sinkAway(g, ledge, ms = 1200) {
     me.pose.eyes = 'closed';
     await animate(ms, g, t => {
       me.sink = easeInOut(t);
-      if (Math.random() < 0.3) smoke(me, me.x, me.y - (1 - me.sink) * 12 * s, 1, 5);
+      if (Math.random() < 0.3) smoke(me, me.x, me.y - (1 - me.sink) * 10 * s, 1, 4);
     });
     me.sink = 1;
     await animate(320, g, t => { pool.w = WIDE * (1 - easeInOut(t)); });
@@ -41,10 +41,10 @@ export async function riseUp(g, ledge, ms = 1100) {
     await animate(ms, g, t => {
       wisps.souls.forEach((w, i) => {
         const k = Math.min(1, Math.max(0, t * 1.6 - i * 0.2));
-        Object.assign(w, { x: x0 + (i - 1) * 5 * s + Math.sin(k * 7 + i) * 1.5 * s, y: me.y - k * 26 * s, alpha: Math.sin(Math.PI * k), face: i % 2 ? 1 : -1 });
+        Object.assign(w, { x: x0 + (i - 1) * 5 * s + Math.sin(k * 7 + i) * 1.5 * s, y: me.y - k * 20 * s, alpha: Math.sin(Math.PI * k), face: i % 2 ? 1 : -1 });
       });
       me.sink = 1 - easeInOut(Math.min(1, t * 1.15));
-      if (Math.random() < 0.25) smoke(me, me.x, me.y - 2 * s, 1, 6);
+      if (Math.random() < 0.25) smoke(me, me.x, me.y - 2 * s, 1, 5);
     });
     me.sink = 0;
     me.pose.eyes = 'center';

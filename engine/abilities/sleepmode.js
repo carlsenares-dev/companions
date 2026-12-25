@@ -3,11 +3,10 @@
 // back up. On an edge it sits down to sleep; on the floor it stays on its feet.
 
 import { wait, animate } from '../core.js';
-import { applyRest } from '../companion.js';
+import { sitsToSleep } from '../companion.js';
 import { mixHex } from '../color.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
-import { FLOOR } from '../world.js';
 import * as fx from '../particles.js';
 
 const DIM = 0.55;                 // how bright it stays, asleep (1: not dimmed at all)
@@ -38,7 +37,7 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       me.pose.eyes = 'closed';
       // The nap: how dim it is and its comment, drawn in front. It's dimmed only while the nap is
       // on stage, so a nap cut short (its things cleared away) leaves it bright again.

@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // The website built from the repository with these companions besides ours: { parts: its folder, files, sources(file) }.
-export function buildWith(t, more, only) {
+// change(tree) can change files of the copy before that. What a build that stops says is in its error (stderr).
+export function buildWith(t, more, only, change = null) {
   // (Its real name: with the one macOS has for it the way from there to the copy would be another than on Linux.)
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'web-plays-'))), tree = path.join(folder, 'tree');
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -19,7 +20,8 @@ export function buildWith(t, more, only) {
   for (const id of ours) symlinkSync(path.join(ROOT, 'companions', id), path.join(tree, 'companions', id));
   for (const design of more) { mkdirSync(path.join(tree, 'companions', design.id)); writeFileSync(path.join(tree, 'companions', design.id, 'design.json'), JSON.stringify(design)); }
   writeFileSync(path.join(tree, 'companions/index.json'), JSON.stringify([...ours, ...more.map(({ id }) => id)]));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', only.join(), '--out', path.join(folder, 'c.js')], { cwd: tree, stdio: ['ignore', 'ignore', 'inherit'] });
+  change?.(tree);
+  execFileSync(process.execPath, ['web/build.mjs', '--only', only.join(), '--out', path.join(folder, 'c.js')], { cwd: tree, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
   const parts = path.join(folder, 'companions'), files = readdirSync(parts).filter(name => name.endsWith('.js'));
   return { parts, files, fileOf: name => files.find(file => file.startsWith(name + '-')),
     sources: file => JSON.parse(readFileSync(path.join(file === 'c.js' ? folder : parts, file + '.map'), 'utf8')).sources.map(source => source.replace(/^(\.\.\/)+/, '')) };

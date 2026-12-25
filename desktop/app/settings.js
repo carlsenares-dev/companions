@@ -52,7 +52,7 @@ import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
-import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from './store.js';
+import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { tracked, unnamed } from './tracked.js';
 
@@ -81,7 +81,8 @@ function inOrder(key, request) {
 
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false });
+  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
+  pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
   // Never shown and never drawn on: the runtime is never started.
@@ -176,13 +177,14 @@ function say(about, notice) {
 // once on every monitor. The list of apps is the app's: it comes with the store and changes while
 // this window is open.
 const PLACE = {
-  icons: { text: () => t('placeIcons') },
+  icons: { text: () => t(config.dock ? 'placeIconsMac' : 'placeIcons') },         // (a Mac has widgets there, too)
   taskbar: { text: () => t(config.dock ? 'placeDock' : 'placeTaskbar') },   // on a Mac the taskbar is the Dock
   apps: { text: () => t('placeApps') },
+  byHand: { text: () => t('placeByHand'), title: on => t(on ? 'placeByHandOn' : 'placeByHandOff') },   // nobody goes there on their own
 };
 const placeRow = which => {
   const on = store.placeOn(which);
-  return h('div', { class: 'place' }, labeledSwitch({ on, text: PLACE[which].text(), title: t(on ? 'placeOn' : 'placeOff'), focus: `place:${which}`,
+  return h('div', { class: 'place' }, labeledSwitch({ on, text: PLACE[which].text(), title: PLACE[which].title?.(on) ?? t(on ? 'placeOn' : 'placeOff'), focus: `place:${which}`,
     onToggle: v => { store.setPlace(which, v); panel.refresh(); } }));
 };
 
@@ -229,9 +231,10 @@ function appRow(a, inside) {
   return h('div', { class: 'app' }, main, pages, a.web ? hint(t(a.web === 'browser' ? 'costBrowser' : 'costPage'), 'cost') : null);
 }
 
-// macOS: every place here is found through the Accessibility permission (null elsewhere: none
-// needed). Without it the section is only its row ("Allow…"), since the switches would find
-// nothing; once it is given the switches and apps show, and the row stays below them, saying On.
+// macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
+// permission (null elsewhere: none needed), the desktop's widgets without it. So until it is given the
+// section is their switch and the permission's row ("Allow…"), since the others would find nothing; then
+// all switches and the apps show, and the row stays below them, saying On.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
@@ -244,10 +247,10 @@ const access = config.accessibility == null ? null : mountAccess(accessRoot, {
 });
 
 function places() {
-  if (access && !accessGiven) return [accessRoot];
+  if (access && !accessGiven) return [placeRow('icons'), accessRoot];
   const inside = store.placeOn('apps'), list = store.apps();
   return [
-    placeRow('icons'), placeRow('taskbar'), placeRow('apps'),
+    placeRow('icons'), placeRow('taskbar'), placeRow('apps'), placeRow('byHand'),
     hint(list.length ? t('appsHint') : t('appsNone'), 'apps-hint'),
     list.length ? h('div', { class: 'apps' + (inside ? '' : ' dim') }, list.map(a => appRow(a, inside))) : null,
     access ? accessRoot : null,
@@ -348,7 +351,7 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_SEEN, KEYS.overFullScreen]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {

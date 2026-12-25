@@ -2,7 +2,7 @@
 // they stay under what is above them. node --test tools/weather-hills.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lands, field as snow, SNOW, heaps, env, forSeeds, between, beginning, SECOND, MINUTE, ASKED, S } from './lib/snow-lands.mjs';
+import { lands, field as snow, SNOW, heaps, env, forSeeds, between, beginning, someWindows, SECOND, MINUTE, ASKED, S } from './lib/snow-lands.mjs';
 import { hillAt, hillsOf, unlikeness } from '../engine/weather/hills.js';
 
 const { hills: own, heights, mounds } = SNOW, DESK = { a: [40, 150, 560, 260] }, WIDE = { w: 1500, h: 700 };
@@ -129,6 +129,38 @@ test('hills stay where they are while another window passes in front, and when t
     assert.ok(Math.abs(top() - before) <= 12 * S, `from ${before} to ${top()}: ${JSON.stringify(windows)}`);
   }
 });
+
+// How much lower any column gets within `ms` than it is now. (Its snow stays with the edge: the numbers of its columns in the heap's pattern.)
+function sinks(page, ms) {
+  const lines = () => new Map([...page.field.heaps.values()].filter(heap => heap.goneAt == null).flatMap(heap => liesOn(heap).map((high, c) => [`column ${heap.first + c} of ${heap.owner}`, high]))), was = lines(), worst = { by: 0, says: '' };
+  page.play(ms, 250, () => { for (const [at, high] of lines()) { const by = (was.get(at) ?? 0) - high; if (by > worst.by) Object.assign(worst, { by, says: `${at} had ${was.get(at).toFixed(2)} units, and has ${high.toFixed(2)}` }); } });
+  return worst;
+}
+const changes = ({ w0: [l, t, r, b], ...others }) => ({
+  closed: others, narrower: { ...others, w0: [l, t, l + Math.round((r - l) * 0.7), b] }, wider: { ...others, w0: [l, t, r + 90, b] }, 'behind another one': { ...others, w0: [l, t, r, b], front: [l + 40, t - 40, l + 160, t + 60] }, moved: { ...others, w0: [l + 40, t + 25, r + 40, b + 25] }, 'as it was': { w0: [l, t, r, b], ...others },
+});
+test('as it begins to snow again what lies there gets no lower for it, whatever windows did meanwhile, nor when some of it has melted', () => forSeeds('again', 12, (random, seed) => {
+  const size = { w: 900, h: 500 }, windows = someWindows(random, 3, size), at = beginning(seed), minutes = between(random, 1, 5);
+  for (const [what, then] of Object.entries(changes(windows))) {
+    const page = lands(windows, { ...size, at, bottom: seed % 2 === 0 }).snow(at);
+    page.play(minutes * MINUTE, 250); page.play(what === 'as it was' ? 53 * MINUTE : 8 * MINUTE, 1000);
+    page.see(then); page.play(10 * SECOND, 250);
+    page.snow(page.wall);
+    // (Half a unit: where a window above catches the snow from now on what stands up steeply slides down softly.)
+    const { by, says } = sinks(page, MINUTE);
+    assert.ok(by < 0.6, `the window ${what}: ${says}`);
+  }
+}));
+test('nor does it sink when a window is closed or gets another size while it snows', () => forSeeds('meanwhile', 25, (random, seed) => {
+  const windows = someWindows(random, 3), at = beginning(seed), ms = between(random, 40, 240) * SECOND, all = changes(windows);
+  for (const what of ['closed', 'narrower', 'wider', 'behind another one']) {
+    const page = lands(windows, { at, bottom: seed % 2 === 0 }).snow(at);
+    page.play(ms, 250); page.see(all[what]); page.step(16);
+    // (About a unit of it was on its way to its hills yet.)
+    const { by, says } = sinks(page, 40 * SECOND);
+    assert.ok(by < 1.3, `the window ${what}: ${says}`);
+  }
+}));
 
 test('it never gets higher than there is room for, and a narrow window has a small hill', () => forSeeds('room', 20, (random, seed) => {
   const room = Math.round(between(random, 4, 60)), top = 100 + room, narrow = Math.round(between(random, 60, 150));

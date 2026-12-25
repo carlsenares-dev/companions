@@ -10,7 +10,7 @@ import * as fx from '../particles.js';
 import { dreamProp, suckUp, trunkTip, BED_OF_CLOUD } from './dreamparts.js';
 
 const SPEED = 34;                // its pixels a second
-const SEAT = 8;                  // how high it lies over the ground, so the cloud under it just touches it
+const SEAT = 7;                  // how high it lies over the ground, so the cloud under it just touches it
 const DEEP = 2;                  // how far below it the cloud's middle is
 const STARS = ['#FFF3A6', '#F6CF52', '#F6CF52', '#8FC4FF', '#F79BBE'];
 
@@ -30,7 +30,7 @@ export default {
       p.variant = 'inhale';
       await wait(160, g);
       const tip = trunkTip(me);
-      cloud = dreamProp(me, { at: () => at, mood: 'soft', size: 0.9, front: false, puffs: BED_OF_CLOUD });
+      cloud = dreamProp(me, { at: () => at, mood: 'soft', size: 0.75, front: false, puffs: BED_OF_CLOUD });
       await animate(520, g, t => {
         cloud.k = t;
         at.x = lerp(tip.x + dir * 3 * s, me.x, easeInOut(t)); at.y = lerp(tip.y, me.y - (SEAT - DEEP) * s, easeInOut(t));
@@ -61,25 +61,25 @@ export default {
         me.rot = dir * 0.05 * Math.sin(now / 420) * Math.sin(Math.PI * t);
         if (now > next) {
           next = now + 80;
-          fx.emit({ kind: 'square', x: at.x - dir * rand(8, 14) * s, y: at.y + rand(-1, 5) * s, vx: -dir * rand(1, 5) * s, vy: rand(1, 6) * s, g: 5 * s,
+          fx.emit({ kind: 'square', x: at.x - dir * rand(7, 11) * s, y: at.y + rand(-1, 5) * s, vx: -dir * rand(1, 5) * s, vy: rand(1, 6) * s, g: 5 * s,
             life: rand(700, 1100), size: rand(0.7, 1.2), color: pick(STARS), shrink: true, wobble: true });
-          if (chance(0.3)) fx.star(at.x - dir * rand(12, 17) * s, at.y + rand(-3, 5) * s, 620);
+          if (chance(0.3)) fx.star(at.x - dir * rand(10, 14) * s, at.y + rand(-3, 5) * s, 620);
         }
       });
       // Off it steps, and up the trunk it goes again.
       Object.assign(p, { variant: null, legs: 'stand', eyes: 'center' });
       setShape(me, 'side', 'side', dir); snapShape(me);
       me.rot = 0;
-      const y1 = me.y, beside = clamp(end.x + dir * 20 * s, 10 * s, env.W - 10 * s);
+      const y1 = me.y, beside = clamp(end.x + dir * 17 * s, 9 * s, env.W - 9 * s);
       await animate(320, g, t => {
         me.y = lerp(y1, end.y, t); me.jump = 4 * 3 * s * t * (1 - t);
         at.x = lerp(end.x, beside, easeInOut(t)); at.y = lerp(y1 + DEEP * s, end.y - 8 * s, t);
-        cloud.size = lerp(0.9, 0.6, t);
+        cloud.size = lerp(0.75, 0.5, t);
       });
       Object.assign(me, { x: end.x, y: end.y, jump: 0, s: s1 });
       pulse(me, 'sideSquash');
       await wait(120, g);
-      if ((beside - end.x) * dir > 12 * s) await suckUp(g, cloud, { ms: 620, up: 0 });
+      if ((beside - end.x) * dir > 10 * s) await suckUp(g, cloud, { ms: 620, up: 0 });
       else await animate(300, g, t => { cloud.k = 1 - t; });   // (no room beside it: it melts away)
     } finally {
       if (cloud) props.delete(cloud);

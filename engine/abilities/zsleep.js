@@ -27,7 +27,7 @@ export default {
     },
     // It rises and sinks a pixel as it breathes.
     sleeping(me, now) { me.bob = Math.sin(now / 1500) > 0.3 ? -me.s : 0; },
-    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 10 * me.s }),
+    zeds: me => ({ x: me.x + 3 * me.s, y: me.y - 8 * me.s }),
     async wakeUp(g) {
       const me = g.me;
       me.bob = 0;

@@ -946,6 +946,61 @@ try {
     await page.close();
   }
 
+  // ---------- what plays a Show me: a file of its own, for whoever asks for one ----------
+  {
+    const files = (page, part = 'showme') => page.requests.filter(u => new RegExp(`/web/dist/companions/${part}-[A-Z0-9]+\\.js$`).test(u)).length;
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor('return Companions.regions().length === 2;');
+    const known = await page.eval("return { shows: Companions.shows('clawd').length, partners: Companions.partners('clawd', 'fight.duel').join() };"), before = files(page);
+    const played = await page.eval("return [await Companions.showMe('clawd', 'far'), await Companions.showMe('chrome', 'think')];");
+    check(known.shows > 10 && known.partners === 'chrome' && before === 0 && played.join() === 'true,true' && files(page) === 1,
+      'Show me: what there is to show is known at once; the first one loads what plays it, the next one nothing', JSON.stringify({ ...known, before, played, loaded: files(page) }));
+    reportLogs(page, 'Show me: the first one');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // The settings bring it with the menu, before anybody presses anything there.
+    const menu = await openPage('/web/test/bundle.html');
+    await menu.waitFor('return Companions.regions().length === 2;');
+    await menu.eval('Companions.openSettings();');
+    await menu.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`, 5000);
+    for (let i = 0; i < 50 && !files(menu); i++) await sleep(100);
+    const brought = files(menu), pressed = await menu.eval("return await Companions.showMe('clawd', 'think');");
+    check(brought === 1 && pressed === true && files(menu) === 1, 'Show me: the settings load what plays it along with the menu', `${brought}, ${pressed}, loaded ${files(menu)} times`);
+    reportLogs(menu, 'Show me: with the menu');
+    await menu.eval('localStorage.clear(); sessionStorage.clear();');
+    await menu.close();
+
+    // To a point the page says: both files it needs are asked for at once (they wait until Fetch.disable).
+    const place = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], gatherings: 'never' } });
+    await place.waitFor('return window.__started && Companions.regions().length === 1;');
+    await place.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }, { urlPattern: '*/directed-*.js' }] });
+    await place.eval(`const el = document.createElement('div'); el.id = 'win'; el.style.cssText = 'position: fixed; left: 700px; top: 300px; width: 300px; height: 200px; background: #dde';
+      el.setAttribute('data-companions-surface', ''); document.body.append(el);
+      window.__went = 'loading'; Companions.showMe('clawd', 'jetpack', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
+    for (let i = 0; i < 50 && !(files(place) && files(place, 'directed')); i++) await sleep(100);
+    const asked = [files(place), files(place, 'directed'), await place.eval('return __went;')];
+    await place.send('Fetch.disable');
+    await place.waitFor("return __went !== 'loading';", 20000);
+    const went = await place.eval('return __went;');
+    check(asked.join() === '1,1,loading' && went === true, 'Show me: one to a place asks for both its files at once', JSON.stringify({ asked, went }));
+    reportLogs(place, 'Show me: to a place');
+    await place.eval('localStorage.clear(); sessionStorage.clear();');
+    await place.close();
+
+    // Its file isn't there: it says no, the companions go on, and there is no error.
+    const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/showme-*.js'] });
+    await without.waitFor('return Companions.regions().length === 2;');
+    const refused = await without.eval(`const played = await Companions.showMe('clawd', 'think'), visit = await Companions.showMe('ares', 'think'), was = window.__test.frames;
+      await new Promise(r => setTimeout(r, 500));
+      return { played, visit, shows: Companions.shows('clawd').length, on: Companions.regions().length, frames: window.__test.frames - was };`);
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(refused.played === false && refused.visit === false && refused.shows === known.shows && refused.on === 2 && refused.frames > 0 && files(without) >= 1 && !errors.length,
+      'Show me: with its file missing it says no, nobody comes, the companions go on, and there is no error', JSON.stringify({ ...refused, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
   // ---------- the fights: a file of their own, for a page with something to fight ----------
   {
     // (The build's own modules, as its files take them from the script. A duel is due at once instead of after an hour or two.)
@@ -995,6 +1050,42 @@ try {
     reportLogs(page, 'fights: Show me');
     await page.eval('localStorage.clear(); sessionStorage.clear();');
     await page.close();
+  }
+
+  // ---------- parties, dancing and file basketball: a file of their own, for a page with somebody to play with ----------
+  {
+    // (A party or a game is due at once, all the time.)
+    const own = file => `globalThis[Symbol.for('companions.modules')]['${file}']`;
+    const playing = `(!!${own('engine/party.js')}.partyOn() || [...${own('engine/stage.js')}.props].some(p => p.kind === 'file'))`;
+    const dueNow = page => page.eval(`${own('engine/activity.js')}.ACTIVITY.calm.together = 0;`);
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/together-[A-Z0-9]+\.js$/.test(u)).length;
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await dueNow(page);
+    await sleep(3000);
+    check(files(page) === 0, 'parties and games: a page with one companion never loads them', `${files(page)} times`);
+    await page.eval("return Companions.setOnScreen('explorer', true);");
+    const began = await page.waitFor(`return ${playing};`, 60000);
+    check(began && files(page) === 1, 'parties and games: two load them once one is due, and have it', `${began}, loaded ${files(page)} times`);
+    reportLogs(page, 'parties and games');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // Their file isn't there: nobody misses it, and whoever asks for a dance hears that there is none.
+    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd', 'explorer'] }, blocked: ['*/web/dist/companions/together-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 2;');
+    await dueNow(without);
+    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
+    await sleep(3000);
+    const automatic = files(without);
+    const asked = await without.eval(`const events = []; Companions.on('party', e => events.push(e));
+      return { shown: await Companions.showMe('clawd', 'dance.step'), danced: await Companions.party({ ms: 2000 }), events: events.length, on: Companions.regions().length, playing: ${playing} };`);
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(automatic === 1 && asked.shown === false && !asked.danced.length && !asked.events && asked.on === 2 && !asked.playing && !errors.length,
+      'parties and games: with their file missing there are none, a Show me and a party of the page\'s say so, the companions go on, and there is no error',
+      JSON.stringify({ automatic, ...asked, errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
   }
 
   // ---------- the sky windows: a file of their own, for whoever goes that way ----------

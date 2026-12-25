@@ -5,11 +5,11 @@ export const calls = [];                                       // [name, what it
 export const plan = {};
 const asked = (name, given, ...more) => { calls.push([name, given]); return plan[name]?.(given, ...more); };
 
-export const playInSnow = (g, falls) => asked('playInSnow', g, falls);
+export const playInSnow = (...given) => asked('playInSnow', ...given);
 export function createWeather(host) {
   asked('createWeather', host);
   return {
-    set: chosen => asked('set', chosen),
+    set: (chosen, how) => asked('set', chosen, how),
     step: now => asked('step', now),
     drawBehind: now => asked('drawBehind', now),
     drawFeet: now => asked('drawFeet', now),

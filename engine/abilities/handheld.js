@@ -3,6 +3,7 @@
 
 import { wait, animate, lerp, clamp, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
+import { changesBy } from '../changes.js';
 import { strike, onFeet } from './catposes.js';
 import { onFours } from './bluedye.js';
 import { tailHand, goes, goesHome } from './tailhand.js';
@@ -10,13 +11,16 @@ import { tailHand, goes, goesHome } from './tailhand.js';
 const EVERY = 7000, PATS = 2600;             // ms from one time to the next, and how long it takes
 const hands = new WeakMap();
 const paw = me => ({ x: me.x + me.face * 1.5 * me.s, y: me.y - 3 * me.s, rot: me.face * Math.PI / 2 });
-const overHead = (me, up) => ({ x: me.x + me.face * 4 * me.s, y: me.y - (13 + up) * me.s, rot: me.face * Math.PI });
+const overHead = (me, up) => ({ x: me.x + me.face * 3.5 * me.s, y: me.y - (11 + up) * me.s, rot: me.face * Math.PI });
+const breathes = now => Math.sin(now / 950) > 0.4;
+// How far into its pats the hand is, ms (it lies still up to 0). me.napFrom: since when he sleeps.
+const patting = (me, now) => (now - me.napFrom) % EVERY - (EVERY - PATS);
 const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), rot: lerp(a.rot, b.rot, k) });
 
 export default {
   label: 'Sleeps holding his own hand',
   sleep: {
-    zeds: me => ({ x: me.x + me.face * 8 * me.s, y: me.y - 12 * me.s }),
+    zeds: me => ({ x: me.x + me.face * 6.5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, dir = me.face || 1;
       p.sit = false;
@@ -29,15 +33,16 @@ export default {
       pulse(me, 'sideSquash');
       const hand = tailHand(me, { front: true });
       hands.set(me, hand);
-      Object.assign(hand, { x: me.x - dir * 13 * me.s, y: me.y - 5 * me.s });
+      Object.assign(hand, { x: me.x - dir * 11 * me.s, y: me.y - 4 * me.s });
       await wait(300, g);
       await goes(g, hand, paw(me), 800, { rot: paw(me).rot });
       me.napFrom = null;
+      changesBy(hand, now => (me.napFrom && patting(me, now) > 0 ? now : breathes(now)));
     },
     sleeping(me, now) {
       me.napFrom ??= now;
       const hand = hands.get(me); if (!hand) return;
-      const t = (now - me.napFrom) % EVERY - (EVERY - PATS), a = paw(me);
+      const t = patting(me, now), a = paw(me);
       let q = a;
       if (t > 0) {                                              // up, three pats, and down
         const k = t < 700 ? easeInOut(t / 700) : t > PATS - 700 ? easeInOut(clamp((PATS - t) / 700, 0, 1)) : 1;
@@ -47,7 +52,7 @@ export default {
       }
       Object.assign(hand, q);
       const rows = me.design.body.side.variants.nap.art;          // breathing
-      me.shape = { bw: rows[0].length, bh: rows.length - (Math.sin(now / 950) > 0.4 ? 1 : 0), leg: 0 };
+      me.shape = { bw: rows[0].length, bh: rows.length - (breathes(now) ? 1 : 0), leg: 0 };
       me.target = { ...me.shape, view: 'side', face: me.face };
     },
     // Cut short (picked up, clicked), his hand is his tail again.

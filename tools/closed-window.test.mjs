@@ -77,6 +77,11 @@ test('the long random run closes windows under whoever walks, and sees a move th
   });
 });
 
+test('the long random run gives lines other names in the middle of moves, and nobody falls or leaps for it', async () => {
+  const lines = [], got = await soak(E, { names: ['clock', 'leprechaun'], moves: ['windup', 'near', 'far', 'rainbowslide'], kinds: ['renamed'], times: 3 }, line => lines.push(line));
+  assert.deepEqual([got.bad, got.cuts >= 12], [0, true], lines.join('\n'));
+});
+
 test('a run nobody cuts short says who loses the ground although nothing closed', async () => {
   const nowhere = { ledge: { id: 'nowhere', kind: 'edge', geom: () => null }, dx: 0, rest: 'stand' };
   const lost = async g => { Object.assign(g.me, { moving: true, dest: nowhere, anchor: null }); try { await wait(300, g); } finally { g.me.moving = false; } };
@@ -171,21 +176,26 @@ test('a bird flies off again when its perch is gone just as it lands', async () 
   assert.deepEqual(errors, []);
 });
 
-test('one that is up in the air for something flies on when the window it comes back to closes, and is back there when interrupted', async () => {
+test('one that is up in the air for something flies on when the window it comes back to closes, and falls to what is under it when interrupted', async () => {
   const { takeWing, flyAt } = await import('../engine/abilities/wingflight.js');
   for (const closes of [true, false]) {
     let there = false;
     const errors = await screen(['cupid', 'duck'], `up ${closes}`, async (S, { all }) => {
-      const me = all.cupid, ledge = baseOf(me.anchor).id;
+      const me = all.cupid;
       S.rt.commands.run(me, async g => { takeWing(me); await flyAt(g, () => ({ x: 800, y: 200 }), 2000); there = true; await wait(60000, g); });
       await run(1000);
       if (closes) S.removeWindow('mid');
       await run(1500);
       assert.deepEqual([there, me.moving], [true, true]);
       if (closes) return;
+      const { x, y } = me;
       S.rt.commands.run(me, async () => {});
-      await run(500);
-      assert.deepEqual([baseOf(me.anchor).id, 'back' in me.anchor], [ledge, false]);
+      await run(100);
+      assert.ok(Math.abs(me.x - x) < 20 && me.y > y && me.y < y + 60, `it is on its way down from ${x},${y}: ${me.x},${me.y}`);
+      let before = me.y, most = 0, frames = 0;
+      while (!me.anchor && frames++ < 300) { await run(16); most = Math.max(most, Math.abs(me.y - before)); before = me.y; }
+      assert.ok(me.anchor && !('back' in me.anchor), 'and comes down on something');
+      assert.ok(most < 40, `without a jump: at most ${most} px from one frame to the next`);
     });
     assert.deepEqual(errors, []);
   }

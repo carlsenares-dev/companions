@@ -10,19 +10,20 @@
 import { env, wait, animate, rand, easeInOut, easeOut } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { EMPTY, itemProp, onSurface } from './weapons.js';
 import { glint } from './moonlight.js';
 import { sunProp, dusk } from './apollosun.js';
 
 const naps = new WeakMap();
 const DIM = 0.3;              // how far dusk dims him
-const SUN = { r: 7, high: -15, low: 8 };   // the evening sun: its size, and its middle from his feet, up and set
+const SUN = { r: 6, high: -11, low: 7 };   // the evening sun: its size, and its middle from his feet, up and set
 
 // The sunset glow along the edge he sits on: a wide, flat band of warm light, `k` (0..1) bright.
 function afterglowProp(me, color) {
-  const prop = { kind: 'sunsetGlow', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1, k: 0, draw() {
+  const prop = { kind: 'sunsetGlow', owner: me, alpha: 1, k: 0, draw() {
     if (prop.k <= 0) return;
-    const ctx = env.ctx, s = me.s, R = 30 * s, x = me.x, y = me.y;
+    const ctx = env.ctx, s = me.s, R = 24 * s, x = me.x, y = me.y;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, R);
     glow.addColorStop(0, color); glow.addColorStop(1, color + '00');
     ctx.save();
@@ -51,7 +52,7 @@ const warm = col => (/^#[0-9A-Fa-f]{6}$/.test(col) ? col : '#F08A3A');
 export default {
   label: 'Sleeps as the sun sets',
   sleep: {
-    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 15 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
       me.rot = 0;
@@ -61,9 +62,9 @@ export default {
       try {
         // His lyre down beside him, and he sits.
         p.grip = EMPTY;
-        nap.lyre = itemProp(me, 'lyre', { x: onSurface(me, me.x + 9 * s), y: me.y - 1.5 * s, angle: 0.2 });
+        nap.lyre = itemProp(me, 'lyre', { x: onSurface(me, me.x + 7 * s), y: me.y - 4 * s, angle: 0.2 });
         const draw = nap.lyre.draw;
-        nap.lyre.draw = now => { nap.lyre.x = onSurface(me, me.x + 9 * me.s); nap.lyre.y = me.y - 1.5 * me.s; nap.lyre.s = me.s; draw(now); };
+        nap.lyre.draw = now => { nap.lyre.x = onSurface(me, me.x + 7 * me.s); nap.lyre.y = me.y - 4 * me.s; nap.lyre.s = me.s; draw(now); };
         await wait(220, g);
         Object.assign(p, { armL: 'crossed', armR: 'crossed', legs: 'none', sit: false });
         me.target = { ...me.shapes.normal, leg: 1, view: 'front', face: me.face };
@@ -84,6 +85,7 @@ export default {
           if (t > 0.55) p.eyes = 'closed';
         });
         naps.set(me, nap);
+        changesBy(nap.glow, now => now > (nap.star || 0));
       } catch (e) {
         for (const prop of [nap.sun, nap.glow, nap.lyre]) if (prop) props.delete(prop);
         me.tint = null; p.grip = null;
@@ -100,7 +102,7 @@ export default {
       nap.glow.k = 0.75 + 0.15 * Math.sin(now / 1400);
       if (now > (nap.star || 0)) {
         nap.star = now + rand(2600, 4200);
-        if (nap.starred) glint(me, me.x + rand(-16, 16) * s, me.y - rand(24, 34) * s, { arm: 1, life: 900, color: '#FFF6D8' });
+        if (nap.starred) glint(me, me.x + rand(-14, 14) * s, me.y - rand(18, 27) * s, { arm: 1, life: 900, color: '#FFF6D8' });
         nap.starred = true;
       }
     },

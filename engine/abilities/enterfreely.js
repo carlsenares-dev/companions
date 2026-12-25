@@ -110,12 +110,12 @@ export default {
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), q0 = base?.geom();
     if (!q0) return;
-    const off = clamp(me.x + dir * 15.5 * s, q0.x1 + 3 * s, q0.x2 - 3 * s) - q0.x1;
+    const off = clamp(me.x + dir * 14.5 * s, q0.x1 + 3 * s, q0.x2 - 3 * s) - q0.x1;
     let last = { x: q0.x1 + off, y: q0.y };
     const door = doorProp(me, () => { const q = base.geom(); return q ? (last = { x: q.x1 + off, y: q.y }) : last; }, dir);
     let napkin = null;
     try {
-      await Promise.all([animate(620, g, t => { door.up = easeOut(t); }), miteTo(g, mite, me.x + dir * 27 * s, 620)]);
+      await Promise.all([animate(620, g, t => { door.up = easeOut(t); }), miteTo(g, mite, me.x + dir * 26 * s, 620)]);
       pulse(me, 'stretch');
       await wait(200, g);
       p.variant = 'bow'; p.eyes = 'closed';

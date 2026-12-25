@@ -5,13 +5,13 @@
 //
 // How often they are right, on the companions of companions/ with their limbs and eyes painted in
 // (node tools/lib/painted-companions.mjs; "near": all of it within one square):
-//   eyes from one tap   of 133: 79 right, 34 near, 20 wrong. Sure 121 times, 110 of them right or near
-//   mouth               of 76 with two eyes: 15 right, none wrong, 61 not found. Of 50 with two eyes and no mouth 2 get
+//   eyes from one tap   of 133: 108 right, 15 near, 10 wrong. Sure 119 times, 115 of them right or near
+//   mouth               of 76 with two eyes: 13 right, none wrong, 63 not found. Of 50 with two eyes and no mouth 2 get
 //                       one. (It says nothing rather than something wrong: a nose and a mouth look alike.)
-//   legs                of 97: 89 right, 8 wrong. Always sure. (Of 48 without legs 11 have something that looks like
+//   legs                of 99: 90 right or near, 9 wrong. Always sure. (Of 46 without legs 12 have something that looks like
 //                       some: tentacles, a skirt. It's only asked for a drawing that should have legs.)
-//   arms                of 48: 21 right, 6 near, 1 wrong, 20 not found. Of 97 without arms at their sides 2 get some
-//   where a hat sits    of 135: 61 right, 57 near, 17 wrong (its middle and its row). Sure 79 times, 72 right or near
+//   arms                of 48: 19 right, 3 near, 1 wrong, 25 not found. Of 97 without arms at their sides 2 get some
+//   where a hat sits    of 135: 71 right, 49 near, 15 wrong (its middle and its row). Sure 86 times, 80 right or near
 // Hanging parts have nothing there to compare with.
 
 import { MOST } from '../engine/made-source.js';
@@ -46,72 +46,96 @@ export function spotsOf(cells) {
 }
 
 // ---------- eyes ----------
-const SMALL = 0.08;                                            // an eye's colors each cover less than this of what is painted
+const SMALL = 0.07;                                            // an eye's colors each cover less than this of what is painted,
+const SPOT = 12;                                               // or are in spots of at most so many squares: 3 x 4, or 4 x 4 without its corners
 const SHADES = 8;                                              // the most colors an eye has
 const TRIES = 16;                                              // how many squares of the old eyes are looked at for new ones
+// The squares beside one, in a drawing W wide whose squares are in one list. (Past its edge: none there.)
+const beside = (at, W, x = at % W) => [x > 0 ? at - 1 : -1, x < W - 1 ? at + 1 : -1, at - W, at + W];
 
-// A drawing to look for eyes in: its squares in one list, and the colors an eye can have, each with how many squares it has.
-function readEyes(art) {
+// A drawing to look for eyes in: its squares in one list, how many squares each color has, and the colors that cover little:
+// less than `few` of what is painted.
+function readEyes(art, few = SMALL) {
   const count = new Map(), squares = [...art.join('')];
   for (const ch of squares) if (ch !== '.') count.set(ch, (count.get(ch) || 0) + 1);
   const all = squares.filter(ch => ch !== '.').length;
-  return { W: art[0].length, H: art.length, squares, small: new Map([...count].filter(([, n]) => n < SMALL * all)) };
+  return { W: art[0].length, H: art.length, squares, count, small: new Set([...count.keys()].filter(ch => count.get(ch) < few * all)) };
+}
+// Whether a square could be one of an eye. The colors of an eye cover little of a drawing, but eyes don't get smaller with their
+// body: on one of 90 squares two of 2 x 3 are 13 %. So a color that covers more is fine as well where its spot is no larger than an
+// eye and has something around all of it (at the edge it's an ear, a hand or hair), and there is no more of it than two such spots.
+function canBe({ W, squares, count, small }, from) {
+  const ch = squares[from];
+  if (small.has(ch)) return true;
+  if (!(count.get(ch) <= 2 * SPOT)) return false;
+  const spot = new Set([from]);
+  for (const at of spot) for (const next of beside(at, W)) {
+    if (squares[next] === ch) spot.add(next);
+    if (!SOLID(squares[next]) || spot.size > SPOT) return false;
+  }
+  return true;
 }
 // The eye at a tapped square: { box, twin, sure }, or null where nothing is painted. It grows from there, one color
-// after the other that touches it, over those that each cover little of the drawing. Of what it could be then it's the
-// largest that isn't too large for an eye and is there a second time beside it. twin: that one, or null. In what is too
-// large for an eye to begin with (a thin line across the drawing) it's the square alone.
+// after the other that touches it, over those an eye can have. Of what it could be then it's the largest that isn't too
+// large for an eye and is there a second time beside it, with the same picture or its mirror image: what differs is the light
+// on a brow or a mask. twin: that one, or null. sure: there is one, and neither is at the drawing's edge, where ears, hands and hair
+// come in pairs, too. In what is too large for an eye to begin with (a thin line across the drawing) it's the square alone.
 export const eyeAt = (art, [c, r]) => (SOLID(art[r]?.[c]) ? eyeIn(readEyes(art), c, r) : null);
-// Whether a square could be one at all: its color covers little enough of the drawing. One of the body couldn't.
-export const couldBeEye = (art, [c, r]) => SOLID(art[r]?.[c]) && readEyes(art).small.has(art[r][c]);
+// Whether a square could be one at all. One of the body couldn't.
+export const couldBeEye = (art, [c, r]) => SOLID(art[r]?.[c]) && canBe(readEyes(art), r * art[0].length + c);
 // Whether any square could.
-export const couldHaveEyes = art => readEyes(art).small.size > 0;
-function eyeIn({ W, H, squares, small }, c, r) {
-  const start = r * W + c, alone = { box: [c, r, c, r], twin: null, sure: false };
-  if (!small.has(squares[start])) return alone;
+export function couldHaveEyes(art) {
+  const drawing = readEyes(art);
+  return drawing.small.size > 0 || drawing.squares.some((_, at) => canBe(drawing, at));
+}
+function eyeIn(drawing, c, r) {
+  const { W, H, squares, count } = drawing, start = r * W + c, alone = { box: [c, r, c, r], twin: null, sure: false };
+  if (!canBe(drawing, start)) return alone;
   const fits = ([c0, r0, c1, r1]) => c1 - c0 < Math.max(4, W / 4) && r1 - r0 < Math.max(5, H / 3);
-  // All squares of these colors that hang together with this one: { box, size, beside: the other colors around it }. Null
+  // All squares of these colors that hang together with this one: { box, found, atEdge, more: the other colors around it }. Null
   // when its box isn't `right`: it only gets larger, so the rest isn't looked at. marks: for each square of the drawing 1
   // when it's in one that was found, 2 in one that wasn't right.
   const grown = (colors, from, right, marks) => {
-    const found = [from], beside = new Set(), box = [W, H, 0, 0];
-    let good = true;
+    const found = [from], more = new Set(), box = [W, H, 0, 0];
+    let good = true, atEdge = false;
     marks[from] = 1;
     for (let i = 0; good && i < found.length; i++) {
       const at = found[i], x = at % W, y = (at - x) / W;
       box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
       good = right(box);
-      for (const next of [x > 0 ? at - 1 : -1, x < W - 1 ? at + 1 : -1, at - W, at + W]) {
+      for (const next of beside(at, W, x)) {
         const ch = squares[next];
-        if (!SOLID(ch)) continue;
-        if (!colors.has(ch)) { if (small.has(ch)) beside.add(ch); } else if (marks[next] === 2) good = false; else if (!marks[next]) { marks[next] = 1; found.push(next); }
+        if (!SOLID(ch)) atEdge = true;
+        else if (!colors.has(ch)) { if (!more.has(ch) && canBe(drawing, next)) more.add(ch); } else if (marks[next] === 2) good = false; else if (!marks[next]) { marks[next] = 1; found.push(next); }
       }
     }
     if (!good) for (const at of found) marks[at] = 2;
-    return good ? { box, size: found.length, beside } : null;
+    return good ? { box, found, atEdge, more } : null;
   };
   const colors = new Set([squares[start]]);
   let single = null, pair = null;
   while (colors.size <= SHADES) {
     const marks = new Uint8Array(W * H), one = grown(colors, start, fits, marks);
     if (!one) break;
-    // The same one elsewhere on its rows: as large, with as many squares.
-    const { box: [c0, r0, c1, r1], size } = one, within = b => b[1] >= r0 && b[3] <= r1 && b[2] - b[0] <= c1 - c0, twins = [];
+    // The same one elsewhere on its rows: as large, with as many squares, each in the color it has here or in the mirror image.
+    const { box: [c0, r0, c1, r1], found } = one, within = b => b[1] >= r0 && b[3] <= r1 && b[2] - b[0] <= c1 - c0, twins = [];
+    const isAlike = ([left, , right]) => [x => left + x - c0, x => right - x + c0].some(to => found.every(at => squares[at - (at % W) + to(at % W)] === squares[at]));
     for (let at = r0 * W; at < (r1 + 1) * W; at++) {
       if (marks[at] || !colors.has(squares[at])) continue;
       const other = grown(colors, at, within, marks), b = other?.box;
-      if (other && other.size === size && b[1] === r0 && b[3] === r1 && b[2] - b[0] === c1 - c0) twins.push(b);
+      if (other && other.found.length === found.length && b[1] === r0 && b[3] === r1 && b[2] - b[0] === c1 - c0 && isAlike(b)) twins.push(other);
     }
     single = one.box;
-    if (twins.length === 1) pair = { box: one.box, twin: twins[0] };
-    const more = [...one.beside].sort((a, b) => small.get(a) - small.get(b) || (a < b ? -1 : 1))[0];
-    if (!more) break;
-    colors.add(more);
+    if (twins.length === 1) pair = { box: one.box, twin: twins[0].box, sure: !one.atEdge && !twins[0].atEdge };
+    const next = [...one.more].sort((a, b) => count.get(a) - count.get(b) || (a < b ? -1 : 1))[0];
+    if (!next) break;
+    colors.add(next);
   }
-  return pair ? { ...pair, sure: true } : { ...alone, box: single ?? alone.box };
+  return pair ?? { ...alone, box: single ?? alone.box };
 }
 
 // ---------- mouth ----------
+const RARE = 0.08;                                             // its color covers less than this of what is painted
 const UNDER = 0.4;                                             // how far under its eyes it's looked for, for each column they reach over
 // The last row where a face with these eyes (their boxes) can have its mouth.
 export const lowestMouth = eyes => Math.max(...eyes.map(q => q[3])) + 1 + Math.round(UNDER * (Math.max(...eyes.map(q => q[2])) - Math.min(...eyes.map(q => q[0])) + 1));
@@ -123,7 +147,7 @@ export function mouthIn(art, eyes) {
   if (eyes.length !== 2) return null;
   const [left, right] = [...eyes].sort((a, b) => a[0] - b[0]), low = Math.max(left[3], right[3]), twice = left[0] + right[2];   // (twice the column in their middle)
   if (left[2] >= right[0] || left[1] > right[3] || right[1] > left[3]) return null;
-  const { small } = readEyes(art), spots = [], wide = right[2] - left[0] + 1, top = Math.min(left[1], right[1]), bottom = lowestMouth(eyes);
+  const { small } = readEyes(art, RARE), spots = [], wide = right[2] - left[0] + 1, top = Math.min(left[1], right[1]), bottom = lowestMouth(eyes);
   const isEye = (c, r) => eyes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1), cells = art.map((row, r) => [...row].map((ch, c) => (isEye(c, r) ? null : ch)));
   for (const all of spotsOf(cells)) {
     const [c, r] = all[0], ch = cells[r][c];
@@ -271,7 +295,7 @@ export function foundAgain(source, view = 'front', was = null) {
 // The eyes that were found, each where it is now. One with nothing painted on it or right beside it stays as it is.
 // before: the drawing until then, or null.
 function eyesAgain(art, boxes, before) {
-  const drawing = readEyes(art), { W, squares, small } = drawing, looked = new Set();
+  const drawing = readEyes(art), { W, squares } = drawing, looked = new Set();
   const untouched = ([c0, r0, c1, r1]) => before?.length === art.length && before[0].length === W
     && range(Math.max(0, r0 - 1), Math.min(art.length - 1, r1 + 1)).every(r => art[r].slice(Math.max(0, c0 - 1), c1 + 2) === before[r].slice(Math.max(0, c0 - 1), c1 + 2));
   return boxes.map(box => {
@@ -281,9 +305,9 @@ function eyesAgain(art, boxes, before) {
     for (const r of range(r0, r1)) for (const c of range(c0, c1)) {
       const at = r * W + c, ch = squares[at];
       if (looked.size >= TRIES) return box;
-      if (!small.has(ch) || looked.has(at) || (c > c0 && squares[at - 1] === ch) || (r > r0 && squares[at - W] === ch)) continue;
+      if (!canBe(drawing, at) || looked.has(at) || (c > c0 && squares[at - 1] === ch) || (r > r0 && squares[at - W] === ch)) continue;
       const eye = eyeIn(drawing, c, r);
-      if (eye.sure) return eye.box;
+      if (eye.twin) return eye.box;
       looked.add(at);
     }
     return box;

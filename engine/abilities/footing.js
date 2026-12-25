@@ -5,11 +5,13 @@
 import { clamp, isCurrent } from '../core.js';
 import { spotPoint } from '../companion.js';
 import { baseOf } from '../travel.js';
+import { alongEdge } from '../edges.js';
 import { stoppable } from '../pointer.js';
 
 // A place on the surface `ledge`, now at x, y on screen: at() is where that is by then ({ x, y }; where it was last,
 // once the surface is gone; without a surface, always there).
 export function placeOn(ledge, x, y) {
+  ledge &&= alongEdge(ledge);
   const q0 = ledge?.geom();
   let last = { x, y };
   return () => {
@@ -24,21 +26,28 @@ export function placeOn(ledge, x, y) {
 // by itself. at() is the place itself, on screen. Once it stands somewhere else (the host has put it there), by() does
 // nothing any more.
 export function footing(me) {
-  const base = baseOf(me.anchor), { dx } = me.anchor;
-  let mine = me.anchor;
-  return { at: placeOn(base, me.x, me.y), by(d) {
-    const q = me.anchor === mine && base.geom();
+  let mine = me.anchor, off = 0;
+  return { at: placeOn(baseOf(mine), me.x, me.y), by(d) {
+    const q = me.anchor === mine && baseOf(mine).geom(), dx = mine.dx - off;
     if (!q) return;
     me.anchor = mine = { ...mine, dx: clamp(dx + d, Math.min(dx, 0), Math.max(dx, q.x2 - q.x1)) };
+    off = mine.dx - dx;
     me.x = q.x1 + mine.dx; me.y = q.y;
   } };
 }
 
-// Somebody a move has just taken off its feet (`moving`: carried, up on something, inside something). The function this
-// gives says whether the move still has it: until it's set down, or the host has put it in another place.
-export function holding(F) {
-  const { anchor, dest } = F;
-  return () => F.moving && F.anchor === anchor && F.dest === dest;
+// Somebody a move has just taken off its feet (`moving`: carried, up on something, inside something), and who has it now, `by`.
+// The function this gives says whether the move still has it: until it's set down, or the host has put it in another place.
+export function holding(F, by) {
+  const { anchor, dest } = F, has = () => F.moving && F.anchor === anchor && F.dest === dest;
+  carries(by, F, has);
+  return has;
+}
+// `by` moves F along by hand, as long as has() says so and nothing else begins for either of them, whatever cuts this short:
+// as long F is behind the same windows as `by` (engine/cover.js).
+export function carries(by, F, has) {
+  const { gen } = F, its = by.gen;
+  F.carrier = { by, has: () => F.gen === gen && by.gen === its && has() };
 }
 
 // Whether a surface is still where it was when this was called: ends a move that can't go along (asLongAs).

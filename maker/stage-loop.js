@@ -8,6 +8,7 @@
 //                 flights are shorter than a round: each goes on in the pictures where the last one ended, so all of them
 //                 come by. (In the app every trip begins with the first.)
 //   sleeping      it falls asleep once, and stays so
+//   dancing       to the beat of a party, one move after the other, each a bar or a whole round. (There a ready one comes between two)
 //   a bug         a fresh one each time, and it stands where there is room for that. The bug hurries, and nobody hops for joy
 //                 afterwards, or there would be hardly anything to see of the pictures
 //
@@ -36,7 +37,9 @@ import { Cancelled, clamp, isCurrent, tick, wait } from '../engine/core.js';
 import { clear } from '../engine/particles.js';
 import { pestAppears, spawnPest } from '../engine/pests.js';
 import { edgesOf, mirrors, playName, plays, roundMs, startOf } from '../engine/play-pictures.js';
+import { danceIn } from '../engine/plays.js';
 import { stoppable } from '../engine/pointer.js';
+import { BPM } from '../engine/together.js';
 import { fallDown, travelTo, walkOn } from '../engine/travel.js';
 import { airSpot } from '../engine/wander.js';
 import { FLOOR } from '../engine/world.js';
@@ -47,8 +50,9 @@ import { goesUpright, wayFor } from './ways-seen.js';
 // enough to tell where a round ends, and short enough to wait for the next.)
 export const REST = 700;
 const BUG = 30, HURRY = 0.25;                                  // of its pixels beside it: what a bug needs to turn up (spawnPest). And how much of the usual time it takes for that here
-const HIGH = [4, 22], CLEAR = 4;                               // how far up those go, in its pixels, and what stays free above it
-const SWINGS = { beeline: 6 };                                 // the ways that go that far past both ends to the side, in its pixels
+const HIGH = [4, 22], CLEAR = 4, SWAYS = 4;                     // how far up those go, in its pixels, what stays free above it, and how far from the ends they are up there: some sway
+const SWINGS = { beeline: 6 };                                 // the ways that swing that far past where they begin and end, in its pixels
+const STEP = 8;                                                // so little aside, in its pixels, isn't flown: it drifts there, seen from the front (SHORT in waft.js and starfloat.js)
 const SEEN = 4, SHARE = 0.25;                                  // the room there is ahead for a picture to begin with: so many of its pixels of a walk, or that much of the way there and back
 const LOOKS = 1500, ENOUGH = 0.25;                             // ms a flight gets to show a picture, and how much of it has to show them, before it's tried the other way
 
@@ -123,6 +127,15 @@ const ROUND = {
     await wait(REST, g);
   },
 
+  // (Each has a beat of its own, which begins with its first picture. It may have to turn before that, and one that begins at a later
+  // picture is over in the middle of a bar.)
+  async dance(g, play) {
+    const c = g.me, its = danceIn(play), ms = 60000 / BPM / (c.design.moves?.danceTempo ?? 1);
+    let from = 0;
+    const beat = () => { if (!lookOn(c, play)) from = clockNow(); const at = (clockNow() - from) / ms, n = Math.floor(at); return { n, f: at - n, ms }; };
+    try { while (its.frame(c, beat())) await tick(g); } finally { its.cutShort(c); }
+  },
+
   async walk(g, play, at, goesOn) {
     const c = g.me, [left, right] = ends(c), needs = Math.min((right - left) * SHARE, Math.max(SEEN, play.stride * partOf(play, c.playFrom)) * c.s);
     if (right - left < c.s) return 'room';
@@ -161,13 +174,17 @@ const ROUND = {
   },
 
   async fly(g, play, at, goesOn) {
-    const c = g.me, way = wayOf(c, play), ground = FLOOR.geom().y, [left, right] = ends(c), past = (SWINGS[way] ?? 0) * c.s;
+    const c = g.me, way = wayOf(c, play), ground = FLOOR.geom().y, [x1, x2] = ends(c), past = (SWINGS[way] ?? 0) * c.s, left = x1 + past, right = x2 - past;
     if (!way) return 'unseen';
     const high = highest(c, play, at);
-    if (high < (at.up ? HIGH[0] : 0) || (!at.up && right - left - 2 * past < c.s)) return 'room';
-    const there = () => (at.way > 0 ? right - past : left + past), ahead = Math.abs(there() - c.x);
-    if (ahead < 1 || (!at.up && tooNear(c, ahead, (right - left) * SHARE))) at.way = -at.way;
-    const spot = !at.up ? onFloor(there()) : ground - c.y > 2 ? onFloor(c.x) : airSpot(c, c.x, ground - high * c.s);
+    if (high < (at.up ? HIGH[0] : 0) || (!at.up && right - left < c.s)) return 'room';
+    // One that is nearer to an end than it can begin there goes that little way first. The pictures begin with that already.
+    const begin = clamp(c.x, left, right), first = !at.up && Math.abs(begin - c.x) > c.s / 2;
+    // The last step can't be seen from the side. (Never more than half of the way: from there it's no nearer to the other end.)
+    const there = () => (at.way > 0 ? right : left), ahead = Math.abs(there() - c.x), step = play.view === 'side' ? Math.min(STEP * c.s, (right - left) / 2) : 1;
+    if (first) at.way = Math.sign(begin - c.x); else if (!at.up && (ahead <= step || tooNear(c, ahead, (right - left) * SHARE))) at.way = -at.way;
+    const over = clamp(c.x, Math.min(x1 + SWAYS * c.s, (x1 + x2) / 2), Math.max(x2 - SWAYS * c.s, (x1 + x2) / 2));
+    const spot = first ? onFloor(begin) : !at.up ? onFloor(there()) : ground - c.y > 2 ? onFloor(over) : airSpot(c, over, ground - high * c.s);
     if (goesOn) { atOnce(g); if (!at.up) turned(c, c.view, at.way); }
     c.playFrom ??= { ms: at.flew };
     const from = c.playFrom.ms ?? startOf(play, c.playFrom), until = clockNow() + LOOKS, shown = watch(c, play);
@@ -176,9 +193,10 @@ const ROUND = {
       c.anchor = null;
     } finally {
       const { on, all, ms } = shown();
-      at.flown.push([on, all]);
+      if (!first) at.flown.push([on, all]);
       at.flew = (from + ms) % roundMs(play);
     }
+    if (first) return;
     if (!at.up) at.way = -at.way;
     if (at.enough || !plays(c, play)) return;
     // Whether its pictures can be seen this way. Straight up and down that takes both: down one can look otherwise than up.

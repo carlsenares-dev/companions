@@ -171,9 +171,9 @@ fn inset_trims_both_ends_and_drops_edges_too_short() {
 
 #[test]
 fn the_floor_counts_less_than_any_place_on_a_window_or_the_desktop() {
-    // The lightest of each: a window's top, a list row's short edge, a line's end, one of the
-    // most desktop icons there can be.
-    let lightest = [EDGE_WEIGHT, spots::WEIGHT_ITEM * 0.75, spots::WEIGHT_LINE, spots::WEIGHT_ICONS / spots::MAX_ICONS as f64];
+    // The lightest of each: a window's top, a list row's short edge, a line's end; and the desktop's icons,
+    // which share their weight.
+    let lightest = [EDGE_WEIGHT, spots::WEIGHT_ITEM * 0.75, spots::WEIGHT_LINE, spots::WEIGHT_ICONS];
     assert!(lightest.iter().all(|&w| FLOOR_WEIGHT < w), "{lightest:?}");
     let snap = two_monitors(Vec::new());
     assert_eq!(to_world(&snap, PRIMARY, 0.0).unwrap().floor.weight, FLOOR_WEIGHT);
@@ -205,8 +205,7 @@ fn a_top_taskbar_leaves_the_floor_at_the_bottom() {
         vec![bar(0xb0, PRIMARY, Rect::new(0, 0, 1920, 48), Edge::Top, false, 2)],
     );
     let world = to_world(&snap, PRIMARY, 0.0).unwrap();
-    // Two pixels up: the engine counts feet on the last row as off screen.
-    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1078.0, z: 3, weight: FLOOR_WEIGHT });
+    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1080.0, z: 3, weight: FLOOR_WEIGHT });
     rect_of(&world, "taskbar:b0", 0.0, 0.0, 1920.0, 48.0);
     assert!(world.surfaces.iter().all(|s| !s.id.starts_with("taskbar")));
 }
@@ -219,7 +218,7 @@ fn a_left_taskbar_shortens_the_floor() {
         vec![bar(0xb0, PRIMARY, Rect::new(0, 0, 62, 1080), Edge::Left, false, 1)],
     );
     let world = to_world(&snap, PRIMARY, 0.0).unwrap();
-    assert_eq!(world.floor, Floor { x1: 62.0, x2: 1920.0, y: 1078.0, z: 2, weight: FLOOR_WEIGHT });
+    assert_eq!(world.floor, Floor { x1: 62.0, x2: 1920.0, y: 1080.0, z: 2, weight: FLOOR_WEIGHT });
     rect_of(&world, "taskbar:b0", 0.0, 0.0, 62.0, 1080.0);
 }
 
@@ -232,8 +231,59 @@ fn an_auto_hidden_taskbar_gives_the_monitor_bottom() {
         vec![bar(0xb0, PRIMARY, Rect::new(0, 1078, 1920, 1126), Edge::Bottom, true, 2)],
     );
     let world = to_world(&snap, PRIMARY, 0.0).unwrap();
-    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1078.0, z: 3, weight: FLOOR_WEIGHT });
+    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1080.0, z: 3, weight: FLOOR_WEIGHT });
     rect_of(&world, "taskbar:b0", 0.0, 1078.0, 1920.0, 1080.0);
+    assert!(world.surfaces.iter().all(|s| s.kind != "bar"), "nothing to stand on");
+}
+
+#[test]
+fn the_floor_is_the_very_edge_of_the_screen_unless_something_else_takes_room_there() {
+    let floor = |bottom| to_world(&desktop(vec![primary(Rect::new(0, 0, 1920, bottom))], Vec::new(), Vec::new()), PRIMARY, 0.0).unwrap().floor.y;
+    // The work area to the bottom, or a few pixels short of it for a Dock that hides itself; then a bar of another program.
+    assert_eq!([1080, 1076, 1050].map(floor), [1080.0, 1080.0, 1050.0]);
+}
+
+#[test]
+fn a_bar_that_hides_itself_is_a_surface_over_the_floor_while_it_shows() {
+    let at = |bounds: Rect, auto_hide| {
+        let snap = desktop(vec![primary(Rect::new(0, 0, 1920, 1080))], Vec::new(), vec![bar(0xb0, PRIMARY, bounds, Edge::Bottom, auto_hide, 2)]);
+        let world = to_world(&snap, PRIMARY, 4.0).unwrap();
+        (world.floor.y, world.surfaces.iter().map(|s| (s.id.clone(), s.kind, s.x1, s.x2, s.y, s.weight)).collect::<Vec<_>>())
+    };
+    let hidden = at(Rect::new(0, 1078, 1920, 1126), true);
+    // A taskbar on its way up, and a Dock, which is as wide as what is in it.
+    for (l, r, top) in [(0, 1920, 1055), (0, 1920, 1032), (400, 1500, 1010)] {
+        let top_of = ("taskbar:b0:top".to_string(), "bar", l as f64, r as f64, top as f64, 0.0);
+        assert_eq!(at(Rect::new(l, top, r, top + 48), true), (hidden.0, vec![top_of]));
+    }
+    assert!(hidden.1.is_empty());
+    // One that stays up is the floor.
+    assert_eq!(at(Rect::new(0, 1032, 1920, 1080), false), (1032.0, Vec::new()));
+}
+
+#[test]
+fn a_bar_hidden_over_a_side_of_its_monitor_is_not_on_the_one_beside_it() {
+    let own = Rect::new(0, 0, 1920, 1080);
+    let beside = |bounds: Rect| Monitor { id: "BESIDE".into(), primary: false, bounds, ..primary(bounds) };
+    // The monitor that way, and the bar hidden: all of it out there, and with 2 pixels left on its own.
+    for (edge, other, hidden) in [
+        (Edge::Bottom, Rect::new(0, 1080, 1920, 2160), [Rect::new(0, 1080, 1920, 1140), Rect::new(0, 1078, 1920, 1126)]),
+        (Edge::Bottom, Rect::new(-600, 1080, 900, 2000), [Rect::new(400, 1080, 1500, 1140), Rect::new(0, 1078, 1920, 1126)]),
+        (Edge::Top, Rect::new(0, -1080, 1920, 0), [Rect::new(0, -60, 1920, 0), Rect::new(0, -46, 1920, 2)]),
+        (Edge::Left, Rect::new(-1920, 0, 0, 1080), [Rect::new(-60, 0, 0, 1080), Rect::new(-60, 0, 2, 1080)]),
+        (Edge::Right, Rect::new(1920, 0, 3840, 1080), [Rect::new(1920, 0, 1980, 1080), Rect::new(1918, 0, 1980, 1080)]),
+    ] {
+        let world = |bounds, id| to_world(&desktop(vec![primary(own), beside(other)], Vec::new(), vec![bar(0xb0, PRIMARY, bounds, edge, true, 2)]), id, 4.0).unwrap();
+        for bounds in hidden {
+            let there = world(bounds, "BESIDE");
+            assert!(there.surfaces.is_empty() && there.occluders.is_empty(), "{edge:?} at {bounds:?}: {:?}, {:?}", there.surfaces, there.occluders);
+        }
+        // What is left of it on its own monitor is there, and so is all of it while it shows.
+        assert_eq!(world(hidden[1], PRIMARY).occluders.len(), 1, "{edge:?}");
+    }
+    let shown = desktop(vec![primary(own), beside(Rect::new(0, 1080, 1920, 2160))], Vec::new(), vec![bar(0xb0, PRIMARY, Rect::new(0, 1032, 1920, 1080), Edge::Bottom, true, 2)]);
+    assert_eq!(to_world(&shown, PRIMARY, 4.0).unwrap().surfaces.iter().map(|s| (s.kind, s.y)).collect::<Vec<_>>(), [("bar", 1032.0)]);
+    assert!(to_world(&shown, "BESIDE", 4.0).unwrap().occluders.is_empty());
 }
 
 #[test]
@@ -352,6 +402,38 @@ fn edges_under_a_cutout_leave_room_and_keep_bodies_beside_it() {
     rect_of(&world, "win:2", 300.0, 100.0, 1200.0, 700.0);
 }
 
+/// Where an edge's whole begins and which edge it is a piece of, as told.
+fn whole(world: &World, id: &str) -> Option<(Option<f64>, Option<String>)> {
+    surface(world, id).map(|s| (s.from, s.edge.clone()))
+}
+
+#[test]
+fn pieces_say_where_their_edge_begins() {
+    let snap = |left, right| desktop(vec![notched()], vec![win(1, 1, Rect::new(left, 100, right, 700))], Vec::new());
+    // Whole on the monitor: the first piece begins where the edge does and has its id.
+    let world = to_world(&snap(300, 1200), "display:1", 4.0).unwrap();
+    let of = |from: Option<f64>, piece: bool| Some((from, piece.then(|| "win:1:top".to_string())));
+    assert_eq!(whole(&world, "win:1:top"), of(None, false));
+    assert_eq!(whole(&world, "win:1:1:top"), of(Some(304.0), true));
+    assert_eq!(whole(&world, "win:1:2:top"), of(Some(304.0), true));
+    // Out over the left side: so does nothing of it, and the first piece says so, too.
+    let world = to_world(&snap(-200, 1000), "display:1", 4.0).unwrap();
+    assert_eq!(piece(&world, "win:1:top"), Some((0.0, 665.0, 100.0, None, true)));
+    assert_eq!(whole(&world, "win:1:top"), of(Some(-196.0), false));
+    assert_eq!(whole(&world, "win:1:1:top"), of(Some(-196.0), true));
+    // Out over the right side, every piece says where it ends.
+    let world = to_world(&snap(300, 1600), "display:1", 4.0).unwrap();
+    assert!(world.surfaces.len() == 3 && world.surfaces.iter().all(|s| s.to == Some(1596.0)));
+    // An edge that begins under the cutout.
+    let world = to_world(&snap(700, 1000), "display:1", 4.0).unwrap();
+    assert_eq!((whole(&world, "win:1:top"), whole(&world, "win:1:1:top")), (of(None, false), of(Some(704.0), true)));
+    // Without a cutout only what is out over the left side has more to say.
+    let plain = to_world(&two_monitors(vec![win(1, 1, Rect::new(-50, 10, 400, 900))]), PRIMARY, 0.0).unwrap();
+    assert_eq!(whole(&plain, "win:1:top"), of(Some(-50.0), false));
+    let json = serde_json::to_value(&plain).unwrap();
+    assert_eq!((&json["surfaces"][0]["from"], json["surfaces"][0].get("edge")), (&serde_json::json!(-50.0), None));
+}
+
 #[test]
 fn edges_out_of_a_tall_companions_reach_stay_whole() {
     // 400 logical pixels: the tallest companion at the biggest size.
@@ -403,6 +485,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         bar: None,
         line: None,
         stand_only: false,
+        by_hand: false,
         weight: 1.5,
         app: "app.exe".into(),
         app_name: "App".into(),
@@ -459,6 +542,12 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
             "weight": 1.5, "room": 30.0, "sit": false, "app": "app.exe"
         })
     );
+
+    // A line only a person puts somebody on says so.
+    snap.spots = vec![Spot { by_hand: true, weight: 0.0, ..spot("edge2", On::Window(0x2a), SpotKind::Edge, 200, 600, 300) }];
+    let json = serde_json::to_value(to_world(&snap, PRIMARY, 0.0).unwrap()).unwrap();
+    let line = json["surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "win:2a:edge2:top").unwrap().clone();
+    assert_eq!((&line["byHand"], &line["weight"]), (&serde_json::json!(true), &serde_json::json!(0.0)));
 }
 
 #[test]

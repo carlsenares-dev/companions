@@ -6,23 +6,19 @@
   "body": {
     "kind": "art",
     "art": [
-      ".......h.......",
-      "......hN.......",
-      ".......Nn......",
-      "...w..nNh..w...",
-      "..wcW.NnN.Wcw..",
-      "..WWRRROOYYWW..",
-      ".wRRROOzYEEBWw.",
-      ".RWROOYYEEBBWW.",
-      ".OWWOYWWWWBWWw.",
-      ".YWWWWWWWWWWWw.",
-      ".zWWWWWWWWWWWw.",
-      ".EWcWWWWWWWcWw.",
-      ".BwWWWMMMWWWw..",
-      ".LwWWMkMkMWw...",
-      "..wWWWMMMWWw...",
-      "...wWWWWWWuw...",
-      "...vwWWWWWwv..."
+      ".....h.....",
+      ".....Nn....",
+      "..w.nNh.w..",
+      ".WcwRROwcW.",
+      ".RRROOYYEWw",
+      "RRROzYYEBWw",
+      "ORWWYWWBBWw",
+      "OWWWWWWWWWw",
+      "YWWWWWWWWWw",
+      "EcWWWWWWWcw",
+      "BWWWMMMWWw.",
+      "LWWMkMkMWw.",
+      ".vwWMMMWwv."
     ],
     "palette": {
       "W": "#FFFFFF",
@@ -44,37 +40,11 @@
       "c": "#FFBFD0"
     },
     "main": "W",
-    "paint": [
-      "W",
-      "w",
-      "v",
-      "u",
-      "M",
-      "k"
-    ],
-    "eyes": {
-      "style": "bead",
-      "at": [
-        [
-          4,
-          9
-        ],
-        [
-          9,
-          9
-        ]
-      ],
-      "w": 2,
-      "h": 3,
-      "iris": "#3A2450",
-      "white": "#FFFFFF"
-    },
+    "paint": ["W", "w", "v", "u", "M", "k"],
+    "eyes": { "style": "bead", "at": [[2, 6], [7, 6]], "w": 2, "h": 3, "iris": "#3A2450", "white": "#FFFFFF" },
     "legs": {
       "style": "block",
-      "cols": [
-        4,
-        9
-      ],
+      "cols": [2, 7],
       "width": 2,
       "length": 3,
       "art": [
@@ -83,114 +53,45 @@
         "Nn"
       ]
     },
-    "head": {
-      "cols": [
-        1,
-        6
-      ],
-      "top": 5
-    },
-    "overHat": [
-      "N",
-      "n",
-      "h"
-    ],
-    "horn": [
-      7.5,
-      0.5
-    ],
-    "nose": [
-      7.5,
-      13.5
-    ],
+    "head": { "cols": [0, 4], "top": 3 },
+    "overHat": ["N", "n", "h"],
+    "horn": [5.5, 0.5],
+    "nose": [5.5, 11.5],
     "side": {
       "art": [
-        "...............h...",
-        "..............hN...",
-        "..............Nn...",
-        "...........w.nN....",
-        "..........RcWNWw...",
-        ".........ROWWWWWW..",
-        "........ROzWWWWWWw.",
-        "........OYEWWWWWWW.",
-        ".......OYEBWWWWWWWw",
-        ".......YEBLWWWWWMMM",
-        "......zEBLWWWWWcMkM",
-        "......EBLwWWWWWwMMw",
-        "..wwWEBLWWWWWWWww..",
-        ".wWWWBLWWWWWWWWw...",
-        ".wWuWWWWWWWWWWWw...",
-        ".wWWWuWWWWWWWWWw...",
-        "..vwwwwwwwwwwwwv..."
+        "............h..",
+        "...........Nn..",
+        "........w.nN...",
+        ".......RcWNWw..",
+        "......ROzWWWWw.",
+        "......OYEWWWWW.",
+        ".....OYEBWWWWWw",
+        ".....YEBLWWWMMM",
+        "....zEBLWWWcMkM",
+        ".wwwEBLWWWWwMMw",
+        "wWWuBLWWWWWw...",
+        "wWWWWuWWWWWw...",
+        ".vwwwwwwwwwv..."
       ],
-      "eyes": [
-        [
-          14,
-          6
-        ]
-      ],
-      "eye": {
-        "w": 1
-      },
-      "legs": [
-        2,
-        5,
-        10,
-        13
-      ],
-      "back": {
-        "col": 3,
-        "rows": [
-          12,
-          15
-        ]
-      },
-      "head": {
-        "cols": [
-          8,
-          12
-        ],
-        "top": 4
-      },
-      "horn": [
-        15.5,
-        0.5
-      ],
-      "nose": [
-        17.5,
-        9.5
-      ],
-      "neck": {
-        "head": [
-          [
-            5,
-            18,
-            11
-          ]
-        ],
-        "pivot": [
-          8,
-          12
-        ],
-        "turn": 30,
-        "drop": 2
-      },
+      "eyes": [[11, 4]],
+      "eye": { "w": 1 },
+      "legs": [1, 4, 7, 10],
+      "back": { "col": 2, "rows": [9, 11] },
+      "head": { "cols": [6, 9], "top": 3 },
+      "horn": [12.5, 0.5],
+      "nose": [13.5, 7.5],
+      "neck": { "head": [[4, 14, 9]], "pivot": [6, 10], "turn": 30, "drop": 1 },
       "tail": {
-        "at": [
-          1,
-          12
-        ],
+        "at": [0, 9],
         "art": [
           "RYB",
           "OEL",
           "RYB",
-          "OEL",
-          "RYB"
+          "OEL"
         ],
         "angle": 58,
         "tip": {
           "art": [
-            "OEL",
             "RYB",
             "OE.",
             ".Y."
@@ -201,177 +102,99 @@
       "variants": {
         "toss": {
           "art": [
-            "...............h...",
-            "..............hN...",
-            "........RR....Nn...",
-            ".......ROOYW.nN....",
-            "......ROYzEWWNWw...",
-            ".....OYEBBLWWWWWW..",
-            ".....YEBL..WWWWWWw.",
-            "....EBL...WWWWWWWW.",
-            "...BL.....WWWWWWWWw",
-            "..........WWWWWMMMM",
-            "..........WWWWWcMkM",
-            ".........wWWWWWwMMw",
-            "..wwWWWWWWWWWWWww..",
-            ".wWWWWWWWWWWWWWw...",
-            ".wWuWWWWWWWWWWWw...",
-            ".wWWWuWWWWWWWWWw...",
-            "..vwwwwwwwwwwwwv..."
+            "............h..",
+            "...........Nn..",
+            ".......RR.nN...",
+            ".....ROOYWNWw..",
+            "....ROYzEWWWWw.",
+            "....OYEBLWWWWW.",
+            "....YEBL.WWWWWw",
+            "....BL..WWWWMMM",
+            "........WWWcMkM",
+            ".wwwWWWWWWWwMMw",
+            "wWWuWWWWWWWw...",
+            "wWWWWuWWWWWw...",
+            ".vwwwwwwwwwv..."
           ]
         },
         "curl": {
           "art": [
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "..................h",
-            ".................hN",
-            ".................Nn",
-            "................nN.",
-            ".............RWWNWw",
-            "............ROWWWWW",
-            "...........ROzWWWWW",
-            "..wwWWWW..ROYEWWWWW",
-            ".wWWWWWWWOYEBWWWMMM",
-            ".wWuWWWWWYEBLWWcMkM",
-            ".wWWWuWWWEBLwWWwMMw",
-            ".vwwwwwNnwBLwwnNw..",
-            "..vvvvvvvvvvvvvvv.."
+            "...............",
+            "...............",
+            "...............",
+            ".............h.",
+            "............Nn.",
+            "...........nN..",
+            ".........RWNWw.",
+            "........RzWWWW.",
+            ".wwWW..ROYWWWWW",
+            "wWWWWWWOYEWWWWW",
+            "wWuWWWWYEBWWMMM",
+            "wWWWuWWEBLWcMkM",
+            ".vwwwNnBLwnNMMw"
           ],
-          "eyes": [
-            [
-              15,
-              10
-            ]
-          ],
-          "head": {
-            "cols": [
-              12,
-              16
-            ],
-            "top": 8
-          },
-          "tail": {
-            "at": [
-              1,
-              13
-            ],
-            "angle": 80
-          }
+          "eyes": [[11, 8]],
+          "head": { "cols": [8, 11], "top": 6 },
+          "tail": { "at": [0, 10], "angle": 80 }
         },
         "roll": {
           "art": [
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "..nN.nN....nN.nN...",
-            "..WW.WW....WW.WW...",
-            "..Ww.Ww....Ww.Ww...",
-            ".wWWWWWWWWWWWWWw...",
-            ".wWWWWuWWWWWWWWWWWw",
-            ".wWWWWWWWWWWWWWWWhN",
-            "..wWWWWWWWWWWWWWWWw",
-            ".RRwwOOwwYYzEEBBLL.",
-            "..................."
+            "...............",
+            "...............",
+            "...............",
+            "...............",
+            "...............",
+            ".nN.nN..nN.nN..",
+            ".WW.WW..WW.WW..",
+            ".Ww.Ww..Ww.Ww..",
+            "wWWWWWWWWWWWw..",
+            "wWWWuWWWWWWWWWw",
+            ".wWWWWWWWWWWWhN",
+            "RRwOOwYYzEEBBL.",
+            "..............."
           ],
-          "eyes": [
-            [
-              15,
-              12
-            ]
-          ],
-          "head": {
-            "cols": [
-              14,
-              18
-            ],
-            "top": 12
-          },
+          "eyes": [[12, 9]],
+          "head": { "cols": [11, 14], "top": 9 },
           "tail": false
         },
         "roll2": {
           "art": [
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            "...................",
-            ".nN...nN..nN...nN..",
-            "..WW.WW....WW.WW...",
-            "...Ww.Ww..Ww.Ww....",
-            "...................",
-            ".wWWWWWWWWWWWWWw...",
-            ".wWWWWuWWWWWWWWWWWw",
-            ".wWWWWWWWWWWWWWWWhN",
-            "..wWWWWWWWWWWWWWWWw",
-            ".RRwwOOwwYYzEEBBLL.",
-            "..................."
+            "...............",
+            "...............",
+            "...............",
+            "...............",
+            "...............",
+            "nN..nN..nN..nN.",
+            ".WW.WW..WW.WW..",
+            "..WwWw..WwWw...",
+            "wWWWWWWWWWWWw..",
+            "wWWWuWWWWWWWWWw",
+            ".wWWWWWWWWWWWhN",
+            "RRwOOwYYzEEBBL.",
+            "..............."
           ],
-          "eyes": [
-            [
-              15,
-              12
-            ]
-          ],
-          "head": {
-            "cols": [
-              14,
-              18
-            ],
-            "top": 12
-          },
+          "eyes": [[12, 9]],
+          "head": { "cols": [11, 14], "top": 9 },
           "tail": false
         }
       }
     }
   },
-  "outfits": [
-    "head"
-  ],
+  "outfits": ["head"],
   "moves": {
     "walk": "trot",
-    "travel": [
-      "rainbowchute",
-      "rainbowgallop"
-    ],
+    "travel": ["rainbowchute", "rainbowgallop"],
     "attack": "unicornhorn",
     "sleep": "dreamcloud",
-    "idle": [
-      "hornmagic",
-      "prance",
-      "manetoss",
-      "starcookie",
-      "flowerroll"
-    ],
-    "no": [
-      "lean"
-    ]
+    "idle": ["hornmagic", "prance", "manetoss", "starcookie", "flowerroll"],
+    "no": ["lean"]
   },
   "skins": {
     "gold": {
-      "colors": {
-        "W": "#FFE68C",
-        "u": "#FFF4C2",
-        "w": "#F2C24E",
-        "v": "#C9922A",
-        "M": "#FFF0B8",
-        "k": "#E0A021"
-      }
+      "colors": { "W": "#FFE68C", "u": "#FFF4C2", "w": "#F2C24E", "v": "#C9922A", "M": "#FFF0B8", "k": "#E0A021" }
     },
     "black": {
-      "eyes": {
-        "iris": "#DCD0FF",
-        "white": "#FFFFFF"
-      }
+      "eyes": { "iris": "#DCD0FF", "white": "#FFFFFF" }
     },
     "night": {
       "label": "Night",
@@ -394,10 +217,7 @@
         "k": "#2A2E6A",
         "c": "#8A6FD0"
       },
-      "eyes": {
-        "iris": "#12142E",
-        "white": "#FFFFFF"
-      }
+      "eyes": { "iris": "#12142E", "white": "#FFFFFF" }
     },
     "pastel": {
       "label": "Pastel",
@@ -442,10 +262,7 @@
         "k": "#9CC8E0",
         "c": "#CFE0FF"
       },
-      "eyes": {
-        "iris": "#2A4A78",
-        "white": "#FFFFFF"
-      }
+      "eyes": { "iris": "#2A4A78", "white": "#FFFFFF" }
     },
     "candy": {
       "label": "Candy",
