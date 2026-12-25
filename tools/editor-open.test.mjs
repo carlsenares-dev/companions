@@ -76,6 +76,7 @@ const DO = {
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
   tab: work => work.tab('moves'), moment: work => work.moment('sleep'), animate: work => work.animate('sleep', 'dig'), needs: work => work.needs('arms'),
   animateOwn: work => work.animateOwn(playId(1)), removeOwn: work => work.removeOwn(playId(2)), visited: work => work.visited({ source: { ...START, plays: START.plays.slice(1) }, id: playId(2), used: true }),
+  carry: work => work.carry(), see: work => work.see(playId(1)),
 };
 const OUTSIDE = {
   'Use it, Back, now() and destroy()': work => work.end(), 'a lost window or a finger elsewhere': work => work.leave(),

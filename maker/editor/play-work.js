@@ -26,11 +26,12 @@
 // something). A stroke only makes that. What becomes of it takes longer and is asked for: result(about).
 //
 //   now(), trial()       the state now, and what is seen while a color is mixed or the hat is dragged (or null)
-//   result(about)        { out, design, problem, at, less, seconds, eyes, mirrored }, worked out once for each. known(about): whether it
+//   result(about)        { out, begun, design, problem, at, less, seconds, eyes, mirrored }, worked out once for each. known(about): whether it
 //                        has been
 //       out              { play, colors, follows, on }, to be kept: what cleanPlay gives back unchanged and layPlays takes whole.
 //                        Opened and not changed it's what was given. null with a problem, but not with "size" and "kind": then it's
 //                        kept and waits.  (on: only where `reserved` isn't given)
+//       begun            whether all of its pictures were made in here (begin), and not given
 //       design           the companion with this animation and the others laid in, for the preview, or with this one alone when there is
 //                        no room for it beside them; its play is the one with the work's `id`. null with a problem
 //       problem          null, or why it can't play, and with all but the two that wait why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
@@ -493,14 +494,14 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   }
   const onNow = (view, to) => { const art = mainOf(design, view), its = new Set([...art.join('').replaceAll('.', ''), ...Object.values(to)]); return { view, palette: { ...only(body.palette, ch => its.has(ch)), ...limbColors(body) }, art: [...art] }; };
   function worked(about) {
-    const none = { out: null, design: null, at: [], less: [], seconds: null, eyes: null, mirrored: false };
+    const none = { out: null, begun: false, design: null, at: [], less: [], seconds: null, eyes: null, mirrored: false };
     if (!about.pictures.length) return { ...none, problem: 'none' };
     const { as, view, back, name: called } = about, { play: numbers, less } = numbersOf(about);
     const { times, stride, hit } = numbers, pictures = numbers.pictures.map(({ ms }, i) => { const one = about.pictures[i], head = headFor(about, one); return { art: one.art, ms, ...(head && { head }) }; });
     const made = { id: mine, name: called || UNNAMED, as, view, ...(back && { back }), ...only({ stride, times, hit }, name => numbers[name] !== undefined), pictures };
     // (Without the letters that only this one had, and hasn't any more.)
     const stays = ch => shared.has(ch) || lettersIn(about).has(ch), colors = only(about.colors, stays), follows = only(about.follows, ch => stays(ch) || !Object.hasOwn(about.colors, ch));
-    const out = { play: made, colors, follows, ...(inFile && { on: about.on ?? onNow(view, follows) }) }, notes = { ...none, less, seconds: secondsOf(numbers) };
+    const out = { play: made, colors, follows, ...(inFile && { on: about.on ?? onNow(view, follows) }) }, notes = { ...none, begun: !!about.begun, less, seconds: secondsOf(numbers) };
     let { next, why: left } = withOthers(made, colors, follows);
     if (left && others) ({ next, why: left } = byItself(made, colors, follows));
     // (Another companion than it was made for, now: it can't play, but whoever colors it has it all the same. It waits.)
@@ -724,7 +725,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
       if (!made) return;
       // (Of what is shared only what nobody else has said yet is new.)
       const next = { ...now(), as, view, back: !!made.back, pictures: made.pictures.map(({ art, ms }) => picture(way === 'still' && as !== 'fly' ? withFree(art) : art, ms, { set: false, finds: true })), halves: haveHalves(made.pictures, figure), colors: inFile ? { ...figure.colors } : { ...givenColors, ...only(figure.colors, ch => !Object.hasOwn(givenColors, ch)) },
-        follows: { ...figure.follows, ...(inFile ? {} : follows) }, on: null, set: {}, size: null, rise: 0, was: Object.fromEntries(Object.keys(figure.colors).map(ch => [ch, ch])) };
+        follows: { ...figure.follows, ...(inFile ? {} : follows) }, on: null, begun: true, set: {}, size: null, rise: 0, was: Object.fromEntries(Object.keys(figure.colors).map(ch => [ch, ch])) };
       select.drop(); mark = null;
       keep(next, 0);
     },
