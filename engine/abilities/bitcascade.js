@@ -24,7 +24,7 @@ const HOP = 4;                   // how high each hops up off the edge, its pixe
 const POP = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
 
 export default {
-  label: 'Comes down in a cascade of bits',
+  label: 'Bit waterfall',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

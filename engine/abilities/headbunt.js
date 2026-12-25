@@ -104,7 +104,7 @@ async function slowBlink(g) {
 }
 
 export default {
-  label: 'Rubs along a friend',
+  label: 'Cuddles',
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.buntedAt ?? -Infinity) > AGAIN * gatherings().wait;
     // Now and then (less often, or never, as the screen's pace for getting together says); asked to, always.

@@ -56,7 +56,7 @@ function crackRun(me, x0, x1, y, water, run) {
 }
 
 export default {
-  label: 'Shakes the earth',
+  label: 'Earthquake',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me), dir = Math.sign(mite.x - me.x) || 1;

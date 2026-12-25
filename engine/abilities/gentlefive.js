@@ -157,7 +157,7 @@ async function practise(g) {
 }
 
 export default {
-  label: 'High fives gently',
+  label: 'High five',
   async idle(g) {
     const me = g.me;
     standHere(me);

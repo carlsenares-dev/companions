@@ -57,7 +57,7 @@ function batonProp(me, arm = 'R') {
 const tipOf = (me, baton) => { const h = handPoint(me, baton.arm); return { x: h.x + Math.sin(baton.angle) * 8 * me.s, y: h.y - Math.cos(baton.angle) * 8 * me.s }; };
 
 export default {
-  label: 'Conducts the notes',
+  label: 'Leads choir',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, look = me.design.body.variants?.pulse ? 'pulse' : null;
     standHere(me);

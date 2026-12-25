@@ -81,7 +81,7 @@ function bedProp(me, ledge, colors) {
 }
 
 export default {
-  label: 'Sleeps in a big flower',
+  label: 'Flower nap',
   sleep: {
     // The z's rise from her tail, all there is to see of her.
     zeds: me => (beds.has(me) ? { x: me.x + 2 * me.s, y: me.y - (sizeOf(me).inside + me.shapes.normal.bh + 5) * me.s } : { x: me.x, y: me.y - (me.shape.bh + me.shape.leg) * me.s }),

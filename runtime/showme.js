@@ -1,7 +1,7 @@
 // Show me: a companion does one of its moves now, once, so the person can see what it does. It's
 // the one exception to "companions act on their own": everything else they still decide
 // themselves. Every action a companion can do has one, whatever its switch says, and
-// so do its attacks (a pest of each kind it meets, a duel, turning evil), walking and hopping, going
+// so do its attacks (a pest of each kind it meets, each attack of one that has several, a duel, turning evil), walking and hopping, going
 // home and coming out (where the world has a home) and the games. Keys are stable strings without
 // interface text: the menu has their labels. runtime/README.md documents the API:
 //
@@ -36,7 +36,7 @@
 // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
-import { actionsFor, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
+import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
@@ -71,7 +71,9 @@ export function createShowMe(rt, source) {
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
-      if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
+      if (a.id !== 'pests') { add(a.id, a.id); continue; }
+      add('pests:bug', 'pests'); add('pests:glitch', 'pests');
+      for (const attack of attackMoves(me.design)) add(attack.id, attack.id);   // (each on a bug)
     }
     // File basketball, once: it throws, or it catches if it has nothing to throw with.
     const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));

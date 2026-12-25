@@ -422,7 +422,7 @@
       }
     },
     "cottage": {
-      "label": "Mushroom cottage",
+      "label": "Mushroom",
       "colors": { "R": "#E0453A", "w": "#FFF6EA", "n": "#C9A27E", "C": "#FFF1D9", "c": "#E6CFAE", "o": "#FFD86B", "x": "#8A5A36", "X": "#B07A4A", "j": "#F2C14E" },
       "body": {
         "art": [

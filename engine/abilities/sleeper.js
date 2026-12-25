@@ -15,7 +15,7 @@ const HANG = 2;                  // how far over the ground it hangs
 const TURN = 5200;               // ms for a turn, asleep
 
 export default {
-  label: 'Sleeps spinning on its string',
+  label: 'Spinning nap',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - 11 * me.s }),
     async fallAsleep(g) {

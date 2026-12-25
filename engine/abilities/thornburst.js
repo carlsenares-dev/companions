@@ -21,7 +21,7 @@ const TALL = [9, 11, 12, 11, 9];        // and how tall they are
 const DIRT = ['#8C7B6B', '#6E5F51', '#A89584'];
 
 export default {
-  label: 'A burst of thorns',
+  label: 'Thorn burst',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = bloomOf(me);
     const base = me.anchor ? baseOf(me.anchor) : null, y0 = () => base?.geom()?.y ?? me.y;

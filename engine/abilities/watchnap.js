@@ -14,7 +14,7 @@ import { headsOf, layout, cellPoint } from './heads.js';
 const WATCH = 3200;              // how long each head keeps watch, ms
 
 export default {
-  label: 'Naps with one head on watch',
+  label: 'One head awake',
   sleep: {
     // Its z's rise from a head that's asleep.
     zeds: me => {

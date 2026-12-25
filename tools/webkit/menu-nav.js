@@ -332,10 +332,10 @@ await part('focus ring', async () => {
 await part('undo', async () => {
   const id = 'bit', does = () => JSON.stringify(runtime.getCompanion(id).does), undo = () => focusOn('undo');
   await openPage(id);
-  runtime.setCompanion(id, { skin: 'red', does: { 'dance.wave': false, lounge: false } });
+  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false } });
   await frames();
   const before = does();
-  for (const from of ['allOn:dance', 'allOff:dance', 'reset']) {
+  for (const from of ['allOn:travel', 'allOff:travel', 'reset']) {
     const button = focusOn(from), label = words(button);
     const place = button.getBoundingClientRect().left;
     await press(button, () => does() !== before);
@@ -348,12 +348,12 @@ await part('undo', async () => {
     await press(undo(), () => does() === before);
     check(`${label}: Undo puts them back`, `${does()}, focus on ${document.activeElement.dataset.focus}, says “${one('.said[role="status"]').textContent}”`, !undo() && document.activeElement.dataset.focus === from);
   }
-  const dances = () => all('[data-section="dance"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
-  await press(focusOn('allOff:dance'), () => dances() === 0);
+  const ways = () => all('[data-section="travel"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
+  await press(focusOn('allOff:travel'), () => ways() === 0);
   let there = Boolean(undo());
   await press(focusOn('does:chair'), () => chair() !== was);
-  check('Undo goes at the next change', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}, ${dances()} dances on`, there && !undo() && dances() === 0);
-  await press(focusOn('allOn:dance'), () => dances() > 1);
+  check('Undo goes at the next change', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}, ${ways()} ways on`, there && !undo() && ways() === 0);
+  await press(focusOn('allOn:travel'), () => ways() > 1);
   there = Boolean(undo());
   await new Promise(done => setTimeout(done, 10500));
   await frames();
@@ -369,7 +369,7 @@ await part('undo', async () => {
 // its store (desktop/app/store.js), which the settings window follows.
 await part('undo and other windows', async () => {
   const id = 'bit', key = `companion.${id}`, undo = () => focusOn('undo'), record = () => JSON.parse(saved.get(key));
-  const allOff = () => press(focusOn('allOff:dance'), () => undo() !== null);
+  const allOff = () => press(focusOn('allOff:travel'), () => undo() !== null);
   await openPage(id);
   await allOff();
   const elsewhere = JSON.stringify({ ...record(), size: 2, does: { chair: false } });

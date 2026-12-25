@@ -172,8 +172,4 @@ export function card({ section, icon: iconName, title, extra = [] }, ...body) {
 
 // A line that says what is the matter, with the buttons that help.
 export const note = (text, ...buttons) => h('div', { class: 'note' }, h('p', {}, text), buttons.length ? h('div', { class: 'note-does' }, ...buttons) : null);
-// The same from plain data, for what both menus say (ui/menu/parts.js makes a tree of it): { text, bold, buttons: [{ focus, text, label,
-// sign, kind, title, does(byKey) }] }. bold: words before the text. sign: an icon. byKey: whether it was pressed with the keyboard.
-export const buttonOf = ({ focus, text, label, sign, kind, title, does }) => h('button', { type: 'button', class: kind ? `btn ${kind}` : 'btn', 'data-focus': focus, 'aria-label': label, title, onclick: e => does(e.detail === 0) }, sign ? icon(sign) : null, text);
-export const noteOf = said => said && note(said.bold ? [h('b', {}, said.bold), said.text ? ` ${said.text}` : null] : said.text, ...(said.buttons ?? []).map(buttonOf));
 export const hint = (text, cls = '') => h('p', { class: ('hint ' + cls).trim() }, text);

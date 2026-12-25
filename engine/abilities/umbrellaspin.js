@@ -22,7 +22,7 @@ const DOME = [0.2, 1.1, 2, 2.3, 3.1, 4.2, 5.4];
 const dome = x => { const a = Math.min(Math.abs(x), DOME.length - 1.01), i = Math.floor(a); return lerp(DOME[i], DOME[i + 1], a - i); };
 
 export default {
-  label: 'Twirls a ball on its canopy',
+  label: 'Spins ball',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

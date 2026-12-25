@@ -157,7 +157,7 @@ function pairOf(me, friends) {
 }
 
 export default {
-  label: 'Shoots two friends with his love arrows',
+  label: 'Makes couples',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;

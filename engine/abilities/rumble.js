@@ -13,7 +13,7 @@ import { lightningOf, cloud, bolt, flash, zap, scorch } from './lightning.js';
 import { startle } from './warcry.js';
 
 export default {
-  label: 'Makes the sky rumble',
+  label: 'Makes thunder',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), a0 = carryAngle(me), dir = Math.random() < 0.5 ? 1 : -1;
     setShape(me, 'side', 'side', dir);

@@ -44,7 +44,7 @@ async function run(g, y, dir, speed) {
 }
 
 export default {
-  label: 'Goes down its string and back up',
+  label: 'Up and down',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

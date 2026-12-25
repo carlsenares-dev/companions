@@ -47,16 +47,15 @@ impl Engine {
     /// which costs Chromium's memory and processor time for every page it has open.
     pub const fn pages_on(self) -> bool {
         match self {
-            Engine::Chromium => false,
-            Engine::WebKit => true,
+            Engine::Chromium | Engine::WebKit => true,
         }
     }
 }
 
 /// Where companions may go: the user's switches ("Where companions go" in the settings window,
 /// read from the settings by `places.rs`). The one place these rules live: the finder reads
-/// nothing they leave out, and `choose` keeps nothing they leave out. All on by default, but the
-/// pages of Chromium's programs: those are off until switched on one by one (`page_on`).
+/// nothing they leave out, and `choose` keeps nothing they leave out. All on by default, also the
+/// web pages of every program (`Engine::pages_on`).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SpotRules {
     /// Desktop icons (`On::Desktop`).
@@ -424,7 +423,7 @@ pub struct Cadence {
     pub nudge_text: Duration,
     pub desktop: Duration,
     pub taskbar: Duration,
-    /// A web page switched on, in the window in front (`page_step`): read at most this often
+    /// A web page that is on, in the window in front (`page_step`): read at most this often
     /// when its events say something changed, and at least this often otherwise.
     pub page_every: Duration,
     pub page_poll: Duration,
@@ -2141,9 +2140,9 @@ mod tests {
     // ---------- web pages ----------
 
     #[test]
-    fn pages_are_off_until_switched_on_one_by_one() {
+    fn pages_are_on_until_switched_off_one_by_one() {
         let rules = SpotRules::default();
-        assert!(rules.app_on("discord.exe") && !rules.page_on("discord.exe", Engine::Chromium) && rules.page_chosen("discord.exe").is_none());
+        assert!([Engine::Chromium, Engine::WebKit].iter().all(|e| rules.page_on("discord.exe", *e)) && rules.page_chosen("discord.exe").is_none());
         let rules = SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["Discord.exe ", "chrome.exe", " ", "discord.exe"]);
         assert!(rules.page_on("DISCORD.EXE", Engine::Chromium));
         // The app's own switch wins over its page's, and "Inside apps" over both.
@@ -2154,10 +2153,10 @@ mod tests {
         assert_eq!(rules, SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["chrome.exe", "discord.exe"]));
         assert_ne!(SpotRules::default(), SpotRules::default().with_pages(["discord.exe"]));
         assert!(!SpotRules::new(false, false, false, Vec::<String>::new()).with_pages(["discord.exe"]).page_on("discord.exe", Engine::Chromium));
-        // Where nobody chose, the engine decides; a choice wins over it, off over on.
+        // Where nobody chose they are on, whatever draws them; a choice wins over that, off over on.
         let rules = SpotRules::default().with_pages(["both", "on"]).with_pages_off(["Com.Example.Mail", "both"]);
         let on = |app: &str| (rules.page_on(app, Engine::Chromium), rules.page_on(app, Engine::WebKit));
-        assert_eq!((on("nobody"), on("on"), on("com.example.mail"), on("both")), ((false, true), (true, true), (false, false), (false, false)));
+        assert_eq!((on("nobody"), on("on"), on("com.example.mail"), on("both")), ((true, true), (true, true), (false, false), (false, false)));
         assert_ne!(rules, rules.clone().with_pages_off(["both"]));
     }
 

@@ -1,4 +1,4 @@
-// The snow that falls off a window which moves or is gone: lumps, as field.js hands them out, each a chunk with a few crumbs around it. One that
+// The snow that falls off a window which moves or is gone, or over the end of one's edge: lumps, as field.js hands them out, each a chunk with a few crumbs around it. One that
 // has come down is handed back, so that the field can put some of it there, and a few specks jump up. Nothing here happens often: these are plain objects.
 import { env, hash } from '../core.js';
 
@@ -17,19 +17,32 @@ export function endClumps(clumps) { clumps.chunks.length = clumps.crumbs.length 
 const number = (lump, which) => hash(Math.round(lump.x * 8), Math.round(lump.y * 8), which);     // (each lump's own, the same on every run)
 
 // These come off now, not all in the same moment; the crumbs of each lie between it and the next one.
-export function drop({ kind: { chunks: { bigger, lets, crumbs: sizes, lighter: [light, heavy], aside } }, chunks, crumbs }, lumps, S) {
+export function drop({ kind: { chunks: { lets, crumbs: sizes, aside } }, kind, chunks, crumbs }, lumps, S) {
   const apart = lumps.length > 1 ? (Math.max(...lumps.map(one => one.x)) - Math.min(...lumps.map(one => one.x))) / (lumps.length - 1) : 6 * S;
   for (const lump of lumps) {
-    const looks = LOOKS[bigger.filter(units => lump.units >= units).length];
-    chunks.push({ lump, x: lump.x, y: lump.y, vx: 0, vy: 0, wait: number(lump, 0) * lets, look: looks[Math.floor(number(lump, 1) * looks.length)] });
+    chunks.push({ lump, x: lump.x, y: lump.y, vx: 0, vy: 0, wait: number(lump, 0) * lets, look: lookOf(kind, lump) });
     sizes.forEach((size, i) => {
       const x = lump.x + (number(lump, 10 + i) - 0.5) * 1.4 * apart;
       if (lump.shows && !lump.shows(x)) return;            // (nothing lay there that could be seen, a window is in front)
       crumbs.push({ x, y: lump.y - number(lump, 20 + i) * 2 * S, toY: lump.toY, size,
-        vx: (number(lump, 30 + i) - 0.5) * 2 * aside * S, vy: 0, wait: number(lump, 40 + i) * 1.5 * lets, light: light + number(lump, 50 + i) * (heavy - light) });
+        vx: (number(lump, 30 + i) - 0.5) * 2 * aside * S, vy: 0, wait: number(lump, 40 + i) * 1.5 * lets, light: lightOf(kind, lump, i) });
     });
   }
 }
+// And these slide out over the end of an edge now (ends.js): from `from`, on the slope there, until they are past the window's side, at lump.x, and from there straight down. Their crumbs get off with them, a little further out.
+export function slideOut({ kind: { chunks: { crumbs: sizes, aside }, slips: { out, down } }, kind, chunks, crumbs }, lumps, S) {
+  for (const lump of lumps) {
+    const { from, y } = lump, vx = (lump.x - from) / out * 1000, vy = down * S;
+    chunks.push({ lump, x: from, y, vx, vy, wait: 0, look: lookOf(kind, lump), stops: true });
+    sizes.forEach((size, i) => {
+      const back = number(lump, 10 + i);                   // (this far behind it or before it on its way)
+      crumbs.push({ x: from + (back - 0.7) * (lump.x - from), y: y - number(lump, 20 + i) * 2 * S, toY: lump.toY, size,
+        vx: vx * (1 - 0.4 * back) + Math.sign(vx) * number(lump, 30 + i) * aside * S, vy, wait: number(lump, 40 + i) * out / 2, light: lightOf(kind, lump, i) });
+    });
+  }
+}
+const lookOf = ({ chunks: { bigger } }, lump) => { const looks = LOOKS[bigger.filter(units => lump.units >= units).length]; return looks[Math.floor(number(lump, 1) * looks.length)]; };
+const lightOf = ({ chunks: { lighter: [light, heavy] } }, lump, i) => light + number(lump, 50 + i) * (heavy - light);
 
 // `dt` ms further. Returns the lumps that came down in it.
 export function stepClumps({ kind: { lumps: { gravity }, chunks: { splash, splashes, up: [least, most], out } }, chunks, crumbs, specks, landed }, S, H, dt) {
@@ -42,6 +55,7 @@ export function stepClumps({ kind: { lumps: { gravity }, chunks: { splash, splas
   };
   for (const one of chunks) {
     moves(one, dt, 1);
+    if (one.stops && (one.lump.x - one.x) * one.vx <= 0) { one.x = one.lump.x; one.vx = 0; }
     if (one.y < one.lump.toY) continue;
     landed.push(one.lump); one.gone = true;
     if (one.lump.toY < H || one.lump.to) for (let i = 0; i < splash; i++) specks.push({ x: one.x + (i - (splash - 1) / 2) * S, y: one.lump.toY - S, age: 0, whole: i % 2 === 0,

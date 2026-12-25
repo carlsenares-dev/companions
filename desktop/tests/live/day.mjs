@@ -30,7 +30,7 @@ export function seeded(seed) {
 // The frame of a window in the middle of the work area ({ x, y, width, height }), with room around it on all sides.
 export const deskOf = work => ({ x: Math.round(work.x + work.width * 0.3), y: Math.round(work.y + work.height * 0.42), width: Math.round(work.width * 0.4), height: Math.round(work.height * 0.33) });
 // What the app's settings hold at the start of a run: what it asks once has been asked.
-export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
+export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
 // A day on which it snows again and again.
 export const SNOWY = { ...SETTINGS, 'weather.often': 'often', weather: 'snow' };
 

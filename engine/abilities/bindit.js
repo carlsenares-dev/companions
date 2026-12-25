@@ -31,7 +31,7 @@ function digits(me, n = 7) {
 }
 
 export default {
-  label: 'Takes it in and deletes it',
+  label: 'Delete',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;

@@ -43,7 +43,7 @@ function bounceOff(me, x, y, dir) {
 
 // Ptoo: three seeds, one after another, each with a puff of its cheeks first.
 const spit = {
-  label: 'Spits pumpkin seeds',
+  label: 'Seed spit',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     let seed = null;
@@ -80,7 +80,7 @@ const spit = {
 // A deep breath, its candle flaring white-hot, and a rattling spray of seven seeds in a fan.
 const SPRAY = 7, GAP = 85, FLIGHT = 230;
 const spray = {
-  label: 'Sprays a fan of seeds',
+  label: 'Seed spray',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     const candle = light(me, 'full');
@@ -138,7 +138,7 @@ function sameSurface(me, mite) {
 // Rolling right into it: tucked in, it rolls over, bowls it over with a bump, rolls on a little and
 // rocks to a stop.
 const roll = {
-  label: 'Bowls it over',
+  label: 'Pumpkin roll',
   async attack(g, mite) {
     if (!sameSurface(g.me, mite)) return spit.attack(g, mite);
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, ledge = baseOf(me.anchor);
@@ -165,7 +165,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Pumpkin seeds',
+  label: 'Seed attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

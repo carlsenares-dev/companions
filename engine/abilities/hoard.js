@@ -115,7 +115,7 @@ async function curlUpOn(g, pile) {
 const piles = new WeakMap();
 
 export default {
-  label: 'Hoards shiny things',
+  label: 'Guards treasure',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

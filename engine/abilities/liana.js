@@ -285,7 +285,7 @@ async function sway(g, top, ms) {
 }
 
 export default {
-  label: 'Climbs and swings on vines, in slow motion',
+  label: 'Vine swing',
   async travel(spot, g) {
     const me = g.me, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

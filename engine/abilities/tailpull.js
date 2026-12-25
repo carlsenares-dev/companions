@@ -9,7 +9,7 @@ import { onFours } from './bluedye.js';
 import { tailHand, goes, goesHome, waves } from './tailhand.js';
 
 export default {
-  label: 'His tail pulls him along',
+  label: 'Tail pull',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

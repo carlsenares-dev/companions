@@ -24,10 +24,9 @@ import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
 import { createDrawingMenu } from '../ui/drawing.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
+import { mountSettings } from '../ui/panel.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
-import { menuHost } from './menu-host.js';
-import { mountSettings } from './menu-here.js';
 import { createPreviewWorld } from './world.js';
 import { createWriting } from './writing.js';
 
@@ -117,7 +116,6 @@ on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
 const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
-  ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);

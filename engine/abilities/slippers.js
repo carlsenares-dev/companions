@@ -32,7 +32,7 @@ function putOut(me, side) {
 const hop = (me, g, o, x0, x1, high) => animate(260, g, t => { o.k = 1; o.x = lerp(x0, x1, easeInOut(t)); o.y = me.y - high * me.s * 4 * t * (1 - t); });
 
 export default {
-  label: 'Sleeps in, slippers by the door',
+  label: 'Goes to bed',
   sleep: {
     zeds: me => ({ x: me.x + 2 * me.s, y: me.y - (HOME_H + 2) * me.s }),
     async fallAsleep(g) {

@@ -28,7 +28,7 @@ function cane(n) {
 }
 
 export default {
-  label: 'Munches bamboo',
+  label: 'Eats bamboo',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -292,7 +292,7 @@
   },
   "skins": {
     "madder": {
-      "label": "Madder red",
+      "label": "Dark red",
       "colors": {
         "I": "#C22F3B",
         "i": "#8E1E33",
@@ -310,7 +310,7 @@
       "eyes": { "white": "#FFD666", "iris": "#2A0F16" }
     },
     "blockprint": {
-      "label": "Block print",
+      "label": "Stamped cloth",
       "colors": {
         "I": "#F6EAD2",
         "i": "#2F3A9E",
@@ -328,7 +328,7 @@
       "eyes": { "white": "#F2B04A", "iris": "#1B1F55" }
     },
     "vats": {
-      "label": "All the vats",
+      "label": "All colors",
       "colors": {
         "I": "#2FB6C9",
         "i": "#8A3FC2",
