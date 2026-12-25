@@ -16,12 +16,12 @@ import { redyed, undyed, onFours, drops, DYED, worn } from './bluedye.js';
 
 const CLAY = { C: '#B5643C', c: '#D58A5A', d: '#8A4527', W: '#F1D9B0' };
 // A small clay pot with a band of white dots; the letter q is the dye in it.
-const POT = ['.qqqqq.', 'cCCCCCd', '.cCCCd.', 'cWCWCWd', 'cCCCCCd', '.ddddd.'];
-const OFF = 14;                  // how far behind him it stands
+const POT = ['.qqqqqqq.', 'cCCCCCCCd', '.cCCCCCd.', 'cCCCCCCCd', 'cWCWCWCWd', 'cCCCCCCCd', '.dddddddd'.slice(0, 9)];
+const OFF = 17;                  // how far behind him it stands
 
 export function potProp(me, x) {
   const pot = { kind: 'dyepot', owner: me, x, y: me.y, up: 0, tip: 0, drawFront(now) {
-    const s = me.s, n = Math.round(POT.length * pot.up), art = sprite(POT.slice(0, n).join('\n'), { ...CLAY, q: undyed(me).color('@i', 0, 0, now) }, -3, -n);
+    const s = me.s, n = Math.round(POT.length * pot.up), art = sprite(POT.slice(0, n).join('\n'), { ...CLAY, q: undyed(me).color('@i', 0, 0, now) }, -4, -n);
     blit(art, pot.x + pot.tip * s, pot.y, s, now, null);
   } };
   props.add(pot);
@@ -29,14 +29,14 @@ export function potProp(me, x) {
 }
 const splash = (me, x, n, power) => {
   const at = me.x; me.x = x;
-  try { drops(me, n, power, 'Iih', 8); } finally { me.x = at; }
+  try { drops(me, n, power, 'Iih', 9); } finally { me.x = at; }
 };
 
 // Narrow enough for the pot, the more the further in he is (0..1): only his whole columns get fewer.
 function thin(me, k) {
   const { bw, bh, leg } = me.shapes.normal;
   me.view = 'front';
-  me.shape = { bw: Math.round(lerp(bw, 6, clamp((k - 0.4) * 2.4, 0, 1))), bh, leg };
+  me.shape = { bw: Math.round(lerp(bw, 7, clamp((k - 0.4) * 2.4, 0, 1))), bh, leg };
   me.target = { ...me.shape, view: 'front', face: me.face };
 }
 
@@ -46,7 +46,7 @@ export default {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const room = roomBeside(me, 10, { gap: 5, prefer: chance(0.5) ? 1 : -1 });
+    const room = roomBeside(me, 12, { gap: 6, prefer: chance(0.5) ? 1 : -1 });
     if (!room) return;
     const dir = -room.side, x0 = me.x;                    // (the way he faces: the pot is behind him)
     let pot = null, coat = null;
@@ -71,11 +71,11 @@ export default {
       coat = redyed(me, letter => DYED[letter] || letter);
       await animate(800, g, t => { p.tail = -0.35 + 0.12 * Math.sin(t * Math.PI * 6); });
       await animate(260, g, t => { p.tail = lerp(-0.35, 0.35, t); });
-      splash(me, x0 - dir * 11 * s, 4, 5);
+      splash(me, x0 - dir * 13 * s, 4, 5);
       await wait(300, g);
       // Blue all over. A king!
       p.eyes = 'closed'; p.tail = 0;
-      for (const k of [0, 1, 2]) { fx.star(me.x + (k * 5 - 5) * s, me.y - (10 + k * 3) * s, 460); await wait(190, g); }
+      for (const k of [0, 1, 2]) { fx.star(me.x + (k * 6 - 6) * s, me.y - (12 + k * 3) * s, 460); await wait(190, g); }
       onFours(me); p.eyes = 'center';
       await wait(650, g);
       // It itches.
@@ -89,7 +89,7 @@ export default {
         me.rot = 0.13 * w * Math.sin(clockNow() / 26);
         p.tail = 0.6 * w * Math.sin(clockNow() / 30);
         gone = t * 1.1;
-        if (clockNow() > next) { next = clockNow() + 45; drops(me, 5, 24, 'IIih', 13); }
+        if (clockNow() > next) { next = clockNow() + 45; drops(me, 5, 24, 'IIih', 16); }
       });
       me.rot = 0; p.tail = 0; gone = 1.1;
       // Hm?
@@ -103,7 +103,7 @@ export default {
       onFours(me, 'side', room.side);
       const x1 = pot.x;
       me.moving = true;
-      await animate(520, g, t => { me.x = lerp(x0, x1, easeOut(Math.min(1, t / 0.6))); me.jump = 4 * 12 * s * t * (1 - t) + 4 * s * t; me.sink = t > 0.66 ? (t - 0.66) / 0.34 : 0; if (t > 0.45) thin(me, t); });
+      await animate(520, g, t => { me.x = lerp(x0, x1, easeOut(Math.min(1, t / 0.6))); me.jump = 4 * 15 * s * t * (1 - t) + 5 * s * t; me.sink = t > 0.66 ? (t - 0.66) / 0.34 : 0; if (t > 0.45) thin(me, t); });
       me.sink = 1; me.jump = 0;
       splash(me, x1, 22, 26);
       coat(); coat = null;
@@ -114,7 +114,7 @@ export default {
       // And out again, blue as ever.
       p.eyes = 'center';
       splash(me, x1, 16, 22);
-      await animate(520, g, t => { me.x = lerp(x1, x0, clamp((t - 0.35) / 0.65, 0, 1)); me.sink = t < 0.3 ? 1 - t / 0.3 : 0; me.jump = 4 * 12 * s * t * (1 - t); if (t < 0.6) thin(me, 1 - t); else onFours(me, 'side', dir); });
+      await animate(520, g, t => { me.x = lerp(x1, x0, clamp((t - 0.35) / 0.65, 0, 1)); me.sink = t < 0.3 ? 1 - t / 0.3 : 0; me.jump = 4 * 15 * s * t * (1 - t); if (t < 0.6) thin(me, 1 - t); else onFours(me, 'side', dir); });
       Object.assign(me, { x: x0, sink: 0, jump: 0, moving: false });
       pulse(me, 'sideSquash'); drops(me, 6, 8);
       await wait(350, g);

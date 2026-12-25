@@ -1,6 +1,6 @@
 // How long it still takes (Almost): "About 5 minutes left", it says. Then "3 seconds left", and it gets
-// ready, beaming, and hops. And then: "9000 years left." So it sits down. Moss grows on its case and
-// on its number, a mushroom comes up on top of that, a flower opens. After a while it looks up at its garden, gets to its feet and shakes
+// ready, beaming, and hops. And then: "9000 years left." So it sits down. Moss grows on its case, a
+// mushroom comes up, a flower opens. After a while it looks up at its garden, gets to its feet and shakes
 // it off.
 
 import { env, wait, animate, rand, isCurrent, clamp } from '../core.js';
@@ -13,21 +13,21 @@ import { filled, asDrawn } from './percent.js';
 
 const G = '#7DB865', D = '#4F8A45', STEM = '#5E9A4C', CAP = '#D9534A', DOT = '#FFF3E4', FOOT = '#D9BF9B', PETAL = '#FFFFFF', HEART = '#F6C445';
 // What grows on it: when (0..1 of its wait) and where, [column, row] from its own first column and the top of
-// its number (rows up are negative): on the edge of its case, and on the number itself.
-const MOSS = [[0.05, 2, 6], [0.09, 3, 6], [0.12, 1, 6], [0.16, 9, 6], [0.2, 10, 6], [0.24, 4, 6], [0.27, 2, 0], [0.3, 6, 6], [0.34, 11, 6], [0.38, 1, 0], [0.42, 6, 0], [0.46, 3, 0], [0.5, 5, 0], [0.55, 11, 0]];
-const TUFTS = [[0.3, 2, 5], [0.42, 10, 5]];
-const DRIPS = [[0.35, 1, 7], [0.48, 1, 8], [0.4, 11, 7], [0.52, 1, 1], [0.58, 5, 1], [0.62, 3, 1]];
+// its case (rows up are negative).
+const MOSS = [[0.05, 5], [0.09, 6], [0.12, 4], [0.16, 19], [0.2, 20], [0.24, 7], [0.27, 18], [0.3, 11], [0.34, 21], [0.38, 12], [0.44, 10], [0.5, 22], [0.55, 3]];
+const TUFTS = [[0.3, 5, -1], [0.42, 20, -1], [0.52, 11, -1]];
+const DRIPS = [[0.35, 4, 1], [0.48, 4, 2], [0.4, 21, 1], [0.6, 12, 1]];
 const MUSHROOM = [[2, -1, FOOT], [2, -2, FOOT], ...[0, 1, 2, 3, 4].flatMap(c => [[c, -3, CAP], [c, -4, c === 1 || c === 4 ? DOT : CAP]]), [1, -5, CAP], [2, -5, CAP], [3, -5, DOT]];
 const FLOWER = [[1, -1, STEM], [1, -2, STEM], [2, -2, G], [1, -3, STEM], [1, -4, STEM], [1, -6, HEART], [0, -6, PETAL], [2, -6, PETAL], [1, -7, PETAL], [1, -5, PETAL]];
 
 // What has grown by t, as [column, row, color].
 function garden(t) {
-  const px = MOSS.filter(m => t >= m[0]).map(([, c, r]) => [c, r, c % 3 ? G : D]);
+  const px = MOSS.filter(m => t >= m[0]).map(([, c]) => [c, 0, c % 3 ? G : D]);
   for (const [at, c, r] of TUFTS) if (t >= at) px.push([c, r, G]);
   for (const [at, c, r] of DRIPS) if (t >= at) px.push([c, r, D]);
   const up = (art, c0, from, to) => { const n = Math.ceil(clamp((t - from) / (to - from), 0, 1) * 7); for (const [c, r, color] of art) if (t >= from) { const row = r + 7 - n; if (row < 0) px.push([c0 + c, row, color]); } };
-  up(MUSHROOM, 0, 0.45, 0.62);
-  up(FLOWER, 10, 0.68, 0.9);
+  up(MUSHROOM, 5, 0.45, 0.62);
+  up(FLOWER, 18, 0.68, 0.9);
   return px;
 }
 

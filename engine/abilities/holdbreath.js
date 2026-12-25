@@ -27,7 +27,7 @@ const crown = me => ({ x: me.x, y: me.bbox?.t ?? me.y - me.jump - (me.shape.bh +
 
 // A sniff or two: little wisps drawn in toward his nose.
 async function sniff(g, dir) {
-  const me = g.me, s = me.s, nose = { x: me.x + dir * 5 * s, y: me.y - 8 * s };
+  const me = g.me, s = me.s, nose = { x: me.x + dir * 6 * s, y: me.y - 10 * s };
   for (let k = 0; k < 2; k++) {
     for (let i = 0; i < 3; i++) fx.emit({ kind: 'square', x: nose.x + dir * (4 + i) * s, y: nose.y + (i - 1) * 2 * s, vx: -dir * 11 * s, vy: -(i - 1) * 6 * s, life: 260, size: 0.7, color: '#C4D4E0', fade: 1 });
     await animate(150, g, t => { me.bob = -Math.round(Math.sin(Math.PI * t)) * s; });
@@ -130,7 +130,7 @@ async function vanish(g) {
     await say(g, 'Where am I?', 1200);
     // He can't hold it any longer.
     p.eyes = 'closed';
-    for (let i = 0; i < 8; i++) fx.emit({ kind: 'square', x: me.x, y: me.y - 6 * s, vx: (i % 2 ? 1 : -1) * (5 + i) * s, vy: ((i % 3) - 1) * 4 * s, life: 420, size: 1, color: AIR[i % 3], shrink: true, fade: 0.9 });
+    for (let i = 0; i < 8; i++) fx.emit({ kind: 'square', x: me.x, y: me.y - 8 * s, vx: (i % 2 ? 1 : -1) * (5 + i) * s, vy: ((i % 3) - 1) * 4 * s, life: 420, size: 1, color: AIR[i % 3], shrink: true, fade: 0.9 });
     const phew = say(g, 'Phew!', 700);
     phew.catch(() => {});
     await animate(260, g, t => { held = 1 - t; });

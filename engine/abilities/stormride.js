@@ -16,7 +16,7 @@ import { weaponOf, holdAt, carryAngle } from './weapons.js';
 import { lightningOf, cloud, zap, bolt, STORM_CLOUD } from './lightning.js';
 
 const SPEED = 42;           // its pixels per second through the air, about (twice that in a fight)
-const SINK = 3;             // how far its feet are in the cloud, its pixels
+const SINK = 4;             // how far its feet are in the cloud, its pixels
 
 // A point on the curve from a to d, bent toward b and c (a cubic Bezier), at t.
 function bezier([a, b, c, d], t) {
@@ -38,7 +38,7 @@ export default {
       setShape(me, 'side', 'side', dir);
       p.grip = weaponOf(me); p.eyes = 'up';
       await animate(320, g, t => holdAt(me, lerp(0, 2.6, easeOut(t)), lerp(a0, 0.2, easeOut(t))));
-      ride = cloud(me, { x: me.x, y: me.y + SINK * s0, w: 24, h: 8, grow: 0, colors: STORM_CLOUD });
+      ride = cloud(me, { x: me.x, y: me.y + SINK * s0, w: 28, h: 9, grow: 0, colors: STORM_CLOUD });
       await animate(650, g, t => {
         ride.grow = easeOut(t);
         if (Math.random() < 0.7) {

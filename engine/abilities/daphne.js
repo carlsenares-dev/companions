@@ -53,7 +53,7 @@ export default {
     if (!room) {
       // No room for a tree: he only touches his wreath, and it glints.
       p.armR = 'head'; await wait(500, g);
-      fx.star(me.x, me.y - 13 * s, 520);
+      fx.star(me.x, me.y - 21 * s, 520);
       await wait(500, g); p.armR = 'side';
       return;
     }
@@ -80,7 +80,7 @@ export default {
       p.eyes = look; await wait(500, g);
       p.armR = 'reach';
       // A leaf drifts down into his hand...
-      const from = { x: room.x - side * 2 * s, y: me.y - 9 * s }, hand = { x: me.x + side * 6 * s, y: me.y - 7 * s };
+      const from = { x: room.x - side * 2 * s, y: me.y - 9 * s }, hand = { x: me.x + side * 6 * s, y: me.y - 9 * s };
       const leaf = { kind: 'laurelLeaf', owner: me, alpha: 1, x: from.x, y: from.y, drawFront(now) {
         blit([[0, 0, LEAF[0]], [1, 0, LEAF[1]]], leaf.x, leaf.y, Math.max(1, Math.round(s * 0.7)), now, null);
       } };
@@ -94,7 +94,7 @@ export default {
       // ...and he tucks it into his wreath, with a glint.
       p.armR = 'head'; p.eyes = 'closed';
       await wait(420, g);
-      fx.star(me.x + side * 4 * s, me.y - 13 * s, 560);
+      fx.star(me.x + side * 4 * s, me.y - 18 * s, 560);
       p.armR = 'side';
       await wait(500, g);
       // The tree rustles once, and fades.

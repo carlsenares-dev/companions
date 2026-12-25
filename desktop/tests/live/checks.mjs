@@ -1428,6 +1428,10 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
 
     try {
       if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
+        // (For the last check. Behind the test's window from the start: a window opened later has no snow on it yet, and nobody stands in any to make a ball.)
+        await openSettings();
+        await byHand({ do: 'press', on: 'appentry' });
+        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
         await apart();
         await openBehind(PLAYERS);
         const from = now(), b = await ballWithin(90000);
@@ -1599,12 +1603,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       });
       // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is behind the test's.
       await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
-        await openSettings();
-        await byHand({ do: 'press', on: 'appentry' });
-        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
-        await home(TWO);
-        await openBehind(PLAYERS);
-        patience = 90000;                    // (no snow lies on that one yet)
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);
         const from = app.log.read();

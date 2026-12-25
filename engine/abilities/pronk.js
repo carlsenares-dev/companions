@@ -14,8 +14,8 @@ import { arcHeight } from './bounce.js';
 import { hang } from './warleap.js';
 
 const DUST = ['#E9E2D8', '#D8CFC2'];
-const STEP = 10;                 // a spring of the run-up: how far, its pixels
-const RISE = [4, 6, 8];          // ...and how high, the first to the last
+const STEP = 13;                 // a spring of the run-up: how far, its pixels
+const RISE = [5, 7, 10];         // ...and how high, the first to the last
 const ROCK = 0.13;               // how far it rocks back and forth in the air (radians)
 
 // At once, side-on toward dir or facing you (0), its legs `bend` rows shorter (less than 0: longer),
@@ -84,7 +84,7 @@ export default {
       const q = from.geom();
       end = spotPoint(me, spot) || end;
       if (!q) break;
-      const room = (dir > 0 ? q.x2 - me.x : me.x - q.x1) - 7 * s, left = Math.abs(end.x - me.x);
+      const room = (dir > 0 ? q.x2 - me.x : me.x - q.x1) - 9 * s, left = Math.abs(end.x - me.x);
       if (room < STEP * s || left < 2.5 * STEP * s) break;
       const at = me.x + dir * STEP * s - q.x1;
       await spring(g, () => { const l = from.geom(); return l && { x: l.x1 + at, y: l.y }; },

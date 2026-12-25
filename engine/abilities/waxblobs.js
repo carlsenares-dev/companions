@@ -4,23 +4,23 @@
 // what. Its drawing's frames come from drift() too, so a move takes over from them without a jump
 // (waxwork.js). Not an ability itself.
 
-export const COLS = 11, TOP = 2;                        // its drawing's width, and the glass's first row in it
+export const COLS = 15, TOP = 2;                        // its drawing's width, and the glass's first row in it
 // The glass, row by row: its first and last column. The outermost squares are the glass itself.
-export const SPAN = [[3, 7], [2, 8], [2, 8], [2, 8], [1, 9], [1, 9], [1, 9], [1, 9], [1, 9], [2, 8]];
+export const SPAN = [[5, 9], [4, 10], [4, 10], [4, 10], [3, 11], [3, 11], [3, 11], [2, 12], [2, 12], [2, 12], [1, 13], [1, 13], [1, 13], [2, 12]];
 export const CELLS = SPAN.flatMap(([a, b], i) => Array.from({ length: b - a + 1 }, (_, k) => [a + k, TOP + i]));
 // Each square of the glass has a letter of its own in its "live" look, for a move to draw it as it likes.
 export const letterOf = i => String.fromCharCode(0x100 + i);
 export const LOOP = 9600, FRAMES = 32;                  // ms for one round of its wax, and the frames it's drawn in
-export const MID = 5;                                   // its middle column
+export const MID = 7;                                   // its middle column
 
-const SHINE = new Set(['3,3', '3,4', '2,6', '2,7']);
+const SHINE = new Set(['5,4', '4,6', '4,7', '4,8', '3,10']);
 // What the glass shows with no wax behind it: darker at the top, lit from below.
 export function glassAt(c, r) {
   const [a, b] = SPAN[r - TOP];
   if (SHINE.has(`${c},${r}`)) return 'h';
   if (c === a) return 'g';
-  if (c === b) return r < 7 ? 'e' : 'f';
-  return r < 5 ? 'a' : r < 8 ? 'b' : r < 10 ? 'c' : 'd';
+  if (c === b) return r < 10 ? 'e' : 'f';
+  return r < 6 ? 'a' : r < 10 ? 'b' : r < 13 ? 'c' : 'd';
 }
 const inside = (c, r) => { const s = SPAN[r - TOP]; return !!s && c > s[0] && c < s[1]; };
 
@@ -30,13 +30,13 @@ const TAU = Math.PI * 2, BEGIN = 2 / 32;              // (it begins with one blo
 export function drift(ms) {
   const u = (ms / LOOP + BEGIN) % 1, a = TAU * u;
   // (Their way up is narrower at the top, as the glass is.)
-  const round = (at, side, wide, high, r) => { const up = Math.cos(TAU * (u + at)); return { x: MID - side * wide * (0.75 + 0.25 * up) * Math.sin(TAU * (u + at)), y: 7.1 + high * up, r }; };
+  const round = (at, side, wide, high, r) => { const up = Math.cos(TAU * (u + at)); return { x: MID - side * wide * (0.75 + 0.25 * up) * Math.sin(TAU * (u + at)), y: 9.3 + high * up, r }; };
   return [
-    { x: MID + 0.4 * Math.sin(a), y: 7.2 + 0.7 * Math.sin(a + 0.3), r: 3.1, w: 1.17 },
-    { x: MID - 0.4 * Math.sin(a), y: 12.6, r: 1.1, w: 2 },
-    round(0.42, 1, 1.9, 4.5, 1.1),
-    round(0.95, -1, 2.3, 4.4, 0.9),
-    round(0.68, 1, 2.6, 4.4, 0.7),
+    { x: MID + 0.5 * Math.sin(a), y: 10.6 + 0.7 * Math.sin(a + 0.9), r: 3.6, w: 1.16 },
+    { x: MID - 0.6 * Math.sin(a), y: 17, r: 1.6, w: 2 },
+    round(0.42, 1, 3.4, 5.4, 1.45),
+    round(0.95, -1, 3.9, 5.2, 1.2),
+    round(0.68, 1, 4.2, 5.7, 0.85),
   ];
 }
 
@@ -64,6 +64,6 @@ export function waxLetters(blobs, shape = null, k = 0) {
 }
 // The left column and top row of its two eyes and its mouth's middle, on a blob: `shift` further along when it's turned.
 export const faceOn = (b, shift = 0) => {
-  const c = Math.round(b.x) + shift, r = Math.round(b.y + 0.5);
-  return { eyes: [[c - 2, r - 2], [c + 1, r - 2]], mouth: [c, r + 1] };
+  const c = Math.round(b.x) + shift, r = Math.round(b.y);
+  return { eyes: [[c - 3, r - 1], [c + 2, r - 1]], mouth: [c, r + 1] };
 };

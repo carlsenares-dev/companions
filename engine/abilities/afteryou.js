@@ -19,7 +19,7 @@ import { itsTurn } from './nowandthen.js';
 import { backIn, bits, folkOf } from './gopherfolk.js';
 import { sideFor } from './roomalong.js';
 
-const APART = 28, MID = APART / 2;     // how far apart the two stand, and the middle between them (its pixels)
+const APART = 32, MID = APART / 2;     // how far apart the two stand, and the middle between them (its pixels)
 const NEAR = 4;                        // how far from the middle the plate is when it's in front of one of them
 const INK = { r: '#E2374A', R: '#B7263A', p: '#FF9EC4', P: '#F07CAB', c: '#FFE3A6', C: '#F2C877', j: '#E2566B', w: '#F4F6FA', W: '#CBD3E0' };
 // A slice of cake with a cherry, and its plate (its foot at (0, 0)).
@@ -65,7 +65,7 @@ export async function politely(g) {
   const me = g.me, s = me.s, p = me.pose;
   standHere(me);
   if (!me.anchor) return;
-  const side = sideFor(me, APART + 8);
+  const side = sideFor(me, APART + 9);
   if (!side) { await onlyOne(g); return; }
   const folk = folkOf(g), plate = plateProp(me);
   plate.at = side * MID; plate.size = 0;
@@ -74,7 +74,7 @@ export async function politely(g) {
     setShape(me, 'side', 'side', side);
     p.eyes = 'wide';
     await animate(260, g, t => { plate.size = easeOut(t); });
-    fx.star(me.x + side * MID * s, me.y - 12 * s, 600);
+    fx.star(me.x + side * MID * s, me.y - 13 * s, 600);
     await wait(420, g);
     // Two of it see that.
     const two = folk.add({ x: side * APART, view: -side, eyes: 'wide', on: false }), c = two.c, q = c.pose;
@@ -115,7 +115,7 @@ export async function politely(g) {
         await tick(g);
         const now = clockNow(), sway = 0.02 * Math.sin(now / 380);
         me.rot = side * (0.13 + sway); c.rot = -side * (0.13 + sway);
-        if (now >= next) { next = now + 620; const w = k++ % 2 ? c : me; fx.zed(w.x, w.y - 14 * s, s); }
+        if (now >= next) { next = now + 620; const w = k++ % 2 ? c : me; fx.zed(w.x, w.y - 20 * s, s); }
       }
     })();
     sleep.catch(() => {});
@@ -125,7 +125,7 @@ export async function politely(g) {
     crumbs(me.x + side * MID * s, me.y, s, 8, 0.7);
     plate.up = 1;
     let up = true;
-    const ride = (async () => { while (up) { await tick(g); plate.up = Math.max(1, (1 - third.c.sink) * 13 - 0.5); } })();
+    const ride = (async () => { while (up) { await tick(g); plate.up = Math.max(1, (1 - third.c.sink) * 19 - 0.5); } })();
     ride.catch(() => {});
     await folk.up(g, third, { to: 0.42, ms: 420 });
     for (const [eyes, ms] of [['left', 340], ['right', 340], ['up', 420]]) { third.c.pose.eyes = eyes; await wait(ms, g); }
@@ -150,13 +150,13 @@ export async function politely(g) {
     p.eyes = q.eyes = 'center';
     await wait(320, g);
     p.eyes = q.eyes = 'closed';
-    fx.heart(me.x, me.y - 14 * s, s);
+    fx.heart(me.x, me.y - 20 * s, s);
     const glad = say(two.g, 'Enjoyed it?', 700); glad.catch(() => {});
     await Promise.all([bow(g, me, side, 0.25, 800), bow(g, c, -side, 0.25, 800)]);
     await glad;
     p.eyes = 'center';
     await animate(180, g, t => { plate.size = 1 - t; });
-    fx.heart(c.x, me.y - 14 * s, s);
+    fx.heart(c.x, me.y - 20 * s, s);
     await backIn(g, two, folk);
     p.eyes = 'closed';
     await wait(300, g);
@@ -171,7 +171,7 @@ export async function politely(g) {
 // There's only room for one, so nobody is asked.
 async function onlyOne(g) {
   const me = g.me, s = me.s, p = me.pose, plate = plateProp(me);
-  Object.assign(plate, { at: 0, up: 1, size: 0 });
+  Object.assign(plate, { at: 0, up: 5, size: 0 });
   try {
     setShape(me, 'normal', 'front');
     p.armL = p.armR = 'hold';
@@ -181,10 +181,10 @@ async function onlyOne(g) {
     for (const eyes of ['left', 'right']) { p.eyes = eyes; await wait(420, g); }
     p.eyes = 'closed';
     await animate(420, g, t => { plate.sunk = 4 * t; });
-    bits(me.x, me.y - 6 * s, s, CRUMBS, 8);
+    bits(me.x, me.y - 9 * s, s, CRUMBS, 8);
     await animate(700, g, t => { me.jump = 0.7 * s * Math.abs(Math.sin(t * 9)); plate.sunk = 4 + 5 * t; });
     plate.full = false; me.jump = 0;
-    fx.heart(me.x + rand(-2, 2) * s, me.y - 14 * s, s);
+    fx.heart(me.x + rand(-2, 2) * s, me.y - 20 * s, s);
     await wait(700, g);
     await animate(200, g, t => { plate.size = 1 - t; });
   } finally {

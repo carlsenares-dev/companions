@@ -43,9 +43,9 @@ async function whoWent(world, all, ms = 6000) {
 }
 
 // ---------- where they go ----------
-test('the stretches the others leave free, by how large each of them is, and where it is going', () => screen(['clawd', 'bit', 'camelia', 'anansi'], async world => {
-  const [clawd, bit, camelia, anansi] = ['clawd', 'bit', 'camelia', 'anansi'].map(world.me);
-  for (const id of ['clawd', 'camelia', 'anansi']) world.place(id, 'floor', 100);
+test('the stretches the others leave free, by how large each of them is, and where it is going', () => screen(['clawd', 'bit', 'spider', 'anansi'], async world => {
+  const [clawd, bit, spider, anansi] = ['clawd', 'bit', 'spider', 'anansi'].map(world.me);
+  for (const id of ['clawd', 'spider', 'anansi']) world.place(id, 'floor', 100);
   world.place('bit', 'window', 800);
   const free = freeBeside(clawd), small = bodyAt(clawd, 0, 500, S);
   assert.deepEqual(free(100, 1500, 500, S), [[100, 720], [880, 1500]], '20 of its pixels from feet to feet');
@@ -53,15 +53,15 @@ test('the stretches the others leave free, by how large each of them is, and whe
   assert.deepEqual(free(100, 1500, 200, S, bodyAt(clawd, 0, 200, S)), [[100, 1500]], 'at another height it is no matter');
   assert.deepEqual([free(720, 720, 500, S), free(724, 724, 500, S)], [[[720, 720]], []], 'one place, free or not');
   // Two wide ones: until their bodies are over each other by three pixels.
-  world.place('camelia', 'window', 800);
+  world.place('spider', 'window', 800);
   world.place('bit', 'floor', 400);
-  const wide = bodyAt(anansi, 0, 500, S), other = bodyAt(camelia, 800, 500), apart = (wide.r - wide.l + other.r - other.l) / 2 - 3 * S;
+  const wide = bodyAt(anansi, 0, 500, S), other = bodyAt(spider, 800, 500), apart = (wide.r - wide.l + other.r - other.l) / 2 - 3 * S;
   assert.ok(apart > 100);
   assert.deepEqual(freeBeside(anansi)(100, 1500, 500, S, wide), [[100, 800 - apart], [800 + apart, 1500]]);
   assert.deepEqual(freeBeside(anansi)(100, 1500, 500, S), [[100, 720], [880, 1500]]);
   // On its way it takes both places.
-  bit.dest = { ...camelia.anchor, dx: 300 }; bit.moving = true;
-  assert.deepEqual(freeBeside(clawd, { but: [camelia] })(100, 1500, 500, S, small), [[100, 320], [480, 1500]]);
+  bit.dest = { ...spider.anchor, dx: 300 }; bit.moving = true;
+  assert.deepEqual(freeBeside(clawd, { but: [spider] })(100, 1500, 500, S, small), [[100, 320], [480, 1500]]);
 }, { alive: false }));
 
 test('a walk along ends where there is room, on the other side if need be', () => screen(['clawd', 'bit', 'ferris'], async world => {
@@ -87,7 +87,7 @@ test('without room on either side it stays and looks around', () => screen(['cla
   }
 }));
 
-for (const [what, id, size, other] of [['a wide one', 'anansi', 0, 'camelia'], ['a big one', 'clawd', 2, 'camelia']]) test(`${what} goes where there is room for all of it`, () => screen([id, other], async world => {
+for (const [what, id, size, other] of [['a wide one', 'anansi', 0, 'spider'], ['a big one', 'clawd', 2, 'spider']]) test(`${what} goes where there is room for all of it`, () => screen([id, other], async world => {
   const me = world.me(id);
   if (size) world.runtime.setCompanion(id, { size });
   await world.play(32);
@@ -100,11 +100,11 @@ for (const [what, id, size, other] of [['a wide one', 'anansi', 0, 'camelia'], [
   }
 }, { alive: false }));
 
-// (A small hop apart. On the second one there is room beside Camelia for the feet of the other, not for all of it.)
+// (A small hop apart. On the second one there is room beside the spider for the feet of the other, not for all of it.)
 const FIRST = { id: 'first', kind: 'edge', x1: 100, x2: 500, y: 700 }, NEXT = { id: 'next', kind: 'edge', x1: 300, x2: 496, y: 760 }, FAR = { id: 'far', kind: 'edge', x1: 900, x2: 1500, y: 200 };
-test('where there is no room for all of it in reach it goes farther, and close to another one only when there is no other place', () => screen(['anansi', 'camelia'], async world => {
+test('where there is no room for all of it in reach it goes farther, and close to another one only when there is no other place', () => screen(['anansi', 'spider'], async world => {
   const me = world.me('anansi'), reach = () => [...new Set(Array.from({ length: 60 }, () => acts.spots.near(me)?.ledge.id))];
-  world.place('anansi', 'first', 300); world.place('camelia', 'next', 360);
+  world.place('anansi', 'first', 300); world.place('spider', 'next', 360);
   assert.deepEqual(reach(), ['far']);
   assert.deepEqual(acts.findSpots(me, { only: 'edge' }).map(c => [c.spot.ledge.id, c.tight]).sort(), [['far', false], ['first', false], ['next', true]]);
   world.screen.surfaces = world.screen.surfaces.filter(s => s.id !== 'far');
@@ -112,20 +112,20 @@ test('where there is no room for all of it in reach it goes farther, and close t
   assert.deepEqual(reach(), ['next'], 'as close as ever');
 }, { surfaces: [FIRST, NEXT, FAR], floor: { rest: [] }, alive: false }));
 
-test('one that can’t stay where it is goes close to another one rather than out of sight', () => screen(['camelia', 'anansi'], async world => {
-  const [camelia, me] = ['camelia', 'anansi'].map(world.me);
-  world.runtime.setCompanion('camelia', { activity: 'still' });
-  world.place('camelia', 'next', 360); world.place('anansi', 'floor', 700);
+test('one that can’t stay where it is goes close to another one rather than out of sight', () => screen(['spider', 'anansi'], async world => {
+  const [spider, me] = ['spider', 'anansi'].map(world.me);
+  world.runtime.setCompanion('spider', { activity: 'still' });
+  world.place('spider', 'next', 360); world.place('anansi', 'floor', 700);
   let hidden = false;
   assert.ok(await world.awake(60000, () => { hidden ||= !me.alpha && !me.moving; return surfaceOf(me) === 'next' && settled(me); }));
   await world.awake(20000, () => { hidden ||= !me.alpha; return false; });
-  assert.deepEqual([hidden, surfaceOf(me), surfaceOf(camelia), camelia.x], [false, 'next', 'next', 360]);
+  assert.deepEqual([hidden, surfaceOf(me), surfaceOf(spider), spider.x], [false, 'next', 'next', 360]);
 }, { surfaces: [NEXT], floor: { rest: [] } }));
 
-test('a Show me of a trip goes where there is room for all of it as well', () => screen(['anansi', 'camelia'], async world => {
+test('a Show me of a trip goes where there is room for all of it as well', () => screen(['anansi', 'spider'], async world => {
   const me = world.me('anansi');
   for (let i = 0; i < 12; i++) {
-    world.place('anansi', 'far', 1200); world.place('camelia', 'next', 360);
+    world.place('anansi', 'far', 1200); world.place('spider', 'next', 360);
     let shown = null;
     world.runtime.showMe.play('anansi', 'far').then(result => { shown = result; });
     await world.until(() => shown);
@@ -137,9 +137,9 @@ test('a Show me of a trip goes where there is room for all of it as well', () =>
 // (The second one ends where the first begins, at one height.)
 const LEFT = { id: 'left', kind: 'edge', x1: 300, x2: 430, y: 760 }, RIGHT = { id: 'right', kind: 'edge', x1: 420, x2: 540, y: 760 };
 test('where a host has one begin: the first of the surfaces with room for all of it, else as close as ever', async () => {
-  for (const [list, on] of [[['right', 'far'], 'far'], [['right'], 'right']]) await screen(['camelia', 'anansi'], async world => {
-    assert.deepEqual([surfaceOf(world.me('camelia')), surfaceOf(world.me('anansi'))], ['left', on]);
-  }, { surfaces: [LEFT, RIGHT, FAR], alive: false, options: { checkInitialSpots: true, initialSpots: { camelia: { surfaceId: 'left' }, anansi: { surfaceId: list, at: 0 } } } });
+  for (const [list, on] of [[['right', 'far'], 'far'], [['right'], 'right']]) await screen(['spider', 'anansi'], async world => {
+    assert.deepEqual([surfaceOf(world.me('spider')), surfaceOf(world.me('anansi'))], ['left', on]);
+  }, { surfaces: [LEFT, RIGHT, FAR], alive: false, options: { checkInitialSpots: true, initialSpots: { spider: { surfaceId: 'left' }, anansi: { surfaceId: list, at: 0 } } } });
 });
 
 test('a nap in a corner: not where a wide one lies next to it', () => screen(['ghost', 'anansi'], async world => {

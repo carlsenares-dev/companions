@@ -8,7 +8,7 @@ const naps = new WeakMap();
 function toggle(me) {
   const n = { kind: 'notionToggle', redraw: 'still', owner: me, open: 1, alpha: 1, drawFront() {
     const ctx = env.ctx, u = Math.max(1, Math.round(me.s * 0.6));
-    const x = Math.round(me.x - 8 * u), y = Math.round((me.bbox?.t ?? me.y - 14 * me.s) - 4 * me.s);
+    const x = Math.round(me.x - 8 * u), y = Math.round((me.bbox?.t ?? me.y - 17 * me.s) - 4 * me.s);
     ctx.save(); ctx.globalAlpha *= n.alpha;
     box(ctx, x, y, 16 * u, (3 + Math.round(n.open * 8)) * u, PAPER);
     for (let i = 0; i < 3; i++) {
@@ -31,7 +31,7 @@ export default {
       await wait(300, g);
       await animate(650, g, t => { n.open = 1 - t; });
     },
-    zeds: me => ({ x: me.x + 6 * me.s, y: (me.bbox?.t ?? me.y - 14 * me.s) - 3 * me.s }),
+    zeds: me => ({ x: me.x + 8 * me.s, y: (me.bbox?.t ?? me.y - 17 * me.s) - 3 * me.s }),
     async wakeUp(g) {
       const me = g.me, n = naps.get(me);
       if (!n) return;

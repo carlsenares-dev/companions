@@ -22,7 +22,7 @@ export default {
       p.eyes = 'up'; await wait(420, g);
       // The tab, up in its corner.
       p.swap = { t: 'H' };
-      const x = me.x - 5 * me.s, y = me.y - 9 * me.s;
+      const x = me.x - 6 * me.s, y = me.y - 14 * me.s;
       fx.star(x, y, 300);
       await wait(420, g);
       p.eyes = 'closed'; await wait(700, g);
@@ -33,7 +33,7 @@ export default {
       me.pose.breath = false;
       const t = (now - nap.t0) % BREATH, n = t >= OUT ? 0 : IN.filter(at => t >= at).length;
       if (n === nap.n) return;
-      if (!n) { const q = mouthOf(me); fx.zed(q.x + 7 * me.s, q.y - 9.5 * me.s, me.s); me.pose.eyes = 'sleep'; }
+      if (!n) { const q = mouthOf(me); fx.zed(q.x + 9 * me.s, q.y - 13 * me.s, me.s); me.pose.eyes = 'sleep'; }
       nap.n = n;
       shutter(me, n);
     },
@@ -43,7 +43,7 @@ export default {
       shutter(me, 3); await wait(140, g);
       shutter(me, 0); p.eyes = 'wide'; await wait(420, g);
       p.swap = null;
-      fx.star(me.x - 5 * me.s, me.y - 9 * me.s, 300);
+      fx.star(me.x - 6 * me.s, me.y - 14 * me.s, 300);
       p.eyes = 'center'; await wait(250, g);
     },
     cutShort(me) { naps.delete(me); shutter(me, 0); me.pose.swap = null; },

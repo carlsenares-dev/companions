@@ -123,6 +123,20 @@ function picturesIn(how, { body }, ready) {
   return all.get(how);
 }
 
+// The same for one who changes pictures and paints no skin (maker/carry-plays.js): a list, one for each picture of a design that layPlays gave,
+// { name, view, w, corner, ways }, and an empty one for any other design. corner: as in howLaid. ways: as above, each a list with one entry for
+// each square of the picture, row after row: null when nobody knows it, else which of the squares at rest it can be, [{ c, r }]. Mostly that is
+// one. It's none for what only shows in a picture, and several for a limb without a drawing, or where two limbs have the same.
+export function whichSquares(design, ready = () => []) {
+  const how = howLaid(design), known = new Map();
+  if (!how) return [];
+  const { pictures } = picturesIn(how, design, ready), nameOf = ({ place, tag }) => (place ? `${place.key} ${place.r} ${place.c}` : tag);
+  // (One that a ready picture showed has its letter with it, and the column and row it had there.)
+  const standsIn = rest => { const all = new Map(); for (const q of rest) if (q.ch === undefined) { const name = nameOf(q); all.set(name, [...(all.get(name) ?? []), { c: q.c, r: q.r }]); } return rest.map(q => (q.ch === undefined ? [{ c: q.c, r: q.r }] : all.get(nameOf(q)) ?? [])); };
+  for (const { rest } of pictures) if (!known.has(rest)) known.set(rest, standsIn(rest));
+  return pictures.map(({ name, view, w, rest, ways }, i) => ({ name, view, w, corner: how.pictures[i].corner, ways: ways.map(({ from }) => Array.from(from, n => (n < 0 ? null : known.get(rest)[n]))) }));
+}
+
 // It as it stands: { rest, eyes, drawn, under, trunk, limbs, hasEngine }.
 //   rest    its squares: { c, r, color, tag, role, place }. role: which color of the engine's eyes it is, if it's one of those.
 //           place: the square of a drawing it shows, { key, r, c }, none for a limb without a drawing

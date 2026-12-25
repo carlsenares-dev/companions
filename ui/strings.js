@@ -786,6 +786,17 @@ export const STRINGS = {
   'editor.own.no.size': 'It looks different now, so the pictures don’t fit.',
   'editor.own.no.empty': 'There’s hardly anything to see in a picture.',
   'editor.own.no.room': 'It doesn’t fit beside the others. Take one off.',
+  // what was colored on the companion since isn't in them yet, and the button for that. all: every one it has; some: n of them. (Where there
+  // is little room the button of doAll and doSome stands there alone.)
+  'editor.carry.all': { one: 'Your animation doesn’t have your changes yet.', other: 'Your {n} animations don’t have your changes yet.' },
+  'editor.carry.some': { one: 'One of your {all} animations doesn’t have your changes yet.', other: '{n} of your {all} animations don’t have your changes yet.' },
+  'editor.carry.do': { one: 'Change it, too', other: 'Change them, too' },
+  'editor.carry.doAll': { one: 'Change your animation, too', other: 'Change your {n} animations, too' },
+  'editor.carry.doSome': { one: 'Change one of your {all} animations, too', other: 'Change {n} of your {all} animations, too' },
+  'editor.carry.didAll': { one: 'Your animation has your changes now.', other: 'Your {n} animations have your changes now.' },
+  'editor.carry.didSome': { one: 'One of your {all} animations has your changes now.', other: '{n} of your {all} animations have your changes now.' },
+  'editor.carry.left': { one: 'One picture didn’t get all of it.', other: '{n} pictures didn’t get all of it.' },
+  'editor.carry.see': 'See them',
   // while one is drawn: why the companion can't have it as it is
   'editor.own.colors': 'That’s more colors than fit. Use fewer.',
   'editor.own.file': 'There’s no room left for that. Delete a few pictures, or make them smaller.',

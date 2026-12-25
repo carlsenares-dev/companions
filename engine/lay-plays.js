@@ -63,8 +63,11 @@ import { eyePlaces, figureOf, withEyes } from './standing.js';
 // (Of a block all of this goes for the drawing there is of it: block.js.)
 const isBlock = design => asDrawing(design) !== design;
 
-export function layPlays(design, plays, { each = {}, ...shared } = {}) {
-  if (isBlock(design)) { const { design: next, left } = layPlays(asDrawing(design), plays, { each, ...shared }); return { design: asBlock(design, next), left }; }
+export const layPlays = (design, plays, options) => wholeOf(laying(design, plays, options));
+export function wholeOf(pieces) { for (;;) { const { done, value } = pieces.next(); if (done) return value; } }
+// The same in pieces, one for each animation: for who has no time for all of it at once (many large pictures take tens of milliseconds).
+export function* laying(design, plays, { each = {}, ...shared } = {}) {
+  if (isBlock(design)) { const { design: next, left } = yield* laying(asDrawing(design), plays, { each, ...shared }); return { design: asBlock(design, next), left }; }
   const base = withoutPlays(design), left = [];
   if (!plays.length) return { design: base, left };
   const own = known(base), forAll = inLetters(own, shared), pictures = [], restsIn = ({ id }) => (Object.hasOwn(each, id) && each[id].notIn?.length ? { notIn: each[id].notIn } : null);
@@ -72,6 +75,7 @@ export function layPlays(design, plays, { each = {}, ...shared } = {}) {
   for (const play of plays) {
     const { next, why, how } = layIn(now, play, Object.hasOwn(each, play.id) ? inLetters(own, each[play.id]) : forAll);
     if (why) left.push({ id: play.id, why }); else { now = next; pictures.push(...how); }
+    yield;
   }
   if (pictures.length) laid.set(now.body, { own, pictures });
   // (Said last: the check knows no such field, since no file has it.)
@@ -176,12 +180,8 @@ function eyelidsOf(base, view, { squares, lies, parts }, eyes) {
   if (style === 'pupil') return [];
   const lid = hex(tag), colors = [iris ?? (style === 'block' ? '#1A1A1A' : 'E'), ...(style === 'notch' ? [] : [white])].map(hex), shade = tag === 'C' || tag[1] === '~';
   return lies.map(own => {
-    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes);
-    const lying = q => squares.get(squareOf(q.c, q.r)), main = most(near, lying)?.color, isFace = color => !!color && (shade || isSkin(lid, color, colors));
-    // On a small one, hair, brows and a beard can take up more of what is around an eye than its face does. Its face is then
-    // what the lid is a shade of. (A brow or a line in the lid's very color is no face.)
-    const skin = isFace(main) ? near : near.filter(q => lying(q)?.color !== lid && isFace(lying(q)?.color)), face = most(skin, lying)?.color;
-    return face ? { near: skin, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
+    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes), face = most(near, q => squares.get(squareOf(q.c, q.r)))?.color;
+    return face && (shade || isSkin(lid, face, colors)) ? { near, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
   });
 }
 // The squares around these, also at a corner, without those of any eye: { c, r }.

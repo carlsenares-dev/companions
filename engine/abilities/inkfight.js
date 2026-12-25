@@ -14,7 +14,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { tentacleProp, rootOf, reachOut, pullBack } from './tentacle.js';
 
-const FAR = 18;                  // a pest further off than this (its pixels) is far
+const FAR = 20;                  // a pest further off than this (its pixels) is far
 const AFAR = 64;                 // how far apart its ink still lands in a duel (screen-size pixels)
 const INK = ['#1E1A2B', '#2C2540', '#40375C'];   // the ink: its middle, its body, its edge
 const SPLASH = ['#2C2540', '#40375C', '#5A5078'];
@@ -57,7 +57,7 @@ export function inkCloud(me, at, size) {
 
 // A jet of ink from its mouth to to(), a droplet at a time, arcing over (ms long).
 async function squirt(g, to, ms) {
-  const me = g.me, s = me.s, from = pointOf(me, [5.5, 7]), end = to();
+  const me = g.me, s = me.s, from = pointOf(me, [6.5, 9]), end = to();
   const arc = clamp(Math.abs(end.x - from.x) * 0.25, 2 * s, 14 * s);
   await animate(ms, g, t => {
     const x = lerp(from.x, end.x, t), y = lerp(from.y, end.y, t) - Math.sin(Math.PI * t) * arc;
@@ -112,7 +112,7 @@ const wrap = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 14 * s, 450);
+    await miteTo(g, mite, me.x + dir * 16 * s, 450);
     const grab = () => middleOf(mite);
     let arm = null, flight = null;
     try {

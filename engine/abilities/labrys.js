@@ -18,7 +18,7 @@ import { fireOf } from './fire.js';
 import { slam } from './warleap.js';
 
 const AXE = 'labrys';
-const HEAD = 9;                  // from its grip to the middle of the axe's head, its pixels
+const HEAD = 12;                 // from its grip to the middle of the axe's head, its pixels
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 const RAISED = 2.7, BACK = 3.75, DRAWN = 4.05, STRUCK = 1.12;   // the arm's turn out from hanging (radians, forward)
 
@@ -34,7 +34,7 @@ export async function swap(g, from, to, angle) {
   await animate(220, g, t => holdAt(me, lerp(out0, RAISED, easeOut(t)), lerp(angle, 0, easeOut(t))));
   // Up it goes, spinning around its middle.
   let px = itemPx(me, from), mid = reachOf(px) / 2;
-  const start = along(me, fist(me), 0, mid), top = { x: start.x, y: start.y - 14 * s };
+  const start = along(me, fist(me), 0, mid), top = { x: start.x, y: start.y - 18 * s };
   p.grip = EMPTY;
   const item = itemProp(me, from, { x: 0, y: 0, front: true });
   const place = (c, angle) => Object.assign(item, along(me, c, angle, -mid), { angle });
@@ -90,7 +90,7 @@ export default {
       });
       // A leap at it: up high, the axe drawn all the way back at the top, where it hangs a moment...
       const high = clamp((me.bbox ? me.bbox.t : me.y - 24 * s) - 3 * s, 8 * s, 30 * s);
-      const land = () => (Math.abs(mite.x - me.x) > 11 * s ? mite.x - dir * 10 * s : me.x);   // the axe's head comes down on it
+      const land = () => (Math.abs(mite.x - me.x) > 14 * s ? mite.x - dir * 13 * s : me.x);   // the axe's head comes down on it
       pulse(me, 'stretch');
       setShape(me, 'side', 'side', dir);
       Object.assign(p, { legs: 'walk', stride: 1.2 });

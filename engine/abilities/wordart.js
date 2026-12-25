@@ -22,7 +22,7 @@ export default {
         const w = widths[i], pos = (x + w / 2) / Math.max(1, total / 2);
         if (i < art.typed) {
           ctx.save();
-          ctx.translate(Math.round(me.x + (x + w / 2) * u), Math.round(me.y - (15 + (1 - pos * pos) * 6 * art.arc) * s - 2.5 * (r - s)));
+          ctx.translate(Math.round(me.x + (x + w / 2) * u), Math.round(me.y - (22 + (1 - pos * pos) * 6 * art.arc) * s - 2.5 * (r - s)));
           ctx.rotate(pos * 0.45 * art.arc);
           drawText(ctx, ch, -(w - 1) / 2 * u + u, u, u, '#C3AFC6');
           drawText(ctx, ch, -(w - 1) / 2 * u, 0, u, BANDS[i % BANDS.length]);
@@ -38,7 +38,7 @@ export default {
       await animate(1000, g, t => { art.typed = Math.ceil(t * chars.length); });
       me.pose.armL = 'up';
       await animate(650, g, t => { art.arc = t; });
-      for (let i = 0; i < 3; i++) { fx.star(me.x + (i - 1) * 8 * s, me.y - (i === 1 ? 24 : 19) * s, 400); await wait(220, g); }
+      for (let i = 0; i < 3; i++) { fx.star(me.x + (i - 1) * 9 * s, me.y - (i === 1 ? 31 : 26) * s, 400); await wait(220, g); }
       await happyHop(g, 1);
       await wait(700, g);
       await animate(400, g, t => { art.alpha = 1 - t; });

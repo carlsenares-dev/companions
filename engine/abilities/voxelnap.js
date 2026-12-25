@@ -25,7 +25,7 @@ export default {
       for (let k = 1; k <= FLAT; k++) { squish(me, k); await wait(160, g); }
     },
     sleeping(me, now) { squish(me, Math.sin(now / 1500) > 0.2 ? FLAT - 1 : FLAT); },
-    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 9 * me.s) }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s }),
     async wakeUp(g) {
       const me = g.me;
       squish(me, 0);
@@ -34,7 +34,7 @@ export default {
       me.pose.eyes = 'closed';
       await wait(120, g);
       me.pose.eyes = 'center';
-      fx.star(me.x + 4 * me.s, (me.bbox ? me.bbox.t : me.y - 9 * me.s) + me.s, 400);
+      fx.star(me.x + 6 * me.s, (me.bbox ? me.bbox.t : me.y - 14 * me.s) + me.s, 400);
       squish(me, 2);
       await wait(60, g);
       await wobble(g, 2);
