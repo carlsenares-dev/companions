@@ -33,7 +33,7 @@ const GAITS = {
 };
 
 export default {
-  label: 'Gets along the way its shape does',
+  label: 'Paper walk',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose, shape = shapeOf(me);
     let geo = ledge.geom();

@@ -114,7 +114,7 @@ function carProp(me, color, dir) {
 }
 
 export default {
-  label: 'Takes the metro',
+  label: 'Takes metro',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, a = { x: me.x, y: me.y };
     let end = spotPoint(me, spot);

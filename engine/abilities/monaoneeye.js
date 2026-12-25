@@ -9,7 +9,7 @@ import { hangUp, comeDown, takeDown, FRAME, UNDER } from './monaparts.js';
 const NEAR = 90;                 // from how far away the pointer has it open (her pixels)
 
 export default {
-  label: 'Sleeps with one eye open',
+  label: 'One eye open',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (FRAME + UNDER + 2) * me.s }),
     async fallAsleep(g) {

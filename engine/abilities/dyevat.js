@@ -63,7 +63,7 @@ async function rise(g, ms) {
 }
 
 export default {
-  label: 'Goes through the dyer\'s vats',
+  label: 'Color bath',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

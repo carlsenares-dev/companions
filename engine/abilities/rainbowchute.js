@@ -22,7 +22,7 @@ const sparkles = (me, n, x = me.x, y = me.y) => {
 };
 
 export default {
-  label: 'Slides down a little rainbow',
+  label: 'Rainbow slide',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;

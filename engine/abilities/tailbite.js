@@ -27,7 +27,7 @@ function roomSide(me, base) {
 }
 
 export default {
-  label: 'Bites its own tail',
+  label: 'Bites tail',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

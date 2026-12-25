@@ -29,7 +29,7 @@ function straw(b, n) {
 const jumpUp = (g, h, ms, fn = () => {}) => animate(ms, g, t => { g.me.jump = 4 * h * g.me.s * t * (1 - t); fn(t); }).then(() => { g.me.jump = 0; });
 
 export default {
-  label: 'Naps curled up in its basket',
+  label: 'Basket nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (1 - me.sink) * (me.shape.bh + me.shape.leg) * me.s + 2 * me.s }),
     async fallAsleep(g) {

@@ -187,7 +187,7 @@ async function play(g, { shown }) {
 }
 
 export default {
-  label: 'Chases the pointer',
+  label: 'Chases pointer',
   // From anywhere on its screen, and soon again: it's its whole life (pointer.js).
   pointer: { reach: 'screen', again: [4, 12], play },
 };

@@ -14,7 +14,7 @@ import { hang } from './warleap.js';
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 
 export default {
-  label: 'Leaps through a burst of flame',
+  label: 'Flame jump',
   async travel(spot, g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     let end = spotPoint(me, spot);

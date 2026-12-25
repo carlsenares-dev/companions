@@ -7,7 +7,7 @@ import * as fx from '../particles.js';
 import { bobWalk } from './patter.js';
 
 export default {
-  label: 'His tail waves as he walks',
+  label: 'Waving tail',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();    // already there

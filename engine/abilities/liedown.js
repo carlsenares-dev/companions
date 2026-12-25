@@ -12,7 +12,7 @@ const HEAD = 0.45;               // without a lying drawing: how far its head go
 const TAIL = -1.1;               // without one: its tail turned down this far (radians), toward the ground
 
 export default {
-  label: 'Lies down to sleep',
+  label: 'Lies down',
   sleep: {
     // Its z's rise from its head, at the front.
     zeds: me => ({ x: me.x + me.face * 4 * me.s, y: me.y - (me.shape.bh - 1) * me.s }),

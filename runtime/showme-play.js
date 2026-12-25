@@ -4,7 +4,7 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { attackMoves, possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
@@ -150,8 +150,8 @@ export function createPlayer(rt) {
     await to(g, down, way);
     if (!down && air) await fallDown(g);       // (its place went away while it was up there)
   }
-  // A pest of a kind turns up beside it.
-  const pest = type => g => (g.me.anchor ? acts.pestFight(g, g.me.anchor, type) : null);
+  // A pest of a kind turns up beside it. attack: the one it fights it with, else what it would do now.
+  const pest = (type, attack = null) => g => (g.me.anchor ? acts.pestFight(g, g.me.anchor, type, attack) : null);
   // A nap of NAP ms, its own way (a click wakes it, as always).
   async function nap(g, bed) {
     const me = g.me, until = clockNow() + NAP;
@@ -215,6 +215,8 @@ export function createPlayer(rt) {
     const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
     if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
+    const attack = attackMoves(me.design).find(({ id }) => id === key);
+    if (attack) return pest('bug', acts.oneOf([attack.move]));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
     if (isPlayName(key) && !plays()) return rests;
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);

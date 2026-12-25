@@ -42,7 +42,7 @@ function dreamProp(me, nap) {
 }
 
 export default {
-  label: 'Turns round three times and dreams',
+  label: 'Dreams',
   sleep: {
     // No z's while it dreams: the cloud is up there.
     zeds: me => { const n = naps.get(me); return n && clockNow() - n.from < DREAM && clockNow() > n.from ? false : { x: me.x + me.face * 5 * me.s, y: me.y - 7.5 * me.s }; },

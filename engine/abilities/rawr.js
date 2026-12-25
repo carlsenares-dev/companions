@@ -9,7 +9,7 @@ import { say } from '../speech.js';
 import { clank } from './chainrattle.js';
 
 export default {
-  label: 'Tries to be scary',
+  label: 'Acts scary',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -7,7 +7,7 @@ import * as fx from '../particles.js';
 import { brackets, edge, node, colorsOf } from './obsidianparts.js';
 
 export default {
-  label: 'Unlinks pests',
+  label: 'Broken link',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;

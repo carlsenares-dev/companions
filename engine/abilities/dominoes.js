@@ -159,7 +159,7 @@ async function upAgain(g, dir) {
 }
 
 export default {
-  label: 'Plays dominoes',
+  label: 'Dominoes',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

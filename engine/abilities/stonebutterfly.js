@@ -44,7 +44,7 @@ function butterfly(me, colors) {
 }
 
 export default {
-  label: 'Oops: a butterfly turns to stone',
+  label: 'Stone butterfly',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, side = pick([-1, 1]);
     if (me.anchor?.rest === 'lean') return;                // (not while leaning on a wall)

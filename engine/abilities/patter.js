@@ -24,7 +24,7 @@ export async function bobWalk(ledge, toX, g, opts, rise) {
 }
 
 export default {
-  label: 'Patters along',
+  label: 'Small steps',
   async walk(ledge, toX, g, opts) {
     if (Math.abs(toX - g.me.x) < 0.5) return !!ledge.geom();    // already there
     return bobWalk(ledge, toX, g, opts, 0.7);

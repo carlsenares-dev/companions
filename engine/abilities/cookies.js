@@ -58,7 +58,7 @@ const crumbs = (me, n = 4) => {
 };
 
 export default {
-  label: 'Has milk and cookies',
+  label: 'Eats cookies',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

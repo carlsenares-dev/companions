@@ -85,7 +85,7 @@
     "rainbow": { "eyes": { "white": "#FFFFFF", "iris": "#382747" } },
     "sparkle": { "colors": { "H": "#F5EAFF", "L": "#DBC6FA", "M": "#C0A0E8", "D": "#956CC6", "d": "#714B9E", "V": "#A17BD0", "v": "#B18DDD" } },
     "classic": {
-      "label": "Classic crystal",
+      "label": "Classic",
       "colors": { "H": "#AF9FF4", "L": "#9785E5", "M": "#8A75DA", "D": "#4A37A0", "d": "#34208C", "V": "#5942A8", "v": "#6C56CC", "Q": "#D4C8FF", "A": "#9785E5", "C": "#4A37A0" },
       "body": {
         "arms": { "row": 9, "at": 1, "color": "#625B71" },

@@ -27,7 +27,7 @@ function gust(me, fire, dir, x) {
 }
 
 export default {
-  label: 'A gust of embers',
+  label: 'Spark storm',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);

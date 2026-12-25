@@ -89,7 +89,7 @@ function wake(c) {
 }
 
 export default {
-  label: 'Drives the chariot of the sun',
+  label: 'Sun chariot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

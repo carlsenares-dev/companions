@@ -21,7 +21,7 @@ function ring(prop, c, a, r, s) {
 }
 
 export default {
-  label: 'Vanishes in foxfire',
+  label: 'Disappears',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     const end = spotPoint(me, spot);

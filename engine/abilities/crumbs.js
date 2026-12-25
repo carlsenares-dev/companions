@@ -251,7 +251,7 @@ async function stareAtYou(g) {
 }
 
 export default {
-  label: 'Stares until a crumb falls',
+  label: 'Wants bread',
   async idle(g) {
     const me = g.me;
     standHere(me);

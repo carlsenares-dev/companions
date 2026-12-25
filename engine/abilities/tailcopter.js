@@ -16,7 +16,7 @@ const SPEED = 32;                // its pixels per second
 const HANG = 0.42;               // how far its nose hangs down (radians)
 
 export default {
-  label: 'Flies on its curly tail',
+  label: 'Tail flight',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

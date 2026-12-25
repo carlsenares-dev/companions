@@ -39,7 +39,7 @@ function ringProp(me) {
 }
 
 export default {
-  label: 'Drifts on a lazy river',
+  label: 'Lazy river',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     const end = spotPoint(me, spot);

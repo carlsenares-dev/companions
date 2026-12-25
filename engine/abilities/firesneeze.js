@@ -10,7 +10,7 @@ import { fireOf } from './fire.js';
 import { noseOf, wisp, smokeRing, firePuff } from './smokering.js';
 
 export default {
-  label: 'Sneezes little flames',
+  label: 'Sneezes fire',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

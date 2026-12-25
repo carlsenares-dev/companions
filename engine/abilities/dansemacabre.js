@@ -139,7 +139,7 @@ export async function gather(g, ids, most, script) {
 }
 
 export default {
-  label: 'Plays for the others to dance',
+  label: 'Night dance',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: FRIENDS,
   async idle(g) {

@@ -18,7 +18,7 @@ const RAIN = '#7FB4D8';
 const UP = 4;                      // the gap between the brim and the picture, its pixels
 
 export default {
-  label: 'Draws pictures with its steam',
+  label: 'Steam art',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

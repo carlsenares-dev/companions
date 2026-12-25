@@ -7,7 +7,7 @@
 // The desktop's own parts of the menu: on each companion's page "Clicking it opens the settings"
 // (a click on a companion opens this window showing its page); in App settings where companions go
 // (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
-// its icon; an app that shows web content with its page's switch, off until switched on, and what
+// its icon; an app that shows web content with its page's switch and what
 // reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
 // it is given, which a companion's offer opens the window at), start with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
@@ -239,6 +239,7 @@ const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   given: config.accessibility,
+  before: config.store['desktop.axGiven'] === 'true',
   state: () => invoke('accessibility_state'),
   ask: open => invoke('ask_accessibility', { open }),
   text: key => t('access.' + key),

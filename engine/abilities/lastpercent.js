@@ -14,7 +14,7 @@ import { filled, asDrawn, COLS } from './percent.js';
 const ROWS = [[-7, 5, 'l'], [-6, 3, 'e'], [-5, 1, 'w']];         // the beam's bands, as high as its fill: from which row, how many, how bright
 
 export default {
-  label: 'Is stuck at 99 %, until it isn\'t',
+  label: 'Full charge',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, x0 = me.x, q = { pct: 99, glint: 0 };

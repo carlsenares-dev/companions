@@ -17,7 +17,7 @@ const FAINT = 0.34;              // how much of it stays on the screen
 const PASSES = 3;                // how often it goes over it
 
 export default {
-  label: 'Burns in and wipes it off',
+  label: 'Wipes screen',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

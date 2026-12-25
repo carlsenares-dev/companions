@@ -11,7 +11,7 @@ const BALLS = [['#EF3340', '#FFAAA6', '#B91B32'], ['#448FCA', '#A9E3FF', '#28629
   .map(([B, H, b]) => sprite('.BB.\nBHBB\nBBBB\n.bb.', { B, H, b }, -2, -4));
 
 export default {
-  label: 'Juggles three balls',
+  label: 'Juggles',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me); setShape(me, 'normal', 'front');

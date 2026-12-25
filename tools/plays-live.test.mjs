@@ -100,7 +100,7 @@ test('two companions whose animations have the same ids play each their own, als
 // person's own ones (web/parts.mjs).
 test('each page that makes a runtime has what plays them from its start, or gets it with the companion', () => {
   const pages = ['desktop/app', 'maker', 'preview', 'ui', 'web'].flatMap(makersOf);
-  assert.deepEqual(pages.sort(), ['desktop/app/overlay.js', 'desktop/app/settings.js', 'maker/scene-show.js', 'maker/stage-show.js', 'preview/main.js', 'web/embed.js']);
+  assert.deepEqual(pages.sort(), ['desktop/app/overlay.js', 'desktop/app/settings.js', 'maker/stage-show.js', 'preview/main.js', 'web/embed.js']);
   // (The website's build puts a few empty functions in place of what follows a person's own skins and animations: WITHOUT_OWN in
   // web/parts.mjs, and tools/web-build.test.mjs looks at what comes out.)
   const without = file => new Set(file === 'web/embed.js' ? ['runtime/follow-own.js'] : []);

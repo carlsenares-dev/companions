@@ -54,7 +54,7 @@ function shellOf(me, x, y) {
 }
 
 export default {
-  label: 'Naps in a great shell',
+  label: 'Shell nap',
   sleep: {
     // Its z's rise from beside its crown.
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (me.shape.bh + me.shape.leg - 1) * me.s }),
