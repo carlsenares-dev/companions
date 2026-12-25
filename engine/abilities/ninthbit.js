@@ -22,6 +22,7 @@ import { turnTo } from './jump.js';
 import { topAt } from './ontop.js';
 import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
+import { holding } from './footing.js';
 import { squish, turn, wobble } from './bounce.js';
 import { ALL, showBits } from './bitcells.js';
 
@@ -59,6 +60,7 @@ export async function ninthBit(gY, gB) {
   Y.pose.eyes = 'up';
   const seat = () => topAt(Y, side * 0.62);
   B.anchor = null; B.moving = true; B.dest = null;
+  holding(B, Y);
   try {
     await hopTo(seat, gB);
     setShape(B, 'normal', 'front');

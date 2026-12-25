@@ -4,7 +4,7 @@
 //   sixOf(file, n)                               one for now and then with six pictures, each another one
 //   leaningOf(design, as, { view, n })           one with its upper half two columns further in every second picture, where the
 //                                                editor has no beginning that moves
-//   momentsOf(design)                            { walk | fly, sleep, attack, idle, dance }: one for each moment it has, those
+//   momentsOf(design)                            { walk | fly, sleep, attack, idle }: one for each moment it has, those
 //                                                that get about from the side
 //   paintedOf(design, n, { from, color, every }) a skin with every square painted for which every(column, row, letter) is true,
 //                                                in all drawings, started from one of the companion's own
@@ -42,7 +42,7 @@ export function leaningOf(design, as, { view = 'front', n = 1 } = {}) {
 export function momentsOf(design) {
   const floats = airborne(design), side = mainOf(design, 'side') ? 'side' : 'front';
   const all = [floats ? madeOf(design, 'breathe', 'fly', { view: side, n: 1 }) ?? leaningOf(design, 'fly', { view: side, n: 1 }) : madeOf(design, 'step', 'walk', { view: side, n: 1 }) ?? leaningOf(design, 'walk', { view: side, n: 1 }),
-    madeOf(design, 'breathe', 'sleep', { n: 2 }) ?? leaningOf(design, 'sleep', { n: 2 }), leaningOf(design, 'attack', { n: 3 }), madeOf(design, 'hop', 'idle', { n: 4 }) ?? leaningOf(design, 'idle', { n: 4 }), madeOf(design, 'breathe', 'dance', { n: 6 }) ?? leaningOf(design, 'dance', { n: 6 })];
+    madeOf(design, 'breathe', 'sleep', { n: 2 }) ?? leaningOf(design, 'sleep', { n: 2 }), leaningOf(design, 'attack', { n: 3 }), madeOf(design, 'hop', 'idle', { n: 4 }) ?? leaningOf(design, 'idle', { n: 4 })];
   return Object.fromEntries(all.filter(Boolean).map(file => [file.play.as, file]));
 }
 

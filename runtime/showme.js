@@ -6,7 +6,7 @@
 // interface text: the menu has their labels. runtime/README.md documents the API:
 //
 //   list(id)                → [{ key, action, partner? }]: action is the catalog action it belongs
-//                             to (catalog.js; null for what has no switch), partner: true when it
+//                             to (catalog.js; null for walking and going home), partner: true when it
 //                             needs another companion the person may pick (a duel's foe)
 //   partners(id, key)       → the ids that could take part in one with a partner, best first: on
 //                             screen and free, then on screen, then the others
@@ -32,7 +32,7 @@
 // companions in it take part in nothing else (index.js: joins).
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { actionsFor, possible, can, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
@@ -44,12 +44,13 @@ import * as together from '../engine/together.js';
 import { play as playWithPointer } from '../engine/pointer.js';
 import { canWander } from '../engine/wander.js';
 import { leaveOver } from './edges.js';
+import { intoSight } from './sight.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
-  'basketball.throw': 'basketball.catch', // throwing files: one that catches
-  'basketball.catch': 'basketball.throw', // catching them: one that throws
+  'basketball.throw': 'basketball.catch', // shooting: a catcher
+  'basketball.catch': 'basketball.throw', // catching: a shooter
   'party.join': 'party.host',             // joining a party: one who throws it
 };
 const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
@@ -78,9 +79,6 @@ export function createShowMe(rt) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
-    // File basketball, once: it throws, or it catches if it has nothing to throw with.
-    const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
-    if (part) add(part, null);
     if (home()) { add('home', null); add('out', null); }
     return keys;
   }
@@ -172,7 +170,8 @@ export function createShowMe(rt) {
   }
 
   // ---------- the moves ----------
-  const out = async g => { if (g.me.atHome) await acts.comeOut(g); };
+  // First to where it can be seen: from home, and from behind windows.
+  const out = async g => { if (g.me.atHome) await acts.comeOut(g); await intoSight(g); };
   // Off to a spot. Without one the Show me couldn't be played, and that is why.
   async function to(g, spot, how) {
     if (spot) await travelTo(spot, g, how);
@@ -238,7 +237,7 @@ export function createShowMe(rt) {
     const awake = () => { if (me.wakeRequest) { me.wakeRequest = false; return true; } return clockNow() > until; };
     await acts.sleep(g, awake, { minMs: 3000, bed });
   }
-  // One dance move on its own for two bars, to a beat only it hears. (One somebody made for it goes on to the end of its round.)
+  // One dance move on its own for two bars, to a beat only it hears.
   async function soloDance(g, move) {
     const t0 = clockNow(), beatMs = 60000 / together.BPM;
     const beat = { host: null, t0, beatMs, on: true, live: () => true,
@@ -284,12 +283,10 @@ export function createShowMe(rt) {
   // What it does for a key that it plays alone: one of the above, its own way to travel (one that
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
-    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
-    const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
-    if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
-    if (isPlayName(key) && !plays()) return rests;
+    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
+    if (isPlayName(key) && !playsFor(me.design)?.playOf(me, key)) return g => { couldnt(g.me, 'skin'); return true; };
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }
@@ -299,7 +296,7 @@ export function createShowMe(rt) {
   function start(me, key, partner, own) {
     const both = script => async (gA, gB) => { await Promise.all([out(gA), out(gB)]); await script(gA, gB); };
     switch (key) {
-      case 'home': return rt.run(me, g => acts.goHome(g));
+      case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
       case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
@@ -321,7 +318,7 @@ export function createShowMe(rt) {
       default: {
         const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it.
-        if (partner) rt.run(partner, async () => {});
+        if (partner) rt.run(partner, intoSight);
         return rt.run(me, async g => {
           await out(g);
           if (partner) { const t0 = clockNow(); while (!rt.free(partner) && clockNow() - t0 < PARTNER_WAIT) await tick(g); }

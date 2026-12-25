@@ -14,7 +14,7 @@ const HINTED = 'weather.hinted';             // whether a person has thrown a sn
 export const WEATHER_GONE = new Error('The weather failed.');
 const isWeather = kind => kind !== 'off' && WEATHER_KINDS.includes(kind);
 
-// `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me)` and `strike(me, reaction, failed)`
+// `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me, at)` and `strike(me, reaction, failed)`
 // are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `failed(text)` hears that it
 // ended with an error.
 export function createWeatherSlot({ load, store, idle, resting, saving, typed = () => null, hinting = () => false, things, hittable, strike, failed: tell = () => {} }) {

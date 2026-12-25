@@ -11,7 +11,6 @@ import { withoutPlays } from '../engine/lay-plays.js';
 import { LIMITS, bytesIn, isMadeId, newMadeId, readDraft, readKept, readMade, withId, writeDraft, writeMade } from '../engine/made-file.js';
 import { MADE_DEFAULTS } from '../engine/made-moves.js';
 import { LIMBS } from '../engine/own-file.js';
-import { withPlays } from '../engine/plays.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
@@ -93,15 +92,6 @@ test('what a file may hold of animations, and that everything else locks both fi
   assert.equal(MOST.plays, 16);
   const many = n => s => { s.plays = Array.from({ length: n }, (_, i) => ({ ...second, id: playId(i) })); };
   opens(many(16), 'sixteen');
-  // A dance: any number of them, and none of the numbers that others have.
-  const { times, ...rest } = second, dance = more => s => { s.plays[1] = { ...rest, as: 'dance', ...more }; };
-  opens(dance(), 'a dance');
-  for (const more of [{ times }, { stride: 3 }, { hit: 0 }]) locks(dance(more), { plays: [first, { ...rest, as: 'dance' }] }, `a dance with ${Object.keys(more)}`);
-  const lasts = (...all) => ({ back: undefined, pictures: all.map(ms => ({ ...rest.pictures[0], ms })) });
-  opens(dance(lasts(4000, 4000)), 'eight seconds');
-  locks(dance(lasts(4000, 4001)), { plays: [first] }, 'a dance that lasts longer');
-  opens(s => { s.plays = Array.from({ length: 16 }, (_, i) => ({ ...rest, as: 'dance', id: playId(i) })); }, 'sixteen dances');
-  locks(s => { s.plays = Array.from({ length: 17 }, (_, i) => ({ ...rest, as: 'dance', id: playId(i) })); }, { plays: Array.from({ length: 16 }, (_, i) => ({ ...rest, as: 'dance', id: playId(i) })) }, 'one dance too many');
   locks(many(17), { plays: Array.from({ length: 16 }, (_, i) => ({ ...second, id: playId(i) })) }, 'one too many');
   // What a letter was.
   opens(s => { s.follows = { B: 'B', K: 'handsR', E: 'legs' }; }, 'a letter of its own, or a limb');
@@ -112,7 +102,7 @@ test('what a file may hold of animations, and that everything else locks both fi
 
 test('what can be picked: one waits for its animation, and what can\'t be picked locks the file', () => {
   const text = fileOf(bit), draft = draftOf(bit), id = playId(1), both = picks => [opened(changed(text, s => { s.picks = picks; })), readDraft(changed(draft, s => { s.picks = picks; }))];
-  for (const picks of [{ walk: id }, { fly: id }, { sleep: id }, { attack: id }, { idle: [id] }, { idle: ['peekaboo', id, 'topple', playId(2)] }, { walk: 'waddle', fly: id, idle: Array.from({ length: 12 }, (_, i) => playId(i)) }, { dance: [] }, { dance: [id] }, { idle: [id], dance: Array.from({ length: 12 }, (_, i) => playId(i)) }]) for (const file of both(picks)) {
+  for (const picks of [{ walk: id }, { fly: id }, { sleep: id }, { attack: id }, { idle: [id] }, { idle: ['peekaboo', id, 'topple', playId(2)] }, { walk: 'waddle', fly: id, idle: Array.from({ length: 12 }, (_, i) => playId(i)) }]) for (const file of both(picks)) {
     assert.deepEqual([file.locked, file.problem, file.source.picks], [undefined, undefined, picks], JSON.stringify(picks));
     const { design, plays } = build(file.source, { name: 'Pebble' }), { walk, ...names } = picks.walk === 'waddle' ? picks : {};
     assert.ok(!('plays' in design) && !plays?.length, 'nothing is laid in');
@@ -120,8 +110,7 @@ test('what can be picked: one waits for its animation, and what can\'t be picked
     else assert.deepEqual(design.moves.idle, ['peekaboo', 'topple']);
   }
   for (const [picks, left] of [[{ hop: id }, {}], [{ pointer: id }, {}], [{ travel: [id] }, { travel: [] }], [{ no: [id] }, { no: [] }], [{ fly: 'jetpack' }, {}], [{ fly: 'waddle' }, {}], [{ walk: 'my-1' }, {}], [{ idle: id }, {}], [{ walk: [id] }, {}],
-    [{ dance: id }, {}], [{ dance: ['bounce', id] }, { dance: [id] }], [{ dance: ['dance.bounce'] }, { dance: [] }], [{ dance: ['peekaboo'] }, { dance: [] }],
-    ...['idle', 'dance'].map(as => [{ [as]: Array.from({ length: 13 }, (_, i) => playId(i)) }, { [as]: Array.from({ length: 12 }, (_, i) => playId(i)) }])]) for (const file of both(picks)) {
+    [{ idle: Array.from({ length: 13 }, (_, i) => playId(i)) }, { idle: Array.from({ length: 12 }, (_, i) => playId(i)) }]]) for (const file of both(picks)) {
     assert.deepEqual([file.locked, file.source.picks], [true, left], JSON.stringify(picks));
   }
 });
@@ -155,9 +144,8 @@ test('one for each moment: it is laid in, its pictures show what was painted, an
     const all = withAll(source), design = whole(all, name), { moves } = build(namesOnly(all), { name: 'Pebble' }).design;
     assert.deepEqual(notesOf(all), [], name);
     assert.deepEqual(idsIn(design), all.plays.map(({ id }) => id), name);
-    assert.deepEqual(design.plays.map(({ as }) => as), [all.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance'], name);
+    assert.deepEqual(design.plays.map(({ as }) => as), [all.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle'], name);
     assert.deepEqual(design.moves, moves, name);
-    assert.deepEqual(withPlays({ id: ID, ...design }).moves, { ...moves, idle: [...moves.idle, ...all.picks.idle.filter(isMadeId).map(id => `${ID}.${id}`)], dance: all.picks.dance.map(id => `${ID}.${id}`) }, `${name}: as it runs`);
     const { plays, ...rest } = build(all, { name: 'Pebble' }).design, bare = build(namesOnly(all), { name: 'Pebble' }).design;
     assert.deepEqual(withoutPlays(design), bare, `${name}: and all else is as without them`);
     for (const play of all.plays) play.pictures.forEach(({ art }, i) => assert.deepEqual(sorted(shownIn(design, play, i)), sorted(paintedIn(art, all.colors)), `${name}: picture ${i} of ${play.name}`));
@@ -165,8 +153,8 @@ test('one for each moment: it is laid in, its pictures show what was painted, an
 });
 
 test('an animation that isn\'t picked isn\'t laid in, and nothing is said of it', () => {
-  const all = withAll(bit), { walk, idle, dance, ...picks } = all.picks, design = whole({ ...all, picks: { ...picks, idle: idle.slice(0, 2), dance: dance.slice(1) } });
-  assert.deepEqual(idsIn(design), [1, 2, 3, 6].map(i => all.plays[i].id));
+  const all = withAll(bit), { walk, idle, ...picks } = all.picks, design = whole({ ...all, picks: { ...picks, idle: idle.slice(0, 2) } });
+  assert.deepEqual(idsIn(design), all.plays.slice(1, 4).map(({ id }) => id));
   assert.deepEqual(notesOf({ ...all, picks: {} }), []);
   assert.deepEqual(build({ ...all, picks: {} }).design, build({ ...bit, picks: {} }).design);
 });
@@ -224,9 +212,6 @@ test('for now and then: only its own when nothing else is picked, and as before 
   assert.deepEqual(idle('topple', not.id), ['topple']);
   assert.deepEqual(idle(playId(9)), defaults, 'one that isn\'t there');
   assert.deepEqual(idle(), [], 'nothing at all is something somebody can want');
-  // (And a dance says nothing about it.)
-  const dances = whole(having(source, [flat('dance', [SMALL])], { dance: [fits.id] }));
-  assert.deepEqual([dances.moves.idle, dances.plays.map(({ as }) => as)], [defaults, ['dance']]);
   // Its own beside what it does by itself, then only its own, and back: each is right straight after the other.
   const both = [...defaults, fits.id];
   for (const picks of [both, [fits.id], both, [fits.id]]) assert.deepEqual(idle(...picks), picks === both ? defaults : [], picks.join());
@@ -441,8 +426,7 @@ test('another name, or taken out: one step each, and all else is the same object
   assert.deepEqual([history.undo(), history.undo()].map(one => one === source), [false, true]);
   // All of them: nothing is left of them.
   const none = source.plays.reduce((now, { id }) => removePlay(now, id), source);
-  const { dance, ...names } = namesOnly(source).picks;
-  assert.deepEqual([none, dance], [{ ...bit, picks: names }, []], 'no dance picked is as if nothing was said of them');
+  assert.deepEqual(none, { ...bit, picks: namesOnly(source).picks });
 });
 
 test('a skin that was colored with the animations in the design is kept without their pictures', () => {
@@ -476,13 +460,10 @@ test('what the editor of animations answers is taken in, in one step: opened aga
     const { picks, ...rest } = source, { picks: other, ...expected } = withAll(bare);
     assert.deepEqual(unnamed(rest), expected, name);
     assert.deepEqual(picks.idle, [...(bare.picks.idle ?? MADE_DEFAULTS[bare.kind].idle), ...source.plays.filter(({ as }) => as === 'idle').map(({ id }) => id)], 'the first for now and then joins what it does by itself');
-    assert.deepEqual(picks.dance, source.plays.filter(({ as }) => as === 'dance').map(({ id }) => id), 'the ready dances aren\'t picks');
     whole(source, name);
     for (const { id, as } of source.plays) {
-      const opened = playToOpen(source, build(source).design, id);
+      const opened = playToOpen(source, build(source).design, id), work = createPlayWork(opened);
       assert.equal(opened.play, source.plays.find(one => one.id === id));
-      if (as === 'dance') { assert.equal(keepPlay(source, { play: opened.play, colors: opened.colors, follows: opened.follows }).source, source, name); continue; }   // (the editor itself has none yet)
-      const work = createPlayWork(opened);
       const { out, problem } = work.result();
       assert.equal(problem, null, `${name}: ${as}`);
       assert.equal(keepPlay(source, out).source, source, `${name}: ${as}`);
@@ -597,24 +578,9 @@ test('picked for its moment or not, and what becomes of its picks when that chan
   assert.deepEqual(take(take(source, play('idle')).source, play('attack')).source.picks, { attack: id }, 'and all is as by itself again');
   assert.deepEqual(take(take(source, play('walk')).source, play('idle')).source.picks, { idle: [...DEFAULTS, id] });
   assert.deepEqual(take(take(source, play('walk')).source, play('idle'), false).source.picks, {});
-  // A second dance is beside the first one. The ready ones aren't in the list, so nothing is what it says without any.
-  const one = take(source, play('dance')).source, two = take(one, play('dance', 2)).source;
-  assert.deepEqual([one.picks, two.picks], [{ dance: [id] }, { dance: [id, playId(2)] }]);
-  assert.deepEqual(take(one, play('dance', 2), false).source.picks, one.picks);
-  assert.deepEqual([take(two, { ...play('dance'), name: 'Other' }).source.picks, take(two, { ...play('dance'), name: 'Other' }, false).source.picks], [two.picks, { dance: [playId(2)] }]);
-  assert.deepEqual([take(two, play('sleep')).source.picks, take(two, play('idle')).source.picks], [{ dance: [playId(2)], sleep: id }, { dance: [playId(2)], idle: [...DEFAULTS, id] }]);
-  assert.deepEqual(take(both, play('dance')).source.picks, { idle: [...DEFAULTS, playId(2)], dance: [id] });
-  assert.deepEqual([change.pickMove(two, 'dance', null).picks, change.pickMove(two, 'dance', [playId(2)]).picks, change.pickMove(one, 'dance', id)], [{}, { dance: [playId(2)] }, one]);
-  assert.deepEqual(change.pickMove(change.pickMove(two, 'dance', [playId(2)]), 'dance', id).picks, { dance: [playId(2), id] }, 'its id alone joins them');
-  assert.deepEqual([change.pickPlay(two, id, false).picks, change.pickPlay(one, id, false).picks, change.pickPlay(one, id, false).plays], [{ dance: [playId(2)] }, {}, one.plays], 'and off it stays kept');
-  assert.deepEqual([removePlay(two, id).picks, removePlay(removePlay(two, id), playId(2))], [{ dance: [playId(2)] }, source]);
-  for (const wrong of ['bounce', ['bounce'], 'dance.bounce', playId(9)]) assert.equal(change.pickMove(one, 'dance', wrong), one, String(wrong));
-  assert.equal(change.pickMove(one, 'walk', id), one);
-  // Twelve for now and then, or twelve dances: it's kept, and not picked.
-  for (const as of ['idle', 'dance']) {
-    const twelve = { ...source, picks: { [as]: Array.from({ length: 12 }, (_, i) => playId(20 + i)) } }, more = take(twelve, play(as));
-    assert.deepEqual([more.problem, more.picked, more.source.plays.length, more.source.picks], [null, false, 1, twelve.picks], as);
-  }
+  // Twelve for now and then: it's kept, and not picked.
+  const twelve = { ...source, picks: { idle: Array.from({ length: 12 }, (_, i) => playId(20 + i)) } }, more = take(twelve, play('idle'));
+  assert.deepEqual([more.problem, more.picked, more.source.plays.length, more.source.picks], [null, false, 1, twelve.picks]);
   // Taken out.
   const walk = take(change.pickMove(source, 'walk', 'waddle'), play('walk')).source;
   assert.deepEqual(removePlay(walk, id).picks, {}, 'not what was picked before it');
@@ -652,7 +618,7 @@ test('two hundred steps by chance, animations among them: Undo gives every state
     let made = 0;
     const play = (s, of) => {
       const had = Object.keys(s.colors), free = [...PAINT_LETTERS].filter(ch => !s.colors[ch]).slice(0, 2), goes = free.map(() => (random() < 0.5 ? one(had) : null)), colors = { ...s.colors, ...Object.fromEntries(free.map((ch, i) => [ch, s.colors[goes[i]] ?? color()])) }, letters = Object.keys(colors), rows = () => s.front.art.map(row => [...row].map(ch => (random() < 0.05 ? one(letters) : ch)).join(''));
-      const as = one([s.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance']);
+      const as = one([s.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle']);
       return { play: { ...flat(as, [rows(), rows()]), id: of }, colors, follows: { ...s.follows, ...Object.fromEntries(had.filter(() => random() < 0.4).map(ch => [ch, one([ch, ch, 'arms', '\u00c2'])])), ...Object.fromEntries(free.flatMap((ch, i) => (goes[i] ? [[ch, goes[i]]] : []))) } };
     };
     const colorful = new Set();                                // (what changes a color, for all that is painted in it)
