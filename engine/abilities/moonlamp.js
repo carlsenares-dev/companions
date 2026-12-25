@@ -15,12 +15,12 @@ const R = 4;                     // the little moon, its middle to its edge (her
 const naps = new WeakMap();
 
 // Where it rests: just over her horns.
-const cradle = me => { const q = headTop(me); return { x: q.x + me.face * me.s, y: q.y - (R + 3) * me.s }; };
+const cradle = me => { const q = headTop(me); return { x: q.x + me.face * me.s, y: q.y - (R + 4) * me.s }; };
 
 export default {
   label: 'Naps under a night light moon',
   sleep: {
-    zeds: me => { const q = headTop(me); return { x: q.x + me.face * 6 * me.s, y: q.y }; },
+    zeds: me => { const q = headTop(me); return { x: q.x + me.face * 8 * me.s, y: q.y }; },
     async fallAsleep(g) {
       const me = g.me, s = me.s, p = me.pose;
       if (!await loafDown(g, chance(0.5) ? 1 : -1)) return;
@@ -46,7 +46,7 @@ export default {
       nap.moon.glow = 0.9 + 0.35 * Math.sin(now / 900);
       if (now > nap.next) {
         nap.next = now + rand(600, 1300);
-        glint(me, q.x + rand(-10, 10) * s, q.y + rand(-8, 3) * s, { arm: 1, life: rand(500, 900) });
+        glint(me, q.x + rand(-14, 14) * s, q.y + rand(-10, 4) * s, { arm: 1, life: rand(500, 900) });
       }
     },
     async wakeUp(g) {

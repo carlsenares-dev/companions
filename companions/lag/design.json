@@ -6,27 +6,29 @@
   "body": {
     "kind": "art",
     "art": [
-      "..1122LLLLL..",
-      "..1122BBBHHB.",
-      "3311BBBBBBBHD",
-      "3311BBBBBBBBD",
-      "22KK11BBBBBBD",
-      "22kk11BBBBBBD",
-      "3322BBBmBBBBD",
-      "3322BmmBBBppD",
-      "..4433BBBBBDD",
-      "..4433dddddd."
+      "...111222LLLLLLL..",
+      "...111222BBBBHHBB.",
+      "...111222BBBBBHBBD",
+      "333KKK111BBBBBBBBD",
+      "333KKK111BBBBBBBBD",
+      "333kkk111BBBBBBBBD",
+      "222111333BBBBBBBBD",
+      "222111333BBBmBppBD",
+      "222111333mmmBBBBBD",
+      "...444333BBBBBBBDD",
+      "...444333BBBBBBDD.",
+      "...444333ddddddd.."
     ],
     "palette": {
-      "1": "#FFB49E",
-      "2": "#F88268",
-      "3": "#DE5341",
-      "4": "#B93C30",
       "L": "#FF9D86",
       "B": "#F2624B",
       "D": "#CF4433",
       "d": "#A83328",
       "H": "#FFEDE4",
+      "1": "#FFB49E",
+      "2": "#F88268",
+      "3": "#DE5341",
+      "4": "#B93C30",
       "n": "#B8402F",
       "K": "#33131A",
       "k": "#33131A",
@@ -37,163 +39,146 @@
     "main": "B",
     "keep": ["K", "k", "m", "t"],
     "gap": 0.045,
-    "eyes": { "style": "bead", "at": [[9, 3]], "color": "#33131A", "iris": "#33131A", "closed": { "K": "2" } },
-    "arms": { "style": "none", "row": 6 },
-    "legs": { "style": "block", "cols": [3, 8], "width": 2, "length": 2, "color": "#A83328", "foot": "#7A2428", "footRows": 1 },
-    "head": { "cols": [2, 11], "top": 0 },
-    "mouths": [[6, 7]],
+    "eyes": {
+      "style": "bead",
+      "at": [[12, 3]],
+      "color": "#33131A",
+      "iris": "#33131A",
+      "closed": { "K": "2" }
+    },
+    "arms": { "style": "none", "row": 7 },
+    "legs": {
+      "style": "block",
+      "cols": [4, 12],
+      "width": 2,
+      "length": 3,
+      "color": "#A83328",
+      "foot": "#7A2428",
+      "footRows": 1
+    },
+    "head": { "cols": [3, 16], "top": 0 },
+    "mouths": [[10, 8]],
     "variants": {
       "talk": {
         "art": [
-          "..1122LLLLL..",
-          "..1122BBBHHB.",
-          "3311BBBBBBBHD",
-          "3311BBBBBBBBD",
-          "22KK11BBBBBBD",
-          "22kk11BBBBBBD",
-          "3322BmmmBBBBD",
-          "3322BmtmBBppD",
-          "..4433BBBBBDD",
-          "..4433dddddd."
+          "...11122LLLLLLLL..",
+          "...11122BBBBBHHBB.",
+          "...11122BBBBBBHBBD",
+          "333KKK11BBBBBBBBBD",
+          "333KKK11BBBBBBBBBD",
+          "333kkk11BBBBBBBBBD",
+          "22211133BBBBBBBBBD",
+          "22211133BmmmmBppBD",
+          "22211133BBmtmBBBBD",
+          "...44433BBBBBBBBDD",
+          "...44433BBBBBBBDD.",
+          "...44433dddddddd.."
         ]
       },
       "half": {
         "art": [
-          "..1122LLLLL..",
-          "..1122LLBHHB.",
-          "3311BBBBBBBHD",
-          "3311BBBBBBBBD",
-          "22KK11BBBBBBD",
-          "22kk11BBBBBBD",
-          "3322BBnnBBBBD",
-          "3322BBnnBBppD",
-          "..443344BBBDD",
-          "..443344dddd."
+          "...111222LLLLLLL..",
+          "...111222LLLBHHBB.",
+          "...111222LLLBBHBBD",
+          "333KKK111BBBBBBBBD",
+          "333KKK111BBBBBBBBD",
+          "333kkk111BBBBBBBBD",
+          "222111333nnnBBBBBD",
+          "222111333nnnmBppBD",
+          "222111333nnnBBBBBD",
+          "...444333444BBBBDD",
+          "...444333444BBBDD.",
+          "...444333444dddd.."
         ]
       },
       "low": {
         "art": [
-          "..1122LLLLL..",
-          "..1122LLLLL..",
-          "331122BBLLBBD",
-          "331122BBLLBBD",
-          "22KK11BBKKBBD",
-          "22kk11BBkkBBD",
-          "3322BBnnBBDDD",
-          "3322BBnnBBDDD",
-          "..443344ddd..",
-          "..443344ddd.."
+          "...111222LLLLLL...",
+          "...111222LLLLLL...",
+          "...111222LLLLLL...",
+          "333KKK111BBBKKKDDD",
+          "333KKK111BBBKKKDDD",
+          "333kkk111BBBkkkDDD",
+          "222111333nnnBBBDDD",
+          "222111333nnnBBBDDD",
+          "222111333nnnBBBDDD",
+          "...444333444ddd...",
+          "...444333444ddd...",
+          "...444333444ddd..."
         ],
         "eyes": []
       }
     },
     "side": {
       "art": [
-        "..11LLLLL..",
-        "..11BBBHHB.",
-        "2211BBBBBHD",
-        "2211BBBBBBD",
-        "3311KKBBBBD",
-        "3311kkBBBBD",
-        "2233BBBBBBD",
-        "2233BBmmBpD",
-        "..44BBBBBDD",
-        "..44dddddd."
+        "...111LLLLLLLL..",
+        "...111BBBBBHHBB.",
+        "...111BBBBBBHBBD",
+        "222111KKKBBBBBBD",
+        "222111KKKBBBBBBD",
+        "222111kkkBBBBBBD",
+        "333222BBBBBBBBBD",
+        "333222BBBBBBmppD",
+        "333222BBBBmmmBBD",
+        "...444BBBBBBBBDD",
+        "...444BBBBBBBDD.",
+        "...444dddddddd.."
       ],
-      "eyes": [[8, 3]],
-      "legs": [3, 7],
-      "head": { "cols": [2, 9], "top": 0 },
-      "back": { "col": 0, "rows": [2, 7] },
-      "mouths": [[7, 7]],
+      "eyes": [[12, 3]],
+      "legs": [4, 10],
+      "head": { "cols": [3, 14], "top": 0 },
+      "back": { "col": 0, "rows": [3, 8] },
+      "mouths": [[13, 8]],
       "variants": {
         "talk": {
           "art": [
-            "..11LLLLL..",
-            "..11BBBHHB.",
-            "2211BBBBBHD",
-            "2211BBBBBBD",
-            "3311KKBBBBD",
-            "3311kkBBBBD",
-            "2233BBBBBBD",
-            "2233BBmmBpD",
-            "..44BBmtBDD",
-            "..44dddddd."
+            "...111LLLLLLLL..",
+            "...111BBBBBHHBB.",
+            "...111BBBBBBHBBD",
+            "222111KKKBBBBBBD",
+            "222111KKKBBBBBBD",
+            "222111kkkBBBBBBD",
+            "333222BBBBBBBBBD",
+            "333222BBBBmmmBBD",
+            "333222BBBBmtmBBD",
+            "...444BBBBBBBBDD",
+            "...444BBBBBBBDD.",
+            "...444dddddddd.."
           ]
         },
         "half": {
           "art": [
-            "..1122LLL..",
-            "..1122BHHB.",
-            "221133BBBHD",
-            "221133BBBBD",
-            "3311KKBBBBD",
-            "3311kkBBBBD",
-            "223311BBBBD",
-            "223311mmBpD",
-            "..4433BBBDD",
-            "..4433dddd."
+            "...111222LLLLL..",
+            "...111222BBHHBB.",
+            "...111222BBBHBBD",
+            "222111KKKBBBBBBD",
+            "222111KKKBBBBBBD",
+            "222111kkkBBBBBBD",
+            "333222111BBBBBBD",
+            "333222111BBBmppD",
+            "333222111BmmmBBD",
+            "...444333BBBBBDD",
+            "...444333BBBBDD.",
+            "...444333ddddd.."
           ]
         },
         "low": {
           "art": [
-            "..1122LLLL.",
-            "..1122LLLL.",
-            "221133LLBBD",
-            "221133LLBBD",
-            "3311KK33KKD",
-            "3311kk33kkD",
-            "223311nnBBD",
-            "223311nnBBD",
-            "..443344dd.",
-            "..443344dd."
+            "...111222LLLLLL.",
+            "...111222LLLLLL.",
+            "...111222LLLLLL.",
+            "222111KKK333KKKD",
+            "222111KKK333KKKD",
+            "222111kkk333kkkD",
+            "333222111nnnBBBD",
+            "333222111nnnBBBD",
+            "333222111nnnBBBD",
+            "...444333444ddd.",
+            "...444333444ddd.",
+            "...444333444ddd."
           ],
           "eyes": []
         }
-      },
-      "sized": {
-        "12x9": {
-          "art": [
-            "..11LLLLLL..",
-            "..11BBBHHHB.",
-            "2211BBBBBBHD",
-            "3311KKBBBBBD",
-            "3311kkBBBBBD",
-            "2233BBBBBBBD",
-            "2233BBmmmBpD",
-            "..44BBBBBBDD",
-            "..44ddddddd."
-          ],
-          "eyes": [[9, 2]]
-        }
-      }
-    },
-    "sized": {
-      "14x9": {
-        "art": [
-          "..1122LLLLLL..",
-          "..1122BBBBHHB.",
-          "3311BBBBBBBBHD",
-          "22KK11BBBBBBBD",
-          "22kk11BBBBBBBD",
-          "3322BBBmBBBBBD",
-          "3322BmmBBBBppD",
-          "..4433BBBBBBDD",
-          "..4433ddddddd."
-        ],
-        "eyes": [[10, 2]]
-      },
-      "14x8": {
-        "art": [
-          "..1122LLLLLL..",
-          "..1122BBBBHHB.",
-          "3311BBBBBBBBHD",
-          "22KK11BBBBBBBD",
-          "22kk11BBBBBBBD",
-          "3322BBBmBBBBBD",
-          "3322BmmBBBBppD",
-          "..4433ddddddd."
-        ],
-        "eyes": [[10, 2]]
       }
     }
   },
@@ -207,37 +192,49 @@
     "sleep": "buffering",
     "idle": ["latereply", "catchup"]
   },
-  "evil": { "eyes": { "white": "#FFD6D6", "iris": "#FF2A2A" }, "colors": { "K": "#FF2A2A", "k": "#FF2A2A" } },
+  "evil": {
+    "eyes": { "white": "#FFD6D6", "iris": "#FF2A2A" },
+    "colors": { "K": "#FF2A2A", "k": "#FF2A2A" }
+  },
   "skins": {
     "white": {
       "colors": {
-        "1": "#DEDCD6",
-        "2": "#EBE9E4",
-        "3": "#CBC8C0",
-        "4": "#B4B0A7",
         "L": "#FFFFFF",
         "H": "#FFFFFF",
         "D": "#D3D0C8",
         "d": "#ACA89E",
+        "1": "#DEDCD6",
+        "2": "#EBE9E4",
+        "3": "#CBC8C0",
+        "4": "#B4B0A7",
         "n": "#B4B0A7",
         "p": "#F2C6B6"
       }
     },
-    "black": { "colors": { "K": "#F3F0EA", "k": "#F3F0EA", "m": "#9C9CA8" }, "eyes": { "iris": "#F3F0EA", "white": "#B9B9C4" } },
-    "lava": { "colors": { "K": "#FFD25A", "k": "#FFD25A", "m": "#FFB43A" }, "eyes": { "iris": "#FFD25A", "white": "#FFF3C4" } },
-    "galaxy": { "colors": { "K": "#F3EEFF", "k": "#F3EEFF", "m": "#D6CCFF" }, "eyes": { "iris": "#F3EEFF", "white": "#B9A8FF" } },
+    "black": {
+      "colors": { "K": "#F3F0EA", "k": "#F3F0EA", "m": "#9C9CA8" },
+      "eyes": { "iris": "#F3F0EA", "white": "#B9B9C4" }
+    },
+    "lava": {
+      "colors": { "K": "#FFD25A", "k": "#FFD25A", "m": "#FFB43A" },
+      "eyes": { "iris": "#FFD25A", "white": "#FFF3C4" }
+    },
+    "galaxy": {
+      "colors": { "K": "#F3EEFF", "k": "#F3EEFF", "m": "#D6CCFF" },
+      "eyes": { "iris": "#F3EEFF", "white": "#B9A8FF" }
+    },
     "dialup": {
       "label": "Dial-up",
       "colors": {
-        "1": "#A9D6CF",
-        "2": "#C9B3DE",
-        "3": "#7DB3B8",
-        "4": "#8E7AA8",
         "L": "#EFE8D6",
         "B": "#D8CDB2",
         "D": "#B5A98B",
         "d": "#857A62",
         "H": "#FFFDF4",
+        "1": "#A9D6CF",
+        "2": "#C9B3DE",
+        "3": "#7DB3B8",
+        "4": "#8E7AA8",
         "n": "#A99C7E",
         "K": "#2F3A36",
         "k": "#2F3A36",
@@ -252,15 +249,15 @@
     "broken": {
       "label": "Broken stream",
       "colors": {
-        "1": "#36F29B",
-        "2": "#FF3FB8",
-        "3": "#1FC3E8",
-        "4": "#7A22C9",
         "L": "#6E78E8",
         "B": "#454DBE",
         "D": "#333A98",
         "d": "#262C74",
         "H": "#DDE2FF",
+        "1": "#36F29B",
+        "2": "#FF3FB8",
+        "3": "#1FC3E8",
+        "4": "#7A22C9",
         "n": "#2E359C",
         "K": "#12142E",
         "k": "#12142E",
@@ -275,15 +272,15 @@
     "placeholder": {
       "label": "Placeholder",
       "colors": {
-        "1": "#D3D8E1",
-        "2": "#B7BECB",
-        "3": "#A6AEBD",
-        "4": "#8F98A9",
         "L": "#DDE1E8",
         "B": "#C3C9D4",
         "D": "#A3ABBA",
         "d": "#858EA0",
         "H": "#F7F9FC",
+        "1": "#D3D8E1",
+        "2": "#B7BECB",
+        "3": "#A6AEBD",
+        "4": "#8F98A9",
         "n": "#A6AEBD",
         "K": "#5E6779",
         "k": "#5E6779",
@@ -299,181 +296,152 @@
       "label": "Fully loaded",
       "body": {
         "art": [
-          "..LLLLLLLLL..",
-          ".LBBBBBBBHHB.",
-          "LBBBBBBBBBBHD",
-          "LBBBBBBBBBBBD",
-          "LBBBBBBBBBBBD",
-          "LBBBBBBBBBBBD",
-          "LBBBBBBmBBBBD",
-          "LBBBBmmBBBppD",
-          "BBBBBBBBBBBDD",
-          ".ddddddddddd."
+          "..LLLLLLLLLLLLLL..",
+          ".LBBBBBBBBBBBHHBB.",
+          "LBBBBBBBBBBBBBHBBD",
+          "LBBBBBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBmBppBD",
+          "LBBBBBBBBmmmBBBBBD",
+          "BBBBBBBBBBBBBBBBDD",
+          ".BBBBBBBBBBBBBBDD.",
+          "..dddddddddddddd.."
         ],
-        "eyes": { "at": [[2, 3], [9, 3]] },
+        "eyes": { "at": [[4, 3], [12, 3]] },
         "variants": {
           "talk": {
             "art": [
-              "..LLLLLLLLL..",
-              ".LBBBBBBBHHB.",
-              "LBBBBBBBBBBHD",
-              "LBBBBBBBBBBBD",
-              "LBBBBBBBBBBBD",
-              "LBBBBBBBBBBBD",
-              "LBBBBmmmBBBBD",
-              "LBBBBmtmBBppD",
-              "BBBBBBBBBBBDD",
-              ".ddddddddddd."
+              "..LLLLLLLLLLLLLL..",
+              ".LBBBBBBBBBBBHHBB.",
+              "LBBBBBBBBBBBBBHBBD",
+              "LBBBBBBBBBBBBBBBBD",
+              "LBBBBBBBBBBBBBBBBD",
+              "LBBBBBBBBBBBBBBBBD",
+              "LBBBBBBBBBBBBBBBBD",
+              "LBBBBBBBBmmmmBppBD",
+              "LBBBBBBBBBmtmBBBBD",
+              "BBBBBBBBBBBBBBBBDD",
+              ".BBBBBBBBBBBBBBDD.",
+              "..dddddddddddddd.."
             ]
           },
           "half": {
             "art": [
-              "..1122LLLLL..",
-              "..1122LLBHHB.",
-              "3311BBBBBBBHD",
-              "3311BBBBBBBBD",
-              "22KK11BBBBBBD",
-              "22kk11BBBBBBD",
-              "3322BBnnBBBBD",
-              "3322BBnnBBppD",
-              "..443344BBBDD",
-              "..443344dddd."
+              "...111222LLLLLLL..",
+              "...111222LLLBHHBB.",
+              "...111222LLLBBHBBD",
+              "333KKK111BBBBBBBBD",
+              "333KKK111BBBBBBBBD",
+              "333kkk111BBBBBBBBD",
+              "222111333nnnBBBBBD",
+              "222111333nnnmBppBD",
+              "222111333nnnBBBBBD",
+              "...444333444BBBBDD",
+              "...444333444BBBDD.",
+              "...444333444dddd.."
             ],
-            "eyes": [[9, 3]]
+            "eyes": [[12, 3]]
           },
           "low": {
             "art": [
-              "..1122LLLLL..",
-              "..1122LLLLL..",
-              "331122BBLLBBD",
-              "331122BBLLBBD",
-              "22KK11BBKKBBD",
-              "22kk11BBkkBBD",
-              "3322BBnnBBDDD",
-              "3322BBnnBBDDD",
-              "..443344ddd..",
-              "..443344ddd.."
+              "...111222LLLLLL...",
+              "...111222LLLLLL...",
+              "...111222LLLLLL...",
+              "333KKK111BBBKKKDDD",
+              "333KKK111BBBKKKDDD",
+              "333kkk111BBBkkkDDD",
+              "222111333nnnBBBDDD",
+              "222111333nnnBBBDDD",
+              "222111333nnnBBBDDD",
+              "...444333444ddd...",
+              "...444333444ddd...",
+              "...444333444ddd..."
             ],
             "eyes": []
           }
         },
         "side": {
           "art": [
-            "..LLLLLLL..",
-            ".LBBBBBHHB.",
-            "LBBBBBBBBHD",
-            "LBBBBBBBBBD",
-            "LBBBBBBBBBD",
-            "LBBBBBBBBBD",
-            "LBBBBBBBBBD",
-            "LBBBBBmmBpD",
-            "BBBBBBBBBDD",
-            ".ddddddddd."
+            "..LLLLLLLLLLLL..",
+            ".LBBBBBBBBBHHBB.",
+            "LBBBBBBBBBBBHBBD",
+            "LBBBBBBBBBBBBBBD",
+            "LBBBBBBBBBBBBBBD",
+            "LBBBBBBBBBBBBBBD",
+            "LBBBBBBBBBBBBBBD",
+            "LBBBBBBBBBBBmppD",
+            "LBBBBBBBBBmmmBBD",
+            "BBBBBBBBBBBBBBDD",
+            ".BBBBBBBBBBBBDD.",
+            "..dddddddddddd.."
           ],
-          "eyes": [[4, 3], [8, 3]],
+          "eyes": [[7, 3], [12, 3]],
           "variants": {
             "talk": {
               "art": [
-                "..LLLLLLL..",
-                ".LBBBBBHHB.",
-                "LBBBBBBBBHD",
-                "LBBBBBBBBBD",
-                "LBBBBBBBBBD",
-                "LBBBBBBBBBD",
-                "LBBBBBBBBBD",
-                "LBBBBBmmBpD",
-                "BBBBBBmtBDD",
-                ".ddddddddd."
+                "..LLLLLLLLLLLL..",
+                ".LBBBBBBBBBHHBB.",
+                "LBBBBBBBBBBBHBBD",
+                "LBBBBBBBBBBBBBBD",
+                "LBBBBBBBBBBBBBBD",
+                "LBBBBBBBBBBBBBBD",
+                "LBBBBBBBBBBBBBBD",
+                "LBBBBBBBBBmmmBBD",
+                "LBBBBBBBBBmtmBBD",
+                "BBBBBBBBBBBBBBDD",
+                ".BBBBBBBBBBBBDD.",
+                "..dddddddddddd.."
               ]
             },
             "half": {
               "art": [
-                "..1122LLL..",
-                "..1122BHHB.",
-                "221133BBBHD",
-                "221133BBBBD",
-                "3311KKBBBBD",
-                "3311kkBBBBD",
-                "223311BBBBD",
-                "223311mmBpD",
-                "..4433BBBDD",
-                "..4433dddd."
+                "...111222LLLLL..",
+                "...111222BBHHBB.",
+                "...111222BBBHBBD",
+                "222111KKKBBBBBBD",
+                "222111KKKBBBBBBD",
+                "222111kkkBBBBBBD",
+                "333222111BBBBBBD",
+                "333222111BBBmppD",
+                "333222111BmmmBBD",
+                "...444333BBBBBDD",
+                "...444333BBBBDD.",
+                "...444333ddddd.."
               ],
-              "eyes": [[8, 3]]
+              "eyes": [[12, 3]]
             },
             "low": {
               "art": [
-                "..1122LLLL.",
-                "..1122LLLL.",
-                "221133LLBBD",
-                "221133LLBBD",
-                "3311KK33KKD",
-                "3311kk33kkD",
-                "223311nnBBD",
-                "223311nnBBD",
-                "..443344dd.",
-                "..443344dd."
+                "...111222LLLLLL.",
+                "...111222LLLLLL.",
+                "...111222LLLLLL.",
+                "222111KKK333KKKD",
+                "222111KKK333KKKD",
+                "222111kkk333kkkD",
+                "333222111nnnBBBD",
+                "333222111nnnBBBD",
+                "333222111nnnBBBD",
+                "...444333444ddd.",
+                "...444333444ddd.",
+                "...444333444ddd."
               ],
               "eyes": []
             }
-          },
-          "sized": {
-            "12x9": {
-              "art": [
-                "..LLLLLLLL..",
-                ".LBBBBBHHHB.",
-                "LBBBBBBBBBHD",
-                "LBBBBBBBBBBD",
-                "LBBBBBBBBBBD",
-                "LBBBBBBBBBBD",
-                "LBBBBBmmmBpD",
-                "BBBBBBBBBBDD",
-                ".dddddddddd."
-              ],
-              "eyes": [[4, 2], [9, 2]]
-            }
-          }
-        },
-        "sized": {
-          "14x9": {
-            "art": [
-              "..LLLLLLLLLL..",
-              ".LBBBBBBBBHHB.",
-              "LBBBBBBBBBBBHD",
-              "LBBBBBBBBBBBBD",
-              "LBBBBBBBBBBBBD",
-              "LBBBBBBmBBBBBD",
-              "LBBBBmmBBBBppD",
-              "BBBBBBBBBBBBDD",
-              ".dddddddddddd."
-            ],
-            "eyes": [[2, 2], [10, 2]]
-          },
-          "14x8": {
-            "art": [
-              "..LLLLLLLLLL..",
-              ".LBBBBBBBBHHB.",
-              "LBBBBBBBBBBBHD",
-              "LBBBBBBBBBBBBD",
-              "LBBBBBBBBBBBBD",
-              "LBBBBBBmBBBBBD",
-              "LBBBBmmBBBBppD",
-              ".dddddddddddd."
-            ],
-            "eyes": [[2, 2], [10, 2]]
           }
         }
       },
       "colors": {
-        "1": "#8DF0CF",
-        "2": "#4FDAB2",
-        "3": "#1CAF88",
-        "4": "#138465",
         "L": "#8DF0CF",
         "B": "#25C79A",
         "D": "#179A78",
         "d": "#0F7058",
         "H": "#F0FFFA",
+        "1": "#8DF0CF",
+        "2": "#4FDAB2",
+        "3": "#1CAF88",
+        "4": "#138465",
         "n": "#169373",
         "K": "#0C2A26",
         "k": "#0C2A26",

@@ -22,7 +22,7 @@ export default {
         await animate(220, g, t => { page.checks[i] = t; });
         p.armR = 'side'; await wait(380, g);
       }
-      confetti(me.x, (me.bbox?.t ?? me.y - 14 * me.s) - 6 * me.s, me.s, 10, [BLUE, '#D9A552', '#FAFAF7']);
+      confetti(me.x, (me.bbox?.t ?? me.y - 17 * me.s) - 6 * me.s, me.s, 10, [BLUE, '#D9A552', '#FAFAF7']);
       p.eyes = 'closed'; await wait(650, g);
       await animate(300, g, t => { page.alpha = 1 - t; });
     } finally { props.delete(page); p.armR = 'side'; p.eyes = 'center'; }
@@ -30,7 +30,7 @@ export default {
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front'); p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 20 * s, 450);
+    await miteTo(g, mite, me.x + dir * 23 * s, 450);
     const x = mite.x, y = mite.y, u = Math.max(1, Math.round(s * 0.65));
     const mark = { kind: 'notionTask', owner: me, tick: 0, line: 0, alpha: 1, drawFront() {
       const ctx = env.ctx;

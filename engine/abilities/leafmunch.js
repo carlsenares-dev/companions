@@ -13,8 +13,7 @@ import { sprite, blit } from '../pixels.js';
 import * as fx from '../particles.js';
 
 const BITES = ['leaf', 'leaf2', 'leaf3', null];
-const MOUTH = 1.75;                  // its arm up at its mouth, side-on (radians forward from hanging down)
-const REACH = 2.1;                   // ...and reaching up for it
+const MOUTH = 2.15;                  // its arm up at its mouth, side-on (radians forward from hanging down)
 const WRIST = 0.55;                  // the leaf held upright there
 const BITS = ['#7DBF4E', '#4E8F33', '#A6D86E'];
 const LEAF = sprite(['.gg', 'gGg', 'gG.', 'w..'].join('\n'), { g: '#7DBF4E', G: '#4E8F33', w: '#7A5534' }, -1, -4);
@@ -43,13 +42,13 @@ export default {
     try {
       // A leaf comes fluttering down; it looks up and reaches out for it, very slowly.
       p.eyes = 'up';
-      const catching = animate(2600, g, t => { p.armR = REACH * easeInOut(t); });
+      const catching = animate(2600, g, t => { p.armR = 1.9 * easeInOut(t); });
       catching.catch(() => {});
       await flutterDown(g, () => handPoint(me, 'R'), 2600);
       await catching;
       Object.assign(p, { grip: 'leaf', wrist: WRIST, eyes: 'center' });
       await wait(500, g);
-      await animate(900, g, t => { p.armR = lerp(REACH, MOUTH, easeInOut(t)); });
+      await animate(900, g, t => { p.armR = lerp(1.9, MOUTH, easeInOut(t)); });
       // Bite by bite, chewing slowly; halfway through it may nod off.
       const doze = !me.idle || chance(0.6), mouth = me.design.body.side.mouths[0];
       for (let b = 1; b < BITES.length; b++) {
@@ -66,7 +65,7 @@ export default {
           let z = false;
           await animate(2200, g, t => {
             p.armR = MOUTH - 0.45 * easeInOut(Math.min(1, t * 2));      // the leaf sinks as it dozes
-            if (t > 0.5 && !z) { z = true; fx.zed(me.x + me.face * 4 * s, me.y - 15 * s, s); }
+            if (t > 0.5 && !z) { z = true; fx.zed(me.x + me.face * 4 * s, me.y - 18 * s, s); }
           });
           p.eyes = 'wide';
           p.armR = MOUTH;

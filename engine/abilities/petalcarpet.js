@@ -15,7 +15,7 @@ import * as fx from '../particles.js';
 import { bloomOf, petals, petalsOf } from './blossoms.js';
 import { hurried } from './souls.js';
 
-const W = 8;                 // the carpet, her pixels either side of the middle
+const W = 9;                 // the carpet, her pixels either side of the middle
 const SPEED = 70;            // how fast it flies, her pixels per second
 const HIGH = 14;             // how far over the higher end the arc goes, her pixels
 

@@ -6,9 +6,6 @@
 let current = null;
 // Null when there's none.
 export const duelOn = () => (current?.live() ? current : null);
-// The two are kept out of each other in every frame (bodies.js), until all of it is over, the winner's joy too: once
-// everything has moved and before they're drawn.
-export const duelApart = now => { current?.apart(now); };
-// For fights.js: its duel begins, and all of it is over (unless another one has begun meanwhile).
+// For fights.js: its duel begins, and is over (unless another one has begun meanwhile).
 export const duelBegins = D => { current = D; };
 export const duelEnds = D => { if (current === D) current = null; };

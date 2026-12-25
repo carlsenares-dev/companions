@@ -11,7 +11,7 @@ const BREATH = 1800;             // ms in, and the same out
 export default {
   label: 'Sleeps unfolded',
   sleep: {
-    zeds: me => ({ x: me.x - (me.face || 1) * 4 * me.s, y: me.y - 7 * me.s }),
+    zeds: me => ({ x: me.x - (me.face || 1) * 5 * me.s, y: me.y - 8 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       setShape(me, 'normal', 'front');

@@ -14,7 +14,7 @@ import * as fx from '../particles.js';
 import { squish, wobble, turn } from './bounce.js';
 import { cubeOf, rollOver } from './voxelcube.js';
 
-const SHORT = 16;                // a drop shorter than this (its pixels) is a hop down
+const SHORT = 22;                // a drop shorter than this (its pixels) is a hop down
 const FALL = 1100;               // its pixels per second per second, falling
 const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
 
@@ -38,9 +38,9 @@ export async function drop(g, spot) {
     if (y >= end.y) break;
   }
   // Thump: flat a moment, dust out to both sides, a little bounce, and back into shape.
-  squish(me, 3);
+  squish(me, 4);
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) fx.emit({ kind: 'square', x: me.x + side * 4 * me.s, y: me.y - me.s, vx: side * (8 + i * 4) * me.s, vy: -(2 + i) * me.s,
+    for (let i = 0; i < 5; i++) fx.emit({ kind: 'square', x: me.x + side * 6 * me.s, y: me.y - me.s, vx: side * (8 + i * 4) * me.s, vy: -(2 + i) * me.s,
       g: 20 * me.s, life: 420, size: 0.9, color: DUST[i % DUST.length], shrink: true, fade: 0.9 });
   }
   me.pose.eyes = 'closed';

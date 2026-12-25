@@ -20,10 +20,10 @@ import * as fx from '../particles.js';
 import { wallUp, boxOf } from './climb.js';
 import { paperDust } from './paperfall.js';
 
-const STEP = 42;                     // ms per look, peeling up or sticking higher
-const STUCK = 28;                    // ms it stays stuck between the two
-const PEEL = [['roll1', 1], ['roll2', 2]];   // its looks peeling its bottom up, and how many of its top rows each leaves empty
-const RISE = 2;                      // so each step takes it this many of its pixels higher
+const STEP = 55;                     // ms per look, peeling up or sticking higher
+const STUCK = 40;                    // ms it stays stuck between the two
+const PEEL = [['roll1', 1], ['roll2', 3]];   // its looks peeling its bottom up, and how many of its top rows each leaves empty
+const RISE = 3;                      // so each step takes it this many of its pixels higher
 
 // Another way there when there's no wall to climb (or it's not going up).
 async function otherwise(spot, g, from) {
@@ -101,7 +101,7 @@ export default {
         return;
       }
       // Over the top: a hop onto the window's top edge, just inside it.
-      const over = () => { const q = wall.top.geom(); return q && { x: clamp(me.x + wall.face * 10 * me.s, q.x1 + 6 * me.s, q.x2 - 6 * me.s), y: q.y }; };
+      const over = () => { const q = wall.top.geom(); return q && { x: clamp(me.x + wall.face * 12 * me.s, q.x1 + 6 * me.s, q.x2 - 6 * me.s), y: q.y }; };
       me.pose.eyes = wall.face > 0 ? 'right' : 'left';
       if (!(await hopTo(over, g))) { await fallDown(g); return; }
       const q = wall.top.geom();

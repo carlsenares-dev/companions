@@ -13,8 +13,8 @@ const GLOW = ['#FFE9A8', '#FFC27A', '#FF9A5C'];
 
 // All of it under the cap, or in a heap over the light; `k` from the one (1) to the other (-1), 0: as it drifts.
 const heaped = k => (b, i) => {
-  const top = [{ x: MID, y: 5.8, r: 2.8, w: 1.1 }, { x: MID, y: 3.2, r: 1.3, w: 1.5 }, { x: MID + 1.6, y: 7.9, r: 1.1 }, { x: MID - 1.5, y: 8.3, r: 1 }, { x: MID + 0.3, y: 10, r: 0.7 }][i];
-  const low = [{ x: MID, y: 8.3, r: 2.7, w: 1.25 }, { x: MID, y: 11.4, r: 1.6, w: 2.2 }, { x: MID - 2.6, y: 10.2, r: 1.2 }, { x: MID + 2.6, y: 10.2, r: 1.2 }, { x: MID, y: 11, r: 1.4 }][i];
+  const top = [{ x: MID, y: 7.6, r: 3.5 }, { x: MID, y: 4, r: 1.8, w: 1.5 }, { x: MID + 2.2, y: 10.2, r: 1.4 }, { x: MID - 2, y: 10.8, r: 1.3 }, { x: MID + 0.4, y: 12.6, r: 0.9 }][i];
+  const low = [{ x: MID, y: 12.2, r: 3.3, w: 1.25 }, { x: MID, y: 16, r: 2.2, w: 2.2 }, { x: MID - 3.8, y: 14, r: 1.7 }, { x: MID + 3.8, y: 14, r: 1.7 }, { x: MID, y: 15, r: 2 }][i];
   const to = k > 0 ? top : low, u = Math.abs(k);
   return b && to ? { x: lerp(b.x, to.x, u), y: lerp(b.y, to.y, u), r: lerp(b.r, to.r, u), w: lerp(b.w ?? 1, to.w ?? 1, u) } : b;
 };
@@ -28,7 +28,7 @@ export default {
     const q = takeWax(g, { ms: 420 });
     let next = 0;
     // Warmth coming off its foot.
-    const warm = n => { const now = clockNow(); if (now > next) { next = now + 120; for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: me.x + rand(-3.5, 3.5) * me.s, y: me.y - rand(0, 2) * me.s, vx: rand(-1, 1) * me.s, vy: rand(1, 5) * me.s, life: rand(400, 800), size: rand(0.6, 1.2), color: i % 2 ? waxColor(me, 'L') : GLOW[Math.floor(rand(0, 3))], fade: 0.7 }); } };
+    const warm = n => { const now = clockNow(); if (now > next) { next = now + 120; for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * me.s, y: me.y - rand(0, 2) * me.s, vx: rand(-1, 1) * me.s, vy: rand(1, 5) * me.s, life: rand(400, 800), size: rand(0.6, 1.2), color: i % 2 ? waxColor(me, 'L') : GLOW[Math.floor(rand(0, 3))], fade: 0.7 }); } };
     try {
       setShape(me, 'normal', 'front');
       p.eyes = 'up'; q.mouth = 'oh';
@@ -57,7 +57,7 @@ export default {
       Object.assign(me, { x: end.x, y: end.y, s: s1, rot: 0 });
       p.legs = 'stand'; p.eyes = 'closed';
       fx.puff(me.x, me.y, me.s);
-      q.ms = 120; q.push = { x: 0, y: 1 };
+      q.ms = 120; q.push = { x: 0, y: 1.5 };
       await wait(170, g);
       q.push = { x: 0, y: -1 };
       await wait(200, g);

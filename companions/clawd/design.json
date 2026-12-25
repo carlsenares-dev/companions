@@ -78,7 +78,6 @@
     "wormhole": true,
     "skywindows": true,
     "parachute": true,
-    "party.host": true,
-    "basketball.throw": true
+    "party.host": true
   }
 }

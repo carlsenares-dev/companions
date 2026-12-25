@@ -12,20 +12,20 @@ const SIDE = 6;                                                // empty columns 
 // Where the mouth of each one with two eyes is, read from its picture, in its body's own squares. Those that aren't here have none, a
 // beak or a snout.
 const MOUTHS = {
-  bit: [6, 8, 7, 8], spark: [6, 9, 8, 10], robot: [4, 8, 5, 8], byte: [8, 5, 10, 5], cursor: [4, 11, 5, 11], 'sticky-note': [4, 6, 6, 7],
-  usb: [3, 10, 6, 11], qubit: [6, 8, 7, 8], packet: [5, 7, 6, 7], voxel: [3, 7, 4, 7], glyph: [5, 5, 6, 5], corner: [5, 6, 6, 6], dog: [5, 7, 7, 7],
-  cat: [5, 8, 7, 8], fox: [6, 10, 6, 10], raccoon: [5, 8, 7, 8], sloth: [3, 7, 8, 8], panda: [3, 7, 8, 8], 'red-panda': [4, 8, 8, 9],
-  pig: [5, 9, 6, 9], cow: [5, 9, 7, 9], sheep: [6, 8, 6, 8], frog: [2, 5, 10, 6], bee: [6, 6, 8, 7], tardigrade: [6, 6, 6, 6],
-  octopus: [5, 7, 6, 7], 'hermit-crab': [5, 11, 7, 12], jellyfish: [6, 7, 6, 7], axolotl: [6, 6, 12, 7], bat: [6, 9, 7, 9], ghost: [6, 7, 6, 7],
-  zombie: [3, 9, 6, 9], skeleton: [2, 5, 8, 6], slime: [4, 5, 7, 6], spider: [6, 6, 8, 7], coffee: [4, 6, 6, 7], cactus: [3, 7, 7, 8],
-  yoyo: [4, 7, 7, 8], 'odd-sock': [2, 5, 6, 6], santa: [5, 9, 6, 9], elf: [6, 8, 7, 8], krampus: [3, 9, 8, 11], 'easter-bunny': [4, 9, 6, 9],
-  snowman: [4, 8, 8, 9], gingerbread: [3, 5, 7, 6], leprechaun: [5, 8, 6, 8], ferris: [7, 8, 8, 8], gopher: [3, 6, 7, 7], ziggy: [2, 8, 8, 9],
-  camelia: [3, 8, 7, 9], koro: [3, 8, 7, 8], neko: [5, 8, 7, 8], zeus: [5, 7, 5, 7], poseidon: [5, 7, 5, 7], hades: [4, 8, 6, 8],
-  athena: [5, 8, 5, 8], artemis: [5, 8, 5, 8], hermes: [5, 8, 6, 8], apollo: [5, 7, 5, 7], aphrodite: [5, 8, 5, 8], cupid: [5, 7, 5, 7],
-  persephone: [5, 7, 5, 7], anansi: [5, 6, 7, 7], medusa: [6, 9, 6, 9], midas: [4, 7, 5, 7], kitsune: [4, 8, 6, 8], jiangshi: [3, 8, 7, 9],
-  wolpertinger: [4, 9, 8, 11], ratatoskr: [2, 8, 8, 9],
-  almost: [5, 10, 7, 11], goldfish: [7, 8, 8, 8], lull: [4, 9, 6, 10], matryoshka: [5, 6, 5, 6], floppy: [5, 5, 6, 5],
-  'blue-jackal': [4, 9, 6, 9], ahuizotl: [5, 9, 7, 9],
+  bit: [6, 8, 7, 8], spark: [6, 9, 8, 10], robot: [5, 9, 7, 10], byte: [8, 5, 10, 5], cursor: [4, 11, 5, 11], 'sticky-note': [5, 8, 8, 9],
+  usb: [3, 10, 6, 11], qubit: [6, 8, 7, 8], packet: [7, 9, 8, 9], voxel: [5, 10, 6, 10], glyph: [6, 6, 7, 6], corner: [7, 7, 8, 7], dog: [6, 8, 8, 9],
+  cat: [6, 10, 8, 10], fox: [7, 12, 7, 12], raccoon: [6, 9, 8, 9], sloth: [5, 9, 9, 10], panda: [6, 11, 10, 12], 'red-panda': [5, 10, 9, 11],
+  pig: [6, 12, 8, 12], cow: [7, 12, 9, 12], sheep: [8, 12, 10, 12], frog: [3, 6, 13, 7], bee: [8, 7, 10, 8], tardigrade: [8, 8, 8, 8],
+  octopus: [6, 9, 7, 9], 'hermit-crab': [7, 13, 9, 14], jellyfish: [6, 7, 6, 7], axolotl: [6, 6, 12, 7], bat: [6, 9, 7, 9], ghost: [6, 7, 6, 7],
+  zombie: [4, 12, 7, 12], skeleton: [2, 7, 9, 8], slime: [5, 6, 8, 7], spider: [8, 11, 10, 12], coffee: [5, 9, 8, 10], cactus: [5, 10, 9, 11],
+  yoyo: [5, 8, 8, 9], 'odd-sock': [3, 6, 6, 7], santa: [5, 9, 6, 9], elf: [6, 8, 7, 8], krampus: [4, 10, 9, 12], 'easter-bunny': [6, 12, 8, 12],
+  snowman: [4, 8, 8, 9], gingerbread: [4, 6, 7, 7], leprechaun: [5, 8, 6, 8], ferris: [7, 8, 8, 8], gopher: [4, 8, 8, 9], ziggy: [3, 10, 9, 11],
+  camelia: [3, 8, 7, 9], koro: [4, 13, 10, 13], neko: [5, 8, 7, 8], zeus: [6, 8, 6, 8], poseidon: [6, 9, 6, 9], hades: [5, 11, 7, 11],
+  athena: [6, 12, 6, 12], artemis: [6, 11, 6, 11], hermes: [5, 10, 6, 10], apollo: [6, 10, 7, 10], aphrodite: [5, 8, 5, 8], cupid: [5, 7, 5, 7],
+  persephone: [6, 11, 6, 11], anansi: [6, 7, 8, 8], medusa: [6, 9, 6, 9], midas: [4, 7, 5, 7], kitsune: [6, 11, 8, 11], jiangshi: [5, 10, 9, 11],
+  wolpertinger: [6, 12, 10, 14], ratatoskr: [4, 9, 10, 10],
+  almost: [18, 6, 21, 7], goldfish: [7, 8, 8, 8], lull: [6, 12, 8, 13], matryoshka: [5, 6, 5, 6], floppy: [6, 6, 8, 7],
+  'blue-jackal': [5, 13, 7, 13], ahuizotl: [6, 10, 8, 10],
 };
 const byColumn = (a, b) => a[0] - b[0];
 

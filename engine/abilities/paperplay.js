@@ -29,7 +29,7 @@ const PLAYS = {
       await tick(g);
       const now = clockNow(), t = Math.min(1, (now - t0 - 800) / HOVER);
       const lift = beating(me, now);
-      me.jump = Math.max(0, (8 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) - lift) * me.s);
+      me.jump = Math.max(0, (9 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) - lift) * me.s);
       me.pose.eyes = t < 0.5 ? 'up' : 'down';
       if (t >= 1) break;
     }
@@ -42,9 +42,9 @@ const PLAYS = {
     const me = g.me, here = () => ({ x: me.x, y: me.y });
     await spring(here, g, me.s, { over: 5 });
     await wait(260, g);
-    await spring(here, g, me.s, { over: 13, turns: 1 });
-    fx.star(me.x - 7.5 * me.s, me.y - 9 * me.s, 380);
-    fx.star(me.x + 7.5 * me.s, me.y - 9 * me.s, 460);
+    await spring(here, g, me.s, { over: 15, turns: 1 });
+    fx.star(me.x - 9 * me.s, me.y - 11 * me.s, 380);
+    fx.star(me.x + 9 * me.s, me.y - 11 * me.s, 460);
   },
   async boat(g) {
     const me = g.me, s = me.s, sea = wavesProp(me);
@@ -60,7 +60,7 @@ const PLAYS = {
         me.pose.eyes = big > 0.5 ? 'wide' : me.rot > 0 ? 'right' : 'left';
         if (big > 0.6 && splashed < 3 && t > 0.42 + splashed * 0.07) {
           splashed++;
-          drops(me, me.x + (splashed % 2 ? 1 : -1) * 7.5 * s, me.y - 3 * s, SEA, { n: 9, speed: 26 });
+          drops(me, me.x + (splashed % 2 ? 1 : -1) * 9 * s, me.y - 3 * s, SEA, { n: 9, speed: 26 });
         }
       });
       const j = me.jump, r = me.rot;
@@ -80,7 +80,7 @@ const PLAYS = {
     me.rotAround = 'center';
     p.variant = 'trot1';
     await animate(620, g, t => {
-      me.jump = 18 * s * Math.sin(Math.PI * t * 0.99);
+      me.jump = 22 * s * Math.sin(Math.PI * t * 0.99);
       me.rot = dir * (-0.35 * Math.sin(Math.PI * Math.min(1, t * 2)) + NOSE * easeInOut(Math.max(0, (t - 0.35) / 0.65)));
     });
     const down = me.jump;

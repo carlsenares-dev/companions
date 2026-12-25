@@ -16,8 +16,8 @@ import { drawTurned } from './weapons.js';
 import { folkOf, leapTo, POP } from './gopherfolk.js';
 import { onSpot, placeOn, settingOff } from './footing.js';
 
-const ARM = 13;                  // from the middle of the plank to where each of them stands on it (its pixels)
-const HALF = 17;                 // half the plank
+const ARM = 15;                  // from the middle of the plank to where each of them stands on it (its pixels)
+const HALF = 20;                 // half the plank
 const HIGH = 4;                  // how high its middle is over the ground
 const TILT = Math.asin((HIGH - 1) / HALF);      // as far as it goes: one end on the ground
 const DUST = ['#E9E2D8', '#D8CFC2'];
@@ -98,7 +98,7 @@ export default {
         // Here it comes, from above.
         three = folk.add({ x: -side * ARM, up: 62, eyes: 'down', on: true });
         Object.assign(three.c.pose, { armL: 'up', armR: 'up', legs: 'spread' });
-        await animate(430, g, t => { three.up = lerp(62, plankAt(-side * ARM) + 12, t * t); seated(); });
+        await animate(430, g, t => { three.up = lerp(62, plankAt(-side * ARM) + 18, t * t); seated(); });
       });
       // Off!
       p.eyes = 'wide'; two.c.pose.eyes = 'closed';

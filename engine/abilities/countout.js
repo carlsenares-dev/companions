@@ -6,10 +6,10 @@ import { setShape, pulse } from '../companion.js';
 import { killMite, miteTo, standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { leap, DUST } from './farmhop.js';
-import { landed, number } from './countsheep.js';
+import { number } from './countsheep.js';
 import { wisps } from './woolcloud.js';
 
-const GAP = 12;                  // where it lands beside the pest, its pixels from it
+const GAP = 15;                  // where it lands beside the pest, its pixels from it
 
 export default {
   label: 'Counts it out',
@@ -26,8 +26,8 @@ export default {
         setShape(me, 'side', 'side', dir);
         pulse(me, 'sideSquash');
         await wait(130, g);
-        await leap(g, () => mite.x + dir * GAP * s, { over: 11, ms: 440 });
-        number(me, n, me.x, landed(me));
+        await leap(g, () => mite.x + dir * GAP * s, { over: 13, ms: 460 });
+        number(me, n, me.x, me.y - 24 * s);
         dir = -dir;
         await wait(170, g);
       }
@@ -36,12 +36,12 @@ export default {
       pulse(me, 'sideSquash');
       p.eyes = 'closed';
       await wait(200, g);
-      await leap(g, () => mite.x, { over: 16, ms: 540, dust: 0 });
+      await leap(g, () => mite.x, { over: 19, ms: 560, dust: 0 });
       mite.hit = 1;
       fx.burst(me.x, me.y - s, s, [...DUST, mite.colors[0]], 14, 11, 16, 400);
-      wisps(me, 5, { rise: 7, spread: 8 });
+      wisps(me, 5, { rise: 7, spread: 11 });
       killMite(mite);
-      number(me, 3, me.x, landed(me), '#E0A02C');
+      number(me, 3, me.x, me.y - 24 * s, '#E0A02C');
       pulse(me, 'sideSquash');
       await wait(450, g);
       setShape(me, 'normal', 'front');

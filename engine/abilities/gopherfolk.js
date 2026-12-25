@@ -47,7 +47,7 @@ export function folkOf(g, { at = () => ({ x: g.me.x, y: g.me.y }) } = {}) {
     // It's there, or gone, with a pop.
     pop(f, on = true) {
       f.on = on;
-      fx.burst(f.c.x, f.c.y - f.c.jump - (1 - f.c.sink) * 6 * f.c.s, f.c.s, POP, 12, 8, 0, 380);
+      fx.burst(f.c.x, f.c.y - f.c.jump - (1 - f.c.sink) * 9 * f.c.s, f.c.s, POP, 12, 8, 0, 380);
     },
     // Its head comes up out of a hole in the ground (or down to `to`: how far it stays in there), and goes away again.
     async up(gg, f, { to = PEEK, ms = 220 } = {}) {
@@ -83,7 +83,7 @@ export async function backIn(g, f, folk) {
   turnTo(f.c, Math.sign(-x0));
   await animate(clamp(Math.abs(x0) * 14, 200, 460), g, t => { f.x = x0 * (1 - easeInOut(t)); f.up = 6 * 4 * t * (1 - t); });
   f.on = false;
-  fx.burst(me.x, me.y - 5 * me.s, me.s, POP, 10, 8, 0, 320);
+  fx.burst(me.x, me.y - 7 * me.s, me.s, POP, 10, 8, 0, 320);
   setShape(me, 'squash');
   await animate(140, g, () => {});
   setShape(me, 'normal');

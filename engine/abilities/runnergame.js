@@ -61,20 +61,9 @@ export function groundProp(owner, { ledge = null, x, y, w, s }) {
 // middle; `rise` (0..1) is how far it has popped up out of the ground.
 export const CACTI = {
   small: inked([
-    '..GGG..',
-    '..GGG..',
-    '..GGG.G',
-    'G.GGG.G',
-    'G.GGG.G',
-    'G.GGGGG',
-    'GGGGG..',
-    '..GGG..',
-    '..GGG..',
-    '..GGG..',
-  ]),
-  big: inked([
     '...GGG...',
     '...GGG...',
+    '...GGG.GG',
     '...GGG.GG',
     'GG.GGG.GG',
     'GG.GGG.GG',
@@ -86,6 +75,28 @@ export const CACTI = {
     '...GGG...',
     '...GGG...',
     '...GGG...',
+    '...GGG...',
+  ]),
+  big: inked([
+    '.....GG.....',
+    '....GGGG....',
+    '....GGGG....',
+    '....GGGG....',
+    '....GGGG..G.',
+    '.G..GGGG.GGG',
+    'GGG.GGGG.GGG',
+    'GGG.GGGG.GGG',
+    'GGG.GGGG.GGG',
+    'GGG.GGGG.GGG',
+    'GGG.GGGG.GGG',
+    'GGGGGGGGGGG.',
+    '.GGGGGGGGG..',
+    '..GGGGGGG...',
+    '....GGGG....',
+    '....GGGG....',
+    '....GGGG....',
+    '....GGGG....',
+    '....GGGG....',
   ]),
 };
 const sizeOf = px => ({ w: Math.max(...px.map(q => q[0])) + 1, h: Math.max(...px.map(q => q[1])) + 1 });
@@ -102,44 +113,57 @@ export function cactusPx(type, rise = 1) {
 // its belly. It flaps six times a second, as in the game.
 const PTERO = [
   inked([
-    '...............',
-    '...............',
-    '...GG..........',
-    '..GGG..........',
-    '.GGGG..........',
-    'GGGGGGGGGG.....',
-    '....GGGGGGGGGGG',
-    '.....GGGGGGGG..',
-    '.....GGGGGGGGG.',
-    '.....GGGG......',
-    '.....GG........',
-    '.....G.........',
+    '.....................',
+    '.....................',
+    '.....................',
+    '.....................',
+    '....GG...............',
+    '...GGG...............',
+    '..GGGGG..............',
+    '.GGGGGG..............',
+    'GGGGGGGGGGGGGG.......',
+    '......GGGGGGGGG......',
+    '.......GGGGGGGGGGGGGG',
+    '........GGGGGGGGGG...',
+    '........GGGGGGGGGGGG.',
+    '........GGGGGGGGG....',
+    '........GGGG.........',
+    '........GGG..........',
+    '........GG...........',
+    '........GG...........',
+    '........G............',
   ]),
   inked([
-    '.....G.........',
-    '.....GG........',
-    '...GG.GG.......',
-    '..GGG.GGG......',
-    '.GGGG.GGGG.....',
-    'GGGGGGGGGG.....',
-    '....GGGGGGGGGGG',
-    '.....GGGGGGGG..',
-    '......GGGGGGGG.',
+    '.......G.............',
+    '.......GG............',
+    '.......GGG...........',
+    '.......GGG...........',
+    '....GG..GGG..........',
+    '...GGG..GGGG.........',
+    '..GGGGG.GGGGG........',
+    '.GGGGGG.GGGGGG.......',
+    'GGGGGGGGGGGGGG.......',
+    '......GGGGGGGGG......',
+    '.......GGGGGGGGGGGGGG',
+    '........GGGGGGGGGG...',
+    '.........GGGGGGGGGGG.',
+    '..........GGGGGGG....',
   ]),
 ];
 // Pixels of the pterodactyl at `now`, flying toward dir (-1: left, as drawn), its belly's middle at (0, 0).
 export function pteroPx(now, dir = -1) {
   const px = PTERO[Math.floor(now / 167) % 2];
-  return px.map(([c, r, t]) => [dir < 0 ? c - 7 : 7 - c, r - 9, t]);
+  return px.map(([c, r, t]) => [dir < 0 ? c - 10 : 10 - c, r - 13, t]);
 }
 
 // ---------- the sky ----------
 const CLOUD_PX = art([
-  '...XXX...',
-  '.XX...XX.',
-  'XXXXXXXXX',
+  '......XXX....',
+  '...XXX...X...',
+  '..X.......XX.',
+  'XXXXXXXXXXXXX',
 ], { X: CLOUD });
-export const cloudPx = () => CLOUD_PX.map(([c, r, t]) => [c - 4, r - 2, t]);
+export const cloudPx = () => CLOUD_PX.map(([c, r, t]) => [c - 6, r - 3, t]);
 
 // ---------- the score, GAME OVER and the restart arrow ----------
 // Text in the little pixel font, in the dino's ink, its top middle at (0, 0): the score is five
@@ -179,5 +203,5 @@ export function overlay(owner, where, px) {
 // Dust kicked up behind its feet (dir: the way it runs).
 export function kick(me, dir) {
   const s = me.s;
-  fx.emit({ kind: 'square', x: me.x - dir * 4 * s, y: me.y - s, vx: -dir * 9 * s, vy: -6 * s, g: 30 * s, life: 300, size: 0.6, color: DUST[Math.floor(Math.random() * 2)], shrink: true, fade: 0.9 });
+  fx.emit({ kind: 'square', x: me.x - dir * 5 * s, y: me.y - s, vx: -dir * 9 * s, vy: -6 * s, g: 30 * s, life: 300, size: 0.6, color: DUST[Math.floor(Math.random() * 2)], shrink: true, fade: 0.9 });
 }

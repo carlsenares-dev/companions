@@ -15,14 +15,14 @@ import { shakeDry, LOOKS } from './pond.js';
 import { onFours } from './bluedye.js';
 import { tailHand, goes, waves, goesHome, crownOf } from './tailhand.js';
 
-const WATER = LOOKS.pond.water, R = 8;      // the pool: its colors and how far it reaches either side
+const WATER = LOOKS.pond.water, R = 9;      // the pool: its colors and how far it reaches either side
 // Each thing upright, its lowest row where the fingers hold it.
 const thing = (rows, colors) => sprite(rows.join('\n'), colors, -Math.floor(rows[0].length / 2), -rows.length + 1);
 const THINGS = {
-  boot: thing(['.bbb...', '.BlB...', '.BlB...', '.BlBB..', '.BBBBB.', '.BBBBBB', 'dddddd.'], { b: '#C98B4F', B: '#8A5530', l: '#E7C48A', d: '#4B2C1A' }),
-  teapot: thing(['...r...', '..WWW..', 'WWWWWWs', 'WWrWrs.', 'W.WrWs.', '..sss..'], { W: '#3FA79A', s: '#2A7C78', r: '#F7D354' }),
-  umbrella: thing(['...y...', '..RYR..', '.RRYRR.', 'RRYYYRR', 'R.YhY.R', '...h...', '.h.h...', '..h....'], { R: '#D8433B', Y: '#F7D354', y: '#8A5530', h: '#8A5530' }),
-  cup: thing(['gGGGg', 'grGbg', 'gGGGg', '.gGg.', '..G..', '.gGg.'], { G: '#FFD84A', g: '#D9A021', r: '#E0506A', b: '#4FC3E8' }),
+  boot: thing(['.bbbb....', '.BBBB....', '.BlBB....', '.BlBB....', '.BlBBB...', '.BBBBBBB.', '.BBBBBBBB', 'dddddddd.'], { b: '#C98B4F', B: '#8A5530', l: '#E7C48A', d: '#4B2C1A' }),
+  teapot: thing(['....r....', '..WWWWW..', '.WWWWWWWs', 'WWrWrWWs.', 'WWWrWWWs.', 'W.WWWWs..', '..ssss...'], { W: '#3FA79A', s: '#2A7C78', r: '#F7D354' }),
+  umbrella: thing(['....y....', '..RRYRR..', '.RRYYYRR.', 'RRYYYYYRR', 'R.Y.h.Y.R', '....h....', '....h....', '..h.h....', '...h.....'], { R: '#D8433B', Y: '#F7D354', y: '#8A5530', h: '#8A5530' }),
+  cup: thing(['gGGGGGg', 'gGrGbGg', '.gGGGg.', '..gGg..', '...G...', '..gGg..', '.gGGGg.'], { G: '#FFD84A', g: '#D9A021', r: '#E0506A', b: '#4FC3E8' }),
 };
 const LILY = thing(['...P...', '.P.W.P.', 'PWPYPWP', '.PWWWP.', 'gGGGGGg'], { P: '#F7A6C8', W: '#FFF3F8', Y: '#F7D354', G: '#5FA84A', g: '#3F7E38' });
 
@@ -36,7 +36,7 @@ export default {
     if (!room) return;
     const x = room.x, y = me.y, there = room.side > 0 ? 'right' : 'left';
     let hand = null, water = null, lily = null;
-    const up = { x, y: y - 8 * s }, low = { x, y: y + 11 * s };
+    const up = { x, y: y - 9 * s }, low = { x, y: y + 13 * s };
     const no = async () => {
       p.eyes = 'closed'; me.rotAround = 'feet';
       try { await animate(560, g, t => { me.rot = 0.08 * Math.sin(t * Math.PI * 4); }); } finally { me.rot = 0; }
@@ -52,9 +52,9 @@ export default {
       hand.side = room.side;
       await waves(g, hand, 1);
       // In it goes.
-      await goes(g, hand, { x, y: y - 11 * s }, 420, { rot: Math.PI, arc: 3 });
+      await goes(g, hand, { x, y: y - 13 * s }, 420, { rot: Math.PI, arc: 3 });
       hand.under = y;
-      await goes(g, hand, { x, y: y + 8 * s }, 240);
+      await goes(g, hand, { x, y: y + 9 * s }, 240);
       splash(me, x, y, WATER, 0.8);
       hand.y = low.y;
       await wait(500, g);
@@ -71,7 +71,7 @@ export default {
       // Oh.
       await comes(THINGS.cup);
       p.eyes = 'wide'; p.variant = 'smile';
-      for (const [c, r] of [[-3, 16], [3, 14], [0, 18]]) { fx.star(x + c * s, y - r * s, 520); await wait(260, g); }
+      for (const [c, r] of [[-3, 19], [4, 16], [0, 21]]) { fx.star(x + c * s, y - r * s, 520); await wait(260, g); }
       p.eyes = room.side > 0 ? 'left' : 'right'; await wait(420, g);     // Is anybody looking?
       p.eyes = there; await wait(600, g);
       p.variant = null; p.eyes = 'closed'; await wait(450, g);
@@ -83,7 +83,7 @@ export default {
       await comes(LILY);
       p.eyes = there; await wait(600, g);
       hand.under = null;
-      const top = () => { const q = crownOf(me); return { x: q.x, y: q.y - 5 * s }; };
+      const top = () => { const q = crownOf(me); return { x: q.x, y: q.y - 6 * s }; };
       await goes(g, hand, top, 620, { rot: 0, arc: 5 });
       p.eyes = 'up';
       await wait(160, g);
@@ -95,7 +95,7 @@ export default {
       home.catch(() => {});
       await wait(300, g);
       p.variant = 'smile'; p.eyes = 'closed';
-      fx.heart(me.x - 4 * s, me.y - 18 * s, s);
+      fx.heart(me.x - 5 * s, me.y - 20 * s, s);
       await home;
       await waves(g, hand, 2);
       await animate(420, g, t => { water.r = R * (1 - t); });
@@ -103,7 +103,7 @@ export default {
       await wait(700, g);
       hand.end(); hand = null;
       props.delete(lily); lily = null;
-      fx.puff(me.x, me.y - 18 * s, s, '#F7A6C8');
+      fx.puff(me.x, me.y - 20 * s, s, '#F7A6C8');
       p.variant = null;
       await shakeDry(g, WATER);
       p.eyes = 'center';

@@ -36,7 +36,7 @@ export default {
       for (let k = 0; clockNow() < end; k++) {
         if (!shown && clockNow() - t0 > LEAST && unseen(QUIET)) break;
         p.breath = k % 2 === 0;
-        if (k % 2) fx.zed(me.x + 4 * me.s, me.y - 11 * me.s, me.s);
+        if (k % 2) fx.zed(me.x + 4 * me.s, me.y - 13 * me.s, me.s);
         await wait(850, g);
       }
       p.breath = false;
