@@ -306,6 +306,8 @@
   "menu.motionHiddenHint": "Fora da página até você trazê-los de volta",
   "menu.loading": "Carregando…",
   "menu.loadFailed": "Não foi possível carregar os companheiros.",
+  "menu.editor.when.dance": "Danças",
+  "menu.editor.play.beginDance": "Faz isso nas festas, no ritmo da música. Clique em uma e depois mude imagem por imagem.",
   "group.Yours": "Os seus",
   "group.Originals": "Originais",
   "group.Critters": "Bichinhos",

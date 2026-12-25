@@ -29,7 +29,7 @@ test('every moment is picked or switched', () => {
   assert.deepEqual([...MOMENTS, 'pointer', '', null, undefined].map(isSwitched), [false, false, false, false, true, true, false, false, false, false]);
 });
 
-test('a dance is a switch among its dances, on at the start. Show me has none of them, and asked for one it does nothing', async () => {
+test('a dance is a switch among its dances, on at the start, and Show me has it beside the ready ones', async () => {
   const live = await startLive({ designs: { bit: structuredClone(bit) }, options: { alive: false, gatherings: 'never', size: 3, companions: ['bit'] } }), { runtime, step } = live, me = live.all.bit;
   try {
     runtime.setOwn('bit', { animations: [MADE.idle, MADE.dance] });
@@ -38,10 +38,9 @@ test('a dance is a switch among its dances, on at the start. Show me has none of
     assert.deepEqual(own(), [[hop, 'idle', MADE.idle.play.name], [dance, 'dance', MADE.dance.play.name]]);
     assert.deepEqual([can(me, dance), possible(me.design, dance), me.design.moves.dance], [true, true, [dance]]);
     const keys = () => runtime.showMe.list('bit').map(({ key }) => key);
-    assert.deepEqual([keys().includes(hop), keys().includes(dance), keys().includes('dance.bounce')], [true, false, true]);
-    assert.equal((await runtime.showMe.play('bit', dance)).played, false);
+    assert.deepEqual([keys().includes(hop), keys().includes(dance), keys().includes('dance.bounce')], [true, true, true]);
     const rows = menuOf(me, runtime.showMe.list('bit')).find(({ key }) => key === 'dance').rows.filter(({ id }) => id === dance);
-    assert.deepEqual(rows.map(({ label, keys }) => [label, keys]), [[MADE.dance.play.name, []]]);
+    assert.deepEqual(rows.map(({ label, keys }) => [label, keys]), [[MADE.dance.play.name, [{ key: dance, action: dance }]]]);
     // Switched off it's still there.
     runtime.setCompanion('bit', { does: { [dance]: false } });
     await step(20);
