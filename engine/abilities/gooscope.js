@@ -6,8 +6,7 @@ import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { setSize, drops } from './goo.js';
 
-const LOW = [13, 12], HIGH = [13, 17];         // as it is, and with its neck out
-const NECK = 14;                               // from this height on it's the drawing with the neck
+const LOW = [17, 15], HIGH = [17, 22];
 
 export default {
   label: 'Has a look round',
@@ -20,11 +19,11 @@ export default {
     me.rotAround = 'feet';
     try {
       // Down first, and up.
-      await animate(180, g, t => setSize(me, LOW[0] + 2 * Math.sin(t * Math.PI), LOW[1] - 2 * Math.sin(t * Math.PI)));
+      await animate(180, g, t => setSize(me, 17 + 2 * Math.sin(t * Math.PI), 15 - 3 * Math.sin(t * Math.PI)));
       p.eyes = 'up';
       await animate(620, g, t => {
         const h = lerp(LOW[1], HIGH[1], easeOut(t));
-        p.variant = h > NECK ? 'scope' : null;
+        p.variant = h > 17 ? 'scope' : null;
         setSize(me, LOW[0], h);
       });
       for (const way of ['left', 'right', 'left']) {
@@ -39,12 +38,12 @@ export default {
       // ...and drops.
       p.eyes = 'closed';
       await animate(170, g, t => {
-        const h = lerp(HIGH[1], 9, t * t);
-        p.variant = h > NECK ? 'scope' : null;
-        setSize(me, lerp(LOW[0], LOW[0] + 3, t), h);
+        const h = lerp(HIGH[1], 11, t * t);
+        p.variant = h > 17 ? 'scope' : null;
+        setSize(me, lerp(17, 20, t), h);
       });
-      drops(me, me.x - 5 * s, me.y - s, 3); drops(me, me.x + 5 * s, me.y - s, 3);
-      await animate(320, g, t => setSize(me, LOW[0] + 3 * (1 - t) * Math.cos(t * Math.PI * 2), LOW[1] - 3 * (1 - t) * Math.cos(t * Math.PI * 2)));
+      drops(me, me.x - 7 * s, me.y - s, 3); drops(me, me.x + 7 * s, me.y - s, 3);
+      await animate(320, g, t => setSize(me, 17 + 3 * (1 - t) * Math.cos(t * Math.PI * 2), 15 - 4 * (1 - t) * Math.cos(t * Math.PI * 2)));
       p.eyes = 'center'; p.variant = 'happy';
       await wait(450, g);
     } finally {

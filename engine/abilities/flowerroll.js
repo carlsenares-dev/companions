@@ -21,7 +21,7 @@ export default {
       // Flowers spring up round it.
       setShape(me, 'side', 'side', dir);
       p.eyes = 'down';
-      blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 11, grow: 320, stagger: 220, colors: flowerOf(me) });
+      blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 13, grow: 320, stagger: 220, colors: flowerOf(me) });
       await wait(900, g);
       // Down among them, and over onto its back, rocking, legs kicking in the air.
       p.eyes = 'closed';
@@ -46,7 +46,7 @@ export default {
       await wait(200, g);
       await animate(420, g, t => { me.rot = 0.07 * Math.sin(t * Math.PI * 6) * (1 - t); });
       me.rot = 0;
-      petals(me, me.x, me.y - 6 * s, { n: 6, vy: -4, spread: 6, colors });
+      petals(me, me.x, me.y - 8 * s, { n: 6, vy: -4, spread: 6, colors });
       p.eyes = 'center';
       blooms.wiltAll(700);
       await wait(700, g);

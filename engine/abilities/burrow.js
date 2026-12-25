@@ -118,7 +118,7 @@ async function shakeOff(g, mound) {
   await animate(520, g, t => {
     me.rot = 0.1 * Math.sin(t * Math.PI * 6) * (1 - t);
     mound.w = w0 * (1 - t);
-    if (Math.random() < 0.3) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(3, 9) * s, vx: rand(-9, 9) * s, vy: -rand(3, 8) * s,
+    if (Math.random() < 0.3) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(4, 12) * s, vx: rand(-9, 9) * s, vy: -rand(3, 8) * s,
       g: 70 * s, life: 400, size: 0.6, color: pick(DIRT), fade: 1 });
   });
   me.rot = 0;
@@ -139,7 +139,7 @@ async function flung(g, mite) {
 
 const groundOf = me => (me.anchor ? baseOf(me.anchor) : null);
 // How far it digs in to sleep: everything below its nose.
-const nose = me => clamp(1 - 6.5 / (me.shape.bh + me.shape.leg), 0, 1);
+const nose = me => clamp(1 - 9.5 / (me.shape.bh + me.shape.leg), 0, 1);
 
 export default {
   label: 'Burrows',

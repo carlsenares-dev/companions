@@ -51,7 +51,7 @@ export default {
       // Her bow leans against its horn, and in she climbs.
       if (bow) {
         Object.assign(p, { holdArm: 'L', grip: EMPTY });
-        me.napGear.bow = itemProp(me, 'bow', { x: onSurface(me, base.x - (R + 3) * s), y: base.y - 4 * s, angle: -0.2 });
+        me.napGear.bow = itemProp(me, 'bow', { x: onSurface(me, base.x - 15 * s), y: base.y - 4 * s, angle: -0.2 });
       }
       Object.assign(p, { armL: 'up', armR: 'up' });
       await animate(320, g, t => { me.jump = seat * s * easeOut(t); });

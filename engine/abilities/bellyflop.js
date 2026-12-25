@@ -27,12 +27,12 @@ export default {
       p.eyes = toward;
       if (mite.foe) {
         // Over it totters, arms up.
-        const near = onSurface(me, mite.x - dir * 8 * s), ms = clamp(Math.abs(near - me.x) / (26 * s), 0.25, 1.1) * 1000;
+        const near = onSurface(me, mite.x - dir * 9 * s), ms = clamp(Math.abs(near - me.x) / (26 * s), 0.25, 1.1) * 1000;
         await shove(g, near, ms, t => t, t => { me.rot = 0.09 * Math.sin(t * Math.PI * 5); p.legs = Math.sin(t * Math.PI * 5) > 0 ? 'walkA' : 'walkB'; });
         me.rot = 0; p.legs = 'stand';
       } else {
         say(g, 'Grrr!', 900).catch(() => {});
-        const curious = miteTo(g, mite, me.x + dir * 10 * s, 1500);
+        const curious = miteTo(g, mite, me.x + dir * 11 * s, 1500);
         curious.catch(() => {});                                 // awaited below
         await hold(g, arms, 1300);
         await curious;
@@ -51,7 +51,7 @@ export default {
       arms = null;
       p.eyes = 'closed';
       const flat = me.shapes.normal;
-      me.shape = { bw: flat.bw + 3, bh: flat.bh - 4, leg: 0 };
+      me.shape = { bw: flat.bw + 4, bh: flat.bh - 5, leg: 0 };
       me.nextMorph = 0;
       fx.burst(me.x, me.y, s, DUST, 16, 11, 0, 440);
       if (mite.alive) { mite.hit = 1; killMite(mite); }
@@ -62,7 +62,7 @@ export default {
       p.eyes = 'center';
       if (mite.foe) return;
       say(g, 'It worked!', 1200).catch(() => {});
-      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-7, 7) * s, me.y - rand(11, 18) * s, 460), k * 170);
+      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-8, 8) * s, me.y - rand(13, 21) * s, 460), k * 170);
       pulse(me, 'stretch');
       await animate(300, g, t => { me.bob = -Math.round(2 * s * Math.sin(Math.PI * easeOut(t))); });
       me.bob = 0;

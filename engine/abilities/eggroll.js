@@ -42,7 +42,7 @@ function thingOf(me, egg = null) {
     let { x, y, angle } = o;
     if (o.held) {
       const p = pawsOf(me), back = me.view === 'side' ? -me.face : 0;
-      x = p.x + back * 3 * me.s * o.raised; y = p.y - 6 * me.s * o.raised + (egg ? 3 : -1) * me.s;
+      x = p.x + back * 3 * me.s * o.raised; y = p.y - 7 * me.s * o.raised + (egg ? 3 * me.s : me.s);
       angle = (egg ? 0 : Math.PI) + back * 0.9 * o.raised;
     }
     if (egg) drawEgg(egg, x, y, me.s, now, { angle });
@@ -148,7 +148,7 @@ const carrot = {
       await wait(200, g);
       // Thrown, spinning end over end.
       pulse(me, 'sideSquash');
-      const p = pawsOf(me), x0 = p.x - dir * 3 * s, y0 = p.y - 5 * s, dist = Math.abs(mite.x - x0) / s, a0 = Math.PI - dir * 0.9;
+      const p = pawsOf(me), x0 = p.x - dir * 3 * s, y0 = p.y - 6 * s, dist = Math.abs(mite.x - x0) / s, a0 = Math.PI - dir * 0.9;
       o.held = false;
       await animate(clamp(dist * 16, 360, 760), g, t => {
         o.x = lerp(x0, mite.x, t); o.y = lerp(y0, mite.y - 3 * s, t) - 4 * clamp(dist * 0.3, 5, 18) * s * t * (1 - t);
@@ -164,7 +164,7 @@ const carrot = {
       if (mite.foe || !ledge?.geom()) { leaveLying(o); o = null; return; }
       // Not a duel: it hops over and munches it.
       const q = ledge.geom(), side = Math.sign(me.x - o.x) || -dir;
-      await travelTo({ ledge, dx: clamp(o.x + side * 6 * s, q.x1 + 6 * s, q.x2 - 6 * s) - q.x1, rest: 'stand' }, g);
+      await travelTo({ ledge, dx: clamp(o.x + side * 7 * s, q.x1 + 6 * s, q.x2 - 6 * s) - q.x1, rest: 'stand' }, g);
       setShape(me, 'normal', 'front');
       await wait(200, g);
       Object.assign(o, { held: true, raised: 0 });                // up in its paws, tip up
@@ -181,7 +181,7 @@ const carrot = {
       props.delete(o); o = null;
       me.pose.variant = null;
       await wait(250, g);
-      fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 14 * s) - 2 * s, s);
+      fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 18 * s) - 2 * s, s);
       me.pose.eyes = 'center';
       await wait(400, g);
     } finally {

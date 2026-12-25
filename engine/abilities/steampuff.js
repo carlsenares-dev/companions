@@ -18,7 +18,7 @@ export default {
         exhaust(me, 5); await wait(350, g);
       }
       p.variant = null; me.rot = 0;
-      ring = smokeRing(me, me.x - 4 * me.s, me.y - 7 * me.s, { dir: -1, rise: 10, colors: VAPOR });
+      ring = smokeRing(me, me.x - 5 * me.s, me.y - 9 * me.s, { dir: -1, rise: 10, colors: VAPOR });
       p.eyes = 'up';
       await wait(1600, g);
     } finally {

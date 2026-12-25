@@ -21,11 +21,11 @@ export default {
     standHere(me);
     setShape(me, 'normal', 'front');
     await wait(220, g);
-    const n = SOCKS.length, x = k => me.x + (k - (n - 1) / 2) * 2 * s;
+    const n = SOCKS.length, x = k => me.x + (k - (n - 1) / 2) * 3.4 * s;
     const count = { kind: 'count', owner: me, k: -1, up: 0, sock: missing ? 1 : 0, drawFront() {
       const ctx = env.ctx, r = readable(s), u = Math.max(1, Math.round(r * 0.8));
       if (count.k >= 0) {
-        const label = String(count.k + 1), y = me.y - ((missing ? 20 : 16) + 2 * count.up) * s - 4 * (r - s);
+        const label = String(count.k + 1), y = me.y - ((missing ? 26 : 22) + 2 * count.up) * s - 4 * (r - s);
         drawText(ctx, label, Math.round(x(count.k) - textWidth(label) * u / 2), Math.round(y), u, sockColor(me, count.k));
       }
       if (count.sock > 0) {                          // the lost one, flopped over its head
@@ -60,7 +60,7 @@ export default {
         await animate(300, g, t => { count.sock = Math.max(0.01, 1 - easeOut(t)); });
         count.sock = 0;
         p.swap = null;
-        fx.star(x(LOST), me.y - 2 * s, 420);
+        fx.star(x(LOST), me.y - 3 * s, 420);
         pulse(me, 'squash');
         await wait(260, g);
       }

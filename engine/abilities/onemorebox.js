@@ -3,7 +3,7 @@
 // nothing falls. Then it's done, and everything stands. A gull comes and sits down on top.
 //
 // That was one too many. It all leans over, right over its blowhole, and there's only one thing left to do. Up go the
-// big ones, and don't come back. Its own six come down again, each onto its own place, and the gull onto the last.
+// big ones, and don't come back. Its own nine come down again, each onto its own place, and the gull onto the last.
 //
 // It's long, so it has a time of its own (nowandthen.js). With little room above it, there are fewer of them.
 
@@ -111,7 +111,7 @@ export default {
         Object.assign(bird, { x: top.x, y: top.y, turn: top.turn });
       });
       // A deep breath, and up.
-      const cargo = CARGO.map(box => ({ ...box, ...placeOf(me, box) })), held = { lean: dir * far };
+      const nine = CARGO.map(box => ({ ...box, ...placeOf(me, box) })), held = { lean: dir * far };
       let up = -1;
       bird.look = null; bird.turn = 0;
       const birdAt = { x: bird.x, y: bird.y };
@@ -127,7 +127,7 @@ export default {
           if (up < 0) {
             up = clockNow();
             p.variant = 'bare';
-            prop.boxes.push(...cargo);
+            prop.boxes.push(...nine);
             pulse(me, 'stretch');
             [...tower].forEach((b, i) => Object.assign(b, { x0: b.x, y0: b.y, vx: (dir * (6 + 9 * i) + (i % 2 ? 6 : -10)) * s, vy: -(64 + 8 * i) * s, spin: (i % 2 ? 1 : -1) * (3 + i) }));
           }
@@ -137,21 +137,21 @@ export default {
             b.x = b.x0 + b.vx * t; b.y = b.y0 + b.vy * t + 14 * s * t * t;
             if (b.vy) b.turn += b.spin * 0.016;
             // Away they go: a twinkle, high up.
-            if (!cargo.includes(b) && (b.y < 6 * s || t > 0.85 + i * 0.05)) { b.hidden = true; fx.star(b.x, Math.max(4 * s, b.y), 600); }
+            if (!nine.includes(b) && (b.y < 6 * s || t > 0.85 + i * 0.05)) { b.hidden = true; fx.star(b.x, Math.max(4 * s, b.y), 600); }
           });
           bird.dir = Math.cos(t * 2.2) * dir < 0 ? -1 : 1;
           bird.x = birdAt.x + dir * (6 + 10 * Math.sin(t * 2.2)) * s; bird.y = Math.max(8 * s, birdAt.y - (8 + 6 * t) * s);
           if (t > 1.15) return;
         }
       })();
-      await Promise.all([blow(g, { height: 13, ms: 750, rainbow: false }), flying]);
+      await Promise.all([blow(g, { height: 16, ms: 750, rainbow: false }), flying]);
       p.eyes = 'up';
       // Its own come back, one after the other, and each knows where it belongs.
-      const t1 = clockNow(), way = 480, gap = 65, high = cargo.map(b => Math.max(-3 * s, me.y - (46 + 3 * (b.at[0] % 4)) * s)), over = way + gap * (cargo.length - 1);
-      const start = cargo.map((b, i) => placeOf(me, b).x + ((i * 5) % 9 - 4) * 1.2 * s);
+      const t1 = clockNow(), way = 480, gap = 65, high = nine.map(b => Math.max(-3 * s, me.y - (46 + 3 * (b.at[0] % 4)) * s)), over = way + gap * (nine.length - 1);
+      const start = nine.map((b, i) => placeOf(me, b).x + ((i * 5) % 9 - 4) * 1.2 * s);
       for (let t = 0; t < over; t = clockNow() - t1) {
         await tick(g);
-        cargo.forEach((b, i) => {
+        nine.forEach((b, i) => {
           const d = clamp((clockNow() - t1 - gap * i) / way, 0, 1), home = placeOf(me, b);
           b.hidden = d <= 0;
           b.x = lerp(start[i], home.x, d); b.y = lerp(high[i], home.y, d * d); b.turn = (i % 2 ? 1 : -1) * Math.PI * (1 - d);

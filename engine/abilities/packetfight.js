@@ -43,7 +43,7 @@ const firewall = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 28 * s, 600);
+    await miteTo(g, mite, me.x + dir * 30 * s, 600);
     const ms = mite.s, foe = mite.foe, x0 = foe ? mite.x : mite.x - dir * 4 * ms, y0 = mite.y;
     const wall = wallProp(me, () => x0, () => y0, ms);
     const restore = lightUp(me, 260);
@@ -87,7 +87,7 @@ const drop = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 24 * s, 600);
+    await miteTo(g, mite, me.x + dir * 26 * s, 600);
     const mark = { kind: 'dropMark', owner: me, k: 0, drawFront() {
       const at = overHead(mite, mite.s);
       drawPill(env.ctx, { x: at.x, y: at.y, u: unitOf(s), color: RED, icon: 'cross', k: mark.k });

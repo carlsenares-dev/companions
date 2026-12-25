@@ -15,7 +15,7 @@ import { painted } from './anybody.js';
 
 const BANDS = ['#FF5A5A', '#FFB13D', '#FFE66B', '#6BE07A', '#5AB4FF', '#9A7BFF'];
 const BESIDE = 10.5;              // how far its middle is from its side, its pixels (closer, partly behind it, for somebody painted)
-const JET = 10;                   // the middle jet's height, its pixels
+const JET = 12;                   // the middle jet's height, its pixels
 
 // A rainbow arc around (x, y), `r` of its pixels at its outer edge, `k` of the way shown (0..1).
 function rainbow(me, x, y, r) {
@@ -49,7 +49,7 @@ export default {
       p.armR = 0.5; await wait(160, g);
       p.armR = 'side';
       fx.burst(me.x + (half + 0.5) * s, y, s, [water[0], water[1]], 5, 5, 10, 260);
-      bow = rainbow(me, x, y - 5 * s, 9);
+      bow = rainbow(me, x, y - 6 * s, 10);
       basin = pool(me, x, y, water, { r: 0 });
       await animate(400, g, t => { basin.r = 6.5 * easeOut(t); });
       // Up springs the fountain: the jet, then the arcs to either side, and the rainbow in the spray.
@@ -63,7 +63,7 @@ export default {
       await animate(2000, g, t => {
         jet.h = JET + Math.sin(t * 20) * 0.8;
         if (Math.random() < 0.6) drops(me, x + rand(-8, 8) * s, y - rand(2, 8) * s, water, { n: 1, speed: 6, up: 0.5 });
-        if (Math.random() < 0.08) fx.star(x + rand(-7, 7) * s, y - rand(4, 12) * s, 300);
+        if (Math.random() < 0.08) fx.star(x + rand(-7, 7) * s, y - rand(4, 14) * s, 300);
       });
       fx.heart(me.x, me.bbox ? me.bbox.t : me.y - 20 * s, s);
       // And it sinks back into the ground.

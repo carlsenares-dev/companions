@@ -28,9 +28,9 @@ export default {
       last = now;
       speed += clamp(to - speed, -90 * dt, 60 * dt);
       d = Math.min(len, d + speed * s * dt);
-      swing += (-(speed - was) / Math.max(dt, 0.001) * 0.6 - PULL * at - DRAG * swing) * dt;
-      at = clamp(at + swing * dt, -2, 2);
-      q.push = { x: dir * at + 0.4 * Math.sin(p.stride * 0.9), y: Math.abs(at) * 0.3 };
+      swing += (-(speed - was) / Math.max(dt, 0.001) * 0.9 - PULL * at - DRAG * swing) * dt;
+      at = clamp(at + swing * dt, -3, 3);
+      q.push = { x: dir * at + 0.6 * Math.sin(p.stride * 0.9), y: Math.abs(at) * 0.3 };
       geo = ledge.geom();
       if (!geo) return false;
       me.x = geo.x1 + from + dir * d; me.y = geo.y;
@@ -45,7 +45,7 @@ export default {
       // It stops. The wax doesn't.
       p.legs = 'stand'; me.bob = 0; speed = 0;
       const hard = len > 14 * s && !me.hurry;
-      swing += hard ? 14 : 5;
+      swing += hard ? 21 : 8;
       if (hard) { p.eyes = 'wide'; q.mouth = 'oh'; }
       for (const end = clockNow() + (hard ? 900 : 200); clockNow() < end;) {
         if (!await step(0)) return false;

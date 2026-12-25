@@ -22,7 +22,7 @@ import { bigLens, takeLens, putLens, larger, eyeOf } from './lens.js';
 const AGAIN = 7 * 60000;         // with a friend at most once in this long (ms), at normal activity, whichever of its moves it was
 const NEAR = 75, CLOSE = 24;     // how far off a friend may be, and has to be (his pixels)
 const STEP = 9;                  // from one print to the next (his pixels)
-const REACH = 9, LOW = 6;        // where he holds the lens over the ground: how far before him, and how high
+const REACH = 11, LOW = 7;       // where he holds the lens over the ground: how far before him, and how high
 const PRINT = ['.XX..XXX.', 'XXX.XXXXX', 'XXX.XXXXX', '.XX..XXX.'], INK = '#8A7259', PAPER = '#F4E9D2';
 // What he sees at once. The first is what he says to Watson when they meet.
 const SEEN = [saying('You have been in Afghanistan, I perceive.'), saying('You had toast at 8:14.'), saying('You napped for 43 minutes. On your left side.'),

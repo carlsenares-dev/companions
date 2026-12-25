@@ -13,9 +13,9 @@ const GUST = 2600;               // ms of wind
 
 // A streak of air going by, from the side the wind comes from.
 function gust(me, from) {
-  const s = me.s, y = me.y - rand(2, 13) * s;
+  const s = me.s, y = me.y - rand(2, 16) * s;
   for (let i = 0; i < 4; i++) {
-    fx.emit({ kind: 'square', x: me.x + from * (15 + i * 2) * s, y, vx: -from * rand(60, 80) * s, life: rand(380, 520), size: 0.5, color: AIR[i % AIR.length], fade: 0.9 });
+    fx.emit({ kind: 'square', x: me.x + from * (18 + i * 2) * s, y, vx: -from * rand(60, 80) * s, life: rand(380, 520), size: 0.5, color: AIR[i % AIR.length], fade: 0.9 });
   }
 }
 

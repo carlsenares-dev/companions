@@ -149,7 +149,7 @@ export async function flyOwl(g, o, to, ms, { lift = 0, land = false, fn = () => 
 }
 
 // Where it perches on her: on the shoulder on her shield's side, as she's drawn now.
-export const shoulder = me => { const q = pointOf(me, [-1.5, 9]); return { x: q.x, y: q.y - 0.5 * me.s }; };
+export const shoulder = me => { const q = pointOf(me, [1, 14]); return { x: q.x, y: q.y - 0.5 * me.s }; };
 
 // Somewhere up in the sky on one side of her, where it comes from and goes.
 const skyBy = (me, side) => ({ x: me.x + side * rand(70, 95) * me.s, y: Math.max(-20 * me.s, me.y - rand(80, 100) * me.s) });

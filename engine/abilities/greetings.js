@@ -95,7 +95,7 @@ export async function lesson(gD, gF) {
   // It got it!
   setShape(duo, 'normal', 'front');
   Object.assign(duo.pose, { variant: 'joy', eyes: 'center', armL: 'up', armR: 'up' });
-  confetti((duo.x + friend.x) / 2, duo.y - 8 * duo.s, duo.s, 18);
+  confetti((duo.x + friend.x) / 2, duo.y - 10 * duo.s, duo.s, 18);
   setShape(friend, 'normal', 'front');
   await Promise.all([happyHop(gD, 2), happyHop(gF, 2)]);
   Object.assign(duo.pose, { variant: null, armL: 'side', armR: 'side' });

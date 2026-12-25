@@ -34,7 +34,7 @@ async function whistle(g) {
     p.variant = 'oh'; p.eyes = 'up';
     for (let k = 0; k < 4; k++) {
       const b = me.bbox;
-      if (b) fx.emit({ kind: 'sprite', art: NOTES[k % 2].map(([c, r]) => [c, r, '#4A4660']), x: me.x + 5 * s, y: b.t + 7 * s, vx: rand(2, 5) * s, vy: -7 * s, life: 1000, scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
+      if (b) fx.emit({ kind: 'sprite', art: NOTES[k % 2].map(([c, r]) => [c, r, '#4A4660']), x: me.x + 6 * s, y: b.t + 8 * s, vx: rand(2, 5) * s, vy: -7 * s, life: 1000, scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
       p.eyes = ['up', 'left', 'up', 'right'][k];
       await wait(420, g);
     }
@@ -54,9 +54,9 @@ async function sweep(g, tools) {
   const me = g.me, p = me.pose, s = me.s, base = baseOf(me.anchor), q = base.geom(), dir = wayToSweep(me);
   if (!dir || !q) return;
   const from = me.x - q.x1;                              // (its places along what he's on, which may move)
-  const dust = Array.from({ length: 8 }, (_, i) => ({ dx: from + dir * (8 + i * 3.4 + rand(-1, 1)) * s, color: GREY[i % 3], heap: -1 }));
+  const dust = Array.from({ length: 8 }, (_, i) => ({ dx: from + dir * (9 + i * 3.4 + rand(-1, 1)) * s, color: GREY[i % 3], heap: -1 }));
   let swept = 0;
-  const front = () => me.x + dir * 7 * s;
+  const front = () => me.x + dir * 8 * s;
   const scene = { kind: 'sweeping', owner: me, broom: false, drawFront(now) {
     const geo = base.geom();
     if (!geo) return;
@@ -111,7 +111,7 @@ async function sweep(g, tools) {
 async function hammer(g, tools, caught = 0) {
   const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1;
   const nail = { kind: 'nail', owner: me, up: 5, drawFront(now) {
-    const x = me.x + dir * 8 * s - s / 2;
+    const x = me.x + dir * 9 * s - s / 2;
     blit([[-1, -nail.up, '#8D95A5'], [0, -nail.up, '#8D95A5'], [1, -nail.up, '#8D95A5'], ...Array.from({ length: nail.up - 1 }, (_, k) => [0, -1 - k, '#6F7787'])], x, me.y, s, now, null);
   } };
   tools.art = HAMMER; tools.side = dir;
@@ -126,12 +126,12 @@ async function hammer(g, tools, caught = 0) {
     for (let k = 1; k <= 4; k++) {
       await animate(90, g, t => holdAt(me, lerp(RAISED[0], STRUCK[0], t * t), lerp(RAISED[1], STRUCK[1], t * t)));
       nail.up = Math.max(1, 5 - k);
-      for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: me.x + dir * 8 * s, y: me.y - nail.up * s, vx: rand(-9, 9) * s, vy: -rand(5, 11) * s, g: 45 * s, life: rand(200, 340), size: 0.5, color: SPARKS[i % 3], fade: 1 });
+      for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: me.x + dir * 9 * s, y: me.y - nail.up * s, vx: rand(-9, 9) * s, vy: -rand(5, 11) * s, g: 45 * s, life: rand(200, 340), size: 0.5, color: SPARKS[i % 3], fade: 1 });
       await animate(150, g, t => holdAt(me, lerp(STRUCK[0], RAISED[0], t), lerp(STRUCK[1], RAISED[1], t)));
       if (k === caught) return;
       await wait(60, g);
     }
-    fx.star(me.x + dir * 8 * s, me.y - 3 * s, 420);
+    fx.star(me.x + dir * 9 * s, me.y - 3 * s, 420);
     await wait(250, g);
   } finally {
     props.delete(nail);
