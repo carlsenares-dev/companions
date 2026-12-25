@@ -131,7 +131,7 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     try {
       if (!at) throw new Error(`There are ${MOST_ASIDE} damaged ones of ${id} already.`);
       storage.setItem(at, text);
-      try { keep(id, null); } catch (error) { storage.removeItem(at); throw error; }
+      keep(id, null);
       damaged.delete(KEY + id);
       damaged.set(at, id);
     } catch (error) {
