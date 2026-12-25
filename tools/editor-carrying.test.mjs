@@ -477,8 +477,10 @@ function mixed(without, has) {
   const plays = Array.from({ length: without + has }, (_, i) => animated(i < without ? person : nosed, 'idle', i + 1, { does() {} }).play);
   return { ...nosed, plays, picks: {} };
 }
+// The same as it was last used: with all of them, and without the nose.
+const unnosed = source => ({ ...source, front: person.front });
 function edit(t, source, more = {}) {
-  const page = openPage(), told = [], editor = createEditor(page.body, { source, used: one, name: 'Bo', check: async design => ({ design, notes: [] }), onChange: next => { told.push(next); }, ...more });
+  const page = openPage(), told = [], editor = createEditor(page.body, { source, used: unnosed(source), name: 'Bo', check: async design => ({ design, notes: [] }), onChange: next => { told.push(next); }, ...more });
   t.after(() => editor.destroy());
   const at = name => page.find(`[data-focus="${name}"]`), text = selector => page.find(selector)?.textContent ?? null;
   return { page, editor, told, at, text, line: () => text('.ed-preview .ed-words'), offered: () => until(() => at('carry:carry'), 'the offer') };
