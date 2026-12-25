@@ -76,7 +76,6 @@ export function createShowMe(rt) {
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
-      if (ownDance(me.design).includes(a.id)) continue;        // (it has only its switch: there is no step that shows it)
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
     if (home()) { add('home', null); add('out', null); }
@@ -236,7 +235,7 @@ export function createShowMe(rt) {
     const awake = () => { if (me.wakeRequest) { me.wakeRequest = false; return true; } return clockNow() > until; };
     await acts.sleep(g, awake, { minMs: 3000, bed });
   }
-  // One dance move on its own for two bars, to a beat only it hears.
+  // One dance move on its own for two bars, to a beat only it hears. (One somebody made for it goes on to the end of its round.)
   async function soloDance(g, move) {
     const t0 = clockNow(), beatMs = 60000 / together.BPM;
     const beat = { host: null, t0, beatMs, on: true, live: () => true,
@@ -282,10 +281,12 @@ export function createShowMe(rt) {
   // What it does for a key that it plays alone: one of the above, its own way to travel (one that
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
+    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
+    const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
+    if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
-    // (An animation somebody drew for it can rest in the skin it wears: plays.js.)
-    if (isPlayName(key) && !playsFor(me.design)?.playOf(me, key)) return g => { couldnt(g.me, 'skin'); return true; };
+    if (isPlayName(key) && !plays()) return rests;
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }

@@ -302,6 +302,9 @@ empty for one nobody has made anything for (on the website always). It throws fo
 - Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
   `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
   `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
+  it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
+  its end. Show me has each on its own, by its name in `does`.
 - Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
   dances that are on, then what is switched off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file

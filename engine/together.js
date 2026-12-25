@@ -10,10 +10,11 @@ import { travelTo, walkOn, arrive, baseOf } from './travel.js';
 import { surfaceBelow, FLOOR, floorY, castleLeft, floorRest, floorStretches, restsOnFloor } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
-import { can } from './catalog.js';
+import { can, ownDance } from './catalog.js';
 import { inTurn } from './arms.js';
 import { hooks, happyHop, goNear, standHere, unfold, fold } from './acts.js';
 import { asOne } from './pointer.js';
+import { isPlayName, playsFor } from './plays-here.js';
 
 // A smooth up-and-down over one beat (0 at the start and end of the beat, 1 in the middle).
 const hump = f => Math.sin(Math.PI * clamp((f - 0.1) / 0.8, 0, 1));
@@ -391,7 +392,33 @@ function calm(me, st) {
 // The beat `tempo` times as fast (slower, below 1): { n, f } as P.beat gives it.
 const slowBeat = (b, tempo) => { const at = (b.n + b.f) * tempo; return { n: Math.floor(at), f: at - Math.floor(at) }; };
 
-// only: one move for the whole dance instead of a new one every bar (for the gallery).
+// The moves somebody made for its dances (danceIn in plays.js), one at a time. ms: how long one of its beats lasts. only: the name of
+// the one to do, whatever its switch says; without it any that is on, and never the same twice running where there are two.
+function movesMade(me, ms, only) {
+  let on = null, name = null;                                 // the one it does now, and the name of the last one
+  const end = () => { on?.cutShort(me); on = null; };
+  const goesOn = beat => { if (on && (only || can(me, name)) && on.frame(me, { ...beat, ms })) return true; end(); return false; };
+  return {
+    isOn: () => !!on,
+    // Asked for every frame: false when none is on (any more).
+    goesOn,
+    // At the beginning of a bar: false when there is none that plays now.
+    begin(beat) {
+      const plays = playsFor(me.design), names = (only ? [only] : ownDance(me.design).filter(id => can(me, id))).filter(id => plays?.playOf(me, id));
+      const others = names.filter(id => id !== name);
+      if (!names.length) return false;
+      name = weighted(others.length ? others : names, () => 1);
+      on = plays.danceIn(plays.playOf(me, name));
+      return goesOn(beat);
+    },
+    end,
+  };
+}
+
+// A ready move and one somebody made for it take turns, the ready one first: who joins in the middle of a bar does that until the next
+// one. Without any made for it that is on it's a ready one every bar.
+// only: one move for the whole dance instead of a new one every bar (for the gallery). It can be the name of one somebody made: then
+// it lasts for endBeat of its own beats, and on to the end of the round it's in.
 export async function dance(g, P, endBeat = Infinity, only = null) {
   const me = g.me;
   standHere(me);
@@ -403,27 +430,35 @@ export async function dance(g, P, endBeat = Infinity, only = null) {
   // A slowpoke dances in slow motion: its moves go on a beat of its own, that much slower
   // ("danceTempo" in its moves: the sloth's), the host's lights and notes still on the music's.
   const tempo = me.design.moves?.danceTempo ?? 1;
+  const isMade = !!only && isPlayName(only), made = movesMade(me, P.beatMs / tempo, isMade ? only : null);
   let bar = -1, move = null, lastBeat = -1, lastStep = -1;
-  while (P.live()) {
-    await tick(g);
-    const b = P.beat(clockNow());
-    if (b.n >= endBeat) break;
-    const on = b.n !== lastBeat;
-    lastBeat = b.n;
-    const step = tempo === 1 ? b : slowBeat(b, tempo), onStep = step.n !== lastStep;
-    lastStep = step.n;
-    if (Math.floor(step.n / 4) !== bar) {
-      bar = Math.floor(step.n / 4);
-      calm(me, st);
-      const moves = movesFor(me, roomy), fresh = moves.filter(([m]) => m !== move);   // a different move each bar, if it has one
-      move = only || weighted(fresh.length ? fresh : moves, m => m[1])[0];
-      me.pose.eyes = chance(0.4) ? 'closed' : 'center';
+  try {
+    while (P.live()) {
+      await tick(g);
+      const b = P.beat(clockNow()), step = tempo === 1 ? b : slowBeat(b, tempo);
+      const wasMade = made.isOn(), goesOn = made.goesOn(step);
+      if (isMade ? !goesOn && step.n >= endBeat : b.n >= endBeat) break;
+      const on = b.n !== lastBeat, isBar = Math.floor(step.n / 4) !== bar;
+      let onStep = step.n !== lastStep;
+      lastBeat = b.n; lastStep = step.n; bar = Math.floor(step.n / 4);
+      // Another move with every bar. (One made for it goes on to its own end. When it has to stop before that, a ready one does the
+      // rest of the bar.)
+      if (!goesOn && (isBar || wasMade)) {
+        const isItsTurn = isBar && (only ? isMade : move && !wasMade);
+        calm(me, st);
+        me.pose.eyes = 'center';
+        if (!isItsTurn || !made.begin(step)) {
+          const moves = movesFor(me, roomy), fresh = moves.filter(([m]) => m !== move);   // a different move each bar, if it has one
+          move = (!isMade && only) || weighted(fresh.length ? fresh : moves, m => m[1])[0];
+          if (chance(0.4)) me.pose.eyes = 'closed';
+          onStep = true;
+        }
+      }
+      if (!made.isOn()) MOVES[move](me, step, onStep, st);
+      if (on && me === P.host) partyEffects(P, b);
     }
-    MOVES[move](me, step, onStep, st);
-    if (on && me === P.host) partyEffects(P, b);
-  }
+  } finally { made.end(); props.delete(light); }             // (the picture first: calm would have it shrink a pixel at a time)
   calm(me, st);
-  props.delete(light);
   if (me.anchor) applyRest(me, me.anchor);
 }
 
