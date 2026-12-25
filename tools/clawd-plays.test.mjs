@@ -128,10 +128,14 @@ for (const [how, cut] of Object.entries(CUTS)) test(`cut off at every picture, b
 test('in a duel his own attack is in his pictures, and both stand as ever after it', () => page(async (live, me) => {
   let over = null, on = 0;
   live.runtime.on('drawn', () => { if (pictureOf(me) >= 0) on++; else isBlock(me, 'in a duel'); });
-  live.runtime.showMe.play('clawd', 'fight.duel', { with: 'bit' }).then(answer => { over = answer; });
-  assert.ok(await live.until(() => duelOn(me), 900));
-  assert.ok(await live.until(() => over, 6000));
-  await live.step(60);
+  // (It comes once or twice a duel, but not in one he loses before he gets to it.)
+  for (let i = 0; i < 4 && !on; i++) {
+    over = null;
+    live.runtime.showMe.play('clawd', 'fight.duel', { with: 'bit' }).then(answer => { over = answer; });
+    assert.ok(await live.until(() => duelOn(me), 900));
+    assert.ok(await live.until(() => over, 6000));
+    await live.step(60);
+  }
   assert.deepEqual([over.played, on > 0, [me.shape.bw, me.shape.bh, me.shape.leg]], [true, true, SHAPES.front]);
 }, { more: ['bit'] }));
 

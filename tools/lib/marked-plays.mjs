@@ -10,7 +10,7 @@
 //     begin(id, moment)        it does that now. { over, answer, x }: whether it is over, what came of it, where it was going
 //     told(id)                 its `own` changes so far
 //     broken(id, animation, how)   from now on that animation throws: 'asked' whenever the companion looks at it, 'drawn' only while
-//                              its picture is drawn. (Not where it is only laid in: what a file has in it can't throw there.) Answers a function that makes it whole again
+//                              its picture is drawn, or measured in a duel just before that. (Not where it is only laid in: what a file has in it can't throw there.) Answers a function that makes it whole again
 //     looksLike(me)            how it stands there, in words that can be compared: size, turn, pose, colors, where its feet are
 import { design as read, startLive } from '../live-runtime.mjs';
 import { asDrawing } from '../../engine/block.js';
@@ -50,10 +50,12 @@ const plain = value => (typeof value === 'function' ? 'a function' : typeof valu
 
 // Whether it is laid in just now: that also happens where another one has thrown and is taken out.
 const LAYS = /runtime\/(own|follow-own)\.js/;
-function laying() {
+// Whether the two of a duel are being kept apart: that looks at the picture first, and then it's drawn as it was kept.
+const APART = /engine\/bodies\.js/;
+function within(files) {
   const { stackTraceLimit } = Error;
   Error.stackTraceLimit = 60;
-  try { return LAYS.test(new Error().stack); } finally { Error.stackTraceLimit = stackTraceLimit; }
+  try { return files.test(new Error().stack); } finally { Error.stackTraceLimit = stackTraceLimit; }
 }
 
 export async function stand(ids, run, { designs = {}, options = {}, throws = false, ...more } = {}) {
@@ -81,7 +83,7 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
     broken(id, animation, how = 'asked') {
       const { design } = all[id], play = design.plays.find(({ id: which }) => which === animation);
       let on = true;
-      const say = () => { if (on && !calls && (how === 'asked' || drawing) && !laying()) throw new Error(`broken when ${how}`); };
+      const say = () => { if (on && !calls && (how === 'asked' || drawing || within(APART)) && !within(LAYS)) throw new Error(`broken when ${how}`); };
       const spoil = (it, key) => { const value = it[key]; Object.defineProperty(it, key, { configurable: true, enumerable: true, get() { say(); return value; } }); };
       if (how === 'asked') spoil(play, 'steps');
       else {

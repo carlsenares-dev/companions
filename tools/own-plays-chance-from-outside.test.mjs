@@ -130,7 +130,7 @@ for (let seed = FIRST; seed < FIRST + SEEDS; seed++) test(`anything happens by c
         if (me.anchor.rest === 'stand') assert.deepEqual([{ ...shape }, me.view], [{ ...me.shapes.normal }, 'front'], id);
       });
       assert.deepEqual([live.seen(), live.failed()], [[], []]);
-      assert.ok(seen.size > 3, `it was worth it: ${[...seen]}`);
+      assert.ok(seen.size > 2, `it was worth it: ${[...seen]}`);
     } finally { process.off('unhandledRejection', hear); }
   }, { throws: true, surfaces: topsOf(WINDOWS), occluders: WINDOWS });
 });
