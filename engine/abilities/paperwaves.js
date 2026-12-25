@@ -7,7 +7,7 @@ import { wet } from './water.js';
 
 // The water's colors, foam to deep (its paper's letters would make it red).
 export const SEA = ['#F2FFFF', '#A6EAF6', '#3FB9E2', '#1C77BA', '#0E3E78'];
-const HALF = 14;                 // how far the water reaches either side of the boat, its pixels
+const HALF = 12;                 // how far the water reaches either side of the boat, its pixels
 
 // The water under `me`, in front of its hull. `level` 0..1: how much of it there is.
 export function wavesProp(me) {

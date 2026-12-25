@@ -23,22 +23,19 @@ import { roomBeside } from './roombeside.js';
 
 // ---------- the bush ----------
 const BUSH = sprite(`
-........g......g.........
-...g...gGg....gGg....g...
-..gGg..gGLGggGGLGg..gGg..
-.gGLGggGLGGGGGGLGGggGLGg.
-.GLGGGGGGGGdGGGGGGGGGGGGd
-gGGGGdGGGLGGGGdGLGGGGGdGG
-GGLGGGGGdGGGRGGGGGdGGLGGd
-GGGGRGGGGGGLGGGLGGGGGGGGd
-dGGGGGGLGGGGGGdGGGGRGGdGd
-GdGLGdGGGGRGGGGGGLGGGGGdd
-dGGGGGGGLGGGdGGGGdGGGLGdd
-.ddGdGGdGGGdGGGdGGGdGddd.
-`, { g: '#4C8F55', G: '#3F7F4B', L: '#74B765', d: '#2D5F3C', R: '#D9483F' }, -12, -12);
-const BUSH_W = 25, BUSH_H = 12, LEAVES = ['#74B765', '#4C8F55', '#3F7F4B'];
+.....g.......g.....
+..g.gGg..g..gGg.g..
+.gGgGLGggGggGLGgGg.
+gGLGGGGGGLGGGGGLGGd
+GGGGdGRGGGGGdGGGGGd
+GLGGGGGGLGGRGGGLGdG
+dGGRGGdGGGGGGdGGGGd
+GdGGLGGGGdGLGGGRGdd
+.ddGdGGdGGdGGdGddd.
+`, { g: '#4C8F55', G: '#3F7F4B', L: '#74B765', d: '#2D5F3C', R: '#D9483F' }, -9, -9);
+const BUSH_W = 19, BUSH_H = 9, LEAVES = ['#74B765', '#4C8F55', '#3F7F4B'];
 const DUCKED = 0.42;             // how far it ducks behind the bush: nothing of it shows (me.sink)
-const TIPTOE = 5;                // how far it stretches to look over the leaves, its pixels
+const TIPTOE = 4;                // how far it stretches to look over the leaves, its pixels
 
 // A bush at a place found by roomBeside: it grows up out of the ground (k 0..1) and rustles (shake).
 function bushProp(me, at) {
@@ -54,19 +51,19 @@ function bushProp(me, at) {
 // Leaves flying up out of it.
 function leaves(me, bush, n) {
   const s = me.s;
-  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: bush.x + rand(-7, 7) * s, y: bush.y - rand(6, 11) * s, vx: rand(-9, 9) * s, vy: -rand(6, 15) * s, g: 38 * s,
+  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: bush.x + rand(-6, 6) * s, y: bush.y - rand(4, 8) * s, vx: rand(-9, 9) * s, vy: -rand(6, 15) * s, g: 38 * s,
     life: rand(420, 700), size: rand(0.6, 1), color: pick(LEAVES), fade: 1 });
 }
 
 // Room for the bush beside it with nobody in it, on either side; or null.
 function placeForBush(me) {
-  const empty = at => at && !cast.some(o => o !== me && o.alpha > 0 && Math.abs(o.x - at.x) < 18 * me.s && Math.abs(o.y - me.y) < 24 * me.s);
+  const empty = at => at && !cast.some(o => o !== me && o.alpha > 0 && Math.abs(o.x - at.x) < 14 * me.s && Math.abs(o.y - me.y) < 20 * me.s);
   const side = Math.random() < 0.5 ? 1 : -1;
-  return [side, -side].map(prefer => roomBeside(me, BUSH_W, { gap: 4, prefer })).find(empty) || null;
+  return [side, -side].map(prefer => roomBeside(me, BUSH_W, { gap: 3, prefer })).find(empty) || null;
 }
 
 // ---------- the camera ----------
-const HALF = { w: 14, h: 11 };   // from the middle of the viewfinder to its corners, its pixels
+const HALF = { w: 11, h: 9 };    // from the middle of the viewfinder to its corners, its pixels
 const DARK = '#2B2B33', LIGHT = '#FFFFFF', RED = '#E5383B';
 
 // A viewfinder around (x, y): four corners (each a dark line with a light one inside it, so it shows
@@ -131,7 +128,7 @@ function photoProp(me, x, y, dir) {
 // Bits of it left behind in the air as it tears off, in the colors of its fur and wings.
 function streak(me, dir) {
   const s = me.s;
-  for (const k of ['F', 'L', 'W', 'w', 'e']) fx.emit({ kind: 'square', x: me.x - dir * rand(2, 10) * s, y: me.y - rand(3, 13) * s, vx: dir * rand(4, 16) * s,
+  for (const k of ['F', 'L', 'W', 'w', 'e']) fx.emit({ kind: 'square', x: me.x - dir * rand(2, 8) * s, y: me.y - rand(2, 10) * s, vx: dir * rand(4, 16) * s,
     life: rand(160, 300), size: rand(0.7, 1.1), color: me.look.color('@' + k, 0, 0, clockNow()), shrink: true, fade: 0.9 });
 }
 
@@ -154,7 +151,7 @@ export default {
       p.eyes = 'closed';
       await wait(650, g);
       // Someone's found it! The viewfinder closes in, hunts for the focus, and has it.
-      finder = finderProp(me, me.x, me.y - 10 * s);
+      finder = finderProp(me, me.x, me.y - 8 * s);
       const zooms = [1.5, 1.12, 1.24, 1];
       for (let k = 1; k < zooms.length; k++) {
         await animate(260, g, t => { finder.corners = Math.max(finder.corners, t); finder.zoom = lerp(zooms[k - 1], zooms[k], easeInOut(t)); });
@@ -169,16 +166,16 @@ export default {
       hopPose(me, dir, 'leap');
       const x0 = me.x;
       finder.flash = 1;
-      fx.star(finder.x, finder.y - 8 * s, 420);
+      fx.star(finder.x, finder.y - 6 * s, 420);
       await animate(bush ? 170 : 110, g, t => {
         finder.flash = 1 - 0.25 * t;
-        if (bush) me.x = lerp(x0, bush.x, t); else { me.x = x0 + dir * 7 * s * t; me.alpha = 1 - t; }
+        if (bush) me.x = lerp(x0, bush.x, t); else { me.x = x0 + dir * 6 * s * t; me.alpha = 1 - t; }
         streak(me, dir);
       });
       if (bush) { me.sink = DUCKED; leaves(me, bush, 12); }
       hopPose(me, 0, 'normal');
       p.eyes = 'center';
-      feather(me);
+      feather(me, [4, 12]);
       photo = photoProp(me, finder.x, finder.y, dir);
       photo.alpha = 0;
       await hide(420, t => {
@@ -191,7 +188,7 @@ export default {
       // The picture develops: a blur.
       await hide(1100, t => { photo.ready = easeInOut(t); photo.rot = 0.06 * Math.sin(t * Math.PI * 2); });
       await hide(500);
-      const up = photo.y, over = up - 16 * s;
+      const up = photo.y, over = up - 14 * s;
       const lift = t => { photo.y = lerp(up, over, easeInOut(t)); };
       if (bush) {
         // Two antlers come up out of the leaves. Twigs, surely.
@@ -204,7 +201,7 @@ export default {
         await hide(180, t => { me.jump = TIPTOE * s * (1 - t); });
         me.jump = 0;
         leaves(me, bush, 6);
-        await hop(g, here, { over: 8, ms: 460, crouch: 90, land: 120 });
+        await hop(g, here, { over: 7, ms: 460, crouch: 90, land: 120 });
       } else {
         await hide(700, lift);
         const at = here();
@@ -218,7 +215,7 @@ export default {
       p.eyes = 'up';
       await animate(900, g, t => { photo.rot = 0.05 * Math.sin(t * Math.PI * 2); if (bush) bush.k = 1 - easeInOut(clamp(t * 1.6, 0, 1)); });
       p.eyes = 'closed';
-      fx.heart(me.x, me.y - 19 * s, s);
+      fx.heart(me.x, me.y - 15 * s, s);
       await animate(300, g, t => { me.jump = 4 * 2 * s * t * (1 - t); });
       me.jump = 0;
       await animate(500, g, t => { photo.alpha = 1 - t; });

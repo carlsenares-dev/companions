@@ -76,7 +76,7 @@ export default {
     }
     // ...and down it flutters.
     const below = surfaceBelow(me.x, me.y + 1, undefined, undefined, l => fits(me, l)), q = below.g;
-    const land = { ledge: below.ledge, dx: clamp(me.x, q.x1 + 9 * s, Math.max(q.x1 + 9 * s, q.x2 - 9 * s)) - q.x1, rest: 'stand' };
+    const land = { ledge: below.ledge, dx: clamp(me.x, q.x1 + 7 * s, Math.max(q.x1 + 7 * s, q.x2 - 7 * s)) - q.x1, rest: 'stand' };
     await flutterTo(land, g);
     if (spotPoint(me, land)) arrive(me, land);
     p.eyes = 'center';

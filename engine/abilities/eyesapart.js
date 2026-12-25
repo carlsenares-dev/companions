@@ -11,7 +11,7 @@ import * as fx from '../particles.js';
 import { takeWax, giveBack, drifting, glassPoint, waxColor } from './waxwork.js';
 import { MID } from './waxblobs.js';
 
-const R = 2.35;                  // how big each half is
+const R = 1.65;                  // how big each half is
 
 export default {
   label: 'Loses sight of its other eye',
@@ -28,21 +28,21 @@ export default {
     try {
       p.eyes = 'up'; await wait(600, g);
       p.eyes = 'center'; q.mouth = 'flat';
-      q.blobs[5] = { ...q.blobs[0], r: 3, w: 1 };
-      at.a = { x: MID - 0.8, y: 8.6, r: 2.6 }; at.b = { x: MID + 1, y: 12, r: 2.6 };
+      q.blobs[5] = { ...q.blobs[0], r: 2.2, w: 1 };
+      at.a = { x: MID - 0.6, y: 6.2, r: 1.9 }; at.b = { x: MID + 0.7, y: 8.8, r: 1.9 };
       await wait(420, g);
       // Apart.
       q.eyes = [one, two]; q.mouth = 'oh'; q.mouthOn = 5;
-      at.a = { x: MID - 0.2, y: 5.4, r: R }; at.b = { x: MID + 2, y: 12.8, r: R };
+      at.a = { x: MID - 0.2, y: 4.3, r: R }; at.b = { x: MID + 1.3, y: 9.1, r: R };
       await look('wide', 'wide', 900);
       await look('left', 'right', 750);
       await look('right', 'left', 650);
       await look('up', 'down', 650);
       // Past each other, each looking the wrong way.
-      at.a = { x: MID - 3, y: 12.8, r: R }; at.b = { x: MID + 0.8, y: 6, r: R };
+      at.a = { x: MID - 2.2, y: 9.1, r: R }; at.b = { x: MID + 0.6, y: 4.5, r: R };
       await look('up', 'down', 1500);
       await look('left', 'right', 800);
-      at.a.y = 11.6; Object.assign(at.b, { x: MID + 3, y: 11.6 });
+      at.a.x = MID - 2.4; at.a.y = 8.4; Object.assign(at.b, { x: MID + 2.4, y: 8.4 });
       await look('left', 'right', 1000);
       await look('right', 'right', 350);
       await look('right', 'left', 300);
@@ -50,14 +50,14 @@ export default {
       await wait(420, g);
       one.look = 'right'; two.look = 'left';
       q.ms = 170;
-      at.a = { x: MID - 1.6, y: 10.2, r: 2.6 }; at.b = { x: MID + 1.6, y: 11.6, r: 2.6 };
+      at.a = { x: MID - 1.4, y: 7.4, r: 1.9 }; at.b = { x: MID + 1.4, y: 8.5, r: 1.9 };
       await wait(420, g);
       q.mouth = 'grin'; q.mouthOn = 0;
-      for (const d of [-3, 0, 3]) { const spot = glassPoint(me, MID + d, 0); fx.emit({ kind: 'square', x: spot.x, y: spot.y, vx: d * me.s, vy: -9 * me.s, g: 26 * me.s, life: 480, size: 0.9, color: waxColor(me, d ? 'L' : 'W'), fade: 1 }); }
+      for (const d of [-2, 0, 2]) { const spot = glassPoint(me, MID + d, 0); fx.emit({ kind: 'square', x: spot.x, y: spot.y, vx: 1.5 * d * me.s, vy: -9 * me.s, g: 26 * me.s, life: 480, size: 0.9, color: waxColor(me, d ? 'L' : 'W'), fade: 1 }); }
       one.look = two.look = 'center';
       await wait(900, g);
       // One of them is higher than the other. A shake, and it's right.
-      for (let k = 0; k < 5; k++) { q.push = { x: k % 2 ? 1.6 : -1.6, y: 0 }; one.shut = two.shut = true; await wait(80, g); }
+      for (let k = 0; k < 5; k++) { q.push = { x: k % 2 ? 1.2 : -1.2, y: 0 }; one.shut = two.shut = true; await wait(80, g); }
       q.push = { x: 0, y: 0 };
       at.a = at.b = null; q.more = 5; q.blobs.length = 5;
       q.eyes = 'face'; q.mouth = 'grin'; p.eyes = 'center';

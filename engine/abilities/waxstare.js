@@ -21,7 +21,7 @@ function blot(x, y, r, u, color, alpha) {
 }
 export function spotsOn(me, at) {
   const t0 = clockNow(), light = { kind: 'waxlight', owner: me, k: 0, out: 0, drawFront(now) {
-    const from = glassPoint(me, MID, 10), to = at(), s = me.s;
+    const from = glassPoint(me, MID, 8), to = at(), s = me.s;
     for (const [phase, r, ch] of SPOTS) {
       const a = ((now - t0) / 2600 + phase) * Math.PI * 2, x = to.x + Math.sin(a) * 7 * s, y = to.y + Math.cos(a * 0.5 + phase * 9) * 5 * s;
       blot(lerp(from.x, x, light.k), lerp(from.y, y, light.k), r, s, waxColor(me, ch), 0.42 * Math.min(1, light.k * 3) * (1 - light.out));
@@ -40,7 +40,7 @@ export default {
     const q = takeWax(g, { ms: 200 });
     // Its face goes up and down, up and down.
     const t0 = clockNow();
-    q.aim = (b, i, now) => (i === 0 ? { ...b, x: MID, y: 10 + 2 * Math.sin((now - t0) / (duel ? 130 : 330)) } : b);
+    q.aim = (b, i, now) => (i === 0 ? { ...b, x: MID, y: 7.1 + 1.3 * Math.sin((now - t0) / (duel ? 130 : 330)) } : b);
     let light = null;
     try {
       p.eyes = side(); q.mouth = 'flat';
@@ -59,12 +59,12 @@ export default {
       if (duel) { await animate(160, g, t => { light.out = t; }); return; }
       // It has been looking, too.
       p.eyes = 'closed'; q.mouth = 'oh';
-      q.aim = (b, i) => (i === 0 ? { ...b, x: MID, y: 12.2 } : b); q.ms = 420;
+      q.aim = (b, i) => (i === 0 ? { ...b, x: MID, y: 8.4 } : b); q.ms = 420;
       await animate(1300, g, t => { light.out = t; });
       props.delete(light);
-      fx.zed(me.x + 5 * s, me.y - 19 * s, s);
+      fx.zed(me.x + 4 * s, me.y - 15 * s, s);
       await wait(700, g);
-      p.eyes = 'wide'; q.ms = 90; q.push = { x: 0, y: -1.4 };
+      p.eyes = 'wide'; q.ms = 90; q.push = { x: 0, y: -1 };
       await wait(330, g);
       p.eyes = 'center';
       await drifting(g, q, 500);
