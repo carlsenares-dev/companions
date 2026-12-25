@@ -10,7 +10,7 @@ import { openUp, snapShut, shutter, mouthOf } from './diskparts.js';
 
 // File names stay as they are in every language.
 const NAMES = ['final', 'final 2', 'final 2 new', 'REALLY final'];
-const PAGE = ['WWWWWe.', 'WWWWWee', 'W-----W', 'WWWWWWW', 'W---WWW', 'WWWWWWW', 'W-----W', 'WWWWWWW', 'WWWWWWW'];
+const PAGE = ['WWWWe.', 'WWWWee', 'W----W', 'WWWWWW', 'W--WWW', 'W----W', 'WWWWWW'];
 const INK = { W: '#FFFFFF', e: '#C9D3E0', '-': '#9AA7B8' };
 
 // The page: x, y (its middle), k (its size, 0..1), marks: what has been added to it.
@@ -22,7 +22,7 @@ function page(me) {
     const cell = (c, r, color) => { ctx.fillStyle = color; const x = Math.round(L + c * u), y = Math.round(T + r * u); ctx.fillRect(x, y, Math.round(L + (c + 1) * u) - x, Math.round(T + (r + 1) * u) - y); };
     PAGE.forEach((row, r) => [...row].forEach((ch, c) => { if (INK[ch]) cell(c, r, INK[ch]); }));
     // Red pencil, a little more every time.
-    const red = [[1, 4], [2, 4], [3, 4], [5, 3], [5, 4], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [4, 1], [3, 1]];
+    const red = [[1, 4], [2, 4], [4, 3], [4, 4], [1, 6], [2, 6], [3, 6], [4, 6], [3, 1], [2, 1]];
     for (const [c, r] of red.slice(0, prop.marks * 3)) cell(c, r, '#E5483F');
   } };
   props.add(prop);
@@ -36,7 +36,7 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
-    const sheet = page(me), side = Math.random() < 0.5 ? -1 : 1, held = () => ({ x: me.x + side * 13 * s, y: me.y - 7 * s });
+    const sheet = page(me), side = Math.random() < 0.5 ? -1 : 1, held = () => ({ x: me.x + side * 11 * s, y: me.y - 6 * s });
     const fly = (ms, out) => animate(ms, g, t => { const a = mouthOf(me), b = held(), k = out ? t : 1 - t; sheet.x = lerp(a.x, b.x, k); sheet.y = lerp(a.y, b.y, k) - Math.sin(k * Math.PI) * 5 * s; sheet.k = 0.2 + 0.8 * k; });
     const aside = side > 0 ? 'right' : 'left';
     try {

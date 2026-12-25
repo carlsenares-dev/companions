@@ -8,6 +8,7 @@
 //                 flights are shorter than a round: each goes on in the pictures where the last one ended, so all of them
 //                 come by. (In the app every trip begins with the first.)
 //   sleeping      it falls asleep once, and stays so
+//   dancing       to the beat of a party, one move after the other, each a bar or a whole round. (There a ready one comes between two)
 //   a bug         a fresh one each time, and it stands where there is room for that. The bug hurries, and nobody hops for joy
 //                 afterwards, or there would be hardly anything to see of the pictures
 //
@@ -36,7 +37,9 @@ import { Cancelled, clamp, isCurrent, tick, wait } from '../engine/core.js';
 import { clear } from '../engine/particles.js';
 import { pestAppears, spawnPest } from '../engine/pests.js';
 import { edgesOf, mirrors, playName, plays, roundMs, startOf } from '../engine/play-pictures.js';
+import { danceIn } from '../engine/plays.js';
 import { stoppable } from '../engine/pointer.js';
+import { BPM } from '../engine/together.js';
 import { fallDown, travelTo, walkOn } from '../engine/travel.js';
 import { airSpot } from '../engine/wander.js';
 import { FLOOR } from '../engine/world.js';
@@ -121,6 +124,15 @@ const ROUND = {
   async idle(g, play) {
     await ability(playName(g.me.design, play)).idle(g);
     await wait(REST, g);
+  },
+
+  // (Each has a beat of its own, which begins with its first picture. It may have to turn before that, and one that begins at a later
+  // picture is over in the middle of a bar.)
+  async dance(g, play) {
+    const c = g.me, its = danceIn(play), ms = 60000 / BPM / (c.design.moves?.danceTempo ?? 1);
+    let from = 0;
+    const beat = () => { if (!lookOn(c, play)) from = clockNow(); const at = (clockNow() - from) / ms, n = Math.floor(at); return { n, f: at - n, ms }; };
+    try { while (its.frame(c, beat())) await tick(g); } finally { its.cutShort(c); }
   },
 
   async walk(g, play, at, goesOn) {

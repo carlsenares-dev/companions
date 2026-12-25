@@ -52,7 +52,7 @@ export default {
           for (const c of [-1, 0, 1]) fx.emit({ kind: 'square', x: me.x + c * s, y: me.y, life: 700, size: 0.8, color: GOLD[1 + (c & 1)], fade: 0.9 });
         }
         glint(me);
-        if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + dir * rand(4, 9) * s, y: me.y - rand(4, 18) * s, vx: -dir * rand(30, 50) * s,
+        if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + dir * rand(4, 9) * s, y: me.y - rand(3, 14) * s, vx: -dir * rand(30, 50) * s,
           life: 260, size: 0.5, color: pick(WIND), fade: 0.7 });
       });
     } finally {

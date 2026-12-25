@@ -33,8 +33,8 @@ const ICON_MARGIN: f64 = 100.0 / 1024.0;
 pub(super) enum Shows {
     /// Away (outside every screen) or not all on one.
     Hidden,
-    /// Moved since the last look: showing or hiding.
-    Sliding,
+    /// Moved since the last look: showing or hiding. Its frame, if any of it is on a screen.
+    Sliding(Option<Rect>),
     /// On a screen and still, at this frame.
     Shown(Rect),
 }
@@ -42,7 +42,7 @@ pub(super) enum Shows {
 /// Whether the Dock shows, from its list's frame now and at the last look.
 pub(super) fn shows(last: Option<Rect>, now: Rect, screens: &[Rect]) -> Shows {
     if last != Some(now) {
-        Shows::Sliding
+        Shows::Sliding(screens.iter().any(|s| s.intersect(&now).is_some()).then_some(now))
     } else if !now.is_empty() && screens.iter().any(|s| s.contains(&now)) {
         Shows::Shown(now)
     } else {
@@ -225,11 +225,12 @@ mod tests {
         let hidden = Rect::new(200, 982, 1300, 1042);
         assert_eq!(shows(Some(hidden), hidden, &[SCREEN]), Shows::Hidden);
         let steps = [Rect::new(200, 950, 1300, 1010), Rect::new(200, 920, 1300, 980), Rect::new(200, 915, 1300, 975)];
-        assert_eq!(shows(Some(hidden), steps[0], &[SCREEN]), Shows::Sliding);
-        assert_eq!(shows(Some(steps[1]), steps[2], &[SCREEN]), Shows::Sliding);
+        assert_eq!(shows(Some(hidden), steps[0], &[SCREEN]), Shows::Sliding(Some(steps[0])));
+        assert_eq!(shows(Some(steps[1]), steps[2], &[SCREEN]), Shows::Sliding(Some(steps[2])));
+        assert_eq!(shows(Some(steps[0]), hidden, &[SCREEN]), Shows::Sliding(None));
         assert_eq!(shows(Some(steps[2]), steps[2], &[SCREEN]), Shows::Shown(steps[2]));
         // The first look can't tell yet.
-        assert_eq!(shows(None, steps[2], &[SCREEN]), Shows::Sliding);
+        assert_eq!(shows(None, steps[2], &[SCREEN]), Shows::Sliding(Some(steps[2])));
     }
 
     #[test]

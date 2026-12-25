@@ -419,11 +419,13 @@ test('its animations: 16, each once and each right; what is picked can be of one
   await lost('one twice', s => { s.plays = [PLAY(2), PLAY(2, { name: 'Another' }), PLAY(3)]; }, s => assert.deepEqual(s.plays, [PLAY(2), PLAY(3)]));
   for (const wrong of [null, 7, {}, [], PLAY(4, { id: 'bit' }), PLAY(4, { as: 'constructor' }), PLAY(4, { pictures: [{ art: ['zz'], ms: 100 }] })]) await lost(JSON.stringify(wrong), s => { s.plays.push(wrong); }, (s, was) => assert.deepEqual(s.plays, was.plays));
   await lost('something more in one', s => { s.plays[0].more = 1; }, (s, was) => assert.deepEqual(s.plays, was.plays));
-  await fine('all picked', s => { s.picks = { walk: ID, fly: ID, sleep: ID, attack: ID, idle: [ID] }; }); await fine('nothing picked', s => { s.picks = {}; });
+  await fine('all picked', s => { s.picks = { walk: ID, fly: ID, sleep: ID, attack: ID, idle: [ID], dance: [ID] }; }); await fine('nothing picked', s => { s.picks = {}; });
   for (const as of ['walk', 'fly', 'sleep', 'attack']) for (const wrong of [null, 'bit', 7, [ID]]) await lost(`${as} ${wrong}`, s => { s.picks[as] = wrong; }, (s, was) => assert.deepEqual(s.picks, as === 'attack' ? { idle: was.picks.idle } : was.picks));
-  for (const wrong of ['bit', null, ID]) await lost(`idle ${wrong}`, s => { s.picks.idle = [ID, wrong]; }, s => assert.deepEqual(s.picks.idle, [ID]));
+  for (const as of ['idle', 'dance']) for (const wrong of ['bit', null, ID]) await lost(`${as} ${wrong}`, s => { s.picks[as] = [ID, wrong]; }, s => assert.deepEqual(s.picks[as], [ID]));
   await lost('idle as a text', s => { s.picks.idle = ID; }, (s, was) => assert.deepEqual(s.picks, { attack: was.picks.attack }));
-  for (const as of ['dance', '__proto__', 'constructor']) await lost(as, s => { s.picks = extra(s.picks, as); }, (s, was) => assert.deepEqual(s.picks, was.picks));
+  await lost('a dance as a text', s => { s.picks.dance = ID; }, (s, was) => assert.deepEqual(s.picks, was.picks));
+  for (const as of ['idle', 'dance']) { const of = n => Array.from({ length: n }, (_, i) => PLAY(i + 1).id); await fine(`twelve of ${as}`, s => { s.picks[as] = of(12); }); await lost(`thirteen of ${as}`, s => { s.picks[as] = of(13); }, s => assert.deepEqual(s.picks[as], of(12))); }
+  for (const as of ['party', '__proto__', 'constructor']) await lost(as, s => { s.picks = extra(s.picks, as); }, (s, was) => assert.deepEqual(s.picks, was.picks));
 });
 
 test('a source is read into new objects, and nothing in the given file is changed', async () => {

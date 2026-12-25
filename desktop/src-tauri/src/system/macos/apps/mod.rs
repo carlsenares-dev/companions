@@ -137,7 +137,7 @@ struct Found {
     /// Per window: its spots and where it was when they were found.
     windows: HashMap<u64, Placed>,
     desktop: Vec<Spot>,
-    /// The Dock while it shows: its frame and its icons.
+    /// The Dock while it shows or slides: its frame, and its icons while it holds still.
     dock: Option<(Rect, Vec<Spot>)>,
 }
 
@@ -175,7 +175,7 @@ impl Apps {
 
     /// Puts into the snapshot the spots as `spots::choose` keeps them: those of its windows
     /// moved with them (a window that changed size has none until it was looked at again), the
-    /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows.
+    /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows or slides.
     pub(super) fn place(&self, snapshot: &mut Snapshot) {
         let found = Arc::clone(&self.shared.lock().found);
         place(&found, snapshot, &self.control.rules());
@@ -879,7 +879,7 @@ impl Looker {
         // While it slides, every pass; else now and then (a Dock that stays up changes only
         // when items come or go, which it says).
         let every = match dock.state {
-            Shows::Sliding => Duration::ZERO,
+            Shows::Sliding(_) => Duration::ZERO,
             _ if bar.auto_hide => DOCK_IDLE * factor(self.control.pace()),
             _ => cadence.taskbar,
         };
@@ -908,7 +908,7 @@ impl Looker {
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
         let dock = self.dock.as_ref().and_then(|d| match d.state {
-            Shows::Shown(frame) => Some((frame, d.spots(S))),
+            Shows::Shown(frame) | Shows::Sliding(Some(frame)) => Some((frame, d.spots(S))),
             _ => None,
         });
         Found { windows, desktop: self.desktop.clone(), dock }
@@ -938,7 +938,7 @@ impl Looker {
         let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
         let dock = self.dock.as_ref().map(|d| match d.state {
             Shows::Hidden => "hidden",
-            Shows::Sliding => "sliding",
+            Shows::Sliding(_) => "sliding",
             Shows::Shown(_) => "shown",
         });
         let entry = serde_json::json!({

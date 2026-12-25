@@ -108,7 +108,8 @@ export async function open(name, ids, { on = 'floor', at = 0.5, n = 1, options =
   cast.forEach((me, i) => {
     const ledge = (i === 0 && discoverLedges().find(l => l.id === on)) || FLOOR, g = ledge.geom();
     const x = [at].flat()[i] ?? (i + 0.5) / cast.length;
-    arrive(me, { ledge, dx: (g.x2 - g.x1) * x, rest: 'stand' }); snapShape(me);
+    // (In a run of its own: one that has just set off for a better place would go on.)
+    runtime.commands.run(me, async () => { arrive(me, { ledge, dx: (g.x2 - g.x1) * x, rest: 'stand' }); snapShape(me); });
   });
   await pump(5);
   return { runtime, saved, pump, set world(w) { current = w; }, get world() { return current; }, close: () => runtime.destroy() };

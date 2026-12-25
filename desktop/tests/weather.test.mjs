@@ -52,10 +52,13 @@ test('a choice in the settings window reaches every monitor, with the one time i
   const second = await weatherOf(settings);
   assert.ok(second.started > first.started);
   await everywhere(second);
+  // More snow now, twice: each page hears how much more there is of the shower that is on.
+  for (const more of [1, 2]) { assert.equal(await settings.evaluate('__companions.runtime.commands.moreSnow()'), true); await everywhere({ ...second, more }); }
+  assert.equal(app.kept.store['weather.more'], `${second.started}:2`);
   await choose({ often: 'often' });
-  await everywhere({ ...second, often: 'often' });
-  assert.deepEqual(sent(), [['settings', 'weather.started'], ['settings', 'weather'], ['settings', 'weather.started'], ['settings', 'weather.often']], 'no overlay saves anything');
-  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), balls: true, bottom: false }, { ...second, often: 'often' });
+  await everywhere({ ...second, more: 2, often: 'often' });
+  assert.deepEqual(sent(), [['settings', 'weather.started'], ['settings', 'weather'], ['settings', 'weather.started'], ['settings', 'weather.more'], ['settings', 'weather.more'], ['settings', 'weather.often']], 'no overlay saves anything');
+  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), more: 0, piles: 'slowly', balls: true, bottom: false }, { ...second, often: 'often' });
 
   // The frames follow it, and it can ask whether the computer saves power.
   await plan(overlays[0], `plan.level = () => 'fast';`);
@@ -73,7 +76,7 @@ test('a choice in the settings window reaches every monitor, with the one time i
   await overlays[1].until(`document.getElementById('stage').style.visibility === 'hidden'`);
   const asked = () => plan(overlays[1], 'return calls.length;'), before = await asked();
   await choose({ kind: 'off' });
-  await everywhere({ ...second, kind: 'off', often: 'often' });
+  await everywhere({ ...second, more: 2, kind: 'off', often: 'often' });
   await sleep(300);
   assert.equal(await asked(), before);
   overlays[1].send({ type: 'resume', stretch: 1 });
@@ -89,9 +92,44 @@ test('weather saved from the last time begins by itself, on a page with somebody
   const { app, overlays } = await start(t, standIn, { weather: 'snow', 'weather.often': 'rarely', 'weather.started': '1234' });
   for (const win of overlays) {
     await level(win, 'active');
-    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, balls: true, bottom: false }]]);
+    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false }]]);
   }
   assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
+});
+
+// Snow lies on one window and behind another. A frame that comes late, at the pace of a page where all rest, shows it in front of that one.
+test('while windows move, the frames come at the fast rate if snow can be seen, and as before if none can', { timeout: 120000 }, async t => {
+  const { app, overlays: [win] } = await start(t, standIn, { weather: 'snow' });
+  const world = l => ({ viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [{ id: 'win:1f', z: 1, l, t: 300, r: l + 400, b: 600 }] });
+  const quick = () => win.evaluate('__companions.pacer.stats.levels.fast'), seen = () => win.evaluate('__companions.runtime.inspect.weatherLevel()');
+  await plan(win, `plan.level = () => 'still';`);
+  win.send({ type: 'world', world: world(300) });
+  // (Bit comes down to that floor first.)
+  await sleep(300);
+  await win.until(`__companions.runtime.inspect.cast.every(me => !me.moving)`, 'Bit stands');
+  await sleep(300);
+  await level(win, 'still');
+  for (const [heaps, more] of [[0, false], [1, true]]) {
+    await plan(win, `plan.counts = () => ({ heaps: ${heaps} });`);
+    const before = await quick();
+    for (let i = 1; i <= 12; i++) { win.send({ type: 'world', world: world(300 + 10 * i + 200 * heaps) }); await sleep(16); }
+    await sleep(250);
+    const came = await quick() - before;
+    assert.ok(more ? came >= 5 : came === 0, `${came} at the fast rate with ${heaps} to be seen`);
+    // One that is told again as it is, with a line of text in it say, is no move.
+    const then = await quick();
+    win.send({ type: 'world', world: world(300 + 120 + 200 * heaps) });
+    await sleep(200);
+    assert.equal(await quick() - then, 0);
+  }
+  await level(win, 'still');
+  assert.equal(await seen(), 'still');
+  // Where it will be in a moment goes along while it moves, and is gone when it stands still, though the app tells nothing more.
+  await win.evaluate(`import('/engine/world.js').then(w => { globalThis.were = []; __companions.runtime.on('frame', () => were.push(w.windowList()[0]?.ahead?.r ?? null)); })`);
+  for (const l of [600, 620, 640]) { win.send({ type: 'world', world: world(l) }); await sleep(20); }
+  await win.until(`import('/engine/world.js').then(w => { w.refreshWorld(); return w.windowList()[0].l === 640 && !w.windowList()[0].ahead; })`, 'it stands still');
+  assert.ok((await win.evaluate('were')).some(r => r > 1040), 'further on for a while');
+  assert.deepEqual(app.errors, []);
 });
 
 // Asks the page's weather host.
@@ -109,7 +147,7 @@ for (const [name, what, first] of [['balls', 'the snowballs', true], ['bottom', 
       await choose(on);
       for (const win of overlays) {
         await win.until(`import('/${MODULE}').then(({ calls }) => calls.filter(([name]) => name === 'set').at(-1)[1].${name} === ${on})`, `${win.label}: ${name} ${on}`);
-        assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, balls: true, bottom: false, [name]: on });
+        assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false, [name]: on });
       }
     }
     assert.deepEqual(saves(app, key), [['settings', String(!first)], ['settings', String(first)]]);

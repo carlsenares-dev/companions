@@ -9,6 +9,7 @@ const { env, wait } = await import('../engine/core.js');
 const { FLOOR } = await import('../engine/world.js');
 const { holdIdle } = await import('../engine/companion.js');
 const { props } = await import('../engine/stage.js');
+const { overSomebody } = await import('../engine/apart.js');
 const { canSee } = await import('../engine/clickable.js');
 const { travelTo } = await import('../engine/travel.js');
 const { clockNow } = await import('../engine/clock.js');
@@ -84,6 +85,42 @@ test('from which size on it is a middle one goes by the size of whom it hits', a
   let one = 0, other = 0;
   for (let i = 0; i < 30; i++) { await live.step(); one = Math.max(one, Math.abs(big.rot)); other = Math.max(other, Math.abs(small.rot)); }
   assert.ok(one < 0.5 && other > 1.2, `${one}, ${other}`);
+});
+
+// Two that rest over each other, one of whom steps aside (engine/apart.js): hit so many frames after it set out, or the other one is. `asleep`: the other one sleeps and never goes.
+for (const asleep of [false, true]) for (const [who, size] of [['the one on its way', SMALL], ['the one on its way', BIG], ...(asleep ? [] : [['the other one', BIG]])]) {
+  test(`stepping aside, ${who} is hit by a ${size === BIG ? 'middle' : 'small'} one: soon both stand clear of each other${asleep ? ', also when the other one sleeps' : ''}`, async () => {
+    for (const after of [1, 5, 12]) {
+      await live?.stop(); live = null;
+      await screen({ ids: ['bit', 'clawd'], surfaces: [SHELF], alive: true, options: { activity: 'background' } });
+      const all = ['bit', 'clawd'].map(w.me), clear = () => !all.some(overSomebody), there = () => all.every(me => !me.moving && me.anchor && (me.idle || me === sleeper)), sleeper = asleep ? all[0] : null;
+      const awake = async (done, most) => { for (let i = 0; i < most; i++) { live.input({ type: 'activity' }); await live.step(); if (done()) return true; } return false; };
+      assert.ok(await awake(there, 1500));
+      for (const { design } of all) w.place(design.id, 'shelf', 500);
+      if (sleeper) w.sleep(sleeper.design.id);
+      const goer = () => all.find(me => me.moving && me !== sleeper);
+      assert.ok(await awake(goer, 600), 'one goes');
+      const one = goer(), hit = who === 'the other one' ? all.find(me => me !== one) : one;
+      await live.step(after - 1);
+      assert.equal(w.throwAt(hit.design.id, size), 'stop');
+      const { gen } = hit;
+      assert.ok(await awake(() => hit.gen !== gen || hit.idle, 600));
+      assert.ok(await awake(() => there() && clear(), 450), `after ${after} frames: at ${all.map(me => me.x)}`);      // (within a quarter of a minute)
+      for (const me of all) assert.deepEqual([me.anchor.ledge.id, me.rot, me.jump], ['shelf', 0, 0], me.design.id);
+      assert.deepEqual(live.errors, []);
+    }
+  });
+}
+
+test('the ball says to whoever it meets who let go of it: the person, or which companion', async () => {
+  await screen({ ids: ['bit', 'duck'], surfaces: [SHELF] });
+  const me = w.place('bit', 'shelf', 500), duck = w.place('duck', 'shelf', 800);
+  w.rollAt('bit', MIDDLE); await live.step(30);
+  assert.deepEqual([w.met.length > 0, ...new Set(w.met.map(({ from }) => from))], [true, null]);
+  await ends(me); w.met.length = 0;
+  w.place('bit', 'shelf', 500);
+  w.rollAt('bit', MIDDLE); w.ball().from = duck; await live.step(30);
+  assert.deepEqual([w.met.length > 0, ...new Set(w.met.map(({ from }) => from))], [true, duck]);
 });
 
 test('a ball that comes from above knocks it over to the side it did not hit', async () => {
@@ -290,12 +327,13 @@ test('while it goes along inside a large ball nothing else of the weather hits i
   await screen({ surfaces: [{ ...SHELF, x2: 1500 }], width: 1600 });
   w.place('bit', 'shelf', 500); await live.step();
   w.rollAt('bit', 13);
-  assert.ok(await live.until(() => w.ball()?.since != null, 60));
+  const inside = () => !!w.ball()?.riders.some(one => one.since !== null);
+  assert.ok(await live.until(inside, 60));
   const { gen } = w.me('bit');
   for (let k = 0; k <= Math.ceil(rules.again / FRAME); k++) { Object.assign(w.ball(), { x: 600, vx: 1200 }); await live.step(); }     // (by then anybody else could be hit again)
   assert.deepEqual([w.throwAt('bit', 2), w.throwAt('bit', 8), w.throwAt('bit', 13, { thrown: true })], ['through', 'through', 'through']);
   await live.step(5);
-  assert.deepEqual([w.ball().since !== null, w.me('bit').gen, w.log], [true, gen, ['begins']]);
+  assert.deepEqual([inside(), w.me('bit').gen, w.log], [true, gen, ['begins']]);
 });
 
 // ---------- at Still, and held still ----------
@@ -407,6 +445,42 @@ for (const size of [SMALL, BIG]) test(`after the third ${size === BIG ? 'middle'
   assert.equal(me.x > 499 && me.anchor.ledge.id === 'shelf', true);
   assert.equal(w.throwAt('bit', SMALL), 'stop', 'and it can be hit again');
   assert.equal((await watch(me, 150)).sink, 0, 'they are counted anew');
+});
+test('a ball of another companion\'s hits only who is free, and nothing of it counts for the person\'s: not the while in which every other one flies through, nor for the third hit', async () => {
+  await screen({ ids: ['bit', 'clawd'], surfaces: [SHELF] });
+  const me = w.place('bit', 'shelf', 500), from = w.place('clawd', 'shelf', 900);
+  await live.step();
+  // Theirs one after the other: for a moment the next one flies through. The person's hits all the same, and after that nobody's.
+  assert.deepEqual([w.throwAt('bit', SMALL, { from }), w.throwAt('bit', SMALL, { from }), w.throwAt('bit', SMALL, { thrown: true }), w.throwAt('bit', SMALL, { thrown: true }), w.throwAt('bit', SMALL, { from })], ['stop', 'through', 'stop', 'through', 'through']);
+  await ends(me); await live.step(frames(rules.again));
+  // Many of theirs, and it doesn't duck.
+  for (let k = 0; k < 5; k++) { assert.equal(w.throwAt('bit', SMALL, { from }), 'stop'); assert.equal((await watch(me, frames(rules.again) + 2)).sink, 0, `after ${k + 1}`); }
+  // Two more of the person's, and with that one from before it does.
+  for (let k = 0; k < 2; k++) { assert.equal(w.throwAt('bit', SMALL, { thrown: true }), 'stop'); if (!k) await watch(me, frames(rules.again) + 2); }
+  assert.ok(await live.until(() => me.sink > 0.2, 200), 'then it goes down');
+  assert.equal(w.throwAt('bit', SMALL, { from }), 'through', 'where theirs don\'t hit it either');
+});
+test('after a ball of another companion\'s it does what goes with that one, and only after the person\'s it may throw at the pointer', async () => {
+  await screen({ ids: ['bit', 'clawd'], surfaces: [SHELF] });
+  const me = w.place('bit', 'shelf', 500), from = w.place('clawd', 'shelf', 900), did = [];
+  await live.step();
+  for (const size of [SMALL, BIG]) {
+    assert.equal(w.throwAt('bit', size, { from, back: async g => { did.push(g.me); } }), 'stop');
+    await ends(me); await live.step(frames(rules.again));
+  }
+  assert.deepEqual(did, [me, me]);
+  assert.equal(w.backs, 0);
+  assert.equal(w.throwAt('bit', SMALL, { thrown: true }), 'stop');
+  await ends(me);
+  assert.deepEqual([did.length, w.backs], [2, 1]);
+});
+test('one that is busy with others isn\'t hit by a ball of another companion\'s: that flies through, and no snow sticks to it', async () => {
+  await screen({ ids: ['bit', 'clawd'], surfaces: [SHELF] });
+  const me = w.place('bit', 'shelf', 500), from = w.place('clawd', 'shelf', 900);
+  await live.step();
+  w.busy = true;
+  assert.equal(w.throwAt('bit', SMALL, { from }), 'through');
+  assert.deepEqual([me.rot, specks()], [0, 0]);
 });
 test('three hits in more than a minute: it does not duck', async () => {
   await screen();

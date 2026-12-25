@@ -33,23 +33,28 @@ export function createFlakes(kind, S, W, H, lots = lotsOf(kind, S, W), band = nu
   return { kind, S, W, H, n, ends, near, band, gives: brings ? Math.min(tells, lots / brings) : 0,             // (gives: of how many lots an ordinary one tells)
     x: new Float32Array(n), at: new Float32Array(n), y: new Float32Array(n), speed: new Float32Array(n), swing: new Float32Array(n), beat: new Float32Array(n), state: new Uint8Array(n), size: new Uint8Array(n),
     seed: 0, turn: new Uint16Array(n), told: new Uint8Array(n),                                          // (turn: the how manyth time each falls; told: whether it told of its end already)
-    on: false, wind: 0, share: 1, alpha: 0, fadeAt: Infinity, fades: 1, falling: 0, seen: 0,        // (share: how strongly all of them are drawn, a part of 1; falling: how many are in the air; seen: how many of them can be seen now; at: in which column of the page's pixels each is drawn)
+    on: false, wind: 0, share: 1, alpha: 0, comes: kind.flakes.comes, fadeAt: Infinity, fades: 1, falling: 0, seen: 0,        // (comes: within how long they appear; share: how strongly all of them are drawn, a part of 1; falling: how many are in the air; seen: how many of them can be seen now; at: in which column of the page's pixels each is drawn)
     lain: new Array(n).fill(null), spot: new Int32Array(n), until: new Float64Array(n) };            // (lain: the heap that one has just come down on and still lies on, `spot`: on which column of its pattern, `until` when)
 }
 // A number of a flake's own for this time it falls, from 0 to 1.
 const number = ({ seed, turn }, i, which) => hash(seed + 7919 * i, turn[i], which);
 
-// It begins to snow. `whole`: all over the page at once (they appear softly), otherwise they come in from the top. Those still in the air fall on. (`field`: what lies on
+// It begins to snow. `whole`: all over the page at once (they appear softly, within `comes` ms), otherwise they come in from the top. Those still in the air fall on. (`field`: what lies on
 // the page, for those that come down only where snow can lie. `seed`: the snowfall's.)
-export function startFlakes(flakes, wind, whole, field = null, seed = 0) {
+export function startFlakes(flakes, wind, whole, field = null, seed = 0, comes = flakes.kind.flakes.comes) {
   const { n, H, state, ends, size, turn, kind: { flakes: { blown } } } = flakes;
-  flakes.wind = wind * blown; flakes.seed = seed;
+  flakes.wind = wind * blown; flakes.seed = seed; flakes.comes = comes;
   for (let i = 0, k = 0; i < n; i++) {
     while (i >= ends[k]) k++;
     size[i] = k;
     if (state[i] === OUT) { turn[i] = 0; begin(flakes, i, field, whole ? 0 : H); }
   }
   Object.assign(flakes, { on: n > 0, fadeAt: Infinity });
+}
+// All over the page now, also where they are only just coming in from the top: `part` of those that haven't been on it yet are somewhere on it, one after the other.
+export function spreadFlakes(flakes, field, part) {
+  const { n, S, y, state } = flakes;
+  for (let i = 0; i < n; i++) if (state[i] !== OUT && y[i] < -2 * S && i * EVEN % 1 < part) begin(flakes, i, field, 0);
 }
 // Next to each other in the list they are far apart on the page, each at an even distance from those before it, and only a little `loose`: by chance alone they would come in bunches.
 const EVEN = 0.7548776662, EVENER = 0.5698402910;
@@ -87,7 +92,7 @@ export function endFlakes(flakes) { flakes.on = false; flakes.alpha = flakes.fal
 // `dt` ms further. `windows` is the world's windowList(), `sky` where its screen begins (ceiling()): what is above that isn't seen. `blows`: what a gust adds to the wind just now.
 export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) {
   if (!flakes.on && !flakes.falling) return;
-  const { kind: { flakes: { sizes, swing: rhythm, veil, comes, still } }, S, H, near, x, at, y, speed, swing, beat, state, lain, on } = flakes, wind = flakes.wind + blows, seconds = dt / 1000, dots = globalThis.devicePixelRatio || 1, lag = 0.75 / dots;
+  const { kind: { flakes: { sizes, swing: rhythm, veil, still } }, S, H, near, x, at, y, speed, swing, beat, state, lain, on, comes } = flakes, wind = flakes.wind + blows, seconds = dt / 1000, dots = globalThis.devicePixelRatio || 1, lag = 0.75 / dots;
   if (now < flakes.fadeAt) flakes.alpha = Math.min(1, flakes.alpha + dt / comes);
   else if ((flakes.alpha -= Math.min(dt, now - flakes.fadeAt) / flakes.fades) <= 0) { endFlakes(flakes); return; }
   const floor = field.heaps.get('floor'), bottom = floor && field.edges.includes(floor) ? floor : null, ground = floor ? floor.y : H;      // (a window that begins below the floor is a taskbar)
@@ -96,21 +101,22 @@ export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) 
   let falling = 0, seen = 0, i = 0;
   for (let k = 0; k < sizes.length; k++) {
     const { sway, look } = sizes[k], foot = LOOKS[look].wide * S, aside = still ? 0 : sway * S * seconds, large = look === 'round' || look === 'star';
+    const gone = bottom?.y === H ? H + foot : H;           // (where the floor is the very edge it comes down on that first)
     for (const end = flakes.ends[k]; i < end; i++) {
       if (state[i] === OUT) continue;
       const fromX = x[i], fromY = y[i], down = speed[i] * seconds;
       if (state[i] === DOWN) {                             // (of these only how far down they are by now counts)
         if (lain[i] !== null && (now >= flakes.until[i] || !holds(field, lain[i], flakes.spot[i]))) lain[i] = null;
         if (!on) { if (lain[i] === null) state[i] = OUT; else falling++; continue; }
-        if ((y[i] = fromY + down) < H) continue;
+        if ((y[i] = fromY + down) < gone) continue;
       } else {
         y[i] = fromY + down;
         put(flakes, i, fromX + wind * down + aside * WAVE[(beats * beat[i] + swing[i]) & WAVE.length - 1]);
         // (Its column follows when it is clearly beside it: where the wave turns, a flake would jitter between two.)
         if (Math.abs(x[i] - at[i]) > lag) at[i] = Math.round(x[i] * dots) / dots;
       }
-      if (y[i] >= H) {                                     // at the bottom: from the top again, as long as it snows
-        const over = y[i] - H;
+      if (y[i] >= gone) {                                  // at the bottom: from the top again, as long as it snows
+        const over = y[i] - gone;
         if (i >= near) ends(flakes, field, i, null, 0);
         if (!on) { state[i] = OUT; continue; }
         begin(flakes, i, field); y[i] = over - 2 * S;      // (2 units: the largest doesn't show yet)

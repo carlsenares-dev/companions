@@ -43,7 +43,7 @@ export default {
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, name = me.design.body.arms?.gripL || 'aspis';
-    const held = () => pointOf(me, designOf(me).body.side?.shield || [6, 14]);    // the shield's middle on its arm
+    const held = () => pointOf(me, designOf(me).body.side?.shield || [5, 11]);    // the shield's middle on its arm
     const ground = () => groundOf(mite);
     const target = () => ({ x: mite.x, y: Math.min(ground() - s, mite.y - 1.5 * s) });
     setShape(me, 'side', 'side', dir);

@@ -21,12 +21,13 @@ import { turn } from './bounce.js';
 import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
 import { topAt } from './ontop.js';
+import { holding } from './footing.js';
 import { flipTo, setLetter, sizeTo, dotProp } from './glyphlooks.js';
 
 const AGAIN = 2.5 * 60000;       // with Bit at most once in this long (ms), at normal activity
-const DOT = 5;                   // its dot, its pixels across
-const BAR = 9;                   // the rows of its "!" above the gap: the bar
-const TALL = 12;                 // how many rows taller it stretches on Bit's head
+const DOT = 4;                   // its dot, its pixels across
+const BAR = 8;                   // the rows of its "!" above the gap: the bar
+const TALL = 10;                 // how many rows taller it stretches on Bit's head
 const SPARK = ['#FFFFFF', '#FFE38A', '#BDE6FA'];
 
 // Where it stays after it moved along its surface itself.
@@ -61,7 +62,7 @@ async function fetchDot(g) {
   try {
     await wait(700, g);
     // After it (its walk, keeping its look), stopping just short; it stays where it gets to.
-    const goal = dot.x - dir * 9 * s;
+    const goal = dot.x - dir * 8 * s;
     if (Math.abs(goal - me.x) > s) {
       me.moving = true;
       try { await walkOn(base, goal, g); } finally { stayHere(me, base); }
@@ -113,8 +114,9 @@ export async function dotBit(gG, gB) {
     await wait(400, gB);
     B.pose.eyes = 'up';
     G.anchor = null; G.moving = true;
+    holding(G, B);
     const empty = bh => (H - BAR) * bh / H;                   // its look's empty rows under the bar, at its height bh
-    const seat = (bh = G.shape.bh) => { const q = topAt(B, 0); return q && { x: q.x, y: q.y + (empty(bh) - 4) * s }; };
+    const seat = (bh = G.shape.bh) => { const q = topAt(B, 0); return q && { x: q.x, y: q.y + (empty(bh) - 3) * s }; };
     G.pose.eyes = 'up';
     if (!await hopTo(() => seat(), gG)) return;
     turn(G, 0);
@@ -132,7 +134,7 @@ export async function dotBit(gG, gB) {
     const top = () => G.y - G.shape.bh * s;
     fx.burst(G.x, top() + 4 * s, s, SPARK, 14, 12, 0, 500);
     await hold(1500, t => {
-      if (chance(0.08)) fx.star(G.x + (chance(0.5) ? -1 : 1) * (7 + 4 * t) * s, lerp(top(), B.y, Math.random()), 380);
+      if (chance(0.08)) fx.star(G.x + (chance(0.5) ? -1 : 1) * (6 + 4 * t) * s, lerp(top(), B.y, Math.random()), 380);
     });
     // Down it hops, beside Bit, and is its A again.
     for (let k = TALL - 1; k >= 0; k--) { sizeTo(G, W, H + k); await hold(30); }
@@ -145,7 +147,7 @@ export async function dotBit(gG, gB) {
     turn(G, 0);
     await flipTo(gG, 'A');
     arrive(G, spot);
-    fx.heart((G.x + B.x) / 2, Math.min(G.y, B.y) - 18 * s, s);
+    fx.heart((G.x + B.x) / 2, Math.min(G.y, B.y) - 16 * s, s);
     B.pose.eyes = 'center';
     await Promise.allSettled([happyHop(gG, 1), happyHop(gB, 1)]);
   } finally {

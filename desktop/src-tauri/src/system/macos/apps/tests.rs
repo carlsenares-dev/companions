@@ -93,6 +93,7 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let dock_key = crate::system::taskbar_key(DOCK_ID);
     assert!(world.occluders.iter().any(|o| o.id == dock_key && o.t == 915.0));
     assert_eq!(world.surfaces.iter().filter(|s| s.owner_id == dock_key && s.y == 925.0).count(), 2);
+    assert!(world.surfaces.iter().any(|s| s.kind == "bar" && s.owner_id == dock_key && (s.x1, s.x2, s.y) == (200.0, 1300.0, 915.0)));
     // A Dock that stays up keeps its strip (the floor lies on it).
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
     place(&found, &mut up, &SpotRules::default());
@@ -102,7 +103,7 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let mut off = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&found, &mut off, &SpotRules::new(true, false, true, Vec::<String>::new()));
     assert!(off.spots.is_empty());
-    // Hidden or sliding (no frame found): nothing, and the snapshot's own strip.
+    // Hidden (no frame found): nothing, and the snapshot's own strip.
     let mut hidden = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&Found::default(), &mut hidden, &SpotRules::default());
     assert_eq!((hidden.taskbars[0].bounds, hidden.spots.len()), (dock(true).bounds, 0));

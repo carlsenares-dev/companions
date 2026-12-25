@@ -23,7 +23,7 @@ export async function snapShut(g) {
   await wait(70, g);
 }
 // The middle of the hole behind its shutter, where everything goes in and out.
-export const mouthOf = me => ({ x: me.x - 2.5 * me.s, y: me.y - me.jump - 2.5 * me.s });
+export const mouthOf = me => ({ x: me.x - 2 * me.s, y: me.y - me.jump - 1.5 * me.s });
 
 // The colors of someone as they're drawn now: every `step`th square, [x, y, color], from the top down.
 export function squaresOf(o, step = 3) {

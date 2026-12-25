@@ -17,7 +17,6 @@ import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
 import { baseOf } from '../engine/travel.js';
 import { duelOn } from '../engine/duel.js';
-import { dance } from '../engine/together.js';
 import { busyIn } from '../engine/world.js';
 import { paintBubble } from '../engine/speech.js';
 import { tick } from '../engine/core.js';
@@ -409,8 +408,12 @@ function install() {
     // The settings sheet and the menu in it are a part of their own (menu.js). It loads when the
     // visitor reaches for the settings (a pointer or a finger on the button or on an element with
     // data-companions-settings, or the keyboard's focus there), so it's here by the click; a visitor
-    // who never does never loads it. The sheet is made the first time it opens.
-    const menuPart = () => (menu ??= loadMenu().catch(e => { menu = null; throw e; }));
+    // who never does never loads it. The sheet is made the first time it opens. What plays a Show me comes along (runtime/showme.js),
+    // so the first one asked for there plays at once.
+    const menuPart = () => {
+      if (!menu) { runtime.showMe.bring(); menu = loadMenu().catch(e => { menu = null; throw e; }); }
+      return menu;
+    };
     const reach = () => { menuPart().catch(() => { /* said when it's opened */ }); };
     for (const type of ['pointerover', 'pointerdown', 'focusin']) {
       overlay.opener?.addEventListener(type, reach, { signal, passive: true });
@@ -445,7 +448,7 @@ function install() {
     if (!holds.size) runtime.start();
 
     return {
-      runtime, world: pageWorld, dance, emit,      // (the last three for directed.js)
+      runtime, world: pageWorld, emit,             // (the last two for directed.js)
       scroll,
       get motion() { return motion; },
       get regions() { return regions; },
@@ -591,7 +594,11 @@ function install() {
     // it). A promise: true once it played, false when it couldn't. In Still it plays and they hold
     // still again; in Hidden they show for it and are hidden again.
     // With { place } it goes to that point by one of its ways to travel (true once it's there).
-    showMe: (id, key, options) => (options?.place ? loadDirected().then(m => m.goTo(need(), id, key, options)) : need().showMe(id, key, options)),
+    showMe(id, key, options) {
+      if (!options?.place) return need().showMe(id, key, options);
+      current?.runtime.showMe.bring();                       // (beside the part for the place, not after it)
+      return loadDirected().then(m => m.goTo(need(), id, key, options));
+    },
   };
 
   if (tag && tag.dataset.autostart !== 'false') start().catch(e => console.error('Companions could not start:', e));

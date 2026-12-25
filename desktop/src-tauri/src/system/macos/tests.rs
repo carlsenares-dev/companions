@@ -266,7 +266,7 @@ fn the_floor_over_a_full_screen_app_is_the_screens_bottom_edge() {
         assert_eq!(s.fullscreen, ["display:1"]);
         assert!(s.taskbars.is_empty(), "no Dock there");
         let world = to_world(&s, "display:1", 4.0).unwrap();
-        assert_eq!((world.floor.x1, world.floor.x2, world.floor.y), (0.0, 1512.0, 980.0));
+        assert_eq!((world.floor.x1, world.floor.x2, world.floor.y), (0.0, 1512.0, 982.0));
         // In front of the full-screen window, and nobody reaches above the menu bar's strip.
         assert!(world.occluders.iter().all(|o| o.z < world.floor.z));
         assert_eq!(world.ceiling, 33.0);
@@ -412,8 +412,8 @@ fn the_world_of_the_full_screen_space_and_the_desktop() {
     let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), Some(NOTES), &mut Held::default());
     let world = to_world(&s, "display:1", 4.0).unwrap();
     assert_eq!((world.viewport.width, world.viewport.height, world.viewport.dpr), (1512.0, 982.0, 2.0));
-    // No Dock up: the floor is just above the bottom, in front of every window.
-    assert_eq!((world.floor.y, world.floor.z), (980.0, 4));
+    // No Dock up: the floor is the bottom, in front of every window.
+    assert_eq!((world.floor.y, world.floor.z), (982.0, 4));
     // Notes' top (y 80) reaches under the notch: beside it bodies stay whole, under it only
     // companions up to 48 points tall stand (the notch ends at 32).
     let edge = |id: &str| world.surfaces.iter().find(|e| e.id == id).map(|e| (e.x1, e.x2, e.y, e.room, e.inside == Some(true)));

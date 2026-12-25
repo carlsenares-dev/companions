@@ -12,6 +12,7 @@ import { SEEN, meetsRound } from '../clickable.js';
 import { itemAt } from '../props.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { cut, drawnIn } from '../cover.js';
 
 const WIDE = 2 * FARTHEST, NONE = 1000;                                   // (columns from FARTHEST left of its middle; the top of one with nothing in it)
 // Things of its own with which somebody gets none: snow that settles on the ones asleep in it (snowdrift.js, snowcurl.js), and what has a lid.
@@ -68,12 +69,14 @@ export function createCaps({ kind: { caps: kind, colors } }) {
       if ((cap.px !== me.rig.px && !same(cap, me)) || (cap.lies && Math.abs(wall - cap.looked) >= kind.looks)) { look(me, cap); cap.looked = wall; }
       cap.px = me.rig.px;
       if (snows) { cap.dry = 0; if (!inside(me)) { cap.got += went; settle(me, cap); } } else { cap.dry += went; thaw(cap); }
-      if (cap.lies) paint(me, cap, cast);
+      if (cap.lies) { if (me.behind?.length) paintCut(me, cap, cast); else paint(me, cap, cast); }
     }
   }
+  // (Apart from the rest: where nothing is cut, nothing is made for it in a frame.)
+  const paintCut = (me, cap, cast) => cut(me.behind, () => paint(me, cap, cast), drawnIn(me));
 
   // ---------- its drawing, from above ----------
-  // (Its squares are new objects in every frame, also when nothing changed.)
+  // (Whatever changes about it, it gets new squares, also when they are the same ones again.)
   function same(cap, { rig: { px }, pose: { hold } }) {
     const old = cap.px;
     if (!old || old.length !== px.length || cap.hold !== hold) return false;
@@ -123,7 +126,9 @@ export function createCaps({ kind: { caps: kind, colors } }) {
     melts(seen, (look.design || design).body.aura);
     // Thin things hold none, lying or upright (a hair, an ear), nor does what is narrow. The first row lies wherever it holds; one more only where both neighbours are as high, so that it's rounded.
     const thick = (1 << (kind.thick - 1)) - 1;
-    for (let i = l; i <= r; i++) if (holds[i] && ((under[i] & thick) !== thick || across(i, kind.broad, (_, k) => top[k] <= top[i] + 2) < kind.broad)) holds[i] = 0;
+    // (Two things beside each other that each stand on a stalk, a snail's eyes, aren't one broad one: of two columns of the same height only one goes on down there.)
+    const stalk = (k, one) => top[k] === top[one] && ((under[k] ^ under[one]) & 3) !== 0;
+    for (let i = l; i <= r; i++) if (holds[i] && ((under[i] & thick) !== thick || across(i, kind.broad, (_, k) => top[k] <= top[i] + 2, stalk) < kind.broad)) holds[i] = 0;
     for (let i = l; i <= r; i++) if (holds[i] && across(i, kind.wide, (one, k) => holds[k] && Math.abs(top[k] - top[one]) <= kind.steps) >= kind.wide) room[i] = 1;
     for (let rows = 1; rows <= kind.rows.length; rows++) {
       if (rows > 1) for (let i = l; i <= r; i++) if (room[i] === rows - 1 && beside(seen, i - 1, i, rows) && beside(seen, i + 1, i, rows)) room[i] = rows;
@@ -139,11 +144,12 @@ export function createCaps({ kind: { caps: kind, colors } }) {
     }
   }
   // From a column on to either side: how many there are in all with goes(one, the next), up to `most`. A gap of one column between two that are both broader than
-  // that doesn't count (the whale's containers).
-  function across(i, most, goes) {
+  // that doesn't count (the whale's containers), unless they stand on stalks.
+  function across(i, most, goes, stalk = () => false) {
     let n = 1;
     for (const way of [-1, 1]) for (let k = i; n < most; n++) {
-      if (goes(k, k + way)) k += way; else if (goes(k, k + 2 * way) && goes(k, k - way) && goes(k + 2 * way, k + 3 * way)) k += 2 * way; else break;
+      if (goes(k, k + way)) k += way;
+      else if (goes(k, k + 2 * way) && goes(k, k - way) && goes(k + 2 * way, k + 3 * way) && !stalk(k, k - way) && !stalk(k + 2 * way, k + 3 * way)) k += 2 * way; else break;
     }
     return n;
   }

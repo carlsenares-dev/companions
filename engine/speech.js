@@ -8,6 +8,10 @@
 //   await b.close();
 //   await say(g, 'Hello!', 2000);   // shows it for 2 s
 //   await say(g, '{name}?', 1100, { vars: { name } });   // {name} filled in, in every language
+//   await speak(g, 'Throw it!', { hint: true, clear: () => ({ l, t, r, b }) });   // one that has to be read
+//
+// Most bubbles are there to look at. A `hint` tells the person something: its letters are at least twice
+// as large as the smallest on every screen, and it covers neither the speaker nor what it is about (`clear`).
 //
 // A bubble is a prop owned by the speaker, so it goes away when its action is interrupted. It
 // sits above the speaker's head, or beside it when there's no room above, and stays on screen.
@@ -21,6 +25,7 @@
 // be translated, so it takes {name} and vars instead.
 
 import { env, clamp, wait, animate, still, readable } from './core.js';
+import { hintAt } from './hint.js';
 import { props } from './stage.js';
 import { drawText, textWidth, reach, canWrite } from './pixelfont.js';
 import { tr, fill, language, SPOKEN } from './i18n.js';
@@ -73,23 +78,26 @@ function layout(lines) {
 // The bubble for `me` saying `text`, with `options` (choices, each on its own line with a
 // bullet), both in the language in use. It's a prop, drawn in front of everyone: add it to props
 // to show it. `alpha` fades it.
-export function bubbleOf(me, text, { options = [], vars } = {}) {
+export function bubbleOf(me, text, { options = [], vars, hint = false, clear = () => null } = {}) {
   const lines = [...wrap(spoken(text, vars)).map(t => ({ t, bullet: false })), ...options.map(o => ({ t: spoken(o, vars).toUpperCase(), bullet: true }))];
   const box = layout(lines);
-  return { kind: 'speech', owner: me, alpha: 0, drawFront: () => drawBubble(me, lines, box) };
+  let last = null;                                       // (where a hint is, it stays as long as it can)
+  const drawHint = () => { const at = hintAt(me.bbox, clear(), box, { last, tail: TAIL + 1, u: Math.max(Math.ceil(2 * (env.unit || 1)), bubbleScale()) }); last = at.way; drawBubble(me, lines, box, at); };
+  return { kind: 'speech', owner: me, alpha: 0, drawFront: () => (hint && me.bbox ? drawHint() : drawBubble(me, lines, box)) };
 }
 
 // Drawn in font pixels of u screen pixels (sized to the screen's companions, so it stays readable
 // over a small one sitting on text, and never smaller than at size 3): a pale yellow box with
-// rounded corners and a thin dark edge, and a tail that points at the speaker's head.
-function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = Math.max(1, Math.floor(readable() * 0.45)), width = env.W, height = env.H } = {}) {
+// rounded corners and a thin dark edge, and a tail that points at the speaker's head. (`at`: where its corner is, for a hint.)
+const bubbleScale = () => Math.max(1, Math.floor(readable() * 0.45));
+function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = bubbleScale(), width = env.W, height = env.H, x: atX, y: atY, way = null } = {}) {
   const b = me.bbox;
   if (!b || me.alpha <= 0) return;
   const W = w * u, H = h * u, reach = (TAIL + 1) * u, headX = (b.l + b.r) / 2;
   // Above its head if it fits, else beside it (on the side with more room), level with its head.
-  const above = b.t - H - reach >= 2, right = width - b.r > b.l;
-  const x = Math.round(clamp(above ? headX - W / 2 : right ? b.r + reach : b.l - reach - W, 2, Math.max(2, width - W - 2)));
-  const y = Math.round(clamp(above ? b.t - H - reach : b.t, 2, Math.max(2, height - H - 2)));
+  const above = way ? way !== 'other' && way !== 'beyond' : b.t - H - reach >= 2, right = width - b.r > b.l;
+  const x = atX ?? Math.round(clamp(above ? headX - W / 2 : right ? b.r + reach : b.l - reach - W, 2, Math.max(2, width - W - 2)));
+  const y = atY ?? Math.round(clamp(above ? b.t - H - reach : b.t, 2, Math.max(2, height - H - 2)));
   const rect = (c, r, cw, ch, color) => { ctx.fillStyle = color; ctx.fillRect(x + c * u, y + r * u, cw * u, ch * u); };
   // The box: the edge with its corners cut and rounded inside, and the fill. Nothing is drawn twice,
   // so it fades in and out evenly.

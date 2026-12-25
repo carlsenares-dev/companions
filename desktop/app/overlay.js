@@ -15,6 +15,7 @@ import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
 import { say } from '../engine/speech.js';
 import { redraws as effects } from '../engine/particles.js';
+import { cutOff, unseen } from '../engine/cover.js';
 import { env } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { clockNow } from '../engine/clock.js';
@@ -22,6 +23,7 @@ import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
+import { createAhead } from './ahead.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { toRegions } from './regions.js';
 import { createLease } from './lease.js';
@@ -68,16 +70,30 @@ const dpr = Number.isInteger(devicePixelRatio) ? devicePixelRatio : 1;
 // from (a bat roosting: engine/world.js), with the room below them down to the floor.
 const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
   room: (world.floor?.y ?? world.viewport.height - 6) - o.b }));
-const fit = world => ({ ...world, viewport: { ...world.viewport, dpr }, undersides: world.undersides ?? undersides(world) });
+// Its windows really lie over each other: one in front of what a companion is on covers the companion, too (engine/cover.js).
+// Not the strip of a taskbar or a Dock, which is wider than what can be seen of it: nobody rests under that, but it cuts nobody.
+const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
+const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
+const fit = world => ({ ...world, layered: true, viewport: { ...world.viewport, dpr }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
 const world = {
   snapshot: () => current,
   subscribe(changed) { watchers.add(changed); return () => watchers.delete(changed); },
 };
+// A window that moves is where it will be by the time the picture is on the screen.
+const ahead = createAhead(devicePixelRatio);
+let stands = null;   // the timer for when a window that moved stands still
 function setWorld(next) {
-  current = fit(next);
+  const { world: there, again } = ahead(next, performance.now());
+  current = fit(there);
   for (const changed of watchers) changed();
+  clearTimeout(stands);
+  stands = again === null ? null : setTimeout(() => {
+    const was = hidesSome();
+    setWorld(next);
+    if (carried() || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
+  }, again + 1);
 }
 
 // ---------- input ----------
@@ -118,6 +134,7 @@ let runtime = null, drawnAt = 0;   // (drawnAt: the runtime's time of the last f
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
+  hidden: unseen,
   weather: () => { const asked = runtime.inspect.weatherLevel(); return timing ? timing.weatherAsked(asked) : asked; },
   clock: clockNow,
   driftMs: () => 1000 / RATES[pacer.mode].drift,
@@ -129,14 +146,20 @@ const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: ()
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
-// ... and at the active rate for this long after windows moved, while a thing that gives way (runtime/things.js) has a box.
+// ... and for this long after windows moved: at the active rate while a thing that gives way (runtime/things.js) has a box, and at
+// the fast one while snow can be seen or somebody is behind a window. That lies on one window and behind another, and every frame that comes late
+// shows it in front of that one.
 const WORLD_BOOST = 150;
 let givesWay = false;
+const hidesSome = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0 || !!runtime?.inspect.behind();
+// Whether a window somebody stands on has moved since the last frame: the next one comes at once then, and at the fast rate, for in one that
+// comes late they are beside their place on it.
+const carried = () => !!runtime?.inspect.cast.some(me => { const win = me.win && current.occluders.find(o => o.id === me.win.id); return win && (win.l !== me.win.l || win.t !== me.win.t); });
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
 function cursorAt(x, y) {
-  const near = runtime?.inspect.cast.some(me => me.bbox && x > me.bbox.l - NEAR && x < me.bbox.r + NEAR && y > me.bbox.t - NEAR && y < me.bbox.b + NEAR);
+  const near = runtime?.inspect.cast.some(me => me.bbox && !unseen(me) && x > me.bbox.l - NEAR && x < me.bbox.r + NEAR && y > me.bbox.t - NEAR && y < me.bbox.b + NEAR);
   if (near) pacer.boost(NEAR_BOOST, 'active');
 }
 
@@ -216,7 +239,8 @@ function update() {
   });
 }
 
-const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome);
+// Who could say something now, where all of it can be read.
+const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && !cutOff(c));
 
 // At the app's first start: once a companion here has been on screen a few seconds, it says once
 // how to find the settings, and that is remembered. One whose click opens them invites the click;
@@ -375,11 +399,13 @@ async function hostEvent(event) {
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
     case 'world': {
-      const windows = () => givesWay && JSON.stringify([current.occluders, current.over]), before = windows();
+      const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, ...o }) => o), current.over]), before = windows(), was = hidesSome();
       timing?.worldCame(); setWorld(event.world);
-      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now.
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
-      if (windows() !== before) pacer.boost(WORLD_BOOST, 'active');
+      if (windows() === before) break;
+      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
+      // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
+      if (carried() || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
     }
     case 'idle':

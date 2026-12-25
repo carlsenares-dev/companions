@@ -189,19 +189,7 @@ test('one that lies there without snow crumbles, one on its way bursts, and one 
   assert.equal(ball().state, 'inHand');
 });
 
-test('with a companion inside the one on its way there is only a puff', async () => {
-  await page();
-  await pressed(); await desk.mouse.moves([{ x: 820, y: 300, ms: 200 }]); await desk.play(160);
-  await desk.mouse.moves([{ x: 850, y: 200, ms: 80 }]); desk.mouse.up();
-  const mine = ball();
-  const rider = { current: () => true, reaches: () => 0, put() {} };
-  mine.seat.reserve(rider); assert.equal(mine.seat.take(rider), true);
-  const before = columns();
-  desk.mouse.press(at(600)); desk.mouse.to({ x: 606, y: TOP - 14 });
-  assert.equal(ball(), mine);
-  assert.equal(columns().filter((h, i) => h < before[i] - 1e-6).length, 0);
-  desk.mouse.up();
-});
+// (With a companion inside the other one: weather-caught.test.mjs.)
 
 // ---------- when there are none ----------
 test('switched off, with the snowballs or with the snow, no hill takes a press, and it does again afterwards', async () => {
