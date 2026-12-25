@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
+#[cfg(test)]
+use super::super::super::covered::said;
 use super::super::super::covered::Answer;
 use super::super::super::spots::{backoff, Part, Role};
 use super::super::super::{Engine, Rect};
@@ -130,6 +132,8 @@ const UP: usize = 12;
 pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], x: i32, y: i32) -> Result<Option<Answer>, AXError> {
     let Some(mut el) = app.at(x, y)? else { return Ok(None) };
     let (mut its, mut document) = (None, None);
+    #[cfg(test)]
+    said::passed(None);
     for _ in 0..UP {
         if let Some(&part) = known.get(&ax::hash(&el)) {
             return Ok(Some(Answer { part, rect: its.unwrap_or(parts[part].rect) }));
@@ -140,6 +144,8 @@ pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part],
             Err(_) => return Ok(None), // gone meanwhile
         };
         let own = ax::frame(v[0].as_deref(), v[1].as_deref());
+        #[cfg(test)]
+        said::passed(Some(format!("{} {own:?}", ax::string(v[3].as_deref()))));
         if ax::string(v[3].as_deref()) == "AXWebArea" {
             document = own;
         }
@@ -156,7 +162,7 @@ pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part],
 /// The picture of the page that such a document at a point is in: one that nothing holds, whose frame is right in its size but
 /// not in its place, as WebKit tells it of an SVG picture. The last one there of that size (where it reaches the edge of what
 /// shows of the page, as much of it as shows). None: a picture the page doesn't tell of (one without a description), or one
-/// drawn larger or smaller than its document is.
+/// whose document has another size (cropped, with room around it, or the same file is elsewhere in the page in another size).
 fn picture(parts: &[Part], x: i32, y: i32, document: &Rect) -> Option<usize> {
     let page = parts.first()?.rect;
     let there = |r: &Rect| r.left <= x && x < r.right && r.top <= y && y < r.bottom;

@@ -439,6 +439,11 @@ impl Cover {
     /// on the page isn't, so each is asked for again in time.
     pub fn read(&mut self, parts: &[Part], changed: bool) {
         let at: HashMap<u64, Rect> = parts.iter().map(|p| (p.id, p.rect)).collect();
+        #[cfg(test)]
+        said::note(|| {
+            let other: Vec<String> = self.lines.iter().filter(|(l, k)| at.get(&l.0) != Some(&k.of)).map(|(l, k)| format!("{:?} was {:?} is {:?}", l.1, k.of, at.get(&l.0))).collect();
+            format!("read: {} parts, changed {changed}; of {} lines not as before {other:?}", parts.len(), self.lines.len())
+        });
         self.lines.retain(|line, k| at.get(&line.0) == Some(&k.of));
         // (What was said last of a line that is another one now was said of the old one.)
         for q in [&mut self.open, &mut self.last] {
@@ -640,6 +645,11 @@ impl Cover {
                 self.late.pop_front();
             }
         }
+        #[cfg(test)]
+        said::note(|| {
+            let which = answer.map(|a| format!("part {} {:?}", a.part, a.rect));
+            format!("{:?}, part {i} {:?} at {}, {}: {}{} -> {says:?}", q.why, point.line.1, point.x, point.y, which.unwrap_or("nothing".into()), said::way())
+        });
         self.last = Some(q);
         if q.why != Why::Sat {
             self.heard = Some(now);
@@ -726,6 +736,8 @@ impl Cover {
             (self.swept, self.stirred) = (Some(Swept { at: now, covered, more: false }), true);
         }
         let doubt = !vain && self.doubts.left(DOUBTS, self.slower, now);
+        #[cfg(test)]
+        said::note(|| format!("another answer than before ({before:?}): in vain just now {vain}, all in doubt {doubt}"));
         if doubt {
             self.doubts.spend();
         }
@@ -786,6 +798,46 @@ fn stride(n: usize) -> usize {
     ((n * 5).div_ceil(13)..=n).find(|&k| k > 0 && common(k, n) == 1).unwrap_or(1)
 }
 
+/// What the live checks print of the questions and what is made of their answers, from when a test asks for it (`start`).
+#[cfg(test)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub mod said {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static SAID: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+        static PASSED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub fn start() {
+        SAID.set(Some(Vec::new()));
+    }
+
+    pub fn take() -> Vec<String> {
+        SAID.with_borrow_mut(|all| all.as_mut().map(std::mem::take).unwrap_or_default())
+    }
+
+    pub fn note(line: impl FnOnce() -> String) {
+        SAID.with_borrow_mut(|all| {
+            if let Some(all) = all {
+                all.push(line());
+            }
+        });
+    }
+
+    /// What the finder came by from what lies at a point to something it knows: from the point on (None), one after the other.
+    pub fn passed(what: Option<String>) {
+        PASSED.with_borrow_mut(|all| match what {
+            Some(what) => all.push(what),
+            None => all.clear(),
+        });
+    }
+
+    pub fn way() -> String {
+        PASSED.with_borrow(|all| if all.is_empty() { String::new() } else { format!(", by {}", all.join(" < ")) })
+    }
+}
+
 /// How Chromium answers what is at a point, for the tests: at once, from its parts' frames or with what it found last,
 /// where that is at the point too. What it finds comes later, in the order of the questions.
 #[cfg(test)]
@@ -822,6 +874,7 @@ pub mod browser {
 #[cfg(test)]
 mod tests {
     use super::super::spots::{choose, join_page, window_spots, Covered, Find, Measure, Role, SpotRules};
+    use super::super::follow::{self, Place, Told};
     use super::super::On;
     use super::browser::Browser;
     use super::*;
@@ -1451,11 +1504,8 @@ mod tests {
         }
     }
 
-    /// The page and the verdict of the check in a real browser (`follow`), on the made-up one: nothing to say about places that
-    /// follow, and something about those that stay whatever opens, go late or don't come back.
-    #[test]
-    fn the_check_in_a_browser_lets_through_only_places_that_follow() {
-        use super::super::follow::{self, Place, Told};
+    /// What the finder tells of the page of the check in a real browser (`follow`), on the made-up one that answers so late.
+    fn watched(late: u64) -> [Told; 3] {
         let role = |kind| match kind {
             "field" => Role::Field,
             "button" => Role::Button,
@@ -1464,6 +1514,7 @@ mod tests {
         let mut parts = vec![(Role::Document, None, [0, 0, 1000, 800])];
         parts.extend(follow::THINGS.iter().map(|(kind, r)| (role(*kind), Some(0), [r.left, r.top, r.right, r.bottom])));
         let mut f = Finder::new(page(&parts));
+        f.browser = Browser::new(Duration::from_millis(late));
         let mut told: [Told; 3] = Default::default();
         for (k, ms) in [follow::CLOSED, follow::OPEN, follow::AFTER].into_iter().enumerate() {
             let places = |f: &Finder| f.sure().map(|s| Place { x1: s.x1, x2: s.x2, y: s.y, free: s.free() }).collect::<Vec<_>>();
@@ -1477,8 +1528,23 @@ mod tests {
                 }
             }
         }
-        let (seen, wrong) = follow::verdict(&told);
-        assert!(wrong.is_empty(), "{wrong:?}: {seen:#?}");
+        told
+    }
+
+    /// The verdict of that check: nothing to say about places that follow, however late the browser answers, and something
+    /// about those that stay whatever opens, go late or don't come back.
+    #[test]
+    fn the_check_in_a_browser_lets_through_only_places_that_follow() {
+        for late in [5, 125, 200] {
+            let told = watched(late);
+            let (seen, wrong) = follow::verdict(&told);
+            assert!(wrong.is_empty(), "{late} ms late, {wrong:?}: {seen:#?}");
+            // The two the panel leaves free are chosen again while it is still open.
+            let free = |places: &[Place]| places.iter().filter(|p| p.free).count();
+            let since = told[1].iter().rposition(|(_, places)| free(places) < 2).map(|k| told[1][k + 1].0);
+            assert!(since.is_some_and(|t| t < 6000), "{late} ms late: {since:?}");
+        }
+        let told = watched(5);
         let wrong = |change: &dyn Fn(&mut [Told; 3])| {
             let mut told = told.clone();
             change(&mut told);

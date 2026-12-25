@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodePng } from '../../web/test/png.mjs';
-import { closed, opened } from './lines/follow.mjs';
+import { closed, left, opened } from './lines/follow.mjs';
 import { linesIn, longLines, seenAlong } from './lines/lines.mjs';
 import { counts, measure } from './lines/measure.mjs';
 import { encodePng } from './lines/png.mjs';
@@ -72,6 +72,8 @@ test('places follow a panel when nobody chooses what it hides soon after, and al
   // One is chosen again for a moment: only from then on nobody does. To the end: never.
   assert.equal(opened([...history.slice(0, 3), { after: 3100, places: [place(100), stays] }, history[3]].map((h, i) => ({ ...h, after: [0, 700, 1500, 3100, 4000][i] }))).safe, 4000);
   assert.deepEqual(opened(history.slice(0, 1)), { hides: 2, noticed: null, safe: null, gone: null });
+  // The one it leaves free is by hand for a moment, too, and chosen again while it is still open.
+  assert.deepEqual([1, 2].map(k => left(before, history[k])), [{ all: 1, chosen: 0 }, { all: 1, chosen: 1 }]);
   // It closes: a place is back when it is what it was, also if it begins a little further on.
   const back = [{ after: 0, places: [stays] }, { after: 900, places: [place(100, hand), stays] }, { after: 1800, places: [place(100, { x1: 20 }), stays] }, { after: 2500, places: before }];
   assert.deepEqual(closed(before, back), { noticed: 1800, back: 2500 });

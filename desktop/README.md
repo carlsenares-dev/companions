@@ -806,11 +806,14 @@ there. That goes for a line that is new (the page was opened or scrolled, or wha
 overlay on Windows), or the question fails. Whoever is there, or on the way there, isn't sent away, and a person can still put one there. That is
 a mark of its own (`Hold` in `system/mod.rs`), apart from the places by hand: it holds whether those are switched on or off, and such a line
 doesn't count among the forty of them. With many lines it takes seconds until all were asked for, and in a page that never answers
-nobody chooses a line at all.
+nobody chooses a line at all. The same goes for a page that never answers for six of its lines or more, when those weigh more than the others: they
+take the six places that companions choose from (`choose` in `spots.rs`), and nobody goes to the page's other lines on their own. A person can
+still put one on any of them (`SpotRules::by_hand`).
 
 Safari answers at once, and for a picture that is an SVG with the document in it: something nothing holds, with the right size
 in a wrong place. It is taken for the last picture of that size at the point (`picture` in `macos/apps/page.rs`). Where there is none
-(the page doesn't tell of a picture without a description, or shows it larger or smaller than it is), that is an answer that says nothing.
+(the page doesn't tell of a picture without a description, shows it cropped or with room around it, or shows the same file elsewhere in
+another size), that is an answer that says nothing.
 
 A line that is only a guess is asked for once somebody is on it.
 
@@ -831,7 +834,8 @@ they are, and so does a read that misses it; nobody new goes there meanwhile.
 Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the
 page, a button without a box among others and a card in the page's own color look like others too. The other way round, some
 lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
-one inside a picture. In a page whose lines are all other ones every few seconds companions choose few of them. A chat's message box often tells only of its line of words (one lower than 28 points counts as
+one inside a picture. In a page whose lines are all other ones every few seconds companions choose few of them. In an open panel what it hides still counts as being in the way: a line there has a place by hand only
+where something hidden reaches into the room above it. A chat's message box often tells only of its line of words (one lower than 28 points counts as
 that) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
 that covers only one end of the lines, or one or two of them, can take 20 seconds and more to be noticed when it opens or closes (in 6 of
 120 made-up runs a covered piece was still offered after 90), and one that opens again while the lines are
@@ -1994,8 +1998,8 @@ above it along at least 24 pixels, in the same way; #ddd on white counts, a phot
 `tests/lines/check.mjs` is the test: it runs the made-up pages after the app's own tests on macOS and is red when one of them has
 a place where nothing is drawn, or fewer lines have one, or take who is let go at them, than before. `tests/lines.test.mjs` tests what counts as a line.
 `tests/lines/live.mjs` tries the real thing, on a Mac nobody works on: the made-up player in Chrome and in Safari, its queue opened over
-the page and closed again while the finder reads it. Three seconds after it opened nobody may choose a place it hides, and 12 seconds after it
-closed (Safari: 20) all are back; how long the browser took for a question is printed. `tests/lines/costs.mjs` measures there what
+the page and closed again while the finder reads it. Three seconds after it opened nobody may choose a place it hides, those it leaves free are chosen
+again while it is open, and 12 seconds after it closed (Safari: 20) all are back; every question and what the browser said is printed. `tests/lines/costs.mjs` measures there what
 companions sitting in a page cost: the calls a second with 1, 4 and 8 of them, on mains and on battery, in a page of 25 pictures that
 is still and in one that keeps changing, which may cost twice as much at most.
 On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose

@@ -3,7 +3,7 @@
 
 use super::super::display::Icons;
 use super::*;
-use crate::system::covered::{browser::Browser, Answer};
+use crate::system::covered::{browser::Browser, said, Answer};
 use crate::system::{Desktop, Edge, Hold, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -901,7 +901,8 @@ fn live_apps() {
 /// size, how many milliseconds late the browser's answers are, and of each place where it begins and ends, how far down the
 /// page it is and whether it is by hand alone. Not those that are only a guess: nobody says they are on a line. And every
 /// second what the asking took (`asking`): the passes and how long one was, the questions what is at a point, how long one
-/// was and the slowest, and the other calls, all in milliseconds.
+/// was and the slowest, and the other calls, all in milliseconds. And what the page was asked and said (`said`), with where the
+/// page is on the screen (`view`).
 /// desktop/tests/lines/live.mjs reads that. No names, no texts.
 #[test]
 #[ignore]
@@ -912,6 +913,7 @@ fn live_places_of_a_page() {
     let (start, mut last) = (Instant::now(), None);
     let (mut passes, mut busy, mut said, mut before) = (0u32, Duration::ZERO, Instant::now(), ax::tally());
     ax::take_at();
+    said::start();
     while start.elapsed().as_secs() < seconds {
         let pass = Instant::now();
         objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
@@ -927,7 +929,13 @@ fn live_places_of_a_page() {
         if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
             let on = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 1 && c.y < view.bottom);
             let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, !c.free())).collect();
+            for line in said::take() {
+                println!("said {} ms: {line}", start.elapsed().as_millis());
+            }
             if last.as_ref() != Some(&places) {
+                if last.is_none() {
+                    println!("said the page is at {view:?}");
+                }
                 let late = seen.page.as_ref().and_then(|p| p.cover.lateness()).map(|d| d.as_millis() as u64);
                 let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "late": late, "places": places });
                 println!("places {told}");

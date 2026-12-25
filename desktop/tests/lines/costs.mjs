@@ -4,7 +4,7 @@
 // live_costs_of_a_page). The changing page may cost at most twice the still one.
 //   node desktop/tests/lines/costs.mjs [seconds]      (60 for each of the twelve, so a quarter of an hour)
 // Only for a Mac nobody works on. What runs it needs the Accessibility permission.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BROWSERS, served } from './browsers.mjs';
@@ -17,12 +17,14 @@ if (process.platform !== 'darwin' || !process.env.CI) {
 }
 execFileSync(process.execPath, [path.join(DESKTOP, 'scripts/stage.mjs')], { stdio: 'inherit' });
 execFileSync('cargo', ['test', '--manifest-path', MANIFEST, '--lib', '--no-run'], { stdio: 'inherit' });
+// (Not one that waits for it: the page comes from this process, and a browser that starts slowly asks for it only then.)
+const run = env => new Promise(resolve => execFile('cargo', ['test', '--manifest-path', MANIFEST, '--lib', 'live_costs_of_a_page', '--', '--ignored', '--nocapture'],
+  { env: { ...process.env, ...env }, encoding: 'utf8' }, (error, stdout, stderr) => resolve({ stdout, stderr })));
 const all = {};
 for (const now of ['still', 'changing']) {
   const server = await served('changing.html', { now }), browser = await BROWSERS.chrome(server.url);
   try {
-    const { stdout, stderr } = spawnSync('cargo', ['test', '--manifest-path', MANIFEST, '--lib', 'live_costs_of_a_page', '--', '--ignored', '--nocapture'],
-      { env: { ...process.env, COMPANIONS_AX_WINDOW: String(browser.pid), COMPANIONS_WATCH_SECONDS: seconds }, encoding: 'utf8' });
+    const { stdout, stderr } = await run({ COMPANIONS_AX_WINDOW: String(browser.pid), COMPANIONS_WATCH_SECONDS: seconds });
     all[now] = stdout.split('\n').filter(l => l.startsWith('cost ')).map(l => JSON.parse(l.slice(5)));
     if (all[now].length < 6) console.log(`${now}: only ${all[now].length} of 6 measured\n${stdout}\n${stderr}`.slice(0, 4000));
   } finally { await browser.close(); server.close(); }

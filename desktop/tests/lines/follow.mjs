@@ -7,6 +7,7 @@ const since = (history, ok) => {
   while (k > 0 && ok(history[k - 1])) k--;
   return k < history.length ? history[k].after : null;
 };
+const again = (b, places) => places.some(p => p.y === b.y && p.x1 < b.x2 && b.x1 < p.x2 && (b.byHand || !p.byHand));
 const hidden = ({ places }) => places.filter(p => p.hidden), chosen = one => hidden(one).filter(p => !p.byHand);
 
 // It opened. `noticed`: when the first of the places it hides was gone or none any more that companions choose themselves.
@@ -17,9 +18,16 @@ export const opened = history => ({
   safe: since(history, one => !chosen(one).length), gone: since(history, one => !hidden(one).length),
 });
 
+// While it is open: of the places that companions chose themselves before, those it leaves free, and how many of these they
+// choose now. (For a moment none: something came, so nobody is sure of any line until it was asked for again.)
+export const left = (before, { places }) => {
+  const all = before.filter(b => !b.hidden && !b.byHand);
+  return { all: all.length, chosen: all.filter(b => again(b, places)).length };
+};
+
 // It closed. `back`: since when all it had hidden of these places (`before`, as they were before it opened) are there
 // again, those that companions chose themselves as such.
 export const closed = (before, history) => {
-  const lost = ({ places }) => before.filter(b => b.hidden && !places.some(p => p.y === b.y && p.x1 < b.x2 && b.x1 < p.x2 && (b.byHand || !p.byHand)));
+  const lost = ({ places }) => before.filter(b => b.hidden && !again(b, places));
   return { noticed: history.find(one => lost(one).length < lost(history[0]).length)?.after ?? null, back: since(history, one => !lost(one).length) };
 };

@@ -10,7 +10,7 @@ import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchBrowser, sleep } from '../../../web/test/harness.mjs';
 import { BROWSERS, PAGES, served } from './browsers.mjs';
-import { closed, opened } from './follow.mjs';
+import { closed, left, opened } from './follow.mjs';
 import { measure } from './measure.mjs';
 import { pictureOf, record } from './page.mjs';
 
@@ -18,24 +18,26 @@ const DESKTOP = fileURLToPath(new URL('../../', import.meta.url));
 // Nothing tells the finder that the queue opened or closed: it asks for one line after the other again (ROUND in
 // src-tauri/src/system/covered.rs), and once one isn't as before nobody chooses any other until that was asked for as well.
 // So this long after it opened companions choose none of the places it hides any more; a person can still put one there for a
-// moment. And this long after it closed all are back. At the start the finder gets to know the whole page first.
+// moment. The places it leaves free are chosen again while it is still open, and this long after it closed all are back. At the
+// start the finder gets to know the whole page first.
 const SAFE = 3000, BACK = { chrome: 12000, safari: 20000 }, KNOWN = 20000;
 // Which part of the places has to be on a line.
 const ENOUGH = 0.9;
 
 // The finder's own look at that program's window. `latest()`: the places as it told them last; `asking`: what its questions took,
-// second by second.
+// second by second; `heard`: the questions and answers themselves.
 function finder(pid, seconds) {
   const child = spawn('cargo', ['test', '--manifest-path', path.join(DESKTOP, 'src-tauri/Cargo.toml'), '--lib', 'live_places_of_a_page', '--', '--ignored', '--nocapture'],
     { env: { ...process.env, COMPANIONS_AX_WINDOW: String(pid), COMPANIONS_WATCH_SECONDS: String(seconds) }, stdio: ['ignore', 'pipe', 'inherit'], detached: true });
-  const told = [], asking = [], said = [];
+  const told = [], asking = [], heard = [], said = [];
   readline.createInterface({ input: child.stdout }).on('line', line => {
     if (line.startsWith('places ')) told.push({ at: Date.now(), ...JSON.parse(line.slice(7)) });
     else if (line.startsWith('asking ')) asking.push({ at: Date.now(), ...JSON.parse(line.slice(7)) });
+    else if (line.startsWith('said ')) heard.push(line.slice(5));
     else said.push(line);
   });
   // (cargo and the test it runs)
-  return { told, asking, said, latest: () => told.at(-1), close: () => { try { process.kill(-child.pid); } catch { /* gone */ } } };
+  return { told, asking, heard, said, latest: () => told.at(-1), close: () => { try { process.kill(-child.pid); } catch { /* gone */ } } };
 }
 
 const ms = t => (t === null ? 'never' : `after ${t} ms`);
@@ -58,7 +60,7 @@ async function check(name, hidden) {
     const against = (now, places) => measure({ view }, pictures[now], places.map(([x1, x2, y, byHand], id) => ({ id, x1, x2, y, byHand })), 3).places;
     // The places as they are, each with whether it is on a line now and whether the queue hides it when it is open.
     const seen = (now, { places }) => { const open = against('open', places), is = against(now, places); return against('closed', places).map((p, i) => ({ ...p, seen: is[i].seen, hidden: p.seen && !open[i].seen })); };
-    const known = seen('closed', find.latest());
+    const known = seen('closed', find.latest()), before = known.filter(p => p.seen);
     for (const [k, now] of ['closed', 'open', 'closed'].entries()) {
       const from = Date.now(), what = `queue ${now}${k > 1 ? ' again' : ''}`;
       const history = [{ after: 0, places: seen(now, find.latest()) }];
@@ -73,16 +75,20 @@ async function check(name, hidden) {
           told = one;
         }
         does = k === 1 ? opened(history) : closed(known, history);
-        if ((k === 1 ? does.gone : does.back) !== null && Date.now() - from > 4000) break;
+        const free = left(before, history.at(-1));
+        if ((k === 1 ? does.gone !== null && free.chosen === free.all : does.back !== null) && Date.now() - from > 4000) break;
       }
       const { places } = history.at(-1), free = places.filter(p => !p.byHand), right = free.filter(p => p.seen).length;
       console.log(`${name}, ${what}: ${places.length} places, ${places.filter(p => p.seen).length} on a line; of ${free.length} that companions choose ${right}; the browser's answers come up to ${find.latest().late ?? '?'} ms late`);
       for (const p of places) if (!p.seen) console.log(`  on none: ${p.x1} to ${p.x2}, ${p.y} down${p.byHand ? ', by hand' : ''}`);
       console.log(`  ${asked(find.asking, k ? from : 0)}`);
-      if (!free.length || right < free.length * ENOUGH) problems.push(`${what}: ${right} of ${free.length} places that companions choose are on a line`);
+      const visible = k === 1 ? left(before, history.at(-1)) : null;
+      if ((k !== 1 && !free.length) || right < free.length * ENOUGH) problems.push(`${what}: ${right} of ${free.length} places that companions choose are on a line`);
       if (k === 1) {
         const theirs = history[0].places.filter(p => p.hidden && !p.byHand).length;
         console.log(`  it hides ${does.hides} places, ${theirs} of them that companions choose; noticed ${ms(does.noticed)}, chosen by nobody ${ms(does.safe)}, gone by hand too ${ms(does.gone)}`);
+        console.log(`  it leaves ${visible.all} free that companions chose, they choose ${visible.chosen} of them again`);
+        if (visible.chosen < visible.all) problems.push(`${what}: companions choose ${visible.chosen} of the ${visible.all} places it leaves free`);
         if (theirs < 3) problems.push(`${what}: it hides only ${theirs} places that companions choose, so this shows nothing`);
         if (does.safe === null || does.safe > SAFE) problems.push(`${what}: companions choose places it hides, ${does.safe === null ? 'to the end' : `for ${does.safe} ms`}`);
       } else if (k) {
@@ -91,7 +97,10 @@ async function check(name, hidden) {
       }
       await sleep(3000);
     }
-  } finally { find.close(); await browser.close(); server.close(); }
+  } finally {
+    find.close(); await browser.close(); server.close();
+    console.log(`${name}, what the finder asked and heard:\n${find.heard.join('\n')}`);
+  }
   return problems;
 }
 
