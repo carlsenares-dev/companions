@@ -256,7 +256,7 @@ function leaning(L, W) {
 }
 
 export default {
-  label: 'Greets with quick bows',
+  label: 'Says hello',
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - metAt > AGAIN * gatherings().wait;
     if (!me.anchor) return;

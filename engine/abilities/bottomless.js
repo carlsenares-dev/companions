@@ -32,7 +32,7 @@ const PHOTO = art(['WWWWWWWWWW', 'WaaaaaaaaW', 'WaTTaaaaaW', 'WaMMMMMMaW', 'WaMK
   { W: '#FFFDF6', w: '#CDBFA3', a: '#C9A878', T: '#A87B45', M: '#EFD9A7', K: '#4A3018' });
 
 export default {
-  label: 'Looks for something inside',
+  label: 'Digs deep',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (me.idle && clockNow() - (me.dugAt ?? -Infinity) < AGAIN) return;

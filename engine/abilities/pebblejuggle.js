@@ -14,7 +14,7 @@ import { headTop } from './ontop.js';
 const armpit = (me, side) => { const q = pawsOf(me); return { x: me.x + side * (me.shape.bw / 2) * me.s, y: q.y + me.s }; };
 
 export default {
-  label: 'Juggles a pebble',
+  label: 'Juggles',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

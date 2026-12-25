@@ -15,7 +15,7 @@ import { curlUp, tremble, uncurl, ballRadius } from './curlball.js';
 import { curledBall, settle } from './curlroll.js';
 
 export default {
-  label: 'Curls into a spiky ball',
+  label: 'Spiky ball',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     const ledge = (me.anchor && baseOf(me.anchor)) || ledgeOf(mite);

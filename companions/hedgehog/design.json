@@ -51,7 +51,7 @@
       "foot": "#9A6A55"
     },
     "head": { "cols": [3, 11], "top": 1 },
-    "clothesRow": 7,
+    "clothesRow": 10,
     "sized": {
       "14x12": {
         "art": [
@@ -234,7 +234,7 @@
       "colors": { "S": "#ECECEC", "t": "#FFFFFF", "s": "#CFCFCF" }
     },
     "toadstool": {
-      "label": "Toadstool",
+      "label": "Mushroom",
       "colors": { "Q": "#D9383C", "q": "#A82632", "X": "#FFF6EA" },
       "extra": {
         "front": [[3, -4, ["...QQQ...", ".QQXQQQQ.", "QQQQQQXQQ", "QXQQQQQQq"]]],

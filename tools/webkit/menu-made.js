@@ -496,7 +496,7 @@ await part('on a phone', async () => {
 });
 
 await part('a host without it', async () => {
-  const { mountSettings } = await import('/preview/menu-here.js'), root = document.createElement('div');
+  const { mountSettings } = await import('/ui/panel.js'), root = document.createElement('div');
   document.body.append(root);
   const other = mountSettings({ root, runtime });
   await frames();

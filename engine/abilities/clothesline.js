@@ -50,7 +50,7 @@ function lineProp(me, a, b) {
 const drip = me => fx.emit({ kind: 'square', x: me.x + rand(-2, 5) * me.face * me.s, y: me.y - me.jump, vy: 6 * me.s, g: 90 * me.s, life: 420, size: 0.8, color: '#8FD0EE', fade: 0.7 });
 
 export default {
-  label: 'Travels on a washing line',
+  label: 'Washing line',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y;
     const end = () => spotPoint(me, spot);

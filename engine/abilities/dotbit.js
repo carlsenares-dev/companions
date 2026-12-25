@@ -159,7 +159,7 @@ export async function dotBit(gG, gB) {
 }
 
 export default {
-  label: 'Loses its dot, and Bit stands in',
+  label: 'Loses dot',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

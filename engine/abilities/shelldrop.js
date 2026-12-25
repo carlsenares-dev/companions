@@ -15,7 +15,7 @@ const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
 const ROLL = 6;                      // how far it rolls on after the bounce, its pixels
 
 export default {
-  label: 'Drops down in its shell',
+  label: 'Shell drop',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

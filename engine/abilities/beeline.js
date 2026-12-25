@@ -10,7 +10,7 @@ import { trailProp, loop } from './buzztrail.js';
 const FAR = 34;                      // from how far on it's a beeline, her pixels
 
 export default {
-  label: 'Makes a beeline for it',
+  label: 'Bee flight',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, quick = me.hurry ? 0.55 : 1;
     let end = spotPoint(me, spot);

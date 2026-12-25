@@ -11,7 +11,7 @@ import { EMPTY } from './weapons.js';
 const FOLD = -0.55;              // his hands on his belly (an arm's angle in from hanging down)
 
 export default {
-  label: 'Laughs "Ho ho ho!"',
+  label: 'Ho ho ho!',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

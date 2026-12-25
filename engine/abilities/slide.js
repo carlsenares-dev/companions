@@ -158,7 +158,7 @@ async function landing(g, spot, dir) {
 }
 
 export default {
-  label: 'Belly-slides',
+  label: 'Belly slide',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);

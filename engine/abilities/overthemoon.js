@@ -21,7 +21,7 @@ const HIGH = 25;                 // how high the leap goes above the higher end
 const hang = t => t + 0.09 * Math.sin(2 * Math.PI * t);
 
 export default {
-  label: 'Jumps over the moon',
+  label: 'Moon jump',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

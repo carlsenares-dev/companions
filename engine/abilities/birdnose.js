@@ -18,7 +18,7 @@ const SEATS = [15, 8.5, 2.5, 20]; // where they sit on it, in the order they com
 const KINDS = ['bluebird', 'sparrow', 'whiteeye', 'chick'];
 
 export default {
-  label: 'Birds sit on his nose',
+  label: 'Birds on nose',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

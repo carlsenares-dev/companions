@@ -27,7 +27,7 @@ function coo(me) {
 }
 
 export default {
-  label: 'Sleeps as a ball of feathers',
+  label: 'Feather ball',
   sleep: {
     // A coo instead of every other z.
     zeds(me) { me.coos = !me.coos; if (me.coos) { coo(me); return false; } return { x: me.x + 5 * me.s, y: me.y - 12 * me.s }; },

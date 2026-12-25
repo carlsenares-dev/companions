@@ -14,7 +14,7 @@ const NEAR = 90;                 // how far it goes for one, its pixels
 const naps = new WeakMap();      // companion -> { peek }: until when it looks after somebody who left
 
 export default {
-  label: 'Sleeps under someone',
+  label: 'Shadow nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

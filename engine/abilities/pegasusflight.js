@@ -159,7 +159,7 @@ export function foldUp(me, w) {
 }
 
 export default {
-  label: 'Flies on his wings',
+  label: 'Flies',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

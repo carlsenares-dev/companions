@@ -79,7 +79,7 @@
       "grip": "was",
       "wrist": -1.5708,
       "upright": true,
-      "wristSide": -0.35
+      "wristSide": -0.8
     },
     "legs": {
       "style": "block",
@@ -111,7 +111,7 @@
       "eyes": [[8, 4]],
       "eye": { "w": 1 },
       "legs": [5, 5],
-      "armCol": 5,
+      "armCol": 8,
       "back": { "col": 3, "rows": [8, 12] },
       "head": { "cols": [3, 9], "top": 3 },
       "nose": [11, 6],
@@ -208,7 +208,7 @@
       }
     },
     "inpu": {
-      "label": "Inpu",
+      "label": "Red jackal",
       "colors": { "J": "#B0532C", "j": "#843B1E", "B": "#2A3A66", "b": "#1A2547" }
     },
     "night": {

@@ -6,8 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lands, weather, field as snow, SNOW, forSeeds, between, oneOf, someWindows, beginning, SECOND, MINUTE, ASKED, S } from './lib/snow-lands.mjs';
+import { slopesOf } from '../engine/weather/ends.js';
 
-const { hills: { steep, still }, melting: { lies, melts }, windows: { hangs } } = SNOW, WIDE = { w: 1500, h: 700 }, AT = beginning(5), NEAR = 0.05;
+const { hills: { steep, still }, melting: { lies, melts }, windows: { hangs } } = SNOW, WIDE = { w: 1500, h: 700 }, AT = beginning(5), NEAR = 0.05, { rests: slope } = slopesOf(SNOW);
 const A = [40, 200, 1240, 600], B = [400, 100, 700, 500], BOTH = { a: A, b: B }, ALONE = { a: A };
 const sum = list => list.reduce((all, v) => all + v, 0);
 
@@ -87,12 +88,18 @@ for (const [when, ms, near] of WHEN) {
     later([page, twin], after => alike(line(page), line(twin), `uncovered for ${after} ms`, near));
   });
 
-  test(`made wider or narrower ${when}, on either side: what was there stays, what is new is bare`, () => {
+  test(`made wider or narrower ${when}, on either side: what was there stays, what is new is bare, and where it was cut off it slides down to the end`, () => {
     const [l, t, r, b] = A, sizes = { 'wider on the right': [l, t, r + 200, b], 'wider on the left': [l - 30, t, r, b], 'narrower on the right': [l, t, r - 400, b], 'narrower on the left': [l + 500, t, r, b], 'narrower on both': [l + 300, t, r - 300, b] };
     for (const [size, to] of Object.entries(sizes)) for (const slowly of [false, true]) {
       const page = snowed(ALONE, { ms }), twin = snowed(ALONE, { ms: ms + (slowly ? 1000 : 0) }), what = `${size}${slowly ? ', dragged' : ''}`;
       if (slowly) drags(page, part => ({ a: A.map((v, i) => Math.round(v + (to[i] - v) * part)) }), 60); else see(page, { a: to });
-      later([page, twin], after => alike(line(page), line(twin), `${what}, ${after} ms later`, near));
+      // (Near a new end it only gets lower: tools/weather-ends.test.mjs. Further in than such a slope can go nothing changes.)
+      const { first, n } = page.heap('a'), cut = [to[0] > l + S ? first : -Infinity, to[2] < r - S ? first + n - 1 : Infinity], far = at => Math.min(at - cut[0], cut[1] - at);
+      later([page, twin], after => {
+        const now = line(page), were = line(twin), which = `${what}, ${after} ms later`;
+        alike(new Map([...now].filter(([at]) => far(at) >= slope.length)), were, which, near);
+        for (const [at, high] of now) if (far(at) < slope.length) assert.ok(high <= were.get(at) + near && (after < 2 * SECOND || high <= slope[far(at)] + near), `${which}: ${high} on column ${at}, ${far(at)} from the end, before ${were.get(at)}`);
+      });
       // And back again: what was cut off is gone, and beside it only slides what stands steeply now.
       const kept = line(page);
       see(page, ALONE); rests(page, 2 * MINUTE);
@@ -381,7 +388,9 @@ test('on a window that was opened after the shower what falls there stays where 
   assert.ok(fell > 15 && Math.abs(sum(inside(line(page), at - 12, at + 13)) - fell) < 1e-6 && Math.abs(all(line(page)) - fell) < 1e-6, `${sum(inside(line(page), at - 12, at + 13))} of ${fell} units there`);
 });
 
-test('whatever windows do one after the other: between two of them nothing is lost, nothing grows, and it comes to rest', () => forSeeds('dry', Number(process.env.MANY ?? 40), (random, seed) => {
+// What went over the ends of its edge since the last time, or is about to.
+const over = (page, owner, gone) => sum(gone.filter(({ off }) => off === owner).map(({ units }) => units)) + sum((page.heap(owner).slides ?? []).map(({ owed }) => owed));
+test('whatever windows do one after the other: between two of them nothing is lost but what slides over a new end, nothing grows, and it comes to rest', () => forSeeds('dry', Number(process.env.MANY ?? 40), (random, seed) => {
   let windows = someWindows(random, 3, WIDE);
   const page = snowed(windows, { minutes: between(random, 1, 6), ms: 4 * MINUTE, at: beginning(seed), bottom: seed % 2 === 0, notch: seed % 3 ? null : [600, 30, 800, 30] });
   for (let i = 0; i < 25; i++) {
@@ -392,12 +401,15 @@ test('whatever windows do one after the other: between two of them nothing is lo
     else windows = { ...windows, [`w${3 + i}`]: Object.values(someWindows(random, 1, WIDE))[0] };
     windows = Object.fromEntries(Object.entries(windows).map(([name, box]) => [name, box.map(Math.round)]));
     see(page, windows); page.now += 300; page.sync();
-    const before = new Map([...page.field.heaps.keys()].map(owner => [owner, line(page, owner)]));
+    snow.goneOver(page.field);
+    const before = new Map([...page.field.heaps.keys()].map(owner => [owner, line(page, owner)])), owed = new Map([...before.keys()].map(owner => [owner, over(page, owner, [])]));
     rests(page, oneOf(random, [250, 5 * SECOND, 40 * SECOND]));
+    const gone = snow.goneOver(page.field);
     for (const [owner, was] of before) {
-      const now = line(page, owner), what = `after ${i + 1} changes, on ${owner}`;
-      assert.ok(Math.abs(all(now) - all(was)) <= 1e-6 * (1 + all(was)), `${what}: ${all(was)} units, then ${all(now)}`);
-      nothingGrew(now, was, what);
+      const now = line(page, owner), what = `after ${i + 1} changes, on ${owner}`, slid = over(page, owner, gone) - owed.get(owner);
+      assert.ok(Math.abs(all(now) + slid - all(was)) <= 1e-6 * (1 + all(was)), `${what}: ${all(was)} units, then ${all(now)}, and ${slid} went over its ends`);
+      // (What was sliding when its end went elsewhere lies there again, spread over nine columns.)
+      nothingGrew(now, was, what, NEAR + owed.get(owner) / 9);
     }
   }
   rests(page, 3 * MINUTE);

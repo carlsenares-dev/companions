@@ -8,7 +8,7 @@ import * as fx from '../particles.js';
 import { selection, GREEN, PALE } from './excelparts.js';
 
 export default {
-  label:'Selects and deletes the bad cell', range:'far',
+  label:'Delete cell', range:'far',
   async attack(g,mite) {
     const me=g.me,p=me.pose,s=me.s,dir=Math.sign(mite.x-me.x)||1;
     setShape(me,'normal','front');p.eyes=dir>0?'right':'left';

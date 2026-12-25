@@ -33,7 +33,7 @@ function drawCard(c, x, y, u, colors) {
 }
 
 export default {
-  label: 'Swipes it away',
+  label: 'Swipe away',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, key = dir > 0 ? 'armR' : 'armL';

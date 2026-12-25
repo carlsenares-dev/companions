@@ -25,7 +25,7 @@ function streak(me, dir) {
 }
 
 export default {
-  label: 'Rides a gust of wind',
+  label: 'Wind ride',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

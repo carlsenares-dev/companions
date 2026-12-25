@@ -28,7 +28,7 @@ function sealAt(me) {
 }
 
 export default {
-  label: 'Seals itself to sleep',
+  label: 'Sealed nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

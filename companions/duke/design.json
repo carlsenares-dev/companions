@@ -67,7 +67,7 @@
     "rainbow": { "colors": { "W": "#FFFDFB", "w": "#DCDAE6", "R": "#EF233B", "r": "#B81532", "H": "#FFAAA9" } },
     "sparkle": { "colors": { "W": "#FCFAFF", "w": "#DCD5EB", "R": "#EB3154", "r": "#AC2447", "H": "#FFC2CE" } },
     "classic": {
-      "label": "Classic artwork",
+      "label": "Classic",
       "colors": { "B": "#111111", "h": "#111111", "b": "#111111", "W": "#FFFFFF", "w": "#EEEEEE", "R": "#EC1522", "r": "#CA101D", "H": "#FF6C70", "arms": "#111111", "hands": "#111111" }
     },
     "duchess": {

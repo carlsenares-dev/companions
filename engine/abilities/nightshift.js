@@ -116,7 +116,7 @@ function settle(me) {
 }
 
 export default {
-  label: 'Works the night shift',
+  label: 'Night shift',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

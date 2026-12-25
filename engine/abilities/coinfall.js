@@ -16,7 +16,7 @@ const LOW = 14;                  // a drop smaller than this (his pixels) he jus
 const FALL = 150;                // how fast he falls, at the end (his pixels per second)
 
 export default {
-  label: 'Lands on a heap of gold',
+  label: 'Gold landing',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

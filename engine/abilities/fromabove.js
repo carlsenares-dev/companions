@@ -20,7 +20,7 @@ const BLOT = [[-2, 1], [-1, 0], [0, 0], [1, 0], [2, 1], [-1, 1], [0, 1], [1, 1],
 const WHITE = ['#FFFFFF', '#E6EAF0', '#FFFFFF'];
 
 export default {
-  label: 'Drops something from above',
+  label: 'Surprise drop',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, dir = Math.sign(mite.x - me.x) || 1;

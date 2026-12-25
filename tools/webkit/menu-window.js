@@ -6,10 +6,7 @@
 //   const me = await openWindow([760, 520]);      await me.click('makeentry');      me.close();
 // (A page loads this once, and each script has a page of its own: `results` is the script's.)
 import { readDraft } from '/engine/made-file.js';
-import { isNew } from '/preview/menu-here.js';
-import { STRINGS } from '/ui/strings.js';
 
-const MENU = isNew ? '.companions-menu' : '.companion-settings';
 export const results = [];
 export const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 export const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -22,13 +19,13 @@ export async function until(done, what, most = 25000) {              // (a slow 
 export async function openWindow([width, height] = [1040, 782]) {
   const frame = document.createElement('iframe');
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
-  frame.src = `/preview/index.html?lang=en${isNew ? '&menu=new' : ''}`;
+  frame.src = '/preview/index.html?lang=en';
   document.body.append(frame);
   await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 60000);   // (the first one brings every file: a slow Windows runner took more than 20 s)
   const w = frame.contentWindow, d = w.document, style = d.createElement('style'), its = w.__companion;
   style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
   d.head.append(style);
-  const menu = d.querySelector(MENU), one = selector => menu.querySelector(selector), all = selector => [...menu.querySelectorAll(selector)];   // (the preview has a page of its own)
+  const menu = d.querySelector('.companion-settings'), one = selector => menu.querySelector(selector), all = selector => [...menu.querySelectorAll(selector)];   // (the preview has a page of its own)
   const on = key => all(`[data-focus="${CSS.escape(key)}"]`)[0];
   const at = ([c, r]) => { const paper = one('.ed-paper'), b = paper.getBoundingClientRect(), sq = parseFloat(paper.style.getPropertyValue('--sq')); return { clientX: b.left + (c + 0.5) * sq, clientY: b.top + (r + 0.5) * sq }; };
   const me = {
@@ -51,7 +48,7 @@ export async function openWindow([width, height] = [1040, 782]) {
     async stroke(...squares) { me.send('pointerdown', squares[0]); for (const square of squares.slice(1)) me.send('pointermove', square); me.send('pointerup', squares.at(-1)); await pause(30); },
     editor: () => one('.companion-maker'), bar: () => one('.ed-state')?.textContent,
     notices: () => all('.notice p').map(p => p.textContent),
-    title: () => one('.page h1').textContent,
+    title: () => one('.main h1').textContent,
     // (A busy Mac at GitHub took more than 25 s. When it never can be, the button's title says what it is waiting for.)
     canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000).catch(({ message }) => { throw new Error(`${message}: ${on('use')?.title || on('use')?.outerHTML.slice(0, 200) || 'there is no such button'}`); }),
     kept: () => until(() => me.bar()?.includes('Draft kept'), 'the draft is kept'),
@@ -65,21 +62,10 @@ export async function openWindow([width, height] = [1040, 782]) {
   await pause(40);
   return me;
 }
-// One of the new menu, on its first page. (Into every page of the preview a file is dropped before it's ready, preview.js, and "Make your
-// own" opens for it. That is waited for here, or it would come in the middle of a check. What became of the file still stands there.)
-export async function openFresh(size = [1040, 782]) {
-  const me = await openWindow(size);
-  await until(() => me.title() === STRINGS['made.entry'], 'the page for the file that was dropped');
-  await me.panel.finish();
-  await pause(40);
-  await me.click(size[0] < 700 ? 'back' : 'everyone');
-  await pause(40);
-  return me;
-}
 // What the browser has kept as somebody's draft: its squares, "" when there is none.
 export const keyOf = id => [`companion.draft.${id}`, `draft.${id}`].find(key => localStorage.getItem(key) !== null);
 export const sourceOf = id => { const file = localStorage.getItem(keyOf(id))?.match(/^\d+ ([\s\S]+)$/)?.[1]; return file ? readDraft(file).source : null; };
-export const menu = me => me.d.querySelector(MENU);
+export const menu = me => me.d.querySelector('.companion-settings');
 export async function part(name, run) {
   try { await run(); } catch (error) { check(name, `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`, false); }   // (WebKit's stack doesn't have the message)
 }

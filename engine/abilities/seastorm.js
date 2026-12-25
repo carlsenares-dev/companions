@@ -15,7 +15,7 @@ const CLOUD = ['#4E5A68', '#66727F', '#8794A1', '#B3BDC7'];   // dark to light
 const PUFFS = [[-4, 0, 2.6], [0, -1, 3.4], [4, 0, 2.6], [-1.5, 1, 2.4], [2, 1, 2.4]];   // the cloud's puffs: x, y, radius (its pixels)
 
 export default {
-  label: 'Stirs up a little storm',
+  label: 'Small storm',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me);
     setShape(me, 'normal', 'front');

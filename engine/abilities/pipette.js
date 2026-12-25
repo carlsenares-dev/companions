@@ -239,7 +239,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Borrows a color',
+  label: 'Borrows color',
   async idle(g) {
     const me = g.me;
     standHere(me);

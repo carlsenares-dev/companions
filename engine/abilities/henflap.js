@@ -58,7 +58,7 @@ async function flapTo(read, g, { over, ms, toScale, wild }) {
 const reset = me => { me.pose.variant = null; Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet' }); };
 
 export default {
-  label: 'Flaps like mad to get up there',
+  label: 'Wild flapping',
   async hop(target, g, toScale = g.me.s) {
     const me = g.me, s = me.s, end = target();
     if (!end) return false;

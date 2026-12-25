@@ -485,7 +485,7 @@
       }
     },
     "penguin": {
-      "label": "Raised by penguins",
+      "label": "Penguin",
       "colors": {
         "K": "#12161F",
         "C": "#12161F",
@@ -499,7 +499,7 @@
       }
     },
     "honeydip": {
-      "label": "Head first in honey",
+      "label": "Honey",
       "colors": {
         "C": "#F9C846",
         "c": "#E9A21A",

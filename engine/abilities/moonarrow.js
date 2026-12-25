@@ -38,7 +38,7 @@ function lightArrow(me, light) {
 }
 
 export default {
-  label: 'An arrow of moonlight',
+  label: 'Moon arrow',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

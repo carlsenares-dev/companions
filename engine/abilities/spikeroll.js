@@ -11,7 +11,7 @@ const STEP = Math.PI / 4;        // from one spike to the next
 const LONG = 5.6, MS = 250;      // how far that is (its pixels), and how long it takes
 
 export default {
-  label: 'Rolls over its spikes',
+  label: 'Spike roll',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose, s = me.s, q0 = ledge.geom();
     if (!q0) return false;

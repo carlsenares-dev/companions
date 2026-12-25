@@ -12,7 +12,7 @@ const ROLL = ['roll1', 'roll2', 'rolled'];      // its looks rolling up, from th
 const BREATH = 1700;                            // ms in and out
 
 export default {
-  label: 'Rolls itself up',
+  label: 'Rolls up',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

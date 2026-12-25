@@ -29,7 +29,7 @@ async function screw(g, from, to, ms) {
 }
 
 export default {
-  label: 'Goes through the ground under his cap',
+  label: 'Cap dive',
   async travel(spot, g) {
     const me = g.me;
     let end = spotPoint(me, spot);

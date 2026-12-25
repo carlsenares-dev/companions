@@ -6,7 +6,7 @@ import { ballOf, rollTo } from './ballroll.js';
 import { crank, exhaust } from './steamparts.js';
 
 export default {
-  label: 'Rolls under steam',
+  label: 'Steam roll',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let next = 0;

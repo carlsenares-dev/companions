@@ -15,7 +15,7 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'His switches or his basket',
+  label: 'Stick and basket',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

@@ -72,6 +72,6 @@ export async function waftTo(g, spot, { solid = 1 } = {}) {
 }
 
 export default {
-  label: 'Floats through windows',
+  label: 'Through windows',
   travel: (spot, g) => waftTo(g, spot),
 };
