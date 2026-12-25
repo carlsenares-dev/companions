@@ -1,9 +1,9 @@
 // Runs inside menu.html (tools/check-menu.mjs): choosing which parts of a companion take the picked color, on its page
-// (ui/recolor.js), with the mouse, by touch and with the keyboard. In today's menu, and with --menu new in the new one.
+// (ui/recolor.js), with the mouse, by touch and with the keyboard.
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
 const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
-const { isNew } = await import('/preview/menu-here.js'), { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
+const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
 async function part(name, run) {
@@ -28,7 +28,7 @@ const RED = '#C03A2E', BLUE = '#2E5AC0', ARMS = { wide: 'my-armswide0000', thin:
 }
 await frames();
 const companions = runtime.inspect.all, paintOf = id => runtime.getCompanion(id).paint;
-const picker = () => one('.recolor-pick'), says = () => one('.recolor-says').textContent, heard = () => one(isNew ? '.told' : '.said').textContent;
+const picker = () => one('.recolor-pick'), says = () => one('.recolor-says').textContent, heard = () => one('.said').textContent;
 
 // ---------- what a person does ----------
 const figure = id => colorGroups(companions[id].design);
@@ -56,7 +56,7 @@ async function open(id, skin) {
 }
 // Its picture at the top of the page and in the list, and what the picker shows, as they are now.
 const shot = node => { const c = document.createElement('canvas'); c.width = node.width; c.height = node.height; c.getContext('2d').drawImage(node, 0, 0); return c.toDataURL(); };
-const pictures = id => [one(isNew ? '.little canvas' : '.portrait canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
+const pictures = id => [one('.portrait canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
 const colorsNow = id => { const { look, design } = companions[id]; return Object.fromEntries(figure(id).groups.map(g => [g.letters.join(''), g.letters.map(ch => look.color('@' + ch, 0, 0, 0)).join()])); };
 const differing = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]);
 
