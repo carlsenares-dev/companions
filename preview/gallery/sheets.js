@@ -353,7 +353,8 @@ function posesOf(design, S) {
       blit(chairPixels(), x, y, S, STILL_AT, null);
       drawStill(design, S, { dy: CHAIR_SEAT.row, pose: { sit: true, armR: 'head', glasses: true } }, x, y);
     }],
-    ['asleep', d({ outfit: { head: 'nightcap' }, pose: { sit: true, eyes: 'sleep', capDown: true, breath: true } })],
+    // (Its cap pulled down over its eyes, but not over what stands in the air above it: Almost's number.)
+    ['asleep', d({ outfit: { head: 'nightcap' }, pose: { sit: true, eyes: 'sleep', capDown: !design.body.art?.some(row => !/[^. ]/.test(row)), breath: true } })],
     design.bed && ['asleep in bed', (x, y) => {
       blit(bedBackPixels(), x, y, S, STILL_AT, null);
       drawStill(design, S, { dy: BED.surfaceRow, shape: 'lie', outfit: { head: 'nightcap' }, pose: { sit: true, legs: 'none', eyes: 'sleep', capDown: true } }, x, y);

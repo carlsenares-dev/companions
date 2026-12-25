@@ -138,6 +138,18 @@ test('one frame that lying snow asks for is found where nothing else asks for fr
   for (const what of whats(ran)) assert.match(what, /^resting: \d frames? came because of the weather in 1[678]0 s, though the snow only lay there$/);
 });
 
+test('a snowball that is thrown wants the fast pace: awake that is told, at rest it is found', { timeout: 120000 }, async () => {
+  const ran = await run({ wrong: 'snowballs are thrown' }), withSnow = TURNS.filter(kind => kind !== 'off').length;
+  const fast = / asked for 60 frames a second \d+ times/;
+  assert.deepEqual(ran.judged.findings.filter(f => f.run === 'awake'), [], whats(ran).join('\n'));
+  assert.equal(ran.judged.notes.filter(n => /^Awake, /.test(n) && fast.test(n)).length, withSnow, ran.judged.notes.join('\n'));
+  assert.equal(ran.judged.findings.filter(f => f.run === 'resting' && fast.test(f.what)).length, withSnow, whats(ran).join('\n'));
+  // More frames because of lying snow than the snowballs explain are found awake too.
+  const [{ entries, ...step }] = ran.ran.steps, more = entries.map(e => (e.kind === 'frames' ? { ...e, why: { ...e.why, weather: (e.why.weather ?? 0) + 20 } } : e));
+  const judged = judge({ steps: [{ ...step, entries: more }], motion: null, picture: null, rates: [], system: 'macOS' });
+  assert.equal(judged.findings.filter(f => /came because of the weather in 1[678]0 s, though the snow only lay there$/.test(f.what)).length, TURNS.filter(kind => kind === 'lying').length, judged.findings.map(f => f.what).join('\n'));
+});
+
 test('a weather that ends with an error, or that its switch does not begin, is found', { timeout: 120000 }, async () => {
   const ended = await run({ wrong: 'the weather ends' });
   assert.ok(whats(ended).includes('awake: an error: The weather ended: oops'), whats(ended).join('\n'));

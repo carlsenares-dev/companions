@@ -358,7 +358,7 @@ Optional in `design.json`:
   - `"attack"`: what it does when a pest (a bug or a glitch) turns up: `"sword"` (the default) or an ability, like `"banhammer"` or `"pounce"`. It's also how it fights in a duel.
   - `"sleep"`: `"bed"`, `"sit"` (dozes off where it is, the default without a bed) or an ability, like `"curlup"`.
   - `"hop"`: an ability for its hops, short ones and happy ones too (Bit's squishy `"bounce"`, Neko's `"nekoleap"`).
-  - `"always"`: an ability with a `swap(me)`: letters of its drawing drawn as others, asked for in every frame, whatever it's doing (the Mona Lisa's `"monaeyes"`, which follow the pointer).
+  - `"always"`: an ability with a `swap(me)`: letters of its drawing drawn as others, asked for in every frame, whatever it's doing (the Mona Lisa's `"monaeyes"`, which follow the pointer), or with a `patch(me)`, squares laid over it the same way (the opening of the goldfish's bowl, `"bowlroll"`, which goes round in the glass as the bowl turns).
   - `"goo"`: the colors of the goo that flies when it lands from a bounce, letters of its palette or `"main"`, taking turns (RGB's `["g", "main"]`; its main color if not given).
   - `"pace"`: how fast it walks (1 by default; Poco ambles at 0.4).
   - `"danceTempo"`: how fast its dance moves go (1 by default; Poco dances in slow motion at 0.35). The lights and music notes stay on the beat. A dance somebody drew for it keeps to the slower beat, too, in about the time its pictures have.

@@ -174,18 +174,18 @@
     "sized": {
       "14x12": {
         "art": [
-          "..gg.......gg.",
-          ".gPPg.....gPPg",
-          ".gPPhGGGGGhPPg",
-          "..gGGGhhhGGGg.",
-          "..GGHKGGGHKGG.",
-          ".GGGkkGWGkkGGG",
-          ".GWWWWWNWWWWWG",
-          ".gWBWWWMWWWBWg",
-          ".gGWWWFWFWWWGg",
-          "..gGWWWWWWWGg.",
-          "..gGWWWWWWWGg.",
-          "...ggWWWWWgg.."
+          "..gg......gg..",
+          ".gPPg....gPPg.",
+          ".gPPhGGGGhPPg.",
+          "..gGGGhhGGGg..",
+          "..GGHKGGHKGG..",
+          ".GGGkkWWkkGGG.",
+          ".GWWWWNNWWWWG.",
+          ".gWBWWMMWWBWg.",
+          ".gGWWWFFWWWGg.",
+          "..gGWWWWWWGg..",
+          "..gGWWWWWWGg..",
+          "...ggWWWWgg..."
         ]
       },
       "16x10": {
@@ -417,18 +417,18 @@
         "sized": {
           "14x12": {
             "art": [
-              "....vVVlVVv...",
-              "..VVVVVVVVVVV.",
-              ".RRRYRRRRRYRRR",
-              "RRYRRGhhhGRRYR",
-              "RRRRHKGGGHKRRR",
-              "RYRGkkGWGkkGRY",
-              "rRRWWWWNWWWWRR",
-              ".rrBWWWMWWWBrr",
-              ".gGWWWFWFWWWGg",
-              "..gGWWWWWWWGg.",
-              "..gGWWWWWWWGg.",
-              "...ggWWWWWgg.."
+              "....vVllVv....",
+              "..VVVVVVVVVV..",
+              ".RRRYRRRRYRRR.",
+              "RRYRRGhhGRRYRR",
+              "RRRRHKGGHKRRRR",
+              "RYRGkkWWkkGRYR",
+              "rRRWWWNNWWWRRr",
+              ".rrBWWMMWWBrr.",
+              ".gGWWWFFWWWGg.",
+              "..gGWWWWWWGg..",
+              "..gGWWWWWWGg..",
+              "...ggWWWWgg..."
             ]
           },
           "16x10": {
@@ -638,18 +638,18 @@
         "sized": {
           "14x12": {
             "art": [
-              "..XXX.....XXX.",
-              "..XZX.....XZX.",
-              ".QQQQQQQQQQQQQ",
-              "QQQQQGhhhGQQQQ",
-              "QQQQHKGGGHKQQQ",
-              "QQQGkkGWGkkGQQ",
-              "qQQWWWWNWWWWQQ",
-              ".qqBWWWMWWWBqq",
-              ".gGWWWFWFWWWGg",
-              "..gGWWWWWWWGg.",
-              "..gGWWWWWWWGg.",
-              "...ggWWWWWgg.."
+              "..XXX....XXX..",
+              "..XZX....XZX..",
+              ".QQQQQQQQQQQQ.",
+              "QQQQQGhhGQQQQQ",
+              "QQQQHKGGHKQQQQ",
+              "QQQGkkWWkkGQQQ",
+              "qQQWWWNNWWWQQq",
+              ".qqBWWMMWWBqq.",
+              ".gGWWWFFWWWGg.",
+              "..gGWWWWWWGg..",
+              "..gGWWWWWWGg..",
+              "...ggWWWWgg..."
             ]
           },
           "16x10": {

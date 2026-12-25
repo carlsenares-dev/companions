@@ -2,8 +2,8 @@
 // it lies, beside the turns without weather before and after, and whether the weather did what it should. Numbers and log
 // lines in, answers out: no app and no clock, so all of it has tests (tests/live-snow.test.mjs).
 //
-// Two things are too much whatever the computer: a frame that lying snow asked for, and a picture of a heap that was drawn
-// for nothing. What it costs is measured, and measurements scatter: so a turn is compared by the middle one of its minutes,
+// Two things are too much whatever the computer: a frame that lying snow asked for (but for a snowball that companions throw
+// while they are awake), and a picture of a heap that was drawn for nothing. What it costs is measured, and measurements scatter: so a turn is compared by the middle one of its minutes,
 // and only what is so every time, and more than once, is a finding. (A turn is compared with those of the same start of the
 // app; how often it is so is counted over all starts with everybody awake, or at rest.)
 import { LEVELS, RATES } from '../../app/pacing.js';
@@ -22,6 +22,7 @@ export const LIMITS = {
   // time, with snow or without. (Whether a little stays of each one, a day with snow says: long.mjs --weather.)
   left: 35 * MB,
   pictures: 4,        // of one heap a second, while it grows
+  thrown: 0.06,       // of the frames: awake, a companion's snowball in the air wants the fast pace (some seconds in three minutes)
   // Two measurements of the same thing differ by up to so much of a core (in percent): half a percent on a computer at
   // rest, and a twentieth of all on one that works. Less than that is no difference.
   noise: cpu => Math.max(0.5, cpu / 20),
@@ -124,10 +125,12 @@ const aboutLeft = (left, steps) => (left?.length ? [`${left.length} of the ${lef
 function counts({ kind, weather: { asked, frames, pictures, each, seconds } }, run) {
   const found = [];
   if (frames === null) found.push('the log does not say why frames came');
-  if (kind === 'lying' && frames) found.push(`${count(frames, 'frame')} came because of the weather in ${Math.round(seconds)} s, though the snow only lay there`);
+  // Awake, companions throw snowballs, and only one in the air wants the fast pace: what comes beside that is the lying snow's.
+  const thrown = run === 'awake' && asked.fast <= LIMITS.thrown * sum(Object.values(asked), n => n) ? asked.fast : 0;
+  if (kind === 'lying' && frames > thrown) found.push(`${count(frames, 'frame')} came because of the weather in ${Math.round(seconds)} s, though the snow only lay there`);
   if (pictures && (kind === 'off' || kind === 'lying' && run === 'resting')) found.push(`${count(pictures, 'picture')} of the snow ${pictures === 1 ? 'was' : 'were'} drawn, though nothing changed`);
   if (kind === 'falling' && each > LIMITS.pictures) found.push(`each heap was drawn ${one(each)} times a second, not at most ${LIMITS.pictures} times`);
-  if (asked.fast) found.push(`the weather asked for ${RATES.mains.fast} frames a second ${count(asked.fast, 'time')}`);
+  if (asked.fast > thrown) found.push(`the weather asked for ${RATES.mains.fast} frames a second ${count(asked.fast, 'time')}`);
   return found;
 }
 
@@ -161,7 +164,8 @@ export function judge({ steps, waits, left, motion, picture, rates, system }) {
     for (const turn of turns) {
       const other = otherwise(turn, run);
       if (other && nobody(turn, run)) turn.unmeasured = true; else if (other) find(turn.t, other); else { good.add(turn); for (const what of counts(turn, run)) find(turn.t, what); }
-      const { active } = turn.weather.asked;
+      const { active, fast } = turn.weather.asked;
+      if (run === 'awake' && fast) notes.push(`${called(step)}, ${at(turn.t)}: the weather asked for ${RATES.mains.fast} frames a second ${count(fast, 'time')}: a companion's snowball was in the air.`);
       if (turn.kind === 'falling' && active) notes.push(`${called(step)}, ${at(turn.t)}: the weather asked for ${RATES.mains.active} frames a second ${count(active, 'time')}: some of it fell off a window.`);
     }
     // What the last whole snowfall left behind, once everything had been loaded by those before it.

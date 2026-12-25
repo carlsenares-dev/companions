@@ -63,8 +63,9 @@ export function makeCompanion(design, s) {
     parachute: { color: 'match', pattern: 'plain' }, fall: null, win: null, atop: false, rig: null, babies: [], chair: null, bed: null,
   };
   // What it does all the time, whatever else it does ("always" in its moves: eyes that never leave the pointer): letters of
-  // its drawing drawn as others, asked for each time it is drawn (pose.swap in rig.js; resetPose leaves it alone).
-  if (always) me.pose.swap = () => ability(always)?.swap?.(me) ?? null;
+  // its drawing drawn as others, or some laid over it, asked for each time it is drawn (pose.swap and pose.patch in rig.js;
+  // resetPose leaves them alone).
+  if (always) for (const how of ['swap', 'patch']) me.pose[how] = () => ability(always)?.[how]?.(me) ?? null;
   return me;
 }
 

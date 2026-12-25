@@ -105,19 +105,19 @@
       "sized": {
         "12x13": {
           "art": [
-            ".....O.OIO.O",
-            "....AO.AIA.A",
-            "....kKkKKkKK",
-            "...NKjKKAKjK",
-            "..NNNsSSnnS.",
-            "..NNNsSSSSS.",
-            "..NNNsSSSSSS",
-            "..NNNNsSYYS.",
-            "...NNNYYSyy.",
-            "...jKBYYXY..",
-            "....RRRRRR..",
-            "....bBhBBb..",
-            "...bBBhBBBb."
+            "....O..OIO.O",
+            "...AO..AIA.A",
+            "...kKkkKKkKK",
+            "..NKjKKKAKjK",
+            ".NNNsSSSnnS.",
+            ".NNNsSSSSSS.",
+            ".NNNsSSSSSSS",
+            ".NNNNssSYYS.",
+            "..NNNYYYSyy.",
+            "..jKBYYYXY..",
+            "...RRRRRRR..",
+            "...bBhhBBb..",
+            "..bBBhhBBBb."
           ],
           "eyes": [[8, 5]]
         }
@@ -167,41 +167,41 @@
     "sized": {
       "10x15": {
         "art": [
-          ".O..OIO..O",
-          ".AO.AIA.OA",
-          ".kKkKKKkKk",
-          "NKjKKAKKjK",
-          "NSnnSSSnnS",
-          "NsSSSsSSSs",
-          "NsSSSsSSSs",
-          "NSYYSsSYYS",
-          "kNYSyyySYN",
-          "kKsYXYXYsK",
-          "kKsYXYXYsK",
-          "..hBYXYBh.",
-          "..RRRgRRR.",
-          "..bBhBhBb.",
-          ".bBBhBhBBb"
+          ".O..II..O.",
+          ".AO.II.OA.",
+          ".kKkKKkKk.",
+          "NKjKAAKjKN",
+          "NSnnSSnnSN",
+          "NsSSssSSsN",
+          "NsSSssSSsN",
+          "NSYYssYYSN",
+          "kNYSyySYNk",
+          "kKsYXXYsKk",
+          "kKsYXXYsKk",
+          "..hBXXBh..",
+          "..RRggRR..",
+          "..bBhhBb..",
+          ".bBBhhBBb."
         ],
-        "eyes": [[2, 5], [7, 5]]
+        "eyes": [[2, 5], [6, 5]]
       },
       "12x13": {
         "art": [
-          "..O..OIO..O.",
-          "..AO.AIA.OA.",
-          "..kKkKKKkKk.",
-          "NNKjKKAKKjKN",
-          "NNSnnSSSnnSN",
-          "NNsSSSsSSSsN",
-          "NNsSSSsSSSsN",
-          "NNSYYSsSYYSN",
-          "kkNYSyyySYNk",
-          "...hBYXYBh..",
-          "...RRRgRRR..",
-          "...bBhBhBb..",
-          "..bBBhBhBBb."
+          ".O..OIIO..O.",
+          ".AO.AIIA.OA.",
+          ".kKkKKKKkKk.",
+          "NKjKKAAKKjKN",
+          "NSnnSSSSnnSN",
+          "NsSSSssSSSsN",
+          "NsSSSssSSSsN",
+          "NSYYSssSYYSN",
+          "kNYSyyyySYNk",
+          "..hBYXXYBh..",
+          "..RRRggRRR..",
+          "..bBhBBhBb..",
+          ".bBBhBBhBBb."
         ],
-        "eyes": [[3, 5], [8, 5]]
+        "eyes": [[2, 5], [8, 5]]
       }
     }
   },
@@ -323,19 +323,19 @@
           "sized": {
             "12x13": {
               "art": [
-                "....G..G..G.",
-                "....GgGGgGgG",
-                "....gGGgGGgG",
-                "...NgGgGOGgG",
-                "..NNNsSSnnS.",
-                "..NNNsSSSSS.",
-                "..NNNsSSSSSS",
-                "..NNNNsSYYS.",
-                "...NNNYYSyy.",
-                "...jKBYYXY..",
-                "....GBBRRR..",
-                "....bRRRBb..",
-                "...bRRhBBBb."
+                "...G...G..G.",
+                "...GgGGGgGgG",
+                "...gGGGgGGgG",
+                "..NgGggGOGgG",
+                ".NNNsSSSnnS.",
+                ".NNNsSSSSSS.",
+                ".NNNsSSSSSSS",
+                ".NNNNssSYYS.",
+                "..NNNYYYSyy.",
+                "..jKBYYYXY..",
+                "...GBBBRRR..",
+                "...bRRRRBb..",
+                "..bRRhhBBBb."
               ],
               "eyes": [[8, 5]]
             }
@@ -361,41 +361,41 @@
         "sized": {
           "10x15": {
             "art": [
-              ".G..G.G..G",
-              ".GgGGgGGgG",
-              ".gGGgGgGGg",
-              "NgGgGOGgGg",
-              "NSnnSSSnnS",
-              "NsSSSsSSSs",
-              "NsSSSsSSSs",
-              "NSYYSsSYYS",
-              "kNYSyyySYN",
-              "kKsYXYXYsK",
-              "kKsYXYXYsK",
-              "..GBYXYRR.",
-              "..bGBBRRh.",
-              "..bBGRRBb.",
-              ".bBBRRhBBb"
+              ".G..GG..G.",
+              ".GgGggGgG.",
+              ".gGGggGGg.",
+              "NgGgOOgGgN",
+              "NSnnSSnnSN",
+              "NsSSssSSsN",
+              "NsSSssSSsN",
+              "NSYYssYYSN",
+              "kNYSyySYNk",
+              "kKsYXXYsKk",
+              "kKsYXXYsKk",
+              "..GBXXRR..",
+              "..bGBBRh..",
+              "..bBRRBb..",
+              ".bBBRRBBb."
             ],
-            "eyes": [[2, 5], [7, 5]]
+            "eyes": [[2, 5], [6, 5]]
           },
           "12x13": {
             "art": [
-              "..G..G.G..G.",
-              "..GgGGgGGgG.",
-              "..gGGgGgGGg.",
-              "NNgGgGOGgGgN",
-              "NNSnnSSSnnSN",
-              "NNsSSSsSSSsN",
-              "NNsSSSsSSSsN",
-              "NNSYYSsSYYSN",
-              "kkNYSyyySYNk",
-              "...GBYXYRR..",
-              "...bGBBRRh..",
-              "...bBGRRBb..",
-              "..bBBRRhBBb."
+              ".G..G..G..G.",
+              ".GgGGggGGgG.",
+              ".gGGgGGgGGg.",
+              "NgGgGOOGgGgN",
+              "NSnnSSSSnnSN",
+              "NsSSSssSSSsN",
+              "NsSSSssSSSsN",
+              "NSYYSssSYYSN",
+              "kNYSyyyySYNk",
+              "..GBYXXYRR..",
+              "..bGBBBRRh..",
+              "..bBGRRRBb..",
+              ".bBBRRRhBBb."
             ],
-            "eyes": [[3, 5], [8, 5]]
+            "eyes": [[2, 5], [8, 5]]
           }
         }
       }
@@ -467,19 +467,19 @@
           "sized": {
             "12x13": {
               "art": [
-                ".....O.OIO.O",
-                "....AO.AIA.A",
-                "....GgGGGgGG",
-                "...NGRGPGQGR",
-                "..NNNsSSnnS.",
-                "..NNNsSSSSS.",
-                "..NNNsSSSSSS",
-                "..NNNNsSYYS.",
-                "...NNNYYSyy.",
-                "...jGBYYXY..",
-                "....GQGPGQ..",
-                "....bBGRGb..",
-                "...bBBhGBBb."
+                "....O..OIO.O",
+                "...AO..AIA.A",
+                "...GgGGGGgGG",
+                "..NGRGGPGQGR",
+                ".NNNsSSSnnS.",
+                ".NNNsSSSSSS.",
+                ".NNNsSSSSSSS",
+                ".NNNNssSYYS.",
+                "..NNNYYYSyy.",
+                "..jGBYYYXY..",
+                "...GQGGPGQ..",
+                "...bBGGRGb..",
+                "..bBBhhGBBb."
               ],
               "eyes": [[8, 5]]
             }
@@ -515,41 +515,41 @@
         "sized": {
           "10x15": {
             "art": [
-              ".O..OIO..O",
-              ".AO.AIA.OA",
-              ".GgGGGGGgG",
-              "NGRGPGQGRG",
-              "NSnnSSSnnS",
-              "NsSSSsSSSs",
-              "NsSSSsSSSs",
-              "NSYYSsSYYS",
-              "kNYSyyySYN",
-              "kGsYXYXYsG",
-              "kGsYXYXYsG",
-              "..hGYXYGh.",
-              "..GQGPGQG.",
-              "..bBGRGBb.",
-              ".bBhBGBhBb"
+              ".O..II..O.",
+              ".AO.II.OA.",
+              ".GgGGGGgG.",
+              "NGRGPQGRGN",
+              "NSnnSSnnSN",
+              "NsSSssSSsN",
+              "NsSSssSSsN",
+              "NSYYssYYSN",
+              "kNYSyySYNk",
+              "kGsYXXYsGk",
+              "kGsYXXYsGk",
+              "..hGXXGh..",
+              "..GQPPQG..",
+              "..bBRRBb..",
+              ".bBhGGhBb."
             ],
-            "eyes": [[2, 5], [7, 5]]
+            "eyes": [[2, 5], [6, 5]]
           },
           "12x13": {
             "art": [
-              "..O..OIO..O.",
-              "..AO.AIA.OA.",
-              "..GgGGGGGgG.",
-              "NNGRGPGQGRGN",
-              "NNSnnSSSnnSN",
-              "NNsSSSsSSSsN",
-              "NNsSSSsSSSsN",
-              "NNSYYSsSYYSN",
-              "kkNYSyyySYNk",
-              "...hGYXYGh..",
-              "...GQGPGQG..",
-              "...bBGRGBb..",
-              "..bBhBGBhBb."
+              ".O..OIIO..O.",
+              ".AO.AIIA.OA.",
+              ".GgGGGGGGgG.",
+              "NGRGPGGQGRGN",
+              "NSnnSSSSnnSN",
+              "NsSSSssSSSsN",
+              "NsSSSssSSSsN",
+              "NSYYSssSYYSN",
+              "kNYSyyyySYNk",
+              "..hGYXXYGh..",
+              "..GQGPPGQG..",
+              "..bBGRRGBb..",
+              ".bBhBGGBhBb."
             ],
-            "eyes": [[3, 5], [8, 5]]
+            "eyes": [[2, 5], [8, 5]]
           }
         }
       },
@@ -622,19 +622,19 @@
           "sized": {
             "12x13": {
               "art": [
-                "......xXx...",
-                ".....xXXXx..",
-                "....KKKKKKK.",
-                "...KjjKkKjjK",
-                "...KkKKKKKKK",
-                "..KKKKKKKKKK",
-                "..KkKKKKKKKK",
-                "..KKKKKKKKKK",
+                ".....xxXx...",
+                "....xXXXXx..",
                 "...KKKKKKKK.",
-                "...jKBYYXY..",
-                "....RRRRRR..",
-                "....bBhBBb..",
-                "...bBBhBBBb."
+                "..KjjKKkKjjK",
+                "..KkKKKKKKKK",
+                ".KKKKKKKKKKK",
+                ".KkKKKKKKKKK",
+                ".KKKKKKKKKKK",
+                "..KKKKKKKKK.",
+                "..jKBYYYXY..",
+                "...RRRRRRR..",
+                "...bBhhBBb..",
+                "..bBBhhBBBb."
               ],
               "eyes": [[8, 5]]
             }
@@ -669,41 +669,41 @@
         "sized": {
           "10x15": {
             "art": [
-              "....xXx...",
-              "...xXXXx..",
-              "..KKKKKKK.",
-              ".KjjKkKjjK",
-              ".KkKKKKKkK",
+              "....XX....",
+              "...xXXx...",
+              "..KKKKKK..",
+              ".KjjkkjjK.",
+              ".KkKKKKkK.",
               "KKKKKKKKKK",
-              "KkKKKKKKKk",
-              "KKKKKkKKKK",
-              "kKKKKkKKKK",
-              ".KK.KkK.KK",
-              ".KK.KkK.KK",
-              "..hBYXYBh.",
-              "..RRRgRRR.",
-              "..bBhBhBb.",
-              ".bBBhBhBBb"
+              "KkKKKKKKkK",
+              "KKKKkkKKKK",
+              "kKKKkkKKKk",
+              ".KK.kk.KK.",
+              ".KK.kk.KK.",
+              "..hBXXBh..",
+              "..RRggRR..",
+              "..bBhhBb..",
+              ".bBBhhBBb."
             ],
-            "eyes": [[2, 5], [7, 5]]
+            "eyes": [[2, 5], [6, 5]]
           },
           "12x13": {
             "art": [
-              ".....xXx....",
-              "....xXXXx...",
-              "...KKKKKKK..",
-              "..KjjKkKjjK.",
-              "..KkKKKKKkK.",
+              "....xXXx....",
+              "...xXXXXx...",
+              "..KKKKKKKK..",
+              ".KjjKkkKjjK.",
+              ".KkKKKKKKkK.",
               "KKKKKKKKKKKK",
-              "KKkKKKKKKKkK",
-              "KKKKKKkKKKKK",
-              "kkKKKKkKKKKk",
-              "...hBYXYBh..",
-              "...RRRgRRR..",
-              "...bBhBhBb..",
-              "..bBBhBhBBb."
+              "KkKKKKKKKKkK",
+              "KKKKKkkKKKKK",
+              "kKKKKkkKKKKk",
+              "..hBYXXYBh..",
+              "..RRRggRRR..",
+              "..bBhBBhBb..",
+              ".bBBhBBhBBb."
             ],
-            "eyes": [[3, 5], [8, 5]]
+            "eyes": [[2, 5], [8, 5]]
           }
         }
       },
@@ -782,19 +782,19 @@
           "sized": {
             "12x13": {
               "art": [
-                ".....O.OIO.O",
-                "....AO.AIA.A",
-                "....kKkKKkKK",
-                "...NKjKKAKjK",
-                "..NNNsSSnnS.",
-                "..NNNsSSSSS.",
-                "..NNNsSSSSSS",
-                "..NNNNsSYYS.",
-                "...NNNYYSyy.",
-                "...jKHYYXY..",
-                "....BHhBHh..",
-                "....bBHbHb..",
-                "...bHBbHbBb."
+                "....O..OIO.O",
+                "...AO..AIA.A",
+                "...kKkkKKkKK",
+                "..NKjKKKAKjK",
+                ".NNNsSSSnnS.",
+                ".NNNsSSSSSS.",
+                ".NNNsSSSSSSS",
+                ".NNNNssSYYS.",
+                "..NNNYYYSyy.",
+                "..jKHYYYXY..",
+                "...BHhhBHh..",
+                "...bBHHbHb..",
+                "..bHBbbHbBb."
               ],
               "eyes": [[8, 5]]
             }
@@ -830,41 +830,41 @@
         "sized": {
           "10x15": {
             "art": [
-              ".O..OIO..O",
-              ".AO.AIA.OA",
-              ".kKkKKKkKk",
-              "NKjKKAKKjK",
-              "NSnnSSSnnS",
-              "NsSSSsSSSs",
-              "NsSSSsSSSs",
-              "NSYYSsSYYS",
-              "kNYSyyySYN",
-              "kKsYXYXYsK",
-              "kKsYXYXYsK",
-              "..hHYXYHh.",
-              "..BHhBhHB.",
-              "..bBHbHBb.",
-              ".bHBbHbBHb"
+              ".O..II..O.",
+              ".AO.II.OA.",
+              ".kKkKKkKk.",
+              "NKjKAAKjKN",
+              "NSnnSSnnSN",
+              "NsSSssSSsN",
+              "NsSSssSSsN",
+              "NSYYssYYSN",
+              "kNYSyySYNk",
+              "kKsYXXYsKk",
+              "kKsYXXYsKk",
+              "..hHXXHh..",
+              "..BHBBHB..",
+              "..bBbbBb..",
+              ".bHBHHBHb."
             ],
-            "eyes": [[2, 5], [7, 5]]
+            "eyes": [[2, 5], [6, 5]]
           },
           "12x13": {
             "art": [
-              "..O..OIO..O.",
-              "..AO.AIA.OA.",
-              "..kKkKKKkKk.",
-              "NNKjKKAKKjKN",
-              "NNSnnSSSnnSN",
-              "NNsSSSsSSSsN",
-              "NNsSSSsSSSsN",
-              "NNSYYSsSYYSN",
-              "kkNYSyyySYNk",
-              "...hHYXYHh..",
-              "...BHhBhHB..",
-              "...bBHbHBb..",
-              "..bHBbHbBHb."
+              ".O..OIIO..O.",
+              ".AO.AIIA.OA.",
+              ".kKkKKKKkKk.",
+              "NKjKKAAKKjKN",
+              "NSnnSSSSnnSN",
+              "NsSSSssSSSsN",
+              "NsSSSssSSSsN",
+              "NSYYSssSYYSN",
+              "kNYSyyyySYNk",
+              "..hHYXXYHh..",
+              "..BHhBBhHB..",
+              "..bBHbbHBb..",
+              ".bHBbHHbBHb."
             ],
-            "eyes": [[3, 5], [8, 5]]
+            "eyes": [[2, 5], [8, 5]]
           }
         }
       }
@@ -947,19 +947,19 @@
           "sized": {
             "12x13": {
               "art": [
-                ".....O.I..O.",
-                "....ALO.O.LA",
-                "....LlLGLGLl",
-                "...NGGLGGLGG",
-                "..NNNsSSnnS.",
-                "..NNNsSSSSS.",
-                "..NNNsSSSSSS",
-                "..NNNNsSYYS.",
-                "...NNNYYSyy.",
-                "...jKBYYXY..",
-                "....GGgRgG..",
-                "....bBhBBb..",
-                "...bBBhBBBb."
+                "....O..I..O.",
+                "...ALOO.O.LA",
+                "...LlLLGLGLl",
+                "..NGGLLGGLGG",
+                ".NNNsSSSnnS.",
+                ".NNNsSSSSSS.",
+                ".NNNsSSSSSSS",
+                ".NNNNssSYYS.",
+                "..NNNYYYSyy.",
+                "..jKBYYYXY..",
+                "...GGggRgG..",
+                "...bBhhBBb..",
+                "..bBBhhBBBb."
               ],
               "eyes": [[8, 5]]
             }
@@ -995,41 +995,41 @@
         "sized": {
           "10x15": {
             "art": [
-              "..O..I..O.",
-              ".ALO.O.OLA",
-              ".LlLGLGLlL",
-              "NGGLGGGLGG",
-              "NSnnSSSnnS",
-              "NsSSSsSSSs",
-              "NsSSSsSSSs",
-              "NSYYSsSYYS",
-              "kNYSyyySYN",
-              "kKsYXYXYsK",
-              "kKsYXYXYsK",
-              "..hBYXYBh.",
-              "..GGgRgGG.",
-              "..bBhBhBb.",
-              ".bBBhBhBBb"
+              "..O.II.O..",
+              ".ALO..OLA.",
+              ".LlLGGLlL.",
+              "NGGLGGLGGN",
+              "NSnnSSnnSN",
+              "NsSSssSSsN",
+              "NsSSssSSsN",
+              "NSYYssYYSN",
+              "kNYSyySYNk",
+              "kKsYXXYsKk",
+              "kKsYXXYsKk",
+              "..hBXXBh..",
+              "..GGRRGG..",
+              "..bBhhBb..",
+              ".bBBhhBBb."
             ],
-            "eyes": [[2, 5], [7, 5]]
+            "eyes": [[2, 5], [6, 5]]
           },
           "12x13": {
             "art": [
-              "...O..I..O..",
-              "..ALO.O.OLA.",
-              "..LlLGLGLlL.",
-              "NNGGLGGGLGGN",
-              "NNSnnSSSnnSN",
-              "NNsSSSsSSSsN",
-              "NNsSSSsSSSsN",
-              "NNSYYSsSYYSN",
-              "kkNYSyyySYNk",
-              "...hBYXYBh..",
-              "...GGgRgGG..",
-              "...bBhBhBb..",
-              "..bBBhBhBBb."
+              "..O..II..O..",
+              ".ALO.OO.OLA.",
+              ".LlLGLLGLlL.",
+              "NGGLGGGGLGGN",
+              "NSnnSSSSnnSN",
+              "NsSSSssSSSsN",
+              "NsSSSssSSSsN",
+              "NSYYSssSYYSN",
+              "kNYSyyyySYNk",
+              "..hBYXXYBh..",
+              "..GGgRRgGG..",
+              "..bBhBBhBb..",
+              ".bBBhBBhBBb."
             ],
-            "eyes": [[3, 5], [8, 5]]
+            "eyes": [[2, 5], [8, 5]]
           }
         }
       }
@@ -1101,19 +1101,19 @@
           "sized": {
             "12x13": {
               "art": [
-                "xx...O.O.O..",
-                "XXx..OAIAO..",
-                "..XXKKZOZKKX",
-                "...NKAKKAKKA",
-                "..NNNsSSnnS.",
-                "..NNNsSSSSS.",
-                "..NNNsSSSSSS",
-                "..NNNNsSYYS.",
-                "...NNNYYSyy.",
-                "...jKBYYXY..",
-                "....bGBABG..",
-                "....bAGBGA..",
-                "...bBABGBAb."
+                "x...O..O.O..",
+                "Xx..OAAIAO..",
+                ".XXKKZZOZKKX",
+                "..NKAKKKAKKA",
+                ".NNNsSSSnnS.",
+                ".NNNsSSSSSS.",
+                ".NNNsSSSSSSS",
+                ".NNNNssSYYS.",
+                "..NNNYYYSyy.",
+                "..jKBYYYXY..",
+                "...bGBBABG..",
+                "...bAGGBGA..",
+                "..bBABBGBAb."
               ],
               "eyes": [[8, 5]]
             }
@@ -1149,41 +1149,41 @@
         "sized": {
           "10x15": {
             "art": [
-              "x..O.O.O..",
-              "Xx.OAIAO.x",
-              ".XKKZOZKKX",
-              "NKAKKAKKAK",
-              "NSnnSSSnnS",
-              "NsSSSsSSSs",
-              "NsSSSsSSSs",
-              "NSYYSsSYYS",
-              "kNYSyyySYN",
-              "kKsYXYXYsK",
-              "kKsYXYXYsK",
-              "..GBYXYBG.",
-              "..bGBABGb.",
-              "..bAGBGAb.",
-              ".bBABGBABb"
+              "x..O..O..x",
+              "Xx.OIIO.xX",
+              ".XKKOOKKX.",
+              "NKAKAAKAKN",
+              "NSnnSSnnSN",
+              "NsSSssSSsN",
+              "NsSSssSSsN",
+              "NSYYssYYSN",
+              "kNYSyySYNk",
+              "kKsYXXYsKk",
+              "kKsYXXYsKk",
+              "..GBXXBG..",
+              "..bGAAGb..",
+              "..bABBAb..",
+              ".bBAGGABb."
             ],
-            "eyes": [[2, 5], [7, 5]]
+            "eyes": [[2, 5], [6, 5]]
           },
           "12x13": {
             "art": [
-              "xx..O.O.O..x",
-              "XXx.OAIAO.xX",
-              "..XKKZOZKKX.",
-              "NNKAKKAKKAKN",
-              "NNSnnSSSnnSN",
-              "NNsSSSsSSSsN",
-              "NNsSSSsSSSsN",
-              "NNSYYSsSYYSN",
-              "kkNYSyyySYNk",
-              "...GBYXYBG..",
-              "...bGBABGb..",
-              "...bAGBGAb..",
-              "..bBABGBABb."
+              "x..O.OO.O..x",
+              "Xx.OAIIAO.xX",
+              ".XKKZOOZKKX.",
+              "NKAKKAAKKAKN",
+              "NSnnSSSSnnSN",
+              "NsSSSssSSSsN",
+              "NsSSSssSSSsN",
+              "NSYYSssSYYSN",
+              "kNYSyyyySYNk",
+              "..GBYXXYBG..",
+              "..bGBAABGb..",
+              "..bAGBBGAb..",
+              ".bBABGGBABb."
             ],
-            "eyes": [[3, 5], [8, 5]]
+            "eyes": [[2, 5], [8, 5]]
           }
         }
       }
