@@ -18,9 +18,9 @@ function band(c, r, t) {
 // The sky behind it: big (0: none, 1: all of it), wide and tall (from its middle to its edge, its pixels), heat (1: the sky of
 // the painting, 0: night), fast (how quickly the bands run). at(): its middle on screen. It ends at the ground, unless it's in
 // the air (`air`).
-export function skyProp(me, { wide = 27, tall = 19, heat = 1, at = null, edge = true } = {}) {
+export function skyProp(me, { wide = 24, tall = 17, heat = 1, at = null, edge = true } = {}) {
   const o = { kind: 'paintedsky', redraw: () => o.fast > 0.7 && 'active', owner: me, layer: -1, big: 0, wide, tall, heat, fast: 1, air: false, alpha: 1, t: 0, last: clockNow() };
-  o.at = at || (() => ({ x: me.x, y: me.y - me.jump - 10 * me.s }));
+  o.at = at || (() => ({ x: me.x, y: me.y - me.jump - 8 * me.s }));
   o.draw = now => {
     o.t += (now - o.last) / 1000 * o.fast; o.last = now;
     if (o.big <= 0.02) return;
@@ -47,7 +47,7 @@ export function skyProp(me, { wide = 27, tall = 19, heat = 1, at = null, edge = 
 export const skyTo = (g, sky, big, ms) => { const a = sky.big; return animate(ms, g, t => { sky.big = a + (big - a) * easeOut(t); }); };
 
 // A scream: rings that go out from from() (its mouth) as long as `on`, wavy ones. dir: only to that side (1, -1), or all around.
-export function ringsProp(me, { dir = 0, far = 34, from = () => mouthOf(me) } = {}) {
+export function ringsProp(me, { dir = 0, far = 31, from = () => mouthOf(me) } = {}) {
   const o = { kind: 'silentrings', owner: me, on: true, dir, alpha: 1, list: [] };
   let next = 0;
   o.drawFront = now => {

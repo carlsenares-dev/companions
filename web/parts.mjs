@@ -14,7 +14,13 @@ import { PLANS } from '../engine/plans.js';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ABILITIES = path.join(ROOT, 'engine/abilities');
 
-const readDesign = async id => JSON.parse(await fs.readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+// A companion's design, without its own ways with snow ("weather" in its moves): no website has weather (LEFT_OUT in web/build.mjs),
+// and what they need would load with it for nothing.
+async function readDesign(id) {
+  const design = JSON.parse(await fs.readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+  delete design.moves?.weather;
+  return design;
+}
 
 // Every companion there is, in the order of companions/index.json.
 export const companionIds = async () => JSON.parse(await fs.readFile(path.join(ROOT, 'companions/index.json'), 'utf8'));

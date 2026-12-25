@@ -1,10 +1,10 @@
-// Throwing back. Whoever the person hit with a snowball looks at them, once it is on its feet again, makes a ball of the snow it got, and lobs it over to beside
-// the pointer. There it lies for the next throw: a game of catch. It is the last part of what a hit does (reactions.js), in the same run. The numbers are `back` in snow.js.
-// Somebody up in the snow with the pointer at rest not far away gives it one in the same way, without having been hit (`gives`, for offers.js).
+// Throwing back. Whoever the person hit with a snowball looks at them, once it is on its feet again, makes a ball of the snow that lies there, and lobs it over to beside
+// the pointer. There it lies for a moment for the next throw, a game of catch, and crumbles when nobody takes it (ball.js). It is the last part of what a hit does (reactions.js), in the same run. The numbers are `back` in snow.js.
+// Where no snow can be seen beside it, it only looks: there is nothing to make one of.
 //
-// It is the page's one ball (ball.js), made and held out like any other (offers.js), so whatever ends this leaves it lying somewhere. It is never in the way: none
-// comes while the person works, and it is aimed beside where the pointer was a moment ago, never at it (teasing.js throws one that comes closer, by rules of its own). If they begin to work meanwhile, it is put down. Where
-// it can't be thrown to, because it's too far, too close, or something is in between, it is held out as ever.
+// It is the page's one ball (ball.js), made and held out like any other (offers.js), so whatever ends this, none is left lying about. It is never in the way: none
+// comes while the person works, or while one lies on the page already, and it is aimed beside where the pointer was a moment ago, never at it (teasing.js throws one that comes closer, by rules of its own). If they begin to work meanwhile, it does
+// something else with it (endings.js). Where it can't be thrown to, because it's too far, too close, or something is in between, it is held out as ever.
 //
 // Everybody throws with what it has: with an arm, or, without hands or as small as the ball, with a kick.
 import { env, tick, wait, animate, lerp, easeOut, easeInOut } from '../core.js';
@@ -20,9 +20,8 @@ import { leanBack, kickHop } from '../abilities/snowballfight.js';
 import { stands } from './hits.js';
 import { eyeLine } from './reactions.js';
 
-// resting(): how long the person hasn't worked (runtime/README.md, Weather); not known, nobody throws one back. What this gives: that part of a reaction, throwsBack(g),
-// and gives(g, its), what holdOut in offers.js calls `throws`.
-export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
+// resting(): how long the person hasn't worked (runtime/README.md, Weather); not known, nobody throws one back. free(): nobody throws one at anybody else just now; until then it is held out. What this gives: that part of a reaction, throwsBack(g).
+export function createThrowBack({ kind, ball, offers, resting = () => 0, free = () => true }) {
   const own = kind.back;
   let last = -Infinity;                                  // when somebody on this page threw one back
 
@@ -34,7 +33,7 @@ export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
     const dir = Math.sign(p.x - me.x) || 1, x = p.x - dir * own.beside * env.S;
     return { dir, x, y: p.y, close: dir * (x - me.x) < Math.abs(spanOf(me)[dir > 0 ? 1 : 0]) * me.s + kind.ball.size * env.S };
   }
-  const may = me => stands(me) && !me.evil && !keepsStill(me) && clockNow() - last >= own.again && offers.nobodyHas() && aim(me) !== null;
+  const may = me => stands(me) && !me.evil && !keepsStill(me) && clockNow() - last >= own.again && !ball.now() && offers.nobodyHas() && aim(me) !== null;
 
   async function throwsBack(g) {
     const { me } = g;
@@ -48,18 +47,18 @@ export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
     if (side) await offers.holdOut(g, side, { throws: its => throws(g, its, () => { last = clockNow(); }) });
   }
 
-  // It has the ball: true if it's to hold it out, false if it's thrown (threw() hears of that) or to be put down.
+  // It has the ball: true if it's to hold it out, false if it's thrown (threw() hears of that) or the person works again.
   async function throws(g, { arm, low, keeps, inHand, atFeet }, threw) {
     const { me } = g, p = me.pose, to = aim(me);
     if (!to) return false;
     keeps(low ? atFeet : inHand);
-    if (to.close || !ball.reaches(to.x, to.y)) return true;
+    if (to.close || !free() || !ball.reaches(to.x, to.y)) return true;
     // Back as far as it goes, and a moment longer: here it comes.
     const look = everyFrame(g, () => watches(me, pointerAt()));
     if (!low) p[arm] = 'up';
     await leanBack(look, to.dir, own.winds, own.leans);
     await wait(own.stays, look);
-    const at = aim(me), goes = !!at && !at.close && ball.lob(at.x, at.y);
+    const at = aim(me), goes = !!at && !at.close && free() && ball.lob(at.x, at.y, me);
     if (!goes) {
       if (!low) p[arm] = 'hold';
       await animate(own.winds / 2, g, t => { me.rot = -to.dir * own.leans * (1 - easeOut(t)); });
@@ -84,7 +83,7 @@ export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
     me.rot = 0;
   }
 
-  return { throwsBack, gives: (g, its, threw = () => {}) => throws(g, its, threw) };
+  return { throwsBack };
 }
 
 // Its eyes on something, as long as that is there.

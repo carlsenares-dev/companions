@@ -32,7 +32,7 @@ test('Corner drifting on a screen that gets lower than it is switches off and on
     world.runtime.commands.run(me, g => ability('cornerdrift').idle(g));
     await world.until(() => me.moving, 4000);
     await world.play(1500);
-    Object.assign(world.screen, { width: 850, height: 90 });
+    Object.assign(world.screen, { width: 850, height: 70 });
     let most = 0;
     const busy = await world.until(() => { most = Math.max(most, fx.count()); return me.idle; }, 40000);
     assert.ok(busy < 4000, `it was stuck for ${busy} ms`);

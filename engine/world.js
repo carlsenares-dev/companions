@@ -23,7 +23,7 @@ function handleOf(kept, id, make) {
   return made;
 }
 export function initWorld(world) {
-  provider = world; handles = createHandles(); unders = createHandles();
+  provider = world; handles = createHandles(); unders = createHandles(); stands = [];
   current = { surfaces: [], occluders: [] }; geometry.clear();
   refreshWorld();
 }
@@ -105,17 +105,28 @@ export const windowList = () => current.occluders || [];
 // For whoever looks through all of them whenever something changed and keeps none (the snow, engine/weather/): no handles are
 // made, so a surface that is gone is forgotten, and the host isn't asked for another snapshot.
 export const surfacesNow = () => ({ surfaces: (current.surfaces || []).filter(s => s.id !== 'floor' && !s.riding), floor: FLOOR.geom() });
+// Whether the host's windows really lie over each other (`layered`), so that they cover who is behind them: cover.js.
+export const layered = () => !!current.layered;
+// Who is on what just now, { me, ledge } each, as cover.js finds it every frame: that is under its feet also while a window covers it.
+let stands = [];
+export const standing = list => { stands = list; };
+const isUnder = (l, g, x) => stands.some(({ me, ledge }) => ledge === l && Math.abs(me.x - x) <= 1 && Math.abs(me.y - g.y) <= 3);
 const zOf = ownerId => windowList().find(w => w.id === ownerId)?.z ?? -Infinity;
 // The floor is behind every window unless the host says what it lies on (a desktop taskbar).
-const zOfLedge = l => l === FLOOR ? (current.floor?.z ?? -Infinity) : zOf(l.ownerId);
+export const zOfLedge = l => l === FLOOR ? (current.floor?.z ?? -Infinity) : zOf(l.ownerId);
 function coveredAt(x, y, z, wins) {
   if (x < 0 || x > env.W || y < (ceiling() ?? 0) || y > env.H) return true;
   return wins.some(w => w.z > z && x >= w.l && x < w.r && y >= w.t && y < w.b);
 }
-export function visibleOn(ledge, x, y, s, wins = windowList()) {
+// The wall that whoever has this ledge for an anchor or a spot stands at, { side: 'L' or 'R', x }, or null: whether they lean on it or have stood up there.
+export function wallOf(ledge) { const x = ledge?.wallSide && ledge.geom()?.wallX; return typeof x === 'number' ? { side: ledge.wallSide, x } : null; }
+// Whether somebody there would show. `wall`: what they stand at there (wallOf): on that side it is looked at as far as the wall and not into it, or a
+// small one, who stands close to it, never would.
+export function visibleOn(ledge, x, y, s, wins = windowList(), wall = null) {
   const z = zOfLedge(ledge), half = 8 * s, h = 7 * s;
   const pts = [[x, y + 1], [x - half, y - 2], [x + half, y - 2], [x, y - h], [x - half * 0.6, y - h * 0.7], [x + half * 0.6, y - h * 0.7]];
-  return pts.every(([px, py]) => !coveredAt(px, py, z, wins));
+  const within = px => (!wall ? px : wall.side === 'R' ? Math.min(px, wall.x - 1) : Math.max(px, wall.x));
+  return pts.every(([px, py]) => !coveredAt(within(px), py, z, wins));
 }
 // Whether the point (x, y) of a surface, or of the window it belongs to, shows: on screen, with no
 // window in front of it (a climber's wall: abilities/climb.js).
@@ -213,7 +224,7 @@ export function surfaceBelow(x, y, ledges = discoverLedges(), wins = windowList(
 // across), or null.
 export const surfaceAcross = (x, top, bottom, ok = null) => nearestSurface(x, bottom, top, discoverLedges(), windowList(), ok);
 
-// The visible surface at x closest to the height `from`, from there to the height `to`; null when
+// The visible surface at x (or what somebody is on there: standing) closest to the height `from`, from there to the height `to`; null when
 // there is none. Every companion that falls asks this, so what a glance at its place rules out goes
 // first, and whether a window covers it (a look through all of them) comes last.
 function nearestSurface(x, from, to, ledges, wins, ok) {
@@ -223,7 +234,7 @@ function nearestSurface(x, from, to, ledges, wins, ok) {
     if (l.kind === 'pill' || l.kind === 'text') continue;   // falls land on solid things
     const g = l.geom();
     if (!g || x < g.x1 || x > g.x2 || g.y < top || g.y > bottom || (best && away(g) >= away(best.g))) continue;
-    if (l !== FLOOR && ((ok && !ok(l)) || coveredAt(x, g.y + 1, zOf(l.ownerId), wins))) continue;
+    if (l !== FLOOR && ((ok && !ok(l)) || (coveredAt(x, g.y + 1, zOf(l.ownerId), wins) && !isUnder(l, g, x)))) continue;
     best = { ledge: l, g };
   }
   return best;

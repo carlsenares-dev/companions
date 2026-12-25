@@ -38,7 +38,7 @@ async function fright(g) {
   const me = g.me, p = me.pose, s = me.s;
   p.eyes = 'wide'; p.variant = 'loud';
   pulse(me, 'stretch');
-  await animate(230, g, t => { me.jump = 5 * s * 4 * t * (1 - t); });
+  await animate(230, g, t => { me.jump = 4 * s * 4 * t * (1 - t); });
   me.jump = 0;
   p.variant = 'mute'; pulse(me, 'squash');
   await animate(520, g, t => { me.rot = 0.03 * Math.sin(clockNow() / 19) * t; });
@@ -105,7 +105,7 @@ function noteProp(me, side) {
   const text = spoken('No new messages'), o = { kind: 'note', owner: me, show: 0, rot: 0, dx: 0, dy: 0, alpha: 1 };
   o.drawFront = () => {
     const s = me.s, r = readable(s), u = Math.max(1, Math.round(r * 0.5)), w = (textWidth(text) + 17) * u, h = 15 * u, ctx = env.ctx;
-    const x = clamp(me.x + side * (w / 2 - 12 * s), w / 2 + 2, env.W - w / 2 - 2) + o.dx * s, y = me.y - 26 * s - 3.75 * (r - s) - (1 - o.show) * 6 * s + o.dy * s;
+    const x = clamp(me.x + side * (w / 2 - 12 * s), w / 2 + 2, env.W - w / 2 - 2) + o.dx * s, y = me.y - 23 * s - 3.75 * (r - s) - (1 - o.show) * 6 * s + o.dy * s;
     ctx.save(); ctx.globalAlpha *= o.show;
     ctx.translate(x, y); ctx.rotate(o.rot);
     ctx.fillStyle = '#2A3142'; ctx.fillRect(-w / 2 + u, -h / 2, w - 2 * u, h); ctx.fillRect(-w / 2, -h / 2 + u, w, h - 2 * u);
@@ -140,7 +140,7 @@ async function alone(g) {
     // The note hangs there crooked, and then comes down.
     const r = note.rot, x = note.dx, y = note.dy;
     p.eyes = 'up';
-    await animate(460, g, t => { note.dy = lerp(y, 22, t * t); note.dx = lerp(x, side * 12, t); note.rot = lerp(r, side * 1.4, t); note.show = 1 - 0.7 * clamp(t * 3 - 2, 0, 1); });
+    await animate(460, g, t => { note.dy = lerp(y, 19, t * t); note.dx = lerp(x, side * 12, t); note.rot = lerp(r, side * 1.4, t); note.show = 1 - 0.7 * clamp(t * 3 - 2, 0, 1); });
     fx.puff(clamp(me.x + side * 26 * s, 0, env.W), me.y, s);
     props.delete(note); note = null;
     pulse(me, 'stretch'); p.eyes = 'wide'; await wait(500, g);

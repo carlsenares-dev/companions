@@ -13,7 +13,7 @@ import { plantSpear, pullSpear } from './weapons.js';
 import { waterOf, pool, splash, bubbles } from './water.js';
 
 const PEARL = { rim: '#FFF6EE', light: '#FCE3D6', mid: '#F4BFA8', rib: '#DE927C', deep: '#B8695A' };
-const R = 11;                     // the shell's radius, its pixels
+const R = 9;                      // the shell's radius, its pixels
 
 // The shell's back: a fan of ribs standing up behind it, `up` (0..1) of the way out of the water.
 // And its bowl: the low front lip it sits in. Both around (x, y), the surface under it.
@@ -66,7 +66,7 @@ export default {
       me.rot = 0;                                           // (from leaning on a wall: upright)
       setShape(me, 'normal', 'front');
       await wait(200, g);
-      const stuck = await plantSpear(g, 13);
+      const stuck = await plantSpear(g, 11);
       // A pool wells up at its feet, and the shell rises out of it and opens.
       const y = me.y, water0 = pool(me, me.x, y, water, { r: 0 });
       await animate(400, g, t => { water0.r = (R + 3) * easeOut(t); });

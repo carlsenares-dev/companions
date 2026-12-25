@@ -20,8 +20,8 @@ import { waterOf, stream, splash, drops, bezier } from './water.js';
 import { drawHippocampus, hippoColors } from './hippocampi.js';
 import { drawTurned } from './weapons.js';
 
-const TEAM = [[13, -14], [17, -16]];      // where each hippocampus's chest is (near, far), from the rider's feet, facing right
-const HAND = [3, -8];                      // the rider's hands (where the reins start)
+const TEAM = [[12, -13], [16, -15]];      // where each hippocampus's chest is (near, far), from the rider's feet, facing right
+const HAND = [3, -6];                      // the rider's hands (where the reins start)
 const HOVER = 5;                           // how far above a surface it hangs
 const SPEED = 50;                          // its pixels per second through the air, about
 
@@ -33,15 +33,15 @@ function shellPx(gold, water, now, back) {
   if (back) {
     for (let ang = 0; ang < 26; ang++) {                                     // rib by rib
       const a = Math.PI * (0.55 + ang / 26 * 0.55), rib = ang % 3 === 0;
-      for (let k = 3; k <= 10; k++) px.push([Math.round(-4 + Math.cos(a) * k), Math.round(-1 - Math.sin(a) * k), k === 10 ? Y : rib ? g : G]);
+      for (let k = 3; k <= 9; k++) px.push([Math.round(-4 + Math.cos(a) * k), Math.round(-1 - Math.sin(a) * k), k === 9 ? Y : rib ? g : G]);
     }
     return px;
   }
-  for (let c = -8; c <= 8; c++) for (let r = -3; r <= 2; r++) {
-    if (Math.hypot(c / 8.5, (r + 3) / 5.5) > 1) continue;
+  for (let c = -7; c <= 7; c++) for (let r = -3; r <= 2; r++) {
+    if (Math.hypot(c / 7.5, (r + 3) / 5.5) > 1) continue;
     px.push([c, r, r === -3 ? Y : (c + 20) % 3 === 0 ? g : G]);
   }
-  for (let c = -9; c <= 9; c++) px.push([c, 3 + Math.round(Math.sin(c * 0.9 + now / 90)), Math.sin(c * 1.7 - now / 70) > 0.2 ? water[0] : water[1]]);
+  for (let c = -8; c <= 8; c++) px.push([c, 3 + Math.round(Math.sin(c * 0.9 + now / 90)), Math.sin(c * 1.7 - now / 70) > 0.2 ? water[0] : water[1]]);
   return px;
 }
 

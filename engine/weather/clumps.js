@@ -22,8 +22,12 @@ export function drop({ kind: { chunks: { bigger, lets, crumbs: sizes, lighter: [
   for (const lump of lumps) {
     const looks = LOOKS[bigger.filter(units => lump.units >= units).length];
     chunks.push({ lump, x: lump.x, y: lump.y, vx: 0, vy: 0, wait: number(lump, 0) * lets, look: looks[Math.floor(number(lump, 1) * looks.length)] });
-    sizes.forEach((size, i) => crumbs.push({ x: lump.x + (number(lump, 10 + i) - 0.5) * 1.4 * apart, y: lump.y - number(lump, 20 + i) * 2 * S, toY: lump.toY, size,
-      vx: (number(lump, 30 + i) - 0.5) * 2 * aside * S, vy: 0, wait: number(lump, 40 + i) * 1.5 * lets, light: light + number(lump, 50 + i) * (heavy - light) }));
+    sizes.forEach((size, i) => {
+      const x = lump.x + (number(lump, 10 + i) - 0.5) * 1.4 * apart;
+      if (lump.shows && !lump.shows(x)) return;            // (nothing lay there that could be seen, a window is in front)
+      crumbs.push({ x, y: lump.y - number(lump, 20 + i) * 2 * S, toY: lump.toY, size,
+        vx: (number(lump, 30 + i) - 0.5) * 2 * aside * S, vy: 0, wait: number(lump, 40 + i) * 1.5 * lets, light: light + number(lump, 50 + i) * (heavy - light) });
+    });
   }
 }
 

@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
@@ -192,6 +192,8 @@ Known limits of what is kept:
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
+  One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
+  screen then), is still open and keeps its memory.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
   1. The app sends `closing { ticket, wait }` and waits for three seconds at most.
   2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
@@ -584,6 +586,11 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   that says nothing gets 30, 15 beside its sleeping owner. `node tools/rest-pace.mjs` shows, for everybody asleep
   and awake at rest, how many frames are drawn, why, and how many of them show anything new; with `--check`
   it fails where something changes more often than it says.
+- While windows move and lying snow can be seen, or somebody is behind a window, 60 as well: that lies on one window and behind another, and a frame that
+  comes late shows it in front of that one. What is still too late then, a picture takes a moment to the screen, is hidden
+  ahead of the window that moves (`app/ahead.js`); one that jumped somewhere else hides what is behind it there, and nothing ahead. Where windows leave nothing to see of it, it snows without flakes and
+  asks for no frames (`open` in `engine/weather/snow.js`).
+- A companion that windows cover, all of it, asks for none while it rests, whatever it does there, and 30 on its way.
 - With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
   so many one is nearly always moving fast, and would have all of them drawn twice as often.
 - What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
@@ -599,6 +606,14 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
 
 ## What companions stand on
+
+The windows of the desktop lie over each other, and so they do for the companions (`layered` in the page's world, `runtime/README.md`,
+World provider): a window in front of the one a companion sits on covers the companion, too, up to its edge, and gets the clicks there. It is
+seen again when that window is moved away, minimized or closed, or its own comes to the front. The strips of a taskbar and of the Dock hide
+what is under them but cut nobody (`strips` in `app/overlay.js`): the Dock's is wider than the Dock. Known limits:
+- What an app keeps in front of all windows, a palette or a small player (`over`), covers nobody: a companion is drawn over it.
+- A window's rounded corners cut as square ones: there a companion ends a few pixels before the window begins.
+- Sparks and stars that fly off a companion aren't cut: they show in front of the window that covers it.
 
 Besides window tops and the taskbar, companions find places inside apps:
 
@@ -1257,7 +1272,9 @@ checks from the debug log where the companions are: that one gets onto a window,
 falls when it closes, the same with the settings window, that every body stays wholly on the screen
 near its top, under a window that covers it and in full screen, that Show me makes a companion travel
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
-long, what the app uses at rest, and that it quits cleanly. It judges positions, never pixels.
+long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
+window has a process of its own, that process has to end within 30 seconds after the window is closed,
+and the check says how much memory it had. It judges positions, never pixels.
 
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
@@ -1422,10 +1439,10 @@ and whether somebody gets stuck in one.
 
 **What would make the comparison lie,** and what is done about it:
 - Pages free memory late: theirs goes up for minutes and comes down at once, and a settings window that was closed
-  leaves something behind for a while (in the page process it shares with the overlay on Windows; on macOS as a
-  process of its own that the system may keep). So only the quiet stretches are compared, each from two minutes after
-  the last thing that happened, by its median, and only the processes that are there in all of them. The others are
-  counted, and shown with their memory.
+  leaves something behind for a while (in the page process it shares with the overlay on Windows; on macOS its page has
+  a process of its own, gone within a minute in every run so far). So only the quiet stretches are compared, each from
+  two minutes after the last thing that happened, by its median, and only the processes that are there in all of them.
+  The others are counted, and shown with their memory.
 - Each line of a text is a place of its own for the companions, and has a new name after every scroll. Whatever keeps
   something for each of them grows only while a text is scrolled, and only where the app sees its lines, which is up to
   the system (a Mac has to be told to let it, under Accessibility, and a runner's isn't). So the report says how many
@@ -1680,6 +1697,7 @@ to do so on a computer of your own, `tests/live/presses.mjs` says what is done, 
 - `app/lease.js`: how the page tells the app where it takes clicks, and that it still lives (tested in `tests/lease.test.mjs`).
 - `app/hand.js`: what is in the hand, as page and app speak of it (tested in `tests/hand.test.mjs`, in every order of events).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `app/ahead.js`: where a window that moves will be when the next picture is on the screen (tested in `tests/ahead.test.mjs`).
 - `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).

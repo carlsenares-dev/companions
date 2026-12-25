@@ -28,7 +28,7 @@ function ringOfFire(me) {
   const fire = fireOf(me), t0 = clockNow();
   const ring = { kind: 'fireRing', owner: me, alpha: 0, drawFront(now) {
     const ctx = env.ctx, s = me.s, a = ctx.globalAlpha, age = (now - t0) / 1000;
-    for (const [r, below, way] of [[8, 0.5, 1], [5.5, 1.8, -1]]) {
+    for (const [r, below, way] of [[7, 0.5, 1], [4.5, 1.8, -1]]) {
       const n = Math.round(r * 2.4);
       for (let k = 0; k < n; k++) {
         const ang = (k / n) * Math.PI * 2 + way * age * 5, front = Math.sin(ang) > 0;
@@ -66,7 +66,7 @@ async function borneDown(g, spot, end, from) {
       p.tail = lerp(0.6, 1.6, k) + Math.sin(fell / 150) * 0.15;   // its cloak streams up
       souls.souls.forEach((w, i) => {                            // the souls spiral up round it
         const a = fell / 260 + (i / 5) * Math.PI * 2, h = ((fell / 900 + i / 5) % 1);
-        Object.assign(w, { x: me.x + Math.cos(a) * 9 * s, y: me.y + 2 * s - h * 24 * s, alpha: Math.sin(Math.PI * h) * k, face: -Math.sin(a) > 0 ? 1 : -1 });
+        Object.assign(w, { x: me.x + Math.cos(a) * 8 * s, y: me.y + 2 * s - h * 19 * s, alpha: Math.sin(Math.PI * h) * k, face: -Math.sin(a) > 0 ? 1 : -1 });
       });
     } });
   } finally { if (ring) props.delete(ring); props.delete(souls); }
@@ -80,34 +80,34 @@ async function asSmoke(g, spot, end, from) {
   const me = g.me, p = me.pose, s = me.s, fire = fireOf(me);
   setShape(me, 'normal', 'front');
   p.eyes = 'closed';
-  await animate(520, g, t => { me.alpha = 1 - t; if (Math.random() < 0.8) smoke(me, me.x, me.y - rand(1, 18) * s, 2, 6); });
+  await animate(520, g, t => { me.alpha = 1 - t; if (Math.random() < 0.8) smoke(me, me.x, me.y - rand(1, 13) * s, 2, 5); });
   me.alpha = 0;
   // The cloud drifting down, sparks in it and its eyes burning in the middle of it.
-  const eye = me.look.eyes?.white || me.design.body.eyes?.white || fire[1];
+  const eye = me.look.eyes?.iris || me.design.body.eyes?.iris || fire[1];
   const cloud = { kind: 'smokeCloud', owner: me, alpha: 1, drawFront(now) {
-    const ctx = env.ctx, a = ctx.globalAlpha, cy = me.y - 9 * s;
+    const ctx = env.ctx, a = ctx.globalAlpha, cy = me.y - 7 * s;
     for (let k = 0; k < 16; k++) {
-      const ang = now / 320 + k * 0.9, r = (2 + (k % 4) * 2.2) * s, w = (2 + (k % 3)) * s;
+      const ang = now / 320 + k * 0.9, r = (1.5 + (k % 4) * 1.9) * s, w = (2 + (k % 3)) * s;
       ctx.globalAlpha = a * (0.55 + 0.1 * (k % 3));
       ctx.fillStyle = DARK[k % 3];
       ctx.fillRect(Math.round(me.x + Math.cos(ang) * r - w / 2), Math.round(cy + Math.sin(ang * 1.3) * r * 0.75 - w / 2), w, w);
     }
     ctx.globalAlpha = a;
     ctx.fillStyle = eye;
-    for (const dx of [-3, 2]) ctx.fillRect(Math.round(me.x + dx * s), Math.round(cy - s), 2 * s, s);
+    for (const dx of [-3, 2]) ctx.fillRect(Math.round(me.x + dx * s), Math.round(cy - s), 2 * s, 2 * s);
   } };
   props.add(cloud);
   try {
     end = await sinkTo(g, spot, end, { vy: from ? -10 * s : 0, sink: 30, caught: () => true, each: () => {
-      if (Math.random() < 0.5) smoke(me, me.x, me.y - 9 * s, 1, 4);
-      if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + rand(-4, 4) * s, y: me.y - rand(5, 13) * s, vx: rand(-3, 3) * s, vy: -rand(2, 6) * s,
+      if (Math.random() < 0.5) smoke(me, me.x, me.y - 7 * s, 1, 4);
+      if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + rand(-4, 4) * s, y: me.y - rand(4, 10) * s, vx: rand(-3, 3) * s, vy: -rand(2, 6) * s,
         life: rand(250, 400), size: rand(0.35, 0.55), color: pick(fire.slice(0, 2)), shrink: true, fade: 1 });
     } });
   } finally { props.delete(cloud); }
   // It gathers and stands up out of it.
   for (let k = 0; k < 14; k++) {
     const a = (k / 14) * Math.PI * 2;
-    fx.emit({ kind: 'square', x: me.x + Math.cos(a) * 10 * s, y: me.y - 9 * s + Math.sin(a) * 6 * s, vx: -Math.cos(a) * 20 * s, vy: -Math.sin(a) * 12 * s, life: 420,
+    fx.emit({ kind: 'square', x: me.x + Math.cos(a) * 9 * s, y: me.y - 7 * s + Math.sin(a) * 5 * s, vx: -Math.cos(a) * 20 * s, vy: -Math.sin(a) * 12 * s, life: 420,
       size: 0.9, color: DARK[k % 3], shrink: true, fade: 0.8 });
   }
   await animate(460, g, t => { me.alpha = t; });
@@ -123,10 +123,10 @@ async function landInShadow(g, spot) {
   const me = g.me, s = me.s, pool = shadowPool(me, me.x, me.y, { ledge: baseOf(spot) });
   try {
     smoke(me, me.x, me.y - s, 8, 5);
-    await animate(260, g, t => { pool.w = 9 * t; });
+    await animate(260, g, t => { pool.w = 8 * t; });
     pulse(me, 'squash');
     await wait(260, g);
-    await animate(420, g, t => { pool.w = 9 * (1 - easeInOut(t)); });
+    await animate(420, g, t => { pool.w = 8 * (1 - easeInOut(t)); });
   } finally { props.delete(pool); }
 }
 

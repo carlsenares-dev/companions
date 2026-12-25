@@ -217,12 +217,13 @@ test("the weather's settings go to the app one after the other, the kind last", 
   await settle();
   assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
   s.set('weather', 'off');
-  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
+  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
   let gone = false;
   s.allSent().then(() => { gone = true; });
   assert.deepEqual(await next(), [['weather.started', '2']]);
   assert.deepEqual(await next(), [], "(that was the activity's answer)");
   assert.deepEqual(await next('fail'), [['weather.often', 'often']], 'one the app refuses holds up nobody');
+  assert.deepEqual(await next(), [['weather.piles', 'fast']]);
   assert.deepEqual(await next(), [['weather.balls', 'false']]);
   assert.deepEqual(await next(), [['weather.bottom', 'true']]);
   assert.deepEqual(await next(), [['weather', 'snow']]);
@@ -251,17 +252,21 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather', 'snow');
   s.apply('weather.started', '1234');
   s.apply('weather.started', '1234');
+  s.apply('weather.more', '1234:2');
   s.apply('weather.often', 'often');
+  s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: 0, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: 1234, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, balls: 'false', bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, balls: 'false', bottom: 'true' },
-    { kind: 'off', often: 'often', started: 1234, balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'rarely', started: 0, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);

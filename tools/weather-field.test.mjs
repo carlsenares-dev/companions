@@ -16,7 +16,7 @@ const ASKED = 'only when asked for';                         // (no word for how
 // The world of one monitor as the desktop hands it in (to_world_in in desktop/src-tauri/src/system/mod.rs): the windows from the back to the front
 // as { id: [left, top, right, bottom] }, clipped to the page; a taskbar at the bottom or none, or a Dock, which only lifts the
 // floor; a camera notch [left, bottom, right]. Or that of preview/world.js, which has a castle and says nothing of a floor.
-function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle } = {}) {
+function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead } = {}) {
   const surfaces = [], occluders = [], front = Object.keys(windows).length + 1;
   Object.entries(windows).forEach(([name, [l, t, r, b]], i) => {
     const id = `win:${name}`, x1 = Math.max(0, l + INSET), x2 = Math.min(W, r - INSET), edge = { ownerId: id, kind: 'edge', y: t, weight: 2 };
@@ -25,7 +25,7 @@ function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots 
       const room = t - notch[1];
       surfaces.push({ ...edge, id: `${id}:top`, x1, x2: notch[0], inside: true }, { ...edge, id: `${id}:1:top`, x1: notch[0], x2: notch[2], room }, { ...edge, id: `${id}:2:top`, x1: notch[2], x2, inside: true });
     } else if (t >= 0) surfaces.push({ ...edge, id: `${id}:top`, x1, x2 });
-    occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b) });
+    occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
   });
   const y = H - Math.max(bar, dock + 6);
   if (bar) occluders.push({ id: 'taskbar:1', z: front, l: 0, t: y + 2, r: W, b: H });
@@ -80,7 +80,7 @@ test('it comes to lie by the clock: a little after twenty seconds, more every mi
 
 test('as much comes down whether flakes say where or not, and what they say is where', () => {
   // Of a page that is all one edge every lot comes to lie; where it is half full, half of it.
-  const open = () => { const p = page({ a: [-INSET, 400, 1600 + INSET, 700] }), heap = p.heap('a'); heap.cap.fill(1e6); heap.h.fill(10); for (const run of heap.runs) run.full = Infinity; return [p, heap]; };
+  const open = () => { const p = page({ a: [-INSET, 400, 1600 + INSET, 700] }), heap = p.heap('a'); grow(p.field, T0 - 1, T0); heap.cap.fill(1e6); heap.h.fill(10); for (const run of heap.runs) run.full = Infinity; return [p, heap]; };
   const [silent, alone] = open(), [spoken, heap] = open(), each = lotsOf(SNOW_WEATHER, S, 1600), more = h => sum(h) - 10 * h.length;
   near(each, lots * 320, 1e-9);
   // (On its own it's up to the clouds how much of that comes down on a page, but over minutes less than all.)
@@ -144,8 +144,9 @@ test('on an edge none lies before a flake could have come down that far, but for
 test('prints fill only where something comes down, though all that shows is fresh', () => {
   const p = page({ a: A }), heap = p.heap('a');
   heap.cap.fill(5); heap.h.fill(2); heap.trod.fill(1); heap.got.fill(7);
-  for (const half of [0, 1]) { for (let i = 0; i < 100; i++) tell(p.field, heap, 304); grow(p.field, T0 + half * 500, T0 + (half + 1) * 500); }
-  assert.ok(heap.got.every(got => got === T0 + SECOND));
+  // (So much lies there that only a part of what comes down stays.)
+  for (const half of [0, 1, 2]) { for (let i = 0; i < 100; i++) tell(p.field, heap, 304); grow(p.field, T0 + half * 500, T0 + (half + 1) * 500); }
+  assert.ok(heap.got.every(got => got === T0 + 1.5 * SECOND));
   assert.ok(heap.trod[40] < 0.5);
   for (let c = 0; c < heap.n; c++) if (Math.abs(c - 40) > 12) { assert.equal(heap.trod[c], 1); assert.equal(heap.h[c], 2); }
 });
@@ -820,4 +821,19 @@ test('where a lump lands it leaves half of its snow, as much as fits, and only n
   assert.equal(sum(p.heap('b').h), 0);
   p.to({ a: A, c: [1100, 450, 1300, 700] });                 // (gone, and what lay on it hangs)
   assert.equal(land(p.field, { ...to, x: 1050 }), false);
+});
+
+// The desktop says of a window that moves where it will be by the time this is on the screen (`ahead`: desktop/app/ahead.js).
+test('snow behind a window that moves is hidden as far as it will be in a moment, and is there again when that one stands still elsewhere', () => {
+  const back = [100, 300, 1100, 900], front = [500, 200, 700, 800], p = page({ back, front }), shown = () => { const { show, veiled } = p.heap('back'); return Array.from(show).filter((on, c) => on && !veiled[c]).length; };
+  const there = () => Array.from(p.heap('back').show).filter(Boolean).length;
+  lay(p.field, { units: 4 });
+  const all = sum(Array.from(p.heap('back').h)), before = shown();
+  assert.ok(all > 0);
+  p.to({ back, front }, { ahead: { 'win:front': { l: 500, t: 200, r: 800, b: 800 } } });
+  assert.equal(before - shown(), 100 / S, 'hidden 100 px ahead');
+  assert.equal(there(), before, 'but there still, for what lies or stands on it');
+  p.to({ back, front }, { ahead: null });
+  assert.equal(shown(), before, 'though no window is anywhere else now');
+  near(sum(Array.from(p.heap('back').h)), all, 1e-6, 'none of it is gone:');
 });

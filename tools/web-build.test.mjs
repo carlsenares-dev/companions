@@ -164,6 +164,21 @@ test("the companions a page brings itself have files of their own, and one that 
   assert.deepEqual([Object.keys(await made.designs()), ability('stomp'), !!ability('waddle')], [['my-other0000001'], null, true], 'the others come');
 });
 
+test("a companion's file has nothing of its own way with snow, and says it never snows where something else it does asks", async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  // (The dog has snow only, the frog a move for dry weather in the same file, and the snowman melts unless it snows.)
+  const ids = ['dog', 'frog', 'snowman'], designs = await Promise.all(ids.map(async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'))));
+  assert.ok(designs.every(({ moves }) => moves.weather?.length));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', ids.join(), '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const parts = path.join(folder, 'companions'), files = await readdir(parts), maps = await Promise.all(files.filter(name => name.endsWith('.map')).map(async name => JSON.parse(await readFile(path.join(parts, name), 'utf8'))));
+  for (const name of files.filter(name => name.endsWith('.js'))) assert.doesNotMatch(await readFile(path.join(parts, name), 'utf8'), /\bweather:\s*\[/, name);
+  const has = file => maps.flatMap(({ sources, sourcesContent }) => sourcesContent.filter((_, i) => sources[i].endsWith(`/engine/abilities/${file}.js`)));
+  assert.deepEqual([has('snowplough').length, has('snowpat').length], [0, 0]);
+  assert.ok(has('weatherfrog').length && has('melt').length);
+  assert.ok(has('insnow').length && has('insnow').every(text => text.length < 300 && /isSnowy = \(\) => false/.test(text)));
+});
+
 test('the script has no weather, and something in its place with all the runtime asks of it', async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
@@ -178,18 +193,33 @@ test('the script has no weather, and something in its place with all the runtime
   assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
-  const standIn = async name => {
-    await writeFile(path.join(folder, 'it.mjs'), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`runtime/${name}.js`))]);
-    return import(`${pathToFileURL(path.join(folder, 'it.mjs'))}?${name}`);
+  const standIn = async (name, where = 'runtime') => {
+    await writeFile(path.join(folder, `${name}.mjs`), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`/${where}/${name}.js`))]);
+    return import(pathToFileURL(path.join(folder, `${name}.mjs`)));
   };
   const gesture = { holds: () => false, busy: () => false }, me = { gen: 1 }, all = { gesture, shown: () => true, release() {}, changed() {}, here: () => false };
-  for (const [name, make, given, asked] of [
-    ['things', 'createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
-    ['strike', 'createStrikes', [all], [['hittable', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
-    ['work', 'createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
-  ]) {
+  const compared = {
+    things: ['createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
+    strike: ['createStrikes', [all], [['hittable', me], ['reacts', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
+    work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
+  };
+  // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)
+  const elsewhere = ['weather', 'sight', 'follow-own'], loaders = ['fights-source', 'paint-source'], replaced = [];
+  for (const [i, source] of map.sources.entries()) {
+    const name = source.match(/\/runtime\/([\w-]+)\.js$/)?.[1];
+    if (name && map.sourcesContent[i] !== await readFile(path.join(ROOT, 'runtime', `${name}.js`), 'utf8')) replaced.push(name);
+  }
+  assert.deepEqual(replaced.sort(), [...Object.keys(compared), ...elsewhere, ...loaders].sort(), 'every stand-in is compared with the real one: here, or in a test of its own');
+  for (const [name, [make, given, asked]] of Object.entries(compared)) {
     const theirs = (await standIn(name))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
     assert.deepEqual(Object.keys(theirs).sort(), Object.keys(its).sort(), name);
     for (const [what, ...values] of asked) assert.deepEqual(theirs[what](...values), its[what](...values), `${name}.${what}`);
   }
+  // Nor has it windows that cover anybody: the same answers as where the host's don't lie over each other.
+  const cover = await standIn('cover', 'engine'), whole = await import('../engine/cover.js'), it = { design: { id: 'bit' }, behind: [] };
+  for (const [what, ...given] of [['lookBehind'], ['leavesAll', it], ['thingBehind', { me: it }], ['thingBehind', {}], ['cut', [], () => 5], ['coveredAt', it, 1, 1], ['unseen', it], ['cutOff', it], ['boxesLeft', it, [{ x: 1 }]]]) assert.deepEqual(cover[what](...given), whole[what](...given), `cover.${what}`);
+  for (const what of Object.keys(cover)) assert.equal(typeof whole[what], typeof cover[what], what);
+  const sight = await standIn('sight'), its = await import('../runtime/sight.js');
+  assert.deepEqual(Object.keys(sight).sort(), Object.keys(its).sort());
+  assert.deepEqual([sight.comesOut(it), await sight.intoSight({ me: it })], [its.comesOut(it), await its.intoSight({ me: it })]);
 });

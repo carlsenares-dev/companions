@@ -15,7 +15,7 @@ import { peck } from './scratchcorn.js';
 import { featherPuff } from './henflap.js';
 import { ownLook, plainLook } from './ownlook.js';
 
-const REACH = 9;                    // how far off she stands to peck, her pixels
+const REACH = 7;                    // how far off she stands to peck, her pixels
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export default {
@@ -26,7 +26,7 @@ export default {
     try {
       turnTo(me, dir);
       p.eyes = 'wide';
-      await miteTo(g, mite, me.x + dir * 19 * s, 450);
+      await miteTo(g, mite, me.x + dir * 16 * s, 450);
       await wait(140, g);
       // At it, neck out, feet flying.
       ownLook(me, 'dash', { view: 'side', face: dir, leg: me.shapes.side.leg });
@@ -36,7 +36,7 @@ export default {
         await shove(g, () => mite.x - dir * REACH * s, clamp(far / s * 26, 160, 420), t => t, () => {
           const now = clockNow();
           p.stride = now / 45;
-          if (now > next.at) { next.at = now + 60; fx.emit({ kind: 'square', x: me.x - dir * 5 * s, y: me.y - s, vx: -dir * rand(6, 14) * s, vy: -rand(4, 10) * s, g: 50 * s, life: 300, size: 0.6, color: DUST[Math.floor(now / 60) % 2], fade: 1 }); }
+          if (now > next.at) { next.at = now + 60; fx.emit({ kind: 'square', x: me.x - dir * 4 * s, y: me.y - s, vx: -dir * rand(6, 14) * s, vy: -rand(4, 10) * s, g: 50 * s, life: 300, size: 0.6, color: DUST[Math.floor(now / 60) % 2], fade: 1 }); }
         });
       }
       Object.assign(p, { legs: 'stand', stride: 0, eyes: 'center' });
@@ -46,7 +46,7 @@ export default {
       await peck(g, 5, k => {
         if (!mite.alive) return;
         mite.hit = k % 2 ? 0 : 1;
-        fx.burst(me.x + dir * 7 * s, me.y - 3 * s, s, ['#FFFFFF', '#FFF3A0', ...mite.colors], 5, 11, 20, 240);
+        fx.burst(me.x + dir * 6 * s, me.y - 3 * s, s, ['#FFFFFF', '#FFF3A0', ...mite.colors], 5, 11, 20, 240);
       }, 120);
       if (!mite.alive) return;
       if (duel) {
@@ -62,9 +62,9 @@ export default {
       const y0 = groundOf(mite), x0 = mite.x;
       mite.ledge = null;
       const tossed = animate(620, g, t => {
-        const beak = pointOf(me, [17, 6]);
+        const beak = pointOf(me, [14, 5]);
         mite.x = lerp(x0, beak.x, t);
-        mite.y = lerp(y0, beak.y + 2 * s, t) - 4 * 13 * s * t * (1 - t);
+        mite.y = lerp(y0, beak.y + 2 * s, t) - 4 * 11 * s * t * (1 - t);
         mite.face = Math.floor(t * 10) % 2 ? 1 : -1;
       });
       tossed.catch(() => {});
@@ -75,7 +75,7 @@ export default {
       props.delete(mite);
       p.eyes = 'closed';
       pulse(me, 'sideSquash');
-      const m = pointOf(me, [17, 6]);
+      const m = pointOf(me, [14, 5]);
       fx.burst(m.x, m.y, s, mite.colors, 5, 8, 40, 320);
       await wait(320, g);
       featherPuff(me, 1);

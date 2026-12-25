@@ -20,7 +20,7 @@ const overlap = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.
 
 // `things`: the runtime's. `ball`: ball.js. inTheWay(heap, x1, x2): whether a snowman stands there; standing(): another number whenever that may have changed. covered(): whether a window covers the page. calm(): whether there is to be less motion.
 export function createPress({ kind, things, ball, inTheWay = () => false, standing = () => 0, covered = () => false, calm = () => false }) {
-  const own = kind.press;
+  const own = kind.press, { hops, far } = kind.caught.stuck;
   let field = null, added = false;
   let mark = null, moved = 0, due = 0, stood = 0;        // the world as the snow saw it last (field.js), since when it has been like that, when the boxes are worked out again, and what stood there the last time
   // heap: whose snow it is, or null: this one has no hill now; from, to: its first column and the one after its last, in the numbers of the heap's pattern. boxes: [{ x, y, width, height }] or null; fits: those of
@@ -52,9 +52,12 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
   function ballBox() {
     const has = ball.now();
     if (!has || has.state === 'flying' || has.state === 'rolling' || has.state === 'inHand') return null;
-    const R = (has.r + 1) * field.S;
-    return { x: has.x - R, y: has.y - R, width: 2 * R, height: 2 * R };
+    // (One with somebody stuck in it hops about there: a press on it is theirs.)
+    const R = (has.r + 1) * field.S, wide = R + (has.state === 'stuck' ? hops.at(-1) * far * field.S : 0);
+    return { x: has.x - wide, y: has.y - R, width: 2 * wide, height: 2 * R };
   }
+  // Another number whenever what stands in the snow may have changed.
+  const changed = () => standing() + (ball.now()?.state === 'stuck' ? 0.5 : 0);
   // How high over the edge a box may get on each of its columns (page pixels): 0 where there can be none.
   function roomOn(heap) {
     const { S, W } = field, { n, x0, y, owner } = heap, room = new Float64Array(n), least = leastHigh(), low = y - points(own.above), has = ballBox();
@@ -190,8 +193,8 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
       if (at - moved < kind.windows.still) { for (const hill of hills) hill.boxes = null; due = at; return; }
       if (ball.now()?.state === 'inHand') { due = at; return; }
       // (Where a ball has just been set down it takes the press, and no hill does any more.)
-      if (at < due && stood === standing()) return;
-      due = at + own.every; stood = standing();
+      if (at < due && stood === changed()) return;
+      due = at + own.every; stood = changed();
       workOut();
     },
     // Whether there is a hill at x that can be pressed into, whether it gave way just now or not: nobody rubs there (rub.js).

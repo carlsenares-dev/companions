@@ -5,13 +5,13 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, fallDown } from './travel.js';
 import { discoverLedges, discoverWalls, planRoute, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
-  floorRest, floorStretches, restsOnFloor, busyIn } from './world.js';
+  floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
@@ -21,6 +21,7 @@ import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
+import { unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
@@ -73,7 +74,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     const spot = { ledge: w.inside || w, rest: 'lean', wallSide: w.wallSide, base: w.base };
     if (standOnly(spot)) continue;                                   // (a line of text: see standOnly)
     const pt = spotPoint(me, spot), own = spotScale(me, spot);
-    if (!pt || !fits(me, w.base, own) || !visibleOn(w.base, pt.x, pt.y, own, wins) || busyIn(bodyAt(me, pt.x, pt.y, own))) continue;
+    if (!pt || !fits(me, w.base, own) || !visibleOn(w.base, pt.x, pt.y, own, wins, wallOf(spot.ledge)) || busyIn(bodyAt(me, pt.x, pt.y, own))) continue;
     if (w.base === FLOOR && !restsOnFloor(pt.x - 9 * own, pt.x + 9 * own)) continue;   // (as restless asks it)
     const room = body => besides(pt.x, pt.x, pt.y, env.S, body).length > 0;
     if (!room()) continue;
@@ -170,15 +171,15 @@ export async function goNear(g) {
 
 // A short walk along what it's on. Where there is nothing to walk along (a seat at a line's end, a
 // box too short for a walk) it stays a while instead and looks around: it came to be there, and
-// leaves with its next trip (goNear, a far trip), not at its first little move.
+// leaves with its next trip (goNear, a far trip), not at its first little move. (Nor does it leave while windows cover it.)
 export async function shuffle(g) {
-  const me = g.me, a = me.anchor;
-  if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return travelTo(spots.near(me) || spots.far(me), g);
+  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g));
+  if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return leave();
   const geo = a.ledge.geom();
   if (!geo) return;
   if (geo.at) return lookAround(g);   // a seat: nothing to walk along
   const s = me.s, ends = stretchOf(me, a.ledge, geo, s);
-  if (!ends) return travelTo(spots.near(me) || spots.far(me), g);
+  if (!ends) return leave();
   let [lo, hi] = ends;
   if (hi - lo < 12 * s) return lookAround(g);
   [lo, hi] = onScreen(me, s, lo, hi);
@@ -197,7 +198,7 @@ export async function shuffle(g) {
   }
   if (x === null) return lookAround(g);
   if (!visibleOn(a.ledge, x, geo.y, s)) return;
-  const rest = a.ledge === FLOOR || airborne(me.design) ? 'stand'   // (one that floats hovers over it)
+  const rest = baseOf(a) === FLOOR || airborne(me.design) ? 'stand'   // (one that floats hovers over it; where it leaned its ledge is the wall)
     : a.ledge.kind === 'text' ? 'sit' : chance(0.2) && can(me, 'lounge') ? 'lounge' : 'sit';
   await travelTo({ ledge: a.ledge, dx: x - geo.x1, rest }, g);
 }
@@ -218,8 +219,11 @@ export async function stepAside(g) {
   const { me } = g;
   const up = aloft(me), spot = up ? null : placeAside(me);
   stays(me, up || !!spot);
-  if (spot) await travelTo(spot, g);
-  else if (up && can(me, 'wander') && canWander(me)) await flyAround(g);
+  if (!spot) { if (up && can(me, 'wander') && canWander(me)) await flyAround(g); return; }
+  // (Cut short on its way, by a snowball that hits it, say, it may stand over somebody still: then it can be asked again.)
+  const { staysUntil } = me;
+  let there = false;
+  try { await travelTo(spot, g); there = true; } finally { if (!there && me.staysUntil === staysUntil) me.staysUntil = 0; }
 }
 export function placeAside(me) {
   const a = me.anchor, ledge = a && baseOf(a), geo = ledge?.geom();
@@ -378,7 +382,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   let inBed = false;
   if (own) await own.fallAsleep(g, { bed });
   else {
-    if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+    sitsToSleep(me);
     // The bed, when it sleeps in one and there's room on the floor.
     inBed = sleepStyle(me.design) === 'bed' && (bed === true || (bed === 'maybe' && can(me, 'bed') && chance(0.5))) && await getIntoBed(g);
     // The nightcap goes on, then down over the eyes. Not where it would reach too high: with it on, the
@@ -685,12 +689,14 @@ export async function goHome(g) {
   me.alpha = 0; me.atHome = true; me.anchor = null;
 }
 
+// (The door is past the end of the floor, and whoever rests there is taken for lost, which ends its run: follow in runtime/index.js. One under way isn't.)
 export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
   if (!home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
+  me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
   me.alpha = 1;
   await travelTo({ ledge: FLOOR, dx: castleDoorX() - 30 * env.S, rest: 'stand' }, g);
@@ -778,7 +784,7 @@ export async function aliveLoop(g, state) {
 async function nap(g, state) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => state.wakeUp(me)); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
@@ -792,6 +798,7 @@ export async function moveOn(g, covered = false) {
   // as this run began).
   if (['sit', 'lounge'].includes(me.anchor?.rest) && busyIn(bodyHere(me)) && !busyIn(bodyAt(me, me.x, me.y))) standHere(me);
   if (!covered && !restless(me)) return;
+  if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
   const spot = spots.near(me) || elsewhere(me);
   if (spot) await travelTo(spot, g);
   else if (restless(me) || aloft(me)) await awayUntilFree(g);   // nowhere it may stay: out of sight until there is
@@ -830,21 +837,22 @@ async function awayUntilFree(g) {
 // something big). Moving about is always possible; the rest only when it does that (see
 // catalog.js). With babies around it stays close. A glitch is six times rarer than a bug. One that
 // floats flies around about a third of the time, when there's open air above it (wander.js); up in
-// the air, no pest turns up for it (they come out of a surface).
+// the air, no pest turns up for it (they come out of a surface). While windows cover all of it, it only does what it can do
+// where it is, by itself.
 function nextThings(me) {
-  const kids = me.babies.length > 0, up = aloft(me);
+  const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
   const pest = type => g => (me.anchor ? pestFight(g, me.anchor, type) : null);
   return [
     [null, 36, shuffle, 1],
-    [null, 34, goNear, 1.2],
-    [null, kids ? 0 : 14, g => travelTo(spots.far(me), g), 2],
-    ['wander', can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
+    [null, here ? 0 : 34, goNear, 1.2],
+    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g), 2],
+    ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
-    ['chair', kids ? 0 : 4, chairBreak, 2],
+    ['chair', kids || here ? 0 : 4, chairBreak, 2],
     ['think', 4, think, 1.3],
-    ['pests', up ? 0 : 1, pest('bug'), 2],
-    ['pests', up ? 0 : 1 / 6, pest('glitch'), 2],
-    ['babies', kids ? 0 : 3, spawnBabies, 2],
+    ['pests', up || here ? 0 : 1, pest('bug'), 2],
+    ['pests', up || here ? 0 : 1 / 6, pest('glitch'), 2],
+    ['babies', kids || here ? 0 : 3, spawnBabies, 2],
     ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }

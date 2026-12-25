@@ -313,6 +313,16 @@ const CASES = {
       let back = false;
       for (let i = 0; i < 30 && !back; i++) { await __t.sleep(100); const now = new Set(__t.snap().surfaces.map(s => s.id)); back = before.every(id => now.has(id)); }
       ok(back, 'the page has its surfaces back when the dialog closes');
+      // Two marked ones side by side are one line to stand on: between them nobody falls through.
+      const line = document.createElement('div'), pair = [0, 1].map(() => document.createElement('div')), style = (el, all) => { for (const [k, v] of Object.entries(all)) el.style.setProperty(k, v); };
+      style(line, { display: 'flex', margin: '120px 0' });
+      for (const el of pair) { el.setAttribute('data-companions-surface', ''); style(el, { width: '140px', height: '4px' }); line.append(el); }
+      document.querySelector('#content').append(line); line.scrollIntoView({ block: 'center' });
+      const tops = () => pair.map(el => __t.of(el).find(s => s.id.endsWith(':top')));
+      for (let i = 0; i < 40 && !tops().every(Boolean); i++) await __t.sleep(100);
+      const [one, other] = tops();
+      ok(one && other && other.x1 - one.x2 < 0.5, `two marked elements that meet leave no gap (${one?.x2} to ${other?.x1})`);
+      line.remove(); scrollTo(0, 0); await __t.frames(2);
       return bad;
     });
   },
@@ -506,7 +516,7 @@ async function timing(cdp, base) {
 const GLYPH_SPOTS = [
   ['ferris', '#g-accents', ':h', 0.5, 'sit', { size: 2 }],   // wide, its splayed legs reach below its feet; Huge
   ['bit', '#g-serif', ':h', 0.3, 'sit'],
-  ['anubis', '#g-demo', ':h', 0.2, 'stand'],                  // tall, long legs
+  ['cursor', '#g-demo', ':h', 0.2, 'stand'],                  // tall
   ['capybara', '#g-demo', ':t0', 0, 'sit'],
   ['ghost', '#g-title', ':h', 0.5, 'stand'],                  // tall, floating
   ['baby-dragon', '#g-loose', ':h', 0.5, 'sit'],
@@ -519,8 +529,8 @@ const GLYPH_SPOTS = [
   ['tux', '#g-nav', ':h', 0.5, 'stand'],
   ['cerberus', '#g-wide1', ':t0', 0, 'sit'],                 // wide bodies at line ends
   ['docker', '#g-wide2', ':t0', 0, 'sit'],
-  ['almost', '#g-wide3', ':t0', 0, 'sit'],
-  ['nessie', '#g-wide4', ':t0', 0, 'sit'],                   // the widest
+  ['axolotl', '#g-wide3', ':t0', 0, 'sit'],
+  ['byte', '#g-wide4', ':t0', 0, 'sit'],                     // as wide, and low
 ];
 async function glyphs(cdp, base, size) {
   const ids = [...new Set(GLYPH_SPOTS.map(s => s[0]))].join(',');

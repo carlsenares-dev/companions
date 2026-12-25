@@ -236,7 +236,8 @@ const rules = String.raw`
 & .look-body { display: grid; gap: 9px; min-width: 0; }
 & .look-body > .seg { justify-self: start; }
 & .look-body > .btn { justify-self: start; }
-& .look-body > .btn[aria-disabled] { color: var(--dim); cursor: default; }
+& .look-does { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+& .look-body > .btn[aria-disabled], & .look-does > .btn[aria-disabled] { color: var(--dim); cursor: default; }
 & .look-body > .hint { overflow-wrap: anywhere; }
 & .weather-about { margin: 6px 0 12px; }
 & .weather-more { display: grid; gap: 6px; padding-top: 11px; border-top: 1px solid var(--line); }

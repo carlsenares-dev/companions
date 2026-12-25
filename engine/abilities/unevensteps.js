@@ -5,8 +5,8 @@ import { clockNow } from '../clock.js';
 import { tick, wait } from '../core.js';
 import { setShape } from '../companion.js';
 
-const SPEED = 10;                // his pixels a second
-const STEPS = 7;                 // his pixels for the two together
+const SPEED = 9;                 // his pixels a second
+const STEPS = 6;                 // his pixels for the two together
 
 export default {
   label: 'Walks on two odd legs',
