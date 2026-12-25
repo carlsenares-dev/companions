@@ -17,14 +17,15 @@
 // maker/source.js, only a file from somewhere else can have it.
 //
 // They go in in this order, so of those that are too many together the same ones stay out each time: walk, fly, sleep, attack,
-// and those for now and then in the order they were picked. All skins are in before: an animation never pushes one out, and
+// then those for now and then and the dances, each in the order they were picked. All skins are in before: an animation never pushes one out, and
 // each is fitted to the body without pictures (skins.js). In a skin a picture shows what "follows" says, and where a square of it is one
 // of the companion as it stands, only moved, all that is painted on that one there, eyes too (engine/play-paint.js, which is told
 // what the ready animations look like on this body today: engine/beginnings.js). That is written into the skin, a grid for each picture,
 // so a file with many skins and many pictures is full much sooner.
 //
 // What the companion does by itself plays wherever one of its own can't, as if nothing was picked there. For now and then
-// somebody can want just theirs: with no move picked beside them it does nothing else, as long as one of them plays.
+// somebody can want just theirs: with no move picked beside them it does nothing else, as long as one of them plays. (The ready
+// dances aren't picked: they are switches of the companion's settings, as with ours.)
 //
 // What somebody sees of an animation after each change of the drawing (../source.js). Its pictures stay as they were painted:
 //   paint, fill, lay,     the pictures are as before, also when an arm is somewhere else now. The engine's eyes and painted ones
@@ -46,7 +47,7 @@
 // done once for the same design with the same animations (KEPT).
 
 import { readyPictures } from '../../engine/beginnings.js';
-import { layPlays } from '../../engine/lay-plays.js';
+import { laying, wholeOf } from '../../engine/lay-plays.js';
 import { isMadeId } from '../../engine/made-name.js';
 import { paintPictures } from '../../engine/play-paint.js';
 import { followsNow, pickedOf } from '../source.js';
@@ -55,17 +56,23 @@ const KEPT = 4;                                                // how many: now,
 
 const kept = [];                                               // { text, plays, answer, painted }, the last one asked for first
 export function playsOn(design, source) {
-  const plays = pickedOf(source);
-  if (!plays.length) return { design, notes: [] };
-  // (Where an animation goes doesn't depend on what is painted square by square in a skin. So coloring one lays nothing in anew.)
-  const { name, ...rest } = design, { skins } = rest, bare = skins ? { ...rest, skins: Object.fromEntries(Object.entries(skins).map(([id, { ink, ...skin }]) => [id, skin])) } : rest;
-  const { colors } = source, follows = followsNow(source, design.body), isAlone = source.picks.idle?.length > 0 && source.picks.idle.every(isMadeId), text = JSON.stringify([bare, colors, follows, isAlone]);
-  const at = kept.findIndex(one => one.text === text && one.plays.length === plays.length && one.plays.every((play, i) => play === plays[i]));
-  const known = at < 0 ? { text, plays, answer: laidIn(bare, plays, { colors, follows, isAlone }), painted: new WeakMap() } : kept.splice(at, 1)[0];
-  kept.unshift(known);
-  kept.length = Math.min(kept.length, KEPT);
-  const { laid, notes } = known.answer;
+  if (!pickedOf(source).length) return { design, notes: [] };
+  const { name, skins } = design, { colors } = source, { bare, known } = wholeOf(layingOn(design, source)), { laid, notes } = known.answer;
   return { design: laid ? { name, ...laid, ...(skins && { skins: paintedOn({ ...laid, skins }, known.painted, view => readyPictures(bare, view, { colors })) }) } : design, notes };
+}
+// Only the notes of playsOn, in pieces: for who asks which of them rest and has no time for all of it at once. It's kept like every
+// answer, so a build after it lays nothing in anew.
+export function* restingOn(design, source) { return pickedOf(source).length ? (yield* layingOn(design, source)).known.answer.notes : []; }
+function* layingOn(design, source) {
+  // (Where an animation goes doesn't depend on what is painted square by square in a skin. So coloring one lays nothing in anew.)
+  const { name, ...rest } = design, { skins } = rest, bare = skins ? { ...rest, skins: Object.fromEntries(Object.entries(skins).map(([id, { ink, ...skin }]) => [id, skin])) } : rest, plays = pickedOf(source);
+  const { colors } = source, follows = followsNow(source, design.body), isAlone = source.picks.idle?.length > 0 && source.picks.idle.every(isMadeId), text = JSON.stringify([bare, colors, follows, isAlone]);
+  const isIt = one => one.text === text && one.plays.length === plays.length && one.plays.every((play, i) => play === plays[i]);
+  const known = kept.find(isIt) ?? { text, plays, answer: yield* laidIn(bare, plays, { colors, follows, isAlone }), painted: new WeakMap() };
+  // (Between two pieces others can have been asked for, also this one.)
+  kept.splice(0, kept.length, known, ...kept.filter(one => !isIt(one)));
+  kept.length = Math.min(kept.length, KEPT);
+  return { bare, known };
 }
 // Its skins with their paint on the pictures too (engine/play-paint.js), each worked out once: skins.js gives the same object as long
 // as a skin and the body are the same.
@@ -77,8 +84,8 @@ function paintedOn(design, painted, ready) {
 }
 
 // (Its name is no matter to anybody here, but the check wants one.) isAlone: nothing else is picked for now and then.
-function laidIn(rest, plays, { colors, follows, isAlone }) {
-  const { design: { name, ...laid }, left } = layPlays({ name: 'Unnamed', ...rest }, plays, { colors, follows });
+function* laidIn(rest, plays, { colors, follows, isAlone }) {
+  const { design: { name, ...laid }, left } = yield* laying({ name: 'Unnamed', ...rest }, plays, { colors, follows });
   if (!laid.plays) return { laid: null, notes: left };
   return { laid: isAlone && laid.plays.some(({ as }) => as === 'idle') ? { ...laid, moves: { ...laid.moves, idle: [] } } : laid, notes: left };
 }

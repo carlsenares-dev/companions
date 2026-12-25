@@ -64,9 +64,9 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 7, 'front.empty'], ['househunt']],
   ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [6, 7], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
   ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']],
-  // Arms, legs and tails: where a move draws them itself, and where the rig does.
+  // Arms, legs and tails: where a move draws them itself, and where the rig does. (The dog's legs have a drawing each, the jackal's all one.)
   ['zombie', 'original', [0, 1, 'armR']], ['zombie', 'original', [1, 3, 'arm'], ['walk', 'loosearm']], ['kratt', 'original', [1, 4, 'armR']], ['kratt', 'original', [0, 5, 'arm']], ['kratt', 'original', [0, 2, 'leg']], ['kratt', 'original', [6, 13], ['fallapart']],
-  ['spider', 'original', [0, 1, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide'], ['walk', 'zoomies']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']]];
+  ['spider', 'original', [0, 1, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide.0'], ['walk', 'zoomies']], ['blue-jackal', 'original', [0, 1, 'legSide'], ['walk']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),

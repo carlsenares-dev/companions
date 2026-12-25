@@ -134,11 +134,11 @@ test('made ones by chance: the same, and the check of designs has nothing to say
 });
 
 test('which there are: in their order, for the moments the body has', () => {
-  assert.deepEqual(oursIn('zombie', 'side').all, [{ id: 'hop', as: ['idle'], view: 'side' }, { id: 'breathe', as: ['idle', 'sleep'], view: 'side' }, { id: 'step', as: ['walk'], view: 'side' }, { id: 'still', as: ['idle', 'walk', 'sleep', 'attack'], view: 'side' }]);
+  assert.deepEqual(oursIn('zombie', 'side').all, [{ id: 'hop', as: ['idle', 'dance'], view: 'side' }, { id: 'breathe', as: ['idle', 'dance', 'sleep'], view: 'side' }, { id: 'step', as: ['walk'], view: 'side' }, { id: 'still', as: ['idle', 'dance', 'walk', 'sleep', 'attack'], view: 'side' }]);
   assert.deepEqual(oursIn('zombie').all.map(({ id }) => id), ['hop', 'breathe', 'wave', 'still']);
-  assert.deepEqual(oursIn('bee').all, [{ id: 'hop', as: ['idle'], view: 'front' }, { id: 'breathe', as: ['idle', 'sleep', 'fly'], view: 'front' }, { id: 'still', as: ['idle', 'fly', 'sleep', 'attack'], view: 'front' }]);
+  assert.deepEqual(oursIn('bee').all, [{ id: 'hop', as: ['idle', 'dance'], view: 'front' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'fly'], view: 'front' }, { id: 'still', as: ['idle', 'dance', 'fly', 'sleep', 'attack'], view: 'front' }]);
   const { figure, of } = oursIn('zombie', 'side');
-  for (const [id, as] of [['hop', 'walk'], ['step', 'idle'], ['still', 'fly'], ['breathe', 'fly'], ['constructor'], ['nothing'], [undefined]]) assert.equal(begin(id, figure, { ...of, as }), null, `${id} ${as}`);
+  for (const [id, as] of [['hop', 'walk'], ['step', 'idle'], ['step', 'dance'], ['still', 'fly'], ['breathe', 'fly'], ['constructor'], ['nothing'], [undefined]]) assert.equal(begin(id, figure, { ...of, as }), null, `${id} ${as}`);
   assert.equal(begin('still', figure, { ...of, floats: true, as: 'walk' }), null);
   assert.deepEqual([beginnings(null, of), begin('hop', null, of)], [[], null]);
   for (const id of ['hop', 'breathe', 'still']) assert.equal(begin(id, figure, of).as, 'idle');
@@ -308,7 +308,7 @@ test('painted eyes blink in every picture', () => {
   for (const id of ['snail', 'hamster', 'duck']) {
     const it = oursIn(id);
     assert.equal(it.design.body.eyes.style, 'none');
-    each(it, (play, way, as) => { if (as !== 'idle') return; const laid = layIn(it, play, id); play.pictures.forEach((_, i) => assert.notDeepEqual(shown(laid, i, { blink: true }), shown(laid, i), `${id} ${way} ${i}`)); });
+    each(it, (play, way, as) => { if (as !== 'idle' && as !== 'dance') return; const laid = layIn(it, play, id); play.pictures.forEach((_, i) => assert.notDeepEqual(shown(laid, i, { blink: true }), shown(laid, i), `${id} ${way} ${i}`)); });
   }
 });
 
@@ -353,15 +353,15 @@ test('one of ours that never walks has no beginning for a walk, and none of its 
   assert.ok(oursIn('bit').begin('still', 'walk'), 'one that walks has one');
 });
 
-test('a hat goes along as high as they hop, whoever it is: a flat head too, and one all in one color', () => {
+test('a hat goes along as high as they hop, and as low as they land, whoever it is: a flat head too, one that comes down by a row of its own, and one all in one color', () => {
   const one = art => stood(body(art, { eyes: { style: 'none', at: [] }, head: { cols: [1, 3], top: 0 } }), 'front', false);
   for (const it of [...ours.flatMap(({ id }) => VIEWS.map(view => oursIn(id, view))), one(Array(8).fill('KKKKK'))]) {
     const { figure, design, view } = it, hop = figure && it.begin('hop');
     if (!hop) continue;
-    const head = headOn(figure, design, view), down = hop.pictures[0].art.length - figure.art.length;
+    const head = headOn(figure, design, view), stands = hop.pictures[0].art, down = stands.length - figure.art.length;
     withHeads(hop, figure, head).pictures.forEach(({ art, head: at }, i) => {
-      const lift = art.length - 1 - art.findLastIndex(row => /[^.]/.test(row));
-      if (!i || lift) assert.deepEqual(at, { cols: head.cols, top: head.top + down - lift }, `${design.id ?? design.name} ${view} ${i}`);
+      const lift = art.length - 1 - art.findLastIndex(row => /[^.]/.test(row)), low = lift || art.join() === stands.join() ? 0 : 1;
+      assert.deepEqual(at, { cols: head.cols, top: head.top + down - lift + low }, `${design.id ?? design.name} ${view} ${i}`);
     });
   }
   // Nor does it sink into one in the color of its body while an arm goes up over that.
@@ -373,11 +373,15 @@ test('a hat goes along as high as they hop, whoever it is: a flat head too, and 
 
 test('a hat where the head isn\'t found: on top of the largest piece', () => {
   const { figure, design } = oursIn('dog'), head = headOn(figure, design, 'front'), none = '.'.repeat(figure.art[0].length);
+  // (A row of its drawing that is one piece, and wide enough for a hat: from where to where.)
+  const across = row => { const [, before, piece] = row.match(/^(\.*)([^.]{3,})\.*$/); return [before.length, before.length + piece.length - 1]; };
   // A nap: squeezed to half its height, on the ground. The hat is on it, not in the air above.
   const nap = figure.art.filter((_, r) => r % 2), empty = Array(figure.art.length - nap.length).fill(none);
-  assert.deepEqual(headIn(figure, head, [...empty, ...nap]), { cols: [3, 13], top: empty.length });
+  assert.deepEqual(headIn(figure, head, [...empty, ...nap]), { cols: across(nap[0]), top: empty.length });
   // Turned over: on its belly, for its feet are two wide.
-  assert.deepEqual([headIn(figure, head, [...figure.art].reverse()), figure.art.at(-3)], [{ cols: [4, 12], top: 2 }, '....CCGGGGGCC....']);
+  const { length: legs } = design.body.legs;
+  assert.deepEqual([...figure.art.at(-1).matchAll(/[^.]+/g)].map(([foot]) => foot.length), [2, 2]);
+  assert.deepEqual(headIn(figure, head, [...figure.art].reverse()), { cols: across(figure.art.at(-1 - legs)), top: legs });
   const letters = Object.keys(figure.colors)[0], paint = rows => rows.map(row => row.replaceAll('#', letters));
   assert.deepEqual(headIn(figure, head, paint(['#.......', '........', '..#.....', '..##.##.', '..#####.', '.######.'])), { cols: [2, 6], top: 4 });
   assert.deepEqual(headIn(figure, head, paint(['......', '..##..', '..#...'])), { cols: [2, 3], top: 1 });
@@ -409,18 +413,21 @@ test('what a person set stays, unless it would be too much', () => {
   assert.deepEqual(set({ ...rest, as: 'attack', hit: 0 }, 'hit'), [0, []]);
   assert.deepEqual(set({ ...rest, as: 'attack', hit: 2, pictures: ONE.pictures.slice(0, 2) }, 'hit'), [1, ['hit']]);
   assert.deepEqual(set({ ...rest, as: 'walk', stride: 2.5 }, 'stride'), [2.5, []]);
+  // A dance has none of them, and gets the one of now and then with it.
+  assert.deepEqual([retimed(ONE, { ...FOUR, as: 'dance' }), retimed({ ...rest, as: 'dance' }, FOUR)], Array(2).fill({ play: { ...rest, as: 'dance' }, less: [] }));
+  assert.deepEqual(retimed({ ...rest, as: 'dance' }, { ...FOUR, as: 'idle' }), { play: { ...rest, as: 'idle', times: 2 }, less: [] });
   // It has no such number for the other moment, or never had one.
   assert.deepEqual(retimed(ONE, { ...FOUR, as: 'attack', set: ['times'] }), { play: { ...rest, as: 'attack', hit: 2 }, less: [] });
   assert.equal(retimed(rest, { ...FOUR, set: ['times'] }).play.times, 2);
 });
 
 test('one round longer than its moment may take gets shorter, all pictures in proportion', () => {
-  for (const back of [false, true]) for (const [as, most] of [['idle', 20000], ['attack', 10000]]) for (const all of [Array(24).fill(5000), [80, 5000, 5000, 5000, 5000, 80, 700], [5000, 5000, 5000, 5000, 5000]]) {
+  for (const back of [false, true]) for (const [as, most] of [['idle', 20000], ['attack', 10000], ['dance', 8000]]) for (const all of [Array(24).fill(5000), [80, 5000, 5000, 5000, 5000, 80, 700], [5000, 5000, 5000, 5000, 5000]]) {
     const { play, less } = retimed({ ...ONE, ...(back && { back }), pictures: all.map(ms => ({ ...ONE.pictures[0], ms })) }, { ...FOUR, as }), long = roundMs({ back, steps: play.pictures.map(({ ms }) => [null, ms]) });
     clean(play);
     assert.ok(long <= most && long > most - 100, `${long}`);
     assert.deepEqual(less, ['ms']);
-    if (as === 'idle') assert.equal(play.times, 1);
+    assert.equal(play.times, as === 'idle' ? 1 : undefined);
   }
   assert.deepEqual(retimed({ ...ONE, as: 'sleep', pictures: Array(24).fill({ ...ONE.pictures[0], ms: 5000 }) }, FOUR).less, []);
 });
@@ -438,7 +445,7 @@ test('for a moment its pictures can\'t be used for, it says so', () => {
   // the engine wouldn't take either.
   let given = 0, refused = 0;
   for (const it of [...ours.map(({ id }) => id).filter((id, i) => i % 5 === 0 || airborne(byId(id))).map(id => oursIn(id)), ...made.slice(0, 40).map(one => madeIn(one, 'side'))]) if (it.figure) each(it, (play, id, was) => {
-    for (const as of ['idle', 'walk', 'fly', 'sleep', 'attack']) {
+    for (const as of ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack']) {
       const name = `${it.design.id} ${id} ${was} ${as}`, { play: next, less, why } = retimed(named(play), { ...it.of, as }), { colors, follows } = it.figure;
       if (next) { given++; assert.deepEqual([why, cleanPlay(next, colors)], [undefined, { play: next, left: false }], name); } else { refused++; assert.deepEqual(less, [], name); }
       const { left } = layPlays(it.design, [next ?? { ...named(play), as }], { colors, follows });

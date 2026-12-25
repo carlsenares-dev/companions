@@ -212,7 +212,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
-  one of its squares larger than what shows and 4 pixels more (Clicks, below). An entry with `exact: true` is a
+  one of its squares larger than what shows and 4 pixels more (Clicks, below). While nothing about it changes, `parts` is the very
+  same list in each frame: read it, don't change it. An entry with `exact: true` is a
   thing's (Things that can be grabbed, below): its parts are what it takes clicks on, to the pixel's fraction, and
   a host that rounds them rounds inwards. The list comes with each frame, and at once when a thing's boxes go
   between two, also while paused. `draw` comes in each frame
@@ -299,8 +300,14 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 - `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
-  `bit.my-000000000001`: on unless it's `false`.
+- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
+  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
+  it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
+  its end. Show me has each on its own, by its name in `does`.
+- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
+  dances that are on, then what is switched off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -324,6 +331,12 @@ empty for one nobody has made anything for (on the website always). It throws fo
   the ids of the skins that couldn't be fitted at all, `rests` the animations that can't play now, `[{ id, why }]`, `why` as in
   `runtime/own.js` or `"wrong"`. The same set again changes nothing and tells nothing, nor does a setting that is nothing to them.
 - Settings aren't saved by it.
+
+**A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
+the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
+enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
+say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+`engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
 
@@ -1081,7 +1094,7 @@ How much snow comes down says the clock alone (`advance` in `engine/weather/fiel
 comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. Where a lot lies say the flakes: each tells the field where it came down.
 Without any (paused, a battery, too many companions) lots fall by themselves.
 What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. That only moves snow:
-what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
+what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
 While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.

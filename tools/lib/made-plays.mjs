@@ -2,7 +2,7 @@
 // of animations (maker/editor/play-work.js) answers when somebody begins with one of its beginnings and colors a few squares by
 // chance: { play, colors, follows }, or null where there is nothing to begin with. given(source, ...answers) is the source with
 // those, each picked for its moment, put together here from the words of engine/made-source.js: tests of what maker/source.js does
-// can be held against it. everyMoment(source) has one for each moment its kind of body has, and two for now and then.
+// can be held against it. everyMoment(source) has one for each moment its kind of body has, two for now and then and two dances.
 // flat(as, more) is a play of plain pictures in letters somebody names, and anyPlays(seed, source) a source with animations by
 // chance, also of the wrong size, for the wrong body or without anything to see. heaviest() is the most one that can be saved has to
 // lay in: { source, bytes }. The same numbers always give the same.
@@ -39,6 +39,8 @@ export function animated(source, as, n, { id = playId(n), name = `Animation ${n}
   if (problem) throw new Error(`That animation can't be kept: ${problem}`);
   return out;
 }
+// One for now and then as a dance: how often it plays is no field of that.
+export const asDance = ({ times, ...play }) => ({ ...play, as: 'dance' });
 
 export function given(source, ...answers) {
   const colors = { ...source.colors }, follows = { ...source.follows }, plays = [...source.plays ?? []], picks = { ...source.picks };
@@ -48,13 +50,13 @@ export function given(source, ...answers) {
       if (Object.hasOwn(source.colors, its.follows[ch]) || LIMBS.includes(its.follows[ch])) follows[ch] = its.follows[ch];
     }
     plays.push(play);
-    picks[play.as] = play.as === 'idle' ? [...picks.idle ?? ['peekaboo'], play.id] : play.id;
+    picks[play.as] = play.as === 'idle' ? [...picks.idle ?? ['peekaboo'], play.id] : play.as === 'dance' ? [...picks.dance ?? [], play.id] : play.id;
   }
   const next = { ...source, colors, plays, ...(Object.keys(follows).length && { follows }), picks };
   if (!same(cleanSource(next), next)) throw new Error('That isn\'t a source');
   return next;
 }
-export const everyMoment = source => [source.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle'].reduce((now, as, i) => { const one = animated(now, as, i + 1); return one ? given(now, one) : now; }, source);
+export const everyMoment = source => [source.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance'].reduce((now, as, i) => { const one = animated(now, as, i + 1); return one ? given(now, one) : now; }, source);
 
 // arts: its pictures, rows of letters. more: any field of a play.
 const NUMBER = { walk: { stride: 8 }, idle: { times: 1 }, attack: { hit: 0 } };
@@ -65,14 +67,14 @@ export function anyPlays(seed, source, { most = 5 } = {}) {
   for (const ch of PAINT_LETTERS) if (Object.keys(colors).length < 64 && !colors[ch] && chance(0.05)) colors[ch] = color();
   const letters = Object.keys(colors), drawn = { front: source.front.art, side: (source.side?.art ?? source.front.art) };
   for (let n = whole(1, most); n > 0; n--) {
-    const as = one(['walk', 'fly', 'sleep', 'attack', 'idle', 'idle']), view = one(['front', 'side']), main = drawn[view], [w, h] = chance(0.6) ? [main[0].length, main.length] : [whole(1, 48), whole(1, 48)];
+    const as = one(['walk', 'fly', 'sleep', 'attack', 'idle', 'idle', 'dance']), view = one(['front', 'side']), main = drawn[view], [w, h] = chance(0.6) ? [main[0].length, main.length] : [whole(1, 48), whole(1, 48)];
     const art = () => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => (chance(0.03) ? one([...letters, '.']) : main[r]?.[c] ?? '.')).join('')), empty = Array(h).fill('.'.repeat(w));
     const pictures = Array.from({ length: whole(as === 'walk' || as === 'fly' ? 2 : 1, 4) }, () => ({ art: chance(0.04) ? empty : art(), ms: whole(80, 900), ...(chance(0.2) && { head: { cols: [0, w - 1], top: whole(0, h - 1) } }) }));
     const play = { id: playId(n), name: `Any ${n}`, as, view, ...(chance(0.3) && { back: true }), ...(as === 'walk' && { stride: whole(2, 40) }), ...(as === 'idle' && { times: whole(1, 2) }), ...(as === 'attack' && { hit: 0 }), pictures };
     const got = cleanPlay(play, colors);
     if (!got || got.left) throw new Error('That isn\'t an animation');
     plays.push(play);
-    if (chance(0.85)) { if (as === 'idle') picks.idle = [...new Set([...picks.idle ?? [], play.id])]; else picks[as] = play.id; }
+    if (chance(0.85)) { if (as === 'idle' || as === 'dance') picks[as] = [...new Set([...picks[as] ?? [], play.id])]; else picks[as] = play.id; }
   }
   for (const ch of letters) if (chance(0.3)) follows[ch] = chance(0.2) ? one(LIMBS) : one(letters);
   if (chance(0.1)) picks[one(['walk', 'fly', 'sleep', 'attack'])] = playId(77);

@@ -306,6 +306,8 @@
   "menu.motionHiddenHint": "Hors de la page jusqu’à ce que tu les fasses revenir",
   "menu.loading": "Chargement…",
   "menu.loadFailed": "Impossible de charger les compagnons.",
+  "menu.editor.when.dance": "Danses",
+  "menu.editor.play.beginDance": "Il fait ça pendant les fêtes, en rythme. Clique sur l’une d’elles, puis change-la image par image.",
   "group.Yours": "Tes créations",
   "group.Originals": "Originaux",
   "group.Critters": "Bestioles",

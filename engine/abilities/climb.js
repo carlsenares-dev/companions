@@ -103,7 +103,7 @@ export function wallUp(me, from, target) {
   const near = me.x <= box.l ? 1 : me.x >= box.r ? -1 : me.x - box.l < box.r - me.x ? 1 : -1;
   for (const face of [near, -near]) {
     const x = face > 0 ? box.l : box.r, foot = x - face * half, over = x + face * half;
-    if (foot < cg.x1 || foot > cg.x2 || !visibleOn(from, foot, cg.y, s)) continue;
+    if (foot < cg.x1 || foot > cg.x2 || !visibleOn(from, foot, cg.y, s, undefined, { side: face > 0 ? 'R' : 'L', x })) continue;
     let shows = showsAt(target, x + face, box.t + 1);
     for (let y = Math.min(box.b, cg.y) - 1; shows && y > box.t; y -= 4) shows = showsAt(target, x + face, y);
     const top = shows && topOf(target, box, over);

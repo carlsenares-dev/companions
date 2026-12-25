@@ -2,13 +2,18 @@
 // (maker/editor/own-rows.js, play-visit.js), run by editor.js in its page:
 //   ownMoves     from the button over the rows to an animation that the preview plays: Escape, Back, Undo, "Use it", Change, Delete. And
 //                its small picture: in the colors of now, and there again when the browser has lost it
+//   ownDances    one to dance: from its row, or chosen on its screen, to the switch that has it on, in a wide window and in a narrow one
+//                with long names for the moments. Opened again it's still a dance
 //   ownDrafts    what the host has while one is drawn, whichever way somebody leaves, and what the bar says
 //   ownKeys      all of it with the keyboard alone, and where it is afterwards
 //   ownSizes     every size of the window, light and dark, left to right and the other way
+//   ownCarry     what is colored on the companion once it has some: the line that offers to put it into them, its button, "See them", Undo,
+//                with the mouse and with the keyboard alone, and in every size, without anything moving when it comes and goes
 //   ownClose     the companion's editor rests meanwhile and is as it was, a host closes all of it while it's told the last step, and
 //                nothing is left when both are closed
 // kit: what editor.js has for all of them (see its open()).
-import { animated, given, heaviest, playId } from '/tools/lib/made-plays.mjs';
+import { animated, flat, given, heaviest, playId } from '/tools/lib/made-plays.mjs';
+import { tr as translated } from '/engine/i18n.js';
 import { look as lookAgain } from '/engine/lost.js';
 import { added, tinted } from '/maker/editor/marks.js';
 import { setKind } from '/maker/source.js';
@@ -163,6 +168,96 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       now.close();
     },
 
+    async ownDances() {
+      // (As long as they are in German. Only what is asked for here is another language.)
+      const LONG = { 'when.idle': 'Ab und zu', 'when.dance': 'Tänze', 'when.walk': 'Wenn es geht', 'when.sleep': 'Wenn es schläft', 'when.attack': 'Wenn ein Käfer auftaucht' }, ORANGE = '#f58f3c';
+      const long = (key, text, vars) => LONG[key.replace('menu.editor.', '')] ?? translated(key, text, vars);
+      for (const [size, tr] of [[[1040, 782]], [[760, 520], long]]) {
+        const name = `${size[0]} px wide${tr ? ', with long names' : ''}`, me = open(figure(), { size, ...(tr && { tr }) }), dance = tr ? LONG['when.dance'] : 'Dances';
+        await ready(me); me.hears(); await me.moves(); await until(() => me.says('dance'), 'the rows');
+        const rows = me.all('.ed-known').map(el => el.dataset.part);
+        check(`${name}: the dances have a row after now and then, and without one of its own it says that it dances as by itself`, rows.indexOf('dance') === rows.indexOf('idle') + 1 && me.says('dance') === 'As it does by itself', { rows, says: me.says('dance') });
+        await me.click(at('moment:dance'));
+        check(`${name}: opened there is only the way to a new one`, me.can(at('own:make:dance')) && !me.one('.ed-known.open .ed-tiles') && !me.one('.ed-known.open .ed-tile'));
+        await me.click(at('own:make:dance')); await until(() => me.one('.ed-begin'), 'the beginnings');
+        // Nothing of a name is cut off, none lies over another one, and all are in their card.
+        const fit = () => { const all = me.all('.ed-moments [role="radio"]'), boxes = all.map(el => el.getBoundingClientRect()), room = me.one('.ed-moments').parentElement.getBoundingClientRect(); return all.length === 5 && all.every((el, i) => el.scrollWidth <= el.clientWidth + 1 && boxes[i].left >= room.left - .5 && boxes[i].right <= room.right + .5 && boxes.every((b, k) => k === i || b.right <= boxes[i].left + .5 || b.left >= boxes[i].right - .5 || b.bottom <= boxes[i].top + .5 || b.top >= boxes[i].bottom - .5)); };
+        const chosen = () => me.all('.ed-moments [aria-checked="true"]').map(el => el.textContent).join();
+        check(`${name}: its screen is for dances then, says when that is, and has them beside now and then`, chosen() === dance && me.one('.ed-hint').textContent.startsWith('It does this at parties, to the beat.') && me.all('.ed-moments [role="radio"]').map(el => el.dataset.focus).join() === 'when:idle,when:dance,when:walk,when:sleep,when:attack' && fit(), { chosen: chosen(), hint: me.one('.ed-hint').textContent });
+        await me.begins('hop'); await me.dab(RED);
+        const [{ id }] = me.plays();
+        check(`${name}: beside the pictures the moments are all there, too, in two rows as when there were four, and the preview dances`, chosen() === dance && fit() && new Set(me.all('.ed-when [role="radio"]').map(el => el.offsetTop)).size === 2 && !me.one('.ed-times') && await me.does(id));
+        me.asked.length = 0; await me.use();
+        const face = () => me.one(own(id)), isOn = () => until(() => face().classList.contains('on'), 'it to be on');
+        check(`${name}: used, it is on, with a switch like those for now and then, and the row says so`, me.picks().dance?.join() === id && me.plays()[0].as === 'dance' && !('times' in me.plays()[0]) && await isOn() && !!face().querySelector(':scope > i') && face().getAttribute('aria-pressed') === 'true' && me.says('dance') === 'My animation 1', { picks: me.picks(), says: me.says('dance') });
+        check(`${name}: and the preview dances just that one`, await until(() => me.asked.includes(`stage.${id}`), 'the preview to be asked') && await me.does(id), { asked: me.asked });
+        me.asked.length = 0; await me.pick(id); await pause(300);
+        check(`${name}: a click takes it off, plays nothing, and it stays there`, !me.picks().dance && !me.asked.length && me.plays().length === 1 && me.says('dance') === 'As it does by itself', { picks: me.picks(), asked: me.asked });
+        await me.pick(id); await isOn();
+        await me.click(own(id, 'change')); await until(() => me.visits() && me.all('.ed-picture').length, 'its pictures');
+        const opened = chosen(); await me.dab(ORANGE); await me.back();
+        check(`${name}: opened again and changed it is still a dance, and still on`, opened === dance && me.plays()[0].as === 'dance' && me.picks().dance?.join() === id && has(me, 0, ORANGE), { opened, as: me.plays()[0].as, picks: me.picks() });
+        // One from the button on top, chosen there.
+        await me.click(at('own:make')); await until(() => me.one(at('when:dance')), 'the moments'); await me.click(at('when:dance')); await me.begins(); await me.dab(RED); await me.use();
+        const second = me.plays().at(-1).id;
+        check(`${name}: a second one is on beside it`, me.picks().dance?.join() === [id, second].join() && await until(() => me.says('dance') === 'My animation 2 and 1 more' || me.says('dance') === 'My animation 1 and 1 more', 'the row') && me.all('.ed-known.open .ed-own .ed-tile.on').length === 2, { picks: me.picks(), says: me.says('dance') });
+        me.close();
+      }
+    },
+
+    async ownDancing() {
+      const LONG = { 'when.idle': 'Ab und zu', 'when.dance': 'Tänze', 'when.walk': 'Wenn es geht', 'when.fly': 'Wenn es fliegt', 'when.sleep': 'Wenn es schläft', 'when.attack': 'Wenn ein Käfer auftaucht' };
+      const long = (key, text, vars) => LONG[key.replace('menu.editor.', '')] ?? translated(key, text, vars), note = (what, seen) => check(what, true, { ms: 1, ...seen });
+      const wider = new CSSStyleSheet(); wider.replaceSync('* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }');
+      const words = me => me.all('.ed-moments [role="radio"]').map(el => { const span = el.querySelector('span'), range = document.createRange(); range.selectNodeContents(span); const r = range.getBoundingClientRect(), b = el.getBoundingClientRect(), card = el.closest('.card').getBoundingClientRect(); return `${el.dataset.focus.slice(5)} ${Math.round(b.width)}x${Math.round(b.height)} lines ${Math.round(r.height / parseFloat(getComputedStyle(span).lineHeight) || 0)} over ${Math.max(0, Math.round(r.right - b.right), Math.round(b.left - r.left), Math.round(r.bottom - b.bottom))}/${el.scrollWidth - el.clientWidth} card ${Math.max(0, Math.round(b.right - card.right))}`; });
+      for (const letters of ['usual', 'wide']) for (const [lang, tr] of [['en', undefined], ['de', long]]) for (const size of [[320, 640], [360, 700], [420, 760], [520, 760], [700, 520], [760, 520], [1040, 782]]) {
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters === 'wide' ? [wider] : [])];
+        const me = open(figure(), { size, ...(tr && { tr }) }); await ready(me); await me.moves(); await me.click(at('own:make')); await until(() => me.one('.ed-begin'), 'the beginnings'); await me.click(at('when:dance')); const first = words(me); await me.begins('hop'); await frame();
+        const all = words(me), tops = new Set(me.all('.ed-when [role="radio"]').map(el => el.offsetTop)).size;
+        note(`${letters} ${lang} ${size.join('x')}`, { bad: [...first, ...all].some(one => !/over 0\/0 card 0$/.test(one)) , rows: tops, begin: first, card: all });
+        me.close();
+      }
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
+
+      // The arrow keys through the moments, with an animation for now and then that takes longer than a dance can.
+      {
+        const me = open(figure()); await ready(me); await me.moves(); await me.click(at('moment:idle')); await me.click(at('own:make:idle')); await me.begins('still'); await me.dab(RED);
+        for (let i = 0; i < 21; i++) await me.click(at('row:add')); await me.click(at('fast:slow')).catch(() => {});
+        const set = me.all('[data-focus^="fast:"], [data-focus^="time:"], [data-focus^="stays:"]').map(el => el.dataset.focus), play = () => me.plays().at(-1), tell = () => ({ as: play().as, ms: play().pictures.map(one => one.ms).join('/'), times: play().times, on: me.focus(), checked: me.one('.ed-moments [aria-checked="true"]')?.dataset.focus, says: me.one('.ed-preview .ed-words')?.textContent });
+        note('buttons for how long', { set });
+        me.one(at('when:idle')).focus(); const seen = [tell()];
+        for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowRight']) { await me.key(key); await pause(400); seen.push({ key, ...tell() }); }
+        note('the arrow keys', { seen });
+        await me.click(at('when:dance')); await pause(300); const id = play().id;
+        const pictures = async ms => { const all = new Set(), end = performance.now() + ms; while (performance.now() < end) { all.add(me.companion()?.pose.variant); await pause(16); } return [...all].join(); };
+        const plays = await pictures(4500); await me.click(me.all('.ed-play [data-focus^="play:"]').find(el => /stop/i.test(el.textContent))); await pause(500); const stopped = await pictures(1500), view = me.companion()?.view;
+        await me.click(me.all('.ed-play [data-focus^="play:"]').find(el => /play/i.test(el.textContent))); const again = await pictures(4500); note('plays, stopped, plays again', { plays, stopped, view, again });
+        // Back, what is there, and one step back.
+        await me.back(); note('back', { plays: me.plays().map(({ as, times }) => [as, times]), picks: me.picks(), focus: me.focus(), row: me.one('.ed-known.open')?.dataset.part });
+        const draft = me.told.at(-1).source; await me.key('z', undo); note('Undo', { n: me.plays().length }); await me.key('z', redo); note('Redo', { n: me.plays().length, as: me.plays()[0]?.as }); me.close();
+        const next = open(draft); await ready(next); await next.moves(); await next.click(at('moment:dance')); await next.click(own(id, 'change')); await until(() => next.visits() && next.all('.ed-picture').length, 'its pictures');
+        note('the draft opened again', { checked: next.one('.ed-moments [aria-checked="true"]')?.dataset.focus, ms: next.plays()[0].pictures.map(one => one.ms).join('/') }); await next.back();
+        // With the keyboard alone: its row, on and off, Delete.
+        const press = async name => { const el = next.one(at(name)); if (!el || el.tabIndex < 0) { note(`the Tab key doesn't get to ${name}`, {}); return; } el.focus(); el.click(); await frame(); };
+        const stops = () => next.all('.ed-moves button').filter(el => el.tabIndex === 0 && el.getBoundingClientRect().width).map(el => el.dataset.focus);
+        note('stops of the Tab key', { stops: stops() }); await press(`own:${id}`); const on = next.picks(); await press(`own:${id}`); const off = next.picks(); await press(`own:delete:${id}`); note('with keys', { on, off, focus: next.focus(), n: next.plays().length });
+        await press('moment:dance'); note('its row shut', { focus: next.focus(), open: next.one('.ed-known.open')?.dataset.part }); await press('moment:dance'); await press('own:make:dance'); await until(() => next.one('.ed-begin'), 'the beginnings'); note('made from there', { focus: next.focus(), checked: next.one('.ed-moments [aria-checked="true"]')?.dataset.focus }); await next.key('Escape'); note('Escape', { focus: next.focus() }); next.close();
+      }
+      // Twelve on, sixteen there.
+      {
+        let source = figure(); for (let n = 1; n <= 16; n++) source = given(source, { play: flat('dance', [source.front.art, source.front.art], { n }), colors: source.colors, follows: {} }); source = { ...source, picks: { dance: source.plays.slice(0, 12).map(one => one.id) } };
+        const me = open(source); await ready(me); await me.moves(); await me.click(at('moment:dance')); await until(() => /and 11 more/.test(me.says('dance')) || /more/.test(me.says('dance')), 'the row');
+        const row = () => ({ says: me.says('dance'), words: me.one('.ed-known.open > .ed-words')?.textContent, on: me.all('.ed-known.open .ed-own .ed-tile.on').length, all: me.all('.ed-known.open .ed-own').length, no: [...new Set(me.all('.ed-known.open .ed-own small').map(el => el.textContent))], n: me.picks().dance?.length, can: me.can(at('own:make:dance')), make: me.one('.ed-known.open .ed-make')?.textContent, notKept: me.bar() });
+        const before = row(); await me.pick(playId(13)); note('twelve on, sixteen there', { before, thirteenth: row() });
+        await me.pick(playId(2)); await me.pick(playId(13)); note('one off, the thirteenth on', row()); me.close();
+      }
+      // A skin or a dance from the side: the companion's own preview after a click, and that of its screen from the front to the side.
+      {
+        const me = open(figure()); await ready(me); await me.moves(); await me.click(at('own:make')); await until(() => me.one('.ed-begin'), 'the beginnings'); await me.click(at('when:dance')); await me.click(at('view:side')); await me.begins('still'); await me.dab(RED); await me.click(at('row:add')); await me.dab(LIME); const id = me.plays()[0].id;
+        const goes = await me.does(id); await me.use(); const did = await me.does(id); await pause(6000); note('from the side', { goes, did, view: me.companion()?.view, variant: me.companion()?.pose.variant }); me.close();
+      }
+    },
+
     async ownDrafts() {
       // What the host was told last is what it has, whichever way somebody goes.
       const last = me => me.told.at(-1).source, count = me => last(me).plays?.length ?? 0;
@@ -273,6 +368,85 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
       applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
       check('their animations: in every size the way to one and the first of the open row are seen, nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 25) });
+    },
+
+    async ownCarry() {
+      const plain = { does() {} }, start = figure(); start.front.eyes = { how: 'painted', boxes: [[5, 5, 5, 6], [10, 5, 10, 6]] };
+      let two = start; for (const [n, as] of [[1, 'sleep'], [2, 'idle']]) two = given(two, animated(two, as, n, plain));
+      const NOSE = [[7, 7]], CHEEK = [[5, 8]], offer = '.ed-preview .ed-carry button', see = at('carry:see'), ORANGE = '#f58f3c', OFFER = 'Your 2 animations don’t have your changes yet.', DONE = 'Your 2 animations have your changes now.';
+      const says = me => (me.one('.ed-preview .ed-words').hidden ? '' : me.one('.ed-preview .ed-carries, .ed-preview .ed-carried')?.textContent ?? me.one('.ed-preview .ed-words').textContent), offered = me => until(() => me.one(offer), 'the offer');
+      // Where what is under a pointer stands: the tabs with what is in them, the grid, and the buttons over it.
+      const spots = me => ['.ed-tabbed', '.ed-paper', '.ed-stage-place', '.ed-top', at('use')].map(what => { const { left, top, width, height } = me.one(what).getBoundingClientRect(), box = place.getBoundingClientRect(); return [left - box.left, top - box.top, width, height].map(Math.round).join(' '); }).join(', ');
+      const all = (me, hex) => [0, 1].every(n => { const { source } = me.now(); return source.plays[n].pictures.every(({ art }) => [...art.join('')].some(ch => source.colors[ch]?.slice(0, 7).toLowerCase() === hex)); });
+
+      // With the mouse.
+      const me = open(two, { size: [1280, 800], used: two }); await ready(me); await pause(300);
+      check('nothing is said about its animations as long as they have everything', !says(me) && !me.one(offer) && !me.told.length, { says: says(me) });
+      await me.color(RED); const at1 = spots(me); me.send('pointerdown', NOSE[0]); me.send('pointerup', NOSE[0]); me.send('pointerdown', CHEEK[0]); await pause(700);
+      check('while somebody holds a pointer on the grid nothing comes', !me.one(offer)); me.send('pointerup', CHEEK[0]);
+      await offered(me); const told = me.told.length;
+      check('a stroke later it says that they don’t have it, and one button puts it in', says(me) === OFFER && me.one(`${offer} .ed-full`).textContent === 'Change them, too' && !has(me, 0, RED) && told === 2, { says: says(me), told });
+      check('nothing moved when that came', spots(me) === at1, { before: at1, now: spots(me) });
+      await me.click(offer);
+      check('pressed, every picture of both has it, in one step, and it says so', me.told.length === told + 1 && all(me, RED) && says(me) === DONE && me.focus() === 'carry:see', { told: me.told.length - told, says: says(me), on: me.focus() });
+      check('nothing moved then either', spots(me) === at1, { before: at1, now: spots(me) });
+      await me.click(see);
+      check('“See them”: the tab “Animations”, the row of the first one open, the keyboard on it', me.focus() === `own:${playId(1)}` && me.one(at('moment:sleep')).getAttribute('aria-expanded') === 'true' && !me.one('.ed-moves').hidden && !me.one(see) && says(me) === DONE, { on: me.focus(), says: says(me) });
+      check('and the preview still plays', await until(() => me.can(at('use')), 'the preview'));
+      await me.key('z', undo); const back = [has(me, 0, RED), says(me)]; await me.key('z', redo);
+      check('Undo takes all of it back and offers it again, Redo brings it', !back[0] && back[1] === OFFER && all(me, RED) && says(me) === DONE, { back, says: says(me) });
+      await me.color(ORANGE); await me.stroke([[7, 8]]); await offered(me);
+      check('colored on, it is offered again', says(me) === OFFER && !has(me, 1, ORANGE));
+      await until(() => me.can(at('use')), '“Use it”'); await me.click(at('use')); await until(() => me.done.length, 'the companion');
+      check('“Use it” asks nothing: the companion has it, its animations don’t', me.done.length === 1 && !has(me, 0, ORANGE) && me.done[0].source.plays.length === 2, { done: me.done.length });
+      me.close();
+      const none = open(start, { size: [1280, 800] }); await ready(none); await none.color(RED); await none.stroke(NOSE); await pause(500);
+      check('for a companion without animations there is no such line and no place for one', !none.one(offer) && none.one('.ed-preview .ed-words').getBoundingClientRect().height === 0); none.close();
+
+      // With the keyboard alone.
+      const keys = open(two, { size: [1280, 800], used: two }); await ready(keys); await keys.color(RED); keys.paper().focus();
+      const colorAt = async (c, r) => { for (let i = 0; i < 48; i++) { await keys.key('ArrowLeft'); await keys.key('ArrowUp'); } for (let i = 0; i < c; i++) await keys.key('ArrowRight'); for (let i = 0; i < r; i++) await keys.key('ArrowDown'); await keys.key(' '); };
+      await colorAt(7, 7); await offered(keys);
+      const button = keys.one(offer); check('the Tab key gets to the button', button.tabIndex >= 0 && !button.hasAttribute('aria-disabled')); button.focus(); button.click(); await frame();
+      check('pressed with a key the keyboard is on “See them”', keys.focus() === 'carry:see' && all(keys, RED), { on: keys.focus() });
+      keys.on().click(); await frame(); check('and from there on the first of them', keys.focus() === `own:${playId(1)}`, { on: keys.focus() });
+      await keys.key('z', undo); await offered(keys); keys.one(offer).focus(); keys.one(offer).click(); await frame();
+      check('with that row open there is nothing to go to: the keyboard is on the grid', !keys.one(see) && keys.on() === keys.paper(), { on: keys.focus() }); keys.close();
+
+      // In every size, light and dark, left to right and the other way, and with wide letters: nothing moves, and nothing is cut off.
+      const bad = [], sizes = [...SIZES, [760, 520], [390, 760], [360, 700]], wider = new CSSStyleSheet(); wider.replaceSync(WIDER);
+      let part = start; for (const [n, as] of [[1, 'sleep'], [2, 'idle'], [3, 'idle']]) part = given(part, animated(part, as, n, plain));
+      for (const [theme, dir, letters] of [['light', 'ltr'], ['dark', 'rtl'], ['light', 'ltr', 'wide letters']]) for (const size of sizes) {
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
+        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        const name = `${size.join('x')} ${letters ?? theme}`, small = size[0] < 700; let me = null;
+        try {
+          me = open(part, { size, used: part }); await ready(me); await me.color(RED);
+          const seen = el => { const b = el?.getBoundingClientRect(); return !!b?.width && getComputedStyle(el).clipPath !== 'inset(50%)'; }, first = spots(me), words = () => me.one('.ed-preview .ed-words').getBoundingClientRect();
+          const looks = when => {
+            if (spots(me) !== first) bad.push(`${name}: ${when} something moved: ${first} -> ${spots(me)}`);
+            for (const el of me.all('.ed-preview .ed-words, .ed-preview .ed-words *')) if (seen(el) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(`${name}: ${when} ${el.className} is cut off`);
+            if (small && words().height > 46) bad.push(`${name}: ${when} the line is ${words().height} px high`);
+            const line = words(), room = me.one('.ed-preview').getBoundingClientRect(), tabs = me.one('.ed-tabbed').getBoundingClientRect(), all = place.getBoundingClientRect();
+            if (line.width && (line.left < room.left - .5 || line.right > room.right + .5 || line.bottom > room.bottom + .5)) bad.push(`${name}: ${when} the line is outside of its card`);
+            if (!small && size[1] >= 456 && (tabs.bottom > all.bottom || tabs.height < 130)) bad.push(`${name}: ${when} the card under it has ${Math.round(tabs.height)} px and ends ${Math.round(all.bottom - tabs.bottom)} px over the edge`);
+            for (const el of me.all('.ed-preview .ed-words button')) {
+              const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
+              if (b.width && (b.height < least || (size[1] >= 456 && !el.contains(there)))) bad.push(`${name}: ${when} ${el.dataset.focus} is ${b.height} px high, and on top there is ${there?.className}`);
+            }
+          };
+          // (The longest there can be: with twelve of them.)
+          const longest = (what, text) => { const el = me.one(what), was = [...el.childNodes]; el.textContent = text; looks(`${what} as long as it can be`); el.replaceChildren(...was); };
+          await me.stroke(NOSE); await offered(me); looks('offered'); if (!small) longest('.ed-carries', '11 of your 12 animations don’t have your changes yet.'); else if (!letters) longest(`${offer} .ed-brief`, 'Change one of your 12 animations, too');
+          if (seen(me.one('.ed-carries')) === small || seen(me.one(`${offer} .ed-brief`)) !== small) bad.push(`${name}: ${small ? 'the sentence is there beside the button' : 'the sentence is missing'}`);
+          me.one(offer).click(); await frame(); looks('pressed'); if (!small || !letters) longest('.ed-carried', `11 of your 12 animations have your changes now.${small ? '' : ' 24 pictures didn’t get all of it.'}`);
+          if (!seen(me.one('.ed-carried')) || seen(me.one(see)) === small) bad.push(`${name}: pressed, ${small ? '“See them” lies over the preview' : 'there is no “See them”'}`);
+          if (small && me.on() !== me.paper()) bad.push(`${name}: pressed, the keyboard is on ${me.focus()}`);
+          await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
+        } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
+      }
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      check('in every size the line comes and goes without moving anything, all of it can be read, and where the preview is small it is one row', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 12) });
     },
 
     async ownClose() {
