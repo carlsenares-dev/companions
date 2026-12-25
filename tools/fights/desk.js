@@ -5,6 +5,9 @@ import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
 import { duelOn } from '/engine/duel.js';
+import { attackOnce } from '/engine/fights.js';
+import { arrive } from '/engine/travel.js';
+import { spanOf } from '/engine/companion.js';
 
 const q = new URLSearchParams(location.search), ids = q.get('ids').split(','), spots = q.get('on').split(',').map(s => s.split(':'));
 Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
@@ -50,7 +53,7 @@ async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
   to.fillStyle = '#000'; to.fillRect(0, 0, sheet.width, sheet.height);
   for (let k = 0; k < cols * rows && left > 0 && now() <= until; k++) {
     const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), [A, B] = pair;
-    const cw = Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260)), ch = cw * h / w;
+    const cw = Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
     const x = Math.min(W - cw, Math.max(0, (A.x + B.x) / 2 - cw / 2)), y = Math.min(H - ch, Math.max(0, (A.y + B.y) / 2 - ch * 0.62));
     shoot(x, y, cw, ch, X, Y, w, h);
     const D = duelOn(), says = D ? pair.map(me => { const f = D.f.get(me); return `${f.hp}${f.doing ? ' ' + f.doing : ''}`; }).join(' | ') : '';
@@ -61,6 +64,31 @@ async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
     while (now() < next - 1) await frame();
   }
   return sheet.toDataURL('image/jpeg', 0.82);
+}
+
+// One move after another by itself, a row of pictures for each, close up: the first one's, on the other, which takes it (fate
+// 'hit') or gets out of its way ('out').
+async function moves({ list, fate = 'hit', gap = 20, every = 100, cols = 10, w = 190, h = 136, cut = 460 }) {
+  const [A, B] = pair, S = 6, ledge = A.anchor.ledge, wide = me => Math.max(...spanOf(me).map(Math.abs)) * me.s;
+  sheet.width = cols * (w + 3); sheet.height = list.length * (h + 3);
+  to.fillStyle = '#000'; to.fillRect(0, 0, sheet.width, sheet.height);
+  for (const [row, move] of list.entries()) {
+    const g = ledge.geom(), x = (g.x1 + g.x2) / 2, off = (wide(A) + wide(B) + gap * S) / 2;
+    arrive(A, { ledge, dx: x - off - g.x1, rest: 'stand' }); arrive(B, { ledge, dx: x + off - g.x1, rest: 'stand' });
+    for (let k = 0; k < 20; k++) await frame();
+    let over = false;
+    const t0 = at;
+    runtime.commands.runPair(A, B, async (gA, gB) => { try { await attackOnce(gA, gB, { move, fate, after: 900 }); } finally { over = true; } });
+    for (let k = 0, X = 0; k < cols; k++, X += w + 3) {
+      while (at < t0 + 40 + k * every) await frame();
+      const Y = row * (h + 3), ch = cut * h / w;
+      shoot(Math.min(W - cut, Math.max(0, (A.x + B.x) / 2 - cut / 2)), Math.max(0, g.y - ch * 0.84), cut, ch, X, Y, w, h);
+      to.fillStyle = '#fff'; to.font = '11px sans-serif'; to.fillText(k ? `${Math.round(at - t0)}` : `${move} ${fate}`, X + 3, Y + 11);
+    }
+    for (let k = 0; !over && k < 600; k++) await frame();
+    for (let k = 0; k < 10; k++) await frame();
+  }
+  return sheet.toDataURL('image/jpeg', 0.86);
 }
 
 // The whole of it as a film, 60 pictures a second: the bytes of an H.264 stream.
@@ -87,5 +115,5 @@ async function film({ bitrate = 9e6, after = 48 } = {}) {
   const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(new Blob(parts)); });
   return { data: url.slice(url.indexOf(',') + 1), over, pictures: n, codec };
 }
-window.desk = { hide, desk, page, film, failed, tell: () => ({ ms: Math.round(now()), over: done(), failed }) };
+window.desk = { hide, desk, page, moves, film, failed, tell: () => ({ ms: Math.round(now()), over: done(), failed }) };
 window.ready = true;

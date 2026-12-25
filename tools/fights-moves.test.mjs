@@ -100,8 +100,8 @@ test('two that shoot don\'t stay where they are: now and then one is off to anot
     await duel('snowman', 'jack-o-lantern', seed, (D, A, B) => {
       for (const me of [A, B]) {
         const goes = D.f.get(me).doing === 'goes elsewhere';
-        if (goes && !was.has(me)) { moved++; was.set(me, me.x); }
-        if (!goes && was.has(me)) { if (Math.abs(me.x - was.get(me)) > 100) far++; was.delete(me); }
+        if (goes && !was.has(me)) { moved++; was.set(me, [me.x, me.y]); }
+        if (!goes && was.has(me)) { const [x, y] = was.get(me); if (Math.hypot(me.x - x, me.y - y) > 100) far++; was.delete(me); }
       }
     }, { at: [300, 800] });
   }
