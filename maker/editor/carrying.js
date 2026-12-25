@@ -44,8 +44,6 @@
 //     that was never used.
 //   - It's all or nothing. Nothing is ever colored without the press.
 //   - Somebody very fast with the largest companion and a dozen animations is ahead of it, and a press then takes a few seconds.
-//   - What touches something that wasn't carried is one thing with it: a hat that wasn't, a second animation made with that hat, and then a feather
-//     on the hat: the feather is offered for the first animation only.
 import { openCarry } from '../carry-plays.js';
 
 const PIECE = 8;                                               // ms it works at a time, at most

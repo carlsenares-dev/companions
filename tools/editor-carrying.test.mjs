@@ -135,6 +135,18 @@ test('each animation is held against the companion it was begun on, also after U
   assert.deepEqual(looks(me.now(), 3), looks(alone(third, [PINK, POCKET]), 3));
 });
 
+test('what touches something that wasn\'t carried goes into one that was begun with that, too', () => {
+  const me = somebody(one), { work } = me;
+  me.color(RED, NOSE);
+  work.visited({ source: withPlay(me.now(), 2, 'sleep'), id: playId(2), begun: true });
+  const begun = me.now();
+  me.color(PINK, [5, 4]);                                      // (right above the nose: one thing with it for the first, by itself for the second)
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
+  work.carry();
+  assert.deepEqual([isIn(me.now(), RED, 1), isIn(me.now(), PINK, 1), isIn(me.now(), PINK, 2)], [true, true, true]);
+  assert.deepEqual(looks(me.now(), 2), looks(alone(begun, [PINK, [5, 4]]), 2));
+});
+
 test('one that was begun anew after a tail that wasn\'t carried has the tail, and goes nowhere by a press', () => {
   const me = somebody(one), { work } = me;
   work.mirror();
