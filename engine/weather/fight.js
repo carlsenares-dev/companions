@@ -6,7 +6,7 @@
 // Everything about how it goes is drawn before the first throw (drawFight). What it does with the snow: a ball is made of a unit of what lies there, and just that is offered back
 // to the snow where it comes down. Its numbers are `fight` in snow.js, lengths in the pixels of whoever does it.
 import { env, wait, animate, clamp, lerp, rand, easeOut, easeInOut } from '../core.js';
-import { cast, baseOf, handPoint, pulse, setShape, standHere } from '../companion.js';
+import { cast, baseOf, handPoint, pulse, setShape, spanOf, standHere } from '../companion.js';
 import { hooks } from '../hooks.js';
 import { eyesOn } from '../pointer.js';
 import { props } from '../stage.js';
@@ -16,10 +16,11 @@ import { happyHop } from '../acts.js';
 import { sameSurface } from '../abilities/company.js';
 import { asLongAs, everyFrame, placeOn } from '../abilities/footing.js';
 import { bigSnowball, lob, scoop, splat, takesOne } from '../abilities/snowball.js';
-import { flight, handless, kickHop, laugh, leanBack, middleOf, nudge, onHead } from '../abilities/snowballfight.js';
+import { asFight, flight, handless, kickHop, laugh, leanBack, middleOf, nudge, onHead } from '../abilities/snowballfight.js';
 import { shake, snowBurst } from '../abilities/snowdive.js';
 import { EMPTY } from '../abilities/weapons.js';
 import { underSnow } from './bury.js';
+import { whileAllSeen } from './hidden.js';
 import { snowOn } from './hits.js';
 import { dip, laugh as giggles } from './reactions.js';
 import { SNOW_WEATHER } from './snow.js';
@@ -43,8 +44,9 @@ export function drawFight(number = Math.random) {
   return { begins, throws, loser: hits.indexOf(2), lastWord: throws.length <= own.quick && number() < own.last };
 }
 
-// The whole of it, with both run tokens. It's over when the snow is switched off, or when one of them is put somewhere else.
-export async function snowFight(gA, gB, game = drawFight()) {
+// The whole of it, with both run tokens. It's over when the snow is switched off, when one of them is put somewhere else, or when a window is put in front of one of them (hidden.js).
+export const snowFight = (gA, gB, game = drawFight()) => whileAllSeen(gs => asFight(gs, () => goesOn(...gs, game)))([gA, gB]);
+async function goesOn(gA, gB, game) {
   for (const { me } of [gA, gB]) standHere(me);
   if (!sameSurface(gA.me, gB.me)) return;
   const ledge = baseOf(gA.me.anchor), tokens = asLongAs([gA, gB], () => !!hooks.weather && hooks.weather.on?.() !== false && sameSurface(gA.me, gB.me));
@@ -86,35 +88,50 @@ export function ready({ me, dir }) {
   me.rotAround = 'feet';
 }
 // Leaning, it goes over a corner of its feet, not into the ground.
-const tilts = (me, rot) => { me.rot = rot; me.jump = Math.abs(Math.sin(rot)) * me.shape.bw / 2 * me.s; };
+export const tilts = (me, rot) => { me.rot = rot; me.jump = Math.abs(Math.sin(rot)) * me.shape.bw / 2 * me.s; };
 // Its token for a while in which its eyes go along with something.
 const watching = ({ g, me }, it) => everyFrame(g, () => eyesOn(me, it));
 
-// Its next ball, while the other one (if there is one: teasing.js) waits for what is coming.
+// Its next ball, while the other one (if there is one: teasing.js) waits for what is coming. (`one.looks()`: where its eyes are all the while, if they don't leave whom it is for. `one.there(x)`: whether there is any snow to be seen there: if not it
+// has no ball in the end, null. In a fight nobody asks any more.)
 export async function makes(yard, one, other = null) {
-  const { g, me, dir, bare } = one;
+  const { g, me, dir, bare, looks, there } = one;
   if (other) other.me.pose.eyes = ahead(other.dir);
   const takes = takesOne(me, yard.ledge), keeps = x => { const units = takes(x); yard.loose = { at: placeOn(yard.ledge, x, me.y), units }; return units; };
-  const ball = await (bare ? nudge(g, dir, keeps) : scoop(g, keeps));
-  yard.balls.add(ball); yard.loose = null;
+  const ball = await (bare ? nudge(g, dir, keeps, { looks, there }) : scoop(g, keeps, { looks, there }));
+  yard.loose = null;
+  Object.assign(me.pose, { armsFront: false, armL: 'side', armR: 'side', eyes: looks?.() ?? ahead(dir) });
+  if (!ball) return null;
+  yard.balls.add(ball);
   ball.held ||= placeOn(yard.ledge, ball.x, ball.y);
-  Object.assign(me.pose, { armsFront: false, armL: 'side', armR: 'side', eyes: ahead(dir) });
   return ball;
 }
-// It leans back and lets go of it, with an arm or with a kick: flies(from) from there on, a place that goes along with the window.
-export async function lets(yard, { g, me, dir, bare }, ball, flies) {
-  const p = me.pose, arm = dir > 0 ? 'armR' : 'armL', hand = dir > 0 ? 'R' : 'L';
+// Up with it on one hand, in front of its face, as it was between both.
+async function raise(g, ball, hand, ms) {
+  const p = g.me.pose, arm = 'arm' + hand, other = hand === 'R' ? 'armL' : 'armR', from = ball.held;
+  let k = 0;
+  ball.held = () => { const a = from(), b = handPoint(g.me, hand); return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) }; };
+  p.armsFront = true;
+  await animate(ms, g, t => { k = easeInOut(t); p[arm] = lerp(-0.7, -Math.PI, k); p[other] = -0.7 * (1 - k); });
+  Object.assign(p, { armsFront: false, [other]: 'side' });
+}
+// It leans back and lets go of it, with an arm or with a kick: flies(from) from there on, a place that goes along with the window. It winds up in `winds`, by `leans` (radians), and stays like that for `stays`. `raises`: how long it takes to bring
+// the ball up from in front of it. `over()`: where a large one is held over its head, on both hands.
+export async function lets(yard, { g, me, dir, bare }, ball, flies, { winds, leans, stays = 0, raises = 0, over = null } = own) {
+  const p = me.pose, hand = dir > 0 ? 'R' : 'L', arms = over ? ['armL', 'armR'] : ['arm' + hand], both = way => { for (const arm of arms) p[arm] = way; };
   // (It is where it was held until the frame in which it begins to fly.)
   const goes = () => { Object.assign(ball, ball.held()); return flies(placeOn(yard.ledge, ball.x, ball.y)); };
   me.rotAround = 'feet';
-  if (!bare) { p[arm] = 'up'; ball.held = () => handPoint(me, hand); }
-  await leanBack(g, dir, own.winds, own.leans, tilts);
-  if (bare) { await Promise.all([kickHop(g, dir, own.leans, tilts), goes()]); return; }
-  p[arm] = 'hold';
+  if (!bare && raises && !over) await raise(g, ball, hand, raises);
+  if (!bare) { both('up'); ball.held = over ?? (() => handPoint(me, hand)); }
+  await leanBack(g, dir, winds, leans, tilts);
+  if (stays) await wait(stays, g);
+  if (bare) { await Promise.all([kickHop(g, dir, leans, tilts), goes()]); return; }
+  both('hold');
   pulse(me, 'stretch');
   await Promise.all([goes(), animate(own.swings, g, t => {
-    if (t > 0.45) p[arm] = 'side';
-    tilts(me, dir * own.leans * (t < 0.35 ? lerp(-1, 0.6, easeOut(t / 0.35)) : 0.6 * (1 - easeInOut((t - 0.35) / 0.65))));
+    if (t > 0.45) both('side');
+    tilts(me, dir * leans * (t < 0.35 ? lerp(-1, 0.6, easeOut(t / 0.35)) : 0.6 * (1 - easeInOut((t - 0.35) / 0.65))));
   })]);
   tilts(me, 0);
 }
@@ -152,6 +169,8 @@ async function high(yard, one, other, ball) {
     await wait(own.after, watching(other, ball));
   });
 }
+// How much of the edge one needs to either side of its middle, in a fight: behind it a ball comes down that went too high.
+export const fightsWithin = me => (Math.max(...spanOf(me).map(Math.abs)) + own.behind) * me.s;
 // The way of a ball over the other one, clear of all of its head, to a place behind it: { to, on: the surface that is on, ms, up: how high (as for lob), near: when it gets to it }.
 function overIt({ ledge }, { me: { s }, dir }, { me }, from) {
   const half = me.shape.bw / 2 * me.s, top = (me.bbox?.t ?? me.y - (me.shape.bh + me.shape.leg) * me.s) - own.clears * s;
@@ -236,7 +255,7 @@ async function ha({ g, me, dir }) {
   me.pose.eyes = ahead(dir);
 }
 // Who, me? It makes itself small and looks somewhere else.
-async function oops(one) {
+export async function oops(one) {
   const { g, me, dir } = one;
   me.pose.eyes = 'closed';
   setShape(me, 'squash', 'front', dir);

@@ -22,7 +22,7 @@ export default {
       hand = tailHand(me, { front: true });
       // Over there!
       const a = Math.atan2(end.x - me.x, -(end.y - me.y));
-      await goes(g, hand, { x: me.x + 9 * s, y: me.y - 17 * s }, 260, { rot: a, look: 'point' });
+      await goes(g, hand, { x: me.x + 8 * s, y: me.y - 14 * s }, 260, { rot: a, look: 'point' });
       p.eyes = there;
       await wait(420, g);
       p.eyes = 'wide'; p.variant = 'oops';
@@ -31,7 +31,7 @@ export default {
       const x0 = me.x, y0 = me.y, dist = Math.hypot(end.x - x0, end.y - y0), high = Math.min(end.y, y0) - 12 * s;
       onFours(me, 'side', -dir); p.eyes = 'wide';
       hand.look = 'open';
-      await goes(g, hand, () => { const q = where(); return { x: q.x, y: q.y - 4 * s }; }, clamp(dist / (130 * s), 0.28, 0.7) * 1000, { rot: Math.PI, arc: 4 });
+      await goes(g, hand, () => { const q = where(); return { x: q.x, y: q.y - 3 * s }; }, clamp(dist / (130 * s), 0.28, 0.7) * 1000, { rot: Math.PI, arc: 4 });
       hand.look = 'fist';
       fx.puff(end.x, end.y - 2 * s, s);
       hand.slack = 0.45;
@@ -52,14 +52,14 @@ export default {
         me.y = u * u * y0 + 2 * u * k * high + k * k * q.y;
         me.rot = dir * (0.12 + 0.25 * Math.sin(Math.PI * k));
         p.stride = clockNow() / 40;
-        hand.x = q.x; hand.y = q.y - 4 * me.s; hand.front = k < 0.7;
+        hand.x = q.x; hand.y = q.y - 3 * me.s; hand.front = k < 0.7;
       });
       const q = where();
       Object.assign(me, { x: q.x, y: q.y, rot: 0 });
       hand.slack = 1;
       p.legs = 'stand';
       pulse(me, 'sideSquash');
-      fx.puff(me.x - 5 * s, me.y - s, s); fx.puff(me.x + 5 * s, me.y - s, s);
+      fx.puff(me.x - 4 * s, me.y - s, s); fx.puff(me.x + 4 * s, me.y - s, s);
       await wait(160, g);
       onFours(me); p.variant = 'oops'; p.eyes = 'right';
       await goesHome(g, hand, 380);

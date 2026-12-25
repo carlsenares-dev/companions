@@ -34,13 +34,15 @@ export const crowd = count => {
 // Turned otherwise than its rest turns it: one that leans on a wall stands a little crooked, always the same.
 const tilted = me => !!me.rot && !(me.anchor?.rest === 'lean' && Math.abs(me.rot) === LEAN_ROT);
 
-export async function hours(who, { minutes = 120, seed = 'a', never = false, off = false, bottom = false, activity = 'normal', start } = {}) {
+// (Several pages one after the other: each one's clock begins later than the last one ended, unless `start` says when. When the last fight was goes for all of them, and one that lay in the future would keep them from the next.)
+let next = 100000;
+export async function hours(who, { minutes = 120, seed = 'a', never = false, off = false, bottom = false, activity = 'normal', start = next } = {}) {
   const wallNow = Date.now, windows = [[60, 560, 520], [700, 1180, 380], [1220, 1560, 640]];
   const world = await live(who, { alive: true, seed, start, weather: () => import('../../engine/weather/index.js'), options: { activity, gatherings: never ? 'never' : 'normal' },
     surfaces: windows.map(([x1, x2, y], i) => ({ id: `w${i}:top`, ownerId: `w${i}`, kind: 'edge', x1, x2, y })),
     occluders: windows.map(([l, r, t], i) => ({ id: `w${i}`, l, r, t, b: Math.min(860, t + 220), z: i + 1 })) });
   const from = world.now, wall = () => NOON + world.now - from, asked = [];
-  const got = { who, minutes, throws: [], fights: [], flakes: [], own: [], men: [], begun: 0, time: 0, all: 0, wrong: [], errors: world.errors };
+  const got = { who, minutes, throws: [], fights: [], flakes: [], own: [], men: [], begun: 0, gifts: 0, time: 0, all: 0, wrong: [], errors: world.errors };
   const phase = () => {
     const t = wall() - NOON, last = asked.at(-1);
     if (last === undefined) return 'before';
@@ -51,8 +53,8 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     Date.now = wall;
     // What they do because of the snow, from its beginning to its end, whatever ends it.
     const busy = new Map(), timed = (me, script) => async g => { busy.set(me, world.now); try { await script(g); } finally { loose(me); got.time += world.now - (busy.get(me) ?? world.now); busy.delete(me); } };
-    // (However it ends: nothing of it is left on anybody.)
-    const loose = me => { const kinds = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind)); if (tilted(me) || me.jump || me.pose.grip || kinds.length) got.wrong.push(`${me.design.id} after ${Math.round((world.now - from) / 1000)} s: ${me.rot} (${me.anchor?.rest}), ${me.jump}, ${me.pose.grip}, ${kinds.length}`); };
+    // (However it ends: nothing of it is left on anybody. One that is on its way to somebody flies on by itself.)
+    const loose = me => { const air = hooks.weather?.throws?.()?.air ?? [], kinds = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind) && !air.includes(o)); if (tilted(me) || me.jump || me.pose.grip || kinds.length) got.wrong.push(`${me.design.id} after ${Math.round((world.now - from) / 1000)} s: ${me.rot} (${me.anchor?.rest}), ${me.jump}, ${me.pose.grip}, ${kinds.length}`); };
     const wrapped = new WeakSet();
     // What only they do there. (One that finds no room for it says false, and does something else.)
     for (const id of who) for (const name of designs[id].moves?.weather ?? []) {
@@ -71,15 +73,20 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
       w.depthAt ??= () => { const t = wall() - NOON, last = asked.at(-1); return last !== undefined && t > last + 20000 && t < last + 5 * MINUTE + melting.lies ? 3 : 0; };
       w.things = me => things(me).map(([id, share, act, rest], i) => [id, share, i ? act : g => { got.throws.push({ id: me.design.id, at: world.now - from, phase: phase() }); return timed(me, act)(g); }, rest]);
       // (What it is told as it rests can also be a ball for the pointer, or one at it.)
-      w.notice = me => { const script = notice(me), flake = /\bcatchFlake\(/.test(script); return script && (g => { if (flake) got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }); };
+      w.notice = me => { const script = notice(me), flake = script?.name === 'catches'; return script && (g => { if (flake) got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }); };
     };
-    // The snowmen there are now: each once, by whom and when it was begun, and whether it was finished (one that is begun and broken off between two looks is only counted).
-    const stand = new Map();
+    // The snowmen there are now: each once, by whom and when it was begun, how large, whether it is one `beside` a big one, whether somebody made it of a ball that the person didn't take (`gift`: endings.js), and whether it was finished
+    // (one that is begun and broken off between two looks is only counted).
+    const stand = new Map(), gifts = { n: 0, at: -Infinity };
     const looks = ms => {
       const { men, claimed, finished } = hooks.weather?.snowmen?.() ?? { men: [] };
       if (men.length > snowman.most) got.wrong.push(`${men.length} snowmen after ${Math.round((world.now - from) / 1000)} s`);
+      for (const man of men) { const its = men.filter(({ heap }) => heap === man.heap).map(({ look }) => look.size); if (its.length > 1 && its.join() !== 'big,tiny') got.wrong.push(`${its} on one edge after ${Math.round((world.now - from) / 1000)} s`); }
+      const { snowman: given = 0 } = hooks.weather?.gifts?.() ?? {};
+      if (given > gifts.n) gifts.at = world.now;
+      if (given !== gifts.n) { got.gifts += Math.max(0, given - gifts.n); gifts.n = given; }
       for (const man of men) {
-        if (!stand.has(man)) { const one = { ids: man.who.map(me => me.design.id), at: world.now - from, phase: phase(), stands: false }; stand.set(man, one); got.men.push(one); }
+        if (!stand.has(man)) { const one = { ids: man.who.map(me => me.design.id), at: world.now - from, phase: phase(), size: man.look.size, beside: !!man.beside, gift: !man.beside && man.who.length === 1 && world.now - gifts.at < 3000, stands: false }; stand.set(man, one); got.men.push(one); }
         if (!man.site) stand.get(man).stands = true;
         else if (man.who.length === 1) got.time += ms;        // (one alone does it without playWith)
       }
@@ -127,23 +134,26 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     const last = weather?.snowmen?.();
     if (last?.men.length || last?.air.length) got.wrong.push(`${last.men.length} snowmen and ${last.air.length} pieces of them are left`);
     got.showers = asked;
+    got.clock = [from, world.now];
     got.surface = who.map(id => world.me(id).anchor && (world.me(id).anchor.ledge === FLOOR ? 'floor' : world.me(id).anchor.ledge.kind));
     return got;
-  } finally { for (const [way, snow] of ways) way.snow = snow; Date.now = wallNow; await world.close(); }
+  } finally { for (const [way, snow] of ways) way.snow = snow; Date.now = wallNow; await world.close(); next = Math.max(next, world.now + 60 * MINUTE); }
 }
 
-// What must hold however it goes: fights apart, at most so many in a snowfall, whoever begins them, none but the Snowman's own in its first minute, one snowman in each and none in its first hundred seconds, nothing long after the last snow.
-export function broken({ who, minutes, showers, throws, fights, flakes, men, begun, wrong, errors }, { never = false, wait = 1 } = {}) {
-  const others = fights.filter(({ his }) => !his), out = [...errors.map(String), ...wrong], late = [...throws, ...others, ...men].filter(e => !['falling', 'lying'].includes(e.phase));
+// What must hold however it goes: fights apart (the Snowman's own longer), at most so many in a snowfall, whoever begins them, none but the Snowman's own in its first minute, one snowman in each (and a tiny one beside a big one) and none in its first
+// 80 seconds, nothing long after the last snow. (One made of a ball that the person didn't take waits for neither: it only needs snow.)
+export function broken({ who, minutes, showers, throws, fights, flakes, men, begun, gifts, wrong, errors }, { never = false, wait = 1 } = {}) {
+  const others = fights.filter(({ his }) => !his), out = [...errors.map(String), ...wrong], besides = men.filter(({ beside }) => beside).length, late = [...throws, ...others, ...men].filter(e => !['falling', 'lying'].includes(e.phase));
   if (late.length) out.push(`${late.length} things in the snow when there was none, or long after`);
   if (never && fights.length) out.push(`${fights.length} fights where nobody gets together`);
   if (never && men.some(({ ids: { length } }) => length > 1)) out.push('two built a snowman where nobody gets together');
-  if (begun > showers.length) out.push(`${begun} snowmen begun in ${showers.length} snowfalls`);
+  if (begun - besides - gifts > showers.length) out.push(`${begun - besides - gifts} snowmen begun in ${showers.length} snowfalls`);
+  if (besides > men.filter(({ size }) => size === 'big').length) out.push(`${besides} tiny ones beside big ones`);
   for (const start of showers) {
     const these = others.filter(f => f.at >= start && f.at < start + 60 * MINUTE), his = fights.filter(f => f.his && f.at >= start && f.at < start + 60 * MINUTE && ['falling', 'lying'].includes(f.phase));
     if (these.length + his.length > playing.fights) out.push(`${these.length + his.length} fights in the snowfall from minute ${Math.round(start / MINUTE)}`);
     if (these.some(f => f.at < start + playing.first)) out.push(`a fight before it had snowed for ${playing.first / 1000} s`);
-    const built = men.filter(m => m.at >= start && m.at < start + 60 * MINUTE);
+    const built = men.filter(m => !m.beside && !m.gift && m.at >= start && m.at < start + 60 * MINUTE);
     if (built.length > 1) out.push(`${built.length} snowmen in the snowfall from minute ${Math.round(start / MINUTE)}`);
     if (built.some(m => m.at < start + building.first)) out.push(`a snowman before it had snowed for ${building.first / 1000} s`);
   }
@@ -155,7 +165,7 @@ export function broken({ who, minutes, showers, throws, fights, flakes, men, beg
     if (many && who.length <= without.companions && !here(flakes)) out.push(`nobody caught a flake from minute ${Math.round(start / MINUTE)} on`);
   }
   if (many && whole.length > 1 && !begun) out.push('nobody began a snowman');
-  fights.forEach((f, i) => { if (i && f.at - fights[i - 1].at < 3 * MINUTE * wait) out.push(`two fights within ${Math.round((f.at - fights[i - 1].at) / 1000)} s`); });
+  fights.forEach((f, i) => { if (i && f.at - fights[i - 1].at < (f.his ? 3 * MINUTE : playing.rematch[0]) * wait) out.push(`two fights within ${Math.round((f.at - fights[i - 1].at) / 1000)} s`); });
   return out;
 }
 
@@ -169,7 +179,7 @@ if (process.argv[1]?.endsWith('soak/snow.mjs')) {
   const some = got.who.filter(id => designs[id].moves?.weather);
   if (some.length) console.log(`  of these a way of their own: ${some.map(id => `${id} ${got.own.filter(e => e.id === id).length} of ${got.throws.filter(e => e.id === id).length}`).join(', ')}`);
   console.log(`  fights: ${got.fights.length}, the Snowman's own ${got.fights.filter(({ his }) => his).length}${got.fights.map(f => `  ${f.ids.join(' and ')} at ${(f.at / MINUTE).toFixed(1)}`).join(',')}`);
-  console.log(`  snowmen: ${got.begun} begun, ${got.finished ?? 0} finished${got.men.map(m => `  ${m.ids.join(' and ')} at ${(m.at / MINUTE).toFixed(1)}${m.stands ? '' : ' (broken off)'}`).join(',')}`);
+  console.log(`  snowmen: ${got.begun} begun, ${got.finished ?? 0} finished${got.men.map(m => `  ${m.beside ? 'beside it a' : m.gift ? 'of a ball nobody took a' : 'a'} ${m.size} one by ${m.ids.join(' and ')} at ${(m.at / MINUTE).toFixed(1)}${m.stands ? '' : ' (broken off)'}`).join(',')}`);
   console.log(`  flakes caught: ${got.flakes.length}`);
   for (const text of wrong) console.log('  WRONG ' + text);
   process.exit(wrong.length ? 1 : 0);

@@ -266,20 +266,36 @@ test('it is offered nothing on dry ground, hanging, leaning, up in the air, in a
     assert.equal(offers(), 0, `${id}, where none lies`);
   }
 }));
-for (const [what, setting, plays] of [['with the switch on', {}, true], ['with the switch off', { does: { weather: false } }, false], ['at Still', { activity: 'still' }, false]]) {
-  test(`${what} ${plays ? 'they do' : 'they never do'} what only they do in the snow`, async () => {
-    const who = ['fox', 'coffee', 'dino'], ways = who.map(id => ability(wayOf(id))), snows = ways.map(way => way.snow);
-    let own = 0;
-    ways.forEach((way, i) => { way.snow = g => { own++; return snows[i](g); }; });
-    try {
-      await winter(who, async ({ world, snow }) => {
-        for (const id of who) world.runtime.setCompanion(id, setting);
-        await snow();
-        // (Once is enough, whenever that is; never is a while.)
-        for (let k = 0; k < (plays ? 10 : 4) * 60 && !(plays && own); k++) { if (k % 10 === 0) world.touch(); await world.play(1000); }
-      }, { alive: true });
-    } finally { ways.forEach((way, i) => { way.snow = snows[i]; }); }
-    assert.equal(own > 0, plays, `${own} times`);
+// What these three do of their own, on a page where they live as they like: how often each did. (One that finds no room for it does something else.)
+const THREE = ['fox', 'coffee', 'dino'];
+async function ownScenes(seed, setting, during) {
+  const ways = THREE.map(id => ability(wayOf(id))), snows = ways.map(way => way.snow), did = Object.fromEntries(THREE.map(id => [id, 0]));
+  ways.forEach((way, i) => { way.snow = async g => { did[THREE[i]]++; const done = await snows[i](g); if (done === false) did[THREE[i]]--; return done; }; });
+  try {
+    await winter(THREE, async ({ world, snow }) => {
+      for (const id of THREE) world.runtime.setCompanion(id, setting);
+      await during(world, snow);
+    }, { alive: true, seed });
+  } finally { ways.forEach((way, i) => { way.snow = snows[i]; }); }
+  return did;
+}
+// So long, with somebody at the computer.
+async function lives(world, minutes) { for (let k = 0; k < minutes * 6; k++) { world.touch(); await world.play(10000, 50); } }
+// (A fight, a snowman or a throw takes the turn of it now and then, so a single snowfall says little: four whole ones do, each with the five minutes after it.)
+test('in whole snowfalls each of them does what only it does, and not hardly ever', async () => {
+  const all = [];
+  for (const seed of [1, 2, 3, 4]) all.push(await ownScenes(seed, {}, async world => {
+    world.runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: Date.now(), bottom: true } });
+    await lives(world, SNOW_WEATHER.showers.asked / MINUTE + 5);
+  }));
+  const times = THREE.map(id => all.reduce((sum, did) => sum + did[id], 0)), seen = `${THREE.join(', ')}: ${times.join(', ')} times`;
+  assert.ok(times.every(n => n >= 1), seen);
+  assert.ok(total(times) >= 6, seen);
+});
+for (const [what, setting] of [['with the switch off', { does: { weather: false } }], ['at Still', { activity: 'still' }]]) {
+  test(`${what} they never do what only they do in the snow`, async () => {
+    const did = await ownScenes('live', setting, async (world, snow) => { await snow(); await lives(world, 4); });
+    assert.deepEqual(Object.values(did), [0, 0, 0]);
   });
 }
 
@@ -430,7 +446,8 @@ test('under the top of the screen the frog climbs only as high as the weather st
       else { let done = false; const g = startRun(me); forecast(g, 'sun', 'sun').then(() => { done = true; }); while (!done) { during(); await page.frame(); } }
       highest.push(up);
     }
-    assert.ok(highest[0] >= 16, `high enough otherwise: ${highest[0]}`);
+    // (All of its ladder is three rungs of four squares.)
+    assert.ok(highest[0] >= 12, `high enough otherwise: ${highest[0]}`);
     assert.ok(highest[1] < 12, `${snowy ? 'in the snow' : 'without'}: ${highest[1]}`);
   }
 });

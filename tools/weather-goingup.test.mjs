@@ -1,9 +1,10 @@
-// Companions go up into the snow (engine/weather/goingup.js): from where none lies onto an edge with some, alone, or two for a fight or a snowman; for the person's first snowball, too; and whoever is up there lobs
-// one over to a pointer that rests not far away (offers.js, throwback.js). In the real runtime with the real snow.   node --test tools/weather-goingup.test.mjs
+// Companions go up into the snow (engine/weather/goingup.js): from where none lies onto an edge with some, alone, or two for a fight or a snowman; for the person's first snowball, too (offers.js); and one that
+// has the page to itself builds this snowfall's snowman there. In the real runtime with the real snow.   node --test tools/weather-goingup.test.mjs
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { snowballDesk } from './lib/snowball-desk.mjs';
 import { previewDesk } from './lib/preview-desk.mjs';
+import { only } from './lib/snow-sizes.mjs';
 import { hooks } from '../engine/hooks.js';
 import { pace } from '../engine/activity.js';
 import { props } from '../engine/stage.js';
@@ -15,6 +16,7 @@ import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, { playing, up, offers, building } = SNOW_WEATHER;
 building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
+only('big');                                             // (and only the size that needs the most room)
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; pace.activity = pace.gatherings = 'normal'; assert.deepEqual(wrong.map(String), []); });
 const WINDOWS = [[200, 760, 420, 760], [820, 1400, 420, 760]];
@@ -99,7 +101,7 @@ test('two come together for a snowman, as soon as it is time for one', async () 
   does('clawd', 1);
   await desk.until(() => hooks.weather.snowmen().men.some(man => man.has.has('hat')), 90 * SECOND);
   const [man] = hooks.weather.snowmen().men;
-  assert.deepEqual([man.who.length, man.look.small], [2, false]);
+  assert.deepEqual([man.who.length, man.look.size], [2, 'big']);
 });
 
 test('for the one snowman of a snowfall also two that have just played in the snow come together, and for nothing else', async () => {
@@ -183,7 +185,7 @@ test('with somebody asleep between them, or a snowball, they build it on the fre
     if (what === 'duck') { desk.world.place('duck', 'w0:top', at); desk.me('duck').sleeping = true; }
     await desk.play(building.first + SECOND - (desk.world.now - began));
     desk.world.place('clawd', 'w0:top', at - 100); desk.world.place('cat', 'w0:top', at + 100); await desk.play(100);
-    assert.equal(hooks.weather.builds(desk.me('clawd'), desk.me('cat'), true), null, `${what}: not where they stand`);
+    assert.equal(hooks.weather.builds(desk.me('clawd'), desk.me('cat'), 'any'), null, `${what}: not where they stand`);
     does('clawd', -1);
     await desk.until(stands, 60 * SECOND);
     const { x, who } = stands();
@@ -200,6 +202,22 @@ test('without get-togethers nobody asks a friend, and one goes up alone all the 
   assert.deepEqual(names(desk.me('clawd')), [playing.falling]);
 });
 
+test('one that has the page to itself builds a snowman in every snowfall, whether the person works all the while or not, and none of its snowballs lies about', async () => {
+  // (Somebody at work is given no snowball, so none that is left goes into a snowman.)
+  const built = { false: 0, true: 0 };
+  for (const works of [false, true]) for (const [id, seed] of [['bit', 'a1'], ['clawd', 'a2'], ['chrome', 'a3'], ['ghost', 'a4']]) {
+    await desk?.close(); desk = null;
+    desk = await snowballDesk([id], { every: 50, seed, start: start += 1e8, alive: true, lies: null, windows: WINDOWS, host: { idle: () => 0 } });
+    only();                                                  // (whichever size there is room for)
+    desk.snows({ bottom: false }); desk.mouse.to({ x: 40, y: 860 });
+    for (const end = desk.world.now + 8 * MINUTE; desk.world.now < end && !hooks.weather?.snowmen().finished;) { if (works) desk.hears({ type: 'key' }); await desk.play(200); assert.ok((desk.ball()?.state ?? 'offered') === 'offered', `${id}: a ball is ${desk.ball()?.state}`); }
+    if (works) assert.equal(hooks.weather.gifts().held, 0);
+    built[works] += hooks.weather.snowmen().finished > 0;
+  }
+  only('big');
+  assert.ok(built.false >= 3 && built.true >= 3, `${built.false} and ${built.true} of 4`);
+});
+
 test('they don\'t go to where the pointer is', async () => {
   for (const seed of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) {
     await page(['clawd'], { seed, windows: [[200, 760, 420, 760]] });
@@ -212,82 +230,80 @@ test('they don\'t go to where the pointer is', async () => {
   }
 });
 
-test('when nobody stands in the snow somebody goes up for the person\'s first snowball, and brings it beside the pointer', async () => {
-  let lobbed = 0;
+test('when nobody stands in the snow somebody goes up for the person\'s first snowball, and holds it out as near to the pointer as snow lies', async () => {
   for (const seed of ['f1', 'f2', 'f3', 'f4']) {
     await page(['clawd', 'bit'], { seed, host: { idle: () => 0 }, alive: true });
     desk.mouse.to({ x: 480, y: 470 }); await desk.play(200);
-    let up = null, moves = null;
-    for (const end = desk.world.now + 60 * SECOND; !(desk.ball() && (desk.ball().state === 'lying' || desk.ball().offer?.ready));) {
+    for (const end = desk.world.now + 60 * SECOND; !desk.ball()?.offer?.ready;) {
       await desk.play(100); assert.ok(desk.world.now < end, `${seed}: none after a minute`);
-      moves ??= desk.ball()?.state;
+      assert.equal(desk.ball()?.state ?? 'offered', 'offered');
     }
-    assert.notEqual(moves, 'forming', 'it doesn\'t only roll together by itself');
-    up = ['clawd', 'bit'].map(desk.me).some(me => deep(me) >= playing.deep);
-    assert.ok(up, seed);
-    const { x, y, state } = desk.ball(), far = Math.hypot(x - 480, y - 470) / S;
-    if (state === 'lying') { lobbed++; assert.ok(far > 8 && far < 45, `${seed}: ${far} units from the pointer`); }
+    const { me } = desk.ball().offer.g;
+    assert.ok(deep(me) >= playing.deep, seed);
+    const far = Math.hypot(desk.ball().x - 480, desk.ball().y - 470) / S;
+    assert.ok(far > offers.clear && far < 60, `${seed}: ${far} units from the pointer`);
   }
-  assert.ok(lobbed >= 2, `${lobbed} of 4 were thrown over`);
 });
 
-test('the first one lobbed over is left alone for a while, before there is another for a pointer that stays there or goes to its other side', async () => {
-  let lobbed = 0;
-  for (let k = 1; k <= 12 && lobbed < 5; k++) {
+test('whoever goes up for the first snowball stands where it lies in front of nobody, if there is such a place', async () => {
+  for (const seed of ['h1', 'h2', 'h3']) {
+    // Two who stand about up there so far from each other that somebody could just stand between them, and the pointer above that place.
+    await page(['clawd', 'bit', 'tux'], { seed, host: { idle: () => 0 }, alive: true, options: { activity: 'background' }, windows: [WINDOWS[0]] });
+    ['bit', 'tux'].forEach((id, i) => { desk.runtime.setCompanion(id, { does: { weather: false } }); desk.world.place(id, 'w0:top', 322 + i * 164); });
+    desk.world.place('clawd', 'floor', 1000);
+    desk.mouse.to({ x: 404, y: 280 }); await desk.play(200);
+    await desk.until(() => desk.ball()?.state === 'offered', 60 * SECOND);
+    assert.equal(desk.ball().offer.g.me.design.id, 'clawd');
+    let most = 0;
+    for (; desk.ball()?.state === 'offered'; await desk.play(1)) for (const id of ['bit', 'tux']) {
+      const { l, r, t, b } = desk.me(id).bbox, { x, y } = desk.ball(), R = desk.ball().r * S;
+      most = Math.max(most, Math.min(x + R - l, r - x + R, y + R - t, b - y + R));
+    }
+    assert.equal(most, 0, `${seed}: ${most} px of somebody are behind it`);
+  }
+});
+
+test('after a first one that nobody took beside the pointer there is no other for a while, for a pointer that stays there or goes to the other side', async () => {
+  let beside = 0;
+  for (let k = 1; k <= 12 && beside < 4; k++) {
     await page(['clawd'], { seed: `q${k}`, host: { idle: () => 0 }, alive: true });
     desk.world.place('clawd', 'w0:top', 480);
     await desk.play(200);
     const me = desk.me('clawd');
-    desk.mouse.to({ x: me.x + 38 * S, y: 400 });
-    await desk.until(() => desk.ball()?.state === 'lying', 60 * SECOND);
-    const its = desk.ball(), beside = Math.abs(its.x - desk.mouse.at.x) / S < 20;
-    if (!beside) continue;
-    lobbed++;
-    if (lobbed > 3) { await desk.play(offers.ignored[0] - 8 * SECOND); assert.equal(desk.ball(), its, `q${k}: another one already`); continue; }
-    // (On its other side none lies, but it's the person who left that one.)
-    await desk.play(2 * SECOND);
-    desk.world.place('clawd', 'w0:top', 480); await desk.play(200);
-    desk.mouse.to({ x: me.x - 38 * S, y: 400 });
-    assert.ok(Math.hypot(its.x - desk.mouse.at.x, its.y - desk.mouse.at.y) / S > offers.away);
-    await desk.play(offers.ignored[0] - 15 * SECOND);
-    assert.equal(desk.ball(), its, `q${k}: another one on the other side already`);
+    desk.mouse.to({ x: me.x + 22 * S, y: 400 });
+    await desk.until(() => desk.ball()?.offer?.ready, 60 * SECOND);
+    if (Math.hypot(desk.ball().x - desk.mouse.at.x, desk.ball().y - desk.mouse.at.y) / S > offers.away) continue;
+    beside++;
+    await desk.until(() => !desk.ball());
+    const from = desk.world.now;
+    if (beside % 2) desk.mouse.to({ x: me.x - 22 * S, y: 400 });
+    while (desk.world.now - from < offers.ignored[0] - 8 * SECOND) { await desk.play(100); if (me.idle && !me.moving && Math.abs(me.x - 480) > 8) desk.world.place('clawd', 'w0:top', 480); assert.equal(desk.ball(), null, `q${k}: another one already`); }
   }
-  assert.ok(lobbed >= 2, `${lobbed} were thrown over`);
+  assert.ok(beside >= 3, `${beside} were held out beside it`);
 });
 
-test('to a pointer that rests within 60 units one in the snow lobs a ball, never at it; for one further off it does nothing', async () => {
-  let lobbed = 0;
-  // (It lives there as it likes: now and then it finds other things to do for minutes, so that one is asked for in two out of five.)
-  for (const [far, seed] of [[90, 0], [45, 1], [45, 2], [45, 3], [45, 4], [45, 5]]) {
-    const comes = far < offers.lobs;
-    if (lobbed === 2) break;
-    await page(['clawd'], { seed: `far ${far} ${seed}`, host: { idle: () => 0 }, alive: true });
+test('for a pointer that rests further away than beside somebody nobody makes one, and none comes over to lie there', async () => {
+  // (The window ends so far before the pointer that nobody gets beside that by themselves, whatever they do meanwhile: there one would be right.)
+  const END = 380, windows = [[200, END, 420, 760], WINDOWS[1]];
+  for (const [far, seed] of [[45, 1], [45, 2], [90, 3]]) {
+    await page(['clawd'], { seed: `far ${far} ${seed}`, windows, host: { idle: () => 0 }, alive: true });
     desk.world.place('clawd', 'w0:top', 300);
-    // (The first one of the snowfall is not what this is about: it is put down far from there, or it would do for a while.)
-    await desk.until(() => desk.ball(), 60 * SECOND);
-    await desk.until(() => desk.ball().state === 'lying', 30 * SECOND);
-    await desk.grab();
-    for (let x = 400; x <= 1300; x += 100) { desk.mouse.to({ x, y: 380 }); await desk.play(50); }
-    await desk.play(400); desk.mouse.up(); await desk.play(500);
-    desk.world.place('clawd', 'w0:top', 300); await desk.play(100);
-    const me = desk.me('clawd'), at = { x: me.x + far * S + 7 * S, y: 400 };
+    // (The first one of the snowfall is not what this is about.)
+    await desk.until(() => desk.ball()?.offer?.ready, 60 * SECOND);
+    await desk.until(() => !desk.ball(), 30 * SECOND);
+    await desk.until(() => desk.me('clawd').idle);
+    const me = desk.me('clawd'), at = { x: 300 + far * S + 7 * S, y: 400 };
+    assert.ok(at.x - END > offers.near * S);
     desk.mouse.to(at);
-    // (On the snow it is a snowman of one ball from then on: weather-stack.test.mjs.)
-    const was = desk.one(), from = desk.world.now;
-    assert.deepEqual([desk.ball(), was.state], [null, 'lying']);
-    assert.ok(Math.hypot(was.x - at.x, was.y - at.y) / S > offers.away, 'the first one is out of the way');
-    let least = Infinity;
-    // (For the one far off only as long as it stays that far.)
-    const goesOn = t => (comes ? t < 90 * SECOND && desk.ball()?.state !== 'lying' : t < 20 * SECOND && distanceTo(me, at) > (offers.lobs + 5) * S);
-    for (let t = 0; goesOn(t); t += 100) { await desk.play(100); const it = desk.ball(); if (it) least = Math.min(least, Math.hypot(it.x - at.x, it.y - at.y) / S - it.r); }
-    const it = desk.ball();
-    if (!comes) { assert.equal(it, null); assert.ok(desk.world.now - from > 7 * SECOND, 'it stayed there long enough'); continue; }
-    if (it?.state !== 'lying') continue;
-    lobbed++;
-    assert.ok(least > 1, `${least} units from the tip`);
-    assert.ok(Math.abs(it.x - at.x) / S < 20, 'beside it');
+    // Until it has rested in the snow for so long that it would have made one ten times over.
+    let rests = 0;
+    for (const end = desk.world.now + 5 * MINUTE; rests < 20 * SECOND; await desk.play(100)) {
+      assert.ok(desk.world.now < end, `${far} ${seed}: it only rested in the snow for ${rests} ms`);
+      if (me.idle && !me.moving) assert.ok(distanceTo(me, at) > offers.near * S, `${far} ${seed}: it rests beside the pointer`);
+      if (me.idle && !me.moving && deep(me) >= offers.deep) rests += 100;
+      assert.equal(desk.ball(), null, `${far} ${seed}, after ${rests} ms in the snow`);
+    }
   }
-  assert.equal(lobbed, 2);
 });
 
 test('on a page like the preview\'s, with companions inside the windows, there is something to play with soon', async () => {
@@ -300,7 +316,7 @@ test('on a page like the preview\'s, with companions inside the windows, there i
     let a = null, b = null;
     await desk.lives(2 * MINUTE, () => {
       const it = desk.ball();
-      if (it && (it.state === 'lying' || it.offer?.ready)) a ??= desk.world.now - from;
+      if (it?.offer?.ready) a ??= desk.world.now - from;
       if ([...props].some(o => o.kind === 'snowball' && o.owner.anchor && deep(o.owner) >= playing.deep)) b ??= desk.world.now - from;
       return a !== null && b !== null;
     });
@@ -308,5 +324,4 @@ test('on a page like the preview\'s, with companions inside the windows, there i
     if (b !== null) play++;
   }
   assert.ok(ball >= 2 && play >= 2, `a ball in ${ball} of 3, play in ${play} of 3`);
-  assert.ok(offers.lobs > 0);
 });

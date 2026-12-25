@@ -1,12 +1,13 @@
 //! A web page inside a window of a Mac app, read only while it is switched on (`SpotRules::page_on`)
 //! and its window is in front (`spots::page_step` decides when; `mod.rs` drives it): the visible
 //! part of WebKit's pages, in Safari and in every app that shows some of the web (a mail). What is
-//! asked is what the walk asks (roles, subroles, frames), and whose child each element is.
+//! asked is what the walk asks (roles, subroles, frames), and whose child each element is. Chromium
+//! tells of its pages only once it was asked to (`Asking`).
 //!
 //! One call gives the elements on screen, in the page's order (`ax::on_screen`); one more for each
 //! of them, at most `ELEMENTS` and for at most `TIME`. The web area's own frame is that of the whole
 //! page, however far it is scrolled: what shows is what the scroll area around it shows. WebKit says
-//! nothing when a page scrolls, so one element is looked at again and again (`Watched`).
+//! nothing when a page scrolls, so a few of its elements are looked at again and again (`Watched`).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
+use super::super::super::spots::backoff;
 use super::super::super::{Engine, Rect};
 use super::ax::{self, Element, Name};
 use super::controls::{view, El, Read};
@@ -23,6 +25,8 @@ pub(super) const ELEMENTS: usize = 300;
 const TIME: Duration = Duration::from_millis(200);
 /// What an element moved by at least when its page scrolled (not a rounding).
 const MOVED: i32 = 2;
+/// So many elements of a page are looked at to notice that.
+const WATCHED: usize = 3;
 
 /// Where a window shows the web.
 #[derive(Clone)]
@@ -118,27 +122,36 @@ pub(super) struct Watched {
     pub at: Rect,
 }
 
-/// What a glance at it said.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a glance at one or more of them said, the more telling one last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Glance {
     Still,
-    Moved,
     /// It is gone or has another size: something else is on the page.
     Changed,
+    Moved,
 }
 
-/// One that shows whole and isn't the size of the page: of those the one in the middle (the first
-/// are often a bar that stays while the page scrolls). Else the page itself, whose frame moves with it.
-pub(super) fn to_watch(els: &[El]) -> Option<Watched> {
-    let page = els.first()?.rect?;
-    let whole: Vec<&El> = els[1..].iter().filter(|e| e.rect.is_some_and(|r| !r.is_empty() && page.contains(&r) && r.height() * 2 < page.height())).collect();
-    let e = whole.get(whole.len() / 2)?;
-    Some(Watched { element: e.element.clone()?, at: e.rect? })
+/// Those to look at: of the elements that show whole and aren't the size of the page, one from each
+/// third of them (in the page's order), the closest to the middle of what shows. (A list at the side
+/// or a bar often stays while the rest of the page scrolls, however many elements it has.)
+pub(super) fn to_watch(els: &[El]) -> Vec<Watched> {
+    let Some(page) = els.first().and_then(|e| e.rect) else { return Vec::new() };
+    let whole = |r: &Rect| !r.is_empty() && page.contains(r) && r.height() * 2 < page.height();
+    let from_middle = |r: &Rect| (r.left + r.right - page.left - page.right).abs() + (r.top + r.bottom - page.top - page.bottom).abs();
+    let whole: Vec<(&El, Rect)> = els[1..].iter().filter_map(|e| Some((e, e.rect.filter(whole)?))).collect();
+    let thirds = whole.chunks(whole.len().div_ceil(WATCHED).max(1));
+    let chosen = thirds.filter_map(|third| third.iter().min_by_key(|(_, r)| from_middle(r)));
+    chosen.filter_map(|(e, at)| Some(Watched { element: e.element.clone()?, at: *at })).collect()
+}
+
+/// A look at all of them, one call each.
+pub(super) fn glance(watched: &mut [Watched]) -> Result<Glance, AXError> {
+    watched.iter_mut().try_fold(Glance::Still, |most, w| Ok(most.max(w.glance()?)))
 }
 
 impl Watched {
     /// One call.
-    pub fn glance(&mut self) -> Result<Glance, AXError> {
+    fn glance(&mut self) -> Result<Glance, AXError> {
         let now = match ax::attrs(&self.element, &[Name::Position, Name::Size]) {
             Ok(v) => ax::frame(v[0].as_deref(), v[1].as_deref()),
             Err(e) if ax::timed_out(e) => return Err(e),
@@ -166,6 +179,46 @@ pub(super) fn again(misses: u32) -> Option<Duration> {
     (1..=3).contains(&misses).then(|| Duration::from_secs(1 << (misses - 1)))
 }
 
+/// Asking an app of Chromium's to tell of its pages (`ax::Application::ask_for_pages`). It does from
+/// then on until it quits, so it is asked once, and again only when its window in front has no page:
+/// at most `ASKS` times, less and less often, then no more before that window changed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Asking {
+    /// How often since it last had a page, but never less than once after the first time.
+    asked: u32,
+    last: Option<Instant>,
+    /// The window it was asked for last.
+    of: Option<AskedFor>,
+}
+
+const ASKS: u32 = 4;
+
+/// A window that has no page: its id, its size and how many elements it has.
+pub(super) type AskedFor = (u64, i32, i32, usize);
+
+impl Asking {
+    /// Whether to ask now, for this window. True counts as asked.
+    pub fn due(&mut self, window: AskedFor, now: Instant) -> bool {
+        let waited = self.last.is_none_or(|t| now.duration_since(t) >= backoff(self.asked));
+        if !waited || (self.asked >= ASKS && self.of == Some(window)) {
+            return false;
+        }
+        *self = Asking { asked: self.asked.saturating_add(1), last: Some(now), of: Some(window) };
+        true
+    }
+
+    /// The window in front has a page.
+    pub fn answered(&mut self) {
+        self.asked = self.asked.min(1);
+    }
+
+    /// Nobody asked for a long time.
+    #[cfg(test)]
+    pub fn long_ago(&mut self) {
+        self.last = None;
+    }
+}
+
 /// What an app shows of the web, told by its files alone, before anything in it is asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Web {
@@ -187,24 +240,53 @@ impl Web {
     }
 }
 
-/// Of the app in this bundle. Chromium runs its pages in a helper app of its own: a browser keeps it
-/// inside its framework, an app made with Electron or CEF beside it.
+/// Of the app in this bundle. Chromium runs its pages in a helper app of its own, somewhere among
+/// the app's frameworks and helpers: a browser keeps it inside its framework, an app made with
+/// Electron or CEF beside it, and some have a small app of their own for their pages. A web app that
+/// a browser installed is only a starter: its window shows that browser's page.
 pub(super) fn web_of(bundle: &Path) -> Web {
     let contents = bundle.join("Contents");
-    let names = |dir: &Path| -> Vec<std::ffi::OsString> { std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name()).collect()).unwrap_or_default() };
-    let renders = |dir: &Path| names(dir).iter().any(|n| n.to_string_lossy().ends_with(" Helper (Renderer).app"));
-    let frameworks = contents.join("Frameworks");
-    if renders(&frameworks) {
-        return Web::Chromium { browser: false };
-    }
-    let framework = |n: &std::ffi::OsString| n.to_string_lossy().ends_with(".framework") && renders(&frameworks.join(n).join("Helpers"));
-    if names(&frameworks).iter().any(framework) {
-        return Web::Chromium { browser: true };
-    }
     if contents.join("MacOS/XUL").exists() {
         return Web::Gecko;
     }
-    Web::WebKit
+    if contents.join("MacOS/app_mode_loader").exists() || says(&contents.join("Info.plist"), b"CrAppMode") {
+        return Web::Chromium { browser: false };
+    }
+    let mut left = FOLDERS;
+    match renders(&contents, false, &mut left) {
+        Some(browser) => Web::Chromium { browser },
+        None if left == 0 => Web::Chromium { browser: true },
+        None => Web::WebKit,
+    }
+}
+
+/// Folders of an app that are looked through for that helper, at most (one with more counts as Chromium's).
+const FOLDERS: usize = 1000;
+
+/// Whether a folder of an app holds the helper app that draws Chromium's pages, and then whether it lies in a framework.
+fn renders(dir: &Path, framework: bool, left: &mut usize) -> Option<bool> {
+    let (mut inside, versions) = (Vec::new(), dir.file_name().is_some_and(|n| n == "Versions"));
+    *left = left.checked_sub(1)?;
+    for e in std::fs::read_dir(dir).ok()?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.ends_with(" Helper (Renderer).app") || name == "QtWebEngineProcess.app" {
+            return Some(framework && name != "QtWebEngineProcess.app");
+        }
+        // (A link leads to one of the others.)
+        let enter = versions || ["Contents", "Frameworks", "Helpers", "Versions"].contains(&name.as_str()) || name.ends_with(".framework") || name.ends_with(".app");
+        if enter && e.file_type().is_ok_and(|t| t.is_dir()) {
+            inside.push((e.path(), name.ends_with(".framework")));
+        }
+    }
+    inside.into_iter().find_map(|(path, its)| renders(&path, framework || its, left))
+}
+
+/// Whether these bytes are in a file (as keys are in either kind of Info.plist), of its first megabyte.
+fn says(file: &Path, what: &[u8]) -> bool {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    let read = std::fs::File::open(file).and_then(|f| f.take(1 << 20).read_to_end(&mut bytes));
+    read.is_ok() && bytes.windows(what.len()).any(|w| w == what)
 }
 
 #[cfg(test)]
@@ -254,9 +336,63 @@ mod tests {
     }
 
     #[test]
+    fn what_is_looked_at_scrolls_wherever_a_part_of_the_page_stays() {
+        let element = ax::some_element(1);
+        // Links down the left side, a row of buttons at the bottom, pictures between them.
+        let watched = |links: i32, pictures: i32, buttons: i32| {
+            let mut els = vec![el("AXWebArea", WINDOW, None)];
+            els.extend((0..links).map(|k| el("AXLink", Rect::new(100, 110 + 14 * k, 280, 120 + 14 * k), Some(0))));
+            els.extend((0..pictures).map(|k| el("AXImage", Rect::new(320, 110 + 30 * k, 1000, 130 + 30 * k), Some(0))));
+            els.extend((0..buttons).map(|k| el("AXButton", Rect::new(300 + 60 * k, 760, 350 + 60 * k, 790), Some(0))));
+            els.iter_mut().for_each(|e| e.element = Some(element.clone()));
+            to_watch(&els).iter().map(|w| w.at).collect::<Vec<_>>()
+        };
+        let scrolls = |at: &Rect| at.left == 320;
+        for (links, pictures, buttons) in [(40, 8, 0), (12, 20, 6), (0, 20, 0), (40, 3, 4), (2, 3, 12)] {
+            let at = watched(links, pictures, buttons);
+            assert!(at.len() == WATCHED && at.iter().any(scrolls), "{links} links, {pictures} pictures, {buttons} buttons: {at:?}");
+        }
+        assert_eq!((watched(1, 0, 0).len(), watched(0, 0, 0).len()), (1, 0));
+    }
+
+    #[test]
     fn a_page_that_told_nothing_is_asked_again_soon_then_like_any() {
         let waits: Vec<_> = (0..5).map(|n| again(n).map(|d| d.as_secs())).collect();
         assert_eq!(waits, [None, Some(1), Some(2), Some(4), None]);
+    }
+
+    #[test]
+    fn an_app_that_never_tells_of_its_pages_is_asked_ever_less_and_then_left_until_its_window_changes() {
+        let (t, window) = (Instant::now(), (5, 1000, 700, 40));
+        let mut asking = Asking::default();
+        // Every tenth of a second for ten minutes, the seconds at which it is asked.
+        let asked = |asking: &mut Asking, from: u64, window: AskedFor| {
+            (from * 10..(from + 600) * 10).filter(|k| asking.due(window, t + Duration::from_millis(100 * k))).map(|k| k / 10).collect::<Vec<_>>()
+        };
+        assert_eq!(asked(&mut asking, 0, window), [0, 5, 15, 35]);
+        // It has another tab, another size, another window is in front: once each.
+        assert_eq!(asked(&mut asking, 600, (5, 1000, 700, 44)), [600]);
+        assert_eq!(asked(&mut asking, 1200, (5, 1200, 700, 44)), [1200]);
+        assert_eq!(asked(&mut asking, 1800, (6, 1200, 700, 44)), [1800]);
+        // One that changes all the time: every two minutes.
+        let changing = (24_000u64..30_000).filter(|k| asking.due((6, 1200, 700, *k as usize), t + Duration::from_millis(100 * k))).count();
+        assert_eq!(changing, 5);
+    }
+
+    #[test]
+    fn a_page_that_is_gone_again_is_asked_for_at_once_but_not_at_every_turn() {
+        let (t, window) = (Instant::now(), (5, 1000, 700, 40));
+        let at = |ms: u64| t + Duration::from_millis(ms);
+        let mut asking = Asking::default();
+        assert!(asking.due(window, at(0)));
+        asking.answered();
+        assert!(asking.due(window, at(400_000)), "for the same window, too");
+        // There, gone, there, gone, every second.
+        let asked = (400u64..460).filter(|s| {
+            asking.answered();
+            asking.due(window, at(s * 1000 + 500))
+        });
+        assert_eq!(asked.count(), 11);
     }
 
     #[test]
@@ -271,10 +407,25 @@ mod tests {
         };
         let browser = app("Browser.app", &["Frameworks/Browser Framework.framework/Helpers/Browser Helper (Renderer).app"]);
         let electron = app("Chat.app", &["Frameworks/Electron Framework.framework", "Frameworks/Chat Helper (Renderer).app"]);
+        // The same framework as installed: under its version. A view of its own for its pages, one app further in. Qt's.
+        let versions = app("Versions.app", &["Frameworks/Browser Framework.framework/Versions/200.0/Helpers/Browser Helper (Renderer).app"]);
+        let meet = app("Meet.app", &["Helpers/Meet View.app/Contents/Frameworks/Meet Helper (Renderer).app"]);
+        let cards = app("Cards.app", &["Frameworks/QtWebEngineCore.framework/Versions/A/Helpers/QtWebEngineProcess.app"]);
+        // Web apps that a browser installed: told by their starter, or by what the Info.plist says.
+        let player = app("Player.app", &["MacOS"]);
+        std::fs::write(player.join("Contents/MacOS/app_mode_loader"), "").unwrap();
+        let radio = app("Radio.app", &["MacOS"]);
+        std::fs::write(radio.join("Contents/Info.plist"), "<key>CrAppModeShortcutName</key><string>Radio</string>").unwrap();
         let fox = app("Fox.app", &["MacOS/XUL"]);
-        let mail = app("Mail.app", &["MacOS", "Frameworks/Other.framework"]);
-        let found = [&browser, &electron, &fox, &mail, &root.join("none.app")].map(|b| web_of(b));
+        let mail = app("Mail.app", &["MacOS", "Frameworks/Other.framework/Versions/A/Resources"]);
+        std::fs::write(mail.join("Contents/Info.plist"), "<key>CFBundleName</key><string>Mail</string>").unwrap();
+        // One with more in it than is looked through: what it is can't be told.
+        let many: Vec<String> = (0..FOLDERS).map(|k| format!("Frameworks/F{k}.framework")).collect();
+        let huge = app("Huge.app", &many.iter().map(String::as_str).collect::<Vec<_>>());
+        let of = |bundles: &[&std::path::PathBuf]| bundles.iter().map(|b| web_of(b)).collect::<Vec<_>>();
+        let found = (of(&[&browser, &versions, &huge]), of(&[&electron, &meet, &cards, &player, &radio]), of(&[&fox]), of(&[&mail, &root.join("none.app")]));
         std::fs::remove_dir_all(&root).unwrap();
-        assert_eq!(found, [Web::Chromium { browser: true }, Web::Chromium { browser: false }, Web::Gecko, Web::WebKit, Web::WebKit]);
+        let chromium = |browser| Web::Chromium { browser };
+        assert_eq!(found, (vec![chromium(true); 3], vec![chromium(false); 5], vec![Web::Gecko], vec![Web::WebKit; 2]));
     }
 }

@@ -68,8 +68,9 @@ const MARGIN: f64 = 2.0;
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
 /// exactly makes Windows report a full-screen app (`SHQueryUserNotificationState` says busy,
 /// so notifications are held back); one pixel less avoids that. That row is taskbar, which the
-/// companions only stand on.
-const INSET: i32 = 1;
+/// companions only stand on. macOS has nothing of the kind, and without a Dock at the bottom they stand on the very
+/// edge of the screen, so there none is.
+const INSET: i32 = if cfg!(windows) { 1 } else { 0 };
 
 /// The cursor's moves over an overlay that ignores the mouse reach its page at most this often.
 const FEED_EVERY: Duration = Duration::from_millis(33);
@@ -163,7 +164,7 @@ pub enum Halves {
 /// - `COMPANIONS_DEBUG_COMPANIONS`: who is on screen per monitor, primary first, monitors
 ///   separated by `;` (for example `clawd,chrome,terminal,explorer;chrome`).
 /// - `COMPANIONS_POLL_MS`: how often the tracker samples the cursor (default 8 ms).
-/// - `COMPANIONS_INSET`: pixels left uncovered at each monitor's bottom edge (default 1).
+/// - `COMPANIONS_INSET`: pixels left uncovered at each monitor's bottom edge (default 1 on Windows, 0 on macOS).
 /// - `COMPANIONS_DEBUG_FPS`: another frame-rate cap than the page's 60 (for measurements).
 /// - `COMPANIONS_DEBUG_SPLIT`: `1` shows every monitor as two overlays (left and right half), or a
 ///   file path: split while that file exists (`left` or `right` in it: only that half).

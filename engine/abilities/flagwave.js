@@ -19,7 +19,7 @@ import { EMPTY } from './weapons.js';
 
 const AGAIN = 4 * 60000;               // a friend gets a flag at most once in this long (ms), at normal activity
 const NEAR = 60;                       // from it to a friend, at most (its pixels)
-const WIDE = 23, TALL = 9, TAIL = 6;   // the cloth rolled out, and how much of it is its pointed end
+const WIDE = 21, TALL = 9, TAIL = 5;   // the cloth rolled out, and how much of it is its pointed end
 const UP = 3.05;                       // its arm straight up, nearly
 const WORD = 'LISP';
 
@@ -28,21 +28,21 @@ function bannerProp(me) {
   const flag = { kind: 'banner', owner: me, out: 0, wind: 0, drawFront(now) {
     const ctx = env.ctx, s = me.s, h = handPoint(me, 'R'), side = me.face, X = Math.round(h.x - s / 2), Y = Math.round(h.y - s / 2);
     const color = k => me.look.color(k, 0, 0, now), cell = (c, r, w, tall, col) => { ctx.fillStyle = col; ctx.fillRect(X + c * s, Y + r * s, w * s, tall * s); };
-    cell(0, -14, 1, 16, color('@O'));
+    cell(0, -12, 1, 14, color('@O'));
     cell(0, 1, 1, 1, color('@o'));
-    cell(0, -15, 1, 1, '#F0CE68');
+    cell(0, -13, 1, 1, '#F0CE68');
     const n = Math.round(WIDE * flag.out), ripple = c => Math.round(1.4 * flag.wind * Math.sin(c * 0.45 - now / 130) * Math.min(1, c / 7));
     for (let c = 1; c <= n; c++) {
       const cut = Math.max(0, Math.ceil((c - (n - TAIL)) * TALL / 2 / TAIL)), dy = ripple(c), rows = TALL - 2 * cut;
       if (rows <= 0) continue;
-      cell(side * c, -14 + cut + dy, 1, rows, color(ripple(c + 2) > ripple(c - 2) ? '@F' : ripple(c + 2) < ripple(c - 2) ? '@f' : '@m'));
+      cell(side * c, -12 + cut + dy, 1, rows, color(ripple(c + 2) > ripple(c - 2) ? '@F' : ripple(c + 2) < ripple(c - 2) ? '@f' : '@m'));
     }
     // The word, letter by letter on the ripples, always the right way round.
     let c0 = 2;
     for (const ch of WORD) {
       if (side > 0 ? c0 + 3 <= n - 2 : c0 >= 0 && WIDE - TAIL - (c0 - 1) <= n) {
         const at = side > 0 ? c0 : c0 - WIDE + TAIL - 2;
-        drawText(ctx, ch, X + at * s, Y + (-12 + ripple(Math.abs(at) + 1)) * s, s, color('@w'));
+        drawText(ctx, ch, X + at * s, Y + (-10 + ripple(Math.abs(at) + 1)) * s, s, color('@w'));
       }
       c0 += 4;
     }
@@ -105,7 +105,7 @@ export async function waving([g, gO]) {
     });
     me.jump = 0;
     await wavesToo;
-    if (little) fx.heart((me.x + o.x) / 2, me.y - 20 * s, s);
+    if (little) fx.heart((me.x + o.x) / 2, me.y - 17 * s, s);
     p.eyes = 'center';
     await animate(420, g, t => { flag.out = lerp(1, 0.35, t); flag.wind = 1 - t; if (little) little.up = 1 - clamp(t * 1.5, 0, 1); });
   } finally {

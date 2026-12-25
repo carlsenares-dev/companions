@@ -25,13 +25,14 @@ const kinds = { bit, clawd, dachshund, jellyfish, lamp };
 test('a row for each moment, with what its kind of body does by itself on', () => {
   for (const [name, source] of Object.entries(kinds)) {
     const made = design(source), floats = source.kind === 'floats', all = rows(source);
-    assert.deepEqual(all.map(({ as }) => as), floats ? ['fly', 'travel', 'sleep', 'attack', 'idle', 'pointer'] : ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'pointer'], name);
+    assert.deepEqual(all.map(({ as }) => as), floats ? ['fly', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'] : ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'], name);
     for (const { as, on, several, tiles, waits } of all) {
       const does = [made.moves[as] ?? (several ? [] : null)].flat();
       assert.deepEqual(on, as === 'travel' && !does.length ? [GENERAL] : does, `${name}: ${as}`);
       assert.deepEqual(tiles.filter(one => one.on).length, on.length, `${name}: ${as}, each of them has a tile`);
       assert.deepEqual(waits, []);
-      assert.equal(several, ['travel', 'idle'].includes(as));
+      assert.equal(several, ['travel', 'idle', 'dance'].includes(as));
+      if (as === 'dance') assert.deepEqual([on, tiles], [[], []], 'the ready dances are in its settings');
     }
   }
   assert.equal(jellyfish.kind, 'floats'); assert.equal(clawd.kind, 'legs');
@@ -176,7 +177,7 @@ test('of the moves there are, few enough stand in front of "More", and each one 
     const front = tiles.filter(one => !one.more && one.id !== null && one.id !== GENERAL), behind = tiles.filter(one => one.more);
     assert.ok(front.length <= 6 && front.length + behind.length <= 40, `${name}, ${as}: ${front.length} and ${behind.length}`);
     // (With the pointer, and for how it looks when it flies, there are so few that all of them stand in front.)
-    assert.deepEqual([behind.length > 0, opens, tiles.slice(tiles.length - behind.length)], [!['pointer', 'fly'].includes(as), false, behind], `${name}, ${as}: the others come after them`);
+    assert.deepEqual([behind.length > 0, opens, tiles.slice(tiles.length - behind.length)], [!['pointer', 'fly', 'dance'].includes(as), false, behind], `${name}, ${as}: the others come after them`);
     if (as === 'idle') assert.ok(tiles.every(({ mood }) => mood), `${name}: ${ids(tiles.filter(({ mood }) => !mood))}`);
   }
   const far = click(clawd, 'idle', 'constellation');

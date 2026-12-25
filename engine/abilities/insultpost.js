@@ -22,7 +22,7 @@ import { RUDEST, insult, lookAs, openScroll } from './insultscroll.js';
 import { writeOne } from './poisonpen.js';
 
 const AGAIN = 2.5 * 60000;           // at most once in this long (ms), at normal activity
-const ROOM = 7;                      // for his paper between him and a friend (his pixels)
+const ROOM = 6;                      // for his paper between him and a friend (his pixels)
 const STEAM = ['#FFFFFF', '#F1ECE4', '#E2DAD0'];
 
 // The top of its head, whatever it's drawn like, and a place above it for a bubble.
@@ -37,7 +37,7 @@ async function goTo(gR, F) {
   const spot = beside(F, Math.sign(R.x - F.x) || 1);
   if (!spot) return false;
   const q = spot.ledge.geom(), away = Math.sign(q.x1 + spot.dx - F.x) || 1, x = q.x1 + spot.dx + away * ROOM * R.s;
-  if (x > q.x1 + 9 * R.s && x < q.x2 - 9 * R.s) spot.dx = x - q.x1;         // a little further off: there's his paper between them
+  if (x > q.x1 + 7 * R.s && x < q.x2 - 7 * R.s) spot.dx = x - q.x1;         // a little further off: there's his paper between them
   await travelTo(spot, gR);
   if (!sameSurface(R, F)) return false;
   lookAs(R, 'up', Math.sign(F.x - R.x) || 1);
@@ -68,10 +68,10 @@ async function dictate(gR, gF, level) {
     const words = swearing(gF, gF.me, () => overHead(gF.me), 2 + level, 900);
     words.catch(() => {});
     R.pose.eyes = 'down';
-    await animate(500, gR, t => { scroll.rows = 5 * Math.min(1, t * 2); scroll.ink = t; });
+    await animate(500, gR, t => { scroll.rows = 4 * Math.min(1, t * 2); scroll.ink = t; });
     await words;
     R.pose.eyes = 'center';
-    await animate(160, gR, t => { scroll.rows = 5 * (1 - t); });
+    await animate(160, gR, t => { scroll.rows = 4 * (1 - t); });
   } finally { scroll.close(); }
 }
 
@@ -79,7 +79,7 @@ async function dictate(gR, gF, level) {
 async function readOut(gR, words, ms = 1300) {
   const R = gR.me, scroll = openScroll(R);
   try {
-    await animate(200, gR, t => { scroll.rows = 5 * t; });
+    await animate(200, gR, t => { scroll.rows = 4 * t; });
     lookAs(R, 'upshout', R.face);
     await say(gR, words, ms);
     lookAs(R, 'up', R.face);

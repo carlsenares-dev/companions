@@ -53,12 +53,12 @@ use super::super::spots::{
 };
 use super::super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use super::DOCK_ID;
-use self::ax::{Element, Program};
+use self::ax::{Application, Element, Program};
 use self::controls::{Depth, Turn, Walk};
 use self::dock::{Dock, Shows};
 use self::icons::InSight;
 use self::observe::{Heard, Observer};
-use self::page::{Area, Glance, Watched, Web};
+use self::page::{Area, Asking, Glance, Watched, Web};
 
 /// Points per pixel of a companion at the default size: a Mac's desktop units are points and
 /// its overlays' logical pixels too (`Monitor::scale` 1).
@@ -156,7 +156,7 @@ struct Found {
     /// Per window: its spots and where it was when they were found.
     windows: HashMap<u64, Placed>,
     desktop: Vec<Spot>,
-    /// The Dock while it shows: its frame and its icons.
+    /// The Dock while it shows or slides: its frame, and its icons while it holds still.
     dock: Option<(Rect, Vec<Spot>)>,
     /// Windows that show web content (which one is in front, the snapshot says).
     web: Vec<WebWindow>,
@@ -196,7 +196,7 @@ impl Apps {
 
     /// Puts into the snapshot the spots as `spots::choose` keeps them: those of its windows
     /// moved with them (a window that changed size has none until it was looked at again), the
-    /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows.
+    /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows or slides.
     pub(super) fn place(&self, snapshot: &mut Snapshot) {
         let found = Arc::clone(&self.shared.lock().found);
         place(&found, snapshot, &self.control.rules());
@@ -336,9 +336,10 @@ fn run_loop_for(wait: Duration, until_heard: bool) {
 
 /// What the thread keeps about one app between looks.
 struct App {
-    element: Element,
+    element: Application,
     program: Program,
     web: Web,
+    asking: Asking,
     /// Its window elements by CGWindowID, as last listed.
     windows: HashMap<u32, Element>,
     listed: Option<Instant>,
@@ -358,8 +359,9 @@ impl App {
 
     fn new(pid: u32, program: Program) -> App {
         App {
-            element: ax::application(pid),
+            element: Application::new(pid),
             web: page::web_of(&program.path),
+            asking: Asking::default(),
             program,
             windows: HashMap::new(),
             listed: None,
@@ -381,8 +383,7 @@ impl App {
             return Ok(None);
         }
         self.listed = Some(now);
-        let list = ax::attr(&self.element, ax::Name::Windows)?;
-        self.windows = matched(ax::elements(Some(&list)).into_iter().map(|w| (ax::window_id(&w), w)), on_screen);
+        self.windows = matched(self.element.windows()?.into_iter().map(|w| (ax::window_id(&w), w)), on_screen);
         Ok(self.windows.get(&id).cloned())
     }
 
@@ -422,9 +423,10 @@ struct Seen {
     /// Looks so far: a new window is looked at again soon.
     looks: u32,
     read: Option<Instant>,
-    /// The last walk stopped early; web areas it met and didn't enter.
+    /// The last walk stopped early; web areas it met and didn't enter; its app was asked for them.
     cut_short: bool,
     web: u32,
+    asked: bool,
 }
 
 impl Seen {
@@ -448,6 +450,7 @@ impl Seen {
             read: None,
             cut_short: false,
             web: 0,
+            asked: false,
         }
     }
 
@@ -469,10 +472,28 @@ impl Seen {
         }
         if let Some(p) = &mut self.page {
             go(&mut p.parts);
-            if let Some(w) = &mut p.watched {
+            for w in &mut p.watched {
                 w.at = shift(&w.at, dx, dy);
             }
         }
+    }
+
+    /// Whether what was read earlier stays when a new walk through it found `read` elements: when
+    /// it stopped early, having found less than one before that didn't (its app was busy for a
+    /// moment). Once: if the next one stops early too, there is only that much to know.
+    fn keeps(&mut self, read: usize, cut_short: bool) -> bool {
+        let keep = cut_short && !self.cut_short && read < self.parts.len();
+        if keep {
+            (self.cut_short, self.looks) = (true, 1);
+        }
+        keep
+    }
+
+    /// Whether it is looked at again soon: once after its first look (it may still have been
+    /// opening), and a few times while that stopped early or its app was just asked for its page.
+    fn settling(&self, now: Instant) -> bool {
+        let soon = if self.cut_short || self.asked { 3 } else { 1 };
+        (1..=soon).contains(&self.looks) && due(self.looked, SETTLE, now)
     }
 
     /// The places among its elements and those of its page.
@@ -515,13 +536,33 @@ struct Page {
     /// What of it shows; empty until it was read, and while it scrolls.
     parts: Vec<Part>,
     read: Option<Instant>,
-    /// How often in a row a read found nothing.
+    /// How often in a row a read found nothing, and how often the app didn't answer in time.
     misses: u32,
-    watched: Option<Watched>,
+    strikes: u32,
+    rest_until: Option<Instant>,
+    watched: Vec<Watched>,
     glanced: Option<Instant>,
     scroll: Scroll,
     changed: bool,
     cost: Cost,
+}
+
+impl Page {
+    /// The app didn't answer in time (a page too large to search in a quarter of a second, or a busy
+    /// one): it isn't read again for a while, longer each time in a row. What is known stays until it moves.
+    fn strike(&mut self, now: Instant) {
+        self.strikes = self.strikes.saturating_add(1);
+        self.rest_until = Some(now + backoff(self.strikes));
+    }
+
+    /// What a glance at it said. Also after a single jump, which leaves its places at first, it is
+    /// read as soon as it holds still: they are somewhere else now.
+    fn saw(&mut self, glance: Glance, now: Instant, quiet: Duration) {
+        if glance == Glance::Moved {
+            self.scroll.heard(now, quiet);
+        }
+        self.changed |= glance != Glance::Still;
+    }
 }
 
 /// A text view whose visible lines are read again and again.
@@ -560,6 +601,8 @@ struct Stats {
     looks: u32,
     reads: u32,
     pages: u32,
+    /// How often an app was asked for its pages.
+    asks: u32,
     failures: u32,
     dock_looks: u32,
     desktop_looks: u32,
@@ -577,7 +620,7 @@ struct Looker {
     /// The windows on screen in the snapshot of this pass.
     on_screen: HashSet<u64>,
     /// Finder (desktop icons) and the Dock, found by bundle id.
-    finder: Option<(Element, Program)>,
+    finder: Option<(Application, Program)>,
     finder_sought: Option<Instant>,
     desktop: Vec<Spot>,
     desktop_looked: Option<Instant>,
@@ -766,12 +809,14 @@ impl Looker {
         }
     }
 
-    /// Pages count only while their window is in front: those of all others go, however far behind they are.
+    /// Pages count only while their window is in front and their app's pages are on: all others go,
+    /// however far behind they are, also while their app is left alone.
     fn leave_pages(&mut self, front: Option<u64>) {
         let measure = Measure { unit: 1.0, size: self.size };
-        for (_, seen) in self.seen.iter_mut().filter(|(id, s)| Some(**id) != front && s.page.is_some()) {
-            seen.page = None;
-            if let Some(app) = self.apps.get(&seen.pid) {
+        for (id, seen) in self.seen.iter_mut().filter(|(_, s)| s.page.is_some()) {
+            let Some(app) = self.apps.get(&seen.pid) else { continue };
+            if Some(*id) != front || !app.pages_on(&self.rules) {
+                seen.page = None;
                 seen.places(measure, &app.program, find(self.parts, seen.depth));
             }
         }
@@ -799,7 +844,7 @@ impl Looker {
         if !resized {
             seen.go_to(&w.bounds);
         }
-        let settling = seen.looks == 1 && due(seen.looked, SETTLE, now);
+        let settling = seen.settling(now);
         let deeper = depth == Depth::All && seen.depth == Depth::Fields;
         let look = still && (seen.walk.is_some() || resized || deeper || settling || due(seen.looked, controls_every, now));
         let read = !resized
@@ -810,7 +855,38 @@ impl Looker {
         } else if read {
             self.read(w, changed, false);
         }
+        if front && still && !resized {
+            self.ask(w);
+        }
         self.page(w, front, still && !resized, cadence);
+    }
+
+    /// Asks an app of Chromium's to tell of its pages: only while they are switched on, and when its
+    /// window in front was read and has none. (What nobody watches isn't looked at: `step`.)
+    fn ask(&mut self, w: &AppWindow) {
+        let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
+        if !matches!(app.web, Web::Chromium { .. }) || !app.pages_on(&self.rules) || !self.parts.edges {
+            return;
+        }
+        if seen.web > 0 {
+            app.asking.answered();
+            seen.asked = false;
+            return;
+        }
+        let read = seen.walk.is_none() && seen.depth == Depth::All && !seen.parts.is_empty();
+        let now = Instant::now();
+        if !read || !app.asking.due((w.id, w.bounds.width(), w.bounds.height(), seen.parts.len()), now) {
+            return;
+        }
+        self.stats.asks += 1;
+        // It is there a moment later: the window is looked at again soon.
+        (seen.looked, seen.looks, seen.asked) = (Some(now), 1, true);
+        if let Err(e) = app.element.ask_for_pages() {
+            self.stats.failures += 1;
+            if ax::timed_out(e) {
+                app.strike();
+            }
+        }
     }
 
     /// The web page a window shows: read, looked at to see it move, or let go, as `page_step` says.
@@ -832,19 +908,25 @@ impl Looker {
         let page = seen.page.get_or_insert_with(Page::default);
         let moving = page.scroll.moving(now, cadence.page_quiet);
         let every = if moving.is_some() || self.control.anyone_in(&area.view) { GLANCE } else { GLANCE_IDLE };
-        if let Some(watched) = page.watched.as_mut().filter(|_| due(page.glanced, every * factor(self.control.pace()), now)) {
+        if !page.watched.is_empty() && due(page.glanced, every * factor(self.control.pace()), now) {
             page.glanced = Some(now);
-            match watched.glance() {
-                Ok(Glance::Still) => {}
-                Ok(Glance::Moved) => page.scroll.heard(now, cadence.page_quiet),
-                Ok(Glance::Changed) => page.changed = true,
-                Err(_) => return app.strike(),
+            match page::glance(&mut page.watched) {
+                Ok(glance) => page.saw(glance, now, cadence.page_quiet),
+                // No answer (another tab is in front, or the page hangs): where its places are now nobody knows.
+                Err(_) => {
+                    app.strike();
+                    seen.page = None;
+                    return seen.places(measure, &app.program, find);
+                }
             }
         }
         // One that told nothing may still be building it: asked again soon.
         let since = page.read.map(|t| now.duration_since(t)).filter(|d| page::again(page.misses).is_none_or(|soon| *d < soon));
-        match page_step(true, since, page.changed, page.scroll.moving(now, cadence.page_quiet), cadence) {
+        // One that takes long to read is read less often.
+        let changed = page.changed && since.is_some_and(|d| d >= page.cost.time * 10);
+        match page_step(true, since, changed, page.scroll.moving(now, cadence.page_quiet), cadence) {
             PageStep::Off | PageStep::Keep => return,
+            PageStep::Read if page.rest_until.is_some_and(|t| now < t) => return,
             PageStep::Scrolling if page.parts.is_empty() => return,
             PageStep::Scrolling => {
                 page.parts.clear();
@@ -858,11 +940,12 @@ impl Looker {
                     Ok(els) => {
                         page.cost = Cost { elements: els.len(), ..Cost::default() };
                         page.cost.add(before);
+                        page.strikes = 0;
                         page.misses = if els.len() > 1 { 0 } else { page.misses.saturating_add(1) };
                         page.watched = page::to_watch(&els);
                         page.parts = if els.len() > 1 { controls::parts(&els, &area.view) } else { Vec::new() };
                     }
-                    Err(e) if ax::timed_out(e) => return app.strike(),
+                    Err(e) if ax::timed_out(e) => return page.strike(now),
                     // Another page is there now: the window's next look finds it.
                     Err(_) => {
                         (seen.page, seen.area, seen.looked) = (None, None, None);
@@ -952,6 +1035,9 @@ impl Looker {
             app.strike();
         } else {
             app.strikes = 0;
+        }
+        if seen.keeps(walk.els.len(), walk.cut_short) {
+            return;
         }
         (seen.cut_short, seen.web, seen.cost) = (walk.cut_short, walk.web, walk.cost);
         seen.parts = controls::parts(&walk.els, &w.bounds);
@@ -1095,7 +1181,7 @@ impl Looker {
     fn find_finder(&mut self, now: Instant) {
         if self.finder.is_none() && due(self.finder_sought, FIND_AGAIN, now) {
             self.finder_sought = Some(now);
-            self.finder = ax::pid_of(icons::FINDER).map(|pid| (ax::application(pid), ax::program(pid, String::new)));
+            self.finder = ax::pid_of(icons::FINDER).map(|pid| (Application::new(pid), ax::program(pid, String::new)));
         }
     }
 
@@ -1124,7 +1210,7 @@ impl Looker {
         // While it slides, every pass; else now and then (a Dock that stays up changes only
         // when items come or go, which it says).
         let every = match dock.state {
-            Shows::Sliding => Duration::ZERO,
+            Shows::Sliding(_) => Duration::ZERO,
             _ if bar.auto_hide => DOCK_IDLE * factor(self.control.pace()),
             _ => cadence.taskbar,
         };
@@ -1158,7 +1244,7 @@ impl Looker {
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
         let dock = self.dock.as_ref().and_then(|d| match d.state {
-            Shows::Shown(frame) => Some((frame, d.spots(S))),
+            Shows::Shown(frame) | Shows::Sliding(Some(frame)) => Some((frame, d.spots(S))),
             _ => None,
         });
         Found { windows, desktop: self.desktop.clone(), dock, web }
@@ -1189,13 +1275,13 @@ impl Looker {
         let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
         let dock = self.dock.as_ref().map(|d| match d.state {
             Shows::Hidden => "hidden",
-            Shows::Sliding => "sliding",
+            Shows::Sliding(_) => "sliding",
             Shows::Shown(_) => "shown",
         });
         let entry = serde_json::json!({
             "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "rules": self.rules, "trusted": (!self.paused).then_some(self.trusted),
             "calls": tally.calls, "ax_ms": ms(tally.time), "slowest_ms": ms(tally.slowest), "timeouts": tally.timeouts,
-            "looks": self.stats.looks, "reads": self.stats.reads, "pages": self.stats.pages, "failures": self.stats.failures,
+            "looks": self.stats.looks, "reads": self.stats.reads, "pages": self.stats.pages, "asks": self.stats.asks, "failures": self.stats.failures,
             "dock_looks": self.stats.dock_looks, "desktop_looks": self.stats.desktop_looks,
             "desktop": self.desktop.len(), "desktop_shown": self.in_sight.shown, "dock": dock, "resting": resting,
             "windows": windows,

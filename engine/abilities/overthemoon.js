@@ -13,9 +13,9 @@ import { arcHeight } from './bounce.js';
 import { ding } from './cowbell.js';
 import { DUST } from './farmhop.js';
 
-const R = 7;                     // the moon, its middle to its edge (her pixels)
-const OVER = 12;                 // how far her hooves clear its top
-const HIGH = 30;                 // how high the leap goes above the higher end
+const R = 6;                     // the moon, its middle to its edge (her pixels)
+const OVER = 9;                  // how far her hooves clear its top
+const HIGH = 25;                 // how high the leap goes above the higher end
 
 // Her leap goes slowly past the top: t (0..1) along the arc for t of the time.
 const hang = t => t + 0.09 * Math.sin(2 * Math.PI * t);
@@ -65,9 +65,9 @@ export default {
         if (!rang && u > peak - 0.05) { rang = true; ding(me, 3); p.eyes = 'closed'; }
         if (now > next) {                                          // stars in her wake
           next = now + 70;
-          const y = me.y - me.jump - 8 * me.s;
-          motes(me, me.x - dir * 12 * me.s, y, moon.light, { n: 1, spread: 5, rise: -2, life: 700 });
-          if (Math.random() < 0.3) glint(me, me.x - dir * rand(12, 18) * me.s, y + rand(-5, 5) * me.s, { arm: 2, life: 600 });
+          const y = me.y - me.jump - 6 * me.s;
+          motes(me, me.x - dir * 9 * me.s, y, moon.light, { n: 1, spread: 5, rise: -2, life: 700 });
+          if (Math.random() < 0.3) glint(me, me.x - dir * rand(9, 14) * me.s, y + rand(-4, 4) * me.s, { arm: 2, life: 600 });
         }
       });
       // Thump.
@@ -76,8 +76,8 @@ export default {
       Object.assign(p, { legs: 'stand', stride: 0, tail: 0, eyes: 'center' });
       pulse(me, 'sideSquash');
       ding(me);
-      fx.burst(me.x - 6 * me.s, me.y, me.s, DUST, 6, 8, 0, 380);
-      fx.burst(me.x + 6 * me.s, me.y, me.s, DUST, 6, 8, 0, 380);
+      fx.burst(me.x - 5 * me.s, me.y, me.s, DUST, 6, 8, 0, 380);
+      fx.burst(me.x + 5 * me.s, me.y, me.s, DUST, 6, 8, 0, 380);
       await wait(200, g);
       // The moon goes down again.
       const light = moonOf(me);

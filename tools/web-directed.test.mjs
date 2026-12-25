@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { startLive, design } from './live-runtime.mjs';
 import { loadWanted } from '../engine/abilities.js';
 import { duelOn } from '../engine/duel.js';
-import { dance } from '../engine/together.js';
+import * as theGames from '../engine/together.js';
 import { createMade } from '../web/made.js';
 import { goTo, party, putAt } from '../web/directed.js';
+import { sender } from './lib/comes-later.mjs';
 import { PLAYED } from './lib/hostile-designs.mjs';
 
 class Element { constructor(name, left) { Object.assign(this, { name, left }); } getBoundingClientRect() { return { left: this.left }; } }
@@ -24,7 +25,7 @@ async function start(ids, { surfaces = [BOX, OTHER], options = {}, ...rest } = {
   live = await startLive({ designs: Object.fromEntries([...new Set(['bit', 'clawd', ...ids])].map(id => [id, design(id)])), surfaces, ...rest,
     options: { companions: ids, checkInitialSpots: true, gatherings: 'never', ...options } });
   const { runtime } = live, events = [];
-  const page = { runtime, dance, events, emit: (name, e) => events.push([name, e]), world: { startIds: el => [el.name + ':top', el.name + ':h'] },
+  const page = { runtime, events, emit: (name, e) => events.push([name, e]), world: { startIds: el => [el.name + ':top', el.name + ':h'] },
     showMe: (id, key, { step }) => runtime.showMe.run(id, key, { step }) };
   return { page, me: id => runtime.inspect.all[id], put: (id, place, newest = () => true) => putAt(page, id, place, newest) };
 }
@@ -273,6 +274,68 @@ test('two in a duel go on with it, and those who watch it come', async () => {
   await live.until(() => dancers().length === 4, 4000);
   assert.deepEqual([dancers().length, duelOn(), 'value' in seen], [4, null, false], 'once it is decided, both dance too');
   assert.deepEqual(live.errors, []);
+});
+
+test('until the dancing is here everybody goes on with what they do, then all dance; the time counts from the first beat', async () => {
+  const host = sender(theGames), { page } = await start(FOUR, { options: calm, together: host.from });
+  await live.until(() => live.cast.every(me => me.idle));
+  const runs = live.cast.map(me => me.living), seen = watch(party(page, { ms: 3000 }));
+  await live.step(600);                                          // (much longer than the five seconds with nobody dancing)
+  assert.deepEqual([host.asked.length, seen, page.events, dancers()], [1, {}, [], []]);
+  assert.ok(live.cast.every((me, i) => me.living === me.gen && runs[i] === me.living), 'nobody was taken from its life');
+  assert.deepEqual(await Promise.race([party(page), null]), null, 'a second call waits for the same one');
+  host.arrive();
+  await live.step(6);
+  assert.deepEqual([dancers().sort(), page.events], [[...FOUR].sort(), [['party', { on: true }]]]);
+  await live.step(70);
+  assert.equal('value' in seen, false, 'still on after two seconds');
+  await live.until(() => 'value' in seen, 60);
+  assert.deepEqual([seen.value.sort(), live.errors], [[...FOUR].sort(), []]);
+});
+
+test('a party ended while the dancing loads has nobody dance, and the next one has', async () => {
+  const host = sender(theGames), { page } = await start(['bit', 'clawd'], { options: calm, together: host.from });
+  await live.until(() => live.cast.every(me => me.idle));
+  const seen = watch(party(page));
+  await live.step(5);
+  assert.deepEqual(await settled(party(page, false)), { value: [] });
+  host.arrive();
+  await live.step(30);
+  assert.deepEqual([seen, page.events, dancers()], [{ value: [] }, [], []]);
+  const next = watch(party(page, { ms: 2000 }));
+  await live.until(() => dancers().length === 2, 100);
+  await live.until(() => 'value' in next, 120);
+  assert.deepEqual([next.value.sort(), host.asked.length], [['bit', 'clawd'], 1]);
+});
+
+test('where the dancing can\'t be had a party is over with nobody having danced, and the next one asks for it again', async t => {
+  const warn = console.warn, said = [];
+  console.warn = (...words) => { said.push(words.join(' ')); };
+  t.after(() => { console.warn = warn; });
+  const host = sender(theGames), { page } = await start(['bit', 'clawd'], { options: calm, together: host.from });
+  await live.until(() => live.cast.every(me => me.idle));
+  for (const asked of [1, 2]) {
+    const seen = watch(party(page));
+    await live.step(5);
+    assert.equal(host.asked.length, asked);
+    host.fail();
+    await live.step(2);
+    assert.deepEqual([seen, page.events, live.errors], [{ value: [] }, [], []]);
+  }
+  assert.equal(said.length, 1);
+  const seen = watch(party(page));
+  await live.step(2);
+  host.arrive();
+  await live.until(() => dancers().length === 2, 100);
+  assert.deepEqual([dancers().sort(), 'value' in seen], [['bit', 'clawd'], false]);
+});
+
+test('party(false) with none on has the dancing brought for the next one; a visitor who wants less motion never loads it', async () => {
+  const host = sender(theGames), { page } = await start(['bit'], { options: calm, together: host.from });
+  assert.deepEqual([await settled(party(page, false)), host.asked.length], [{ value: [] }, 1]);
+  await live.stop();
+  const none = sender(theGames), still = await start(['bit'], { options: { alive: false }, together: none.from });
+  for (const options of [undefined, false]) assert.deepEqual([await settled(party(still.page, options)), none.asked.length], [{ value: [] }, 0]);
 });
 
 test('one that never begins, or is cut short by Still, a pause of less motion or the end of the page, says so', async () => {

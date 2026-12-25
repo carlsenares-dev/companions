@@ -1001,7 +1001,7 @@ fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec
         let inset = m.px(INSET);
         let Some((a, b, room)) = free(shown.left + inset, shown.right - inset, shown.top, m.s(), 0.0, m.cap(), &others, window) else { continue };
         let weight = if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD };
-        spots.push(edge(field_id(e), a, b, shown.top, room, true, weight, app));
+        spots.push(edge(stretch_id(field_id(e), shown.left + inset, a, window), a, b, shown.top, room, true, weight, app));
     }
     spots
 }
@@ -1019,6 +1019,16 @@ fn field_id(e: &Part) -> String {
 /// Any other part's place, free or by hand.
 fn edge_id(e: &Part) -> String {
     format!("edge{:x}", e.id)
+}
+
+/// The id of the free stretch of a line that begins at `x1` (the line itself at `from`): the line's
+/// own, or with how far along it begins. When a text that covers a part of the line gets longer or
+/// shorter (another song's title in a player's bar), the free stretch is another one then, and
+/// whoever stands on the line stays where they are instead of being moved along with the id
+/// (`sameLine` in engine/world.js finds the new one).
+fn stretch_id(id: String, from: i32, x1: i32, window: &Rect) -> String {
+    let along = x1 - from.max(window.left);
+    if along == 0 { id } else { format!("{id}+{along}") }
 }
 
 /// The top of the document `parts[i]` is in, if any (a web page, a page of a document): what it
@@ -1207,7 +1217,8 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
         });
         let stand_only = under || top == Top::Track || (matches!(top, Top::Button | Top::Item) && !tree.holds[i]);
         let list = if top == Top::Item { holder } else { None };
-        found.push((list, edge(edge_id(e), a, b, y, room, stand_only, top.weight() * by_length(b - a, s), app)));
+        let id = stretch_id(edge_id(e), r.left + inset, a, window);
+        found.push((list, edge(id, a, b, y, room, stand_only, top.weight() * by_length(b - a, s), app)));
     }
     // Rows: the topmost few of each list.
     found.sort_by_key(|(_, s)| (s.y, s.x1));
@@ -1305,15 +1316,13 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
         for &(_, a, b) in taken.iter().filter(|(y, ..)| (y - l.y).abs() < apart) {
             pieces = without(&pieces, a as f64, b as f64);
         }
-        // A line that is free elsewhere along it keeps that place's id for that place.
-        let mut names = usize::from(free.iter().any(|s| s.id == l.id));
         for (a, b) in pieces {
             let (a, b) = (a as i32, b as i32);
             if !long(b - a) {
                 continue;
             }
-            let id = if names == 0 { l.id.clone() } else { format!("{}+{names}", l.id) };
-            names += 1;
+            // Told by where it begins, like a free stretch (`stretch_id`).
+            let id = format!("{}+{}", l.id, a - l.x1);
             taken.push((l.y, a, b));
             out.push((l.weight, Spot { by_hand: true, ..edge(id, a, b, l.y, 0, true, 0.0, app) }));
         }
@@ -1556,8 +1565,9 @@ mod tests {
         window_spots(parts, &WINDOW, AT_5, ("app.exe", "App"), ALL)
     }
 
+    /// The free place on the line of this element, else its first one by hand.
     fn by_id<'a>(spots: &'a [Spot], id: &str) -> Option<&'a Spot> {
-        spots.iter().find(|s| s.id == id)
+        spots.iter().find(|s| s.id == id).or_else(|| spots.iter().find(|s| s.id.starts_with(&format!("{id}+"))))
     }
 
     #[test]
@@ -2041,7 +2051,48 @@ mod tests {
         // box has the rest. The box in it and the button lie less than 6 px from one of them,
         // the button's top exactly 6 px from the box's: a line of its own.
         let ids: Vec<(&str, i32, i32, i32)> = lines.iter().map(|(id, a, b, y)| (id.as_str(), *a, *b, *y)).collect();
-        assert_eq!(ids, [("edge2", 416, 996, 300), ("edge4", 24, 416, 305), ("edge5", 504, 696, 306)]);
+        assert_eq!(ids, [("edge2+412", 416, 996, 300), ("edge4+0", 24, 416, 305), ("edge5+0", 504, 696, 306)]);
+    }
+
+    #[test]
+    fn a_stretch_by_hand_is_told_by_where_it_begins() {
+        use Role::*;
+        // A bar at the bottom, and a text right above it that covers all of it, its right half, its middle, nothing.
+        let lines = |text: Option<[i32; 4]>| {
+            let text = text.unwrap_or([0, 0, 0, 0]);
+            let parts = window(&[(Container, None, [0, 0, 1000, 800]), (Bar, Some(0), [0, 700, 1000, 800]), (Button, Some(1), [480, 720, 520, 760]), (Label, Some(0), text)]);
+            small_spots(&parts).into_iter().filter(|s| s.y == 700).map(|s| (s.id, s.x1, s.x2, s.by_hand)).collect::<Vec<_>>()
+        };
+        let line = |id: &str, x1, x2, by_hand| (id.to_string(), x1, x2, by_hand);
+        assert_eq!(lines(Some([10, 675, 990, 698])), [line("edge1+0", 4, 996, true)]);
+        assert_eq!(lines(Some([500, 675, 990, 698])), [line("edge1", 4, 500, false), line("edge1+496", 500, 996, true)]);
+        assert_eq!(lines(Some([400, 675, 700, 698])), [line("edge1", 4, 400, false), line("edge1+396", 400, 996, true)]);
+        assert_eq!(lines(None), [line("edge1", 4, 996, false)]);
+    }
+
+    #[test]
+    fn a_free_stretch_that_begins_elsewhere_is_another_one() {
+        use Role::*;
+        // A player's bar at the bottom with a song's title reaching over its top from the left, or a list's search field with it.
+        let free = |role: Role, title: i32| {
+            let parts = window(&[(Container, None, [0, 0, 1000, 800]), (role, Some(0), [100, 700, 900, 730]), (Button, Some(0), [480, 760, 520, 790]), (Label, Some(0), [100, 670, title, 698])]);
+            small_spots(&parts).into_iter().find(|s| s.y == 700 && !s.by_hand).map(|s| (s.id, s.x1, s.x2))
+        };
+        for (role, id) in [(Bar, "edge1"), (Field, "field1")] {
+            assert_eq!(free(role, 300), Some((format!("{id}+196"), 300, 896)));
+            assert_eq!(free(role, 420), Some((format!("{id}+316"), 420, 896)));
+            // No title there: its own whole line.
+            assert_eq!(free(role, 100), Some((id.to_string(), 104, 896)));
+        }
+    }
+
+    #[test]
+    fn a_password_field_is_no_place_by_hand_either() {
+        use Role::*;
+        let mut parts = window(&[(Container, None, [0, 0, 1000, 800]), (Field, Some(0), [200, 300, 600, 330]), (Label, Some(0), [200, 270, 600, 295])]);
+        assert_eq!(on_line(&small_spots(&parts), "field1"), [(204, 596, 300, true)]);
+        parts[1].password = true;
+        assert!(small_spots(&parts).iter().all(|s| s.y != 300));
     }
 
     #[test]

@@ -268,7 +268,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.ready = true;
         return { store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
           failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: false, startWithWindows: false,
-          clickOpensByDefault: ['bit'], overFullScreenDefault: null, places: false, dock: true, accessibility: null, show: null, reveal: null, debug: true };
+          clickOpensByDefault: ['bit'], overFullScreenDefault: null, places: false, dock: true, accessibility: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;
     });

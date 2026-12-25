@@ -50,7 +50,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   const ticks = (t = time) => Math.round((t + 5000) * (system === 'macOS' ? 1e6 : 1e4));
 
   // ---------- windows ----------
-  const open = new Map(), texts = new Map();   // key -> frame, and the text in it: { lines, top: the first that shows, scrolls }
+  const open = new Map(), openedAt = new Map(), texts = new Map();   // key -> frame, when it was opened, and the text in it: { lines, top: the first that shows, scrolls }
   let stack = [], wholeScreen = null, keyboard = null;   // every window's key, the front one last; the full-screen one's; the one that is typed in
   const front = key => { stack = [...stack.filter(k => k !== key), key]; };
   // On macOS a full-screen window is on a Space of its own: either it is on the screen, or all others are.
@@ -89,7 +89,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
   const windows = {
-    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
+    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); openedAt.set(w.key, time); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
     async hasKeyboard(w) { return keyboard === w.key; },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
     async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); app.pointed(); } },
@@ -350,10 +350,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const manUnder = () => inSnow.find(man => partsOfMan(man).some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom));
     // A hill on the front window's upper edge, some time after the snow began: two boxes, one on top of the other, and the edge stays free.
     const snowsFrom = time;
+    // (While that hill is waited for, one goes up there by itself.)
+    if (part === 'snow' && is('somebody stands at the middle of a hill')) at(90000, () => { const c = cast.find(({ id }) => id === 'robot'), f = open.get(stack.at(-1)); if (c && f) { c.y = f.y; where(); } });
+    // A window that came long after the snow began has too little on it for a ball.
+    const isBare = () => (openedAt.get(stack.at(-1)) ?? 0) - snowsFrom > 60000;
     function hillParts() {
       const f = open.get(stack.at(-1));
-      if (!f || !snowOn || time - snowsFrom < 20000 || is('no hill takes a press')) return [];
-      const [from, to] = is('somebody stands at the middle of a hill') ? [IN_SNOW.robot - 180, IN_SNOW.robot + 180] : [500, 600];
+      if (!f || !snowOn || time - snowsFrom < (is('somebody stands at the middle of a hill') ? 95000 : 20000) || is('no hill takes a press')) return [];
+      const [from, to] = is('somebody stands at the middle of a hill') || is('somebody stands on the floor under a hill') ? [IN_SNOW.robot - 180, IN_SNOW.robot + 180] : [500, 600];
       return [[from, -14, to, is('a hill takes the title bar too') ? 30 : -6], [from + 30, -22, to - 30, -14]].map(([l, t, r, b]) => ({ left: l, top: f.y + t, right: r, bottom: f.y + b }));
     }
     const onHill = () => hillParts().some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom);
@@ -371,12 +375,21 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     // Snow lies all along a window, and on the floor in the middle only.
     const snowAt = (x, y) => y < FLOOR.y || (x > 0.2 * W && x < 0.8 * W && !is('no snow lies on the floor'));
-    function makesOne() {
+    let nextGift = 0;
+    // Where it gets to on a window lies too little for a ball. A moment later it goes along the edge by itself, to where there is enough, for the first one: twice at most, and nobody makes one before.
+    let bySelf = 0, isDeep = false;
+    function goesDeep(c) {
+      if (c.id !== 'robot' || !c.on || c.on === 'floor' || isDeep || bySelf >= 2) return;
+      const mine = c.trip + 1;
+      bySelf++;
+      trip(c, surface(c.on), { ms: 12000, up: 0, then: () => { isDeep ||= c.trip === mine; } });      // (sent anywhere meanwhile, it never gets there)
+    }
+    function makesOne(anywhere = false) {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
-      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
+      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || (is('snow only where it goes by itself') && !isDeep) || ball || (!anywhere && (far < 15 || far > 78)) || is('no ball ever comes') || (given && (is('only one ball ever comes') || is('nobody makes another ball'))) || time < nextGift || isBare()) return;
       given++;
       const f = open.get(stack.at(-1));
-      if (f && (is('every odd ball rolls together on the window') && given % 2 || is('every even ball rolls together on the window') && given % 2 === 0)) {
+      if (f && is('every other ball is one thrown back onto the window') && given % 2 === 0) {
         ball = { x: 300, y: f.y - R };
         ballIs('lying');
         return;
@@ -384,9 +397,24 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       ball = { x: c.x + Math.sign(pointer.x - c.x) * 32, y: c.y - 25 };
       ballIs('offered');
       const mine = ball;
-      at(8000, () => { if (ball === mine && ball.state === 'offered') ballIs('lying', { y: c.y - R }); });
+      // (Nobody took it: whoever made it has it for something else.)
+      at(8000, () => { if (ball === mine && ball.state === 'offered') { nextGift = time + 45000; ballGoes(); } });
     }
-    function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
+    // Rubbed to and fro through the snow on the front window's edge, away from the hill: after the third stroke one rolls together beside the pointer.
+    let strokes = [];                    // { t, from, to }
+    function rubs() {
+      const f = open.get(stack.at(-1)), { x, y } = pointer;
+      if (pointer.down || !f || !snowOn || isBare() || y >= f.y || y < f.y - 9 || x < f.x || x > f.x + f.width || hillParts().some(p => x >= p.left && x < p.right)) { strokes = []; return; }
+      const last = strokes.at(-1), way = last && Math.sign(last.to - last.from);
+      if (!last || (way && Math.sign(x - last.to) === -way)) strokes.push({ t: time, from: last?.to ?? x, to: x }); else last.to = x;
+      const three = strokes.slice(-3);
+      if (three.length < 3 || three.some(s => Math.abs(s.to - s.from) < 24) || time - three[0].t > 2000) return;
+      strokes = [];
+      if (['rubbing gives no ball', 'no ball ever comes', 'only one ball ever comes'].some(is) || (ball && ball.state !== 'lying')) return;
+      if (ball) ballGoes();
+      at(500, () => { if (!ball && snowOn) { ball = { x: x + 18, y: f.y - R }; ballIs('lying'); } });
+    }
+    function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; nextGift = 0; ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
     // Pressed into what stands or lies in the snow: a ball comes out of it once the pointer moves.
     let pulls = null;
     function letGoOfBall() {
@@ -432,6 +460,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     the.pointed = () => {
       const { x, y } = pointer;
       at(2000, () => { if (pointer.x === x && pointer.y === y) makesOne(); });
+      rubs();
       if (ball?.ready) ball.under = Math.hypot(x - ball.x, y - ball.y) < R && (ball.under || time - ball.since < 100);
       if (pointer.down && onBall() && is('a ball takes a press that began elsewhere')) { say({ kind: 'capture', active: true, companion: null }); takeBall(); }
       if (pulls && Math.hypot(x - pulls.from.x, y - pulls.from.y) >= 3 && !(is('nothing comes out of a hill') && !pulls.man)) {
@@ -774,7 +803,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'go' && c) {
         const s = what.to === 'floor' ? FLOOR : world.surfaces.find(x => x.ownerId === what.to);
         say({ kind: 'go', id: what.id, to: what.to, found: Boolean(s) });
-        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800 });
+        // (It sees the pointer as it gets there, and goes down to that with the first ball.)
+        const downAgain = !given && c.id === 'robot' && is('off again at once with the first ball') && { then: () => trip(c, FLOOR, { then: () => makesOne(true) }) };
+        const onward = is('snow only where it goes by itself') && { then: () => at(1500, () => goesDeep(c)) };
+        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800, ...(s !== FLOOR && (downAgain || onward)) });
       }
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }

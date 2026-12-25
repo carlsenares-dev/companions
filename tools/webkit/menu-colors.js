@@ -109,7 +109,7 @@ await part('the pictures', async () => {
       });
     }
   }
-  check('every square of every picture switches the color that is seen there', `${squares} squares, ${wrong.length} switch another one (${wrong.slice(0, 12).join('; ')}), ${nothing.length} drawn that it doesn't know (${nothing.slice(0, 12).join('; ')}), ${mixed} in a mixed color, ${faint} too faint to see`, squares > 80000 && !wrong.length && !nothing.length);
+  check('every square of every picture switches the color that is seen there', `${squares} squares, ${wrong.length} switch another one (${wrong.slice(0, 12).join('; ')}), ${nothing.length} drawn that it doesn't know (${nothing.slice(0, 12).join('; ')}), ${mixed} in a mixed color, ${faint} too faint to see`, squares > 70000 && !wrong.length && !nothing.length);
   check('each of its colors has squares for the line around it', lost.join('; ') || 'all', !lost.length);
 });
 

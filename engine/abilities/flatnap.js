@@ -11,7 +11,7 @@ export default {
   label: 'Naps lying flat',
   sleep: {
     // Its z's rise from its head, at its front end.
-    zeds: me => ({ x: me.x + me.face * 9 * me.s, y: me.y - 10 * me.s }),
+    zeds: me => ({ x: me.x + me.face * 6 * me.s, y: me.y - 8 * me.s }),
     async fallAsleep(g) {
       const me = g.me;
       setShape(me, 'side', 'side', me.face);

@@ -57,6 +57,11 @@ export async function tick(g) {
   if (g.n !== me.gen) throw new Cancelled();
 }
 
+// A run token for a part of a move that stop() can cut short: g's own (its companion, its tempo),
+// but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
+// catches that and goes on with g (chase in pointer.js does: it stops where it is).
+export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+
 // Whose fault an error is, where several do something together (the runtime takes that one off the
 // screen: runtime/index.js). theirs(fn) is fn for one companion of several, noting on whatever it
 // throws that it was this one's part; the first note stays. Being cut short is nobody's fault.

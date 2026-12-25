@@ -59,6 +59,7 @@ import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
+import { carries } from './abilities/footing.js';
 import { inTurn } from './arms.js';
 import { playsFor } from './plays-here.js';
 import { attackOf, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
@@ -308,6 +309,8 @@ function hold(D, me, S) {
   const f = fighterOf(D, me);
   f.heldBy = S; f.hurt = null;
   Object.assign(me, { moving: true, dest: null, jump: 0, bob: 0 });
+  // (Behind the same windows as whoever has it, but not from one surface to another: there it stays behind its own.)
+  if (S.home && baseOf(S.home) === groundOf(S.from)) carries(S.from, me, () => f.heldBy === S);
   cut(D, me);
 }
 

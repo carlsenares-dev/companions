@@ -57,7 +57,7 @@ export default {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     standHere(me);
-    const spot = besideHer(me, 14, 7);
+    const spot = besideHer(me, 13, 7);
     if (!spot) return;
     const side = spot.side, picture = pick(PICTURES);
     setShape(me, 'normal', 'front');
@@ -92,7 +92,7 @@ export default {
       p.eyes = 'closed';
       pulse(me, 'stretch');
       sparkle(me, loom.x, loom.y - 9 * s, 8, 5);
-      fx.heart(me.x, me.y - 22 * s, s);
+      fx.heart(me.x, me.y - 16 * s, s);
       await wait(900, g);
       p.eyes = side > 0 ? 'right' : 'left';
       await wait(600, g);

@@ -45,6 +45,27 @@ test('what comes down on bare ground between two hills lies on the nearer one, a
   }
 }));
 
+test('where the floor is the very edge of the screen as much lies there as above a bar', () => {
+  forSeeds('edge', 4, (random, seed) => {
+    const [edge, above] = [982, 1022].map(h => {
+      const page = lands({ a: [300, 300, 900, 700] }, { w: 1500, h, floor: { y: 982 }, at: beginning(seed), bottom: true }).snow();
+      page.play(3 * MINUTE, 100);
+      const { h: lies, show, limit } = page.heap('floor'), was = { lies: [...lies], show: [...show], limit: [...limit] };
+      // What slides off a window comes down on it.
+      page.see({ a: [900, 300, 1400, 700] }); page.play(500, 100);
+      return { ...was, fell: page.fell.map(({ x, units, to, toY }) => [x, units, to, toY]) };
+    });
+    assert.ok(edge.lies.some(units => units > 0) && edge.show.every(Boolean), `${edge.lies.filter(units => units > 0).length} columns with snow, ${edge.show.filter(Boolean).length} of ${edge.show.length} show`);
+    assert.ok(edge.fell.some(([,, to]) => to === 'floor'), 'nothing slides off onto it');
+    assert.deepEqual(edge, above);
+  });
+  // The flakes one sees, too, when frames are slow and a flake goes some pixels with each.
+  for (const seed of [1, 2]) {
+    const [edge, above] = [982, 1022].map(h => lands({ a: [300, 300, 900, 700] }, { w: 1500, h, floor: { y: 982 }, at: beginning(seed), bottom: true }).snow().flurry({ seed }).play(MINUTE, 100).sum('floor'));
+    assert.ok(edge > above * 0.95, `${edge} units, and ${above} above a bar`);
+  }
+});
+
 // The whole weather, without flakes: then everything comes down by the clock, the same every time.
 const windows = { a: [60, 150, 360, 260] };
 async function ofIt(at, { on = null, dry = false } = {}) {

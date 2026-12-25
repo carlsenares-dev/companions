@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use objc2_app_kit::NSRunningApplication;
-use objc2_application_services::{AXCopyMultipleAttributeOptions, AXError, AXUIElement, AXValue, AXValueType};
+use objc2_application_services::{AXCopyMultipleAttributeOptions, AXError, AXObserver, AXUIElement, AXValue, AXValueType};
 use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize, Type};
 
 use super::super::super::Rect;
@@ -115,14 +115,53 @@ pub(super) fn timed_out(e: AXError) -> bool {
     e == AXError::CannotComplete
 }
 
-/// The application element of a process, with the finder's timeout.
-pub(super) fn application(pid: u32) -> Element {
-    // SAFETY: plain constructors; the timeout applies to calls through this element.
-    unsafe {
-        let el = AXUIElement::new_application(pid as libc::pid_t);
-        el.set_messaging_timeout(TIMEOUT_SECONDS);
-        el
+/// The application element of a process. All that is ever asked of one is here, and `attr` and the
+/// others don't take it: to an app of Chromium's, being asked for its application element's role
+/// means that somebody reads its pages (`ask_for_pages`), so nothing else may ask that in passing.
+#[derive(Clone)]
+pub(super) struct Application(Element);
+
+impl Application {
+    /// With the finder's timeout.
+    pub fn new(pid: u32) -> Application {
+        // SAFETY: plain constructors; the timeout applies to calls through this element.
+        unsafe {
+            let el = AXUIElement::new_application(pid as libc::pid_t);
+            el.set_messaging_timeout(TIMEOUT_SECONDS);
+            Application(el)
+        }
     }
+
+    pub fn windows(&self) -> Result<Vec<Element>, AXError> {
+        attr(&self.0, Name::Windows).map(|v| elements(Some(&v)))
+    }
+
+    pub fn children(&self) -> Result<Vec<Element>, AXError> {
+        attr(&self.0, Name::Children).map(|v| elements(Some(&v)))
+    }
+
+    /// Asks for its role, which makes Chromium tell of its pages from then on, until it quits
+    /// (Electron the same). Nothing is set in the app, and what it answers doesn't matter.
+    pub fn ask_for_pages(&self) -> Result<(), AXError> {
+        attr(&self.0, Name::Role).map(|_| ())
+    }
+
+    /// Has `observer` hear one of its notifications.
+    pub fn notify(&self, observer: &AXObserver, name: &CFString, refcon: usize) -> AXError {
+        // SAFETY: a live observer and element; the refcon is a number for the callback (never dereferenced).
+        unsafe { observer.add_notification(&self.0, name, refcon as *mut c_void) }
+    }
+
+    pub fn stop_notifying(&self, observer: &AXObserver, name: &CFString) {
+        // SAFETY: as above.
+        let _ = unsafe { observer.remove_notification(&self.0, name) };
+    }
+}
+
+/// An element that stands for any other in a test (nobody asks it anything, or no process answers).
+#[cfg(test)]
+pub(super) fn some_element(pid: u32) -> Element {
+    Application::new(pid).0
 }
 
 /// Calls through elements made from it inherit nothing, so the default for every element of

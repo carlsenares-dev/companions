@@ -11,7 +11,7 @@ use objc2_application_services::AXError;
 use super::super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
 use super::super::super::{Desktop, On, Rect, Snapshot, Spot, SpotKind};
 use super::super::display::Icons;
-use super::ax::{self, Element, Name, Program};
+use super::ax::{self, Application, Name, Program};
 use super::due;
 
 /// Finder's bundle id.
@@ -76,10 +76,9 @@ pub(super) fn shows(icon: &Spot, snapshot: &Snapshot) -> bool {
 }
 
 /// The icons' pictures (id, frame): the app's children, its scroll area's group, its images.
-pub(super) fn pictures(finder: &Element) -> Result<Vec<(u64, Rect)>, AXError> {
-    let kids = ax::attr(finder, Name::Children)?;
+pub(super) fn pictures(finder: &Application) -> Result<Vec<(u64, Rect)>, AXError> {
     let mut out = Vec::new();
-    for area in ax::elements(Some(&kids)) {
+    for area in finder.children()? {
         let v = ax::attrs(&area, &[Name::Role])?;
         if ax::string(v[0].as_deref()) != "AXScrollArea" {
             continue;

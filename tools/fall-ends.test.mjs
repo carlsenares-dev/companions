@@ -1,0 +1,217 @@
+// A fall ends on what is there: a window that comes under it on the way, wherever that comes from, and what is below when its end goes.
+// Ways that fall: just falling, under a parachute, and a way down of its own.   node --test tools/fall-ends.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { design, startLive } from './live-runtime.mjs';
+import { discoverLedges, FLOOR } from '../engine/world.js';
+import { fallDown, travelTo } from '../engine/travel.js';
+import { ownTravel } from '../engine/catalog.js';
+import { ability } from '../engine/abilities.js';
+
+const HIGH = { id: 'high', z: 3, l: 200, t: 160, r: 800, b: 460 }, LOW = { id: 'low', z: 1, l: 100, t: 720, r: 1100, b: 790 };
+const FAR = 100;                                           // px in a frame: none falls or leaps faster than that here
+const seen = me => me.y - (me.jump || 0);
+
+// How it falls. Nobody has anything else to go down by.
+const FALLS = { bit: ['drip'], 'baby-dragon': ['flutter'], bat: ['flitter'], clawd: ['parachute'], dino: ['parachute', 'fall'], medusa: ['springcoil'], unicorn: ['rainbowchute'] };
+function falling(id, way) {
+  const one = structuredClone(design(id)), general = ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute'];
+  one.moves = { ...one.moves, no: general.filter(w => w !== way) };
+  if (general.includes(way) || way === 'fall') one.moves.travel = [];
+  return one;
+}
+
+// One on the window HIGH, with the others below it, and what is there put in and moved with put().
+async function above(id, way, below, run) {
+  const windows = new Map([HIGH, ...below].map(w => [w.id, w]));
+  const world = () => {
+    const list = [...windows.values()].sort((a, b) => b.z - a.z);
+    return { occluders: list, surfaces: list.map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t, weight: 2 })) };
+  };
+  const live = await startLive({ designs: { [id]: falling(id, way) }, options: { gatherings: 'never', alive: false, companions: [id] }, ...world() });
+  const me = live.all[id], { runtime, screen, step, until } = live;
+  const put = (window, off) => { if (off) windows.delete(window.id); else windows.set(window.id, window); Object.assign(screen, world()); };
+  let drawn = null;                                        // where it was in the last picture
+  runtime.on('drawn', () => { drawn = { x: me.x, y: seen(me) }; });
+  // So many frames, or until it is so, each with `each(k)` before it, and none with a jump in it.
+  const frames = async (n, each = () => {}, done = () => false) => {
+    for (let k = 0; k < n && !done(); k++) {
+      each(k);
+      const { x, y } = drawn;
+      await step();
+      assert.ok(Math.abs(drawn.y - y) < FAR && Math.abs(drawn.x - x) < FAR, `${id}: from ${x}, ${y} to ${drawn.x}, ${drawn.y} in a frame`);
+    }
+  };
+  const rests = () => !!me.anchor && !me.moving;
+  try {
+    await step(3);
+    runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'high:top'), dx: 300, rest: 'stand' }, g));
+    await step(2);
+    assert.ok(await until(() => me.anchor?.ledge.ownerId === 'high' && rests() && me.idle), 'it gets there');
+    await step(3);
+    await run({ ...live, me, put, frames, rests, high: () => drawn.y, on: () => rests() && (me.anchor.ledge === FLOOR ? 'floor' : me.anchor.ledge.ownerId) });
+    assert.deepEqual(live.errors, []);
+  } finally { await live.stop(); }
+}
+const EACH = Object.entries(FALLS).flatMap(([id, ways]) => ways.map(way => [id, way]));
+
+for (const [id, way] of EACH) {
+  test(`${id}, ${way}: a window dragged in under it from the side catches it`, () => above(id, way, [LOW], async ({ me, put, frames, rests, high, on }) => {
+    const window = k => ({ id: 'mid', z: 2, l: Math.min(300, -500 + 100 * k), t: 480, r: Math.min(300, -500 + 100 * k) + 500, b: 700 });
+    put(HIGH, true);
+    await frames(1);
+    await frames(700, k => { put(window(k)); assert.ok(high() < 482, `it is at ${high()}`); }, rests);
+    assert.equal(on(), 'mid');
+    assert.equal(me.y, 480);
+  }));
+
+  test(`${id}, ${way}: a window that comes up from below faster than it falls catches it and takes it up`, () => above(id, way, [LOW], async ({ me, put, frames, rests, on }) => {
+    put(HIGH, true);
+    await frames(300, () => {}, () => seen(me) > 330);
+    const at = [], t = k => Math.max(260, 730 - 45 * k);
+    await frames(40, k => { put({ id: 'mid', z: 2, l: 150, t: t(k), r: 900, b: t(k) + 300 }); at.push(me.y - t(k - 1)); });
+    await frames(700, () => {}, rests);
+    assert.equal(on(), 'mid');
+    assert.equal(me.y, 260);
+    const met = at.findIndex(d => Math.abs(d) < 1);
+    assert.ok(met > 0 && at.slice(met).every(d => Math.abs(d) < 1), `it stays on the edge: ${at.slice(met - 1)}`);
+  }));
+
+  test(`${id}, ${way}: what it falls to is closed, and it falls on to what is below that`, () => above(id, way, [{ ...LOW, t: 440 }], async ({ me, put, frames, rests, on }) => {
+    put(HIGH, true);
+    await frames(300, () => {}, () => seen(me) > 300);
+    put(LOW, true);
+    await frames(700, () => {}, rests);
+    assert.equal(on(), 'floor');
+    assert.equal(me.y, FLOOR.geom().y);
+  }));
+
+  test(`${id}, ${way}: what it falls to is dragged down, and it comes down on it there`, () => above(id, way, [{ ...LOW, t: 440 }], async ({ me, put, frames, rests, on }) => {
+    put(HIGH, true);
+    await frames(1);
+    await frames(700, k => put({ ...LOW, t: Math.min(640, 440 + 20 * k) }), rests);
+    assert.equal(on(), 'low');
+    assert.equal(me.y, 640);
+  }));
+}
+
+test('unicorn, rainbowchute: its rainbow leads on past a window that came under it, but it stays on that at whatever height it is', async () => {
+  for (const t of [473, 480, 490, 491]) await above('unicorn', 'rainbowchute', [LOW], async ({ me, put, frames, rests, high, on }) => {
+    put(HIGH, true);
+    await frames(1);
+    put({ id: 'mid', z: 2, l: 100, t, r: 900, b: 700 });
+    await frames(700, () => assert.ok(high() < t + 2, `it is at ${high()}, the window at ${t}`), rests);
+    assert.deepEqual([on(), me.y], ['mid', t]);
+  });
+});
+test('tux, slide: with nothing in its way it skids on for a bit once it is down', () => above('tux', 'slide', [], async ({ me, put, frames, rests, high, on }) => {
+  put(HIGH, true);
+  const floor = FLOOR.geom().y;
+  await frames(300, () => {}, () => high() > floor - 1);
+  const down = me.x;
+  await frames(700, () => {}, rests);
+  assert.equal(on(), 'floor');
+  assert.ok(Math.abs(me.x - down) > 30, `down at ${down}, it stops at ${me.x}`);
+}));
+
+// On a trip.
+const GOAL = { id: 'goal', z: 1, l: 60, t: 700, r: 460, b: 790 }, UNDER = { id: 'under', z: 2, l: 150, t: 460, r: 900, b: 690 };
+async function trip(id, way, before, run) {
+  await above(id, way, [GOAL, ...before], async live => {
+    const { me, runtime } = live;
+    runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'goal:top'), dx: 150, rest: 'stand' }, g, way));
+    await live.frames(3);
+    await run(live);
+  });
+}
+for (const [id, way] of EACH.filter(([, way]) => way !== 'fall' && (way === 'parachute' || way === 'drip' || way === 'flutter'))) {
+  test(`${id}, on a trip down by ${way}: a window that comes under it catches it, one that was there doesn't`, async () => {
+    await trip(id, way, [], async ({ me, put, frames, rests, on }) => {
+      put(UNDER);
+      await frames(900, () => {}, rests);
+      assert.equal(on(), 'under');
+      assert.equal(me.y, UNDER.t);
+    });
+    await trip(id, way, [UNDER], async ({ frames, rests, on }) => {
+      await frames(900, () => {}, rests);
+      assert.equal(on(), 'goal');
+    });
+  });
+}
+test('santa, on a trip down by chimney: he goes past a window unseen, and comes out where the second one stands', () => trip('santa', 'chimney', [], async ({ put, until, rests, on }) => {
+  put(UNDER);
+  assert.ok(await until(rests, 900));
+  assert.equal(on(), 'goal');
+}));
+test('one that flies over with its jetpack goes where it wants to, whatever comes under it', () => trip('clawd', 'jetpack', [], async ({ put, frames, rests, on }) => {
+  put(UNDER);
+  await frames(900, () => {}, rests);
+  assert.equal(on(), 'goal');
+}));
+
+// (Planning the way there has the world look anew, so the place can be gone from one line to the next.)
+for (const [id, way] of EACH.filter(([, way]) => way !== 'fall')) test(`${id}, ${way}: the place it sets out for is closed just as it does: it falls from where it is`, async () => {
+  for (const looks of [0, 1, 2, 3]) for (const how of [undefined, way]) await above(id, way, [GOAL], async ({ me, runtime, screen, step, until, rests, on }) => {
+    const goal = discoverLedges().find(l => l.id === 'goal:top'), all = screen.surfaces, seen = me.y;
+    let left = Infinity;
+    Object.defineProperty(screen, 'surfaces', { enumerable: true, configurable: true, get: () => (left-- > 0 ? all : all.filter(s => s.ownerId !== 'goal')) });
+    runtime.commands.run(me, g => { left = looks; return travelTo({ ledge: goal, dx: 150, rest: 'stand' }, g, how); });
+    for (let k = 0; k < 900 && !(k > 5 && rests()); k++) { await step(); assert.ok(Number.isFinite(me.x) && Number.isFinite(me.y) && me.y >= seen - FAR, `after ${looks} looks: at ${me.x}, ${me.y}`); }
+    assert.ok(rests() && ['high', 'floor'].includes(on()) && me.alpha === 1, `after ${looks} looks: on ${on()}`);
+  });
+});
+
+// (A slide glides on sideways through the air to what is there now, and that needn't reach as far as where it is by then.)
+test('snowman, sled: the window he slides down to is closed on his way there: he comes down on what is below', async () => {
+  for (let gone = 35; gone < 100; gone += 4) await above('snowman', 'sled', [{ ...GOAL, l: 850, t: 520, r: 1180, b: 700 }, { id: 'below', z: 1, l: 60, t: 700, r: 840, b: 790 }], async ({ me, runtime, put, frames, rests, on }) => {
+    runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'goal:top'), dx: 200, rest: 'stand' }, g, 'sled'));
+    await frames(gone);
+    put(GOAL, true);
+    await frames(5);
+    await frames(900, () => {}, rests);
+    assert.ok(rests() && ['high', 'below', 'floor'].includes(on()) && me.alpha === 1 && runtime.inspect.cast.includes(me), `closed after ${gone} frames: on ${on()}`);
+  });
+});
+
+// A bar that hides itself (a Dock, a taskbar), as a host sees it on its way up and down: every third frame or so.
+const FLOOR_Y = 798, bar = t => ({ surfaces: t ? [{ id: 'dock:top', ownerId: 'dock', kind: 'bar', x1: 300, x2: 900, y: t, weight: 0 }] : [], occluders: t ? [{ id: 'dock', z: 9, l: 300, t, r: 900, b: 800 }] : [] });
+const UP = [785, 770, 755, 740], DOWN = [752, 768, 784, null];
+async function withBar(id, way, run) {
+  const live = await startLive({ designs: { [id]: falling(id, way) }, options: { gatherings: 'never', alive: false, companions: [id] } });
+  const me = live.all[id], { screen, step } = live, floor = { x1: 0, x2: 1200, y: FLOOR_Y, z: 10, weight: 0.4 };
+  const put = t => Object.assign(screen, bar(t), { floor });
+  // The bar at each of these heights for three frames, and some more. The heights the companion was at.
+  const slide = async (tops, after = 20) => {
+    const at = [];
+    for (const [k, t] of tops.entries()) for (let n = 0; n < (k === tops.length - 1 ? 3 + after : 3); n++) { put(t); await step(); at.push(seen(me)); }
+    return at;
+  };
+  try { put(null); await step(3); await run({ ...live, me, put, slide }); assert.deepEqual(live.errors, []); } finally { await live.stop(); }
+}
+for (const [id, way] of [['bit', 'drip'], ['clawd', 'parachute'], ['dino', 'fall'], ['bat', 'flitter']]) {
+  test(`${id}: a bar that comes up takes up who stands on the floor there, and brings them down again`, () => withBar(id, way, async ({ me, runtime, until, slide }) => {
+    for (const x of [600, 150]) {
+      runtime.commands.run(me, g => travelTo({ ledge: FLOOR, dx: x, rest: 'stand' }, g));
+      assert.ok(await until(() => me.anchor?.ledge === FLOOR && !me.moving && Math.abs(me.x - x) < 1), 'it gets there');
+      const { gen } = me, up = await slide(UP), top = x === 600 ? 740 : FLOOR_Y;
+      assert.deepEqual([me.y, me.x, me.anchor.ledge === FLOOR], [top, x, top === FLOOR_Y]);
+      const down = await slide(DOWN);
+      assert.deepEqual([me.y, me.x, me.anchor.ledge === FLOOR, me.gen], [FLOOR_Y, x, true, gen], 'it is back where it was, and nothing else began for it');
+      for (const [at, way] of [[up, -1], [down, 1]]) at.slice(1).forEach((y, k) => assert.ok((y - at[k]) * way >= 0 && Math.abs(y - at[k]) < 15, `${at}`));
+    }
+  }));
+
+  test(`${id}, ${way}: a bar that comes up catches one that falls`, () => withBar(id, way, async ({ me, runtime, put, until, step }) => {
+    put(null);
+    runtime.commands.run(me, async g => { Object.assign(me, { x: 600, y: 420 }); await fallDown(g); });
+    assert.ok(await until(() => seen(me) > 640, 400));
+    for (const t of UP) { put(t); await step(3); }
+    assert.ok(await until(() => me.anchor && !me.moving, 400));
+    await step(20);
+    assert.deepEqual([me.anchor.ledge.id, me.y], ['dock:top', 740]);
+  }));
+}
+
+test('every way down of its own that is tried here is one', () => {
+  for (const [id, [way]] of Object.entries(FALLS)) if (!['fall', 'parachute'].includes(way)) assert.ok(ownTravel(design(id)).includes(way) && (ability(way)?.down || ability(way)?.travel), way);
+});

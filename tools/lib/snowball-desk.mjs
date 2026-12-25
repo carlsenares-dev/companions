@@ -2,7 +2,7 @@
 // mouse whose moves come at their own times, between the frames.
 //
 //   const desk = await snowballDesk(['bit'], { windows: [[200, 1400, 520]] });
-//   await desk.aBall();                            // plays on until one lies there
+//   await desk.aBall();                            // one lies there: rubbed together, if none does yet
 //   desk.mouse.press(desk.ball());                 // (at its middle)
 //   await desk.mouse.moves([{ x, y, ms }, ...]);   // so far within so many ms, a move every 8
 //   desk.mouse.up();
@@ -13,6 +13,7 @@
 // bottom, about as deep everywhere (null: it comes by itself, in the drifts it has everywhere else).
 import { live } from './live.mjs';
 import { env } from '../../engine/core.js';
+import { cast } from '../../engine/companion.js';
 import { hooks } from '../../engine/hooks.js';
 import { props } from '../../engine/stage.js';
 import { nextSnow } from '../../engine/weather/showers.js';
@@ -67,9 +68,41 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     snows(more = {}) { desk.choose({ kind: 'snow', often: 'rarely', started: Date.now(), bottom: true, ...more }); },
     play: ms => world.play(ms, desk.every),
     async until(cond, most = 120000) { for (const end = world.now + most; !cond();) { if (world.now > end) throw new Error(`Still waiting after ${most} ms: ${cond}`); await world.frame(desk.every); } },
-    async aBall() { await desk.until(() => desk.ball()?.state === 'lying' && desk.boxes()); await desk.play(200); return desk.ball(); },      // (and nobody clicks sooner)
+    // One of the person's own that lies there: if none does they rub one together, and the mouse is back where it was. (And nobody clicks sooner.)
+    async aBall() {
+      await desk.until(() => !desk.ball() || (desk.ball().state === 'lying' && !desk.ball().going));
+      if (!desk.ball()) {
+        // (Whoever is only just coming onto the page gets there first.)
+        for (const end = world.now + 5000; !more.alive && world.now < end && cast.some(me => !me.idle || me.moving);) await world.frame(desk.every);
+        let at = null;
+        await desk.until(() => (at = forRubbing()));
+        const { x: back, y: up } = desk.mouse.at, there = seen;
+        await desk.together(...at);
+        if (there) desk.mouse.to({ x: back, y: up }); else desk.mouse.out();
+      }
+      await desk.until(() => desk.boxes());
+      await desk.play(200);
+      return desk.ball();
+    },
     // Takes it, the way a person does: from beside it, and not the moment it is there. (One that came to the pointer waits until that has left it.)
     async grab() { desk.mouse.to({ x: 5, y: 5 }); await desk.until(() => desk.boxes()); await desk.play(200); return desk.mouse.press(); },
+    // Another one, in the hand: rubbed together out of the snow at x (rub.js), for which there is as much of it there as that needs, and no hill.
+    async thin(x = 400, i = 0) {
+      const { S } = env;
+      for (let at = x - 20 * S; at < x + 36 * S; at += S) desk.take(at, Math.max(0, desk.depth(at, i) - SNOW_WEATHER.press.deep + 0.5), i);
+      await desk.play(1.2 * SNOW_WEATHER.press.every);
+    },
+    async rubs(x = 400, i = 0) { const { S } = env, y = windows[i][2] - 2 * S; await desk.mouse.moves([{ x, y: y - 60, ms: 100 }, { x, y, ms: 60 }, ...[1, 0, 1].map(k => ({ x: x + 16 * k * S, y, ms: 240 }))]); },
+    async together(x = 400, i = 0) {
+      await desk.thin(x, i);
+      await desk.rubs(x, i);
+      await desk.until(() => desk.ball()?.state === 'lying', 2000);
+    },
+    async another(x = 400, i = 0) {
+      await desk.until(() => !desk.ball()?.going);
+      await desk.together(x, i);
+      return desk.grab();
+    },
     // The snow on a window: how high it lies at x, all of it between two places (in columns times units), and taking some away.
     depth: (x, i = 0) => hooks.weather.depthAt(edge(i), x),
     snow(from = 0, to = 1600, i = 0) { let sum = 0; for (let x = from + 2; x < to; x += 4) sum += desk.depth(x, i); return sum; },
@@ -81,17 +114,32 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     async lie(units = lies) { await desk.until(() => hooks.weather?.depthAt); await desk.play(1); for (const [i] of windows.entries()) layOn(hooks.weather, edge(i), env.S, units); layOn(hooks.weather, FLOOR, env.S, units); },
     async close() { try { await world.close(); } finally { Date.now = wallNow; uneven(); } },
   };
+  // Where one can be rubbed together: [x, which window], the first place from the left of the first window where enough lies all along the way, and where the ball then is no snowman and nobody stands.
+  function forRubbing() {
+    if (!hooks.weather?.depthAt) return null;
+    const { S } = env, { deep } = SNOW_WEATHER.rub, { men } = hooks.weather.snowmen?.() ?? { men: [] };
+    const taken = (l, r) => men.some(man => man.x + 12 * S > l && man.x - 12 * S < r) || cast.some(({ bbox: b, anchor }) => b && anchor && b.r > l && b.l < r);
+    for (let i = 0; i < windows.length; i++) {
+      const g = edge(i).geom();
+      if (g) for (let x = Math.max(g.x1, 0) + 25 * S; x + 40 * S < Math.min(g.x2, env.W); x += 10 * S) {
+        let sum = 0;
+        for (let at = x; at < x + 16 * S; at += S) sum += desk.depth(at, i);
+        if (sum >= 16 * (deep + 0.2) && desk.depth(x + 22 * S, i) > 0 && !taken(x + 17 * S, x + 38 * S)) return [x, i];
+      }
+    }
+    return null;
+  }
   // The mouse. A move that takes its time is one every 8 ms, and the frames come between them as they do.
-  let x = 5, y = 5, due = 0;
+  let x = 5, y = 5, due = 0, seen = false;
   desk.mouse = {
     get at() { return { x, y }; },
-    to(p) { ({ x, y } = p); return send({ type: 'move', pointerId: 1, x, y }); },
+    to(p) { ({ x, y } = p); seen = true; return send({ type: 'move', pointerId: 1, x, y }); },
     down() { return send({ type: 'down', pointerId: 1, x, y }); },
     // Where the ball is, or a point: what took the press.
     press(p = desk.one()) { this.to({ x: p.x, y: p.y }); return this.down(); },
     // (A browser says of every release once more that its capture has ended.)
     up() { const took = send({ type: 'up', pointerId: 1, x, y }); send({ type: 'cancel', pointerId: 1, x, y }); return took; },
-    out() { send({ type: 'out' }); },
+    out() { seen = false; send({ type: 'out' }); },
     async moves(way) {
       for (const step of way) {
         const x0 = x, y0 = y;

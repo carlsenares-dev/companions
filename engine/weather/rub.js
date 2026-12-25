@@ -112,11 +112,11 @@ export function createRub({ kind, ball, cast, upToNow, inTheWay = () => false, i
   function done() {
     over = clockNow(); last = null; went = 0;
     const has = ball.now();
-    if (has && has.state !== 'lying') return;            // (somebody has one for them, or it is on its way)
-    if (has?.on?.heap === heap && Math.min(Math.abs(has.x - way.left), Math.abs(has.x - way.right)) <= own.near * field.S) { ball.fatter(own.grows); return; }
+    if (has && has.state !== 'lying' && !ball.full()) return;      // (somebody has one for them, or it is on its way)
+    if (!ball.full() && has?.on?.heap === heap && Math.min(Math.abs(has.x - way.left), Math.abs(has.x - way.right)) <= own.near * field.S) { ball.fatter(own.grows); return; }
     const at = place();
     if (!at) return;
-    ball.crumble();
+    if (!ball.frees()) ball.crumble();                   // (whoever is in it is out at once)
     wants = { heap, ...at, since: over };
   }
   // As soon as the old one is gone. (It has a moment for that: a click can still come for it.)

@@ -18,13 +18,13 @@ export default {
       me.pose.armL = me.pose.armR = 'side'; me.pose.eyes = 'closed';
       const nap = { kind: 'wordSaved', redraw: 'calm', owner: me, cover: 0, level: 0, check: true, drawFront(now) {
         const s = me.s, ctx = env.ctx, breath = me.sleeping && Math.sin(now / 1300) > 0 ? 1 : 0;
-        const h = Math.round(nap.cover * 4) + breath, w = 18, x = Math.round(me.x - 9 * s), y = Math.round(me.y - h * s);
+        const h = Math.round(nap.cover * 2) + breath, w = 14, x = Math.round(me.x - 7 * s), y = Math.round(me.y - h * s);
         if (h > 0) {
           ctx.fillStyle = '#F3F7FE'; ctx.fillRect(x, y, w * s, h * s);
           ctx.fillStyle = '#C5D8F0'; ctx.fillRect(x, y, w * s, s);
-          ctx.fillStyle = '#8CAED9'; ctx.fillRect(x + 3 * s, y + 2 * s, 9 * s, s);
+          if (h > 1) { ctx.fillStyle = '#8CAED9'; ctx.fillRect(x + 3 * s, y + s, 7 * s, s); }
         }
-        if (nap.check) drawIcon(ctx, 'check', me.x + 7 * s, me.y - 22 * s, Math.max(1, Math.round(s * 0.6)), '#46A86F');
+        if (nap.check) drawIcon(ctx, 'check', me.x + 5 * s, me.y - 15 * s, Math.max(1, Math.round(s * 0.6)), '#46A86F');
       } };
       naps.set(me, nap); props.add(nap);
       me.tint = c => props.has(nap) ? dim(c, nap.level) : c;
@@ -32,14 +32,14 @@ export default {
       nap.check = false;
       await animate(650, g, t => { nap.cover = t; nap.level = t * 0.65; });
     },
-    zeds: me => ({ x: me.x + 7 * me.s, y: me.y - 19 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 12 * me.s }),
     async wakeUp(g) {
       const me = g.me, nap = naps.get(me);
       naps.delete(me);
       if (!nap) return;
       await animate(350, g, t => { nap.cover = 1 - t; nap.level = (1 - t) * 0.65; });
       props.delete(nap); me.tint = null;
-      fx.star(me.x + 7 * me.s, me.y - 17 * me.s, 350);
+      fx.star(me.x + 5 * me.s, me.y - 11 * me.s, 350);
     },
   },
 };

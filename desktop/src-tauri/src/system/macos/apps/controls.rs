@@ -511,6 +511,16 @@ mod tests {
         assert_eq!(parts(&card, &WINDOW)[1].role, Role::Container);
     }
 
+    #[test]
+    fn whoever_holds_what_a_walk_did_not_get_to_was_not_read() {
+        let app = ax::some_element(1);
+        let mut walk = Walk::new(&app, WINDOW, Depth::All);
+        walk.queue = VecDeque::from([(app.clone(), Some(2)), (app, Some(2))]);
+        walk.els = [("AXWindow", None), ("AXGroup", Some(0)), ("AXList", Some(0))].map(|(role, parent)| El::new(role, "", WINDOW, parent)).into();
+        walk.end();
+        assert_eq!((walk.cut_short, walk.els.iter().map(|e| e.read).collect::<Vec<_>>()), (true, vec![Read::Whole, Read::Whole, Read::Not]));
+    }
+
     /// A music app: a list at the left, a picture, the bar with the player at the bottom.
     #[test]
     fn a_music_app_and_what_lies_under_a_splitter() {
@@ -531,8 +541,8 @@ mod tests {
         }
         let found = spots(&els, &WINDOW, Find { fields: true, edges: true, by_hand: true });
         let at = |id: &str| found.iter().find(|s| s.id == format!("edge{id}")).map(|s| (s.y, s.by_hand));
-        // The picture is free, and the slider's track beside the button; the bar is by hand (the list reaches down to it).
-        assert_eq!((at("4"), at("6"), at("7")), (Some((300, false)), Some((720, true)), Some((774, false))));
+        // The picture is free, and the slider's track right of the button; the bar is by hand (the list reaches down to it).
+        assert_eq!((at("4"), at("6+0"), at("7+216")), (Some((300, false)), Some((720, true)), Some((774, false))));
         // The list is a line of its own; its rows are none, and the splitter isn't one.
         assert!(found.iter().all(|s| s.y != 719 && s.y != 180), "{found:?}");
         assert!(found.iter().any(|s| s.y == 152 && s.x1 < 300 && s.by_hand));

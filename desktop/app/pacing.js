@@ -9,6 +9,9 @@
 // - still (3): nothing changes at all (everyone resting). A glance or a breath shows at the next
 //   frame, and after a glance the frames come quicker for a moment.
 //
+// One that is covered by windows, all of it, asks for no frame while it rests, whatever it does there, nor does anything it
+// has with it. On its way it does (active): it may come out at any moment.
+//
 // What a companion has with it (engine/stage.js: props) is drawn at the active rate, at that of drifting while its owner
 // sleeps, unless it says how often it has to be (`redraw`):
 // - a level: so often its picture changes by itself. The rest of it follows its own numbers and words: when one of those
@@ -71,11 +74,12 @@ const max = (a, b) => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
 // ---------- what is on screen ----------
 
 // What a companion's drawing depends on, apart from where it is, its blinking and its breath, which the next frame shows.
-// (Letters that a function draws as others, as `pose.swap` in engine/rig.js can: what it says now.)
+// (Letters that a function draws as others or lays over it, as `pose.swap` and `pose.patch` in engine/rig.js can: what it
+// says now.)
 // How far a sleeper is turned and sunk in counts as moving.
 function looks(me) {
   const sh = me.shape || {}, { blink, breath, ...pose } = me.pose || {};
-  if (typeof pose.swap === 'function') pose.swap = pose.swap();
+  for (const key of ['swap', 'patch']) if (typeof pose[key] === 'function') pose[key] = pose[key]();
   return [JSON.stringify(pose), sh.bw, sh.bh, sh.leg, me.view, me.face, me.sleeping ? '' : `${me.rot} ${me.sink}`, me.alpha, me.chute,
     me.think, me.typing, me.gaze, me.atHome, me.s].join('|');
 }
@@ -105,12 +109,13 @@ const slowly = (far, dt, s, turned = false) => (!(dt > 0) || far / dt / s > SLOW
 // The level the next frame needs. `inspect` is the runtime's (cast, props), `effects()` the level the short-lived
 // effects need (engine/particles.js: redraws; null without any), `driftMs()` the time between drifting frames,
 // `weather()` the level the weather needs (the runtime's inspect.weatherLevel),
+// `hidden(me)` whether windows cover all of it (engine/cover.js: unseen),
 // `clock()` the runtime's own time (blinks and steps are timed by it), `drawnAt()` that of the last
 // frame, and `nextStep(me, time, quick)` when a companion's drawing next changes by itself after a time
 // (runtime/steps.js). Keeps what it saw last time, so call it once a frame, after the frame's actions
 // ran. `level.due()` is when the next frame must come at the latest (a blink ending, a step),
 // `level.reasons()` counts why frames were faster than still since it was last asked (diagnostics).
-export function createMotion({ inspect, effects = () => null, weather = () => 'still', now = () => performance.now(), clock = now,
+export function createMotion({ inspect, effects = () => null, weather = () => 'still', hidden = () => false, now = () => performance.now(), clock = now,
   driftMs = () => 1000 / RATES.mains.drift, drawnAt = clock, nextStep = () => Infinity }) {
   let last = { frame: null, seen: new Map(), things: new Map() }, before = last, dueAt = Infinity;   // what the last frame's actions left, and those of the one before
   const settles = { drift: { at: -Infinity }, active: { at: -Infinity } };   // when something last changed that asks for this level for a moment, and what
@@ -126,8 +131,9 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
     const changed = (to, reason) => { settles[to] = { at: t, reason }; };
     // What a sleeper, or a thing of one, does all the time. (Quick, it goes on for a moment, like any other.)
     const sways = (to, reason) => { if (to === 'active') changed(to, reason); else raise(to, reason); };
-    const everyone = [];
+    const everyone = [], covered = new Set();
     for (const me of inspect.cast) {
+      if (hidden(me)) { covered.add(me); if (me.moving) raise('active', 'moving'); continue; }
       everyone.push(me);
       for (const b of me.babies || []) if (b.c) everyone.push(b.c);
     }
@@ -154,6 +160,7 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
     }
     const night = everyone.length > 0 && everyone.every(me => me.sleeping);
     for (const p of inspect.props || []) {
+      if (covered.has(p.owner ?? p.me)) continue;
       const asleep = p.owner ? !!p.owner.sleeping : night, usual = asleep ? 'drift' : 'active', asks = typeof p.redraw === 'function' ? p.redraw(at) : p.redraw;
       raise(LEVELS.includes(asks) ? asks : usual, 'props');
       const was = things.get(p), is = { x: p.x, y: p.y, own: typeof p.redraw === 'string' ? ownOf(p) : '' };

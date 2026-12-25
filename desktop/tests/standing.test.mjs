@@ -8,7 +8,7 @@ const nothing = () => {}, gradient = () => ({ addColorStop: nothing });
 const context = new Proxy({ canvas: {}, createLinearGradient: gradient, createRadialGradient: gradient,
   measureText: () => ({ width: 0 }), getImageData: () => ({ data: [] }) },
   { get: (known, name) => known[name] ?? nothing, set: () => true });
-const canvas = () => ({ style: {}, width: 0, height: 0, getContext: () => context });
+const canvas = () => ({ style: {}, width: 0, height: 0, getContext: () => context, addEventListener: nothing });
 globalThis.document = { createElement: canvas, addEventListener: nothing };
 globalThis.window = globalThis;
 globalThis.devicePixelRatio = 1;
@@ -18,14 +18,16 @@ Math.random = () => { seed = (seed * 48271) % 2147483647; return seed / 21474836
 
 const { createRuntime } = await import('../../runtime/index.js');
 const { chooseSpot, sleep, spawnBabies } = await import('../../engine/acts.js');
-const { arrive, baseOf, travelTo } = await import('../../engine/travel.js');
-const { discoverLedges, surfaceBelow, FLOOR } = await import('../../engine/world.js');
+const { arrive, baseOf, fallDown, travelTo, walkOn } = await import('../../engine/travel.js');
+const { discoverLedges, surfaceBelow, surfacesNow, visibleOn, FLOOR } = await import('../../engine/world.js');
+const { fits, highest } = await import('../../engine/companion.js');
+const { wait } = await import('../../engine/core.js');
 const design = id => JSON.parse(readFileSync(new URL(`../../companions/${id}/design.json`, import.meta.url), 'utf8'));
 
 const SIZE = 3;            // the app's default (app/store.js)
 const MENU_BAR = 33;
 const SCREEN = { width: 1512, height: 982 };
-const BOTTOM = SCREEN.height - 2;
+const BOTTOM = SCREEN.height;
 /// A screen with a 33-pixel menu bar and these windows, front first: [left, top, right, bottom].
 function world(...windows) {
   return {
@@ -47,7 +49,7 @@ const DOCK = 70;
 const docked = (w, side = 'bottom') => ({ ...w, floor: { ...w.floor, ...(side === 'left' ? { x1: DOCK } : { y: BOTTOM - DOCK }) } });
 
 /// The runtime with these companions in a world, taken down when the test ends.
-async function desktop(t, companions, first) {
+async function desktop(t, companions, first, options = {}) {
   seed = 1;
   let now = 0, frame = null, send = null, current = first;
   const watchers = new Set();
@@ -56,7 +58,7 @@ async function desktop(t, companions, first) {
     world: { snapshot: () => current, subscribe(f) { watchers.add(f); return () => watchers.delete(f); } },
     input: { subscribe(f) { send = f; return nothing; } }, storage: { getItem: () => null, setItem: nothing },
     clock: { now: () => now, requestFrame(f) { frame = f; return 1; }, cancelFrame() { frame = null; } },
-    options: { companions, size: SIZE },
+    options: { companions, size: SIZE, ...options },
   });
   rt.start();
   t.after(() => rt.destroy());
@@ -75,7 +77,8 @@ async function desktop(t, companions, first) {
 }
 const standsOn = me => (me.anchor && !me.moving ? baseOf(me.anchor).id : null);
 const rows = me => me.shapes.normal.bh + me.shapes.normal.leg;
-const STEAMING = 20;             // how high the steam over the cup of coffee goes, its pixels
+// How far what is behind it goes over its head as it stands about, its pixels: the steam over the cup of coffee.
+const over = ({ design: { body: { cycle, variants, behind = [] } } }) => Math.max(0, ...(cycle?.variants ?? ['']).flatMap(name => variants?.[name]?.behind ?? behind).map(([, row]) => -row));
 /// Puts them on the front window's top at x, as if they had just come there.
 const seat = (me, x, rest = 'stand') => {
   const ledge = discoverLedges().find(l => l.id === 'win:0:top');
@@ -95,14 +98,15 @@ test('nobody chooses a place where their body would reach above the ceiling', as
   d.show(world([400, 280, 1100, 780]));
   assert.deepEqual([...chosen()].sort(), ['floor', 'win:0:top']);
   // Just enough room for the shorter ones, a pixel at a time.
+  assert.deepEqual(d.cast.filter(over).map(me => me.design.id), ['coffee']);
   for (const me of d.cast) {
-    const tall = (me.design.id === 'coffee' ? STEAMING : rows(me)) * SIZE, takes = y => { d.show(world([0, y, SCREEN.width, 900])); return chooses(me).has('win:0:top'); };
+    const tall = (rows(me) + over(me)) * SIZE, takes = y => { d.show(world([0, y, SCREEN.width, 900])); return chooses(me).has('win:0:top'); };
     assert.equal(takes(MENU_BAR + tall), true, `${me.design.id}: its head right below the menu bar`);
     assert.equal(takes(MENU_BAR + tall - 1), false, `${me.design.id}: a pixel of it under the menu bar`);
   }
 });
 
-test('when full screen starts, whoever stood on a window falls to the bottom edge and stays in sight', async t => {
+test('when full screen starts, whoever stood on a window goes up with it as far as all of it shows, and falls to the bottom edge', async t => {
   const before = docked(world([200, 300, 1300, 800]));
   const d = await desktop(t, ['bit', 'snowman', 'clawd'], before);
   for (const asleep of [false, true]) {
@@ -117,17 +121,20 @@ test('when full screen starts, whoever stood on a window falls to the bottom edg
     assert.deepEqual(d.cast.map(me => me.sleeping), Array(3).fill(asleep));
     assert.equal(d.cast[2].outfit.head, asleep ? 'nightcap' : 'none');
     d.show(FULL_SCREEN);
-    const last = new Map(d.cast.map(me => [me, me.y])), landed = new Map();
+    const last = new Map(d.cast.map(me => [me, me.y])), up = new Map(last), landed = new Map();
     await d.until(() => {
       for (const me of d.cast) {
-        // On its way down, never up to the window's new top, and never a jump across the screen.
-        assert.ok(me.y >= 300 - 20 * SIZE, `${me.design.id} at ${me.y}`);
+        // Never up to the window's new top, and never a jump across the screen.
+        // (But for the little leap from under a parachute.)
+        assert.ok(me.y >= highest(me) - 3, `${me.design.id} at ${me.y}`);
+        up.set(me, Math.min(up.get(me), me.y));
         assert.ok(Math.abs(me.y - last.get(me)) < 120, `${me.design.id} from ${last.get(me)} to ${me.y}`);
         last.set(me, me.y);
         if (!landed.has(me) && standsOn(me)) landed.set(me, [standsOn(me), me.y]);
       }
       return landed.size === d.cast.length;
-    }, 15000);
+    }, 30000);
+    for (const me of d.cast) assert.ok(up.get(me) < highest(me) + 1, `${me.design.id} was as high as ${up.get(me)}, not ${highest(me)}`);
     assert.deepEqual(d.cast.map(me => landed.get(me)), Array(3).fill(['floor', BOTTOM]));
     assert.deepEqual(d.cast.map(me => [me.sleeping, me.outfit.head]), Array(3).fill([false, 'none']), 'awake, and the nightcap is off');
   }
@@ -143,6 +150,19 @@ test('when the window goes away (the settings window closed), whoever stood on i
   await d.run(66);
   assert.ok(me.moving && me.y < 400, 'falling from where it sat, not already at the bottom');
   assert.ok(await d.until(() => standsOn(me) === 'floor', 15000));
+});
+
+test('without a bar down there the very edge of the screen is the floor: they choose it, stand on it to the last pixel, and stay', async t => {
+  const d = await desktop(t, ['bit', 'clawd', 'dino'], world(), { gatherings: 'never' });      // (nobody is asked to make room for a game on the way)
+  await d.run(100);
+  for (const [i, me] of d.cast.entries()) {
+    assert.deepEqual([...chooses(me)], ['floor'], me.design.id);
+    let there = false;
+    d.runtime.commands.run(me, async g => { await travelTo({ ledge: FLOOR, dx: 300 + 400 * i, rest: 'stand' }, g); there = standsOn(me) === 'floor'; });
+    assert.ok(await d.until(() => there, 90000), `${me.design.id} gets there`);
+  }
+  d.cast.forEach((me, i) => { arrive(me, { ledge: FLOOR, dx: 300 + 400 * i, rest: 'stand' }); d.runtime.setCompanion(me.design.id, { activity: 'still' }); });
+  await d.run(2500, () => { for (const me of d.cast) assert.deepEqual([me.y, !!me.lost, visibleOn(FLOOR, me.x, me.y, me.s)], [SCREEN.height, false, true], me.design.id); });
 });
 
 /// Drags it there and lets go with its feet at (x, feet).
@@ -209,6 +229,226 @@ test('let go above an icon, wherever on a full desktop it is, they land on it, a
   d.show(withWidgets(desk(world()), { a: [x - 100, y - 10, x + 64, y + 154] }));
   assert.equal(await drop(d, me, x, y - 14), 'widget:a:top');
   assert.equal(chooses(me).has('desktop:icon12:top'), false);
+});
+
+/// A window with a bar near its bottom (`by hand`: text right above it) and a card in it with little room above, as the host
+/// tells them (system/spots.rs): `byHand` while the person may put somebody where they cover something.
+function withLines(byHand = true) {
+  const w = world([200, 200, 1300, 900]);
+  const line = (id, x1, x2, y, more) => ({ id: `win:0:${id}:top`, ownerId: 'win:0', kind: 'edge', x1, x2, y, sit: false, app: 'app', ...more });
+  return { ...w, byHand, surfaces: [...w.surfaces, line('edge2', 700, 1200, 500, { weight: 1, room: 20 }),
+    ...(byHand ? [line('edge1', 204, 1296, 800, { weight: 0, room: 0, byHand: true })] : [])] };
+}
+
+test('a line they cover something on: whoever is put there stays, and nobody goes there on their own', async t => {
+  const d = await desktop(t, ['bit', 'clawd'], withLines());
+  const [me, other] = d.cast, tall = rows(me) * SIZE;
+  await d.run(500);
+  // Dropped on it, a little above it, with it across the body, and from further up in the window: it falls there.
+  for (const below of [0, -40, 5, tall - 1]) assert.equal(await drop(d, me, 600, 800 + below), 'win:0:edge1:top', `feet ${below} px below it`);
+  assert.equal(await drop(d, me, 600, 600), 'win:0:edge1:top');
+  // It stays there: nothing sends it away because there is no room for it.
+  await d.run(3000);
+  assert.deepEqual([standsOn(me), me.y, me.lost ?? false], ['win:0:edge1:top', 800, false]);
+  // The card has too little room for it: by hand it stands there, too.
+  assert.equal(await drop(d, me, 900, 495), 'win:0:edge2:top');
+  await d.run(3000);
+  assert.equal(standsOn(me), 'win:0:edge2:top');
+  // Nobody chooses either of them, and nothing falls on them without a hand.
+  assert.deepEqual([...chooses(other, 200)].sort(), ['floor', 'win:0:top']);
+  assert.deepEqual(discoverLedges().map(l => l.id), ['win:0:top', 'win:0:edge2:top', 'floor']);
+  assert.deepEqual(surfacesNow().surfaces.map(l => l.id), ['win:0:top', 'win:0:edge2:top'], 'nor does snow lie there');
+  assert.equal(surfaceBelow(600, 700).ledge, FLOOR);
+  // Away from there it is like any other: it doesn't fit there any more.
+  seat(me, 600);
+  assert.deepEqual([...chooses(me, 200)].sort(), ['floor', 'win:0:top']);
+  assert.equal(fits(me, discoverLedges().find(l => l.id === 'win:0:edge2:top')), false);
+});
+
+test('it leaves a line it was put on by itself after a while, and falls when the line goes away', async t => {
+  const d = await desktop(t, ['bit'], withLines()), [me] = d.cast;
+  await d.run(500);
+  assert.equal(await drop(d, me, 600, 795), 'win:0:edge1:top');
+  // (Somebody works at the computer, far from it: when nobody does, it takes a nap where it is.)
+  let next = null;
+  for (let i = 0; i < 60 && !next; i++) {
+    d.input({ type: 'move', x: 20 + i % 2, y: 60 });
+    await d.run(10000, () => { if (standsOn(me) !== 'win:0:edge1:top') next ??= standsOn(me); });
+  }
+  assert.ok(['floor', 'win:0:top'].includes(next), `it goes somewhere else within ten minutes: ${next}`);
+  assert.equal(await drop(d, me, 600, 795), 'win:0:edge1:top');
+  const gone = withLines();
+  gone.surfaces.pop();
+  d.show(gone);
+  await d.run(66);
+  assert.ok(me.moving, 'falling');
+  assert.ok(await d.until(() => standsOn(me) === 'floor', 15000));
+});
+
+test('one that is interrupted while it walks along the line it was put on stops where it is', async t => {
+  const d = await desktop(t, ['bit'], withLines()), [me] = d.cast;
+  await d.run(500);
+  assert.equal(await drop(d, me, 500, 795), 'win:0:edge1:top');
+  const { ledge } = me.anchor, walk = { goal: g => travelTo({ ledge, dx: 1100 - ledge.geom().x1, rest: 'stand' }, g, 'walk'), none: async g => { me.anchor = null; me.moving = true; await walkOn(ledge, 1100, g); } };
+  for (const [what, way] of Object.entries(walk)) {
+    const from = me.x;
+    d.runtime.commands.run(me, way);
+    assert.ok(await d.until(() => me.x > from + 60, 20000), 'it walks');
+    let x = me.x;
+    d.runtime.commands.run(me, async () => {});
+    await d.run(330, () => { assert.ok(Math.abs(me.x - x) <= 12 && me.y === 800, `${what}: from ${x} to ${me.x}, ${me.y} in a frame`); x = me.x; });
+    assert.equal(standsOn(me), 'win:0:edge1:top', what);
+  }
+});
+
+// The same window somewhere else, with everything in it.
+const movedBy = (w, dx, dy) => ({ ...w, surfaces: w.surfaces.map(l => ({ ...l, x1: l.x1 + dx, x2: l.x2 + dx, y: l.y + dy })), occluders: w.occluders.map(o => ({ ...o, l: o.l + dx, r: o.r + dx, t: o.t + dy, b: o.b + dy })) });
+test('whoever was put on a line goes with its window when that is dragged: at rest, on its way along the line, and in the middle of the fall onto it', async t => {
+  const d = await desktop(t, ['bit'], withLines()), [me] = d.cast, LINE = 'win:0:edge1:top';
+  await d.run(500);
+  // (Dragged to the right and down, or up: 9 px a frame.)
+  const drag = async (frames, dy, each) => { for (let i = 1; i <= frames; i++) { const w = movedBy(withLines(), 9 * i, dy * i); d.show(w); await d.run(33); each?.(w.surfaces.at(-1)); } };
+  assert.equal(await drop(d, me, 600, 795), LINE);
+  d.runtime.commands.run(me, g => wait(60000, g));               // (it doesn't set off by itself meanwhile)
+  await d.run(100);
+  const dx = me.x - 204;
+  await drag(20, -4, line => assert.deepEqual([standsOn(me), me.x - line.x1, me.y], [LINE, dx, line.y]));
+  d.show(withLines());
+  assert.equal(await drop(d, me, 500, 795), LINE);
+  const { ledge } = me.anchor;
+  d.runtime.commands.run(me, g => travelTo({ ledge, dx: 700, rest: 'stand' }, g, 'walk'));
+  assert.ok(await d.until(() => me.x > 560, 20000), 'it walks');
+  await drag(20, 3, line => assert.equal(me.y, line.y));
+  assert.ok(await d.until(() => standsOn(me) === LINE, 40000) && Math.abs(me.x - ledge.geom().x1 - 700) < 2, `it arrives where it was going: ${me.x - ledge.geom().x1}`);
+  // Let go of high above it: the line comes along under it, or is gone before it is there.
+  for (const closes of [false, true]) {
+    d.show(withLines());
+    await d.run(100);
+    me.put = null;
+    me.held = true; me.anchor = null; Object.assign(me, { x: 600, y: 560 });
+    d.runtime.commands.run(me, g => fallDown(g, { dropped: true, byHand: true }), { snap: false });
+    assert.ok(await d.until(() => me.y > 600, 3000), 'it falls');
+    if (closes) { const w = withLines(); w.surfaces.pop(); d.show(w); } else await drag(8, -3);
+    assert.ok(await d.until(() => standsOn(me), 15000));
+    assert.equal(standsOn(me), closes ? 'floor' : LINE);
+  }
+});
+
+test('one that is small enough for the room above such a line stays on it all the same when it does something else', async t => {
+  const w = withLines(), d = await desktop(t, ['bit'], { ...w, surfaces: w.surfaces.map(l => (l.byHand ? { ...l, room: 400 } : l)) }), [me] = d.cast;
+  await d.run(500);
+  assert.equal(await drop(d, me, 600, 795), 'win:0:edge1:top');
+  const { ledge } = me.anchor;
+  d.runtime.commands.run(me, g => travelTo({ ledge, dx: 900, rest: 'stand' }, g, 'walk'));
+  assert.ok(await d.until(() => me.x > 660, 20000), 'it walks');
+  d.runtime.commands.run(me, async () => {});
+  await d.run(330, () => assert.equal(me.y, 800));
+  assert.equal(standsOn(me), 'win:0:edge1:top');
+});
+
+// A text above a line covers another part of it: the host tells the line in other pieces, and some of them go by other names.
+test('who is on a line that is told in other pieces stays there, standing or walking', async t => {
+  const pieces = (...list) => { const w = withLines(); w.surfaces.pop(); w.surfaces.push(...list.map(([name, x1, x2, free]) => ({ ...withLines().surfaces.at(-1), id: `win:0:${name}:top`, x1, x2, ...(free && { byHand: undefined, weight: 1, room: 200 }) }))); return w; };
+  const right = pieces(['edge1', 204, 700, true], ['edge1+496', 700, 1296]), middle = pieces(['edge1', 1000, 1296, true], ['edge1+0', 204, 1000]), whole = pieces(['edge1+0', 204, 1296]);
+  const d = await desktop(t, ['bit'], right), [me] = d.cast;
+  await d.run(500);
+  const at = async (w, name, x) => {
+    d.show(w);
+    await d.run(1500, () => assert.ok(me.x === x && me.y === 800, `${name}: at ${me.x}, ${me.y}`));
+    assert.deepEqual([standsOn(me), me.lost ?? false], [`win:0:${name}:top`, false]);
+  };
+  assert.equal(await drop(d, me, 900, 795), 'win:0:edge1+496:top');
+  const { x } = me;
+  d.runtime.commands.run(me, g => wait(60000, g));               // (it doesn't set off by itself meanwhile)
+  for (const [w, name] of [[middle, 'edge1+0'], [right, 'edge1+496'], [whole, 'edge1+0'], [right, 'edge1+496']]) await at(w, name, x);
+  // On its way along the line: it stops there.
+  const { ledge } = me.anchor;
+  d.runtime.commands.run(me, g => travelTo({ ledge, dx: 1200 - ledge.geom().x1, rest: 'stand' }, g, 'walk'));
+  assert.ok(await d.until(() => me.x > x + 60, 20000), 'it walks');
+  d.show(whole);
+  await d.run(330, () => assert.equal(me.y, 800));
+  assert.equal(standsOn(me), 'win:0:edge1+0:top');
+  // One that has less of it than where it stands, and one at another height: it falls.
+  for (const next of [pieces(['edge1+0', 204, 600]), (() => { const w = pieces(['edge1+9', 204, 1296]); w.surfaces.at(-1).y = 810; return w; })()]) {
+    d.show(whole);
+    assert.equal(await drop(d, me, 900, 795), 'win:0:edge1+0:top');
+    d.show(next);
+    await d.run(66);
+    assert.ok(me.moving, 'falling');
+    assert.ok(await d.until(() => standsOn(me), 15000));
+  }
+});
+
+// A player's bar: what is free of it begins where the song's title ends, and the host tells it by where it begins (stretch_id in
+// system/spots.rs).
+test('whoever stands, sits or sleeps on the free part of a line stays where they are when that part gets shorter or longer', async t => {
+  const bar = x1 => { const w = withLines(false); w.surfaces.push({ id: `win:0:edge1+${x1 - 204}:top`, ownerId: 'win:0', kind: 'edge', x1, x2: 1296, y: 800, weight: 1, room: 200 }); return w; };
+  const ways = { stand: async () => {}, sit: async () => {}, sleep: g => sleep(g, () => false, { bed: false }) };
+  const d = await desktop(t, ['bit'], bar(500)), [me] = d.cast;
+  for (const [rest, way] of Object.entries(ways)) {
+    d.show(bar(500));
+    await d.run(500);
+    const ledge = discoverLedges().find(l => l.id === 'win:0:edge1+296:top');
+    arrive(me, { ledge, dx: 400, rest: rest === 'sit' ? 'sit' : 'stand' });
+    d.runtime.commands.run(me, async g => { await way(g); await wait(60000, g); });
+    await d.run(3000);
+    assert.equal(me.x, 900, rest);
+    for (const x1 of [640, 420, 700]) {
+      d.show(bar(x1));
+      await d.run(1500, () => assert.ok(me.x === 900 && me.y === 800, `${rest}, free from ${x1}: at ${me.x}, ${me.y}`));
+      assert.equal(standsOn(me), `win:0:edge1+${x1 - 204}:top`, rest);
+    }
+  }
+  // On the way there: it arrives where it was going, or falls when that isn't free any more.
+  for (const [x1, arrives] of [[640, true], [420, true], [1000, false]]) {
+    d.show(bar(500));
+    await d.run(500);
+    seat(me, 700);
+    await d.run(33);
+    const ledge = discoverLedges().find(l => l.id === 'win:0:edge1+296:top');
+    d.runtime.commands.run(me, async g => { await travelTo({ ledge, dx: 400, rest: 'stand' }, g, 'hop'); await wait(60000, g); });
+    assert.ok(await d.until(() => me.moving && me.y > 400, 20000), 'it is on its way');
+    d.show(bar(x1));
+    assert.ok(await d.until(() => standsOn(me), 20000));
+    assert.equal(standsOn(me) === `win:0:edge1+${x1 - 204}:top` && me.x === 900, arrives, `free from ${x1}: on ${standsOn(me)} at ${me.x}`);
+  }
+  // The same when its window was dragged first, while it was on its way.
+  d.show(bar(500));
+  await d.run(500);
+  seat(me, 700);
+  await d.run(33);
+  const ledge = discoverLedges().find(l => l.id === 'win:0:edge1+296:top');
+  d.runtime.commands.run(me, async g => { await travelTo({ ledge, dx: 400, rest: 'stand' }, g, 'hop'); await wait(60000, g); });
+  assert.ok(await d.until(() => me.moving && me.y > 230, 20000), 'it is on its way');
+  for (let i = 1; i <= 6; i++) { d.show(movedBy(bar(500), 12 * i, 5 * i)); await d.run(33); }
+  assert.ok(me.moving, 'still on its way');
+  d.show(movedBy(bar(640), 72, 30));
+  assert.ok(await d.until(() => standsOn(me), 20000));
+  assert.deepEqual([standsOn(me), me.x, me.y], ['win:0:edge1+436:top', 972, 830]);
+});
+
+test('one that gets a new drawing stays on the line it was put on, also when it walks along it', async t => {
+  const d = await desktop(t, ['bit'], withLines());
+  await d.run(500);
+  for (const walks of [false, true]) {
+    const [me] = d.cast;
+    assert.equal(await drop(d, me, 500, 795), 'win:0:edge1:top');
+    const { ledge } = me.anchor;
+    if (walks) d.runtime.commands.run(me, g => travelTo({ ledge, dx: 1100 - ledge.geom().x1, rest: 'stand' }, g, 'walk'));
+    if (walks) assert.ok(await d.until(() => me.x > 560, 20000), 'it walks');
+    await d.runtime.replaceDesign('bit', design('bit'));
+    const [now] = d.cast;
+    assert.notEqual(now, me);
+    await d.run(3000);
+    assert.deepEqual([standsOn(now), now.y, now.lost ?? false], ['win:0:edge1:top', 800, false], walks ? 'walking' : 'standing');
+  }
+});
+
+test('without the switch they fall past what they have no room on, as ever', async t => {
+  const d = await desktop(t, ['bit'], withLines(false)), [me] = d.cast;
+  await d.run(500);
+  assert.equal(await drop(d, me, 900, 495), 'floor');
+  assert.equal(await drop(d, me, 600, 795), 'floor');
 });
 
 // One at a time: a card is so narrow that nobody else goes there while one is on it.
@@ -299,11 +539,15 @@ test('an edge too short to land on doesn\'t catch them', async t => {
       assert.equal(me.gen, runs, 'in one go, without starting over');
       assert.equal(chooses(me).has('win:0:top'), lands === 'win:0:top', 'and it would choose to go there just as little or much');
     }
-    // Put down by whatever comes next while it is in the air, too.
-    d.show(sliver(10));
+  }
+  // Put down by whatever comes next while it is in the air, too.
+  d.show(sliver(10));
+  for (const me of d.cast) {
     Object.assign(me, { anchor: null, x: 700, y: TOP });
     d.runtime.commands.run(me, async () => {});
-    await d.run(100);
+    await d.run(300);
+    assert.ok(!standsOn(me) && me.y > TOP, `it falls, and is not there from one moment to the next: ${standsOn(me)}, ${me.y - TOP} px lower`);
+    assert.ok(await d.until(() => standsOn(me), 30000));
     assert.equal(standsOn(me), 'floor');
   }
 });
@@ -325,10 +569,10 @@ test('let go near the floor, they go to whatever is nearest to their feet', asyn
 test('on their way when the window goes full screen, they fall from where they are', async t => {
   const TOP = 300, ordinary = world([200, TOP, 1300, 800]);
   const d = await desktop(t, ['bit', 'snowman', 'tux', 'clawd'], ordinary);
-  /// From this frame on it comes down from where it is to the floor. (Some hop off first, in an arc that
-  /// is drawn on top of that: me.jump.)
+  /// From this frame on it comes down from where it is to the floor, or from as high up as all of it shows when it is on that
+  /// edge already. (Some hop off first, in an arc that is drawn on top of that: me.jump.)
   const comesDown = async (me, what, shown = FULL_SCREEN) => {
-    const from = me.y - me.jump;
+    const from = me.along?.id === 'win:0:top' || me.along?.id === 'win:1:top' ? highest(me) : me.y - me.jump;
     d.show(shown);
     const landed = await d.until(() => {
       assert.ok(me.y >= from - 2 * SIZE, `${me.design.id}, ${what}: up from ${from} to ${me.y}`);

@@ -1,7 +1,7 @@
 // How a companion takes it that something of the weather hits it, for any body: with humor, and never for long. Each is a reaction for the
-// runtime's `strike` (hits.js and bury.js start them) and hears of `it`: { kind, contact: how it was at the touch, dir: to which
+// runtime's `strike` (hits.js and bury.js start them; two more are in ride.js and stuck.js) and hears of `it`: { kind, contact: how it was at the touch, dir: to which
 // side it goes (1 right, -1 left), off(ms): the snow on it comes off, ducks: that this is once too often, back(g): it may throw one back, once it stands
-// upright on something again }. All it changes on its companion are things
+// upright on something again, stands(): from here on it does }. All it changes on its companion are things
 // the runtime puts back by itself, so there is no `finally` here. Where the host holds everybody still (holdIdle) nobody turns or jumps. What the system
 // says about motion doesn't count: whoever throws a ball wants to see what it does.
 import { env, wait, tick, animate, chance, clamp, lerp, easeOut, easeInOut } from '../core.js';
@@ -65,8 +65,7 @@ export async function flinches(g, it) {
   p.eyes = 'center';
   if (!still && !keepsStill(me) && chance(laughs)) await laugh(g);
   if (me.anchor === place) applyRest(me, place);
-  await ducking(g, it);
-  await it.back?.(g);
+  await goesOn(g, it);
 }
 
 // Two quick little hops, its eyes shut.
@@ -120,8 +119,17 @@ export async function recovers(g, it) {
   p.eyes = 'center';
   if (!still && !keepsStill(me) && chance(laughs)) await laugh(g);
   if (me.anchor) applyRest(me, me.anchor);
-  await ducking(g, it);
-  await it.back?.(g);
+  await goesOn(g, it);
+}
+// Or it isn't dizzy at all, and only shakes itself.
+export async function shakesOff(g, it, ms) {
+  const { me } = g, p = me.pose;
+  it.off(ms);
+  p.eyes = 'closed';
+  if (idleIsHeld()) await wait(ms, g); else await shake(g, ms);
+  p.eyes = 'center';
+  if (me.anchor) applyRest(me, me.anchor);
+  await goesOn(g, it);
 }
 
 // Where it is when it's all past the edge on that side, or null: there is none near, or beyond it the screen ends.
@@ -212,6 +220,13 @@ export async function dismayed(g, { dir, kind: { snowman: { dismay } } }) {
   await wait(220, g);
   p.eyes = 'center';
   settles(me, place);
+}
+
+// What it still does about it, once it stands there as before.
+async function goesOn(g, it) {
+  it.stands?.();
+  await ducking(g, it);
+  await it.back?.(g);
 }
 
 // ---------- once too often ----------

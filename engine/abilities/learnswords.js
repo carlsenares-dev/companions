@@ -86,7 +86,7 @@ export async function words([g, gF]) {
     // His arm.
     arm = limbProp(me, 'arm'); p.armR = 'none'; p.variant = 'oh';
     // (Where it is, from his feet: it goes along with him.)
-    const on = at => { const q = onBody(me, at); return { x: q.x - me.x, y: q.y - me.y }; }, from = on(LIMBS.arm.at), lies = { x: 9, y: -1.2 };
+    const on = at => { const q = onBody(me, at); return { x: q.x - me.x, y: q.y - me.y }; }, from = on(LIMBS.arm.at), lies = { x: 8, y: -1.2 };
     arm.on = null;
     await animate(420, g, t => Object.assign(arm, { x: lerp(from.x, lies.x * s, t), y: lerp(from.y, lies.y * s, t * t), angle: 1.5 * t }));
     F.jump = 0;
@@ -96,8 +96,8 @@ export async function words([g, gF]) {
     p.variant = null;
     p.eyes = to;
     if (dir < 0) p.armL = 1.4;
-    const held = [dir * 7.5, -6.5], a1 = dir > 0 ? -1.5 : 1.5;
-    const flowerAt = () => ({ x: me.x + arm.x + Math.sin(-arm.angle) * 3.6 * s, y: me.y + arm.y + Math.cos(arm.angle) * 3.6 * s - 0.5 * s });
+    const held = [dir * 5.5, -5.5], a1 = dir > 0 ? -1.5 : 1.5;
+    const flowerAt = () => ({ x: me.x + arm.x + Math.sin(-arm.angle) * 2.6 * s, y: me.y + arm.y + Math.cos(arm.angle) * 2.6 * s - 0.5 * s });
     await animate(520, g, t => { const k = easeInOut(t), q = on(held); Object.assign(arm, { x: lerp(lies.x * s, q.x, k), y: lerp(lies.y * s, q.y, k) - 4 * s * Math.sin(Math.PI * t), angle: lerp(1.5, a1, k) }); });
     flower = flowerProp(me, 0, 0);
     flower.at = flowerAt; flower.angle = dir * 0.25;

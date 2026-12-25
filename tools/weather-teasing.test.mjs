@@ -1,10 +1,13 @@
-// A snowball for the pointer, and one for the window somebody types in (engine/weather/teasing.js): when somebody throws one, where it bursts, and that it is never in the person's way. In the real runtime with
-// the real snow.   node --test tools/weather-teasing.test.mjs
+// A snowball for the pointer (engine/weather/teasing.js): when somebody throws one, that it is plainly meant for it, where it bursts, what its thrower does then, and that it is never in the person's way. In the
+// real runtime with the real snow.   node --test tools/weather-teasing.test.mjs
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { designs, ids } from './lib/live.mjs';
+import { leftOn } from './lib/left-on.mjs';
 import { snowballDesk } from './lib/snowball-desk.mjs';
 import { pace } from '../engine/activity.js';
-import { isCurrent } from '../engine/core.js';
+import { env, isCurrent } from '../engine/core.js';
+import { eyesOn } from '../engine/pointer.js';
 import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';
@@ -39,22 +42,131 @@ async function untilThrown(ms, each = () => {}) {
   return false;
 }
 
-test('one in the snow throws a ball that bursts beside the tip of a resting pointer, on its own side, with a few specks and nothing left', async () => {
+// Nearer than this to the tip nothing of a ball's middle comes: half of it, and `beside` units.
+const clear = me => 2.5 * me.s + teases.beside * S;
+// Where the specks in the air are: their left, top, width and height, as they are drawn.
+function specks() {
+  const had = env.ctx, seen = [];
+  env.ctx = { set fillStyle(_) {}, globalAlpha: 1, fillRect: (...box) => seen.push(box) };
+  try { fx.draw(desk.world.now); } finally { env.ctx = had; }
+  return seen;
+}
+// Where it would look if it looked at that.
+const looksAt = (me, p) => { const it = { ...me, pose: {} }; eyesOn(it, p); return it.pose.eyes; };
+// Plays on, a frame of 16 ms at a time, as long as that is so (or as long as it is about it). `each()` in every frame.
+async function goesOn(there = () => doing, each = () => {}) { for (let k = 0; there() && k < 1000; k++) { await desk.play(16); each(); } }
+// What is drawn of it: calls each() in every frame as that is drawn, until the function this gives is called. (Between two frames it can be otherwise.)
+function asDrawn(each) { const probe = { kind: 'probe', redraw: 'still', drawFront: each }; props.add(probe); return () => props.delete(probe); }
+// Until somebody begins with one.
+const begins = () => desk.until(() => { asks(); return doing; }, 40 * SECOND);
+
+test('one in the snow throws a ball that bursts half a ball and a unit and a half beside the tip of a resting pointer, on its own side, and nothing is left', async () => {
   for (const [id, x, at] of [['clawd', 300, { x: 700, y: 560 }], ['bit', 700, { x: 300, y: 600 }], ['snail', 300, { x: 680, y: 480 }], ['cat', 470, { x: 474, y: 745 }]]) {
     await page(id, { x, at });
-    const me = desk.me(id), before = desk.snow(200, 760);
+    const me = desk.me(id), before = desk.snow(200, 760), side = Math.abs(me.x - at.x) > clear(me) ? Math.sign(me.x - at.x) : 0;
+    desk.every = 16;
     assert.ok(await untilThrown(40 * SECOND), `${id} threw none`);
-    let last = null, least = Infinity, most = 0;
-    while (flying()) { const { x, y } = flying(); last = { x, y }; least = Math.min(least, Math.hypot(x - at.x, y - at.y) / S); most = Math.max(most, fx.count()); await desk.play(16); }
-    const specks = fx.count();
-    assert.ok(least >= teases.beside - 2.5, `${id}: ${least} units from the tip`);
-    assert.ok(Math.hypot(last.x - at.x, last.y - at.y) / S < teases.beside + 12, `${id}: it ends beside it`);
-    if (Math.abs(me.x - at.x) > 2 * teases.beside * S) assert.ok((last.x - at.x) * (me.x - at.x) > 0, `${id}: on its side`);
-    assert.ok(specks >= 5 && specks <= 12, `${id}: ${specks} specks`);
-    await desk.play(teases.bursts + 60);
-    if (!me.design.moves?.hop) assert.equal(fx.count(), 0, `${id}: and they are gone`);      // (Bit hops for joy in its own way, with some of its own)
+    let last = null, least = Infinity;
+    await goesOn(flying, () => { const it = flying(); if (it) { last = { x: it.x, y: it.y }; least = Math.min(least, Math.hypot(it.x - at.x, it.y - at.y)); } });
+    assert.ok(least >= clear(me) - 1, `${id}: ${least} from the tip`);
+    if (side) assert.ok(Math.hypot(last.x - (at.x + side * clear(me)), last.y - at.y) < 3 * S, `${id}: ends at ${last.x}, ${last.y}`);
+    else assert.ok(Math.hypot(last.x - at.x, last.y - at.y) < clear(me) + 3 * S, `${id}: ends at ${last.x}, ${last.y}`);
+    // The specks stay on its side of the tip, and go down.
+    const first = specks(), mean = list => list.reduce((sum, [, y]) => sum + y, 0) / list.length;
+    assert.ok(first.length >= 8 && first.length <= 20, `${id}: ${first.length} specks`);
+    let low = -Infinity;
+    for (const from = desk.world.now; desk.world.now - from < teases.bursts;) {
+      for (const [l, , w] of specks()) if (side) assert.ok(side > 0 ? l >= at.x : l + w <= at.x, `${id}: a speck over the tip, ${l - at.x}`);
+      if (specks().length) low = Math.max(low, mean(specks()));
+      await desk.play(16);
+    }
+    if (side) assert.ok(low > mean(first) + 2 * S, `${id}: they slide down`);
+    await desk.play(32);
+    assert.equal(specks().length, 0, `${id}: and they are gone`);
     assert.ok(desk.snow(200, 760) >= before - 6, 'no snow anywhere else');
   }
+});
+
+test('it has its eyes on the pointer from the first moment to the end, winds up away from it, and laughs at it', async () => {
+  for (const [id, x, at] of [['clawd', 300, { x: 700, y: 560 }], ['bit', 700, { x: 300, y: 600 }], ['tux', 300, { x: 440, y: 100 }]]) {
+    await page(id, { x, at });
+    const me = desk.me(id), dir = Math.sign(at.x - x), wrong = new Set();
+    let back = 0, over = 0, hops = 0, up = false, glint = false, thrown = false;
+    await begins();
+    const seen = asDrawn(() => { if (doing && me.pose.eyes !== looksAt(me, at)) wrong.add(me.pose.eyes); });
+    await goesOn(() => doing, () => {
+      if (!doing) return;
+      thrown ||= !!flying(); glint ||= [...props].some(o => o.kind === 'glint');
+      if (!thrown) { back = Math.max(back, -dir * me.rot); over = Math.max(over, dir * me.rot); }
+      if (thrown && !flying()) { const high = me.jump > 1.2 * me.s; if (high && !up) hops++; up = high; }
+    });
+    seen();
+    assert.deepEqual([thrown, glint, [...wrong]], [true, true, []], id);
+    assert.ok(back > 0.9 * teases.leans, `${id} leans back by ${back}`);
+    assert.ok(over > 0.9 * teases.nods, `${id} leans over to it by ${over}`);
+    assert.ok(hops >= 3, `${id} laughs: ${hops} hops`);
+    await desk.play(200);
+    assert.deepEqual(leftOn(me), [], id);
+  }
+});
+
+test('a pointer that moves on before the ball is thrown is what it is aimed at, wherever that is by then', async () => {
+  await page();
+  await begins();
+  await desk.play(300);
+  // (A quick one, too, which isn't work.) Its eyes go along with it, whatever it does meanwhile.
+  const over = { x: 330, y: 120 }, to = { x: 700, y: 540 }, me = desk.me('clawd'), seen = new Set();
+  await desk.mouse.moves([{ ...over, ms: 250 }]); await desk.play(64);
+  const stops = asDrawn(() => seen.add(me.pose.eyes));
+  await desk.play(200);
+  assert.deepEqual([...seen], ['up']);
+  seen.clear();
+  await desk.mouse.moves([{ ...to, ms: 300 }]); await desk.play(64);
+  seen.clear(); await desk.play(64); stops();
+  assert.deepEqual([...seen], ['right']);
+  assert.ok(await untilThrown(5 * SECOND));
+  let last = null;
+  await goesOn(flying, () => { const it = flying(); if (it) last = { x: it.x, y: it.y }; });
+  assert.ok(Math.hypot(last.x - (to.x - clear(me)), last.y - to.y) < 3 * S, `ends at ${last.x}, ${last.y}`);
+});
+
+test('one that has moved on while the ball was in the air was missed: that bursts where the pointer was, and its thrower looks after it and lets its head sink', async () => {
+  for (const id of ['clawd', 'snail']) {
+    await page(id);
+    const me = desk.me(id), at = { ...desk.mouse.at };
+    desk.every = 16;
+    assert.ok(await untilThrown(40 * SECOND));
+    let last = null;
+    await desk.mouse.moves([{ x: 720, y: 440, ms: 120 }]);
+    await goesOn(flying, () => { const it = flying(); if (it) last = { x: it.x, y: it.y }; });
+    assert.ok(Math.hypot(last.x - (at.x - clear(me)), last.y - at.y) < 3 * S, `${id}: ends at ${last.x}, ${last.y}`);
+    assert.ok(specks().length > 5, 'it bursts there');
+    const seen = [];
+    await goesOn(() => doing, () => { if (doing) { seen.push(me.pose.eyes); assert.ok(me.jump < 1.5 * me.s, 'it doesn\'t laugh'); } });
+    assert.equal(seen[4], looksAt(me, desk.mouse.at));
+    assert.ok(seen.includes('down'), `${id}: ${[...new Set(seen)]}`);
+    await desk.play(200);
+    assert.deepEqual(leftOn(me), []);
+  }
+});
+
+test('a pointer that comes to meet the ball gets it there, and still not over its tip', async () => {
+  await page();
+  const me = desk.me('clawd');
+  desk.every = 16;
+  assert.ok(await untilThrown(40 * SECOND));
+  let least = Infinity, last = null;
+  for (let k = 0; flying() && k < 100; k++) {
+    const { x, y } = flying(), { x: a, y: b } = desk.mouse.at, far = Math.hypot(x - a, y - b);
+    desk.mouse.to({ x: a + (x - a) / far * 10, y: b + (y - b) / far * 10 });
+    await desk.play(16);
+    if (flying()) { last = flying(); least = Math.min(least, Math.hypot(last.x - desk.mouse.at.x, last.y - desk.mouse.at.y)); }
+  }
+  assert.ok(least >= clear(me) - 11, `${least} from the tip`);        // (that far the tip went by itself)
+  assert.ok(last.x < 600, `it got it at ${last.x}, on its way`);
+  let hops = 0;
+  await goesOn(() => doing, () => { hops = Math.max(hops, me.jump); });
+  assert.ok(hops > 1.5 * me.s, 'and laughs');
 });
 
 test('three times in a snowfall at most, by all of them together, some time apart, and never where nobody gets together', async () => {
@@ -91,6 +203,17 @@ test('not while the person works, nor right after, nor for a pointer that has re
   await never('left alone');
 });
 
+test('not at a pointer that rests right beside it: that is for a ball to take', async () => {
+  const { offers } = SNOW_WEATHER, { until } = offers;
+  offers.until = 0;                                          // (nobody makes it one here)
+  try {
+    for (const [far, does] of [[20, false], [24, false], [30, true]]) {
+      await page('clawd', { at: { x: 300 + far * S, y: 400 } });
+      assert.equal(await untilThrown(10 * SECOND), does, `${far} units away`);
+    }
+  } finally { offers.until = until; }
+});
+
 test('not with less motion, with a window over the whole page, with snowballs or one of its switches off', async () => {
   const never = async what => { assert.equal(await untilThrown(15 * SECOND), false, what); };
   const had = globalThis.matchMedia;
@@ -105,16 +228,33 @@ test('not with less motion, with a window over the whole page, with snowballs or
   await page('neko'); assert.equal(await untilThrown(40 * SECOND), true, 'else it does');
 });
 
-test('the person begins to work while it is in the air: it is gone at once, and nothing bursts', async () => {
-  await page('clawd', { at: { x: 740, y: 680 } });
-  assert.ok(await untilThrown(40 * SECOND));
-  await desk.play(100);
-  assert.ok(flying());
+test('the person begins to work while it is in the air, with a key, a click, the wheel or a drag: it is gone at once, and nothing bursts', async () => {
+  const works = {
+    'a key': () => desk.hears({ type: 'key' }), 'the wheel': () => desk.hears({ type: 'activity', wheel: true, x: 740, y: 680 }),
+    'a click': () => { desk.hears({ type: 'activity' }); desk.mouse.down(); desk.mouse.up(); },
+    'a drag': () => desk.hears({ type: 'move', pointerId: 1, x: 742, y: 682, pressed: true }),
+    'work in another program': () => desk.hears({ type: 'idle', ms: 0, worked: 0 }),
+  };
+  for (const [what, work] of Object.entries(works)) {
+    await page('clawd', { at: { x: 740, y: 680 } });
+    assert.ok(await untilThrown(40 * SECOND));
+    await desk.play(100);
+    assert.ok(flying());
+    work();
+    await desk.play(64);
+    assert.deepEqual([flying(), specks().length], [undefined, 0], what);
+    await desk.play(2 * SECOND);
+    assert.deepEqual([leftOn(desk.me('clawd')), desk.left().length], [[], 0], what);
+  }
+});
+
+test('and before it is thrown: it lets the ball drop', async () => {
+  await page();
+  await desk.until(() => { asks(); return [...props].some(o => o.kind === 'snowball'); }, 40 * SECOND);
   desk.hears({ type: 'key' });
-  await desk.play(64);
-  assert.deepEqual([flying(), fx.count()], [undefined, 0]);
-  await desk.play(2 * SECOND);
-  assert.deepEqual([desk.me('clawd').rot, desk.left().length], [0, 0]);
+  let flew = false;
+  await goesOn(() => doing, () => { flew ||= !!flying(); });
+  assert.deepEqual([flew, desk.left().length], [false, 0]);
 });
 
 test('switched off, picked up or its window closed in the middle of it, nothing is left of it on anybody', async () => {
@@ -129,34 +269,42 @@ test('switched off, picked up or its window closed in the middle of it, nothing 
   }
 });
 
-test('typing in a window the host knows brings a ball down on its top edge every five minutes at most, never over the window and not beside the pointer', async () => {
-  // (The last pointer rests where the ball would come down.)
-  for (const [on, owner, tip] of [[600, 'w1', { x: 1000, y: 640 }], [400, 'w0', { x: 1000, y: 640 }], [600, 'w1', { x: 860, y: 440 }]]) {
-    await page('clawd', { x: on, at: tip });
-    const [l, r, t] = WINDOWS[+owner[1]], at = [];
-    let before = null;
-    const types = () => desk.hears({ type: 'key', window: owner });
-    for (const end = desk.world.now + 7 * MINUTE; desk.world.now < end;) {
-      types();
-      before = desk.snow(l, r, +owner[1]);
-      if (!await untilThrown(2 * SECOND, types)) continue;
-      at.push(desk.world.now);
-      while (flying()) {
-        const { x, y } = flying();
-        assert.ok(!(x > l && x < r && y > t + S), `over the window at ${x}, ${y}`);
-        assert.ok(Math.hypot(x - tip.x, y - tip.y) >= 20 * S - 1, `${owner}: ${Math.hypot(x - tip.x, y - tip.y) / S} units from the tip`);
-        await desk.play(16); types();
-      }
-      assert.ok(desk.snow(l, r, +owner[1]) > before - 2, 'a little heap');
-    }
-    assert.ok(at.length >= 1 && at.length <= 2, `${owner}: ${at.length} in seven minutes`);
-    if (at.length === 2) assert.ok(at[1] - at[0] >= teases.typing.every);
+test('ended at any moment, with every kind of body, nothing is left of it on anybody', async () => {
+  const middle = me => ({ x: (me.bbox.l + me.bbox.r) / 2, y: (me.bbox.t + me.bbox.b) / 2 });
+  const ends = {
+    'picked up': id => { const at = middle(desk.me(id)); desk.mouse.to(at); if (desk.mouse.down() === id) desk.mouse.to({ x: 500, y: 250 }); desk.mouse.up(); },
+    'its window moved': () => desk.let([[260, 820, 380, 660], WINDOWS[1]]),
+    'its window closed': () => desk.let([[], WINDOWS[1]]),
+    'no weather': () => desk.choose({ kind: 'off' }),
+    'no snowballs': () => desk.choose({ balls: false }),
+    'another size': () => desk.runtime.setOptions({ size: 6 }),
+  };
+  const wrong = [], moments = [80, 500, 900, 1500, 1900, 2150, 2400, 2900, 3500];
+  let k = 0;
+  for (const id of ['clawd', 'chrome', 'bit', 'ghost', 'docker', 'tux', 'clippy']) for (const [how, end] of Object.entries(ends)) {
+    // (Every body with every end, and every end at every moment.)
+    const after = moments[k++ % moments.length];
+    await page(id);
+    await begins();
+    await desk.play(after);
+    await end(id);
+    const me = desk.me(id);
+    await desk.until(() => !leftOn(me).length && !desk.left().length && !doing, 20 * SECOND).catch(() => {});
+    if (leftOn(me).length || desk.left().length || doing) wrong.push(`${id}, ${how} after ${after}: ${leftOn(me)} ${desk.left().length}`);
   }
+  assert.deepEqual(wrong, []);
 });
 
-test('keys that only stand for some input, or of a window nobody knows, bring none', async () => {
-  for (const key of [{ type: 'key', guess: true, window: 'w1' }, { type: 'key' }, { type: 'key', window: 'gone' }]) {
-    await page('clawd', { x: 600, at: { x: 1000, y: 640 } });
-    assert.equal(await untilThrown(20 * SECOND, () => { desk.hears(key); desk.hears({ type: 'key' }); }), false, JSON.stringify(key));
+const PARTS = 3;
+for (let part = 0; part < PARTS; part++) test(`everybody can, whatever its body, with its eyes on the pointer, and is itself again (${part + 1} of ${PARTS})`, async () => {
+  const wrong = [];
+  for (const id of ids.filter((id, i) => i % PARTS === part && designs[id].does?.weather !== false)) {
+    await page(id);
+    const me = desk.me(id);
+    if (!await untilThrown(40 * SECOND)) { wrong.push(`${id} threw none`); continue; }
+    await goesOn(() => doing, () => { if (doing && flying() && me.pose.eyes !== looksAt(me, desk.mouse.at)) wrong.push(`${id} looks ${me.pose.eyes}`); });
+    await desk.play(300);
+    if (leftOn(me).length || desk.left().length) wrong.push(`${id}: ${leftOn(me)} ${desk.left().length}`);
   }
+  assert.deepEqual(wrong, []);
 });

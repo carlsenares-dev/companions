@@ -8,7 +8,8 @@
 //             them rests over a control for longer than 2.5 s (a nap goes on: it moves once it's awake; one that is
 //             setting off doesn't count: a wormhole takes 2 s to open), and no control is without its clicks for longer
 //             than that, whatever the one that stays over it does. (Mostly it's under 1.5 s. On a busy computer fewer
-//             questions of under.js fit into a frame, and now and then it takes 1.6 to 1.9 s.)
+//             questions of under.js fit into a frame, and now and then it takes 1.6 to 1.9 s, once 2.8 s: a page that
+//             fails is asked a second time.)
 //   kinds     what counts as a control, one by one
 //   chosen    where the page's author wants one it stays
 //   findings  pages on which the walk alone (page-scan.js) misses a control or a text: no floor is offered over it
@@ -207,8 +208,10 @@ const START = async options => {
   if (ready !== true) throw ready || new Error('It did not start');
 };
 
-async function chance(n) {
+// (How soon one goes depends on how many questions fit into a frame, so on the computer's speed. What is wrong with a page is wrong with it each time: one that fails is asked a second time.)
+async function chance(n, before = null) {
   const seed = SEED * 1000 + n, page = await open();
+  let again = null;
   try {
     const made = await page.eval(s => { window.__page = window.__time.byChance(s); return window.__page.made; }, seed);
     await page.eval(START, { size: 3 + (n % 3) });
@@ -224,8 +227,10 @@ async function chance(n) {
       return { bad, seen: seen / samples };
     }, SECONDS * 1000);
     const errors = page.errors();
-    say(!bad.length && !errors.length && seen > 0, `chance: --seed ${SEED} --page ${n}: nobody rests over a control`, [...bad, ...errors, `with ${made.join(', ') || 'nothing special'}; ${seen.toFixed(1)} of 5 to be seen`].join('; '));
+    if (bad.length && !errors.length && !before) again = bad;
+    else say(!bad.length && !errors.length && seen > 0, `chance: --seed ${SEED} --page ${n}: nobody rests over a control`, [...bad, ...errors, ...(before ? [`the first time ${before.join('; ')}`] : []), `with ${made.join(', ') || 'nothing special'}; ${seen.toFixed(1)} of 5 to be seen`].join('; '));
   } finally { await page.close(); }
+  if (again) await chance(n, again);
 }
 
 // Every kind of control is known as one, and what looks like one but isn't, is none; where the browser is asked, a point
@@ -340,7 +345,7 @@ async function appears() {
       document.body.append(window.__time.many(6000, () => window.__time.el('div', { visibility: 'hidden', height: 0 }))); });
     await page.eval(START, {});
     const r = await page.eval(async () => {
-      const T = window.__time, times = [], clicks = [];
+      const T = window.__time, times = [], clicks = [], who = [];
       let far = 0;
       for (let round = 0; round < 8; round++) {
         // One that has been where it is for a second.
@@ -352,25 +357,26 @@ async function appears() {
         if (!one) break;
         const e = T.control('button', { position: 'fixed', left: one.x + 'px', top: one.y + 'px', width: one.width + 'px', height: one.height - 14 + 'px' }), t0 = T.now;
         document.body.append(e);
-        let last = one, its = 0;                             // until when a click on it, over the button, went to the companion
+        let last = one, its = 0, before = t0;                // how long a click on it, over the button, went to the companion
         const middle = q => [q.x + q.width / 2, q.y + q.height];
         await T.run(8000, () => {
           const q = Companions.regions().find(q => q.id === one.id);
           if (!q) return true;
           const [x, y] = middle(q), [u, v] = middle(last); last = q;
           const b = e.getBoundingClientRect(), h = q.x + q.width / 2, k = q.y + q.height / 2;
-          if (h > b.left && h < b.right && k > b.top && k < b.bottom && document.elementFromPoint(h, k) !== e) its = T.now - t0;
+          if (h > b.left && h < b.right && k > b.top && k < b.bottom && document.elementFromPoint(h, k) !== e) its += T.now - before;
+          before = T.now;
           far = Math.max(far, Math.hypot(x - u, y - v));
           return Math.hypot(x - middle(one)[0], y - middle(one)[1]) > 12;
         });
-        times.push(Math.round(T.now - t0)); clicks.push(Math.round(its)); e.remove();
+        times.push(Math.round(T.now - t0)); clicks.push(Math.round(its)); who.push(one.id); e.remove();
         await T.run(3000);
       }
-      return { times, clicks, far: Math.round(far) };
+      return { times, clicks, who, far: Math.round(far) };
     });
-    // (It gives its clicks up while it is there, and has them while it walks off over the button. Most go at once; some ways away
-    // take a run-up of two or three seconds on the spot, and one in bed gets up first.)
-    say(r.times.length === 8 && Math.max(...r.clicks) < 1900 && Math.max(...r.clicks) > 0, 'appears: a button that appears under one that rests has its clicks within 1.9 s', `after ${r.clicks.join(', ')} ms`);
+    // (It gives its clicks up while it is there, and has them while it walks off over the button: so this is how long it had them, not
+    // when it had them last. Most go at once; some ways away take a run-up of two or three seconds on the spot, and one in bed gets up first.)
+    say(r.times.length === 8 && Math.max(...r.clicks) < 1900 && Math.max(...r.clicks) > 0, 'appears: a button that appears under one that rests lacks its clicks for less than 1.9 s', `it lacked them for ${r.clicks.map((ms, i) => `${ms} (${r.who[i]})`).join(', ')} ms`);
     say(r.times.length === 8 && r.times.filter(t => t < 1900).length >= 6, 'appears: and nearly all have gone by then', `after ${r.times.join(', ')} ms`);
     say(r.far < 40, 'appears: it goes on its way, without a jump', `${r.far} px in one frame at most`);
     say(!page.errors().length, 'appears: no error', page.errors().join('; '));

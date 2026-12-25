@@ -15,7 +15,7 @@ import * as fx from '../particles.js';
 import { placeOn, settingOff, onSpot } from './footing.js';
 import { EMPTY } from './weapons.js';
 
-const WIDE = 9, DEEP = 4;        // half the chasm's width, and how much of it one sees (his pixels)
+const WIDE = 8, DEEP = 4;        // half the chasm's width, and how much of it one sees (his pixels)
 const ROCK = ['#4B5263', '#363B49', '#262A35', '#1B1E27'], WATER = ['#FFFFFF', '#CFE6F5', '#9CC7E6'];
 const LATER = 1250;              // how long three years are (ms)
 const BOOKS = sprite(`
@@ -56,7 +56,7 @@ function chasm(me, at) {
 // His hat by itself, the top rows of his drawing: at() is the middle under its brim.
 function hatProp(me) {
   const { body } = me.look.design || me.design;
-  const px = body.art.slice(0, 5).flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [square(c - 6, r - 5, '@' + ch, inkAt(body, 'front', c, r))])));
+  const px = body.art.slice(0, 4).flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [square(c - 5, r - 4, '@' + ch, inkAt(body, 'front', c, r))])));
   const o = { kind: 'hat', owner: me, x: 0, y: 0, floor: Infinity, alpha: 1 };
   o.drawFront = now => {
     const ctx = env.ctx; ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, o.floor + 1e5); ctx.clip();
@@ -103,7 +103,7 @@ export default {
         Object.assign(p, { armL: 'up', armR: 'up' });
         await animate(780, g, t => { me.rot = dir * 0.16 * Math.sin(t * 8.5) * (0.5 + 0.5 * t); });
         const a = me.rot;
-        hat = put(hatProp(me)); hat.x = me.x; hat.y = me.y - (me.shape.bh + me.shape.leg - 5) * s0; hat.floor = me.y;
+        hat = put(hatProp(me)); hat.x = me.x; hat.y = me.y - (me.shape.bh + me.shape.leg - 4) * s0; hat.floor = me.y;
         p.variant = 'bare'; p.grip = EMPTY;
         await animate(520, g, t => { me.rot = lerp(a, dir * 1.45, t * t); me.sink = clamp((t - 0.25) / 0.75, 0, 1) ** 2; });
         me.alpha = 0; me.sink = 0; me.rot = 0;
@@ -131,9 +131,9 @@ export default {
       // Off with it.
       p.variant = null; p.grip = null; p.armsFront = false; Object.assign(p, { armL: 'up', armR: 'up', eyes: 'wide' });
       pulse(me, 'stretch');
-      const y = me.y - 11 * s1;
-      for (let k = 0; k < 16; k++) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s1, y: y + rand(-3, 3) * s1, vx: rand(-12, 12) * s1, vy: -rand(4, 16) * s1, g: 40 * s1, life: rand(500, 850), size: rand(0.8, 1.5), color: k % 4 ? '#EDEAE2' : '#2B2931', fade: 0.8 });
-      fx.star(me.x - 7 * s1, y - 5 * s1, 420); fx.star(me.x + 7 * s1, y - 7 * s1, 520);
+      const y = me.y - 8 * s1;
+      for (let k = 0; k < 16; k++) fx.emit({ kind: 'square', x: me.x + rand(-4, 4) * s1, y: y + rand(-2, 3) * s1, vx: rand(-12, 12) * s1, vy: -rand(4, 16) * s1, g: 40 * s1, life: rand(500, 850), size: rand(0.8, 1.5), color: k % 4 ? '#EDEAE2' : '#2B2931', fade: 0.8 });
+      fx.star(me.x - 6 * s1, y - 4 * s1, 420); fx.star(me.x + 6 * s1, y - 6 * s1, 520);
       p.variant = 'aha';
       await animate(230, there, t => { books.drop = 3 * t * t; });
       fx.puff(me.x, me.y, s1);

@@ -95,6 +95,7 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let dock_key = crate::system::taskbar_key(DOCK_ID);
     assert!(world.occluders.iter().any(|o| o.id == dock_key && o.t == 915.0));
     assert_eq!(world.surfaces.iter().filter(|s| s.owner_id == dock_key && s.y == 925.0).count(), 2);
+    assert!(world.surfaces.iter().any(|s| s.kind == "bar" && s.owner_id == dock_key && (s.x1, s.x2, s.y) == (200.0, 1300.0, 915.0)));
     // A Dock that stays up keeps its strip (the floor lies on it).
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
     place(&found, &mut up, &SpotRules::default());
@@ -104,7 +105,7 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let mut off = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&found, &mut off, &SpotRules::new(true, false, true, Vec::<String>::new()));
     assert!(off.spots.is_empty());
-    // Hidden or sliding (no frame found): nothing, and the snapshot's own strip.
+    // Hidden (no frame found): nothing, and the snapshot's own strip.
     let mut hidden = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&Found::default(), &mut hidden, &SpotRules::default());
     assert_eq!((hidden.taskbars[0].bounds, hidden.spots.len()), (dock(true).bounds, 0));
@@ -159,6 +160,308 @@ fn the_switches_forget_what_they_switch_off() {
 }
 
 #[test]
+fn a_look_that_stops_early_takes_nothing_away_at_first() {
+    let window = Rect::new(100, 100, 1100, 800);
+    let els: Vec<_> = (0..20).map(|k| controls::El::new("AXButton", "", Rect::new(200, 120 + 30 * k, 400, 140 + 30 * k), None)).collect();
+    let mut seen = Seen { parts: controls::parts(&els, &window), looks: 7, ..Seen::new(11, window, Depth::All) };
+    let t = Instant::now();
+    seen.looked = Some(t);
+    assert!(!seen.settling(t + SETTLE), "a window known for a while");
+    // The app was busy: what was read stays, and the window is looked at again soon.
+    assert!(seen.keeps(6, true));
+    assert!(!seen.settling(t + SETTLE / 2) && seen.settling(t + SETTLE));
+    // Again the same: then that is what there is. A look that got to the end always counts, and one that found more.
+    assert!(!seen.keeps(6, true));
+    seen.cut_short = false;
+    assert!(!seen.keeps(6, false) && !seen.keeps(20, true));
+    // A new window whose first looks stop early: three times soon, then like any.
+    let mut new = Seen { looked: Some(t), cut_short: true, ..Seen::new(11, window, Depth::All) };
+    let soon: Vec<bool> = (1..=4).map(|n| { new.looks = n; new.settling(t + SETTLE) }).collect();
+    assert_eq!(soon, [true, true, true, false]);
+}
+
+#[test]
+fn a_page_that_does_not_answer_is_left_alone_longer_each_time() {
+    let (mut page, t) = (Page::default(), Instant::now());
+    let rests: Vec<u64> = (0..6).map(|_| { page.strike(t); page.rest_until.unwrap().duration_since(t).as_secs() }).collect();
+    assert_eq!(rests, [5, 10, 20, 40, 80, 120]);
+}
+
+#[test]
+fn a_page_that_jumped_is_read_as_soon_as_it_holds_still() {
+    let (cadence, t) = (Cadence::at(AppsPace::Mains).unwrap(), Instant::now());
+    let at = |ms: u64| t + Duration::from_millis(ms);
+    // Read a while ago (long before its next regular read), nothing has changed.
+    let step = |page: &Page, ms: u64| page_step(true, Some(at(ms).duration_since(t)), page.changed, page.scroll.moving(at(ms), cadence.page_quiet), &cadence);
+    let mut page = Page::default();
+    page.saw(Glance::Still, at(2000), cadence.page_quiet);
+    assert_eq!(step(&page, 2000), PageStep::Keep);
+    page.saw(Glance::Moved, at(2250), cadence.page_quiet);
+    assert_eq!((step(&page, 2300), step(&page, 3450)), (PageStep::Keep, PageStep::Read));
+    // Something else is there: read at once; it goes on moving: its places go.
+    let mut page = Page::default();
+    page.saw(Glance::Changed, at(2000), cadence.page_quiet);
+    assert_eq!(step(&page, 2000), PageStep::Read);
+    page.saw(Glance::Moved, at(2250), cadence.page_quiet);
+    page.saw(Glance::Moved, at(2500), cadence.page_quiet);
+    assert_eq!(step(&page, 2500), PageStep::Scrolling);
+}
+
+/// A window of an app that isn't there (nothing answers), with what is known of its page, in a finder that looks into nothing else.
+fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
+    use controls::El;
+    let bounds = Rect::new(100, 100, 1100, 800);
+    let program = Program { bundle: "com.example.mail".into(), name: "Mail".into(), ..Program::default() };
+    let gone = ax::some_element(i32::MAX as u32);
+    let own = [El::new("AXWindow", "", bounds, None), El { read: controls::Read::Not, ..El::new("AXWebArea", "", bounds, Some(0)) }];
+    let page = [El::new("AXWebArea", "", bounds, None), El::new("AXImage", "", Rect::new(300, 400, 700, 600), Some(0))];
+    let mut seen = Seen { parts: controls::parts(&own, &bounds), looked: Some(Instant::now()), looks: 9, ..Seen::new(11, bounds, Depth::All) };
+    seen.area = Some(Area { element: gone.clone(), id: 7, index: 1, view: bounds });
+    seen.page = Some(Page { parts: controls::parts(&page, &bounds), read: Some(Instant::now()), ..Page::default() });
+    seen.places(Measure { unit: 1.0, size: 3.0 }, &program, Find { fields: true, edges: true, by_hand: true });
+    let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, text: false, ..AppParts::ALL }, AppsControl::default());
+    looker.apps.insert(11, App { web, element: Application::new(i32::MAX as u32), ..App::new(11, program.clone()) });
+    looker.programs.insert(11, program);
+    looker.seen.insert(5, seen);
+    let window = AppWindow { id: 5, pid: 11, ..win(5, 1, bounds) };
+    let snap = Snapshot { windows: vec![window.clone()], foreground: Some(5), ..Snapshot::default() };
+    (looker, window, snap)
+}
+
+/// The places in its page.
+fn in_page(looker: &Looker) -> usize {
+    looker.seen[&5].controls.iter().filter(|c| c.y == 400).count()
+}
+
+#[test]
+fn a_page_is_read_only_in_front_and_while_it_is_on() {
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    // How often it was read, and whether what is known of it stays. (A read of an app that isn't there finds nothing.)
+    let read = |web: Web, rules: SpotRules, front: bool| {
+        let (mut looker, window, _) = with_page(web);
+        looker.rules = rules;
+        looker.seen.get_mut(&5).unwrap().page.as_mut().unwrap().read = None;
+        looker.page(&window, front, true, &cadence);
+        (looker.stats.pages, in_page(&looker))
+    };
+    let (webkit, chromium, app) = (Web::WebKit, Web::Chromium { browser: true }, ["com.example.mail"]);
+    assert_eq!(read(webkit, SpotRules::default(), true).0, 1);
+    assert_eq!(read(webkit, SpotRules::default(), false), (0, 0));
+    assert_eq!(read(webkit, SpotRules::default().with_pages_off(app), true), (0, 0));
+    assert_eq!(read(chromium, SpotRules::default(), true), (0, 0));
+    assert_eq!(read(chromium, SpotRules::default().with_pages(app), true).0, 1);
+    assert_eq!(read(Web::Gecko, SpotRules::default().with_pages(app), true), (0, 0));
+}
+
+#[test]
+fn a_page_that_does_not_answer_a_look_has_no_places() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let element = ax::some_element(i32::MAX as u32);
+    looker.seen.get_mut(&5).unwrap().page.as_mut().unwrap().watched = vec![page::Watched { element, at: Rect::new(300, 400, 700, 600) }];
+    looker.page(&window, true, true, &Cadence::at(AppsPace::Mains).unwrap());
+    assert_eq!((in_page(&looker), looker.stats.pages, looker.apps[&11].rest_until.is_some()), (0, 0, true));
+}
+
+#[test]
+fn a_page_switched_off_goes_also_while_its_app_is_left_alone() {
+    let (mut looker, _, snap) = with_page(Web::WebKit);
+    looker.apps.get_mut(&11).unwrap().strike();
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    looker.pass(&snap, &[], &cadence);
+    assert_eq!(in_page(&looker), 1);
+    looker.follow(SpotRules::default().with_pages_off(["com.example.mail"]));
+    looker.pass(&snap, &[], &cadence);
+    assert_eq!((in_page(&looker), looker.seen[&5].page.is_none()), (0, true));
+}
+
+#[test]
+fn a_window_that_chromium_draws_is_walked_for_its_own_fields_alone_while_its_pages_are_off() {
+    let depth = |web: Web, rules: SpotRules| {
+        let (mut looker, window, _) = with_page(web);
+        looker.rules = rules;
+        looker.seen.clear();
+        looker.window(&window, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
+        // (Its first look waits until it holds still.)
+        looker.seen.get_mut(&5).unwrap().last = window.bounds;
+        looker.window(&window, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
+        assert!(looker.seen[&5].looked.is_some());
+        looker.seen[&5].depth
+    };
+    let (chromium, on) = (Web::Chromium { browser: true }, SpotRules::default().with_pages(["com.example.mail"]));
+    assert_eq!((depth(chromium, SpotRules::default()), depth(chromium, on)), (Depth::Fields, Depth::All));
+    assert_eq!((depth(Web::WebKit, SpotRules::default()), depth(Web::Gecko, SpotRules::default())), (Depth::All, Depth::Fields));
+}
+
+/// The same finder before the app tells of its pages: its window was read and has no page.
+fn without_page(web: Web, rules: SpotRules) -> (Looker, AppWindow, Snapshot) {
+    let (mut looker, window, snap) = with_page(web);
+    let seen = looker.seen.get_mut(&5).unwrap();
+    (seen.area, seen.page, seen.web) = (None, None, 0);
+    seen.parts.truncate(1);
+    (looker.rules, looker.trusted) = (rules, true);
+    (looker, window, snap)
+}
+
+/// The rules with the pages of these windows' app switched on.
+fn its_pages_on() -> SpotRules {
+    SpotRules::default().with_pages(["com.example.mail"])
+}
+
+#[test]
+fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_places() {
+    use controls::El;
+    let (mut looker, window, snap) = without_page(Web::Chromium { browser: true }, its_pages_on());
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    let pass = |looker: &mut Looker| {
+        // (Nothing answers here, and an app that doesn't is left alone for a while.)
+        looker.apps.get_mut(&11).unwrap().rest_until = None;
+        looker.pass(&snap, &[], &cadence);
+        looker.stats.asks
+    };
+    assert_eq!(looker.stats.asks, 0);
+    assert_eq!((pass(&mut looker), pass(&mut looker), pass(&mut looker)), (1, 1, 1));
+    // Its window is looked at again soon, a few times.
+    let seen = looker.seen.get_mut(&5).unwrap();
+    let looked = seen.looked.unwrap();
+    let again = |seen: &mut Seen, looks: u32| {
+        seen.looks = looks;
+        (seen.settling(looked + SETTLE / 2), seen.settling(looked + SETTLE))
+    };
+    assert_eq!([1, 3, 4].map(|looks| again(seen, looks)), [(false, true), (false, true), (false, false)]);
+    // Then its page is among the window's elements: a player, 1000 by 700 below a toolbar.
+    let (bounds, view) = (window.bounds, Rect::new(100, 150, 1100, 800));
+    let at = |x1: i32, y1: i32, x2: i32, y2: i32| Rect::new(100 + x1, 150 + y1, 100 + x2, 150 + y2);
+    let own = [
+        El::new("AXWindow", "", bounds, None),
+        El::new("AXToolbar", "", Rect::new(100, 100, 1100, 150), Some(0)),
+        El { read: controls::Read::Not, ..El::new("AXWebArea", "", view, Some(0)) },
+    ];
+    let page = [
+        El::new("AXWebArea", "", view, None),
+        El::new("AXTextField", "AXSearchField", at(50, 20, 450, 60), Some(0)),
+        El::new("AXImage", "", at(30, 90, 230, 290), Some(0)),
+        El::new("AXList", "", at(30, 400, 970, 540), Some(0)),
+        El::new("AXGroup", "", at(30, 400, 970, 460), Some(3)),
+        El::new("AXGroup", "", at(30, 460, 970, 520), Some(3)),
+        El::new("AXGroup", "", at(0, 550, 1000, 650), Some(0)),
+        El::new("AXButton", "", at(480, 560, 520, 590), Some(6)),
+        El::new("AXSlider", "", at(300, 610, 700, 630), Some(6)),
+    ];
+    (seen.parts, seen.web, seen.area) = (controls::parts(&own, &bounds), 1, Some(Area { element: ax::some_element(i32::MAX as u32), id: 7, index: 2, view }));
+    seen.page = Some(Page { parts: controls::parts(&page, &view), read: Some(Instant::now()), ..Page::default() });
+    seen.places(Measure { unit: 1.0, size: 3.0 }, &looker.apps[&11].program, Find { fields: true, edges: true, by_hand: true });
+    let lines: HashSet<i32> = looker.seen[&5].controls.iter().map(|c| c.y - view.top).collect();
+    // The search field, the picture, the line above the list, the bar at the bottom, the song's progress.
+    assert!([20, 90, 400, 550, 617].iter().all(|y| lines.contains(y)), "{lines:?}");
+    // While it has one nothing more is asked; without it, at once (it was hidden for a while).
+    looker.apps.get_mut(&11).unwrap().asking.long_ago();
+    assert_eq!((pass(&mut looker), looker.seen[&5].asked), (1, false));
+    let seen = looker.seen.get_mut(&5).unwrap();
+    (seen.area, seen.page, seen.web) = (None, None, 0);
+    assert_eq!((pass(&mut looker), pass(&mut looker)), (2, 2));
+}
+
+#[test]
+fn no_app_is_asked_for_its_pages_unless_they_are_on_and_shown_in_front() {
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    // How often it is asked in a few passes, after `change`.
+    let asked = |web: Web, rules: SpotRules, change: &dyn Fn(&mut Looker, &mut Snapshot)| {
+        let (mut looker, _, mut snap) = without_page(web, rules);
+        change(&mut looker, &mut snap);
+        for _ in 0..3 {
+            looker.pass(&snap, &[], &cadence);
+        }
+        looker.stats.asks
+    };
+    let (chromium, on) = (Web::Chromium { browser: true }, its_pages_on);
+    let as_it_is = |_: &mut Looker, _: &mut Snapshot| {};
+    assert_eq!([Web::Chromium { browser: true }, Web::Chromium { browser: false }].map(|web| asked(web, on(), &as_it_is)), [1, 1]);
+    // Its switch untouched, off, or the whole app off; another app's on.
+    let app = ["com.example.mail"];
+    for rules in [SpotRules::default(), SpotRules::default().with_pages_off(app), SpotRules::new(true, true, true, app).with_pages(app), SpotRules::default().with_pages(["com.example.chat"])] {
+        assert_eq!(asked(chromium, rules.clone(), &as_it_is), 0, "{rules:?}");
+    }
+    assert_eq!([Web::Gecko, Web::WebKit].map(|web| asked(web, on(), &as_it_is)), [0, 0]);
+    // Behind another window, not read yet, read for its fields alone, or while its app is left alone.
+    assert_eq!(asked(chromium, on(), &|_, snap| snap.foreground = Some(6)), 0);
+    assert_eq!(asked(chromium, on(), &|looker, _| looker.seen.clear()), 0);
+    assert_eq!(asked(chromium, on(), &|looker, _| looker.seen.get_mut(&5).unwrap().depth = Depth::Fields), 0);
+    assert_eq!(asked(chromium, on(), &|looker, _| looker.apps.get_mut(&11).unwrap().strike()), 0);
+    // Nobody is on screen: nothing is looked at.
+    let (mut looker, _, snap) = without_page(chromium, on());
+    looker.control.set_rules(on());
+    looker.control.set_pace(AppsPace::Off);
+    looker.step(Some(&snap), &[]);
+    assert_eq!(looker.stats.asks, 0);
+}
+
+#[test]
+fn an_app_that_was_started_again_is_asked_again() {
+    let (mut looker, window, mut snap) = without_page(Web::Chromium { browser: true }, its_pages_on());
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    looker.pass(&snap, &[], &cadence);
+    assert_eq!(looker.stats.asks, 1);
+    // Another process, another window; it was read and has no page yet either.
+    snap.windows = vec![AppWindow { id: 6, pid: 12, ..window.clone() }];
+    snap.foreground = Some(6);
+    let program = looker.programs[&11].clone();
+    let seen = Seen { pid: 12, ..looker.seen.remove(&5).unwrap() };
+    looker.seen.insert(6, Seen { asked: false, ..seen });
+    looker.apps.insert(12, App { web: Web::Chromium { browser: true }, element: Application::new(i32::MAX as u32), ..App::new(12, program) });
+    looker.pass(&snap, &[], &cadence);
+    assert_eq!((looker.stats.asks, looker.apps.contains_key(&11)), (2, false));
+}
+
+#[test]
+fn a_window_that_moves_is_not_read_before_it_holds_still_and_one_with_another_size_has_no_places() {
+    let (mut looker, window, mut snap) = with_page(Web::WebKit);
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    let go = |looker: &mut Looker, by: i32, wider: i32| {
+        let b = Rect::new(window.bounds.left + by, window.bounds.top, window.bounds.right + by + wider, window.bounds.bottom);
+        looker.seen.get_mut(&5).unwrap().looked = None; // (due)
+        looker.window(&AppWindow { bounds: b, ..window.clone() }, true, Depth::All, false, &cadence);
+        b
+    };
+    // It is dragged: nothing is asked, and its places are where it is.
+    for by in [40, 80] {
+        go(&mut looker, by, 0);
+        assert_eq!((looker.stats.looks, looker.seen[&5].controls.iter().filter(|c| c.y == 400).map(|c| c.x1).max()), (0, Some(304 + by)));
+    }
+    // It gets wider: not read either, and what is known of it isn't shown.
+    snap.windows[0].bounds = go(&mut looker, 80, 60);
+    assert_eq!(looker.stats.looks, 0);
+    let found = looker.found(&snap);
+    place(&found, &mut snap, &SpotRules::default());
+    assert!(!found.windows[&5].spots.is_empty() && snap.spots.is_empty());
+    // It holds still.
+    go(&mut looker, 80, 60);
+    assert_eq!(looker.stats.looks, 1);
+}
+
+#[test]
+fn the_apps_with_pages_and_the_switch_by_hand_are_told() {
+    // Chromium's is in the list before it is switched on, WebKit's once it shows a page, Gecko's never.
+    let listed = |web: Web, area: bool| {
+        let (mut looker, _, snap) = with_page(web);
+        if !area {
+            looker.seen.get_mut(&5).unwrap().area = None;
+        }
+        looker.found(&snap).web.iter().map(|w| (w.app.clone(), w.engine, w.browser)).collect::<Vec<_>>()
+    };
+    let app = "com.example.mail".to_string();
+    assert_eq!(listed(Web::Chromium { browser: false }, false), [(app.clone(), Engine::Chromium, false)]);
+    assert_eq!((listed(Web::WebKit, false), listed(Web::WebKit, true)), (vec![], vec![(app, Engine::WebKit, true)]));
+    assert_eq!(listed(Web::Gecko, true), []);
+    let (looker, _, snap) = with_page(Web::WebKit);
+    let by_hand = |rules: SpotRules| {
+        let mut snap = snap.clone();
+        place(&looker.found(&snap), &mut snap, &rules);
+        (snap.by_hand, snap.spots.iter().any(|s| s.by_hand))
+    };
+    assert_eq!((by_hand(SpotRules::default()).0, by_hand(SpotRules::default().with_by_hand(false))), (true, (false, false)));
+}
+
+#[test]
 fn a_page_gives_places_while_it_is_read_and_moves_with_its_window() {
     use controls::El;
     let window = Rect::new(100, 100, 1100, 800);
@@ -178,7 +481,7 @@ fn a_page_gives_places_while_it_is_read_and_moves_with_its_window() {
     let find = Find { fields: true, edges: true, by_hand: false };
     let measure = Measure { unit: 1.0, size: 3.0 };
     let mut seen = Seen { parts: controls::parts(&own, &window), ..Seen::new(11, window, Depth::All) };
-    seen.area = Some(Area { element: ax::application(11), id: 7, index: 3, view });
+    seen.area = Some(Area { element: ax::some_element(11), id: 7, index: 3, view });
     let picture = |s: &Seen| s.controls.iter().filter(|c| c.x1 >= 200).map(|c| (c.x1 / 100, c.y)).collect::<Vec<_>>();
     seen.places(measure, &program, find);
     assert_eq!(picture(&seen), [], "not read: kept free as a whole");
@@ -416,21 +719,16 @@ fn from_token(token: &[u8]) -> ax::Element {
     unsafe { CFRetained::from_raw(_AXUIElementCreateWithRemoteToken(&CFData::from_bytes(token)).expect("a window")) }
 }
 
-/// Looks into the window in front for `COMPANIONS_WATCH_SECONDS` (default 5) as the finder does and
-/// prints, whenever it changes, what reading it and its page cost and how many places of which kind
-/// it has; at the end what the app read uses, before and after. No names, no texts.
-/// `COMPANIONS_AX_WINDOW=<process id>`: that app's first window instead, or `=<file>`: the one whose
-/// remote token is in the file; neither needs to be on the screen (so nothing covers what it has).
-/// `COMPANIONS_AX_PAGES=on`: read its pages whatever draws them.
-#[test]
-#[ignore]
-fn live_window() {
-    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+/// A finder and the window in front, or the one `COMPANIONS_AX_WINDOW` names: a process id for that
+/// app's first window, or a file with a window's remote token; neither needs to be on the screen (so
+/// nothing covers what it has).
+fn one_window() -> Option<(Looker, Snapshot, AppWindow)> {
+    ax::set_default_timeout();
     let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, AppsControl::default());
     let mut snap = super::super::snapshot();
     if let Ok(which) = std::env::var("COMPANIONS_AX_WINDOW") {
         let window = match which.parse::<u32>() {
-            Ok(pid) => ax::elements(Some(&ax::attr(&ax::application(pid), ax::Name::Windows).unwrap())).remove(0),
+            Ok(pid) => Application::new(pid).windows().unwrap().remove(0),
             Err(_) => from_token(&std::fs::read(which).unwrap()),
         };
         let mut pid = 0;
@@ -446,11 +744,64 @@ fn live_window() {
     }
     let front = snap.foreground;
     snap.windows.retain(|w| Some(w.id) == front);
-    let Some(w) = snap.windows.first().cloned() else { return println!("no window in front") };
-    if std::env::var("COMPANIONS_AX_PAGES").is_ok_and(|v| v == "on") {
-        let app = looker.program(w.pid).bundle.clone();
-        looker.control.set_rules(SpotRules::default().with_pages([app]));
+    let window = snap.windows.first().cloned()?;
+    Some((looker, snap, window))
+}
+
+/// The places of a window, measured from its top left corner.
+fn print_places(s: &Seen) {
+    for c in s.controls.iter().chain(&s.lines) {
+        let hand = if c.by_hand { ", by hand" } else { "" };
+        println!("{:?} from {} to {}, {} down{hand}", c.kind, c.x1 - s.at.left, c.x2 - s.at.left, c.y - s.at.top);
     }
+}
+
+/// `COMPANIONS_AX_WINDOW=<process id>` of an app of Chromium's that was just started and shows a page
+/// (a test browser, hidden): it isn't asked for its pages before their switch is on, then once, and
+/// its page has places a few seconds later.
+#[test]
+#[ignore]
+fn live_pages_are_asked_for_once() {
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    let app = [looker.program(w.pid).bundle.clone()];
+    let start = Instant::now();
+    let mut look = |rules: SpotRules, seconds: u64| {
+        looker.control.set_rules(rules);
+        let (from, mut first) = (Instant::now(), None);
+        while from.elapsed().as_secs() < seconds {
+            objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+            let seen = looker.seen.get(&w.id);
+            if first.is_none() && seen.is_some_and(|s| s.page.as_ref().is_some_and(|p| !p.parts.is_empty())) {
+                first = Some(from.elapsed().as_millis());
+                print_places(seen.unwrap());
+            }
+            std::thread::sleep(TICK);
+        }
+        println!("{:>6} ms: asked {} times, {} web areas, its page after {first:?} ms", start.elapsed().as_millis(), looker.stats.asks, looker.seen[&w.id].web);
+        (looker.stats.asks, first.is_some())
+    };
+    assert_eq!(look(SpotRules::default(), 4), (0, false));
+    assert_eq!(look(SpotRules::default().with_pages_off(app.clone()), 3), (0, false));
+    assert_eq!(look(SpotRules::default().with_pages(app), 20), (1, true));
+}
+
+/// Looks into the window in front (or `COMPANIONS_AX_WINDOW`: `one_window`) for
+/// `COMPANIONS_WATCH_SECONDS` (default 5) as the finder does and prints, whenever it changes, what
+/// reading it and its page cost and how many places of which kind it has; at the end what the app
+/// read uses, before and after. No names, no texts.
+/// `COMPANIONS_AX_PAGES=on` reads its pages whatever draws them, `=off` none.
+/// `COMPANIONS_AX_PLACES=1` lists the places at the end, measured from the window's top left corner.
+#[test]
+#[ignore]
+fn live_window() {
+    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window in front") };
+    let app = [looker.program(w.pid).bundle.clone()];
+    looker.control.set_rules(match std::env::var("COMPANIONS_AX_PAGES").as_deref() {
+        Ok("on") => SpotRules::default().with_pages(app),
+        Ok("off") => SpotRules::default().with_pages_off(app),
+        _ => SpotRules::default(),
+    });
     let before = uses(w.pid);
     let (mut last, start, mut own) = (String::new(), Instant::now(), Duration::ZERO);
     while start.elapsed().as_secs() < seconds {
@@ -470,12 +821,15 @@ fn live_window() {
         }
         std::thread::sleep(TICK);
     }
+    if let (Some(s), true) = (looker.seen.get(&w.id), std::env::var("COMPANIONS_AX_PLACES").is_ok()) {
+        print_places(s);
+    }
     let after = uses(w.pid);
     println!(
         "the app: {:.1} MB before, {:.1} MB after, {:.0} ms of CPU in {seconds} s; the finder waited {:.0} ms",
         before.0,
         after.0,
-        (after.1 - before.1).as_secs_f64() * 1e3,
+        after.1.saturating_sub(before.1).as_secs_f64() * 1e3,
         own.as_secs_f64() * 1e3
     );
 }

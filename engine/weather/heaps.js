@@ -5,6 +5,7 @@
 // `front`, `low` and `print` as measure() works them out; `fine` is `tall` on the edge itself. bare: there is none; at and wall: when it was drawn (by the runtime's clock and by the wall's), since: after how many losses.
 import { env, hash } from '../core.js';
 import { keeps } from '../lost.js';
+import { cut } from '../cover.js';
 
 // A half of a unit isn't always a whole pixel of the page: a box from (x1, y1) to (x2, y2) on the screen's own pixels.
 export function box(ctx, x1, y1, x2, y2) {
@@ -119,13 +120,14 @@ function flatten(tall, wide, least) {
 }
 
 // All of them, where their edges are now. `wall`: the time of day by which the snow grows and melts (a test or a picture lets hours of it go by in a few frames).
-export function drawHeaps(field, now, wall) {
+// `each`: they change quickly, and are drawn again so often.
+export function drawHeaps(field, now, wall, each = null) {
   const { S, kind } = field, { pause, calm } = kind.mounds, { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) {
     if (!heap.n) continue;
-    const { strip } = heap, waits = heap.calm ? calm : pause;
+    const { strip } = heap, waits = each ?? (heap.calm ? calm : pause);
     if (!strip || strip.since !== lost || (heap.dirty && !(heap.waits && now - strip.at < waits && wall - strip.wall < waits))) { draw(heap, kind, S, now, wall); field.drawn++; }
     if (heap.strip.bare) continue;
     put(ctx, heap, S, 0, heap.n, 0);
@@ -177,11 +179,16 @@ export function drawFeetRow(field, cast, deep = () => 1) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) if (heap.strip && !heap.strip.bare) for (const me of cast) {
-    feet(ctx, field, heap, me, deep(me));
-    for (const baby of me.babies ?? []) feet(ctx, field, heap, baby.c, 1);
+    if (me.behind?.length) cutFeet(ctx, field, heap, me, deep); else allFeet(ctx, field, heap, me, deep);
   }
   ctx.restore();
 }
+function allFeet(ctx, field, heap, me, deep) {
+  feet(ctx, field, heap, me, deep(me));
+  for (const baby of me.babies ?? []) feet(ctx, field, heap, baby.c, 1);
+}
+// The windows it is behind are in front of that row, too. (Apart from the rest: where nothing is cut, nothing is made for it in a frame.)
+const cutFeet = (ctx, field, heap, me, deep) => cut(me.behind, () => allFeet(ctx, field, heap, me, deep));
 function feet(ctx, field, heap, { y, rot, bbox }, rows) {
   const { S } = field;
   if (!bbox || Math.abs(y - heap.y) >= 1) return;
