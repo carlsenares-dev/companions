@@ -109,7 +109,7 @@ async function bloom(g) {
     await animate(300, g, t => { p.nod = 0.9 - 0.25 * t; });
     p.eyes = 'closed';
     await wait(700, g);
-    fx.heart(me.x + dir * 6 * s, me.y - 20 * s, s);
+    fx.heart(me.x + dir * 4 * s, me.y - 17 * s, s);
     await animate(300, g, t => { p.nod = 0.65 * (1 - t); });
     await wait(300, g);
   } finally {

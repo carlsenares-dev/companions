@@ -16,7 +16,7 @@ export default {
       return await bobWalk(ledge, toX, g, opts, () => {
         const now = clockNow(), s = me.s;
         me.pose.tail = 0.3 * Math.sin(now / 150);
-        if (now > next) { next = now + rand(260, 620); fx.emit({ kind: 'square', x: me.x + rand(-7, 5) * s, y: me.y - 4 * s, vx: 0, vy: 0, g: 60 * s, life: 330, size: 0.7, color: '#8FD3EA', fade: 1 }); }
+        if (now > next) { next = now + rand(260, 620); fx.emit({ kind: 'square', x: me.x + rand(-6, 4) * s, y: me.y - 4 * s, vx: 0, vy: 0, g: 60 * s, life: 330, size: 0.7, color: '#8FD3EA', fade: 1 }); }
         return me.hurry ? 1.6 : 0.8;
       });
     } finally { me.pose.tail = 0; }

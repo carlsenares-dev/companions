@@ -24,14 +24,14 @@ import { flakeFalls, isSnowy, onHead, pinned, snowOn, snowUnder } from './insnow
 import { settleDown, shake, snowBurst } from './snowdive.js';
 
 const AGAIN = 60000;                 // a forecast at most once in this long (ms)
-const RUNGS = 4, RUNG = 4;           // its ladder: how many rungs, and how far apart (its pixels)
+const RUNGS = 3, RUNG = 4;           // its ladder: how many rungs, and how far apart (its pixels)
 const HIGH = RUNGS * RUNG;           // how high it sits on top
 const WOOD = { W: '#C98B4E', w: '#9A6433', L: '#E3AC6D' };
-const NOSE = [8, 5];                 // where a flake lands on its face, a square of its drawing
+const NOSE = [6, 4];                 // where a flake lands on its face, a square of its drawing
 const FLAKE = [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]].map(([c, r]) => [c, r, '#FFFFFF']);
 const RAIN_CLOUD = ['#F4F7FB', '#DCE3EE', '#C3CDDD', '#A9B5C9'];
 const DROPS = ['#BFE2FA', '#E3F3FF', '#FFFFFF'];
-const LADDER = sprite([...Array(RUNGS)].flatMap(() => ['LWWWWWWWw', 'L.......w', 'L.......w', 'L.......w']).join('\n'), WOOD, -4, -HIGH);
+const LADDER = sprite([...Array(RUNGS)].flatMap(() => ['LWWWWWw', 'L.....w', 'L.....w', 'L.....w']).join('\n'), WOOD, -3, -HIGH);
 
 // The ladder under it, `out` (0..1) of it up out of the ground.
 function ladderProp(me) {
@@ -70,11 +70,11 @@ function sunProp(me, x, y) {
 function patter(me) {
   if (!me.bbox || Math.random() > 0.35) return;
   const s = me.s;
-  fx.emit({ kind: 'square', x: me.x + rand(-1, 1) * fitted(7, me.shape.bw, 13, 19) * s, y: me.bbox.t + rand(0, 2) * s, vx: rand(-7, 7) * s, vy: -rand(5, 10) * s, g: 70 * s, life: 280, size: rand(0.35, 0.55), color: pick(DROPS), fade: 1 });
+  fx.emit({ kind: 'square', x: me.x + rand(-1, 1) * fitted(5.3, me.shape.bw, 13, 14) * s, y: me.bbox.t + rand(0, 2) * s, vx: rand(-7, 7) * s, vy: -rand(5, 10) * s, g: 70 * s, life: 280, size: rand(0.35, 0.55), color: pick(DROPS), fade: 1 });
 }
 
 // Near the top of the screen it climbs fewer rungs, so the weather still fits in over its head; a small one, too.
-const rungsFor = (me, { bh } = me.shapes.normal) => clamp(Math.floor((me.y / me.s - bh - 15) / RUNG), 1, Math.max(1, Math.round(fitted(RUNGS, bh, 13, 100))));
+const rungsFor = (me, { bh } = me.shapes.normal) => clamp(Math.floor((me.y / me.s - bh - 15) / RUNG), 1, Math.max(1, Math.round(fitted(RUNGS, bh, 11, 100))));
 
 // Up the ladder, rung by rung, as it comes up out of the ground.
 async function climbs(g, ladder, rungs) {
@@ -121,11 +121,11 @@ export async function forecast(g, said, comes) {
     await wait(300, g);
     // And what really comes.
     if (comes !== 'rain') {
-      sun = sunProp(me, me.x + Math.max(12, bw / 2 + 3.5) * s, high - (comes === 'both' ? 3 : 0) * s);
+      sun = sunProp(me, me.x + Math.max(10, bw / 2 + 3.5) * s, high - (comes === 'both' ? 3 : 0) * s);
       animate(600, g, t => { sun.out = easeOut(t); }).catch(() => {});
     }
     if (comes !== 'sun') {
-      rain = cloud(me, { x: me.x - (comes === 'both' ? 5 : 0) * s, y: high, w: Math.round(fitted(22, bw, 13, 18)), h: 7, colors: RAIN_CLOUD, grow: 0, ground: () => ground });
+      rain = cloud(me, { x: me.x - (comes === 'both' ? 5 : 0) * s, y: high, w: Math.round(fitted(18, bw, 13, 14)), h: 7, colors: RAIN_CLOUD, grow: 0, ground: () => ground });
       animate(600, g, t => { rain.grow = easeOut(t); }).then(() => animate(300, g, t => { rain.rain = t; })).catch(() => {});
     }
     await wait(900, g);
@@ -133,17 +133,17 @@ export async function forecast(g, said, comes) {
     if (comes === 'both') {
       p.eyes = 'wide';
       await wet(500);
-      const y = ground - up * s, half = Math.round(Math.max(21, bw / 2 + 9)) * s;
+      const y = ground - up * s, half = Math.round(Math.max(17, bw / 2 + 9)) * s;
       bow = rainbowProp(me, { x: me.x - half, y: ground }, { x: me.x + half, y: ground }, Math.min(y - (bh + 4) * s, high + 1 * s), s);
       Object.assign(p, { variant: 'beam', eyes: 'closed' });
       await animate(1000, g, t => { bow.shown = t; patter(me); });
-      for (let k = 0; k < 3; k++) { fx.heart(me.x + (k - 1) * 6 * s, top - 3 * s, s); await wet(420); }
+      for (let k = 0; k < 3; k++) { fx.heart(me.x + (k - 1) * 5 * s, top - 3 * s, s); await wet(420); }
       await wet(500);
     } else if (comes === said) {
       // It was right!
       Object.assign(p, { variant: 'beam', eyes: 'closed' });
       if (sun) p.glasses = true;
-      fx.star(me.x + 8 * s, top, 500);
+      fx.star(me.x + 7 * s, top, 500);
       await say(g, 'Told you!', 1000);
       await (rain ? wet(1300) : wait(1300, g));
     } else {
@@ -205,8 +205,8 @@ export default {
       p.eyes = 'wide';
       await wait(450, g);
       Object.assign(p, { variant: 'beam', eyes: 'closed' });
-      fx.star(me.x + 8 * s, me.bbox?.t ?? me.y - 20 * s, 500);
-      if (heap) animate(700, g, t => { heap.w = 26 * easeOut(t); }).catch(() => {});
+      fx.star(me.x + 7 * s, me.bbox?.t ?? me.y - 20 * s, 500);
+      if (heap) animate(700, g, t => { heap.w = 21 * easeOut(t); }).catch(() => {});
       await say(g, 'Told you!', 1000);
       // And down into it. Poff!
       props.delete(on);
@@ -214,15 +214,15 @@ export default {
       await hopsDown(g, ladder, rungs);
       const half = me.shape.bw / 2 * s, units = snow.dig(me.x - half, me.x + half, { to: 1.2, most: 3 });
       snow.fling(units, me.x, { n: 16, far: [7, 16], high: [5, 13] });
-      if (heap) { snowBurst(me.x, me.y - 3 * s, s, 14, 1); animate(300, g, t => { heap.w = 26 - 8 * t; }).catch(() => {}); }
-      on = snowOn(me, () => [onHead(me, 7, 3)]);
+      if (heap) { snowBurst(me.x, me.y - 3 * s, s, 14, 1); animate(300, g, t => { heap.w = 21 - 6 * t; }).catch(() => {}); }
+      on = snowOn(me, () => [onHead(me, 6, 3)]);
       pulse(me, 'squash');
       Object.assign(p, { variant: 'beam', eyes: 'center' });
       await wait(850, g);
       p.variant = null;
       props.delete(on);
-      snowBurst(me.x, me.bbox?.t ?? me.y - 13 * s, s, 9, 0.8);
-      if (heap) animate(380, g, t => { heap.w = 18 * (1 - t); }).catch(() => {});
+      snowBurst(me.x, me.bbox?.t ?? me.y - 11 * s, s, 9, 0.8);
+      if (heap) animate(380, g, t => { heap.w = 15 * (1 - t); }).catch(() => {});
       await shake(g, 400);
     } finally {
       for (const o of [ladder, heap, on]) if (o) props.delete(o);

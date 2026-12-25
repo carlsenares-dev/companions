@@ -26,7 +26,7 @@ import { asLongAs, everyFrame, holding, placeOn } from './footing.js';
 
 const AGAIN = 3 * 60000;         // with a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // who's nearer than this, its squares
-const WIDE = 34;                 // how far the sea reaches to either side, its squares
+const WIDE = 30;                 // how far the sea reaches to either side, its squares
 const ISLAND = sprite(`
 ....gg.ggg...
 ..gggGGggGg..
@@ -62,12 +62,12 @@ async function sail(g, sea, isle, ride, { waves, land }) {
       const now = clockNow();
       sea.flow += dir * (now - last) / 1000 * 26; last = now;
       // It lies on the water as the water is under it, nose and tail.
-      const nose = waterAt(sea, 7 * dir, now), tail = waterAt(sea, -7 * dir, now);
+      const nose = waterAt(sea, 5 * dir, now), tail = waterAt(sea, -5 * dir, now);
       me.jump = Math.max(0, (nose + tail) / 2 - 2.5) * s;
-      me.rot = -dir * clamp((nose - tail) / 16, -0.32, 0.32) * Math.min(1, sea.w / 10);
+      me.rot = -dir * clamp((nose - tail) / 12, -0.32, 0.32) * Math.min(1, sea.w / 10);
       ride();
       fn(t);
-      if (sea.swell > 2.2 && Math.random() < 0.25) spray(me, me.x + dir * 11 * s, me.y - nose * s, 2, 16);
+      if (sea.swell > 2.2 && Math.random() < 0.25) spray(me, me.x + dir * 8 * s, me.y - nose * s, 2, 16);
     });
   };
   await go(750, t => { sea.w = WIDE * easeOut(t); sea.high = lerp(1, 4, t); });
@@ -136,7 +136,7 @@ export async function voyage([g, gF]) {
     const side = Math.sign(F.x - me.x) || 1, by = beside(me, side, F);
     if (me.face !== side) setShape(me, 'normal', 'front', side);
     p.eyes = 'up';
-    if (!by || (!sameSurface(me, F) || Math.abs(F.x - me.x) > 34 * s) && !(await travelTo(by, gF).then(() => true))) return;
+    if (!by || (!sameSurface(me, F) || Math.abs(F.x - me.x) > 28 * s) && !(await travelTo(by, gF).then(() => true))) return;
     if (!F.anchor || !me.anchor || !sameSurface(me, F)) return;
     const home = F.anchor;
     // All aboard.
@@ -183,7 +183,7 @@ export async function voyage([g, gF]) {
     pulse(F, 'stretch');
     await wait(900, g);
     q.eyes = 'center'; p.eyes = 'closed';
-    fx.heart((me.x + F.x) / 2, Math.min(me.y, F.y) - 18 * s, s);
+    fx.heart((me.x + F.x) / 2, Math.min(me.y, F.y) - 16 * s, s);
     await wait(900, g);
     await animate(300, g, t => { flag.alpha = 1 - t; });
   } finally {
@@ -247,7 +247,7 @@ async function alone(g) {
 }
 
 // Somebody free and near who fits up there.
-const mate = me => cast.filter(o => free(me, o) && o.shapes.normal.bw <= 20 && o.s <= me.s * 1.2 && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
+const mate = me => cast.filter(o => free(me, o) && o.shapes.normal.bw <= 16 && o.s <= me.s * 1.2 && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
   .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
 
 export default {

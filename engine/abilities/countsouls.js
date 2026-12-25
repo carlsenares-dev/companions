@@ -29,7 +29,7 @@ export default {
     setShape(me, 'side', 'side', dir);
     await wait(250, g);
     // Their places in the line, and where each is now (it can drift off).
-    const place = i => ({ x: me.x + dir * (15 + i * 5) * s, y: me.y - (8 + (i % 2) * 2) * s });
+    const place = i => ({ x: me.x + dir * (13 + i * 5) * s, y: me.y - (7 + (i % 2) * 2) * s });
     const swarm = soulsProp(me, N), souls = swarm.souls;
     const counted = [], numbers = { kind: 'tally', owner: me, alpha: 1, drawFront(now) {
       const k = Math.max(1, Math.round(readable(s) * 0.5)), ctx = env.ctx;
@@ -81,7 +81,7 @@ export default {
       // One short! It looks round, and there it goes.
       const runaway = souls[RUNAWAY];
       await animate(500, g, t => { bob(); p.eyes = t < 0.5 ? (dir > 0 ? 'left' : 'right') : 'up'; });
-      fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: (me.bbox ? me.bbox.t : me.y - 22 * s) - 3 * s, vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
+      fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: (me.bbox ? me.bbox.t : me.y - 17 * s) - 3 * s, vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
       pulse(me, 'stretch');
       p.eyes = dir > 0 ? 'right' : 'left';
       await wait(250, g);

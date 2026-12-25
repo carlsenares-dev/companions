@@ -12,11 +12,11 @@ import { pinned, snowUnder } from './insnow.js';
 import { runLook, showLook } from './runner.js';
 import { settleDown, shake, snowBurst } from './snowdive.js';
 
-const AHEAD = 20;                // how far before its middle the ball lies, its pixels
-const SHOVES = 2, FAR = 10, NEAR = 5;   // so often it goes on, and how far each time (the least that is worth it)
-const SIZES = [2.6, 3.8, 5];     // how big it is, and gets
-const SHIFT = 2.6;               // leaning down it is longer, and its middle not over its feet
-const SNOUT = [27, 4], NOSE = [19, 4];   // the tip of its snout, down there and up here
+const AHEAD = 14;                // how far before its middle the ball lies, its pixels
+const SHOVES = 2, FAR = 9, NEAR = 5;   // so often it goes on, and how far each time (the least that is worth it)
+const SIZES = [2.2, 3.2, 4.2];     // how big it is, and gets
+const SHIFT = 1.5;               // leaning down it is longer, and its middle not over its feet
+const SNOUT = [18, 3], NOSE = [13, 3];   // the tip of its snout, down there and up here
 
 export default {
   label: 'Wants to pick up that snowball',
@@ -51,7 +51,7 @@ export default {
     try {
       // Is that a...?
       setShape(me, 'side', 'side', dir);
-      if (heap) animate(300, g, t => { heap.w = 13 * t; }).catch(() => {});
+      if (heap) animate(300, g, t => { heap.w = 11 * t; }).catch(() => {});
       const { x } = start();
       units += snow.dig(x - 3 * s, x + 3 * s, { to: 1.2, most: 1.5 });
       await animate(260, g, t => { ball.r = SIZES[0] * easeOut(t); });
@@ -60,7 +60,7 @@ export default {
       Object.assign(me, { jump: 0 });
       for (let k = 1; k <= SHOVES; k++) {
         await leans(k > 1 ? 190 : 240);
-        if (heap && k === 1) animate(500, g, t => { heap.w = 13 * (1 - t); }).catch(() => {});
+        if (heap && k === 1) animate(500, g, t => { heap.w = 11 * (1 - t); }).catch(() => {});
         const rolling = rolls(step * k, SIZES[k], 480);
         rolling.catch(() => {});
         await animate(480, g, () => { p.variant = paddles() ? 'stoop' : 'stoop2'; });

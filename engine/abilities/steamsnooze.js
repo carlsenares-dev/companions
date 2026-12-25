@@ -21,7 +21,7 @@ export default {
       me.tint = c => props.has(dot) ? dim(c, dot.level * 0.7) : c;
       await animate(550, g, t => { dot.level = t; dot.k = t; });
     },
-    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox?.t ?? me.y - 16 * me.s) + 2 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox?.t ?? me.y - 13 * me.s) + 2 * me.s }),
     async wakeUp(g) {
       const me = g.me, dot = naps.get(me);
       naps.delete(me);

@@ -6,169 +6,70 @@
   "body": {
     "kind": "art",
     "art": [
-      ".......BBBBB.......",
-      "..eeeehBBBBBheeee..",
-      ".ehhhBBBBBBBBBhhhe.",
-      "ehBBhBBBBBBBBBhBBhe",
-      "eBBBhBBBBBBBBBhBBBe",
-      "eBBBhBBBBBBBBBhBBBe",
-      "eBBBhBBBBBBBBBhBBBe",
-      ".eBBhBBBBBBBBBhBBe.",
-      ".eBBBhBBBBBBBhBBBe.",
-      "..eBBBhBBBBBhBBBe..",
-      "...eBBTTBBBBTTBe...",
-      "....eTthBBBhtTe....",
-      ".....t.hBBBhd......",
-      "......dhBBBhd......",
-      "......dhBBBhd......",
-      ".......hBBhd.......",
-      "........hhd........"
+      "..ee.BBBB.ee..",
+      ".ehhhBBBBhhhe.",
+      "eBBhBBBBBBhBBe",
+      "eBBhBBBBBBhBBe",
+      "eBBhBBBBBBhBBe",
+      ".eBBhBBBBhBBe.",
+      "..eBTBBBBTBe..",
+      "...BThBBhTB...",
+      "...ddhBBhdd...",
+      "...dddhhddd..."
     ],
-    "palette": {
-      "B": "#336791",
-      "e": "#3F7399",
-      "h": "#7BA4BF",
-      "d": "#2B5578",
-      "T": "#FFF5E4",
-      "t": "#D7DFDB"
-    },
+    "palette": { "B": "#336791", "e": "#3F7399", "h": "#7BA4BF", "d": "#2B5578", "T": "#FFF5E4", "t": "#D7DFDB" },
     "main": "B",
-    "paint": [
-      "B",
-      "e",
-      "h",
-      "d",
-      "legs",
-      "feet"
-    ],
+    "paint": ["B", "e", "h", "d", "legs", "feet"],
     "gap": 0.035,
-    "eyes": {
-      "style": "pupil",
-      "at": [
-        [
-          5,
-          4
-        ],
-        [
-          12,
-          4
-        ]
-      ],
-      "w": 2,
-      "white": "#F3F8FC",
-      "iris": "#192F43",
-      "lid": "@B",
-      "color": "#192F43"
-    },
-    "arms": {
-      "style": "none",
-      "row": 11
-    },
-    "legs": {
-      "style": "block",
-      "cols": [
-        5,
-        11
-      ],
-      "width": 3,
-      "length": 2,
-      "color": "#336791",
-      "foot": "#7BA4BF",
-      "footRows": 1
-    },
-    "head": {
-      "cols": [
-        6,
-        12
-      ],
-      "top": 0
-    },
+    "eyes": { "style": "pupil", "at": [[4, 3], [8, 3]], "w": 2, "white": "#F3F8FC", "iris": "#192F43", "lid": "@B", "color": "#192F43" },
+    "arms": { "style": "none", "row": 7 },
+    "legs": { "style": "block", "cols": [3, 8], "width": 3, "length": 2, "color": "#336791", "foot": "#7BA4BF", "footRows": 1 },
+    "head": { "cols": [5, 8], "top": 0 },
     "side": {
       "art": [
-        ".....eeeBBBB.......",
-        "..eehhhheBBBBB.....",
-        ".ehBBBBBheBBBBB....",
-        ".eBBBBBBheBBBBBB...",
-        "eBBBBBBBheBBBBBB...",
-        "eBBBBBBBheBBBBBB...",
-        "eBBBBBBBheBBBBBB...",
-        "eBBBBBBBheBBBBBB...",
-        ".eBBBBBBheBBBBBB...",
-        ".eBBBBBBheBBBTTT...",
-        "..eBBBBheBBBhtt....",
-        "...eeBheBBBBhB.....",
-        "....ddBBBBBBhB.....",
-        "....dBBBBBBBhB.....",
-        "....dBBBBB.hBB.hh..",
-        "....dddddd..hBBhd..",
-        ".............hhd..."
+        "...eeeBBB.....",
+        ".eehhheBBB....",
+        "eBBBBBheBBB...",
+        "eBBBBBheBBB...",
+        "eBBBBBheBBB...",
+        "eBBBBBheBBB...",
+        ".eBBBheBBBTTT.",
+        "..eeheBBBhB...",
+        "..dBBBBBBhB.hd",
+        "..ddBBBB..hBd."
       ],
-      "eyes": [
-        [
-          11,
-          4
-        ]
-      ],
-      "legs": [
-        5,
-        10
-      ],
-      "armCol": 7,
-      "head": {
-        "cols": [
-          8,
-          14
-        ],
-        "top": 0
-      },
-      "back": {
-        "col": 3,
-        "rows": [
-          7,
-          14
-        ]
-      },
+      "eyes": [[8, 3]],
+      "legs": [2, 6],
+      "armCol": 5,
+      "head": { "cols": [6, 10], "top": 0 },
+      "back": { "col": 2, "rows": [4, 9] },
       "variants": {
         "trumpet": {
           "art": [
-            ".....eeeBBBB.......",
-            "..eehhhheBBBBB.....",
-            ".ehBBBBBheBBBBB....",
-            ".eBBBBBBheBBBBBB.hd",
-            "eBBBBBBBheBBBBBB.hB",
-            "eBBBBBBBheBBBBBB.hB",
-            "eBBBBBBBheBBBBBB.hB",
-            "eBBBBBBBheBBBBBB.hB",
-            ".eBBBBBBheBBBBBBhBd",
-            ".eBBBBBBheBBBThBBd.",
-            "..eBBBBheBBBhhBd...",
-            "...eeBheBBBBh......",
-            "....ddBBBBBBh......",
-            "....dBBBBBBBh......",
-            "....dBBBBB.hB......",
-            "....dddddd..h......",
-            "..................."
+            "...eeeBBB.....",
+            ".eehhheBBB....",
+            "eBBBBBheBBB.hd",
+            "eBBBBBheBBB.hB",
+            "eBBBBBheBBB.hB",
+            "eBBBBBheBBBThB",
+            ".eBBBheBBBhhBd",
+            "..eeheBBBhBBd.",
+            "..dBBBBBB.....",
+            "..ddBBBB......"
           ]
         },
         "vacuum": {
           "art": [
-            ".....eeeBBBB.......",
-            "..eehhhheBBBBB.....",
-            ".ehBBBBBheBBBBB....",
-            ".eBBBBBBheBBBBBB...",
-            "eBBBBBBBheBBBBBB...",
-            "eBBBBBBBheBBBBBB...",
-            "eBBBBBBBheBBBBBB...",
-            "eBBBBBBBheBBBBBB...",
-            ".eBBBBBBheBBBBBB...",
-            ".eBBBBBBheBBBTTT...",
-            "..eBBBBheBBBhhhhhhd",
-            "...eeBheBBBBhBBBBBB",
-            "....ddBBBBBBh......",
-            "....dBBBBBBBh......",
-            "....dBBBBB.hB......",
-            "....dddddd..h......",
-            "..................."
+            "...eeeBBB.....",
+            ".eehhheBBB....",
+            "eBBBBBheBBB...",
+            "eBBBBBheBBB...",
+            "eBBBBBheBBB...",
+            "eBBBBBheBBBTT.",
+            ".eBBBheBBhhhhd",
+            "..eeheBBBhBBBB",
+            "..dBBBBBB.....",
+            "..ddBBBB......"
           ]
         }
       }
@@ -176,122 +77,40 @@
     "variants": {
       "tucked": {
         "art": [
-          "......hBBBBBh......",
-          "....ehBBBBBBhhe....",
-          "...ehBBBBBBBBBhe...",
-          "..ehBBBBBBBBBBBhe..",
-          "..eBBBhBBBBBhBBBe..",
-          "..eBBBhBBBBBhBBBe..",
-          "...eBBhBBBBBhBBe...",
-          "...eBBThBBBhhBe....",
-          "....eBTThBBhTe.....",
-          "....dBBThhBhBBd....",
-          "....dhBBhhBhBhd....",
-          ".....ddhhhhddd....."
+          "....hBBBBh....",
+          "..ehBBBBBBhe..",
+          ".eBhBBBBBBhBe.",
+          ".eBhBBBBBBhBe.",
+          ".eBBhBBBBhBBe.",
+          "..eBTBBBBTBe..",
+          "..dBThBBhTBd..",
+          "..dBBhBBhhhd..",
+          "...ddhhhhdd..."
         ],
-        "eyes": [
-          [
-            7,
-            4
-          ],
-          [
-            10,
-            4
-          ]
-        ],
-        "head": {
-          "cols": [
-            6,
-            12
-          ],
-          "top": 0
-        }
+        "eyes": [[4, 3], [8, 3]],
+        "head": { "cols": [5, 8], "top": 0 }
       }
     }
   },
-  "outfits": [
-    "head"
-  ],
+  "outfits": ["head"],
   "moves": {
     "walk": "slonikstep",
     "pace": 0.82,
-    "travel": [
-      "slonikstream"
-    ],
+    "travel": ["slonikstream"],
     "attack": "slonikvacuum",
     "sleep": "sloniknap",
-    "idle": [
-      "sloniktrumpet",
-      "slonikshower",
-      "slonikmemory"
-    ],
-    "no": [
-      "lean",
-      "chair",
-      "bed",
-      "sunglasses"
-    ]
+    "idle": ["sloniktrumpet", "slonikshower", "slonikmemory"],
+    "no": ["lean", "chair", "bed", "sunglasses"]
   },
   "skins": {
-    "gold": {
-      "colors": {
-        "T": "#FFF6D8",
-        "t": "#E9CF88"
-      },
-      "eyes": {
-        "white": "#FFF9DF",
-        "iris": "#503608"
-      }
-    },
-    "rainbow": {
-      "colors": {
-        "h": "#BDD5E6"
-      },
-      "eyes": {
-        "white": "#FFFFFF",
-        "iris": "#25304B"
-      }
-    },
-    "sparkle": {
-      "colors": {
-        "h": "#E7E0F8",
-        "T": "#FFF8ED",
-        "t": "#DED7EE"
-      },
-      "eyes": {
-        "white": "#FFFFFF",
-        "iris": "#35294D"
-      }
-    },
-    "monochrome": {
-      "label": "Monochrome",
-      "colors": {
-        "B": "#444B54",
-        "e": "#5C6470",
-        "h": "#A5AEB8",
-        "d": "#323943",
-        "legs": "#444B54",
-        "feet": "#A5AEB8"
-      }
-    },
+    "gold": { "colors": { "T": "#FFF6D8", "t": "#E9CF88" }, "eyes": { "white": "#FFF9DF", "iris": "#503608" } },
+    "rainbow": { "colors": { "h": "#BDD5E6" }, "eyes": { "white": "#FFFFFF", "iris": "#25304B" } },
+    "sparkle": { "colors": { "h": "#E7E0F8", "T": "#FFF8ED", "t": "#DED7EE" }, "eyes": { "white": "#FFFFFF", "iris": "#35294D" } },
+    "monochrome": { "label": "Monochrome", "colors": { "B": "#444B54", "e": "#5C6470", "h": "#A5AEB8", "d": "#323943", "legs": "#444B54", "feet": "#A5AEB8" } },
     "white-mark": {
       "label": "White mark",
-      "colors": {
-        "B": "#EEF2F5",
-        "e": "#D8E1E8",
-        "h": "#B3C8D9",
-        "d": "#8FAABC",
-        "T": "#FFFFFF",
-        "t": "#D7DFE5",
-        "legs": "#D8E1E8",
-        "feet": "#B3C8D9"
-      }
+      "colors": { "B": "#EEF2F5", "e": "#D8E1E8", "h": "#B3C8D9", "d": "#8FAABC", "T": "#FFFFFF", "t": "#D7DFE5", "legs": "#D8E1E8", "feet": "#B3C8D9" }
     }
   },
-  "evil": {
-    "eyes": {
-      "white": "#FFD5CF",
-      "iris": "#F53245"
-    }
-  }
+  "evil": { "eyes": { "white": "#FFD5CF", "iris": "#F53245" } }
 }

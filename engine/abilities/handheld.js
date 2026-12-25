@@ -10,13 +10,13 @@ import { tailHand, goes, goesHome } from './tailhand.js';
 const EVERY = 7000, PATS = 2600;             // ms from one time to the next, and how long it takes
 const hands = new WeakMap();
 const paw = me => ({ x: me.x + me.face * 1.5 * me.s, y: me.y - 3 * me.s, rot: me.face * Math.PI / 2 });
-const overHead = (me, up) => ({ x: me.x + me.face * 4 * me.s, y: me.y - (13 + up) * me.s, rot: me.face * Math.PI });
+const overHead = (me, up) => ({ x: me.x + me.face * 3.5 * me.s, y: me.y - (11 + up) * me.s, rot: me.face * Math.PI });
 const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), rot: lerp(a.rot, b.rot, k) });
 
 export default {
   label: 'Sleeps holding his own hand',
   sleep: {
-    zeds: me => ({ x: me.x + me.face * 8 * me.s, y: me.y - 12 * me.s }),
+    zeds: me => ({ x: me.x + me.face * 6.5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, dir = me.face || 1;
       p.sit = false;
@@ -29,7 +29,7 @@ export default {
       pulse(me, 'sideSquash');
       const hand = tailHand(me, { front: true });
       hands.set(me, hand);
-      Object.assign(hand, { x: me.x - dir * 13 * me.s, y: me.y - 5 * me.s });
+      Object.assign(hand, { x: me.x - dir * 11 * me.s, y: me.y - 4 * me.s });
       await wait(300, g);
       await goes(g, hand, paw(me), 800, { rot: paw(me).rot });
       me.napFrom = null;

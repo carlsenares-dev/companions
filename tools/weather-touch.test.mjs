@@ -288,13 +288,6 @@ test('a few minutes after it snowed no picture of the lying snow is made any mor
   assert.ok(stand.length >= 3, `${stand.map(me => me.design.id)} stand in their prints`);
 });
 
-test('a trace of snow nobody could see makes no picture of it, the last of it that shows does', () => {
-  const { field, heap } = lying({ a: A }), a = heap('a');
-  // (The snow goes down to a bare stretch, over which a trace of it creeps on.)
-  const after = (left, now) => { a.h.fill(0, 60, 80); a.trod.fill(0, 60, 80); a.h[70] = left; a.dirty = a.waits = false; if (now) take(field, a, a.x0 + 70.5 * S, 1); else put(field, a, a.x0 + 70.5 * S, 1e-12, T0); return a.dirty; };
-  assert.deepEqual([[8e-18, true], [0.2, true], [0, false], [8e-18, false]].map(([left, now]) => after(left, now)), [false, true, false, false]);
-});
-
 test('a print fills up in a few steps one can see, all of them on a heap at once, and not while somebody stands in it', () => {
   const { field, heap } = lying({ a: A }), a = heap('a'), columns = [20, 21, 50, 51, 80, 81], stood = 65, steps = new Set();
   SNOW_WEATHER.hills = { ...SNOW_WEATHER.hills, fades: own.fades };

@@ -344,7 +344,6 @@ export const STRINGS = {
   allOff: 'All off',
   walksHops: 'Walks and hops',
   homeOut: 'Goes home and comes out',
-  playsBasketball: 'Plays file basketball',
   own: 'only {name}',   // beside something only this companion can do
   pestsFight: 'Fights them: {attack}',
   togetherHint: 'Parties, games and fights happen now and then for the whole screen, more rarely than anything else.',

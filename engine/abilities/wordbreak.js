@@ -6,7 +6,9 @@ import { props } from '../stage.js';
 import { drawText } from '../pixelfont.js';
 import * as fx from '../particles.js';
 import { sizeTo, caretProp } from './glyphlooks.js';
-import { drawPage, PAGE_W, PAGE_H, INK } from './wordpage.js';
+import { drawPage, ALL, INK } from './wordpage.js';
+
+const PAGE_W = 16, PAGE_H = 17;            // the page it stands on, in its pixels
 
 export default {
   label: 'Takes a page break',
@@ -21,12 +23,12 @@ export default {
       if (page.open <= 0) return;
       ctx.save(); ctx.translate(Math.round(page.x - w * u / 2), Math.round(page.y - PAGE_H * u));
       ctx.beginPath(); ctx.rect(0, 0, w * u, (PAGE_H + 1) * u); ctx.clip();
-      drawPage(ctx, 0, 0, u, { typed: 52, greet: false });
+      drawPage(ctx, 0, 0, u, { typed: ALL, greet: false, w: PAGE_W, h: PAGE_H, first: 5 });
       ctx.restore();
-      drawText(ctx, String(page.number), page.x + 6 * u, page.y - 5 * u, u, INK);
+      drawText(ctx, String(page.number), page.x + 4 * u, page.y - 5 * u, u, INK);
       if (page.split) {
         ctx.fillStyle = '#3F82D7';
-        for (let i = -11; i < 11; i += 2) ctx.fillRect(Math.round(page.x + i * u), Math.round(page.y - 8 * u), u, u);
+        for (let i = -8; i < 8; i += 2) ctx.fillRect(Math.round(page.x + i * u), Math.round(page.y - 6 * u), u, u);
       }
     } };
     props.add(page);
@@ -58,7 +60,7 @@ export default {
       });
       props.delete(caret); caret = null;
       pulse(me, 'stretch');
-      fx.star(me.x + 7 * me.s, me.y - 19 * me.s, 450);
+      fx.star(me.x + 6 * me.s, me.y - 12 * me.s, 450);
       await wait(320, g);
       await animate(280, g, t => { page.open = 1 - t; });
     } finally {
