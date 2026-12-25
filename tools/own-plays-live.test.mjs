@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { standsAtRest, underLimb } from '../engine/at-rest.js';
 import { restsIn } from '../engine/own-play.js';
 import { colorOf } from '../engine/pixels.js';
-import { isSwitched } from '../engine/play-moments.js';
 import { shapeIn } from '../engine/play-pictures.js';
 import { buildCompanion } from '../engine/rig.js';
 import { SKINS, lookFor } from '../engine/skins.js';
@@ -20,10 +19,11 @@ const never = error => { throw error; };
 const SOME = ['bit', 'ares', 'jellyfish', 'bee', 'medusa', 'zeus', 'hamster', 'lisp-alien', 'cat', 'spider', 'clawd'];
 const KEYS = { walk: 'near', fly: 'far', sleep: 'nap', attack: 'pests:bug' };
 
-// It with one for each of its moments, all picked, on the floor in a skin. files: as momentsOf gives them. 
+// It with one for each of its moments, all picked, on the floor in a skin. files: as momentsOf gives them. (The dance is laid in
+// beside them, and nothing plays one yet.)
 async function withAll(id, { skin, skins = [], more = {} } = {}) {
-  const base = read(id), files = momentsOf(base), plays = Object.fromEntries(Object.entries(files).filter(([as]) => !isSwitched(as)).map(([as, { play }]) => [as, play.id]));
-  const { design, gone, rests } = effective(base, { animations: Object.values(files), plays, skins, ...more }, never);
+  const base = read(id), { dance, ...files } = momentsOf(base), plays = Object.fromEntries(Object.entries(files).filter(([as]) => as !== 'idle').map(([as, { play }]) => [as, play.id]));
+  const { design, gone, rests } = effective(base, { animations: [...Object.values(files), dance], plays, skins, ...more }, never);
   assert.deepEqual([gone, rests], [[], []], id);
   const live = await startLive({ designs: { [id]: design }, options: { alive: false, gatherings: 'never', companions: [id] } });
   if (skin) live.runtime.setCompanion(id, { skin });
@@ -64,7 +64,7 @@ for (const id of ['robot', 'spark', 'cursor']) test(`${id}: the lowest of the st
 for (const id of SOME) test(`${id}: one for each moment plays there, and is off afterwards`, async () => {
   const { live, design, files, show, keyOf } = await withAll(id);
   try {
-    assert.equal(Object.keys(files).length, 5);
+    assert.equal(Object.keys(files).length, 4);
     for (const [as, { play }] of Object.entries(files)) {
       const { played, reason, looks, off } = await show(keyOf(as));
       assert.ok(played, `${as}: ${reason}`);
@@ -92,12 +92,12 @@ test('in a skin it rests in, and in one somebody made of that, the companion doe
     const { live, files, show, keyOf } = await withAll('zeus', { skins, skin });
     try {
       assert.equal(live.all.zeus.look.key, skin);
-      for (const as of ['idle', 'dance']) assert.deepEqual(await show(keyOf(as)), { played: false, reason: 'skin', looks: [], off: true }, as);
+      assert.deepEqual(await show(keyOf('idle')), { played: false, reason: 'skin', looks: [], off: true });
       for (const as of ['walk', 'sleep', 'attack']) { const { played, looks } = await show(keyOf(as)); assert.deepEqual([!!files[as], played, looks], [true, true, []], as); }
       // Another skin on, and it plays.
       live.runtime.setCompanion('zeus', { skin: 'original' });
       await live.step(5);
-      for (const as of ['idle', 'dance']) assert.equal((await show(keyOf(as))).played, true, as);
+      assert.equal((await show(keyOf('idle'))).played, true);
       assert.deepEqual([live.failed(), live.errors], [[], []]);
     } finally { await live.stop(); }
   }
