@@ -248,9 +248,8 @@ fn a_page_is_read_only_in_front_and_while_it_is_on() {
     assert_eq!(read(webkit, SpotRules::default(), true).0, 1);
     assert_eq!(read(webkit, SpotRules::default(), false), (0, 0));
     assert_eq!(read(webkit, SpotRules::default().with_pages_off(app), true), (0, 0));
-    assert_eq!(read(chromium, SpotRules::default(), true).0, 1);
-    assert_eq!(read(chromium, SpotRules::default(), false), (0, 0));
-    assert_eq!(read(chromium, SpotRules::default().with_pages_off(app), true), (0, 0));
+    assert_eq!(read(chromium, SpotRules::default(), true), (0, 0));
+    assert_eq!(read(chromium, SpotRules::default().with_pages(app), true).0, 1);
     assert_eq!(read(Web::Gecko, SpotRules::default().with_pages(app), true), (0, 0));
 }
 
@@ -288,8 +287,8 @@ fn a_window_that_chromium_draws_is_walked_for_its_own_fields_alone_while_its_pag
         assert!(looker.seen[&5].looked.is_some());
         looker.seen[&5].depth
     };
-    let (chromium, off) = (Web::Chromium { browser: true }, SpotRules::default().with_pages_off(["com.example.mail"]));
-    assert_eq!((depth(chromium, off), depth(chromium, SpotRules::default())), (Depth::Fields, Depth::All));
+    let (chromium, on) = (Web::Chromium { browser: true }, SpotRules::default().with_pages(["com.example.mail"]));
+    assert_eq!((depth(chromium, SpotRules::default()), depth(chromium, on)), (Depth::Fields, Depth::All));
     assert_eq!((depth(Web::WebKit, SpotRules::default()), depth(Web::Gecko, SpotRules::default())), (Depth::All, Depth::Fields));
 }
 
@@ -303,9 +302,9 @@ fn without_page(web: Web, rules: SpotRules) -> (Looker, AppWindow, Snapshot) {
     (looker, window, snap)
 }
 
-/// The rules with the pages of these windows' app on, as they are where nobody chose.
+/// The rules with the pages of these windows' app switched on.
 fn its_pages_on() -> SpotRules {
-    SpotRules::default()
+    SpotRules::default().with_pages(["com.example.mail"])
 }
 
 #[test]
@@ -377,10 +376,10 @@ fn no_app_is_asked_for_its_pages_unless_they_are_on_and_shown_in_front() {
     let (chromium, on) = (Web::Chromium { browser: true }, its_pages_on);
     let as_it_is = |_: &mut Looker, _: &mut Snapshot| {};
     assert_eq!([Web::Chromium { browser: true }, Web::Chromium { browser: false }].map(|web| asked(web, on(), &as_it_is)), [1, 1]);
-    // Switched on by name, or another app's off: the same. Its own off, or the whole app: never.
+    // Its switch untouched, off, or the whole app off; another app's on.
     let app = ["com.example.mail"];
-    for (rules, asks) in [(SpotRules::default().with_pages(app), 1), (SpotRules::default().with_pages_off(["com.example.chat"]), 1), (SpotRules::default().with_pages_off(app), 0), (SpotRules::new(true, true, true, app).with_pages(app), 0)] {
-        assert_eq!(asked(chromium, rules.clone(), &as_it_is), asks, "{rules:?}");
+    for rules in [SpotRules::default(), SpotRules::default().with_pages_off(app), SpotRules::new(true, true, true, app).with_pages(app), SpotRules::default().with_pages(["com.example.chat"])] {
+        assert_eq!(asked(chromium, rules.clone(), &as_it_is), 0, "{rules:?}");
     }
     assert_eq!([Web::Gecko, Web::WebKit].map(|web| asked(web, on(), &as_it_is)), [0, 0]);
     // Behind another window, not read yet, read for its fields alone, or while its app is left alone.
@@ -758,7 +757,7 @@ fn print_places(s: &Seen) {
 }
 
 /// `COMPANIONS_AX_WINDOW=<process id>` of an app of Chromium's that was just started and shows a page
-/// (a test browser, hidden): it isn't asked for its pages while their switch is off, then once, and
+/// (a test browser, hidden): it isn't asked for its pages before their switch is on, then once, and
 /// its page has places a few seconds later.
 #[test]
 #[ignore]
@@ -781,8 +780,9 @@ fn live_pages_are_asked_for_once() {
         println!("{:>6} ms: asked {} times, {} web areas, its page after {first:?} ms", start.elapsed().as_millis(), looker.stats.asks, looker.seen[&w.id].web);
         (looker.stats.asks, first.is_some())
     };
-    assert_eq!(look(SpotRules::default().with_pages_off(app), 5), (0, false));
-    assert_eq!(look(SpotRules::default(), 20), (1, true));
+    assert_eq!(look(SpotRules::default(), 4), (0, false));
+    assert_eq!(look(SpotRules::default().with_pages_off(app.clone()), 3), (0, false));
+    assert_eq!(look(SpotRules::default().with_pages(app), 20), (1, true));
 }
 
 /// Looks into the window in front (or `COMPANIONS_AX_WINDOW`: `one_window`) for

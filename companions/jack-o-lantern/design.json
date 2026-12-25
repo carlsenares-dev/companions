@@ -68,7 +68,7 @@
       "letters": ["T", "t", "G", "g", "v"],
       "head": { "cols": [2, 9], "top": 3 }
     },
-    "clothesRow": 11,
+    "clothesRow": 7,
     "flicker": {
       "every": 110,
       "frames": [

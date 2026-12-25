@@ -8,8 +8,8 @@ build step on your side, no account, no cookies. A page loads only the script (1
 the files of those on screen (8.2–60.8 kB each, including shared parts; those shared parts load
 once). A visitor who reaches for the settings also gets the menu (72.8 kB gzip), what plays a Show
 me (5.3 kB gzip) and, opening them, every design, for the pictures and descriptions (233.9 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (37.4 kB gzip, including
-shared parts; what is only theirs may have 30.5 kB, `tools/web-build.test.mjs`). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
+fight, the fights come once a duel is due, which is after an hour or two (17.5 kB gzip, including
+shared parts). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
 minutes (10.4 kB gzip, including shared parts), the sky windows once somebody would go by them (8.0 kB gzip, including shared
 parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
