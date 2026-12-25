@@ -170,8 +170,8 @@ const PARTS = {
     check('... no move can be shown, and it says so', !without.picture.lives && (await without.picture.play('bit', 'nap')).reason === 'still');
     without.put(wants('line', FIFTEEN, { size: 5, pick: true })); await pause(50);
     const all = without.pixels(), { width } = without.host.getBoundingClientRect();
-    const named = new Map();                                   // name -> from where to where the pointer was on it
-    for (let x = 4; x < width; x += 8) for (let y = 20; y < 260; y += 12) { point(without, 'pointermove', x, y); const { hidden, textContent: its } = without.host.querySelector('.little-name'); if (!hidden) named.set(its, [named.get(its)?.[0] ?? x, x]); }
+    const named = new Map();                                   // name -> from where to where the pointer was on it (down to the floor: Clawd is only 15 high here)
+    for (let x = 4; x < width; x += 8) for (let y = 20; y < 266; y += 6) { point(without, 'pointermove', x, y); const { hidden, textContent: its } = without.host.querySelector('.little-name'); if (!hidden) named.set(its, [named.get(its)?.[0] ?? x, x]); }
     const absent = FIFTEEN.map(id => designs[id].name).filter(its => !named.has(its));
     check('... in a row all are there, and each says its name', all.painted > bare.painted / 2 && !absent.length, { absent: absent.join(), width, painted: all.painted, bare: bare.painted, named: [...named].map(([its, [from, to]]) => `${its} ${from}-${to}`).join(), failed });
     const { x, y } = (() => { for (let x = 4; x < width; x += 8) { point(without, 'pointermove', x, 250); if (!without.host.querySelector('.little-name').hidden) return { x, y: 250 }; } return { x: 0, y: 0 }; })();

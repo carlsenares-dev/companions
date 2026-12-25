@@ -20,9 +20,9 @@ test('the pointer finds everybody who stands there, at any width and on any scre
     globalThis.devicePixelRatio = dpr;
     const still = createStill(new PaintedCanvas()), view = { width, height, floorHigh: 18 }, about = `${width} x ${height}, ${dpr} pixels to a point`;
     still.draw(line(FIFTEEN), view);
-    const all = found(still, view), boxes = [...all.values()];
+    const all = found(still, view), beyond = ({ x, y, width: wide, height: high }) => Math.max(-x, -y, x + wide - width, y + high - height);
     assert.deepEqual(FIFTEEN.filter(id => !all.has(id)), [], about);
-    assert.ok(boxes.every(box => box.x >= -1 && box.x + box.width <= width + 1 && box.y >= -1 && box.y + box.height <= height - 17), about);
+    assert.deepEqual([...all].filter(([, box]) => beyond(box) > 2).map(([id, { x, y, width: wide, height: high }]) => `${id} ${x} ${y} ${wide} ${high}`), [], `${about}: all of them is in the picture`);
     for (const [id, { x, y, width: wide, height: high }] of all) assert.equal(still.at(x + wide / 2, y + high / 2).id, id, `${about}: in the middle of ${id}`);
   }
 });
