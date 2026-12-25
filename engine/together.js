@@ -457,7 +457,7 @@ export async function dance(g, P, endBeat = Infinity, only = null) {
       if (!made.isOn()) MOVES[move](me, step, onStep, st);
       if (on && me === P.host) partyEffects(P, b);
     }
-  } finally { made.end(); props.delete(light); }             // (the picture first: calm would have it shrink a pixel at a time)
+  } finally { props.delete(light); }             // (the picture first: calm would have it shrink a pixel at a time)
   calm(me, st);
   if (me.anchor) applyRest(me, me.anchor);
 }
