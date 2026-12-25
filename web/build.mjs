@@ -3,11 +3,11 @@
 // name, group); and next to it the folder companions/ with one file per companion (its design and
 // the abilities it uses), one with every design (for the pictures and descriptions in menus), one
 // with the settings sheet and its menu (web/sheet.js, ui/), one with the fights (engine/fights.js), one
-// per language (its texts, i18n/<code>.json) and the parts they share. The script loads a companion's file
-// only when it's put on screen, the designs only when a menu needs them, the menu when the visitor reaches
-// for the settings (web/menu.js), the fights when one is due (runtime/fights.js) and a language only when
-// it's the one in use, so a companion more adds only its line in the list and the name of its file (some 25
-// bytes of gzip). Next to the script also
+// with parties and games (engine/together.js), one per language (its texts, i18n/<code>.json) and the parts they
+// share. The script loads a companion's file only when it's put on screen, the designs only when a menu needs them, the
+// menu when the visitor reaches for the settings (web/menu.js), the fights, parties and games when one is due
+// (runtime/fights.js, together.js) and a language only when it's the one in use, so a companion more adds only its line
+// in the list and the name of its file (some 25 bytes of gzip). Next to the script also
 // goes LICENSES.txt, every license text and credit (tools/licenses.mjs).
 // Needs `npm ci` in web/ once (esbuild, pinned in package.json).
 //
@@ -96,9 +96,21 @@ for (const [name, source] of Object.entries(languageEntries)) addPart(name, sour
 addPart('colors', `export * from './${PAINT}';`);
 // The settings sheet and its menu (web/menu.js loads it).
 addPart('menu', `export { createSheet } from './web/sheet.js'; export * as paint from './${PAINT}';`);
-// The fights: a part of their own too (the runtime asks for it when there's something to fight: runtime/fights.js).
-const FIGHTS = 'engine/fights.js';
-addPart('fights', `export * from './${FIGHTS}';`);
+// The fights, and what companions play together: a part of their own each (the runtime asks for it when a duel, a party or a
+// game is due: runtime/fights.js, together.js). Nobody else may import either, neither in the script nor in a companion's
+// file, or it would load with that: such a build stops, with what to do instead.
+// (Not noticed: an import with ?x, or one by way of runtime/fights-source.js or together-source.js.)
+const DUE = {
+  'engine/fights.js': { part: 'fights', instead: "Who duels is in engine/duel.js, and an evil one's calmDown in its me.evil." },
+  'engine/together.js': { part: 'together', instead: 'Who has a party on is in engine/party.js (partyOn), and a dance or a game begins by way of the runtime.' },
+};
+for (const [file, { part }] of Object.entries(DUE)) addPart(part, `export * from './${file}';`);
+const relative = file => path.relative(ROOT, file).split(path.sep).join('/');
+const notYours = ({ importer, resolveDir, path: file }) => {
+  const rel = relative(path.resolve(resolveDir, file)), due = Object.hasOwn(DUE, rel) && DUE[rel];
+  return !due || importer === due.part ? null
+    : { errors: [{ text: `Only runtime/${due.part}.js brings ${rel}, once it's due: imported here it would load with this file. ${due.instead}` }] };
+};
 // The sky windows (engine/skywindows.js), for whoever goes that way: the script has SKY_LATER in their place.
 const SKY = 'engine/skywindows.js', SKY_LATER = path.join(WEB, 'sky-later.js');
 addPart('sky', `export * from './${SKY}';`);
@@ -109,14 +121,15 @@ const made = await madeParts();
 addPart('made', made.entry);
 addPart('directed', "export * from './web/directed.js';");
 
-// Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js and
-// paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
+// Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
+// together-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
 // engine/paint.js and skywindows.js, for what is LEFT_OUT and for the table of reaches.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
+    b.onResolve({ filter: /[\\/](fights|together)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
     for (const [name, contents] of Object.entries({ ...LEFT_OUT, ...sources })) {
@@ -136,6 +149,7 @@ const scriptAlone = await build({
     'web/menu': 'export const loadMenu = async () => null;',
     'web/on-demand': 'export const loadMade = async () => null; export const loadDirected = async () => null;',
     'runtime/fights-source': 'export default async () => null;',
+    'runtime/together-source': 'export default async () => null;',
     'runtime/paint-source': 'export default async () => null;',
   })],
 });
@@ -169,11 +183,8 @@ const partsPlugin = {
       if (a.namespace !== 'file' && a.namespace !== 'entry') return null;
       const file = path.resolve(a.resolveDir, a.path);
       if (file.startsWith(ABILITIES + path.sep) || !file.startsWith(ROOT + path.sep)) return null;
-      const rel = path.relative(ROOT, file).split(path.sep).join('/');
-      if (rel === FIGHTS) {                                  // (not noticed: an import with ?x, or one by way of an engine module or fights-source.js)
-        if (a.importer === 'fights') return null;
-        return { errors: [{ text: `Only runtime/fights.js brings ${FIGHTS}, when there's something to fight: imported here it would load with this companion. Who duels is in engine/duel.js, and an evil one's calmDown in its me.evil.` }] };
-      }
+      const rel = relative(file), no = notYours(a);
+      if (no) return no;
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
       shared.add(rel);
       return { path: rel, namespace: 'shared' };
@@ -296,10 +307,10 @@ const menuLoader = [
   `import { takePaint } from '../${PAINT}';`,
   "export const loadMenu = async () => { const [menu] = await Promise.all([loadPart('menu'), loadMenuTexts().catch(() => {})]); takePaint(menu.paint); return menu; };",
 ].join('\n');
-const fightsLoader = [
-  '// Generated by web/build.mjs: the fights, from their own file next to the script.',
+const dueLoader = part => [
+  '// Generated by web/build.mjs: the fights, or what companions play together, from their own file next to the script.',
   "import { loadPart } from './designs.js';",
-  "export default () => loadPart('fights');",
+  `export default () => loadPart('${part}');`,
 ].join('\n');
 const paintLoader = [
   '// Generated by web/build.mjs: the colors a person chose, from their own file next to the script.',
@@ -315,7 +326,8 @@ const onDemandLoader = [
 ].join('\n');
 const script = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', outfile: out,
-  plugins: [loaders({ 'web/designs': registry, 'web/languages': languageLoader, 'web/menu': menuLoader, 'web/on-demand': onDemandLoader, 'runtime/fights-source': fightsLoader, 'runtime/paint-source': paintLoader })],
+  plugins: [loaders({ 'web/designs': registry, 'web/languages': languageLoader, 'web/menu': menuLoader, 'web/on-demand': onDemandLoader, 'runtime/fights-source': dueLoader('fights'), 'runtime/together-source': dueLoader('together'),
+    'runtime/paint-source': paintLoader })],
   minify: true, sourcemap: 'linked', sourcesContent: true,
   banner: { js: `/*! Companions ${version} | code: AGPL-3.0-only, Copyright (c) 2026 Ares Empire, source: https://github.com/carlsenares-dev/companions | the characters' owners, credits and licenses: see ${LICENSES} */` },
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
@@ -362,6 +374,7 @@ console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz
 console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);
+console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);

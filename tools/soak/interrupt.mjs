@@ -5,7 +5,8 @@
 //
 //   node tools/soak/interrupt.mjs [<id>,<id>...] [options]      (no id: everyone, in an order the seed decides)
 //     --moves a,b     only these (keys of Show me: near, far, nap, pests:bug, fight.duel, or an ability's name)
-//     --all           every key Show me has for it (dances, lean, chair...), not only its own moves
+//     --all           every key Show me has for it (dances, lean, chair, file basketball...), not only its own moves
+//                     (turning evil only by its name: --moves fight.evil)
 //     --kinds a,b     how it's cut short (default: all of KINDS below)
 //     --times 4       random moments per move and kind
 //     --sample 12     only that many cuts per companion, at random over its moves, kinds and moments (for a quick look)
@@ -133,6 +134,14 @@ export async function stage(E, list, seed, first, lost = () => {}, options = {})
     options: { companions: list, alive: false, size: 5, place: (me, why, spot) => { if (why === 'lost') lost(me, spot); return false; }, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: i ? at(i) : first }])), ...options } });
   rt.start();
   return { rt, input: e => feed?.(e), removeWindow: id => { windows = windows.filter(w => w.id !== id); }, windows: () => windows };
+}
+// Every key Show me has for a companion on such a screen, whoever else is there.
+export async function everyKey(E, id) {
+  const { rt } = await stage(E, [id], id, 0.5), keys = rt.showMe.list(id).map(entry => entry.key), gone = rt.destroy();
+  let over = false;
+  gone.then(() => { over = true; });
+  await run(5000, () => over);
+  return keys;
 }
 export const run = async (ms, until = () => false) => { for (const end = pretend.t + ms; pretend.t < end;) { if (until()) return true; await step(); } return until(); };
 
@@ -354,7 +363,7 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
     const company = (others || [...new Set([...friends.filter(f => E.designs[f]).slice(0, 2), 'clawd', 'duck'])]).filter(o => o !== id);
     const mine = ['near', 'far', ...E.catalog.ownTravel(design), ...E.catalog.ownIdle(design), 'pests:bug', 'pests:glitch', 'fight.duel', 'nap', ...(design.moves?.pointer ? ['pointer'] : [])];
     let keys = moves || [...new Set(mine)];
-    if (all) keys = [...new Set([...keys, ...E.catalog.actionsFor(design).map(a => a.id).filter(k => k !== 'pests' && k !== 'fight.evil')])];
+    if (all) keys = [...new Set([...keys, ...(await everyKey(E, id)).filter(key => key !== 'fight.evil')])];
     // Every kind, `times` times over the length of each move, or a few of these at random.
     let planned = keys.flatMap(key => kinds.flatMap(kind => Array.from({ length: times }, (_, k) => ({ key, kind, k }))));
     if (sample) {

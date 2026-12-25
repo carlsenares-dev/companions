@@ -391,7 +391,10 @@ const rules = String.raw`
 & .ed-play-card .ed-about { display: block; }
 & .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
 & .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
-& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* (two rows, whether there are four or five: of five the first row has three) */
+& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+& .ed-when .ed-moments > * { grid-column: span 3; }
+& .ed-when .ed-moments > :first-child:nth-last-child(5), & .ed-when .ed-moments > :first-child:nth-last-child(5) ~ :nth-child(-n + 3) { grid-column: span 2; padding-inline: 7px; }
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: 13px; }
 & .ed-fast .ed-label { flex: 1; font-size: 13px; color: var(--ink); }
 & .ed-fast .seg { flex: none; }
