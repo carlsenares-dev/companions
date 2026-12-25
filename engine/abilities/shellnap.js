@@ -12,23 +12,22 @@ import { tuckIn, comeOut } from './snailshell.js';
 
 // The sign, hung from its top middle (0, 0): a string to a nail, the board and its "Z".
 const SIGN = sprite([
-  '...n...',
-  '..n.n..',
-  '.n...n.',
-  'wwwwwww',
-  'wWzzzWw',
-  'wWWzWWw',
-  'wWzzzWw',
-  'wwwwwww',
-].join('\n'), { n: '#8A6A4A', w: '#9A6B3E', W: '#D9A868', z: '#4A3426' }, -3, 0);
-const DOOR = [10, 8];                // where the sign hangs: over the opening of its shell (its "shell" look)
+  '..n..',
+  '.n.n.',
+  'WWWWW',
+  'WzzWW',
+  'WWzWW',
+  'WWzzW',
+  'wwwww',
+].join('\n'), { n: '#8A6A4A', w: '#9A6B3E', W: '#D9A868', z: '#4A3426' }, -2, 0);
+const DOOR = [7, 7];                 // where the sign hangs: over the opening of its shell (its "shell" look)
 
 const signs = new WeakMap();
 
 // The sign, hung on its door, swaying a little.
 function signProp(me) {
   const t0 = clockNow();
-  const o = { kind: 'sign', owner: me, drawFront(now) {
+  const o = { kind: 'sign', redraw: 'calm', owner: me, drawFront(now) {
     const q = cellPoint(me, DOOR), s = me.s, sway = Math.round(Math.sin((now - t0) / 700) * 0.6);
     blit(SIGN, q.x + sway * s - s / 2, q.y - 3 * s, s, now, null);
   } };
@@ -39,7 +38,7 @@ function signProp(me) {
 export default {
   label: 'Naps in its shell',
   sleep: {
-    zeds: me => { const q = cellPoint(me, [6, 3]); return { x: q.x, y: q.y - 2 * me.s }; },
+    zeds: me => { const q = cellPoint(me, [4, 2]); return { x: q.x, y: q.y - 2 * me.s }; },
     async fallAsleep(g) {
       const me = g.me;
       me.pose.sit = false;

@@ -17,7 +17,7 @@ import { hopPose } from './bunnyhop.js';
 
 const STRAW = ['#F4D98A', '#E3BE5E', '#FFF0BE', '#CFA44A'];
 const CURLED = 0.06;             // how far down in it it lies curled up (of its height)
-const BASKET = { w: 21, h: 3, handle: 13 };
+const BASKET = { w: 17, h: 3, handle: 10 };
 const baskets = new WeakMap();
 
 // Straw flying up out of the basket.

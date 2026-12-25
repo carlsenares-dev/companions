@@ -30,8 +30,8 @@ export const BED_OF_CLOUD = [[-13, 0, 4.4], [13, 0, 4.4], [-8.5, 1.5, 5], [8.5, 
 export const HIGH = 9.5, WIDE = 14.5;         // how far it reaches up and down, and to either side
 
 // The tip of its trunk on screen, in each of its looks.
-const TIPS = { inhale: [19.4, 7.5], toot: [18, 0], doze: [16, 7] };
-export const trunkTip = me => bodyPoint(me, me.view === 'side' ? TIPS[me.pose.variant] || [16.5, 12] : [12.5, 13]);
+const TIPS = { inhale: [15.4, 6.5], toot: [13, 0], doze: [14, 7.5] };
+export const trunkTip = me => bodyPoint(me, me.view === 'side' ? TIPS[me.pose.variant] || [14.5, 4.5] : [11.5, 0.5]);
 
 // The top of someone's head, where a dream comes out.
 export const crown = o => (o.bbox ? { x: (o.bbox.l + o.bbox.r) / 2, y: o.bbox.t } : { x: o.x, y: o.y - (o.shape.bh + o.shape.leg) * o.s });

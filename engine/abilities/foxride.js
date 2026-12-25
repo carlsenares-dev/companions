@@ -22,17 +22,18 @@ import { gatherings } from '../activity.js';
 import { BANG } from '../props.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 import { topAt } from './ontop.js';
 import { pond, rise, sink, waterLine, waterOf, shakeDry } from './pond.js';
 import { splash } from './water.js';
 import { flipLeap } from './flipdown.js';
 import { chase, tease } from './catchme.js';
+import { holding } from './footing.js';
 
 const FOXES = ['fox', 'kitsune'];
 const AGAIN = 4 * 60000;           // at most once in this long (ms), at normal activity
 const R = 12;                      // the river: how far its water reaches either side of its middle (his pixels)
-const BACK = -0.25, HEAD = 0.5;    // where he stands on the fox: its back, its head (of its width from its middle, toward its front)
+const BACK = -0.35, HEAD = 0.35;   // where he stands on the fox: its back, its head (of its width from its middle, toward its front)
 const HUH = [[-1, 0], [0, 0], [1, 1], [0, 2], [0, 4]].map(([c, r]) => [c, r, '#FFE38A']);   // a "?"
 
 // Where the river goes on his surface, `dir` the way he's heading (away from the fox, so it comes
@@ -95,9 +96,10 @@ export async function ride(gG, gF) {
     G.pose.eyes = dir > 0 ? 'left' : 'right';
     await wait(250, gF);
     await say(gF, 'Hop on!', 1300);
-    const backOf = at => () => topAt(F, dir * at) || { x: F.x, y: F.y - 8 * s };
+    const backOf = at => () => topAt(F, dir * at) || { x: F.x, y: F.y - 7 * s };
     let seat = backOf(BACK);
     G.moving = F.moving = true;
+    holding(G, F);
     setShape(G, 'side', 'side', -dir);
     await wait(150, gG);
     await hopOnto(gG, seat);
@@ -137,7 +139,7 @@ export async function ride(gG, gF) {
     const landing = mid + dir * (R + 26) * s;
     let snapped = false;
     await Promise.all([
-      flipLeap(gG, () => ({ x: landing, y: ground() }), { over: 16, grounded: false, flips: 1 }),
+      flipLeap(gG, () => ({ x: landing, y: ground() }), { over: 14, grounded: false, flips: 1 }),
       (async () => {
         await wait(120, gF);
         const x0 = F.x;
@@ -206,7 +208,7 @@ export default {
     // asked to (the preview's test button), whenever the fox is free.
     const due = !me.idle || clockNow() - (me.rodeAt ?? -Infinity) > AGAIN * gatherings().wait;
     const fox = due && !me.evil ? cast.find(o => FOXES.includes(o.design.id) && free(me, o) && o.idle) : null;
-    if (fox && hooks.playWith?.(me, [fox], asOne(([gG, gF]) => ride(gG, gF)))) { me.rodeAt = clockNow(); return; }
+    if (fox && hooks.playWith?.(me, [fox], ([gG, gF]) => ride(gG, gF))) { me.rodeAt = clockNow(); return; }
     // Without it, he peeks about warily for the fox, one way and the other.
     for (const face of chance(0.5) ? [1, -1] : [-1, 1]) { setShape(me, 'side', 'side', face); me.pose.eyes = face > 0 ? 'right' : 'left'; await wait(rand(600, 900), g); }
     setShape(me, 'normal', 'front');

@@ -8,7 +8,7 @@
 // fortune() is the whole thing with every run token (its own first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, pick, chance, isCurrent } from '../core.js';
+import { env, wait, animate, pick, chance, isCurrent, readable } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -33,8 +33,8 @@ const FORTUNES = [
 function countProp(me, color) {
   const count = { kind: 'fortunecount', owner: me, n: 0, at: 0, drawFront(now) {
     if (!count.n) return;
-    const text = String(count.n), u = Math.max(1, Math.round(me.s * 0.9)), pop = Math.max(0, 1 - (now - count.at) / 160);
-    drawText(env.ctx, text, Math.round(me.x - textWidth(text, u) / 2), Math.round(me.y - 24 * me.s - pop * 2 * me.s), u, color);
+    const text = String(count.n), r = readable(me.s), u = Math.max(1, Math.round(r * 0.9)), pop = Math.max(0, 1 - (now - count.at) / 160);
+    drawText(env.ctx, text, Math.round(me.x - textWidth(text, u) / 2), Math.round(me.y - 20 * me.s - 4.5 * (r - me.s) - pop * 2 * me.s), u, color);
   } };
   props.add(count);
   return count;
@@ -102,7 +102,7 @@ export async function fortune([g, friend]) {
       if (words !== NOT_TODAY || round) break;
       told = pick(FORTUNES.filter(([w]) => w !== NOT_TODAY));   // that one doesn't count
     }
-    if (!friend) fx.star(me.x + 8 * me.s, me.y - 16 * me.s, 420);
+    if (!friend) fx.star(me.x + 7 * me.s, me.y - 13 * me.s, 420);
     p.variant = 'teller';
     await wait(260, g);
     await backFromTeller(g, was, { open: true, ms: 120 });
@@ -120,7 +120,7 @@ export default {
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.fortuneAt ?? -Infinity) > AGAIN * gatherings().wait;
     const near = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
-    if (near && hooks.playWith?.(me, [near], fortune)) { me.fortuneAt = clockNow(); return; }   // together from here
+    if (near && hooks.playWith?.(me, [near], fortune, { alone: true })) { me.fortuneAt = clockNow(); return; }   // together from here
     await fortune([g]);
   },
 };

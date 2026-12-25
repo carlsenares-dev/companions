@@ -41,7 +41,7 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
 
-use super::{Pointer, Rect};
+use super::{buttons, Pointer, Rect};
 
 /// Above the Dock, below everything the system shows over apps (see the top of this file).
 const LEVEL: isize = kCGDockWindowLevel as isize + 1;
@@ -74,7 +74,7 @@ define_class!(
 
 /// An overlay's window, whether it should currently ignore the mouse, and whether it should be
 /// shown (full screen in front hides it). The AppKit window is only touched on the main thread,
-/// looked up through Tauri each time (a window that is gone is skipped).
+/// looked up through Tauri each time (a window that is gone is skipped; one on its way out stays hidden).
 #[derive(Clone)]
 pub struct Native {
     window: WebviewWindow,
@@ -100,6 +100,25 @@ pub fn window_id(window: &WebviewWindow) -> Option<u64> {
 pub fn show_behind(window: &WebviewWindow) {
     if let Some(ns) = ns_window(window) {
         ns.orderBack(None);
+    }
+}
+
+/// Brings an ordinary window of ours in front of every app's, also while ours isn't the active one (then without
+/// the keyboard). Main thread only.
+pub fn show_in_front(window: &WebviewWindow) {
+    if let Some(ns) = ns_window(window) {
+        ns.orderFrontRegardless();
+    }
+}
+
+/// The same for one that may be minimized. macOS shows it on its own Space and leaves everyone on theirs, so what
+/// is in front there (`_behind`) doesn't matter. Main thread only.
+pub fn raise_quietly(window: &WebviewWindow, _behind: Option<u64>) {
+    if let Some(ns) = ns_window(window) {
+        if ns.isMiniaturized() {
+            ns.deminiaturize(None);
+        }
+        ns.orderFrontRegardless();
     }
 }
 
@@ -287,17 +306,17 @@ pub fn should_raise(_native: &Native, _active: u64, _area: Rect, _taskbars: &[u6
 }
 
 /// The cursor in points (CoreGraphics' global space: the main display's top-left, y down) and
-/// whether a mouse button is down. Thread-safe: the tracker calls it from its own thread.
+/// which mouse buttons are down. Thread-safe: the tracker calls it from its own thread.
 pub fn pointer() -> Option<Pointer> {
     let event = CGEvent::new(None)?;
     let at = CGEvent::location(Some(&event));
     if !at.x.is_finite() || !at.y.is_finite() {
         return None;
     }
-    let pressed = [CGMouseButton::Left, CGMouseButton::Right, CGMouseButton::Center]
-        .into_iter()
-        .any(|button| CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, button));
-    Some(Pointer { x: at.x.floor() as i32, y: at.y.floor() as i32, pressed })
+    let down = |button| CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, button);
+    // (3 and 4: the two at the side.)
+    let buttons = buttons([CGMouseButton::Left, CGMouseButton::Right, CGMouseButton::Center, CGMouseButton(3), CGMouseButton(4)].map(down));
+    Some(Pointer { x: at.x.floor() as i32, y: at.y.floor() as i32, buttons })
 }
 
 // ---------- measurements ----------

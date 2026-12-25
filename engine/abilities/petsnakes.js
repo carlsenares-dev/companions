@@ -15,7 +15,7 @@ async function strokes(g, arm, look, n) {
   p.variant = look;
   for (let k = 0; k < n; k++) {
     await animate(300, g, t => { p[key] = lerp(UP, HIGH, Math.sin(t * Math.PI)); });
-    if (k % 2 === 0 || chance(0.4)) fx.heart(me.x + side * 6 * s, me.y - 22 * s, s);
+    if (k % 2 === 0 || chance(0.4)) fx.heart(me.x + side * 5 * s, me.y - 17 * s, s);
   }
   await animate(220, g, t => { p[key] = lerp(UP, 0, t); });
   p[key] = 'side';
@@ -37,7 +37,7 @@ export default {
       // All of them content, and so is she.
       p.variant = 'pet';
       p.eyes = 'closed';
-      fx.heart(me.x, me.y - 24 * me.s, me.s);
+      fx.heart(me.x, me.y - 18 * me.s, me.s);
       await wait(900, g);
     } finally {
       Object.assign(p, { variant: null, eyes: 'center', armL: 'side', armR: 'side', armsFront: false });

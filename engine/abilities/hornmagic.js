@@ -15,7 +15,7 @@ import { baseOf } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import * as fx from '../particles.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
 import { coat } from './paintover.js';
 import { meadow, canBloom } from './blossoms.js';
@@ -109,7 +109,7 @@ async function bloom(g) {
     await animate(300, g, t => { p.nod = 0.9 - 0.25 * t; });
     p.eyes = 'closed';
     await wait(700, g);
-    fx.heart(me.x + dir * 6 * s, me.y - 20 * s, s);
+    fx.heart(me.x + dir * 4 * s, me.y - 17 * s, s);
     await animate(300, g, t => { p.nod = 0.65 * (1 - t); });
     await wait(300, g);
   } finally {
@@ -127,7 +127,7 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.sparkledAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)) : [];
-    if (friends.length && hooks.playWith?.(me, [pick(friends)], asOne(([gU, gF]) => touch(gU, gF)))) { me.sparkledAt = now; return; }   // together from here
+    if (friends.length && hooks.playWith?.(me, [pick(friends)], ([gU, gF]) => touch(gU, gF))) { me.sparkledAt = now; return; }   // together from here
     await bloom(g);
   },
 };

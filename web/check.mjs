@@ -18,6 +18,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, sleep, serve, withBundle, launchBrowser, openTarget } from './test/harness.mjs';
 import { COVER } from './test/cover.mjs';
+import { PLAYED } from '../tools/lib/hostile-designs.mjs';
 
 const WEB = path.join(ROOT, 'web');
 // Every companion there is, in the order of companions/index.json (the bundle builds them all).
@@ -54,12 +55,13 @@ const server = await serve({ csp: CSP,
   } });
 const BASE = server.base;
 const { cdp, close: closeBrowser } = await launchBrowser();
+setTimeout(async () => { console.error('The check timed out.'); await closeBrowser(); process.exit(1); }, 20 * 60000).unref();
 
 // Runs in every test page before its own scripts (DevTools scripts aren't bound by the page's CSP):
-// records CSP violations, animation frames, pending timers, listeners on the page's global objects
-// and the page's own element count before any deferred script runs.
+// records CSP violations, animation frames, pending timers, listeners on the page's global objects, observers with what
+// they watch and the page's own element count before any deferred script runs.
 const INSTRUMENT = `(() => {
-  const T = window.__test = { violations: [], frames: 0, timers: new Set(), listeners: new Map(), baseline: null };
+  const T = window.__test = { violations: [], frames: 0, timers: new Set(), listeners: new Map(), watched: new Map(), baseline: null };
   addEventListener('securitypolicyviolation', e => T.violations.push(e.violatedDirective + ' ' + e.blockedURI), true);
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = cb => { T.frames++; return raf(cb); };
@@ -93,11 +95,15 @@ const INSTRUMENT = `(() => {
   new MutationObserver((list, observer) => {
     if (document.querySelector('companions-overlay')) { T.overlayAt = performance.now(); observer.disconnect(); }
   }).observe(document, { childList: true, subtree: true });
+  for (const name of ['MutationObserver', 'ResizeObserver', 'IntersectionObserver']) window[name] = class extends window[name] {
+    observe(node, ...a) { super.observe(node, ...a); T.watched.set(this, [...T.watched.get(this) || [], node]); }
+    disconnect() { super.disconnect(); T.watched.delete(this); }
+  };
 })();`;
 const BLOCK_STORAGE = `for (const name of ['localStorage', 'sessionStorage'])
   Object.defineProperty(window, name, { configurable: true, get() { throw new DOMException('Blocked', 'SecurityError'); } });`;
 
-async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null } = {}) {
+async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null, parsed = '' } = {}) {
   const target = await openTarget(cdp), send = target.send, logs = target.logs, requests = [];
   target.on((method, p) => { if (method === 'Network.requestWillBeSent') requests.push(p.request.url); });
   await send('Network.enable');
@@ -110,7 +116,9 @@ async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = fal
   const start = startOptions ? `document.addEventListener('DOMContentLoaded', () => {
     Companions.start(${JSON.stringify(startOptions)}).then(() => { window.__started = true; });
   }, { once: true });` : '';
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT + (blockStorage ? BLOCK_STORAGE : '') + start });
+  // `parsed`: the page's own doing once it's parsed, ahead of the deferred scripts.
+  const early = parsed ? `document.addEventListener('readystatechange', () => { ${parsed} }, { once: true });` : '';
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT + (blockStorage ? BLOCK_STORAGE : '') + start + early });
   await send('Page.navigate', { url: BASE + url });
   const page = {
     send, logs, requests,
@@ -174,6 +182,21 @@ const regions = page => page.eval('return Companions.regions();');
 const sameSpot = (r, b) => !!r && !!b && Math.abs(r.y + r.height - (b.y + b.height)) < 7
   && Math.abs(r.x + r.width / 2 - (b.x + b.width / 2)) < 12;
 const center = r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+// Points in a companion's region, as the page itself finds them: `on` is one that takes clicks for the companion, the
+// nearest to `near` (its middle), `beside` one in its box, as far in as there is, that is the page's own.
+const pointsOf = async (page, r, near = center(r)) => {
+  const { on, beside } = await page.eval(`const r = ${JSON.stringify(r)}, near = ${JSON.stringify(near)}, overlay = document.querySelector('companions-overlay');
+    let on = null, beside = null;
+    for (let y = Math.max(1, r.y + 1); y < Math.min(innerHeight, r.y + r.height); y += 2) for (let x = Math.max(1, r.x + 1); x < Math.min(innerWidth, r.x + r.width); x += 2) {
+      const target = document.elementFromPoint(x, y) === overlay && overlay.shadowRoot.elementFromPoint(x, y), far = Math.hypot(x - near.x, y - near.y), own = target && target.className === 'target';
+      if (own && Math.abs(target.getBoundingClientRect().x - r.x) < 1 && !(on?.far <= far)) on = { x, y, far };
+      const inside = Math.min(x - r.x, r.x + r.width - x, y - r.y, r.y + r.height - y);
+      if (!own && !(beside?.inside >= inside)) beside = { x, y, inside };
+    }
+    return { on, beside };`);
+  return { on: on && { x: on.x, y: on.y }, beside: beside && { x: beside.x, y: beside.y } };
+};
+const onBody = async (page, r, near) => (await pointsOf(page, r, near)).on ?? center(r);
 const focusedExpr = `let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a;`;
 async function settled(page, ms = 4000) {             // regions that stay put for a moment
   const end = Date.now() + ms;
@@ -248,6 +271,12 @@ function reportLogs(page, name) {
   return errors;
 }
 
+// What of ours is still on a page (with `own` elements of the check's), looked at for half a second.
+const leftOver = (page, own = 0) => page.eval(`const T = window.__test, f = T.frames; await new Promise(r => setTimeout(r, 500));
+  return { elements: document.getElementsByTagName('*').length - T.baseline - ${own}, sheets: document.adoptedStyleSheets.length,
+    listeners: [...T.listeners.values()].map(l => l.type), observers: [...T.watched.values()].filter(nodes => nodes.some(n => n.isConnected)).length, frames: T.frames - f, timers: T.timers.size };`);
+const nothing = left => !left.elements && !left.sheets && !left.listeners.length && !left.observers && !left.frames && !left.timers;
+
 // Opened first and looked at last: a page nobody touches, where they doze off after 45 seconds.
 const napPage = await openPage('/web/test/bundle.html');
 
@@ -298,7 +327,7 @@ try {
     const clawd = list.find(r => r.id === 'clawd');
     await page.eval("window.__companionClicks = []; window.__offClick = Companions.on('click', event => window.__companionClicks.push(event));");
     // Pick it up and let go of it over the page button: the release lands on the button too.
-    await drag(page, center(clawd), { x: button.x, y: button.b - 10 });
+    await drag(page, await onBody(page, clawd), { x: button.x, y: button.b - 10 });
     list = await settled(page);
     const moved = list.find(r => r.id === 'clawd');
     check(moved && Math.abs(center(moved).x - button.x) < 40 && Math.hypot(center(moved).x - center(clawd).x, center(moved).y - center(clawd).y) > 40,
@@ -307,7 +336,7 @@ try {
     check(clicks === 0, 'bundle: releasing a dragged companion over a button does not click it', `clicks ${clicks}`);
     check(await page.eval('return window.__companionClicks.length === 0;'), 'click: dragging a companion does not fire click');
     // (Still puts it on the button's top: the lowest part of its region reaches over the button.)
-    const on = { x: center(moved).x, y: Math.min(button.b - 4, moved.y + moved.height - 2) };
+    const on = await onBody(page, moved, { x: center(moved).x, y: Math.min(button.b - 4, moved.y + moved.height - 2) });
     await click(page, on);
     await sleep(300);
     clicks = await page.eval('return window.pageClicks.under;');
@@ -423,13 +452,10 @@ try {
     // destroy() takes away everything it added; start() works again afterwards.
     await page.eval('await Companions.destroy();');
     await sleep(700);
-    const after1 = await page.eval(`const f = window.__test.frames; await new Promise(r => setTimeout(r, 500));
-      return { overlay: document.querySelectorAll('companions-overlay').length, elements: document.getElementsByTagName('*').length,
-        baseline: window.__test.baseline, listeners: [...window.__test.listeners.values()].map(l => l.type),
-        frames: window.__test.frames - f, timers: window.__test.timers.size, sheets: document.adoptedStyleSheets.length };`);
-    check(after1.overlay === 0 && after1.elements === after1.baseline && after1.sheets === 0, 'bundle: destroy() leaves no added DOM nodes or styles', `${after1.elements} elements, ${after1.baseline} before`);
-    check(!after1.listeners.length, 'bundle: destroy() leaves no listeners on window, document or the viewport', after1.listeners.join(', '));
-    check(after1.frames === 0 && after1.timers === 0, 'bundle: destroy() leaves no frames or timers running', `${after1.frames} frames, ${after1.timers} timers`);
+    const after1 = await leftOver(page);
+    check(!after1.elements && !after1.sheets, 'bundle: destroy() leaves no added DOM nodes or styles', `${after1.elements} elements`);
+    check(!after1.listeners.length && !after1.observers, 'bundle: destroy() leaves no listeners on window, document or the viewport, and no observers', `${after1.listeners.join(', ')}; ${after1.observers} observers`);
+    check(!after1.frames && !after1.timers, 'bundle: destroy() leaves no frames or timers running', `${after1.frames} frames, ${after1.timers} timers`);
     const again = await page.eval(`const a = Companions.start(), b = Companions.start(); await a;
       await new Promise(r => setTimeout(r, 600)); return { same: a === b, regions: Companions.regions().length };`);
     check(again.same && again.regions === 2, 'bundle: start() works again after destroy() (and a second call returns the same start)');
@@ -457,7 +483,7 @@ try {
     const bubble = await rectOf(page, "document.getElementById('bubble')");
     await page.shot('page-bubble', { x: bubble.l - 4, y: bubble.t - 4, width: bubble.r - bubble.l + 8, height: bubble.b - bubble.t + 8 });
     // One that isn't on screen is listed (the script has only ids, names and groups), but its looks and
-    // description need its design: load() brings it, and putting it on screen brings its own file.
+    // description need its design: load() brings it in its own file, and it goes on screen with that.
     const later = await page.eval(`let early = ''; try { Companions.skins('ferris'); } catch (e) { early = e.message; }
       const about = () => Companions.designs().find(d => d.id === 'ferris').about;
       const aboutBefore = about();
@@ -469,7 +495,10 @@ try {
     const ferrisFile = page.requests.filter(u => /\/web\/dist\/companions\/ferris-[A-Z0-9]+\.js$/.test(u));
     check(/isn't loaded yet/.test(later.early) && later.aboutBefore === '' && later.aboutAfter.length > 0 && later.skins > 0
       && later.on === 'clawd,chrome,ferris' && later.shown && ferrisFile.length === 1,
-      'page API: load() brings designs (and descriptions) for menus; setOnScreen() brings its own file, then it comes', JSON.stringify(later));
+      'page API: load() of one brings its own file, with its looks and description, and setOnScreen() puts it there', JSON.stringify(later));
+    const everyDesign = () => page.requests.filter(u => /\/web\/dist\/companions\/designs-[A-Z0-9]+\.js$/.test(u)).length, before = everyDesign();
+    await page.eval('await Companions.load();');
+    check(before === 0 && everyDesign() === 1, 'page API: the file with every design comes only when they are all asked for', `${before}, then ${everyDesign()}`);
     // When the settings button's face can't be drawn, the page still hears who left.
     const heard = await page.eval(`const face = ${SHADOW}.querySelector('.opener canvas'), report = console.error, heard = [], reported = [];
       const off = Companions.on('change', c => heard.push(c.type + ' ' + c.id));
@@ -510,6 +539,112 @@ try {
     await page.close();
   }
 
+  // ---------- a booking form: its fields are named like the DOM's own properties, which they hide ----------
+  for (const phone of [false, true]) {
+    const label = `a booking form${phone ? ' on a phone' : ''}`;
+    const page = await openPage('/web/test/world/forms.html?embed=clawd,chrome', phone ? { width: 390, height: 844, mobile: true, touch: true } : {});
+    check(await page.waitFor(`return Companions.regions().length === ${phone ? 1 : 2};`), `${label}: the companions start`);
+    const did = await page.eval(`
+      const form = document.querySelector('#booking'), hidden = form.matches instanceof HTMLElement && form.closest instanceof HTMLElement;
+      for (const type of ['pointerover', 'pointerdown', 'focusin', 'focusout', 'click']) form.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      form.setAttribute('data-companions-settings', '');
+      form.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+      return hidden;`);
+    check(did && await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`), `${label}: a click on the form opens the settings when it's marked for them`);
+    reportLogs(page, label);
+    await page.close();
+  }
+
+  // ---------- something of the page that the script can't work with: it gets out of the page's way ----------
+  // (a form named like a method of the document hides that method: document.createRange is the form)
+  const hideMethod = name => `const form = document.createElement('form'); form.setAttribute('name', '${name}'); document.body.append(form);`;
+  // The page's own button at a place (numbers, or words of the page's script), counting its clicks.
+  const buttonAt = (x, y, size) => `const button = Object.assign(document.createElement('button'), { id: 'its-own', textContent: 'Buy' });
+    Object.assign(button.style, { position: 'fixed', margin: 0, left: ${x} + 'px', top: ${y} + 'px', width: '${size}px', height: '${size}px' });
+    window.__bought = 0; button.addEventListener('click', () => window.__bought++); document.body.append(button);`;
+  const ourLines = page => page.logs.filter(l => ['error', 'warning'].includes(l.level));
+  {
+    const page = await openPage('/web/test/world/blog.html?embed=clawd', { parsed: hideMethod('addEventListener') });
+    await sleep(1500);
+    await page.eval(buttonAt(12, 752, 36));               // (where the settings opener is)
+    const left = await leftOver(page, 2);
+    await click(page, { x: 30, y: 770 });
+    check(nothing(left) && await page.eval('return window.__bought === 1;'), "a page it can't start on: nothing of it is left, and the page's button in its corner gets the click", JSON.stringify(left));
+    const lines = ourLines(page);
+    check(lines.length === 1 && /could not start.*addEventListener/s.test(lines[0].text), "a page it can't start on: one line in the console says why", lines.map(l => l.text.slice(0, 120)).join(' | '));
+    const later = await page.eval("document.querySelector('form[name=addEventListener]').remove(); await Companions.start(); await new Promise(r => setTimeout(r, 600)); return Companions.regions().length;");
+    check(later === 1, "a page it can't start on: once that is gone, start() works");
+    await page.close();
+  }
+  {
+    // The page's listeners fail one after the other: while the page is first looked at, once the companions are made, when
+    // they begin to move, and in the middle of what they hear of the pointer and the keys.
+    const page = await openPage('/web/test/bundle.html?manual');
+    await page.waitFor('return !!window.Companions;');
+    for (const type of ['scroll', 'visibilitychange', 'pointermove', 'wheel']) {
+      const refused = await page.eval(`document.addEventListener = function (type, ...rest) {
+          if (type === '${type}') throw new Error('Not here');
+          return EventTarget.prototype.addEventListener.call(this, type, ...rest);
+        };
+        const failed = () => Companions.start().then(() => '', e => e.message), out = [await failed(), await failed()];
+        delete document.addEventListener;
+        return out.join();`);
+      const left = await leftOver(page);
+      check(refused === 'Not here,Not here' && nothing(left), `a start that fails at the listener for ${type} fails the same way again and leaves nothing`, `${refused}; ${JSON.stringify(left)}`);
+    }
+    const started = await page.eval('await Companions.start(); await new Promise(r => setTimeout(r, 600)); return Companions.regions().length;');
+    check(started === 2, 'a start after failed ones works');
+    // And one that can't take a listener away by the document's own method.
+    const ended = await page.eval(`${hideMethod('removeEventListener')} const hidden = document.removeEventListener === form;
+      await Companions.destroy(); form.remove(); return hidden;`);
+    const kept = await leftOver(page);
+    check(ended && nothing(kept) && await page.eval('await Companions.start(); await new Promise(r => setTimeout(r, 600)); return Companions.regions().length === 2;'),
+      'destroy() leaves nothing on a page that hides removeEventListener, and start() works again', JSON.stringify(kept));
+    reportLogs(page, 'failed starts');
+    await page.close();
+  }
+  {
+    const page = await openPage('/web/test/world/blog.html?embed=clawd');
+    await page.waitFor('return Companions.regions().length === 1;');
+    // The page's own button under the companion, and then the fault: at once the pointer reaches the button, before the script ends itself.
+    const at = await page.eval(`const r = Companions.regions()[0], x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2);
+      window.__gone = 0; Companions.on('destroy', () => { window.__gone = performance.now(); });
+      ${buttonAt('(x - 6)', '(y - 6)', 12)}
+      const covered = document.elementFromPoint(x, y).id !== 'its-own';
+      Companions.on('hitRegions', list => { if (!list.length) window.__free ??= { on: document.elementFromPoint(x, y).id, here: !!document.querySelector('companions-overlay'), at: performance.now() }; });
+      ${hideMethod('createRange')}
+      return { x, y, covered };`);
+    const ended = await page.waitFor('return window.__gone > 0;', 5000);
+    const free = await page.eval('return window.__free && { ...window.__free, before: window.__gone - window.__free.at };');
+    check(at.covered && free?.on === 'its-own' && free.here && free.before > 300, "a page that breaks later: at the first bad frame the page's button under the companion is free, before the script ends", JSON.stringify(free));
+    await click(page, at);
+    const left = await leftOver(page, 2);
+    check(ended && nothing(left) && await page.eval('return window.__bought === 1;'), 'a page that breaks later: the script ends itself, leaves nothing, and the button gets the click', JSON.stringify(left));
+    const lines = ourLines(page);
+    // (Where the button came under it, it sets off, and what goes wrong with that is a line of its own.)
+    check([1, 2].includes(lines.length) && lines.every(l => l.level === 'error' && /createRange/.test(l.text)) && /have left/.test(lines.at(-1).text), 'a page that breaks later: the console says that they left, and why', lines.map(l => l.text.slice(0, 120)).join(' | '));
+    const later = await page.eval(`const before = !!document.querySelector('companions-overlay');
+      document.querySelector('form[name=createRange]').remove(); document.querySelector('#its-own').remove();
+      await Companions.start(); await new Promise(r => setTimeout(r, 600)); return !before && Companions.regions().length;`);
+    check(later === 1, 'a page that breaks later: it stays away by itself, and start() works once the fault is gone');
+    await page.close();
+  }
+  {
+    const page = await openPage('/web/test/world/blog.html?embed=clawd');
+    await page.waitFor('return Companions.regions().length === 1;');
+    const once = await page.eval(`const r = Companions.regions()[0], x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2), seen = [];
+      Companions.on('hitRegions', list => seen.push(list.length ? 'theirs' : document.elementFromPoint(x, y).closest('companions-overlay') ? 'kept' : 'free'));
+      Companions.on('destroy', () => seen.push('gone'));
+      document.createRange = () => { delete document.createRange; throw new Error('Only once'); };
+      document.querySelector('h1').append(' ');
+      await new Promise(r => setTimeout(r, 2500));
+      return { free: seen.filter(s => s === 'free').length, last: seen.at(-1), here: Companions.regions().length, bad: seen.filter(s => !['theirs', 'free'].includes(s)) };`);
+    check(once.free === 1 && once.last === 'theirs' && once.here === 1 && !once.bad.length, "a single bad frame: the page gets its clicks in that one, and the companion goes on after it", JSON.stringify(once));
+    const lines = ourLines(page);
+    check(lines.length === 1 && /Only once/.test(lines[0].text), 'a single bad frame: the console has its error once', lines.map(l => l.text.slice(0, 120)).join(' | '));
+    await page.close();
+  }
+
   // ---------- the page's opening spots, including phones and reduced motion ----------
   const chosenSpots = { ares: { on: '#name', at: 0.75, rest: 'sit' }, clawd: { on: '#box', at: 0.3 } };
   const spotOptions = { companions: ['ares', 'clawd'], spots: chosenSpots, activity: 'background', gatherings: 'never', storage: 'spots-check' };
@@ -529,8 +664,9 @@ try {
         return { id: r.id, feet: r.y + r.height - 4, middle: r.x + r.width / 2,
           y: spot?.y, x: spot && spot.x1 + (spot.x2 - spot.x1) * choice.at };
       }); world.destroy(); return out;`);
-    // (The middle of what it draws moves with the way it faces: Ares's spear and shield stick out to one side.)
-    check(placed.length === 2 && placed.every(r => Math.abs(r.feet - r.y) < 8 && Math.abs(r.middle - r.x) < 16),
+    // (The middle of what it draws moves with the way it faces: Ares's spear and shield stick out to one side. And what
+    // takes clicks ends up to one of its squares, 4 pixels, lower than its feet.)
+    check(placed.length === 2 && placed.every(r => Math.abs(r.feet - r.y) < 12 && Math.abs(r.middle - r.x) < 16),
       `${label}: starts above heading ink and on the box, near at`, JSON.stringify(placed));
     // The color behind a point (colorAt, the octopus's camouflage): a box's own, through text in it, a
     // see-through one mixed over the page, none for a gradient, and behind a companion the page's.
@@ -676,6 +812,12 @@ try {
       await Companions.start(${JSON.stringify(startOptions)}); return Companions.getCompanion('ares');`);
     check(partial.skin === 'golden' && partial.outfit.head === 'none' && partial.size === 1
       && partial.parachute.color === 'gold' && partial.parachute.pattern === 'checkers', 'looks: partial saved outfits and parachutes merge with page looks');
+    const notHere = await page.eval(`await Companions.destroy();
+      localStorage.setItem('looks-check.companion.ares', JSON.stringify({ skin: 'my-000000000001' }));
+      await Companions.start(${JSON.stringify(startOptions)}); const now = Companions.getCompanion('ares');
+      Companions.setCompanion('ares', { size: 2 }); return { now, saved: JSON.parse(localStorage.getItem('looks-check.companion.ares')) };`);
+    check(notHere.now.skin === 'my-000000000001' && notHere.now.worn.skin === 'original' && notHere.saved.skin === 'my-000000000001' && notHere.saved.size === 2,
+      'looks: a saved skin that somebody made and that is not here stays the choice, and is saved again', JSON.stringify(notHere));
     const legacy = await page.eval(`await Companions.destroy(); localStorage.removeItem('looks-check.companion.ares');
       localStorage.setItem('looks-check.ares.color', 'red'); await Companions.start(${JSON.stringify(startOptions)});
       return Companions.getCompanion('ares');`);
@@ -742,7 +884,8 @@ try {
     await free();
     await page.eval("Companions.hold('clawd');");
     const me = (await regions(page)).find(r => r.id === 'clawd');
-    await drag(page, center(me), { x: center(me).x + 80, y: center(me).y - 60 });
+    const grip = await onBody(page, me);
+    await drag(page, grip, { x: grip.x + 80, y: grip.y - 60 });
     await sleep(200);
     const afterDrag = await onHold();
     await free();
@@ -803,13 +946,433 @@ try {
     await page.close();
   }
 
+  // ---------- what plays a Show me: a file of its own, for whoever asks for one ----------
+  {
+    const files = (page, part = 'showme') => page.requests.filter(u => new RegExp(`/web/dist/companions/${part}-[A-Z0-9]+\\.js$`).test(u)).length;
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor('return Companions.regions().length === 2;');
+    const known = await page.eval("return { shows: Companions.shows('clawd').length, partners: Companions.partners('clawd', 'fight.duel').join() };"), before = files(page);
+    const played = await page.eval("return [await Companions.showMe('clawd', 'far'), await Companions.showMe('chrome', 'think')];");
+    check(known.shows > 10 && known.partners === 'chrome' && before === 0 && played.join() === 'true,true' && files(page) === 1,
+      'Show me: what there is to show is known at once; the first one loads what plays it, the next one nothing', JSON.stringify({ ...known, before, played, loaded: files(page) }));
+    reportLogs(page, 'Show me: the first one');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // The settings bring it with the menu, before anybody presses anything there.
+    const menu = await openPage('/web/test/bundle.html');
+    await menu.waitFor('return Companions.regions().length === 2;');
+    await menu.eval('Companions.openSettings();');
+    await menu.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`, 5000);
+    for (let i = 0; i < 50 && !files(menu); i++) await sleep(100);
+    const brought = files(menu), pressed = await menu.eval("return await Companions.showMe('clawd', 'think');");
+    check(brought === 1 && pressed === true && files(menu) === 1, 'Show me: the settings load what plays it along with the menu', `${brought}, ${pressed}, loaded ${files(menu)} times`);
+    reportLogs(menu, 'Show me: with the menu');
+    await menu.eval('localStorage.clear(); sessionStorage.clear();');
+    await menu.close();
+
+    // To a point the page says: both files it needs are asked for at once (they wait until Fetch.disable).
+    const place = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], gatherings: 'never' } });
+    await place.waitFor('return window.__started && Companions.regions().length === 1;');
+    await place.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }, { urlPattern: '*/directed-*.js' }] });
+    await place.eval(`const el = document.createElement('div'); el.id = 'win'; el.style.cssText = 'position: fixed; left: 700px; top: 300px; width: 300px; height: 200px; background: #dde';
+      el.setAttribute('data-companions-surface', ''); document.body.append(el);
+      window.__went = 'loading'; Companions.showMe('clawd', 'jetpack', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
+    for (let i = 0; i < 50 && !(files(place) && files(place, 'directed')); i++) await sleep(100);
+    const asked = [files(place), files(place, 'directed'), await place.eval('return __went;')];
+    await place.send('Fetch.disable');
+    await place.waitFor("return __went !== 'loading';", 20000);
+    const went = await place.eval('return __went;');
+    check(asked.join() === '1,1,loading' && went === true, 'Show me: one to a place asks for both its files at once', JSON.stringify({ asked, went }));
+    reportLogs(place, 'Show me: to a place');
+    await place.eval('localStorage.clear(); sessionStorage.clear();');
+    await place.close();
+
+    // Its file isn't there: it says no, the companions go on, and there is no error.
+    const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/showme-*.js'] });
+    await without.waitFor('return Companions.regions().length === 2;');
+    const refused = await without.eval(`const played = await Companions.showMe('clawd', 'think'), visit = await Companions.showMe('ares', 'think'), was = window.__test.frames;
+      await new Promise(r => setTimeout(r, 500));
+      return { played, visit, shows: Companions.shows('clawd').length, on: Companions.regions().length, frames: window.__test.frames - was };`);
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(refused.played === false && refused.visit === false && refused.shows === known.shows && refused.on === 2 && refused.frames > 0 && files(without) >= 1 && !errors.length,
+      'Show me: with its file missing it says no, nobody comes, the companions go on, and there is no error', JSON.stringify({ ...refused, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- the fights: a file of their own, for a page with something to fight ----------
+  {
+    // (The build's own modules, as its files take them from the script. A duel is due at once instead of after an hour or two.)
+    const own = file => `globalThis[Symbol.for('companions.modules')]['${file}']`, duel = `${own('engine/duel.js')}.duelOn()`;
+    const dueNow = page => page.eval(`${own('engine/activity.js')}.ACTIVITY.calm.fights = 0;`);
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/fights-[A-Z0-9]+\.js$/.test(u)).length;
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await dueNow(page);
+    await sleep(3000);
+    check(files(page) === 0, 'fights: a page with one companion never loads them', `${files(page)} times`);
+    await page.eval("return Companions.setOnScreen('chrome', true);");
+    const fighting = await page.waitFor(`return !!${duel};`, 15000);
+    const who = fighting && await page.eval(`return ${duel}?.fighters.map(me => me.design.id).sort().join();`);
+    check(who === 'chrome,clawd' && files(page) === 1, 'fights: two that fight load them once a duel is due, and have it', `${who}, loaded ${files(page)} times`);
+    // Another start on the same page: they're here already.
+    await page.eval('await Companions.destroy(); await Companions.start();');
+    const again = await page.waitFor(`return !!${duel};`, 15000);
+    check(again && files(page) === 1, 'fights: the next duel, after destroy() and start(), loads nothing', `loaded ${files(page)} times`);
+    reportLogs(page, 'fights');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // Their file isn't there: nobody misses it. (What the browser itself says about a file that didn't come is its own.)
+    const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/fights-*.js'] });
+    await without.waitFor('return Companions.regions().length === 2;');
+    await dueNow(without);
+    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
+    await sleep(3000);
+    const automatic = files(without);
+    const played = await without.eval("return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });");
+    const seen = await without.eval(`return { duel: !!${duel}, on: Companions.regions().length };`);
+    check(automatic === 1 && played === false && !seen.duel && seen.on === 2, 'fights: with their file missing there is no duel, a Show me of one says no, and the companions go on',
+      JSON.stringify({ automatic, played, ...seen }));
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(!errors.length, 'fights: and no error on the page', errors.map(e => e.text).join(' | ').slice(0, 300));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+  // A Show me of a duel brings them for one alone on the page, too: its partner visits (known to the page, as in the menu).
+  {
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    const shown = await page.eval("await Companions.load(['chrome']); return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });");
+    const loaded = page.requests.filter(u => /\/fights-[A-Z0-9]+\.js$/.test(u)).length;
+    check(shown === true && loaded === 1, 'fights: a Show me of a duel loads them and plays', `${shown}, loaded ${loaded} times`);
+    reportLogs(page, 'fights: Show me');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+  }
+
+  // ---------- parties, dancing and file basketball: a file of their own, for a page with somebody to play with ----------
+  {
+    // (A party or a game is due at once, all the time.)
+    const own = file => `globalThis[Symbol.for('companions.modules')]['${file}']`;
+    const playing = `(!!${own('engine/party.js')}.partyOn() || [...${own('engine/stage.js')}.props].some(p => p.kind === 'file'))`;
+    const dueNow = page => page.eval(`${own('engine/activity.js')}.ACTIVITY.calm.together = 0;`);
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/together-[A-Z0-9]+\.js$/.test(u)).length;
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await dueNow(page);
+    await sleep(3000);
+    check(files(page) === 0, 'parties and games: a page with one companion never loads them', `${files(page)} times`);
+    await page.eval("return Companions.setOnScreen('explorer', true);");
+    const began = await page.waitFor(`return ${playing};`, 60000);
+    check(began && files(page) === 1, 'parties and games: two load them once one is due, and have it', `${began}, loaded ${files(page)} times`);
+    reportLogs(page, 'parties and games');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // Their file isn't there: nobody misses it, and whoever asks for a dance hears that there is none.
+    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd', 'explorer'] }, blocked: ['*/web/dist/companions/together-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 2;');
+    await dueNow(without);
+    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
+    await sleep(3000);
+    const automatic = files(without);
+    const asked = await without.eval(`const events = []; Companions.on('party', e => events.push(e));
+      return { shown: await Companions.showMe('clawd', 'dance.step'), danced: await Companions.party({ ms: 2000 }), events: events.length, on: Companions.regions().length, playing: ${playing} };`);
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(automatic === 1 && asked.shown === false && !asked.danced.length && !asked.events && asked.on === 2 && !asked.playing && !errors.length,
+      'parties and games: with their file missing there are none, a Show me and a party of the page\'s say so, the companions go on, and there is no error',
+      JSON.stringify({ automatic, ...asked, errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- the sky windows: a file of their own, for whoever goes that way ----------
+  {
+    const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/sky-[A-Z0-9]+\.js$/.test(u)).length;
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    const before = files(page);
+    await page.eval("window.__sky = null; Companions.showMe('clawd', 'skywindows').then(shown => { window.__sky = shown; });");
+    const open = await page.waitFor(`return ${windows};`, 15000), done = await page.waitFor('return window.__sky !== null;', 30000);
+    const shown = done && await page.eval('return window.__sky;');
+    check(before === 0 && open && shown === true && files(page) >= 1, 'sky windows: a Show me of them loads them and plays', JSON.stringify({ before, open: !!open, shown, loaded: files(page) }));
+    reportLogs(page, 'sky windows');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] }, blocked: ['*/web/dist/companions/sky-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 1;');
+    const played = await without.eval("return await Companions.showMe('clawd', 'skywindows');"), other = await without.eval("return await Companions.showMe('clawd', 'jetpack');");
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
+      JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // The script's tag a second time on the page: a duel after it is the first copy's like everything else, so both fight on the page.
+  {
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor('return Companions.regions().length === 2;');
+    const duel = await page.eval(`await new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement('script'), { src: '/web/dist/companions.min.js', onload: resolve, onerror: reject })));
+      const tall = Math.max(...Companions.regions().map(r => r.height)), seen = [], off = Companions.on('hitRegions', list => seen.push(...list));
+      const played = await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });
+      off();
+      return { played, seen: seen.length, outside: seen.filter(r => r.x + r.width < 0 || r.y + r.height < 0 || r.x > innerWidth || r.y > innerHeight).length,
+        grown: Math.max(...seen.map(r => r.height)) / tall };`);
+    check(duel.played === true && duel.seen > 0 && !duel.outside && duel.grown < 3, 'fights: a duel after a second script tag is fought on the page, at their own size', JSON.stringify(duel));
+    reportLogs(page, 'fights: a second script tag');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+  }
+  // Their file takes its time (every request for it waits until Fetch.disable), and the visitor or the page goes on meanwhile.
+  for (const meanwhile of ['hidden', 'destroy']) {
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor('return Companions.regions().length === 2;');
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/fights-*.js' }] });
+    await page.eval("window.__shown = 'loading'; Companions.showMe('clawd', 'fight.duel', { with: 'chrome' }).then(r => { __shown = r; }, e => { __shown = String(e); });");
+    const asked = () => page.requests.some(u => /\/fights-[A-Z0-9]+\.js$/.test(u));
+    for (let i = 0; i < 50 && !asked(); i++) await sleep(100);
+    const state = () => page.eval(`const f = window.__test.frames; await new Promise(r => setTimeout(r, 400));
+      return { shown: __shown, hidden: ${SHADOW}.querySelector('canvas').hidden, frames: window.__test.frames - f, on: Companions.regions().length };`);
+    if (meanwhile === 'hidden') {
+      await page.eval("Companions.setOptions({ motion: 'hidden' });");
+      await sleep(200);
+      const loading = await state();
+      check(asked() && loading.shown === 'loading' && loading.hidden && loading.frames === 0, 'fights: Hidden, chosen while a Show me of a duel loads, hides them at once', JSON.stringify(loading));
+      await page.send('Fetch.disable');
+      const answered = await page.waitFor("return __shown !== 'loading';", 5000), after = await state();
+      check(answered && after.shown === false && after.hidden && after.frames === 0, 'fights: and once they are here that duel is not played', JSON.stringify(after));
+      await page.eval("Companions.setOptions({ motion: 'moving' });");
+      check(await page.eval("return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });") === true, 'fights: in Moving again, the next one is');
+    } else {
+      await page.eval('await Companions.destroy(); await Companions.start();');
+      await page.send('Fetch.disable');
+      const answered = await page.waitFor("return __shown !== 'loading';", 5000);
+      await sleep(500);
+      const after = await state();
+      check(asked() && answered && after.shown === false && after.on === 2 && !after.hidden && after.frames > 0, 'fights: destroy() while a Show me of a duel loads ends it, and the next start goes on', JSON.stringify(after));
+    }
+    reportLogs(page, `fights: ${meanwhile} while they load`);
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+  }
+
+  // ---------- the page's own companions: a file of their own, and one for each of their moves ----------
+  {
+    const MINE = 'my-robin0000001', NAME = '<img src=x onerror=a()>', design = JSON.stringify({ ...PLAYED, id: MINE, name: NAME });
+    const files = (page, name = '\\w+') => page.requests.filter(u => new RegExp(`/web/dist/companions/made-${name}-?[A-Z0-9]*\\.js$`).test(u)).length;
+    const page = await openPage('/web/test/bundle.html?manual');
+    await page.waitFor('return !!window.Companions;');
+    // Given before the start, and one more while it runs.
+    const start = await page.eval(`const added = await Companions.addDesign(${design});
+      await Companions.start({ companions: ['clawd', '${MINE}'], activity: 'background', gatherings: 'never', storage: 'made-check' });
+      for (let i = 0; i < 50 && Companions.regions().length < 2; i++) await new Promise(r => setTimeout(r, 100));
+      return { added, on: Companions.regions().map(r => r.id).join(), listed: Companions.designs().at(-1), again: await Companions.addDesign(${design}).then(() => '', e => e.message) };`);
+    check(start.added === true && start.on === `clawd,${MINE}` && start.listed.name === NAME && start.listed.group === 'Yours' && /already/.test(start.again),
+      "the page's own design: given before the start it is there from the start, and once", JSON.stringify(start));
+    const later = await page.eval(`const other = { ...${design}, id: 'my-other0000001', name: 'Other', moves: { walk: 'hop' } }, count = Companions.getCompanions().length;
+      const bad = await Companions.addDesign({ ...other, body: { ...other.body, art: [] } }).then(() => '', e => e.message), same = Companions.getCompanions().length === count;
+      await Companions.addDesign(other); Companions.setOnScreen(other.id, true); await new Promise(r => setTimeout(r, 600));
+      const on = Companions.regions().length;
+      await Companions.removeDesign(other.id); await new Promise(r => setTimeout(r, 200));
+      return { bad, same, on, after: Companions.regions().length, count: Companions.getCompanions().length - count };`);
+    check(/can't be used: /.test(later.bad) && later.same && later.on === 3 && later.after === 2 && later.count === 0,
+      "the page's own design: a bad one changes nothing, one added while they run can go on the page, and one is taken away", JSON.stringify(later));
+    // Its name is text wherever it shows: over it, and in the menu.
+    await page.eval('Companions.openSettings();');
+    await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && ${SHADOW}.querySelectorAll('.companion-settings [data-focus^="roster:"]').length > ${ALL};`, 5000);
+    const shown = await page.eval(`const root = ${SHADOW};
+      return { labels: [...root.querySelectorAll('.target')].map(t => t.getAttribute('aria-label')), text: root.querySelector('dialog').textContent.includes(${JSON.stringify(NAME)}), img: root.querySelectorAll('img').length, bad: window.__test.violations.length };`);
+    check(shown.labels.includes(NAME) && shown.text && !shown.img && !shown.bad, "the page's own design: markup in its name is shown as text", JSON.stringify(shown));
+    await page.eval('Companions.closeSettings(); await Companions.reset();');
+    check(await page.waitFor(`return Companions.regions().some(r => r.id === '${MINE}');`), "the page's own design: it stays over a reset()");
+    check(files(page) > 5 && files(page, 'stomp') === 1, "the page's own design: its moves came, each from its own file", `${files(page)} files`);
+    reportLogs(page, "the page's own design");
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // One of its moves can't be had: it isn't there, and the others are.
+    const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/made-stomp-*.js'] });
+    await without.waitFor('return Companions.regions().length === 2;');
+    const before = files(without), refused = await without.eval(`const why = await Companions.addDesign(${design}).then(() => '', e => e.message);
+      return { why, known: Companions.getCompanions().includes('${MINE}'), on: Companions.regions().length };`);
+    check(before === 0 && /made-stomp/.test(refused.why) && !refused.known && refused.on === 2, "the page's own design: a page without one loads nothing for it; one whose move can't be had is refused", JSON.stringify({ before, ...refused }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- a place and a party: what a page's script asks for at a point or a moment it says ----------
+  {
+    const MINE = 'my-robin0000001', design = JSON.stringify({ ...PLAYED, id: MINE });
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/directed-[A-Z0-9]+\.js$/.test(u)).length;
+    const CAST = "globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast";
+    // A window of the page's own, which can be closed again: 300 x 200 at (left, top).
+    const OPEN = `const open = (id, left, top) => { const el = document.createElement('div'); el.id = id; el.style.cssText = 'position: fixed; width: 300px; height: 200px; background: #dde; border: 1px solid #99a; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); return el; };`;
+    const startOptions = { companions: ['clawd', 'chrome'], activity: 'background', gatherings: 'never', scroll: 'fall', storage: 'place-check' };
+    const page = await openPage('/web/test/spots.html', { startOptions });
+    await page.waitFor('return window.__started && Companions.regions().length === 2;');
+    const placed = await page.eval(`${OPEN}
+      await Companions.addDesign(${design});
+      const before = performance.getEntriesByType('resource').filter(e => /directed-/.test(e.name)).length;
+      const seen = []; Companions.on('frame', () => { const me = ${CAST}.find(o => o.design.id === '${MINE}'); if (me && seen.length < 20) seen.push([me.x, me.y, me.alpha, me.jump]); });
+      const no = await Companions.setOnScreen('${MINE}', true, { place: { on: open('other', 970, 380), x: 2 } });
+      const wrong = await Companions.setOnScreen('${MINE}', true, { place: { on: '#missing', x: 20 } }).then(() => '', e => e.message);
+      const nobody = Companions.regions().length;
+      // (The window has been there for no frame at all.)
+      const yes = await Companions.setOnScreen('${MINE}', true, { place: { on: open('win', 120, 300), x: 130 } });
+      const on = Companions.getOptions().companions.includes('${MINE}');
+      for (let i = 0; i < 100 && seen.length < 20; i++) await new Promise(r => setTimeout(r, 50));
+      return { before, no, wrong, nobody, yes, on, seen };`);
+    check(placed.before === 0 && placed.no === false && /matches nothing/.test(placed.wrong) && placed.nobody === 2,
+      'a place: where it has no room or there is nothing, nobody comes', JSON.stringify({ ...placed, seen: undefined }));
+    check(placed.yes && placed.on && placed.seen.length === 20 && placed.seen.every(at => at.join() === '250,300,1,0'),
+      'a place: a design of the page\'s own stands at that very point of a window that has just opened, from its first frame on', JSON.stringify(placed.seen.slice(0, 3)));
+    const went = await page.eval(`const there = await Companions.showMe('${MINE}', 'jetpack', { place: { on: '#other', x: 150 } }), me = ${CAST}.find(o => o.design.id === '${MINE}');
+      return { there, x: me.x, y: me.y };`);
+    check(went.there && went.x === 1120 && went.y === 380, 'a place: its jetpack takes it to the point the page says', JSON.stringify(went));
+    // The window closes under it: with only its parachute on, it comes down with that.
+    const fell = await page.eval(`const travel = ${design}.moves.travel;
+      Companions.setCompanion('${MINE}', { does: { ...Object.fromEntries(travel.map(way => [way, false])), parachute: true } });
+      const me = ${CAST}.find(o => o.design.id === '${MINE}'); let chute = 0;
+      const off = Companions.on('frame', () => { chute = Math.max(chute, me.chute || 0); });
+      document.querySelector('#other').remove();
+      for (let i = 0; i < 150 && !(chute && me.anchor && !me.moving); i++) await new Promise(r => setTimeout(r, 100));
+      off(); return { chute, y: Math.round(me.y), landed: !!me.anchor };`);
+    check(fell.chute === 1 && fell.landed && fell.y > 500, 'a place: when its window closes it comes down with its parachute', JSON.stringify(fell));
+
+    // Everybody dances at once, but one the page holds; the promise and the event come when nobody does any more.
+    const party = await page.eval(`const events = [], cast = ${CAST}, t = performance.now(); Companions.on('party', e => events.push({ ...e, dancing: cast.filter(me => me.dancing).length }));
+      for (let i = 0; i < 100 && !Companions.hold('clawd'); i++) await new Promise(r => setTimeout(r, 100));
+      for (let i = 0; i < 100 && !cast.every(me => me.anchor && !me.moving); i++) await new Promise(r => setTimeout(r, 100));
+      const over = Companions.party({ ms: 3000, beat: 400 }), same = Companions.party();
+      await new Promise(r => setTimeout(r, 700));
+      const first = cast.filter(me => me.dancing).map(me => me.design.id);
+      Companions.hold('clawd', false);
+      const danced = await over, after = cast.filter(me => me.dancing).length, waited = await same;
+      const next = Companions.party();
+      for (let i = 0; i < 100 && !cast.every(me => me.dancing); i++) await new Promise(r => setTimeout(r, 100));
+      await Companions.party(false);
+      return { first, danced, after, waited, events, next: await next, dancing: cast.filter(me => me.dancing).length };`);
+    check(party.first.sort().join() === `chrome,${MINE}` && party.danced.sort().join() === `chrome,clawd,${MINE}` && party.waited.length === 3 && party.after === 0,
+      'a party: all but the one on hold dance within a moment, that one once it is let go, and the promise comes when the last has stopped', JSON.stringify(party));
+    check(party.events.map(e => e.on).join() === 'true,false,true,false' && party.events.filter(e => !e.on).every(e => e.dancing === 0 && e.ids.length === 3) && party.next.length === 3 && !party.dancing,
+      'a party: its event tells the first beat and the end, also when the page ends it', JSON.stringify(party.events));
+    check(files(page) === 1, 'a place and a party: their file loads once, with the first of them', `${files(page)} times`);
+    reportLogs(page, 'a place and a party');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // For a visitor who wants less motion: put there all the same, but no party.
+    const still = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
+    await still.waitFor('return window.__started && Companions.regions().length === 2;');
+    const calm = await still.eval(`${OPEN} const events = []; Companions.on('party', e => events.push(e));
+      const there = await Companions.setOnScreen('bit', true, { place: { on: open('win', 120, 300), x: 130 } });
+      await new Promise(r => setTimeout(r, 1000));
+      const r = Companions.regions().find(q => q.id === 'bit');
+      return { there, at: r && [Math.round(r.x + r.width / 2), Math.round(r.y + r.height)], danced: await Companions.party(), events: events.length };`);
+    check(calm.there && Math.abs(calm.at?.[0] - 250) < 16 && Math.abs(calm.at?.[1] - 300) < 12 && calm.danced.length === 0 && calm.events === 0,
+      'a place and a party: with less motion it stands there and stays, and nobody dances', JSON.stringify(calm));
+    await still.eval('localStorage.clear(); sessionStorage.clear();');
+    await still.close();
+
+    // Their file can't be had: said, and nobody comes.
+    const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 2;');
+    const said = await without.eval(`const why = p => p.then(() => '', e => e.message);
+      return { place: await why(Companions.setOnScreen('bit', true, { place: { on: '#box', x: 60 } })), party: await why(Companions.party()), on: Companions.regions().length };`);
+    check(said.place && said.party && said.on === 2, 'a place and a party: when their file can\'t be had, both say so and nothing happens', JSON.stringify(said));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- the colors a person chose: a file of their own, for a visitor who has some ----------
+  {
+    // The duck in red, its own yellow left as it is: what each frame shows of it is one of these, by the colors on the canvas.
+    const CHOICE = { skin: 'red', paint: { Y: false } }, KEY = 'companions.companion.duck';
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/colors-[A-Z0-9]+\.js$/.test(u)).length;
+    const watch = page => page.eval(`window.__shows = [];
+      Companions.on('hitRegions', list => {
+        const at = list.find(r => r.id === 'duck'), canvas = ${SHADOW}?.querySelector('canvas');
+        if (!at || !canvas) return;
+        const { data } = canvas.getContext('2d').getImageData(at.x, at.y, at.width, at.height), seen = new Set();
+        for (let i = 0; i < data.length; i += 4) seen.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2]);
+        const its = seen.has(0xD8343F) ? 'all red' : !seen.has(0xFFD43B) ? null : seen.has(0xF5A29E) ? 'as chosen' : 'its own';
+        if (its && its !== __shows.at(-1)) __shows.push(its);
+      });`);
+    const shows = page => page.eval('return __shows.join();');
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['duck'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await watch(page);
+    // (What it showed before that click doesn't count: it can have moved in the meantime.)
+    await page.eval("__shows.length = 0; Companions.setCompanion('duck', { skin: 'red' });");
+    await page.waitFor("return __shows.at(-1) === 'all red';", 5000);
+    check(files(page) === 0 && await shows(page) === 'all red', "chosen colors: a visitor without some never loads their file, in a skin's color either", `${await shows(page)}, loaded ${files(page)} times`);
+    // Chosen while it's on screen (by the page), and saved from before.
+    await page.eval(`__shows.length = 0; Companions.setCompanion('duck', ${JSON.stringify(CHOICE)});`);
+    await page.waitFor("return __shows.at(-1) === 'as chosen';", 5000);
+    check(/^(all red,)?as chosen$/.test(await shows(page)) && files(page) === 1, 'chosen colors: a choice made on the page loads them, and shows', `${await shows(page)}, loaded ${files(page)} times`);
+    reportLogs(page, 'chosen colors');
+    await page.close();
+    const saved = `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(CHOICE))});`;
+    const next = await openPage('/web/test/spots.html');
+    await next.waitFor('return !!window.Companions;');
+    await watch(next);
+    await next.eval(`${saved} await Companions.start({ companions: ['duck'] });`);
+    await next.waitFor('return __shows.length > 0;', 5000);
+    await sleep(1000);
+    check(await shows(next) === 'as chosen' && files(next) === 1, 'chosen colors: saved ones are there from the first frame', `${await shows(next)}, loaded ${files(next)} times`);
+    reportLogs(next, 'chosen colors: saved');
+    await next.eval('localStorage.clear(); sessionStorage.clear();');
+    await next.close();
+
+    // Their file isn't there: the design's own colors for that skin, the choice stays saved, and the menu brings them.
+    const without = await openPage('/web/test/spots.html', { blocked: ['*/web/dist/companions/colors-*.js'] });
+    await without.waitFor('return !!window.Companions;');
+    await watch(without);
+    await without.eval(`${saved} await Companions.start({ companions: ['duck'] });`);
+    await without.waitFor('return __shows.length > 0;', 5000);
+    await sleep(500);
+    const kept = await without.eval(`return JSON.parse(localStorage.getItem('${KEY}')).paint.Y;`), first = await shows(without);
+    check(first === 'all red' && kept === false && files(without) === 1, "chosen colors: with their file missing it's as its design has that skin, and the choice stays saved", JSON.stringify({ first, kept, files: files(without) }));
+    await click(without, await rectOf(without, `${SHADOW}.querySelector('.opener')`));
+    await without.waitFor("return __shows.at(-1) === 'as chosen';", 5000);
+    check(await shows(without) === 'all red,as chosen', 'chosen colors: and the menu brings them', await shows(without));
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(!errors.length, 'chosen colors: and no error on the page', errors.map(e => e.text).join(' | ').slice(0, 300));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+
+    // destroy() while they load, and another start.
+    const gone = await openPage('/web/test/spots.html');
+    await gone.waitFor('return !!window.Companions;');
+    await watch(gone);
+    await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/colors-*.js' }] });
+    await gone.eval(`${saved} Companions.start({ companions: ['duck'] }).catch(() => {});`);
+    for (let i = 0; i < 50 && !files(gone); i++) await sleep(100);
+    await sleep(300);
+    const waiting = await shows(gone);
+    await gone.eval("window.__again = Companions.destroy().then(() => Companions.start({ companions: ['duck'] }));");
+    await gone.send('Fetch.disable');
+    await gone.eval('await __again;');
+    await gone.waitFor('return __shows.length > 0;', 5000);
+    await sleep(500);
+    check(files(gone) > 0 && !waiting && await shows(gone) === 'as chosen', "chosen colors: nobody is seen while they load, and destroy() then and a start after it go well", `${waiting || 'nobody'}, then ${await shows(gone)}`);
+    reportLogs(gone, 'chosen colors: destroy() while they load');
+    await gone.eval('localStorage.clear(); sessionStorage.clear();');
+    await gone.close();
+  }
+
   // ---------- the language: the page's, its own file, the visitor's choice ----------
   {
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' } });
     await page.waitFor('return window.__started;');
     const options = await page.eval('return Companions.getOptions();');
     const langParts = () => page.requests.filter(u => /\/companions\/lang-[\w-]+-[\w]+\.js$/.test(u)).map(u => u.match(/lang-([\w-]+?)-[\w]+\.js$/)[1]);
-    check(options.language === 'auto' && options.systemLanguage === 'de' && options.languageInUse === 'de' && langParts().join() === 'de',
+    check(options.language === 'auto' && options.systemLanguage === 'de' && options.systemLanguageFrom === 'page' && options.languageInUse === 'de' && langParts().join() === 'de',
       "language: the page's own (data-language) comes first, and only its file loads", JSON.stringify({ ...options, parts: langParts() }));
     // The menu's texts are a file of their own that comes with the menu.
     await page.eval('Companions.openSettings();');
@@ -834,11 +1397,13 @@ try {
   {
     const page = await openPage('/web/test/bundle.html', { reducedMotion: true });
     await page.waitFor('return Companions.regions().length === 2;');
+    await sleep(1500);                                    // (one that starts over a control of the page's is put somewhere else once that is known)
     const first = JSON.stringify(await regions(page));
     await sleep(2500);
     const options = await page.eval('return Companions.getOptions();');
     check(options.motion === 'still' && !options.alive, 'reduced motion: starts still', `motion ${options.motion}, alive ${options.alive}`);
-    check(JSON.stringify(await regions(page)) === first, 'reduced motion: no hop, no moves of their own');
+    const later = JSON.stringify(await regions(page));
+    check(later === first, 'reduced motion: no hop, no moves of their own', later === first ? '' : `${first} > ${later}`);
     reportLogs(page, 'reduced motion');
     await page.close();
   }
@@ -850,6 +1415,38 @@ try {
     const kept = up && await page.eval("Companions.setOnScreen('chrome', false); return Companions.getOptions().companions.join() === 'clawd';");
     check(up && kept, 'blocked storage: companions still start and changes work in memory');
     reportLogs(page, 'blocked storage');
+    await page.close();
+  }
+
+  // ---------- the empty corners around a companion are the page's ----------
+  for (const touching of [false, true]) {
+    const label = touching ? 'corner, touch' : 'corner';
+    const page = await openPage('/web/test/bundle.html?manual', { ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false, motion: 'still' } });
+    await page.waitFor('return window.Companions && Companions.regions().length === 1;');
+    await page.eval(`window.__clicks = { page: 0, companion: 0 }; Companions.on('click', () => { window.__clicks.companion++; });
+      let pressed = false;                                 // (each press once: one on a form's label is a click on its field too)
+      addEventListener('pointerdown', () => { pressed = true; }, true);
+      addEventListener('click', e => { if (pressed && e.target.localName !== 'companions-overlay') { window.__clicks.page++; pressed = false; } }, true);`);
+    const [me] = await settled(page), { on, beside } = await pointsOf(page, me);
+    check(on && beside, `${label}: its region has room beside it`, JSON.stringify({ me, on, beside }));
+    if (on && beside) {
+      await (touching ? tap : click)(page, beside);
+      await sleep(200);
+      let got = await page.eval('return window.__clicks;');
+      check(got.page === 1 && got.companion === 0, `${label}: a click there is the page's`, JSON.stringify(got));
+      await (touching ? tap : click)(page, on);
+      await sleep(200);
+      got = await page.eval('return window.__clicks;');
+      check(got.page === 1 && got.companion === 1, `${label}: one on it is the companion's`, JSON.stringify(got));
+      if (touching) {
+        const [now] = await settled(page), at = (await pointsOf(page, now)).beside, before = await page.eval('return scrollY;');
+        await swipe(page, at, { x: at.x, y: at.y - 200 });
+        await sleep(300);
+        const after = await page.eval('return scrollY;');
+        check(after - before > 100, `${label}: a swipe from there scrolls the page`, `${before} to ${after}`);
+      }
+    }
+    reportLogs(page, label);
     await page.close();
   }
 
@@ -869,16 +1466,17 @@ try {
     const scrolled = await page.eval('return scrollY;');
     await page.waitFor('return Companions.regions().length === 1;', 5000);   // back in view once the page is quiet (Still)
     const [me] = await settled(page);
-    const from = center(me);
-    await swipe(page, from, { x: from.x + (from.x < 195 ? 120 : -120), y: from.y - 260 });   // let go elsewhere: the nearest spot
+    const from = await onBody(page, me);
+    const to = { x: from.x + (from.x < 195 ? 120 : -120), y: from.y + (from.y < 422 ? 260 : -260) };   // (away from the end it is near: past that, its own spot is the nearest)
+    await swipe(page, from, to);                             // let go elsewhere: the nearest spot
     await sleep(300);
     const held = await page.eval('return scrollY;');
     await page.waitFor('return Companions.regions().length === 1;', 5000);
     const [moved] = await settled(page);
     check(scrolled > 50 && held === scrolled, 'phone: touching a companion holds it instead of scrolling the page', `scroll ${scrolled} then ${held}`);
-    check(moved && JSON.stringify(moved) !== JSON.stringify(me), 'phone: a touch drag moves the companion', `${JSON.stringify(me)} to ${JSON.stringify(moved)}, let go at ${Math.round(from.x + (from.x < 195 ? 120 : -120))},${Math.round(from.y - 260)}`);
+    check(moved && JSON.stringify(moved) !== JSON.stringify(me), 'phone: a touch drag moves the companion', `${JSON.stringify(me)} to ${JSON.stringify(moved)}, let go at ${Math.round(to.x)},${Math.round(to.y)}`);
     check(await page.eval('return window.__companionClicks.length === 0;'), 'click: a touch drag does not fire click');
-    await tap(page, center(moved));
+    await tap(page, await onBody(page, moved));
     check(await page.eval("return JSON.stringify(window.__companionClicks) === JSON.stringify([{ id: 'clawd' }]);"), 'click: tapping a companion fires once with its id');
     await page.eval("Companions.setOptions({ motion: 'moving' });");
     await page.eval("document.getElementById('field').focus();");
@@ -919,21 +1517,33 @@ try {
     await page.shot(`site-${name}-${phone ? 'phone' : 'desktop'}`);
     // A click (a tap) right beside a companion reaches the page; one on the companion doesn't.
     await page.eval(`window.__clicks = []; addEventListener('click', e => { window.__clicks.push(e.target.localName); e.preventDefault(); }, true);`);
-    const at = await page.eval(`const gap = ${phone ? 16 : 6}; ${BESIDE}`);   // a finger's tap snaps to a companion within a few pixels
-    if (at) {
-      await (phone ? tap(page, at.beside) : click(page, at.beside));
-      await sleep(250);
-      const beside = await page.eval('return window.__clicks.splice(0);');
-      check(beside.length === 1 && beside[0] !== 'companions-overlay', `${label}: a click next to a companion reaches the page`, beside.join() || 'no click');
-      await (phone ? tap(page, at.on) : click(page, at.on));
-      await sleep(250);
-      const on = await page.eval('return window.__clicks.splice(0);');
-      check(on.every(t => t === 'companions-overlay'), `${label}: a click on a companion does not reach the page under it`, on.join());
-    } else check(false, `${label}: a spot beside a companion to click`, 'none found');
+    // They go about meanwhile, so there are several tries, a moment apart: when nobody is there to click at, and when the one it was
+    // meant for has moved since. One that stayed where it was has had its answer.
+    const clickAt = async (which, isRight) => {
+      let got = null;
+      for (let i = 0; i < 12; i++) {
+        const at = await page.eval(`const gap = ${phone ? 16 : 6}; ${BESIDE}`);   // a finger's tap snaps to a companion within a few pixels
+        if (at) {
+          await (phone ? tap(page, at[which]) : click(page, at[which]));
+          await sleep(250);
+          got = await page.eval('return window.__clicks.splice(0);');
+          const stayed = await page.eval(`return Companions.regions().some(r => Math.abs(r.x + r.width / 2 - ${at.on.x}) < 1 && Math.abs(r.y + r.height / 2 - ${at.on.y}) < 1);`);
+          if (isRight(got) || stayed) break;
+        }
+        await sleep(300);
+      }
+      return got;
+    };
+    const reaches = got => got.length === 1 && got[0] !== 'companions-overlay', isKept = got => got.every(t => t === 'companions-overlay');
+    const beside = await clickAt('beside', reaches);
+    check(beside && reaches(beside), `${label}: a click next to a companion reaches the page`, beside ? beside.join() || 'no click' : 'no spot beside one found');
+    const on = await clickAt('on', isKept);
+    check(on && isKept(on), `${label}: a click on a companion does not reach the page under it`, on ? on.join() : 'none found');
     // The visitor reads on: they stay on the page (riding their spots, or falling to what is below).
     await page.eval('scrollBy(0, Math.round(innerHeight / 2));');
     await sleep(2000);
-    check((await regions(page)).length === count, `${label}: after scrolling they are still on screen`);
+    // (One that finds something of the page's under it may be out of sight for a moment, until there is a place.)
+    check(await page.waitFor(`return Companions.regions().length === ${count};`, 6000), `${label}: after scrolling they are still on screen`);
     check(!(await page.eval('return window.__test.violations;')).length, `${label}: no CSP violations`, (await page.eval('return window.__test.violations;')).join(', '));
     reportLogs(page, label);
     await page.close();
@@ -1007,10 +1617,11 @@ try {
       [...w.moves.slice(0, 3).map(m => `${m.id} moved ${m.dx.toFixed(1)},${m.dy.toFixed(1)}`), ...w.covering.slice(0, 3).map(c => `${c.id} over ${c.covers}`)].join('; '));
     await page.shot('still-switch-portfolio-1280');
     // Picked up and let go over the page: placed at the nearest spot at once, without falling.
-    const list = await regions(page), me = list[0], from = center(me), to = { x: 640, y: 120 };
+    const list = await regions(page), me = list[0], from = await onBody(page, me), to = { x: 640, y: 120 };
     await mouse(page, 'mouseMoved', from.x, from.y, { button: 'none', buttons: 0 });
     await mouse(page, 'mousePressed', from.x, from.y, { buttons: 1 });
     for (let i = 1; i <= 15; i++) { await mouse(page, 'mouseMoved', from.x + (to.x - from.x) * i / 15, from.y + (to.y - from.y) * i / 15, { buttons: 1 }); await sleep(16); }
+    await sleep(400);                                     // (in the hand it trails the pointer a little)
     await page.eval(`window.__drop = []; window.__dropOff = Companions.on('hitRegions', list => { const r = list.find(q => q.id === '${me.id}'); window.__drop.push(r ? Math.round(r.x) + ',' + Math.round(r.y) : '-'); });`);
     await mouse(page, 'mouseReleased', to.x, to.y, { buttons: 0 });
     await sleep(1200);
@@ -1049,6 +1660,28 @@ try {
     check(!own.button, 'source: settingsButton: false leaves the button out');
     check(own.paused === 0 && own.resumed > 3, 'source: pause() stops the frames and resume() continues them', JSON.stringify(own));
     check(!(await page.eval('return window.__test.violations;')).length, 'source: no CSP violations');
+    // One drawn with care (engine/careful.js) looks the same from the build, whose script goes without that code: squeezed
+    // and stretched, where the care shows, by the engine the page runs (the build's own modules, or the source's).
+    // (Of the page's own too: made-*.js brings the code for it.)
+    const drawings = (p, mine = null) => p.eval(`const mine = ${JSON.stringify(mine)};
+      if (mine) await Companions.addDesign(mine); else await Companions.load(['almost']);
+      const own = globalThis[Symbol.for('companions.modules')], from = async file => own ? own[file] : import('/' + file);
+      const { makeCompanion, drawCompanion } = await from('engine/companion.js'), { env } = await from('engine/core.js');
+      const design = mine ?? await (await fetch('/companions/almost/design.json')).json(), keep = env.ctx;
+      return [[0, 0], [3, -3], [-6, 2]].map(([wider, higher]) => {
+        const c = document.createElement('canvas'); c.width = 200; c.height = 160;
+        const me = Object.assign(makeCompanion(design, 4), { x: 100, y: 150 }); me.shape.bw += wider; me.shape.bh += higher;
+        env.ctx = c.getContext('2d');
+        try { drawCompanion(me, 0); } finally { env.ctx = keep; }
+        return [...c.getContext('2d').getImageData(0, 0, 200, 160).data].reduce((h, v) => (h * 31 + v) % 4294967291, 7);
+      });`);
+    const built = await openPage('/web/test/bundle.html');
+    await built.waitFor('return Companions.regions().length === 2;');
+    const MINE = { ...PLAYED, id: 'my-robin0000001' }, itsOwn = [await drawings(page, MINE), await drawings(built, MINE)];
+    check(itsOwn[0].join() === itsOwn[1].join() && new Set(itsOwn[0]).size === 3, "source: one of the page's own drawn with care looks the same from the build", itsOwn.map(p => p.join()).join(' and '));
+    const [fromSource, fromBuild] = [await drawings(page), await drawings(built)];
+    check(fromSource.join() === fromBuild.join() && new Set(fromSource).size === 3, 'source: a companion drawn with care looks the same from the build', `${fromSource.join()} and ${fromBuild.join()}`);
+    await built.close();
     reportLogs(page, 'source');
     await page.close();
   }

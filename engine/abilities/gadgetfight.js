@@ -54,7 +54,7 @@ const zap = {
     setShape(me, 'normal', 'front');
     p.eyes = dir > 0 ? 'right' : 'left';
     await miteTo(g, mite, me.x + dir * 30 * s, 500);
-    const tip = () => pointOf(me, [me.view === 'side' ? 5 : 6, 0]);
+    const tip = () => pointOf(me, [me.view === 'side' ? 4 : 5, 0]);
     try {
       // Charging up: arms up, sparks crawling up its antenna.
       p.armL = p.armR = 'up';

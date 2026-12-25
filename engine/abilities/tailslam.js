@@ -10,7 +10,7 @@ import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 
-const TIP = 8;                   // where the tip of her tail lands, her pixels behind her middle
+const TIP = 6;                   // where the tip of her tail lands, her pixels behind her middle
 const DUST = ['#E9E2D8', '#D8CFC2', '#C9BEB0'];
 
 export default {

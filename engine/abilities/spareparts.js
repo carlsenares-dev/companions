@@ -5,7 +5,7 @@
 // still and has a think about that.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, clamp, easeInOut } from '../core.js';
+import { env, tick, wait, animate, clamp, easeInOut, readable } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -19,11 +19,11 @@ import { trunkTip } from './dreamparts.js';
 // A word at one of its parts (at: a screen point, read live), popping up and drifting off.
 function noise(me, text, at, color) {
   const t0 = clockNow(), prop = { kind: 'partNoise', owner: me, drawFront(now) {
-    const t = (now - t0) / 1100, u = Math.max(1, Math.round(me.s * 0.55)), ctx = env.ctx;
+    const t = (now - t0) / 1100, r = readable(me.s), u = Math.max(1, Math.round(r * 0.55)), ctx = env.ctx;
     if (t >= 1) { props.delete(prop); return; }
     const q = at(), a = ctx.globalAlpha, w = textWidth(text, u);
     ctx.globalAlpha = a * clamp((1 - t) * 3, 0, 1);
-    drawText(ctx, text, clamp(Math.round(q.x - w / 2), u, Math.max(u, env.W - w - u)), Math.round(q.y - (3 + 4 * Math.min(1, t * 3)) * me.s), u, color);
+    drawText(ctx, text, clamp(Math.round(q.x - w / 2), u, Math.max(u, env.W - w - u)), Math.round(q.y - (3 + 4 * Math.min(1, t * 3)) * me.s - 2.75 * (r - me.s)), u, color);
     ctx.globalAlpha = a;
   } };
   props.add(prop);
@@ -33,7 +33,7 @@ function noise(me, text, at, color) {
 async function prowl(g, dx) {
   const me = g.me, p = me.pose, s = me.s, base = me.anchor && baseOf(me.anchor), side = me.shapes.side, x0 = me.x;
   const q = base?.geom();
-  const lo = q ? q.x1 + 11 * s : x0, hi = q ? (base === FLOOR ? castleLeft() : q.x2) - 11 * s : x0, x1 = q && hi > lo ? clamp(x0 + dx, Math.min(lo, x0), Math.max(hi, x0)) : x0;
+  const lo = q ? q.x1 + 9 * s : x0, hi = q ? (base === FLOOR ? castleLeft() : q.x2) - 9 * s : x0, x1 = q && hi > lo ? clamp(x0 + dx, Math.min(lo, x0), Math.max(hi, x0)) : x0;
   me.target = { ...side, bh: side.bh - 1, leg: Math.max(1, side.leg - 1), view: 'side', face: me.face };
   p.legs = 'walk'; p.stride = 0;
   me.moving = true;
@@ -62,7 +62,7 @@ export default {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const q = baseOf(me.anchor).geom(), dir = q && q.x2 - me.x < 26 * s ? -1 : 1;
+    const q = baseOf(me.anchor).geom(), dir = q && q.x2 - me.x < 24 * s ? -1 : 1;
     try {
       setShape(me, 'side', 'side', dir);
       await wait(360, g);
@@ -77,7 +77,7 @@ export default {
       p.eyes = 'center';
       await wait(420, g);
       // The tiger's legs.
-      noise(me, spoken('Grrr...'), () => ({ x: me.x, y: me.y - 19 * s }), '#E07B2E');
+      noise(me, spoken('Grrr...'), () => ({ x: me.x, y: me.y - 15 * s }), '#E07B2E');
       p.eyes = 'down';
       await prowl(g, dir * 13 * s);
       p.eyes = 'wide';

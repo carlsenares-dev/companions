@@ -1,0 +1,369 @@
+{
+  "id": "blue-jackal",
+  "name": "Nila",
+  "group": "Mythology",
+  "about": "The blue jackal of an old Indian fable. He fell into a dyer's vat, came out blue as nobody had ever seen, and told the animals he was their king. Friends bow to him. Then somebody howls far away, he can't help howling back, and the crown rolls off. The tip of his tail is still the color it was.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".I...c...I.",
+      ".IIc.C.cII.",
+      ".IecCrcceI.",
+      ".IeIhIhIeI.",
+      "IIpIhIhIpII",
+      "IIIIIIIIIII",
+      "IIIIIIIIIII",
+      ".lIIIlIIIl.",
+      ".lllNNNlll.",
+      "..lllNlll..",
+      "...lmmml...",
+      "..IplllpI..",
+      "..iIIlIIi.."
+    ],
+    "palette": {
+      "I": "#3A3FB0",
+      "i": "#282B86",
+      "h": "#5058D2",
+      "l": "#A9B4F5",
+      "m": "#DDE3FF",
+      "e": "#7A5BC9",
+      "p": "#3A3FB0",
+      "N": "#17142E",
+      "M": "#17142E",
+      "c": "#F6C343",
+      "C": "#FFE79A",
+      "r": "#E8415F",
+      "T": "#F4DDB0",
+      "t": "#D9A25C",
+      "J": "#D9A25C",
+      "j": "#AD7638",
+      "k": "#EDC384",
+      "n": "#FBEBCF",
+      "o": "#FFF9EC",
+      "E": "#F0B9A0"
+    },
+    "main": "I",
+    "keep": ["N", "M", "c", "C", "r", "T", "t", "J", "j", "k", "n", "o", "E"],
+    "eyes": { "style": "pupil", "at": [[2, 5], [7, 5]], "white": "#FFC24A", "iris": "#17142E" },
+    "arms": { "style": "none", "row": 11 },
+    "legs": {
+      "style": "block",
+      "cols": [2, 7],
+      "width": 2,
+      "length": 3,
+      "art": [
+        "II",
+        "II",
+        "ll"
+      ],
+      "sideArt": [
+        "II",
+        "II",
+        "ll"
+      ]
+    },
+    "head": { "cols": [2, 8], "top": 3 },
+    "clothesRow": 11,
+    "hat": {
+      "letters": ["c", "C", "r"],
+      "head": { "cols": [2, 8], "top": 3 }
+    },
+    "mouths": [[5, 9]],
+    "nose": [5, 8],
+    "behind": [
+      [9, 6, ["..TT", ".TTT", ".TtT", ".ttt", ".III", "hIIi", "IIi.", "II.."]]
+    ],
+    "variants": {
+      "throne": {
+        "art": [
+          ".I...c...I.",
+          ".IIc.C.cII.",
+          ".IecCrcceI.",
+          ".IeIhIhIeI.",
+          "IIpIhIhIpII",
+          "IIIIIIIIIII",
+          "IIIIIIIIIII",
+          ".lIIIlIIIl.",
+          ".lllNNNlll.",
+          "..lllNlll..",
+          "...lmmml...",
+          "..IplllpI..",
+          ".IIIlllIII.",
+          ".IpIlllIpI.",
+          ".IiIpIpIiI.",
+          ".illililli."
+        ],
+        "legs": []
+      },
+      "held": {
+        "art": [
+          ".I...c...I.",
+          ".IIc.C.cII.",
+          ".IecCrcceI.",
+          ".IeIhIhIeI.",
+          "IIpIhIhIpII",
+          "IIIIIIIIIII",
+          "IIIIIIIIIII",
+          ".lIIIlIIIl.",
+          ".lllNNNlll.",
+          "..lMlMlMl..",
+          "...lllll...",
+          "..IplllpI..",
+          ".IIIlllIII.",
+          ".IpIlllIpI.",
+          ".IiIpIpIiI.",
+          ".illililli."
+        ],
+        "legs": []
+      },
+      "oo": {
+        "art": [
+          ".I...c...I.",
+          ".IIc.C.cII.",
+          ".IecCrcceI.",
+          ".IeIhIhIeI.",
+          "IIpIhIhIpII",
+          "IIIIIIIIIII",
+          "IIIIIIIIIII",
+          ".lIIIlIIIl.",
+          ".lllNNNlll.",
+          "..llMMMll..",
+          "...lMMMl...",
+          "..IplllpI..",
+          ".IIIlllIII.",
+          ".IpIlllIpI.",
+          ".IiIpIpIiI.",
+          ".illililli."
+        ],
+        "legs": []
+      }
+    },
+    "side": {
+      "art": [
+        ".........I.c.c.c.",
+        "........IIIcCrcc.",
+        "........IeICCCC..",
+        "........IeIhhh...",
+        "........IIIIIII..",
+        "........IpIIIIII.",
+        "........IIIIIlllN",
+        ".hhhhhhhIIIlllll.",
+        "IpIIpIIpIIIlmm...",
+        "IIIIIIIIIpIll....",
+        "iIIpIIpIIIll.....",
+        ".iiilllliIl......"
+      ],
+      "eyes": [[11, 4]],
+      "legs": [1, 8],
+      "armRow": 8,
+      "clothesRow": 8,
+      "head": { "cols": [9, 14], "top": 3 },
+      "hat": {
+        "head": { "cols": [9, 14], "top": 3 }
+      },
+      "back": { "col": 1, "rows": [7, 10] },
+      "mouths": [[15, 7]],
+      "nose": [16, 6],
+      "tail": {
+        "at": [1.2, 8.5],
+        "angle": 52,
+        "art": [
+          ".II.",
+          ".II.",
+          "IIIh",
+          "IIIh",
+          "iIII",
+          "tTTt",
+          "TTTT",
+          ".TT."
+        ]
+      },
+      "variants": {
+        "dream": {
+          "art": [
+            "...........N...",
+            "..........ll.l.",
+            "..........llMl.",
+            "...hhhh..IIlMl.",
+            ".hhIIIhheIIIl..",
+            ".IIpIIIIIeIMl..",
+            "IIIIIIIcIIcIlc.",
+            "IIpIIpIccrcccc.",
+            "IIIIIIICCCCCC..",
+            "iIIpIIiIIIIttTT",
+            "..iiiiiiiiitTT."
+          ],
+          "eyes": [],
+          "legs": [],
+          "mouths": [[12, 1]],
+          "head": { "cols": [8, 11], "top": 4 },
+          "hat": {
+            "head": { "cols": [8, 11], "top": 4 }
+          },
+          "tail": false
+        },
+        "sit": {
+          "art": [
+            ".....I.c.c.c..",
+            "....IIIcCrcc..",
+            "....IeICCCC...",
+            "....IeIhhh....",
+            "....IIIIIII...",
+            "....IpIIIIII..",
+            "....IIIIIlllN.",
+            "....IIIlllll..",
+            "....IIpIlmm...",
+            "...IIIIll.....",
+            "..IIpIIll.....",
+            ".IIIIIIIl.....",
+            ".IpIiIIpI.....",
+            ".iIIIiIi......",
+            ".iiiiilll....."
+          ],
+          "eyes": [[7, 4]],
+          "legs": [],
+          "head": { "cols": [5, 10], "top": 3 },
+          "hat": {
+            "head": { "cols": [5, 10], "top": 3 }
+          },
+          "mouths": [[11, 7]],
+          "tail": { "at": [2, 13], "angle": 80 }
+        },
+        "howl": {
+          "art": [
+            "...........N..",
+            "..........lll.",
+            ".........Il.l.",
+            ".........IlMl.",
+            "...III..IIlMl.",
+            "....IeIIIMll..",
+            ".....IeIMIl...",
+            ".....IIIIll...",
+            "....IIpIlll...",
+            "...IIIIIll....",
+            "..IIpIIIll....",
+            ".IIIIIIIl.....",
+            ".IpIiIIpI.....",
+            ".iIIIiIii.....",
+            ".iiiiilll....."
+          ],
+          "eyes": [],
+          "legs": [],
+          "head": { "cols": [5, 8], "top": 4 },
+          "hat": {
+            "head": { "cols": [5, 8], "top": 4 }
+          },
+          "mouths": [[11, 2]],
+          "tail": { "at": [2, 13], "angle": 80 }
+        },
+        "curl": {
+          "art": [
+            "........I...I..",
+            "...hhh..II.II..",
+            ".hhIIIhIeIIeII.",
+            ".IIpIIIcIIcIIc.",
+            "IIIIIIIccrcccc.",
+            "IIpIIpICCCCCCC.",
+            "IIIIIIIIIIIIllN",
+            "iIIIpIIIIllllm.",
+            ".iIpIIiIIIIttTT",
+            "..iiiiiiiiitTT."
+          ],
+          "eyes": [],
+          "legs": [],
+          "head": { "cols": [8, 13], "top": 2 },
+          "hat": {
+            "head": { "cols": [8, 13], "top": 2 }
+          },
+          "tail": false
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "bluepaws",
+    "travel": ["dyevat"],
+    "no": ["lean"],
+    "attack": "jackalpack",
+    "sleep": "crowncurl",
+    "idle": ["falseking", "touchup"],
+    "pace": 0.95
+  },
+  "skins": {
+    "madder": {
+      "label": "Madder red",
+      "colors": {
+        "I": "#C22F3B",
+        "i": "#8E1E33",
+        "h": "#E04B4B",
+        "l": "#FFB9A0",
+        "m": "#FFE4D2",
+        "e": "#F0857A",
+        "p": "#F28A3C",
+        "N": "#2A0F16",
+        "M": "#2A0F16",
+        "c": "#F6C343",
+        "C": "#FFF0B0",
+        "r": "#3FA7F0"
+      },
+      "eyes": { "white": "#FFD666", "iris": "#2A0F16" }
+    },
+    "blockprint": {
+      "label": "Block print",
+      "colors": {
+        "I": "#F6EAD2",
+        "i": "#2F3A9E",
+        "h": "#2F3A9E",
+        "l": "#2F3A9E",
+        "m": "#FBF6EA",
+        "e": "#C8453B",
+        "p": "#2F3A9E",
+        "N": "#1B1F55",
+        "M": "#1B1F55",
+        "c": "#C8453B",
+        "C": "#F0A35E",
+        "r": "#2F3A9E"
+      },
+      "eyes": { "white": "#F2B04A", "iris": "#1B1F55" }
+    },
+    "vats": {
+      "label": "All the vats",
+      "colors": {
+        "I": "#2FB6C9",
+        "i": "#8A3FC2",
+        "h": "#FFD23F",
+        "l": "#FF7AB8",
+        "m": "#FFE3F1",
+        "e": "#FF9A3D",
+        "p": "#FF9A3D",
+        "N": "#2A1C4A",
+        "M": "#2A1C4A",
+        "c": "#F6C343",
+        "C": "#FFF0B0",
+        "r": "#7BD94A"
+      },
+      "eyes": { "white": "#FFF3C4", "iris": "#2A1C4A" }
+    },
+    "moonlit": {
+      "label": "By moonlight",
+      "colors": {
+        "I": "#1B2150",
+        "i": "#10143A",
+        "h": "#C9D6FF",
+        "l": "#4C5AA8",
+        "m": "#8FA2EA",
+        "e": "#37438C",
+        "p": "#FFF3C0",
+        "N": "#070920",
+        "M": "#070920",
+        "c": "#DDE6FF",
+        "C": "#FFFFFF",
+        "r": "#8FE3FF",
+        "T": "#FFFFFF",
+        "t": "#B9C6F0"
+      },
+      "eyes": { "white": "#FFE98A", "iris": "#10143A" }
+    }
+  }
+}

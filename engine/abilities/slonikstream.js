@@ -15,10 +15,10 @@ export default {
     setShape(me, 'side', 'side', dir);
     await wait(220, g);
     p.variant = 'vacuum';
-    const start = { x: me.x, y: me.y }, landing = { x: start.x + dir * 12 * s0, y: start.y };
+    const start = { x: me.x, y: me.y }, landing = { x: start.x + dir * 10 * s0, y: start.y };
     const jet = stream(me, t => {
       const a = trunkTip(me);
-      return bezier(a, { x: a.x + dir * 6 * me.s, y: a.y - 5 * me.s }, { x: landing.x, y: landing.y - 3 * me.s }, landing, t);
+      return bezier(a, { x: a.x + dir * 5 * me.s, y: a.y - 4 * me.s }, { x: landing.x, y: landing.y - 3 * me.s }, landing, t);
     }, WATER, { w: 1.6, bright: true, front: true });
     try {
       await animate(380, g, t => { jet.to = t; });

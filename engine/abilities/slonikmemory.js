@@ -1,14 +1,13 @@
 // An elephant never forgets: Gopher shows three colors, hides them, and Slonik recalls them.
 // Fixed friend metadata and friendNow keep a summoned visitor involved even with bystanders.
 import { clockNow } from '../clock.js';
-import { env, wait, animate, pick, isCurrent } from '../core.js';
+import { env, wait, animate, pick } from '../core.js';
 import { setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { stoppable } from '../pointer.js';
 import { free, beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
 
@@ -19,12 +18,6 @@ const COLORS = ['#DA8D9D', '#E8BE65', '#75B9AE'];
 const SHAPES = [ ['..x..', '.xxx.', 'xxxxx', '.xxx.', '..x..'], ['.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.'], ['..xxx', '.xxxx', 'xxxxx', 'xxxx.', 'xxx..'] ];
 
 export async function remember(g, friend = null) {
-  // Either participant being picked up also stops a trip or wait awaited on the other token.
-  if (friend) {
-    const own = g, visitor = friend;
-    g = stoppable(own, () => !isCurrent(visitor));
-    friend = stoppable(visitor, () => !isCurrent(own));
-  }
   const me = g.me, other = friend?.me;
   standHere(me);
   if (!me.anchor) return;
@@ -71,11 +64,11 @@ export async function remember(g, friend = null) {
     me.pose.eyes = 'up';
     for (const index of sequence) {
       game.remembered.push(index);
-      fx.star(me.x + (game.remembered.length - 2) * 5 * me.s, me.y - 23 * me.s, 280);
+      fx.star(me.x + (game.remembered.length - 2) * 5 * me.s, me.y - 16 * me.s, 280);
       await wait(380, g);
     }
     if (other) await happyHop(friend, 1);
-    fx.heart(me.x, me.y - 19 * me.s, me.s);
+    fx.heart(me.x, me.y - 13 * me.s, me.s);
     await wait(600, g);
     await animate(250, g, t => { game.alpha = 1 - t; });
   } finally {

@@ -1,21 +1,23 @@
 // A wave of bath water, a rubber duck's way with a pest: it turns to it and squeaks, the
 // water wells up under it into a wave, and it rides the wave as it rolls at the pest and
 // crashes down on it in a burst of foam. The pest is washed away, tumbling. The water runs off,
-// a few bubbles rising, and the duck, back on its feet, shakes itself dry.
+// a few bubbles rising, and the duck, back on its feet, shakes itself dry. Any drawing can ride it: the
+// wave is as long and high as it takes to carry it, and only one with a beak squeaks.
 
 import { env, wait, animate, clamp, lerp, rand, pick, hash, easeOut, easeInOut } from '../core.js';
-import { setShape } from '../companion.js';
+import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squeeze } from './squeak.js';
+import { restingX } from './anybody.js';
 import { bubble } from './swim.js';
 import { killMite } from '../acts.js';
 
 const WATER = { foam: '#F2FBFF', light: '#8AD8F7', mid: '#4EBBEA', deep: '#2D93D2' };
 const SPRAY = ['#FFFFFF', '#CDEFFF', '#8AD8F7'];
-const LENGTH = 20;               // the wave's length behind its front, its pixels
-const HIGH = 8;                  // its height at the crest, its pixels
+const LENGTH = 20;               // the wave's length behind its front, its pixels: at least, and longer than who rides it
+const HIGH = 8;                  // its height at the crest, its pixels, at least
 
 // How high the wave is u of the way back from its front (0 at the front, 1 at its tail), as a share
 // of its crest: a steep front, the crest just behind it, a long back.
@@ -23,8 +25,8 @@ const profile = u => (u < 0.18 ? 0.55 + 0.45 * Math.sin((u / 0.18) * Math.PI / 2
 
 // The wave as a prop: w = { x (its front on screen), y (the surface), dir (the way it rolls), h (its
 // crest's height in its pixels), len }, drawn behind the companions, in front of the pest.
-function waveOf(me, x, y, dir) {
-  const w = { kind: 'wave', owner: me, x, y, dir, h: 0, len: LENGTH };
+function waveOf(me, x, y, dir, len) {
+  const w = { kind: 'wave', owner: me, x, y, dir, h: 0, len };
   w.draw = now => {
     const ctx = env.ctx, s = me.s, flow = Math.floor(now / 90);
     for (let j = 0; j < w.len; j++) {
@@ -67,13 +69,16 @@ export default {
     const base = me.anchor ? baseOf(me.anchor) : null, q = base?.geom();
     setShape(me, 'side', 'side', dir);
     await wait(220, g);
-    await squeeze(g, 1.4);                                // a cross squeak
-    const back = 6 * s, w = waveOf(me, me.x + dir * back, (q || me).y, dir);
+    const squeaks = Object.hasOwn(me.design.body, 'beak');
+    const press = async loud => { if (squeaks) return squeeze(g, loud); pulse(me, me.view === 'side' ? 'sideSquash' : 'squash'); await wait(110, g); };
+    await press(1.4);                                     // a cross squeak
+    const { bw, bh } = me.shapes.side, length = Math.max(LENGTH, bw + 6), high = Math.max(HIGH, Math.round(bh * 0.4));
+    const back = Math.max(6, Math.round(bw * 0.42)) * s, w = waveOf(me, me.x + dir * back, (q || me).y, dir, length);
     me.moving = true;
     try {
       // The water wells up under it, and it floats up on it.
       const x0 = me.x;
-      await animate(600, g, t => { w.h = HIGH * easeOut(t); me.jump = heightAt(w, me.x, s) * s; if (Math.random() < 0.3) spray(w, s, 1, 0.5); });
+      await animate(600, g, t => { w.h = high * easeOut(t); me.jump = heightAt(w, me.x, s) * s; if (Math.random() < 0.3) spray(w, s, 1, 0.5); });
       // The wave rolls at the pest, the duck riding just behind the crest.
       const from = w.x, to = mite.x + dir * 3 * s, ms = clamp(Math.abs(to - from) / (60 * s), 0.4, 1.2) * 1000;
       await animate(ms, g, t => {
@@ -96,11 +101,12 @@ export default {
         else { mite.alive = false; props.delete(mite); }
       })();
       washed.catch(() => {});                                     // awaited below; cut short, it just stops
-      // The water runs off: lower and longer, until it's gone, a few bubbles left rising.
-      const x1 = w.x;
+      // The water runs off: lower and longer, until it's gone, a few bubbles left rising. It sets it down with
+      // all of it on the surface.
+      const x1 = w.x, x2 = me.x, rest = restingX(me, base, x2);
       await animate(700, g, t => {
-        w.h = HIGH * (1 - easeInOut(t)); w.len = LENGTH * (1 + t); w.x = x1 + dir * 4 * s * t;
-        me.jump = heightAt(w, me.x, s) * s;
+        w.h = high * (1 - easeInOut(t)); w.len = length * (1 + t); w.x = x1 + dir * 4 * s * t;
+        me.x = lerp(x2, rest, easeInOut(t)); me.jump = heightAt(w, me.x, s) * s;
         if (Math.random() < 0.15) bubble(me.x + rand(-8, 8) * s, w.y - rand(0, 2) * s, s);
       });
       await washed;
@@ -111,7 +117,7 @@ export default {
       if (at && me.anchor) me.anchor = { ...me.anchor, dx: clamp(me.x, at.x1, at.x2) - at.x1 };   // it stays where the wave left it
     }
     // Back down, and it shakes itself dry.
-    await squeeze(g, 0.6);
+    await press(0.6);
     setShape(me, 'normal', 'front');
     p.eyes = 'closed';
     me.rotAround = 'feet';

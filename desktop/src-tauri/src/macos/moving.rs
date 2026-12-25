@@ -2,75 +2,167 @@
 //! started from anywhere else (the disk image, Downloads, the Desktop) asks once, before any
 //! companion appears: "Move Companions to your Applications folder?".
 //!
-//! - **Move to Applications:** the bundle is copied into `/Applications` (or `~/Applications`
-//!   where `/Applications` can't be written), replacing an older copy there (it goes to the Bin),
-//!   without the quarantine flag (the person opened this copy already, so Gatekeeper doesn't
-//!   translocate the new one). The original goes to the Bin unless it is on a read-only volume
-//!   (the disk image). Then this copy quits, and a small helper waits for it to be gone, ejects
-//!   the disk image it came from (unless something else of it is still open: `hdiutil detach`
-//!   without force) and opens the new copy, which is then the installed app. (Quitting first
-//!   matters: while this copy runs it holds the single-instance lock, and the new one would only
-//!   bring this one's settings to the front.) A copy translocated by Gatekeeper is copied from
+//! - **Move to Applications:** a copy of the bundle gets into `/Applications` (or `~/Applications`
+//!   where `/Applications` can't be written) as "Companions.app", without the quarantine flag (the
+//!   person opened this copy already, so Gatekeeper doesn't translocate the new one). An older
+//!   Companions there goes to the Bin; the same version or a newer one stays and is the one to
+//!   start; anything else is left alone (`installing.rs`). Then this copy quits, the one in
+//!   Applications starts, and only when it runs the original goes to the Bin, unless it is on a
+//!   read-only volume (the disk image, which is ejected instead). If it doesn't start, this copy
+//!   comes back and says so (`handover.rs`). A copy translocated by Gatekeeper is copied from
 //!   where it runs, and its original found through Security.framework (`place.rs`).
 //! - **Not Now:** it runs from where it is, as the app, and never asks again
 //!   (`desktop.moveAsked`); it updates itself only where it can (`identity.rs`).
 //!
 //! The app has no Dock icon, so it is activated for the question; afterwards the app you were in
 //! gets the keyboard back. The `COMPANIONS_*` debug switches go along to the new copy.
+//!
+//! What it says is in the app's language (`texts.rs`); no page is there yet.
 
-use std::ffi::CString;
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
+use std::time::Duration;
 
+use objc2::rc::Retained;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication};
-use objc2_foundation::{NSFileManager, NSString, NSURL};
+use objc2_foundation::NSString;
 use serde_json::{json, Value};
+use tauri::{AppHandle, Manager};
 
+use super::handover::{self, Handover, Part};
+use super::installing::{self, Hands, Mac, Outcome, Problem, Reason, Why};
 use super::place::{home, in_applications, Place};
 use crate::identity::Identity;
+use crate::overlay::Overlays;
 use crate::settings::Settings;
+use crate::texts::{self, Language, Text};
+use crate::updater::main_thread_answers;
 
 /// Set (`true`) once the person said "Not Now".
 pub const ASKED: &str = "desktop.moveAsked";
 
+/// The copy in Applications has started when its companions are up and it has gone on running this long.
+const STARTED: Duration = Duration::from_secs(3);
+
 /// Asks, when this copy should (see the top of this file), and moves the app if the person
 /// wants. True when it is moving: the caller quits the app right away (the copy in Applications
-/// starts once this one is gone). Call on the main thread, before anything is on screen.
-pub fn offer(identity: &Identity, settings: &Settings, log: &dyn Fn(Value)) -> bool {
+/// starts once this one is gone). `dir` is where the settings are. Call on the main thread, before
+/// anything is on screen.
+pub fn offer(identity: &Identity, settings: &Settings, dir: &Path, log: &dyn Fn(Value)) -> bool {
     let (Some(mtm), Some(place)) = (MainThreadMarker::new(), Place::now()) else { return false };
+    if !identity.release() {
+        return false;
+    }
+    let says = Says { language: Language::now(settings), name: identity.name() };
+    match Handover::read(dir).map(|note| note.part(place.real())) {
+        // `arrived` sees to it, once everything runs.
+        Some(Part::New) => return false,
+        Some(Part::Old) => {
+            log(json!({ "kind": "move", "event": "failed", "problem": "the copy in Applications didn't start" }));
+            Handover::end(dir);
+            in_front(mtm, || tell(mtm, &says.not_started()));
+            return false;
+        }
+        Some(Part::None) => {
+            Handover::end(dir);
+        }
+        None => {}
+    }
     let home = home();
-    if !identity.release() || in_applications(place.real(), home.as_deref()) || settings.get(ASKED).as_deref() == Some("true") {
+    if in_applications(place.real(), home.as_deref()) || settings.get(ASKED).as_deref() == Some("true") {
         return false;
     }
     log(json!({ "kind": "move", "event": "ask", "place": describe(&place) }));
-    let before = super::front_app();
-    activate(mtm);
-    if !ask(mtm, identity.name()) {
+    in_front(mtm, || {
+        if ask(mtm, &says) {
+            return move_into_applications(mtm, &says, &place, home.as_deref(), dir, log);
+        }
         log(json!({ "kind": "move", "event": "not now" }));
         let _ = settings.set(ASKED, "true");
+        false
+    })
+}
+
+/// Comes to the front for a question; unless it answers true (the app quits), the app you were in gets
+/// the keyboard back.
+fn in_front(mtm: MainThreadMarker, question: impl FnOnce() -> bool) -> bool {
+    let before = super::front_app();
+    activate(mtm);
+    let quits = question();
+    if !quits {
         super::give_keyboard_back(before);
-        return false;
     }
-    let moved = move_into_applications(&place, home.as_deref(), log).and_then(|moved| {
-        relaunch(&moved.app, moved.eject.as_deref()).map_err(|e| format!("the new copy could not be started: {e}"))?;
-        Ok(moved)
+    quits
+}
+
+/// True when the copy in Applications is about to start.
+fn move_into_applications(mtm: MainThreadMarker, says: &Says, place: &Place, home: Option<&Path>, dir: &Path, log: &dyn Fn(Value)) -> bool {
+    let failed = |problem: &str| {
+        log(json!({ "kind": "move", "event": "failed", "problem": problem }));
+        crate::complain(std::io::stderr(), format_args!("moving to Applications failed: {problem}"));
+    };
+    // Always under the app's own name, so "Companions 2.app" doesn't end up beside the installed one.
+    let folders: Vec<PathBuf> = [Some(PathBuf::from("/Applications")), home.map(|home| home.join("Applications"))].into_iter().flatten().collect();
+    let (app, outcome) = match installing::install(&Mac, &place.bundle, &format!("{}.app", says.name), &folders) {
+        Ok(done) => done,
+        Err(Problem { reason, said }) => {
+            failed(&said);
+            return tell(mtm, &says.failed(reason));
+        }
+    };
+    log(json!({ "kind": "move", "event": "in place", "app": app, "outcome": format!("{outcome:?}") }));
+    match &outcome {
+        Outcome::Left(why) => {
+            return tell(mtm, &says.left(*why));
+        }
+        Outcome::Newer(version) => {
+            tell(mtm, &says.newer(version));
+        }
+        Outcome::Put | Outcome::Replaced { .. } | Outcome::Same => {}
+    }
+    let handover = Handover {
+        from: place.real().to_path_buf(),
+        to: app,
+        bin: place.original.as_deref().filter(|_| !place.read_only).and_then(handover::folder_id),
+    };
+    let eject = place.volume.as_deref().filter(|volume| place.read_only && is_disk_image(volume));
+    let started = handover.write(dir).and_then(|()| handover::start(&handover, dir, eject).map_err(|e| e.to_string()));
+    if let Err(problem) = started {
+        Handover::end(dir);
+        failed(&problem);
+        return tell(mtm, &says.not_started());
+    }
+    log(json!({ "kind": "move", "event": "moving", "to": handover.to, "eject": eject }));
+    true
+}
+
+/// From the end of the app's setup: if this is the copy in Applications that a move waits for, it says so
+/// once it has really started, and the copy it came from goes to the Bin.
+pub fn arrived(app: &AppHandle, dir: &Path) {
+    let identity = app.state::<Identity>();
+    let Some(note) = Handover::read(dir).filter(|_| identity.release()) else { return };
+    if !Place::now().is_some_and(|place| note.part(place.real()) == Part::New) {
+        return;
+    }
+    let (app, dir) = (app.clone(), dir.to_path_buf());
+    // (Without the thread the note stays, and the old copy comes back.)
+    let _ = std::thread::Builder::new().name("companions-moved".into()).spawn(move || {
+        std::thread::sleep(STARTED);
+        // The app's main thread still does its work.
+        if !main_thread_answers(|answer| app.run_on_main_thread(answer)) {
+            return;
+        }
+        let log = app.state::<Overlays>().logger();
+        // First the note: if this is cut off, there is a copy too many and not one too few.
+        if !Handover::end(&dir) {
+            log(json!({ "kind": "move", "event": "arrived", "problem": "the note about the move can't be removed" }));
+            return;
+        }
+        let bins = note.bins();
+        let problem = if bins { Mac.bin(&note.from).err() } else { None };
+        log(json!({ "kind": "move", "event": "arrived", "from": note.from, "to_the_bin": bins, "error": problem }));
     });
-    match moved {
-        Ok(moved) => {
-            log(json!({ "kind": "move", "event": "moved", "to": moved.app, "eject": moved.eject }));
-            true
-        }
-        Err(problem) => {
-            log(json!({ "kind": "move", "event": "failed", "problem": problem }));
-            eprintln!("companions: moving to Applications failed: {problem}");
-            tell_failure(mtm, identity.name(), &problem);
-            super::give_keyboard_back(before);
-            false
-        }
-    }
 }
 
 fn describe(place: &Place) -> Value {
@@ -87,84 +179,84 @@ fn activate(mtm: MainThreadMarker) {
 }
 
 /// The question; true for "Move to Applications" (also Return), false for "Not Now" (also Esc).
-fn ask(mtm: MainThreadMarker, name: &str) -> bool {
-    let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str(&format!("Move {name} to your Applications folder?")));
-    alert.setInformativeText(&NSString::from_str(&format!(
-        "{name} then starts from there and keeps itself up to date."
-    )));
-    alert.addButtonWithTitle(&NSString::from_str("Move to Applications"));
-    alert.addButtonWithTitle(&NSString::from_str("Not Now"));
+fn ask(mtm: MainThreadMarker, says: &Says) -> bool {
+    let alert = alert(mtm, &says.question());
+    alert.addButtonWithTitle(&NSString::from_str(&says.say(texts::MOVE_YES)));
+    alert.addButtonWithTitle(&NSString::from_str(&says.say(texts::MOVE_NO)));
     alert.runModal() == NSAlertFirstButtonReturn
 }
 
-fn tell_failure(mtm: MainThreadMarker, name: &str, problem: &str) {
+/// A message: its title, the text under it, and OK's.
+#[derive(Debug)]
+struct Message {
+    title: String,
+    text: String,
+    ok: String,
+}
+
+/// What it says, in the app's language and with the app's name.
+struct Says<'a> {
+    language: Language,
+    name: &'a str,
+}
+
+impl Says<'_> {
+    fn say(&self, text: Text) -> String {
+        self.language.say(text, &[("name", self.name)])
+    }
+
+    fn message(&self, title: Text, text: Text) -> Message {
+        Message { title: self.say(title), text: self.say(text), ok: self.say(texts::OK) }
+    }
+
+    fn question(&self) -> Message {
+        self.message(texts::MOVE_ASK, texts::MOVE_WHY)
+    }
+
+    /// (What the system says of it is in the log: it is in English.)
+    fn failed(&self, reason: Reason) -> Message {
+        let text = match reason {
+            Reason::NoRights => texts::MOVE_NO_RIGHTS,
+            Reason::NoSpace => texts::MOVE_NO_SPACE,
+            Reason::Gone => texts::MOVE_GONE,
+            Reason::Other => texts::MOVE_BY_HAND,
+        };
+        self.message(texts::MOVE_FAILED, text)
+    }
+
+    /// Why what is in Applications was left alone.
+    fn left(&self, why: Why) -> Message {
+        let text = match why {
+            Why::AnotherApp => texts::MOVE_ANOTHER_APP,
+            Why::Unreadable => texts::MOVE_UNREADABLE,
+            Why::Running => texts::MOVE_RUNNING,
+        };
+        self.message(texts::MOVE_FAILED, text)
+    }
+
+    fn newer(&self, version: &str) -> Message {
+        let text = self.language.say(texts::MOVE_NEWER_OPENS, &[("version", version)]);
+        Message { text, ..self.message(texts::MOVE_NEWER, texts::MOVE_NEWER_OPENS) }
+    }
+
+    fn not_started(&self) -> Message {
+        self.message(texts::MOVE_NOT_STARTED, texts::MOVE_OPEN_IT)
+    }
+}
+
+fn alert(mtm: MainThreadMarker, message: &Message) -> Retained<NSAlert> {
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str(&format!("{name} could not be moved to Applications")));
-    alert.setInformativeText(&NSString::from_str(&format!(
-        "It keeps running from where it is. You can drag it into Applications yourself.\n\n{problem}"
-    )));
-    alert.addButtonWithTitle(&NSString::from_str("OK"));
+    alert.setMessageText(&NSString::from_str(&message.title));
+    alert.setInformativeText(&NSString::from_str(&message.text));
+    alert
+}
+
+/// Says something, with OK. Always false: the app doesn't quit for it.
+fn tell(mtm: MainThreadMarker, message: &Message) -> bool {
+    let alert = alert(mtm, message);
+    alert.addButtonWithTitle(&NSString::from_str(&message.ok));
     alert.runModal();
-}
-
-/// Where the moved app is, and the disk image to eject once this copy is gone.
-struct Moved {
-    app: PathBuf,
-    eject: Option<PathBuf>,
-}
-
-fn move_into_applications(place: &Place, home: Option<&Path>, log: &dyn Fn(Value)) -> Result<Moved, String> {
-    let name = place.real().file_name().ok_or("the app has no name")?;
-    let folder = applications_folder(home)?;
-    let app = folder.join(name);
-    if app.exists() {
-        // An older copy (not running: a running one would have taken this launch over).
-        trash(&app).map_err(|e| format!("{} could not be replaced: {e}", app.display()))?;
-        log(json!({ "kind": "move", "event": "replaced", "old": app }));
-    }
-    let copied = Command::new("/usr/bin/ditto")
-        .arg(&place.bundle)
-        .arg(&app)
-        .output()
-        .map_err(|e| format!("ditto: {e}"))?;
-    if !copied.status.success() {
-        return Err(format!("copying to {} failed: {}", app.display(), String::from_utf8_lossy(&copied.stderr).trim()));
-    }
-    // Opened by the person already: no quarantine (and so no translocation) for the new copy.
-    let _ = Command::new("/usr/bin/xattr").args(["-dr", "com.apple.quarantine"]).arg(&app).output();
-    if !place.read_only {
-        if let Some(original) = &place.original {
-            match trash(original) {
-                Ok(()) => log(json!({ "kind": "move", "event": "original to the Bin", "original": original })),
-                Err(e) => log(json!({ "kind": "move", "event": "original kept", "original": original, "problem": e })),
-            }
-        }
-    }
-    let eject = place.volume.clone().filter(|v| place.read_only && is_disk_image(v));
-    Ok(Moved { app, eject })
-}
-
-/// `/Applications` where it can be written (an administrator's account), else `~/Applications`.
-fn applications_folder(home: Option<&Path>) -> Result<PathBuf, String> {
-    if writable(Path::new("/Applications")) {
-        return Ok(PathBuf::from("/Applications"));
-    }
-    let mine = home.ok_or("no home folder")?.join("Applications");
-    std::fs::create_dir_all(&mine).map_err(|e| format!("{}: {e}", mine.display()))?;
-    Ok(mine)
-}
-
-fn writable(path: &Path) -> bool {
-    let Ok(c_path) = CString::new(path.as_os_str().as_bytes()) else { return false };
-    // SAFETY: a valid C string.
-    unsafe { libc::access(c_path.as_ptr(), libc::W_OK) == 0 }
-}
-
-/// Into the Bin (Finder can put it back).
-fn trash(path: &Path) -> Result<(), String> {
-    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-    NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None).map_err(|e| e.localizedDescription().to_string())
+    false
 }
 
 /// Whether `volume` is a mounted disk image (`hdiutil info` lists its mount point).
@@ -174,27 +266,39 @@ fn is_disk_image(volume: &Path) -> bool {
     String::from_utf8_lossy(&info.stdout).lines().any(|line| line.rsplit('\t').next() == Some(mount.as_ref()))
 }
 
-/// Waits for this process to end (at most 30 s), ejects `eject` if given, then opens `app`
-/// through Launch Services (as a double-click would), passing the debug switches along.
-const HELPER: &str = r#"pid=$1 app=$2 image=$3
-shift 3
-n=0
-while /bin/kill -0 "$pid" 2>/dev/null && [ "$n" -lt 150 ]; do /bin/sleep 0.2; n=$((n + 1)); done
-if [ -n "$image" ]; then /usr/bin/hdiutil detach "$image" -quiet; fi
-exec /usr/bin/open "$@" "$app""#;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::texts::testing::{language, languages};
 
-fn relaunch(app: &Path, eject: Option<&Path>) -> std::io::Result<()> {
-    let mut helper = Command::new("/bin/sh");
-    helper.arg("-c").arg(HELPER).arg("companions-move").arg(std::process::id().to_string()).arg(app);
-    helper.arg(eject.map(Path::as_os_str).unwrap_or_default());
-    for (key, value) in std::env::vars_os() {
-        if key.as_bytes().starts_with(b"COMPANIONS_") {
-            let mut pair = key;
-            pair.push("=");
-            pair.push(value);
-            helper.arg("--env").arg(pair);
+    fn messages(says: &Says) -> Vec<Message> {
+        let left = [Why::AnotherApp, Why::Unreadable, Why::Running].map(|why| says.left(why));
+        let failed = [Reason::NoRights, Reason::NoSpace, Reason::Gone, Reason::Other].map(|reason| says.failed(reason));
+        [says.question(), says.newer("1.2.3"), says.not_started()].into_iter().chain(left).chain(failed).collect()
+    }
+
+    #[test]
+    fn every_message_is_whole_in_every_language() {
+        let english: Vec<String> = messages(&Says { language: language("en"), name: "Companions" }).into_iter().map(|m| m.text).collect();
+        for language in languages() {
+            let says = Says { language, name: "Companions" };
+            for (n, message) in messages(&says).into_iter().enumerate() {
+                assert!(message.title.contains("Companions"), "{language:?}: {message:?}");
+                assert!(!message.text.trim().is_empty() && !message.ok.trim().is_empty(), "{language:?}: {message:?}");
+                assert!(!message.title.contains('{') && !message.text.contains('{'), "{language:?}: {message:?}");
+                assert!(language == crate::texts::testing::language("en") || message.text != english[n], "{language:?} says it in English: {message:?}");
+            }
+            assert!(says.newer("1.2.3").text.contains("1.2.3"));
         }
     }
-    // A process group of its own: it outlives this app whatever ends it.
-    helper.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map(drop)
+
+    #[test]
+    fn the_question_names_the_folder_as_the_system_does() {
+        let german = Says { language: language("de"), name: "Companions" };
+        assert_eq!(german.question().title, "Companions in den Ordner „Programme“ bewegen?");
+        assert_eq!((german.say(texts::MOVE_YES), german.say(texts::MOVE_NO)), ("In „Programme“ bewegen".into(), "Jetzt nicht".into()));
+        let english = Says { language: language("en"), name: "Companions" };
+        assert_eq!(english.question().title, "Move Companions to your Applications folder?");
+        assert!(english.not_started().text.contains("move it to the Bin"), "not only: open the same one again");
+    }
 }

@@ -12,7 +12,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { potProp, popIn, popOut, splash, glitter, POT_W } from './potofgold.js';
 
-const SUNK = 0.22;               // how deep he lies in his gold (of his height): his hat and eyes show
+const SUNK = 0.1;                // how deep he lies in his gold (of his height): his hat and eyes show
 const naps = new WeakMap();      // what he's napping in: { pot } or { stool }
 
 // Up in a little jump and back down (h: its pixels), fn(t) alongside.
@@ -21,8 +21,8 @@ const jumpUp = (g, h, ms, fn = () => {}) => animate(ms, g, t => { g.me.jump = 4 
 // ---------- the toadstool ----------
 const CAP = { red: '#E2453C', dark: '#B32E2A', spot: '#FFF8EC', gills: '#E9D9BC' };
 const STEM = { light: '#F6EEDB', shade: '#DDD0B2', skirt: '#EFE4CB' };
-const SPOTS = [[-8, -3], [-3, -5], [3, -4], [8, -2], [0, -2], [-5, -1], [6, -6]];
-const STOOL_H = 26, CAP_W = 13, CAP_H = 7;   // its stem's height, the cap's half width and height (its pixels)
+const SPOTS = [[-6, -3], [-2, -4], [3, -3], [7, -2], [0, -2], [-4, -1], [4, -5]];
+const STOOL_H = 18, CAP_W = 10, CAP_H = 6;   // its stem's height, the cap's half width and height (its pixels)
 const LEAN = 0.09;               // how far he leans back against its stem
 
 // A toadstool standing on `ledge` at x, `grow` of its full size (0..1): a cream stem with a little
@@ -36,10 +36,10 @@ function stoolProp(owner, ledge, x, s) {
     const put = (c, r, color) => { ctx.fillStyle = color; ctx.fillRect(X + c * s, Y + r * s, s, s); };
     const h = Math.max(1, Math.round(STOOL_H * k)), w = Math.max(1, Math.round(CAP_W * Math.min(1, k * 1.3))), ch = Math.max(1, Math.round(CAP_H * k));
     for (let r = 1; r <= h; r++) {
-      const half = r <= 2 ? 4 : 3;                             // a little wider at its foot
+      const half = r <= 2 ? 3 : 2;                             // a little wider at its foot
       for (let c = -half; c < half; c++) put(c, -r, c === half - 1 || c === -half ? STEM.shade : STEM.light);
     }
-    if (h > 8) for (let c = -4; c <= 3; c++) put(c, -h + 5, STEM.skirt);
+    if (h > 8) for (let c = -3; c <= 2; c++) put(c, -h + 4, STEM.skirt);
     // The cap: a dome, darker along its rim, with its gills under it and white spots on it.
     for (let r = 0; r < ch; r++) {
       const half = Math.round(w * Math.sqrt(1 - (r / ch) ** 2));
@@ -69,7 +69,7 @@ async function intoPot(g, base) {
   splash(pot, 10);
   pulse(me, 'squash');
   Object.assign(p, { armL: 'side', armR: 'side' });
-  await animate(300, g, t => { me.sink = 0.1 * easeOut(t); });
+  await animate(300, g, t => { me.sink = 0.04 * easeOut(t); });
   // A wriggle down into the gold, until only his hat and eyes show.
   for (const k of [-1, 1, -1]) {
     me.rotAround = 'feet';
@@ -78,11 +78,11 @@ async function intoPot(g, base) {
   }
   me.rot = 0;
   p.eyes = 'closed';
-  await animate(700, g, t => { me.sink = 0.1 + (SUNK - 0.1) * easeInOut(t); });
+  await animate(700, g, t => { me.sink = 0.04 + (SUNK - 0.04) * easeInOut(t); });
 }
 
 async function underStool(g, base) {
-  const me = g.me, s = me.s, p = me.pose, side = chance(0.5) ? 1 : -1, stool = stoolProp(me, base, me.x + side * 7 * s, s);
+  const me = g.me, s = me.s, p = me.pose, side = chance(0.5) ? 1 : -1, stool = stoolProp(me, base, me.x + side * 5 * s, s);
   naps.set(me, { stool, side });
   setShape(me, 'normal', 'front');
   p.eyes = 'up';
@@ -99,7 +99,7 @@ async function underStool(g, base) {
 export default {
   label: 'Naps in his pot of gold',
   sleep: {
-    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 20 * me.s) + 2 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 15 * me.s) + 2 * me.s }),
     async fallAsleep(g) {
       const me = g.me, base = me.anchor && baseOf(me.anchor), q = base?.geom();
       naps.delete(me);

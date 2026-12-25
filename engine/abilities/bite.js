@@ -52,7 +52,7 @@ export default {
     }
     me.moving = false;
     const at = base?.geom();
-    if (at) me.anchor = { ...me.anchor, dx: me.x - at.x1 };        // it stays where it fought
+    if (at && me.anchor) me.anchor = { ...me.anchor, dx: me.x - at.x1 };        // it stays where it fought
     await wait(220, g);
     setShape(me, 'normal', 'front');
     await wait(160, g);

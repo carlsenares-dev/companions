@@ -16,17 +16,16 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { launchBrowser } from '../web/test/harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'gallery');
 const CHECK = process.argv.includes('--check');
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only'), PREVIEW_OUT = arg('--out');
-const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 600) * 1000;
+const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 600) * 1000, STILL = 180000;
 
 // ---------- a small web server for the repository ----------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
@@ -48,74 +47,7 @@ function serve() {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-// ---------- the browser ----------
-function findBrowser() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const env = process.env, candidates = {
-    win32: [
-      `${env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env['PROGRAMFILES(X86)']}\\Microsoft\\Edge\\Application\\msedge.exe`,
-      `${env.PROGRAMFILES}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    ],
-    darwin: [
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/Applications/Chromium.app/Contents/MacOS/Chromium',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    ],
-  }[process.platform] || (env.PATH || '').split(path.delimiter).flatMap(dir =>
-    ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map(name => path.join(dir, name)));
-  const found = candidates.find(p => p && fs.existsSync(p));
-  if (!found) throw new Error('No Chrome, Edge or Chromium found. Set CHROME to its path.');
-  return found;
-}
-
-// Starts the browser headless and returns it with the address of its DevTools connection.
-async function launch(profile) {
-  const browser = spawn(findBrowser(), [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
-    ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const wsUrl = await new Promise((resolve, reject) => {
-    let log = '';
-    const timer = setTimeout(() => reject(new Error(`The browser didn't start:\n${log}`)), 30000);
-    browser.stderr.on('data', chunk => {
-      log += chunk;
-      const m = log.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (m) { clearTimeout(timer); resolve(m[1]); }
-    });
-    browser.on('exit', code => { clearTimeout(timer); reject(new Error(`The browser quit (${code}):\n${log}`)); });
-  });
-  return { browser, wsUrl };
-}
-
-// A minimal Chrome DevTools Protocol client over the WebSocket built into Node.
-async function connect(url) {
-  const ws = new WebSocket(url);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('Could not connect to the browser')); });
-  let nextId = 0;
-  const pending = new Map(), listeners = new Set();
-  ws.onmessage = event => {
-    const msg = JSON.parse(event.data);
-    if (msg.id !== undefined) {
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(`${p.method}: ${msg.error.message}`)); else p.resolve(msg.result);
-    } else for (const fn of listeners) fn(msg);
-  };
-  return {
-    send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-      const id = ++nextId;
-      pending.set(id, { resolve, reject, method });
-      ws.send(JSON.stringify({ id, method, params, sessionId }));
-    }),
-    on: fn => listeners.add(fn),
-    close: () => ws.close(),
-  };
-}
-
+// ---------- the pictures ----------
 // Opens the gallery page and returns the pictures it drew.
 const started = Date.now();
 async function takePictures(cdp, pageUrl) {
@@ -125,8 +57,13 @@ async function takePictures(cdp, pageUrl) {
   let failPage;
   const pageFailed = new Promise((_, reject) => { failPage = reject; });
   pageFailed.catch(() => {});
+  // A page that crashed or stands still never answers: that is said soon, with the last thing it did.
+  let last = 'none', heardAt = Date.now();
+  const watch = setInterval(() => { if (Date.now() - heardAt > STILL) failPage(new Error(`The gallery page has stood still for ${STILL / 1000} s (the last picture: ${last})`)); }, 1000);
+  watch.unref();
   cdp.on(msg => {
     if (msg.sessionId !== sessionId) return;
+    if (msg.method === 'Inspector.targetCrashed') failPage(new Error(`The gallery page crashed, most likely for want of memory (the last picture: ${last})`));
     if (msg.method === 'Runtime.exceptionThrown') {
       const d = msg.params.exceptionDetails;
       failPage(new Error(`The gallery page failed: ${d.exception?.description || d.text}`));
@@ -134,7 +71,10 @@ async function takePictures(cdp, pageUrl) {
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'log') {
       const text = msg.params.args.map(a => a.value ?? '').join(' ');
       // GALLERY_PROGRESS=1 lists each picture as it's drawn, with the seconds since the start.
-      if (text.startsWith('gallery: ') && process.env.GALLERY_PROGRESS) process.stderr.write(`${((Date.now() - started) / 1000).toFixed(1)}s  ${text.slice(9)}\n`);
+      if (text.startsWith('gallery: ')) {
+        last = text.slice(9); heardAt = Date.now();
+        if (process.env.GALLERY_PROGRESS) process.stderr.write(`${((heardAt - started) / 1000).toFixed(1)}s  ${last}\n`);
+      }
     }
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       failPage(new Error(`The gallery page reported: ${msg.params.args.map(a => a.value ?? a.description).join(' ')}`));
@@ -144,13 +84,15 @@ async function takePictures(cdp, pageUrl) {
   const load = new Promise(resolve => { loaded = resolve; });
   cdp.on(msg => { if (msg.sessionId === sessionId && msg.method === 'Page.loadEventFired') loaded(); });
   await send('Runtime.enable');
+  await send('Inspector.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: pageUrl });
   await Promise.race([load, pageFailed]);
-  const run = send('Runtime.evaluate', { expression: 'window.galleryReady.then(g => g.export())', awaitPromise: true, returnByValue: true });
+  const run = send('Runtime.evaluate', { expression: 'window.galleryReady.then(g => g.list())', awaitPromise: true, returnByValue: true });
   const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`The gallery took longer than ${TIMEOUT / 1000} s`)), TIMEOUT).unref());
   const result = await Promise.race([run, pageFailed, timeout]);
+  clearInterval(watch);
   if (result.exceptionDetails) {
     const d = result.exceptionDetails;
     throw new Error(`The gallery page failed: ${d.exception?.description || d.text}`);
@@ -191,17 +133,15 @@ function pngsIn(dir) {
 // ---------- main ----------
 async function main() {
   const server = await serve();
-  const profile = await fsp.mkdtemp(path.join(os.tmpdir(), 'companions-gallery-'));
-  let browser, cdp;
+  let browser;
   try {
     const started = Date.now();
-    const launched = await launch(profile);
-    browser = launched.browser;
-    cdp = await connect(launched.wsUrl);
-    const page = `http://127.0.0.1:${server.address().port}/preview/gallery.html`;
+    browser = await launchBrowser({ more: ['--force-device-scale-factor=1'] });
+    const { cdp } = browser;
+    const page = `http://127.0.0.1:${server.address().port}/preview/gallery.html?save`;
     if (ONLY) {
       if (!PREVIEW_OUT) throw new Error('--only needs --out <folder> for the pictures');
-      const sheets = await takePictures(cdp, `${page}?only=${encodeURIComponent(ONLY)}`);
+      const sheets = await takePictures(cdp, `${page}&only=${encodeURIComponent(ONLY)}`);
       for (const s of sheets) {
         const file = path.resolve(PREVIEW_OUT, s.file);
         await fsp.mkdir(path.dirname(file), { recursive: true });
@@ -241,12 +181,8 @@ async function main() {
     console.log(upToDate ? `Nothing changed (${sheets.length} pictures, ${seconds} s).`
       : `Done: ${sheets.length} pictures, ${changed.length} new or changed, ${stale.length} removed (${seconds} s).`);
   } finally {
-    cdp?.close();
-    browser?.kill();
+    await browser?.close();
     server.close();
-    // The browser may hold its profile for a moment after it quits.
-    await new Promise(r => setTimeout(r, 300));
-    await fsp.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   }
 }
 

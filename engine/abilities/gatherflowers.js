@@ -23,8 +23,9 @@ import * as fx from '../particles.js';
 import { EMPTY, shove } from './weapons.js';
 import { FRUIT } from './pomegranate.js';
 import { ring, petals, petalsOf, flowerPx, blitRaw } from './blossoms.js';
+import { sameSurface } from './company.js';
 
-const GAP = 17;                  // between her and Hades, side by side (her pixels)
+const GAP = 14;                  // between her and Hades, side by side (her pixels)
 const AGAIN = 120000;            // on her own, at most one visit in this long (ms)
 
 // Free to meet: on screen, standing somewhere, not busy, asleep or away.
@@ -45,7 +46,7 @@ export async function comeBeside(gM, gS, gap, prefer = 0) {
   hooks.makeRoom?.([M, S, { x: S.x + side * gap * s, y: S.y }], 14 * s);
   S.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(at(base, S.x + side * gap * s), gM);
-  if (!M.anchor || baseOf(M.anchor).id !== base.id) return 0;
+  if (!sameSurface(M, S) || baseOf(S.anchor).id !== base.id) return 0;   // (either may have lost its place meanwhile)
   setShape(M, 'normal', 'front'); setShape(S, 'normal', 'front');
   M.pose.eyes = side > 0 ? 'left' : 'right';
   return side;
@@ -54,7 +55,7 @@ export async function comeBeside(gM, gS, gap, prefer = 0) {
 // ---------- alone: gathering flowers ----------
 async function gather(g) {
   const me = g.me, s = me.s, p = me.pose, ledge = me.anchor ? baseOf(me.anchor) : null;
-  const blooms = ring(me, me.x, me.y, { ledge, n: 6, w: 12, grow: 380, stagger: 300 });
+  const blooms = ring(me, me.x, me.y, { ledge, n: 6, w: 10, grow: 380, stagger: 300 });
   let carried = null;
   try {
     p.eyes = 'down';
@@ -74,7 +75,7 @@ async function gather(g) {
       for (const m of [blooms.back, blooms.front]) { const k = m.flowers.indexOf(f); if (k >= 0) m.flowers.splice(k, 1); }
       fx.burst(fx0, me.y - s, s, ['#8C7B6B', f.colors.V], 4, 5, 30, 240);
       setShape(me, 'normal', 'front');
-      const from = handPoint(me, side > 0 ? 'R' : 'L'), crown = () => pointOf(me, [6 + side * 3, 2]);
+      const from = handPoint(me, side > 0 ? 'R' : 'L'), crown = () => pointOf(me, [5 + side * 3, 1]);
       carried = { kind: 'posy', owner: me, alpha: 1, x: from.x, y: from.y, drawFront(now) { blitRaw(flowerPx(f.kind, f.colors), carried.x - s / 2, carried.y, s, now); } };
       props.add(carried);
       await animate(380, g, t => {
@@ -140,14 +141,14 @@ export async function visit(gP, gH) {
     const a = handPoint(P, near.P);
     await animate(320, gP, t => { const b = handPoint(H, near.H); fruit.x = lerp(a.x, b.x, t); fruit.y = lerp(a.y, b.y, t) - Math.sin(Math.PI * t) * 2 * s; });
     pp[armOf(near.P)] = 'side'; pp.grip = null;
-    fx.heart((P.x + H.x) / 2, Math.min(P.bbox?.t ?? P.y - 22 * s, H.bbox?.t ?? H.y - 22 * s), s);
+    fx.heart((P.x + H.x) / 2, Math.min(P.bbox?.t ?? P.y - 17 * s, H.bbox?.t ?? H.y - 17 * s), s);
     await animate(500, gP, () => { const b = handPoint(H, near.H); fruit.x = b.x; fruit.y = b.y; });
     // She raises her arms, and flowers spring up all around him.
     await shove(gP, P.x + side * 3 * s, 240, easeOut);
     pp.armL = pp.armR = 'up';
     pp.eyes = side > 0 ? 'left' : 'right';
     pulse(P, 'stretch');
-    blooms = ring(P, H.x, H.y, { ledge, n: 10, w: 14, grow: 380, stagger: 520 });
+    blooms = ring(P, H.x, H.y, { ledge, n: 10, w: 12, grow: 380, stagger: 520 });
     petals(P, H.x, H.y - 4 * s, { n: 10, vy: -10, spread: 12 });
     await wait(400, gP);
     // He looks about at them, and closes his eyes, contented.
@@ -159,7 +160,7 @@ export async function visit(gP, gH) {
     pp.armL = pp.armR = 'side';
     pulse(H, 'stretch');
     hp.eyes = 'closed';
-    fx.heart(H.x, H.bbox?.t ?? H.y - 22 * s, s);
+    fx.heart(H.x, H.bbox?.t ?? H.y - 17 * s, s);
     await animate(900, gP, () => { const b = handPoint(H, near.H); fruit.x = b.x; fruit.y = b.y; });
     // He tucks the pomegranate away; she waves and goes on her way.
     fruit.shown = false;

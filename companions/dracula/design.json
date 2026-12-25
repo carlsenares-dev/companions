@@ -1,0 +1,273 @@
+{
+  "id": "dracula",
+  "name": "Dracula",
+  "group": "Classics",
+  "about": "The Count from the book: an old man with white hair, a long white moustache, two long teeth and a black cloak, and a polite host. He crawls down the wall of his castle head first, like a lizard, his cloak spread out, and looks round at you on the way. No mirror shows him. He sleeps in a box of earth, with his eyes open.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....HHHHH....",
+      "K..HHhHHHH..K",
+      "KK.HhHHhHH.KK",
+      "KLLBSSSSSBLLK",
+      "KLLSBSSSBSLLK",
+      ".KLSSSSSSSLK.",
+      ".KKSSSSSSSKK.",
+      "..KMMMsMMMK..",
+      "..KSWmmmWSK..",
+      "..KKKWLWKKK..",
+      "..KKSLLLSKK..",
+      "..KKKSLSKKK..",
+      "..kkkkLkkkk.."
+    ],
+    "palette": {
+      "H": "#E8E4F3",
+      "h": "#A9A1C4",
+      "S": "#E6DCE5",
+      "s": "#B2A2BA",
+      "B": "#4B4459",
+      "M": "#FFFFFF",
+      "W": "#FFFFFF",
+      "m": "#3E0A18",
+      "K": "#312B3F",
+      "k": "#211D2C",
+      "c": "#524A69",
+      "L": "#94182E",
+      "l": "#6A1022",
+      "o": "#A5764A",
+      "O": "#7E5633",
+      "q": "#5A3F2F",
+      "Q": "#17131A",
+      "R": "#E2333F"
+    },
+    "main": "K",
+    "gap": 0.05,
+    "fit": "careful",
+    "paint": ["K", "k", "c"],
+    "eyes": { "style": "bead", "at": [[3, 5], [8, 5]], "w": 2, "h": 2, "iris": "#DE1B33", "lid": "@B" },
+    "arms": { "style": "none", "row": 9 },
+    "legs": { "style": "block", "cols": [4, 7], "width": 2, "length": 1, "art": ["QQ"] },
+    "head": { "cols": [3, 9], "top": 2 },
+    "clothesRow": 9,
+    "mouths": [[6, 8]],
+    "nose": [6, 7],
+    "variants": {
+      "bow": {
+        "art": [
+          ".............",
+          ".............",
+          "....HHHHH....",
+          "K..HHhHHHH..K",
+          "KK.HhHHhHH.KK",
+          "KLLHHhHhHHLLK",
+          "KLLBSSSSSBLLK",
+          "KLLSBSSSBSLLK",
+          ".KLSSSSSSSLK.",
+          ".KKSSSSSSSKK.",
+          "..KMMMsMMMK..",
+          "..KSWmmmWSK..",
+          "..kkkkLkkkk.."
+        ],
+        "eyes": [[3, 8], [8, 8]],
+        "head": { "cols": [3, 9], "top": 4 }
+      },
+      "crawl": {
+        "art": [
+          ".....HHHH.....",
+          ".ss.HHHHHH.ss.",
+          "s.sKHHhHHHKs.s",
+          "..KKHhHHhHKK..",
+          ".KKKKhHHhKKKK.",
+          "KKKKcKKKKcKKKK",
+          "KKKKKccccKKKKK",
+          "KcKKKKccKKKKcK",
+          "KcKKKKccKKKKcK",
+          "KKKKcKKKKcKKKK",
+          "KL.KcKKKKcK.LK",
+          "L..KKK..KKK..L",
+          "...kk....kk..."
+        ],
+        "eyes": [],
+        "head": { "cols": [4, 9], "top": 2 },
+        "legs": []
+      },
+      "crawl2": {
+        "art": [
+          ".....HHHH..ss.",
+          "....HHHHHHs.s.",
+          ".ssKHHhHHHKs..",
+          "s.KKHhHHhHKK..",
+          ".KKKKhHHhKKKK.",
+          ".KKKcKKKKcKKK.",
+          ".KKKKccccKKKK.",
+          ".KcKKKccKKKcK.",
+          ".KcKKKccKKKcK.",
+          ".KKKcKKKKcKKK.",
+          ".LKKcKKKKcKKL.",
+          "..LKKK..KKkL..",
+          "...kk........."
+        ],
+        "eyes": [],
+        "head": { "cols": [4, 9], "top": 2 },
+        "legs": [],
+        "piece": true
+      },
+      "crawl3": {
+        "art": [
+          ".ss..HHHH.....",
+          ".s.sHHHHHH....",
+          "..sKHHhHHHKss.",
+          "..KKHhHHhHKK.s",
+          ".KKKKhHHhKKKK.",
+          ".KKKcKKKKcKKK.",
+          ".KKKKccccKKKK.",
+          ".KcKKKccKKKcK.",
+          ".KcKKKccKKKcK.",
+          ".KKKcKKKKcKKK.",
+          ".LKKcKKKKcKKL.",
+          "..LkKK..KKKL..",
+          ".........kk..."
+        ],
+        "eyes": [],
+        "head": { "cols": [4, 9], "top": 2 },
+        "legs": [],
+        "piece": true
+      },
+      "peek": {
+        "art": [
+          "....HHHHHH....",
+          ".ssHHhHHhHHss.",
+          "s.sBSSSSSSBs.s",
+          "..LSBSSSSBSL..",
+          ".KLSSSSSSSSLK.",
+          "KKLSSSSSSSSLKK",
+          "KKKMMMssMMMKKK",
+          "KcKSWmmmmWSKcK",
+          "KcKKKcKKcKKKcK",
+          "KKKKcKKKKcKKKK",
+          "KL.KcKKKKcK.LK",
+          "L..KKK..KKK..L",
+          "...kk....kk..."
+        ],
+        "eyes": [[4, 4], [8, 4]],
+        "head": { "cols": [4, 9], "top": 1 },
+        "legs": []
+      },
+      "box": {
+        "art": [
+          "................",
+          "oooooooooooooooo",
+          "OOOOOOOOOOOOOOOO",
+          ".oooMMooooMMooo.",
+          ".ooMMooooooMMoo.",
+          ".OOMOOOOOOOOMOO.",
+          ".oooooooooooooo.",
+          ".OOOOOOOOOOOOOO.",
+          ".oooooooooooooo."
+        ],
+        "eyes": [],
+        "legs": []
+      },
+      "box2": {
+        "art": [
+          "oooooooooooooooo",
+          "OOOOOOOOOOOOOOOO",
+          "QQQQRRQQQQRRQQQQ",
+          ".ooMMooooooMMoo.",
+          ".oMMooooooooMMo.",
+          ".OMOOOOOOOOOOMO.",
+          ".oooooooooooooo.",
+          ".OOOOOOOOOOOOOO.",
+          ".oooooooooooooo."
+        ],
+        "eyes": [],
+        "legs": []
+      }
+    },
+    "side": {
+      "art": [
+        "...HHHHH...",
+        "K.HHhHHHH..",
+        "KKHhHHHhH..",
+        "KLHHHSBSS..",
+        "KLLHSSSBB..",
+        "KLLSSSSSSS.",
+        ".KLSSSSSSSS",
+        ".KKSSMMMMM.",
+        "..KSMmmmW..",
+        "..KKKKKWL..",
+        "..KKKKSSS..",
+        ".cKKKKKSK..",
+        ".kkkkkkkkk."
+      ],
+      "eyes": [[6, 5]],
+      "head": { "cols": [2, 8], "top": 2 },
+      "back": { "col": 2, "rows": [9, 12] },
+      "clothesRow": 9,
+      "mouths": [[8, 8]],
+      "nose": [10, 6],
+      "variants": {
+        "trail": {
+          "art": [
+            "...HHHHH...",
+            "K.HHhHHHH..",
+            "KKHhHHHhH..",
+            "KLHHHSBSS..",
+            "KLLHSSSBB..",
+            "KLLSSSSSSS.",
+            ".KLSSSSSSSS",
+            ".KKSSMMMMM.",
+            "..KSMmmmW..",
+            "..KKKKKWL..",
+            ".cKKKKSSS..",
+            "ccKKKKKSK..",
+            "kkkkkkkkk.."
+          ]
+        }
+      },
+      "legs": [3, 6]
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "glidestep",
+    "travel": ["facedown"],
+    "no": ["lean"],
+    "attack": "enterfreely",
+    "sleep": "boxofearth",
+    "idle": ["noglass", "nightmusic"]
+  },
+  "evil": {
+    "colors": { "R": "#FF5050" }
+  },
+  "skins": {
+    "younger": {
+      "label": "Grown younger",
+      "colors": { "H": "#5A5468", "h": "#3A3547", "B": "#3A3547", "M": "#4A4459", "S": "#F1DDDF", "s": "#C7A3AC" }
+    },
+    "yellowcloth": {
+      "label": "Yellow cloth",
+      "colors": { "K": "#E9B62F", "k": "#C08A18", "c": "#C9921C", "L": "#B9271F", "l": "#8C1A16" }
+    },
+    "mist": {
+      "label": "As mist",
+      "colors": {
+        "K": "#8E9BB5",
+        "k": "#75829E",
+        "c": "#B3BDD1",
+        "L": "#A8748A",
+        "l": "#8C5F74",
+        "H": "#DDE2EC",
+        "h": "#A7B2C8",
+        "S": "#EDF0F6",
+        "s": "#B7C0D3",
+        "B": "#7E8AA4",
+        "m": "#5C6780"
+      }
+    },
+    "travelling": {
+      "label": "By day",
+      "colors": { "K": "#5B6B52", "k": "#47543F", "c": "#77896B", "L": "#C99B52", "l": "#A67A38" }
+    }
+  }
+}

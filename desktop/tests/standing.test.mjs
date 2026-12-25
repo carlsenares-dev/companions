@@ -8,7 +8,7 @@ const nothing = () => {}, gradient = () => ({ addColorStop: nothing });
 const context = new Proxy({ canvas: {}, createLinearGradient: gradient, createRadialGradient: gradient,
   measureText: () => ({ width: 0 }), getImageData: () => ({ data: [] }) },
   { get: (known, name) => known[name] ?? nothing, set: () => true });
-const canvas = () => ({ style: {}, width: 0, height: 0, getContext: () => context });
+const canvas = () => ({ style: {}, width: 0, height: 0, getContext: () => context, addEventListener: nothing });
 globalThis.document = { createElement: canvas, addEventListener: nothing };
 globalThis.window = globalThis;
 globalThis.devicePixelRatio = 1;
@@ -19,13 +19,14 @@ Math.random = () => { seed = (seed * 48271) % 2147483647; return seed / 21474836
 const { createRuntime } = await import('../../runtime/index.js');
 const { chooseSpot, sleep, spawnBabies } = await import('../../engine/acts.js');
 const { arrive, baseOf, travelTo } = await import('../../engine/travel.js');
-const { discoverLedges, surfaceBelow, FLOOR } = await import('../../engine/world.js');
+const { discoverLedges, surfaceBelow, visibleOn, FLOOR } = await import('../../engine/world.js');
+const { highest } = await import('../../engine/companion.js');
 const design = id => JSON.parse(readFileSync(new URL(`../../companions/${id}/design.json`, import.meta.url), 'utf8'));
 
 const SIZE = 3;            // the app's default (app/store.js)
 const MENU_BAR = 33;
 const SCREEN = { width: 1512, height: 982 };
-const BOTTOM = SCREEN.height - 2;
+const BOTTOM = SCREEN.height;
 /// A screen with a 33-pixel menu bar and these windows, front first: [left, top, right, bottom].
 function world(...windows) {
   return {
@@ -40,7 +41,7 @@ const DOCK = 70;
 const docked = (w, side = 'bottom') => ({ ...w, floor: { ...w.floor, ...(side === 'left' ? { x1: DOCK } : { y: BOTTOM - DOCK }) } });
 
 /// The runtime with these companions in a world, taken down when the test ends.
-async function desktop(t, companions, first) {
+async function desktop(t, companions, first, options = {}) {
   seed = 1;
   let now = 0, frame = null, send = null, current = first;
   const watchers = new Set();
@@ -49,7 +50,7 @@ async function desktop(t, companions, first) {
     world: { snapshot: () => current, subscribe(f) { watchers.add(f); return () => watchers.delete(f); } },
     input: { subscribe(f) { send = f; return nothing; } }, storage: { getItem: () => null, setItem: nothing },
     clock: { now: () => now, requestFrame(f) { frame = f; return 1; }, cancelFrame() { frame = null; } },
-    options: { companions, size: SIZE },
+    options: { companions, size: SIZE, ...options },
   });
   rt.start();
   t.after(() => rt.destroy());
@@ -68,7 +69,8 @@ async function desktop(t, companions, first) {
 }
 const standsOn = me => (me.anchor && !me.moving ? baseOf(me.anchor).id : null);
 const rows = me => me.shapes.normal.bh + me.shapes.normal.leg;
-const STEAMING = 20;             // how high the steam over the cup of coffee goes, its pixels
+// How far what is behind it goes over its head as it stands about, its pixels: the steam over the cup of coffee.
+const over = ({ design: { body: { cycle, variants, behind = [] } } }) => Math.max(0, ...(cycle?.variants ?? ['']).flatMap(name => variants?.[name]?.behind ?? behind).map(([, row]) => -row));
 /// Puts them on the front window's top at x, as if they had just come there.
 const seat = (me, x, rest = 'stand') => {
   const ledge = discoverLedges().find(l => l.id === 'win:0:top');
@@ -88,14 +90,15 @@ test('nobody chooses a place where their body would reach above the ceiling', as
   d.show(world([400, 280, 1100, 780]));
   assert.deepEqual([...chosen()].sort(), ['floor', 'win:0:top']);
   // Just enough room for the shorter ones, a pixel at a time.
+  assert.deepEqual(d.cast.filter(over).map(me => me.design.id), ['coffee']);
   for (const me of d.cast) {
-    const tall = (me.design.id === 'coffee' ? STEAMING : rows(me)) * SIZE, takes = y => { d.show(world([0, y, SCREEN.width, 900])); return chooses(me).has('win:0:top'); };
+    const tall = (rows(me) + over(me)) * SIZE, takes = y => { d.show(world([0, y, SCREEN.width, 900])); return chooses(me).has('win:0:top'); };
     assert.equal(takes(MENU_BAR + tall), true, `${me.design.id}: its head right below the menu bar`);
     assert.equal(takes(MENU_BAR + tall - 1), false, `${me.design.id}: a pixel of it under the menu bar`);
   }
 });
 
-test('when full screen starts, whoever stood on a window falls to the bottom edge and stays in sight', async t => {
+test('when full screen starts, whoever stood on a window goes up with it as far as all of it shows, and falls to the bottom edge', async t => {
   const before = docked(world([200, 300, 1300, 800]));
   const d = await desktop(t, ['bit', 'snowman', 'clawd'], before);
   for (const asleep of [false, true]) {
@@ -110,17 +113,20 @@ test('when full screen starts, whoever stood on a window falls to the bottom edg
     assert.deepEqual(d.cast.map(me => me.sleeping), Array(3).fill(asleep));
     assert.equal(d.cast[2].outfit.head, asleep ? 'nightcap' : 'none');
     d.show(FULL_SCREEN);
-    const last = new Map(d.cast.map(me => [me, me.y])), landed = new Map();
+    const last = new Map(d.cast.map(me => [me, me.y])), up = new Map(last), landed = new Map();
     await d.until(() => {
       for (const me of d.cast) {
-        // On its way down, never up to the window's new top, and never a jump across the screen.
-        assert.ok(me.y >= 300 - 20 * SIZE, `${me.design.id} at ${me.y}`);
+        // Never up to the window's new top, and never a jump across the screen.
+        // (But for the little leap from under a parachute.)
+        assert.ok(me.y >= highest(me) - 3, `${me.design.id} at ${me.y}`);
+        up.set(me, Math.min(up.get(me), me.y));
         assert.ok(Math.abs(me.y - last.get(me)) < 120, `${me.design.id} from ${last.get(me)} to ${me.y}`);
         last.set(me, me.y);
         if (!landed.has(me) && standsOn(me)) landed.set(me, [standsOn(me), me.y]);
       }
       return landed.size === d.cast.length;
-    }, 15000);
+    }, 30000);
+    for (const me of d.cast) assert.ok(up.get(me) < highest(me) + 1, `${me.design.id} was as high as ${up.get(me)}, not ${highest(me)}`);
     assert.deepEqual(d.cast.map(me => landed.get(me)), Array(3).fill(['floor', BOTTOM]));
     assert.deepEqual(d.cast.map(me => [me.sleeping, me.outfit.head]), Array(3).fill([false, 'none']), 'awake, and the nightcap is off');
   }
@@ -136,6 +142,19 @@ test('when the window goes away (the settings window closed), whoever stood on i
   await d.run(66);
   assert.ok(me.moving && me.y < 400, 'falling from where it sat, not already at the bottom');
   assert.ok(await d.until(() => standsOn(me) === 'floor', 15000));
+});
+
+test('without a bar down there the very edge of the screen is the floor: they choose it, stand on it to the last pixel, and stay', async t => {
+  const d = await desktop(t, ['bit', 'clawd', 'dino'], world(), { gatherings: 'never' });      // (nobody is asked to make room for a game on the way)
+  await d.run(100);
+  for (const [i, me] of d.cast.entries()) {
+    assert.deepEqual([...chooses(me)], ['floor'], me.design.id);
+    let there = false;
+    d.runtime.commands.run(me, async g => { await travelTo({ ledge: FLOOR, dx: 300 + 400 * i, rest: 'stand' }, g); there = standsOn(me) === 'floor'; });
+    assert.ok(await d.until(() => there, 90000), `${me.design.id} gets there`);
+  }
+  d.cast.forEach((me, i) => { arrive(me, { ledge: FLOOR, dx: 300 + 400 * i, rest: 'stand' }); d.runtime.setCompanion(me.design.id, { activity: 'still' }); });
+  await d.run(2500, () => { for (const me of d.cast) assert.deepEqual([me.y, !!me.lost, visibleOn(FLOOR, me.x, me.y, me.s)], [SCREEN.height, false, true], me.design.id); });
 });
 
 /// Drags it there and lets go with its feet at (x, feet).
@@ -178,8 +197,12 @@ test('let go on or just above a window\'s top edge, they land on it', async t =>
 test('they go up to an ordinary window on their own', async t => {
   const d = await desktop(t, ['bit', 'qubit', 'snowman'], world([400, 280, 1100, 780]));
   const been = new Set();
-  await d.until(() => { for (const me of d.cast) if (standsOn(me) === 'win:0:top') been.add(me.design.id); return been.size === 3; }, 180000);
-  assert.deepEqual([...been].sort(), ['bit', 'qubit', 'snowman'], 'within three minutes');
+  // (Somebody works at the computer, far from them: when nobody does, they all take a nap after 45 seconds.)
+  for (let i = 0; i < 60 && been.size < 3; i++) {
+    d.input({ type: 'move', x: 20 + i % 2, y: 60 });
+    await d.run(10000, () => { for (const me of d.cast) if (standsOn(me) === 'win:0:top') been.add(me.design.id); });
+  }
+  assert.deepEqual([...been].sort(), ['bit', 'qubit', 'snowman'], 'within ten minutes');
 });
 
 test('falling past windows doesn\'t look at what covers them', async t => {
@@ -212,11 +235,15 @@ test('an edge too short to land on doesn\'t catch them', async t => {
       assert.equal(me.gen, runs, 'in one go, without starting over');
       assert.equal(chooses(me).has('win:0:top'), lands === 'win:0:top', 'and it would choose to go there just as little or much');
     }
-    // Put down by whatever comes next while it is in the air, too.
-    d.show(sliver(10));
+  }
+  // Put down by whatever comes next while it is in the air, too.
+  d.show(sliver(10));
+  for (const me of d.cast) {
     Object.assign(me, { anchor: null, x: 700, y: TOP });
     d.runtime.commands.run(me, async () => {});
-    await d.run(100);
+    await d.run(300);
+    assert.ok(!standsOn(me) && me.y > TOP, `it falls, and is not there from one moment to the next: ${standsOn(me)}, ${me.y - TOP} px lower`);
+    assert.ok(await d.until(() => standsOn(me), 30000));
     assert.equal(standsOn(me), 'floor');
   }
 });
@@ -238,10 +265,10 @@ test('let go near the floor, they go to whatever is nearest to their feet', asyn
 test('on their way when the window goes full screen, they fall from where they are', async t => {
   const TOP = 300, ordinary = world([200, TOP, 1300, 800]);
   const d = await desktop(t, ['bit', 'snowman', 'tux', 'clawd'], ordinary);
-  /// From this frame on it comes down from where it is to the floor. (Some hop off first, in an arc that
-  /// is drawn on top of that: me.jump.)
+  /// From this frame on it comes down from where it is to the floor, or from as high up as all of it shows when it is on that
+  /// edge already. (Some hop off first, in an arc that is drawn on top of that: me.jump.)
   const comesDown = async (me, what, shown = FULL_SCREEN) => {
-    const from = me.y - me.jump;
+    const from = me.along?.id === 'win:0:top' || me.along?.id === 'win:1:top' ? highest(me) : me.y - me.jump;
     d.show(shown);
     const landed = await d.until(() => {
       assert.ok(me.y >= from - 2 * SIZE, `${me.design.id}, ${what}: up from ${from} to ${me.y}`);
@@ -282,7 +309,8 @@ test('on their way when the window goes full screen, they fall from where they a
 
 test('where there is no room for the nightcap, they sleep without it', async t => {
   const d = await desktop(t, ['clawd'], world([400, 280, 1100, 780])), [me] = d.cast;
-  d.runtime.setCompanion('clawd', { does: { bed: false } });
+  // (None of its own things either: it would finish the one it is at before it sleeps.)
+  d.runtime.setCompanion('clawd', { does: { bed: false, ...Object.fromEntries(me.design.moves.idle.map(id => [id, false])) } });
   await d.run(100);
   // Clawd is 5 rows tall, and the cap stands 5 rows up as it goes on: with room for 8, and for 10.
   for (const [room, head] of [[8 * SIZE, 'none'], [10 * SIZE, 'nightcap']]) {

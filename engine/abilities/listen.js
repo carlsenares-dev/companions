@@ -7,8 +7,7 @@
 // waves swelling on the beat). Without them it listens all the same, just without headphones.
 
 import { wait, animate, rand, pick } from '../core.js';
-import { setShape, applyRest } from '../companion.js';
-import { FLOOR } from '../world.js';
+import { setShape, sitsToSleep } from '../companion.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 
@@ -21,7 +20,7 @@ export function noteUp(me, color, size = 0.6) {
   const s = me.s, top = me.bbox ? me.bbox.t : me.y - 14 * s;
   const art = pick(NOTES).map(([c, r]) => [c, r, color]);
   fx.emit({ kind: 'sprite', art, x: me.x + rand(-6, 3) * s, y: top - 3 * s, vx: rand(-3, 3) * s, vy: -8 * s,
-    life: 1500, scale: Math.max(1, Math.round(s * size)), wobble: true });
+    life: 1500, scale: Math.max(1, Math.round(s * size)), wobble: true, redraw: 'drift' });
 }
 
 const has = (me, look) => !!me.design.body.variants?.[look];
@@ -72,7 +71,7 @@ export default {
     // On an edge it sits down to sleep; on the floor it stays on its feet (like the nightcap nap).
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       await headphones(g, true);
     },
     sleeping(me, now) {

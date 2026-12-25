@@ -22,7 +22,7 @@ npm run build     # release build and installer (below: The installer and update
 npm test          # frame pacing, where they stand, the version, the store, the macOS permission's row and offer (Node), the native logic (settings, placement, worlds, monitors, updates)
 ```
 
-`npm run stage` copies `runtime/`, `engine/`, `ui/`, `companions/`, `i18n/` and `app/` into `dist/`, which
+`npm run stage` copies `runtime/`, `engine/`, `ui/`, `maker/`, `companions/`, `i18n/` and `app/` into `dist/`, which
 the app serves, and writes a small `companions/catalog.json` (ids, names and groups) and
 `LICENSES.txt` (Licenses, under The installer and updates). `dev` and `build` run it for you; there
 is no other build step for the web code.
@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `language`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
@@ -72,13 +72,114 @@ The same holds for a damaged file that can't be kept. (A file that can never be 
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 Delete the file to start over (the first-start hint shows again).
 
+**What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
+`{ "format": "companion", "version": 1, "design": { ... } }` and whatever the editor keeps with it
+(`src-tauri/src/made.rs`; the folder's rules are in `src-tauri/src/kept.rs`). An id is `my-` and 12 of `a-z0-9`.
+At most 200 files of at most 256 KiB, and 16 MiB together. Only native code reads and writes there, and it looks at
+no more than the format and the version: whether a design can be used is for the pages to say.
+- There are three kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin` and
+  `companion-animation`, which are kept, changed, deleted and brought back like companions but are never on screen.
+  No page reads those two yet.
+- A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
+  not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days.
+- Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
+  its id is taken: a save is refused, a delete looks at the file first and then takes it away.
+- Another program can write there while the app runs. A save and a delete look at the file first: if it isn't what
+  was read or written last, it is loaded, the pages are told, and what was asked for is refused with `changed`.
+- A damaged file is kept as `<id>.damaged.json` (the next one of that id as `<id>.damaged-2.json`)
+  and the rest goes on. One that is too big stays as it is, like one from a newer version, and so does one
+  that can't be read: it is tried again for 0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
+  file is read like the file. The settings window hears of all of them (`madeProblems`). When the whole
+  folder can't be read, it is tried again for as long and is then one entry without an id and a file.
+- A companion's file without a design is loaded as it is, so it can be deleted and brought back. When a save takes its place,
+  it is kept like a damaged one: another program left it there, and the page that saves can't have read it.
+- A deleted one moves to `made/deleted/`, from where Undo brings it back; at start those deleted more
+  than 30 days ago are removed (below). If its
+  file was damaged or taken away while the app ran, the text the app has in memory goes there.
+  Files with other names are never touched. The time of a file there is when it was deleted: from then on its 30
+  days count, and the settings window can list it (`made_deleted`, below).
+- Every deletion has a file of its own there, `<id>.<number>.json`. The number has 16 digits: the time in ms since 1970,
+  or more, so that it is higher than every number in the folder and every one given since the start, whatever the clock
+  says. No name that is taken is written over. An id keeps the 20 newest that can be brought back; with one more the oldest
+  goes. A file called `<id>.json` there is an older version's: it keeps its name and counts as the oldest of its id.
+- A clock that is wrong once removes nothing: a start that finds a deleted one older than 30 days only notes that, in
+  `too-old.json` beside it (the file's name and time, and what the clock said). It goes at a later start that finds the
+  same at least 7 days after the note. A start that finds it young enough drops the note. One that can't be read, is from a
+  time to come or about a file with another time counts for nothing.
+- The settings of a companion (`companion.<id>`, `desktop.clickOpens.<id>`) go at the start that removes the last of it, when
+  neither its file nor a deleted one is left.
+
+**Drawings somebody still works on** are kept in `made/drafts/`, deleted ones in `made/drafts/deleted/`
+(`src-tauri/src/drafts.rs`), by the same rules (`src-tauri/src/kept.rs`). A draft has the id of its companion. They have
+limits of their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. A
+draft with a higher `version`, whatever its format is, or with a field this version doesn't know is one from a newer version:
+it stays where it is, and is there again when the newer app is. A version written as `1.0` is 1. Their delete and their Undo can leave out the
+number they build on.
+
+Known limits of what is kept:
+- An older version of the app that is started again sees only the deleted ones without a number, and treats them by its own
+  rules: one place for each id, and gone at the first start after 30 days.
+- A clock that is wrong twice, the second time at least 7 days further than the first, removes what was deleted before its time.
+- What is left of a save that was cut off goes at the next start when it is only half of it. A whole one stays until the next
+  save in that folder: it doesn't say whose it is, and nobody was told that it was saved.
+- Links somebody makes inside the app's folder are followed.
+- A file that another program changes in the very instant in which the app moves or replaces it can be lost.
+- A drawing deleted as used (`draft_delete` with `used`) isn't kept, also when another window has changed the saved companion
+  in that very moment.
+- What was deleted is listed up to the 50 newest and 4 MiB of text of each of the two folders. What is older isn't
+  shown until something newer is brought back. One can be listed for longer than 30 days while the app goes on running:
+  it can be brought back until the next start removes it.
+- "Save as a file" writes a new file beside the place that was chosen and then renames it. A file that was there loses its
+  rights, tags and other names, and a folder that takes no new file refuses it (`no-rights`), also if the file in it
+  could be written. Cut off by a power cut, `.companions-<number>-<n>.tmp` can stay there.
+- A write to a drive that hangs keeps "Save as a file" busy until the app is started again: a later one to another drive is
+  confirmed in the system's window, but not written.
+- What goes out is what was saved when it was asked for. A change made while the system's window is open isn't in it.
+  If the file was damaged or taken away while the app ran, the text the app has in memory goes out.
+- A window for saving that couldn't be opened looks like one that was closed: the system doesn't say so.
+- An answer means that the file is in place, not that the disk has written its folder down: a power cut
+  right after it can undo a change. The file is whole either way, the new one or the old one.
+- While the settings window closes (less than a second, after Quit up to one and a half, on a slow computer up to three), nothing in
+  it can be changed, and a file dropped on it then is not taken.
+- Closed twice in a row, before its page has answered, the settings window counts that as once: if something
+  can't be saved then, it takes a third time to close it.
+- Only closing the settings window and Quit save what is still being typed there, and a stroke that is still held in
+  the editor (every finished one is sent after 0.8 seconds at the latest, and when the window is hidden). The end of a Windows session,
+  logging out of macOS and installing an update from the tray don't ask the page, and nothing holds them.
+- On a disk that stalls, a Quit that isn't held (no settings window is open, or it's the second one) loses what isn't written
+  when its time is over (Closing the settings window, below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
+  "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
+  then, and the companion is either the old one or the new one.
+- Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
+- A settings window that stays open says two things in one sentence when they have the same name, or none ("My skin"), and the same
+  happened to them. And while the app doesn't answer it leaves out what the open editor can't keep at all (a skin with too
+  many colors): the bar in the editor says that. Something without a name that still isn't through, as a file that is being
+  read, isn't mentioned beside things with one.
+- What is changed after the window stayed open isn't named when it closes the next time, while something else still isn't saved: it
+  goes then. The same with a second Quit within a minute. The menu says of each skin and drawing that couldn't be kept that it wasn't, also in between.
+- "Everything is saved now", said after a held Quit, stays there until the message or the window is closed, also when something
+  is changed after that.
+- When a companion's design changes just as the one before it fails on its monitor, the new one can count as
+  stopped and stay off the screen: Try again, or switching it off and on, brings it back.
+- Two copies of the app that use the same folder and save in the same instant share one temporary file:
+  one of the two changes can be lost, or be refused.
+- Two companions deleted one after the other and brought back in the same order may have swapped places
+  in the list of who is on screen: each gets the place it had when it was deleted.
+- A damaged companion is named (`madeProblems`) only in the run that finds it. Its file stays.
+- When a monitor goes away while one of its companions is stopped by an error, that one is tried again on
+  another monitor, but a settings window that is open goes on saying that it stopped.
+
 ## What it does
 
 - **Settings.** `settings.rs` is the one store: every page gets all values when it starts and
   reads them from memory (`app/store.js`); a change is sent to native code, saved (about half a
   second later, written whole into a temporary file that then replaces `settings.json`; at once
   on Quit and when Windows ends the session) and passed to every other page, which applies it to
-  its runtime. So a change in the settings window shows at once on every monitor.
+  its runtime. So a change in the settings window shows at once on every monitor. One that the app refuses (too long,
+  or too many of them) stays in the page it was made in, and no other page hears of it. The store knows it as not saved
+  (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more. Taken back to what
+  the app has, it's nothing unsaved any more, whether the app takes that or not. (Of settings that aren't a companion's the page only
+  knows that once one was chosen: before that, one that was refused and taken back still counts, and a closing window stays once.)
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
@@ -89,7 +190,174 @@ Delete the file to start over (the first-start hint shows again).
   `LICENSES.txt` in the window), then the menu's own Appearance and
   Language ("Like the system" or one of ten languages, saved as `language`, the same on every
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
-  (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
+  (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
+  hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
+  One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
+  screen then), is still open and keeps its memory.
+- **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
+  1. The app sends `closing { ticket, wait }` and waits for three seconds at most.
+  2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
+     still held), sends every drawing that isn't kept yet, takes no more changes, and waits for every request on
+     its way: settings, companions, drawings, files still opening. With "Use it" under way it sends what was colored
+     since once more after that. It gives all this 0.7 seconds, and 1.5 when the app is to quit (`wait`).
+  3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
+     window goes. `stay: true` means that something was refused or isn't through yet: the window stays
+     open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
+     be minimized or covered), but never takes the keyboard from the window in use, and stays behind a
+     full-screen one. It says all of it, since the next time it goes: every companion, skin and animation by its
+     name and once, whether a change of it is under way, was refused, or it's an unfinished one that isn't kept. The page
+     knows that by itself, also when the app doesn't answer. When the answers come after all, what they
+     say is saved goes from it.
+  4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
+     answer within three seconds; native code keeps that limit. Only if everything was saved in between, it
+     can stay once more: the page looks for that after it stayed (nothing typed, nothing refused that is still
+     in its field, nothing on its way), and then sends `settings_sent` with that ticket and `stay: false`.
+
+  Closed again while the first question waits, nothing more happens. Asked for again meanwhile, the window
+  stays, or opens again once it is gone if it was too late for that. (Then the old one is taken down at once. On macOS that
+  is what now and then crashed inside WebKit, about once in a thousand times, before windows were emptied first: a known limit.)
+
+  Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way, also while it closes already. With `stay: true`
+  the app doesn't quit but runs on as if nobody had asked: nothing was saved for the end, and no update looked up or
+  installed. The window comes up as with the tray's Settings…, with the keyboard, and says what isn't saved. The answer to
+  `settings_sent` tells the page what was held, `"closing"` or `"quit"`, so its last sentence says how to do that anyway. Then:
+  - The next Quit ends the app, whatever the page answers. Only a minute after the words, or once everything was saved in
+    between, a Quit can be held again, for what isn't saved then. (Once everything is saved after a held Quit, the window says
+    so, and that quitting works now.)
+  - A held key or a double press is one Quit: another one counts from a second after the first one, and from a second after the words
+    came, also when everything is saved by then. While the page still hasn't answered, it ends the app at once.
+  - Closed after a held Quit, only the window goes, without being held again. Quit after a window that stayed open when it was
+    closed isn't held for the same again either, from a second until a minute after its words.
+  - Without a settings window, or when its page doesn't answer in time, nothing holds Quit.
+
+  A Quit that ends the app waits after that for a made companion and a drawing that are still being saved, deleted or
+  brought back, and for the settings. All of this together takes 4 seconds at most, counted from when that Quit was asked for
+  (`QUIT_WAIT` in `panel.rs`). Only when an update waits
+  does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
+
+  Logging out, the end of a Windows session and an update from the tray are never held, and don't ask the page.
+- **Made companions** come and go while the app runs. The settings window saves, deletes and brings
+  back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on, which }`), and the answer comes
+  once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
+  text }] }`) and hears each change (`madeSaved { id, rev, text }`, `madeRemoved { id, rev }`): the settings
+  window gets the whole file, the overlays all of it but `source`, which is the editor's, and nothing when the
+  rest stayed the same. An overlay knows a companion before it is told to show it, and a deleted one leaves
+  the screen before it is forgotten.
+  - **`rev` says which of two is newer.** Native code gives every change a number, higher than that of
+    every change before it: one count for all companions and for who is on screen, which starts with the
+    app. The answers carry it too: `{ id, rev, text }`, the text null after a delete and left out after a
+    save, whose page has it. A page takes only what has a higher number than what it has. An answer and its
+    event come in either order: Tauri sends an event of 8 KB or more in two steps, so a file's event
+    usually comes after the answer.
+  - `on` is the number of what the page has for it, 0 for a new one. If that isn't the newest any more, the
+    save or delete is refused with `changed`: it can't touch a newer one or bring back a deleted one. For an Undo it
+    is the number of the deletion, 0 after a new start.
+  - `which` names one deletion, for there can be several of an id: its number in the file's name, or `unnumbered` for an
+    older version's. The answer to a delete has it too (`{ id, rev, text: null, which }`). It stays the same after a new
+    start, and as long as the app runs no other deletion gets it. `made_restore` with it brings back exactly that one. Is there none of that name (any
+    more), or was it deleted with another change than `on`, it is refused with `not-found`; is there something under its id
+    now, with `changed`. Without `which` it is the one deleted last, and `on` has to be the newest number of the id.
+  - `made_deleted` lists what can be brought back: `{ all: [{ id, rev, text, at, which }], more }`, the newest first. `at` is when
+    it was deleted (ms since 1970), `rev` and `which` are what `made_restore` takes, and `more` says that there are older ones
+    which weren't looked at. Left out are those whose id is there again, and files of a newer version, damaged ones and
+    ones that can't be read. Nobody hears of it. If the folder can't be read, it is refused (`write-failed`).
+  - A refusal is `{ code, message, now }`. `now` is what is kept, as in an answer, where that is known: not
+    for an id or a text that can't be used, nor when a newer version's file is there. With `list-not-saved`
+    from `made_restore` the companion is back and on screen, only who is on screen couldn't be saved.
+  - They are made and changed in the settings window (`maker/companions.js`): the file of a player skin can be
+    dropped anywhere on it, also before its page is ready (`app/drops.js`). The files that couldn't be used
+    are listed on the menu's page "Make your own", with what helps.
+  - `app/made-host.js` is the menu's side of the commands. For each companion one request is on its way at
+    a time, turning it on or off among them.
+  - An overlay brings a changed one in the place of the one before: it goes on where it stands, or drops
+    when it was in the hand or on its way to the edge. In the hand, the page also tells the app that it
+    isn't held any more (`set_capture`). Whatever is asked for a companion waits until its
+    last change is there; pausing and the windows' places never wait.
+- **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
+  of them, and nothing about them changes who is on screen or what they look like. The commands are
+  `draft_save { id, text, on }`, `draft_delete { id, on, used }` (without `on`: any that was told) and
+  `draft_restore { id, on, which }` (as `made_restore`, but `on` can be left out), `draft_deleted` (as `made_deleted`), the events
+  `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
+  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. `used: true` says that the
+  drawing has just been saved in its companion: with the newest number, and if its file is there as the page knows it, the
+  draft goes for good, and the answer has no `which`. In every other case it is kept or refused like any other.
+- **Save as a file** (`src-tauri/src/save_as.rs`): `save_as_file { id }` puts what is saved under this id into a file of
+  its own, to the letter, where the person says in the system's own window. The page names nothing but the id and never
+  hears of the place. The answer is `"saved"`, or `"closed"` when they chose none, or when such a window is open already:
+  a settings window has one at most. (On Windows one whose settings window was closed stays until it is answered, and what is
+  confirmed there is still saved; the next settings window can open its own beside it.) It is refused with a code before the window opens (`bad-id`, `not-found`, `changed`, `newer`,
+  `not-a-companion`, `write-failed`, and `too-many` or `too-much` for one that wasn't loaded for want of room), or after
+  it: `bad-place` (a link, a folder, a device), `no-space`, `no-rights`, `place-gone` (the
+  folder or its disk is gone) and `write-failed` (also for any place in the app's own folder, the one of `settings.json`). What
+  was there before is whole then. The proposed name comes from the thing's own name, without what Windows or macOS don't
+  take (`tools/file-names.json`). While the window is open everything else goes on. Neither closing the settings window nor Quit waits for it, only for a file that is being
+  written just then. With `COMPANIONS_DEBUG=behind` no window opens, and the answer is `"closed"`.
+- **A thing a person can grab** (`runtime/README.md`, Things that can be grabbed) goes to the app with the companions' parts,
+  marked `exact`. The page rounds its box inwards to whole pixels (`app/regions.js`), and the app turns that into the
+  screen's pixels inwards too, without the margin companions get. So what the app takes for a thing the page takes
+  as well, and a click beside it goes to what is underneath. `set_capture` for one names no companion, so
+  it stays on its monitor. Taken out of the hand while the button is down, it is let go at once, but the overlay keeps the
+  mouse until the release: the app underneath would else get a release without a press. Only a pause (the tray, a locked
+  screen, the display off, full screen) and the loss of its page end that.
+  One that gives way (`lets`) has no part any more from the moment it does, so the next notch or press is the app's underneath. While such a thing
+  has a part, a world in which windows changed (or what lies over them) brings the page's next frames at the active rate for 0.15 seconds
+  (`app/overlay.js`), so that its part goes along with a window that moved by itself. Without one a changed world costs no frame more, and neither does a
+  line of text that changed in a window.
+- **Where clicks are taken holds for three seconds** (`app/lease.js`, `overlay/lease.rs`). The page sends the whole list
+  (`set_hit_regions { page, stretch, seq, regions }`) at once when it changes, also the last, empty one, and again every
+  0.7 s while there is any, from a timer that draws nothing; without any it sends nothing. Three seconds after the last
+  one the app takes no more clicks there: such a page counts as hanging. Each says which loading of the page it is from and which stretch between two
+  pauses (both come with the page's configuration, the stretch also with `resume`), and counts up; the app ignores what was
+  overtaken or is from before a pause or a new page. A pause, a page that begins to load anew and one whose process ended clear them at once.
+- **A press belongs to whoever it began on** (`overlay/press.rs`), until every button is up: an overlay, or the app
+  underneath. One that began elsewhere and is dragged over a companion stays elsewhere, for all overlays; more buttons change nothing.
+- **What is in the hand has one number** (`app/hand.js`, `overlay/press.rs`), wherever it is carried. The page says `set_capture
+  { page, grab, turn, active, companion }` once when it grabs and once when it lets go. On to another monitor, the app says
+  `remove { id, grab }` there and `hold { id, x, y, grab, turn }` here, `turn` one higher: what the page before still says changes
+  nothing. A grab ends once: the page says so, or the app does, with `release { grab, x, y }` when the button it began
+  with is up (for every grab, whoever sees it first counts), or `cancel { grab }` when its page, its monitor or the one it was pressed on pauses or goes, or the app
+  quits. `cancel` drops a companion as a release does. A companion whose holder is gone is on a monitor that is there, not in the hand.
+  A page that speaks before the app saw the press means that press; once it is over, what it says only tells whether that was work.
+- **Known limits** of all this:
+  - The app looks at the mouse every 8 ms. A press that begins and crosses a companion's edge between two looks is judged where the second one finds it.
+  - The wheel over a companion or a snowball is ours: the app underneath doesn't scroll there.
+  - The first notch of the wheel and the first right click over a thing that gives way are lost: they make it give way.
+  - On a Mac a press up to 36 ms after the pointer left a thing can still be ours.
+  - For up to about a third of a second after a window moved by itself, a thing that lay on it still takes presses at its old place.
+  - That the person works again can reach a page up to a second late (`idle` comes once a second).
+  - Two windows that change the same switch in the same instant can show different things until it is switched again.
+  - A hint that was said can come back after a restart when the disk refused to write that.
+  - Windows: when WebView2's whole browser process ends, nothing of ours takes clicks any more, but the companions only
+    come back when the app starts again. (When only a page's process ends, it loads again by itself, at most
+    five times a minute: `overlay/reloads.rs`. After that it stays away until the app starts again.)
+    On macOS that counts for the settings window too: it is empty then until it is closed and opened again.
+  - Windows, while a permission prompt is there: the app can't see the mouse, so whoever is in the hand is let go.
+  - Two buttons pressed between two looks: the grab ends when both are up.
+  - A click on one of ours while its page is stuck for a moment, and a press in another app less than a tenth of a second before
+    the page's late word of that click comes: that one press can be taken for ours until it ends. The next one is judged anew.
+  - Pressed on the edge of a companion that moves fast, and out of it again before the app looks at the mouse: it drops at once.
+  - Carried to another monitor and let go there, or with a second button pressed meanwhile, that counts as work once more: a snowball
+    is thrown back later.
+- **When the person last worked** (`work.rs`), for a snowball that a companion throws back only while nobody works: the pages get the time since the last
+  key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
+  once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
+  how long ago there was any (asked every 8 ms, so only while there are snowballs to throw). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
+- **The installed apps** (`src-tauri/src/installed.rs`, `app/installed.js`), for a companion made of an app's icon: `installed_apps`
+  gives the settings window every app once, by name (`[{ id, name, category, files }]`), and `installed_app_icon { id, size }` one's
+  icon, up to 256 pixels. On a Mac these are the bundles in the folders for apps, with the category they say; on Windows what the
+  Start menu lists (`shell:AppsFolder`), so also the apps from the Store, without uninstallers, documents and web pages. The page never hears
+  where an app is, an app on a network share or with its icon there is left out, no permission is asked for, and the list is forgotten
+  with the window. On a Mac an app is also left out when its Info.plist can't be read, is larger than 1 MB or unfolds into more than
+  100,000 entries: macOS itself gets stuck on such a one when it's asked for the app's name.
+  The page for it is the menu's (`ui/app-icons.js`), under "Make your own": it asks for the list when it's opened, for the small icons
+  when they come into view and for the one at 256 pixels when an app is picked. An app dropped on the window is told by its file's
+  name. Known limits: while the app still works on the list, "Try again" waits for that same list. An app dragged from the Windows Start menu
+  may bring no file, and then nothing happens. The settings window's closing waits for a "Use it" as for every change (`tests/app-icons.test.mjs`).
+- **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
+  the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
+  tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
+  the saved list and is tried again at the next start. "Try again" on its page, its switch, or a new design
+  brings it back at once where it was (`appear`); after the third time (`last`) only a new design does.
 - **A click on a companion opens the settings**, when its switch "Clicking it opens the
   settings" is on: the window opens, or comes to the front, showing that companion's page, and the
   companion gives its usual little hop. A drag or a throw is no click (the runtime's own click,
@@ -99,10 +367,19 @@ Delete the file to start over (the first-start hint shows again).
   a click is just the usual hearts and hop.
 - **Who is on screen** is native (`cast.rs`), saved under `desktop.cast` and restored at start,
   everyone on the primary monitor. Turned on in the settings, a companion appears on the primary
-  monitor; turned off, it goes with a puff from wherever it is. Each overlay starts with only
+  monitor; turned off, it goes with a puff from wherever it is. `set_on_screen { id, on }` answers with who
+  is on screen now, `{ rev, companions }`, which the settings window also hears whenever it changes
+  (`cast`). It fails with `list-not-saved` when only that couldn't be saved: the screen has changed all the
+  same (`now` says who is on it), the menu shows that and says that it may be otherwise after a restart. In a run that saves no
+  settings at all (above) the window says that once, at the top. The menu only ever sends what a person
+  switched there; changes of its own runtime's list are never sent. An id the app doesn't know (a made companion
+  whose file is damaged or missing today) is skipped on screen and keeps its place in the saved list,
+  so it is back once its file is. With only such ids Bit is on screen; if the person then takes
+  everyone off, a `null` at the end of the list says so. A deleted companion leaves the list, and
+  Undo gives it its place back. Each overlay starts with only
   its monitor's designs and abilities, and a catalog of everyone it can bring. Arrivals,
   appearances, drag handoffs and Show me partners wait for `runtime.ready`; native events stay
-  in order while loading, including a drag's release or a later removal. Settings for unloaded
+  in order while loading, including a later removal; the release of what is in the hand counts at once. Settings for unloaded
   companions stay in the store until they arrive. An ability also loads any design it draws
   (`designFor`), without bringing that helper on screen. The settings window still loads everyone.
   On the MacBook measured below, Bit alone loads in 6 ms and its overlay renderer uses 71.9 MB RSS.
@@ -129,12 +406,34 @@ Delete the file to start over (the first-start hint shows again).
   system's preferred languages) or one of ten, picked in the settings window and saved as
   `language`; every page applies it at once, the overlays too (`app/languages.js`, `store.js`).
   The tables are `i18n/<code>.json`, staged into `dist/i18n/` with the app; one missing is English.
+  What the app writes itself, without a page (the tray's menu, the Mac's messages about moving to
+  Applications and the Mac app's own menu), follows the same choice (`texts.rs`): `build.rs` takes the texts listed in
+  `texts/keys.rs` out of the same tables and builds them into the program, so a new one gets its
+  English in `ui/strings.js` like any other (then `node tools/strings.mjs`). For "Like the system" the app
+  asks the system for its first language and picks by the pages' rule (`tests/language-cases.json` holds
+  both to it). A text that is missing or damaged is English. The menus change at once with the
+  setting.
+
+  What the system writes for the app follows the system and not the choice in the settings. On a Mac that is the
+  window to choose a file, the right-click menu in text, the About window and what macOS adds to the app's
+  menu (dictation, emoji, Close All). `CFBundleLocalizations` in `Info.plist` lists the languages there are, and
+  macOS takes the person's first one of them, or the one chosen for Companions in System Settings > General >
+  Language & Region, which "Like the system" follows too. So with Japanese chosen in the app on a French Mac, the
+  menus are Japanese and the window to choose a file is French. (The app could tell macOS another language only
+  when it starts, and then a page couldn't find out any more what "Like the system" is.) The Windows installer is
+  in Windows' display language, English if there is no such translation (`languages` in `tauri.conf.json`, with
+  Tauri's own translations of its sentences); it runs before there is a setting. Known limits:
+  - A Windows in Traditional Chinese gets the installer in Simplified Chinese: NSIS goes by the main language.
+  - On a Mac whose first language isn't among the app's but whose second one is, macOS's own parts are in the
+    second and the app is in English: a page hears of the first one only.
 - **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
   neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
-  overlay. Parties and games stay on one monitor.
+  overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
+  companion's stay on screen, and the answer (`wandered`) brings it back: an answer about one that was
+  taken off or deleted meanwhile moves nobody, also when it is on screen again.
 - **The tray.** A click opens the settings; the menu has Settings…, Pause or Resume, Start with
-  Windows and Quit Companions. Start with Windows (`autostart.rs`) is the current user's Run key,
-  off until switched on; the tray and the window show the real state. On macOS it is the menu
+  Windows and Quit Companions. The settings window says when everyone is paused from there. Start with
+  Windows (`autostart.rs`) is the current user's Run key, off until switched on; the tray and the window show the real state. On macOS it is the menu
   bar icon (Bit, colored by the system for light and dark menu bars); a click opens the menu,
   as with every menu bar icon, and the switch is Open at login: the app itself as a login item
   (System Settings > General > Login Items lists it as Companions), only from the app bundle and
@@ -150,7 +449,7 @@ Delete the file to start over (the first-start hint shows again).
   the overlays are rebuilt; companions on a removed monitor appear on the primary.
 - **Dragging across.** The overlay where the press started keeps the mouse until release; when
   the cursor crosses onto another monitor the companion is handed over held, and the cursor is fed
-  to that page until it is dropped.
+  to that page until it is dropped (What is in the hand has one number, above).
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
@@ -183,7 +482,9 @@ Delete the file to start over (the first-start hint shows again).
   dragging a companion, never takes the keyboard from the app you are in: each overlay is a
   panel that never activates the app (`overlay/macos.rs`). The settings window does activate it
   while open (Cmd+W closes it, Cmd+Q quits); closing it gives the keyboard back to the app that
-  had it.
+  had it. Only Cmd+Q and the menu's Quit can be held by what isn't saved (Closing the settings window, above):
+  when macOS ends the app (logging out), or another program asks it to end, it does, without asking the page. The shortcuts come from a menu of the app's own (`macos/menu.rs`), which macOS doesn't show for an app
+  without a Dock icon.
 - **Where the overlays are.** One above the Dock's level, so companions are drawn over the Dock;
   Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
   (the same level) come in front when they appear. On every Space; hidden while Mission Control
@@ -223,9 +524,16 @@ Delete the file to start over (the first-start hint shows again).
   device pixels on Retina screens.
 - **What it sees** (`system/macos/`): without any permission, displays, app windows from the
   window list (no titles, no screen recording), the Dock as the taskbar (a Dock that hides itself
-  is no floor; the screen's bottom is), full screen, idle time, power, lock and sleep: companions
+  is no floor; the screen's bottom is, and with the Accessibility permission the Dock's top while it shows), full screen, idle time, power, lock and sleep: companions
   stand on window tops and the Dock. Desktop icons, the Dock's icons and spots inside apps need the
   Accessibility permission (Icons and text, above; What companions stand on, below).
+- **What lies between the windows and our overlay** (`over` in the page's world, `runtime/README.md`, World provider): what an app keeps in
+  front of all windows, a palette or a small player. Our overlay is above it and gets its presses, so a thing leaves it its place. The Dock's, the
+  menu bar's and our own windows don't count, nor what is wholly see-through, nor what covers a whole monitor (another program's overlay, which lets clicks
+  through; whether a smaller one does, macOS doesn't tell, so that counts; and an app's window that is kept in front and as large as the monitor can't be told
+  from such an overlay, so there a thing takes the first press). One that moves or changes its size all the time and is all that changes
+  is told once a second (`system/macos/watch.rs`), so that it wakes no resting page each time: until then a thing goes by where it was. On Windows there is no such
+  list: small floating windows lie above our overlay there.
 
 ## What it costs
 
@@ -270,17 +578,44 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 5 while only z's drift over sleepers, 3 while nothing moves at all. A blink, a
-  glance or a breath still shows at once, and the cursor coming close wakes it up.
-- On battery at most 30 and 2 to 4 while resting; with battery saver or energy saver 20 and 2 to
-  3. A companion that moves is drawn 30 times a second, so how lively the companions are decides
-  most of the cost (the activity level in the settings).
+  anything moves, 15 for what goes slowly all the time (falling snow, rising embers, a sleeper that sways),
+  5 for what hardly moves (z's over sleepers, a sleeper's breath), 3 while nothing moves at all. A glance
+  still shows at once, and the cursor coming close wakes it up.
+- What companions have with them (a lamp, a bed, a nest) can say how often it has to be drawn: `redraw` on the
+  prop, a level or a function of the time (`app/pacing.js`), and so can an effect (`engine/particles.js`). One
+  that says nothing gets 30, 15 beside its sleeping owner. `node tools/rest-pace.mjs` shows, for everybody asleep
+  and awake at rest, how many frames are drawn, why, and how many of them show anything new; with `--check`
+  it fails where something changes more often than it says.
+- While a window moves that somebody stands on, 60 as well, from the first move on, and while windows move and lying snow can be seen
+  or somebody is behind a window: that lies on one window and behind another, and a frame that comes late shows it in front of that one. A picture
+  still takes a moment to the screen, so everything is drawn where the window that moves will be by then (`app/ahead.js`); one that jumped
+  somewhere else is taken to be there. (Known limit: a single jump of less than 160 px, as window managers make them, looks like
+  the first step of a drag, and carries whoever is on the window too far for about 40 ms.) Where windows leave nothing to see of it, it snows without flakes and
+  asks for no frames (`open` in `engine/weather/snow.js`).
+- A companion that windows cover, all of it, asks for none while it rests, whatever it does there, and 30 on its way.
+- With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
+  so many one is nearly always moving fast, and would have all of them drawn twice as often.
+- What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
+  `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
+  them. All but the last wait for the next beat, 30 a second, so that several share their frames. An animation
+  that somebody drew says when its next picture comes (`engine/plays.js`), so each comes at its time.
+- On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
+  saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
+  companions are decides most of the cost (the activity level in the settings).
 - The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
   all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
 
 ## What companions stand on
+
+The windows of the desktop lie over each other, and so they do for the companions (`layered` in the page's world, `runtime/README.md`,
+World provider): a window in front of the one a companion sits on covers the companion, too, up to its edge, and gets the clicks there. It is
+seen again when that window is moved away, minimized or closed, or its own comes to the front. The strips of a taskbar and of the Dock hide
+what is under them but cut nobody (`strips` in `app/overlay.js`): the Dock's is wider than the Dock. Known limits:
+- What an app keeps in front of all windows, a palette or a small player (`over`), covers nobody: a companion is drawn over it.
+- A window's rounded corners cut as square ones: there a companion ends a few pixels before the window begins.
+- Sparks and stars that fly off a companion aren't cut: they show in front of the window that covers it.
 
 Besides window tops and the taskbar, companions find places inside apps:
 
@@ -371,9 +706,23 @@ menu bar, or below a taskbar at the top, or else the screen's first row (`World:
 one rule for every place, a window's top as well as a box inside an app, and it goes by how tall
 each companion is: a short one still fits on a window a little below the menu bar, where a tall one
 doesn't. So nobody stands on a maximized or full-screen window's top. When a window rises that far
-with companions on it or on their way to it (zoomed, or gone full screen), they fall from where they
-are, onto the next place below or the floor. One with room for its body but not for a nightcap on top
+with companions on its top (zoomed, dragged up, or gone full screen), they go up with it as far as all of them
+shows, and fall from there in front of it, onto the next place below or the floor (`runtime/over-top.js`);
+those on their way to it fall from where they are. (On a Mac a window that goes full screen is gone from the list at once,
+as another one comes that covers the whole screen, and is back half a second later: the one is
+taken for the other. Going to the Space of an app that is full screen can look the same. So a window that has covered the
+screen for more than a second and a half before isn't taken for another one; known limit: at the first visit to such a Space
+whoever is on a window may go up and come down again.) One with room for its body but not for a nightcap on top
 sleeps there without the cap.
+
+**While it falls** a window can catch it: one dragged in under it, one that comes up from below, or the next one down
+when the one it was falling to is closed or moved (`fallOn` in `engine/travel.js`).
+
+**A Dock or taskbar that hides itself** is a place to stand while it shows, as wide as it is drawn: it catches who falls
+onto it, takes up who stands at the screen's bottom edge there, and brings them down again as it goes (surfaces of the kind
+`bar` in `system/mod.rs`). On a Mac this needs the Accessibility permission, without which macOS doesn't say where such a Dock is.
+Known limit on Windows: with another display right below or beside it (on the side the taskbar hides to), a hidden taskbar
+counts as that display's, since most of it lies there: companions there are hidden behind a strip as high as the taskbar that nobody sees.
 
 **When the floor moves.** Full screen takes a Dock that is always shown away, and the floor with it.
 Whoever stood on it falls to the screen's bottom edge, and is lifted onto the Dock when that comes
@@ -385,7 +734,10 @@ companions racing along its top, are carried up with it first and come down afte
 
 On a Mac with a camera notch the same goes for the notch, where it reaches lower than that: a
 window's top or any other place just below it is cut there, only companions short enough stand right
-under it, and those beside it keep their whole body out of it (`Monitor::cutouts`).
+under it, and those beside it keep their whole body out of it (`Monitor::cutouts`). Whoever is on a
+window goes along with it all the same, also under the notch, where it moves on if it has no room there,
+and out over the side of the screen, until its place isn't on the screen any more (`from` and `edge` in
+`runtime/README.md`, World provider).
 
 **Where companions go** (in the settings window, all on until switched off): **Desktop icons**,
 **The taskbar's search box** (on a Mac **The Dock's icons**) and **Inside apps**, and under it a
@@ -528,14 +880,17 @@ and other Spaces), the foreground one first, at most 1,500 elements or 30 ms per
 
 ## The installer and updates
 
-`npm run build` makes the installer, `src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe`
-(about 2.3 MB; under `CARGO_TARGET_DIR` if that is set), and its updater signature (`.sig`). Signing
-needs the updater's private key in the environment; without it, `--no-sign` makes the installer
-alone:
+`npm run build -- --no-sign` makes the installer,
+`src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe` (about 2.3 MB; under
+`CARGO_TARGET_DIR` if that is set). Without `--no-sign` the build also makes its updater signature
+(`.sig`) and needs a private key for it in the environment. Never give it the real one: a build runs the
+code of every crate and package, which could read it (Releasing, below, says how a release is
+signed). To try updates on your own computer, make a key and build with its public half:
 
 ```sh
-TAURI_SIGNING_PRIVATE_KEY=<the key file's path or contents> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> npm run build
-npm run build -- --no-sign
+npx tauri signer generate -w <a new file>
+TAURI_SIGNING_PRIVATE_KEY=<that file> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> \
+  npm run build -- --config '{"plugins":{"updater":{"pubkey":"<the contents of the new .pub file>"}}}'
 ```
 
 On macOS, `npm run build -- --target universal-apple-darwin` makes one app for Apple silicon and
@@ -544,7 +899,7 @@ Intel (once: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`), in
 update `macos/Companions.app.tar.gz` (6 MB) with the `.sig`, and the disk image
 `dmg/Companions_<version>_universal.dmg` (6 MB: the app and a link to Applications, side by side).
 About 2 minutes from nothing on a recent MacBook, 1 minute after a change; Finder opens the disk
-image for a moment to arrange its window. Without the updater's key, `--no-sign` skips both signatures, the
+image for a moment to arrange its window. Without a key for the update, `--no-sign` skips both signatures, the
 updater's and the code signature; `--config '{"bundle":{"createUpdaterArtifacts":false}}'`
 instead leaves out only the update and its `.sig`. The code signature depends on what the build
 finds:
@@ -555,13 +910,11 @@ finds:
   Anyway).
 - **A Developer ID in the Keychain:** `APPLE_SIGNING_IDENTITY="Developer ID Application: <name>
   (<team ID>)"` (`security find-identity -v -p codesigning` lists it). With notarization
-  credentials as well (below), Tauri notarizes the app and staples the ticket to it.
-- **The release workflow** (Releasing, below): the certificate comes from the secrets
-  (`APPLE_CERTIFICATE`, the .p12 in base64, and `APPLE_CERTIFICATE_PASSWORD`; Tauri imports it into
-  a temporary keychain), notarization from an App Store Connect API key (`APPLE_API_ISSUER`,
-  `APPLE_API_KEY`, and `APPLE_API_KEY_PATH`, the .p8 file) or an Apple ID (`APPLE_ID`,
-  `APPLE_PASSWORD`, an app-specific password, and `APPLE_TEAM_ID`). Tauri notarizes and staples the
-  app; the workflow then notarizes and staples the disk image around it.
+  credentials as well (Tauri's `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`), Tauri
+  notarizes the app and staples the ticket to it.
+- **The release workflow** (Releasing, below) builds with `--no-sign`. `scripts/release-mac.mjs`
+  signs the finished app in another job, with the certificate in a keychain of its own, has it
+  notarized with an App Store Connect API key, and makes the update and the disk image from it.
 
 No entitlements: the pages' JavaScript runs in WebKit's own processes, so the hardened runtime
 needs no exception for it, and the app uses nothing else the runtime guards (camera, microphone,
@@ -573,7 +926,9 @@ location, Apple events to other apps).
   where it is missing, the installer downloads it. Over a running copy, the copy is closed first
   without asking (Restart Manager, as at sign-out, so it saves its settings:
   `src-tauri/windows/hooks.nsh`). Over an older version, the wizard offers to uninstall that
-  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off.
+  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off. It is in
+  Windows' language without asking (Languages, above), an update's progress bar too, and the uninstaller is in
+  the language of the last installation or update.
 - **Uninstalling** (Settings > Apps) closes the app and removes it, its shortcuts and Start with
   Windows (the Run value and Task Manager's StartupApproved entry). Settings stay unless "Delete
   the application data" is ticked (Tauri's choice).
@@ -582,14 +937,32 @@ location, Apple events to other apps).
   has the settings. Opened straight from the disk image (or from Downloads, the Desktop), it
   asks once "Move Companions to your Applications folder?" (`macos/moving.rs`): Move to
   Applications copies it into `/Applications` (`~/Applications` where `/Applications` can't be
-  written; an older copy there goes to the Bin, and so does the original unless it is on the
-  disk image), quits, ejects the disk image (unless something else of it is still open) and
-  starts the copy in Applications. Not Now keeps it where it is, and it doesn't ask again
+  written), quits and starts the copy there; "Moving to Applications" below says what happens to
+  what was there. Not Now keeps it where it is, and it doesn't ask again
   (`desktop.moveAsked`); it is still Companions (the same settings), it just can't update itself
   on the disk image or while Gatekeeper runs it translocated (a quarantined app started where it
   was downloaded runs from a hidden read-only copy). To uninstall, quit it from the menu bar and
   move it to the Bin; the settings stay in
   `~/Library/Application Support/io.github.ares-empire.companions`.
+- **Moving to Applications** never leaves less than there was (`macos/installing.rs`). The copy is
+  made in a hidden folder beside its place (`.Companions-moving-<user id>`) and checked: every file
+  is there, it is this app in this version, and `codesign --verify` accepts its signature (a build
+  made with `--no-sign` has none for the whole app, so it can't be moved this way). Then it gets to
+  its place in one step, as `Companions.app`. When something fails, everything is as it was,
+  the person is told, and the app goes on running where it is. The message has a reason where a person can do
+  something about it (this account may not write there, the disk is full, the copy is gone with its disk image);
+  the system's own words for it are in the log only. What is in Applications already:
+  - an older Companions is swapped with the copy and then goes to the Bin;
+  - the same version stays, and that one starts;
+  - a newer one stays, the person is told, and that one starts;
+  - another app of that name, something that can't be read, or an older Companions that is open (also
+    in another account) is left alone, and the person is told.
+
+  The original goes to the Bin only when the copy in Applications has really started: its companions
+  are up and it has gone on running for a few seconds (`macos/handover.rs`; `moving.json` beside the
+  settings says meanwhile that a move is under way). On a disk image it stays, and the image is
+  ejected, unless something else of it is still open. If the copy in Applications hasn't started
+  after a minute, the original opens again and says so.
 - **Licenses.** `LICENSES.txt` has the code's license, the characters' owners and credits, the
   license texts some characters come with (`tools/licenses.mjs`), and, in a build of the app, the
   Rust crates compiled into it with theirs (`scripts/crate-licenses.mjs`; about 350 kB in all). It is
@@ -608,7 +981,7 @@ location, Apple events to other apps).
   `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
-  there, not paused from the tray, not locked), at Quit (the app
+  there, the settings window is closed, not paused from the tray, not locked), at Quit (the app
   then stays closed), or from the tray's "Install update", shown while one waits. The installer
   runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
   saved first and kept, Start with Windows too, and the next start removes the downloaded
@@ -616,37 +989,152 @@ location, Apple events to other apps).
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
+- **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
+  for days, and the app goes on looking every four hours meanwhile. Before any install, an update
+  that `latest.json` named more than five minutes ago is looked up there once more: still the same
+  one is installed; a newer one is downloaded and installed instead; if nothing newer than the app is
+  offered any more, the download is dropped. So a release that was taken back isn't installed later.
+  Without an answer (offline) nothing is installed and the update goes on waiting. Quit asks for two
+  seconds at most and downloads nothing: unless the answer is "still the same one", the app just
+  quits, and the next start finds the update again.
+- **A version that doesn't start properly** can still be repaired by the next release (`starts.rs`).
+  A start is a good one once the app has run for ten minutes and doesn't hang, or was quit in an orderly way; every other
+  one (a crash, a killed app, a power cut) counts once, in `starts.json` beside the settings, which
+  is there only while there is something to count. After two in a row, the next start looks for an
+  update before anything else (20 seconds at most, and two minutes for a download), installs a newer
+  version at once and starts again as that one; without one it starts as usual. Nothing can be seen of
+  the app meanwhile: when somebody ends it then, the next start is a usual one. This can't help when
+  the app ends before it gets that far (the program doesn't load, or a plugin fails), when looking for
+  updates is itself what is broken, when there is no newer version or no connection, or when the
+  update needs an administrator's password. Then the app has to be installed again by hand; settings
+  and own companions stay.
 - **Updates on macOS** come the same way, from the same `latest.json` (both Mac keys,
   `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). Installing unpacks
   the new app from memory and swaps it for the old one in a single step, so nothing is left in the
   temporary folder; at the quiet moment or from the menu's "Install update" the app then starts
   the new one, at Quit it stays closed (the menu's Quit Companions, Cmd+Q while the settings window
   is in front, logging out). An app the person can't replace (put into `/Applications` by another
-  administrator) asks for an administrator's password instead (Tauri's choice).
+  account) needs an administrator's password. Such an update never installs on its own and not at Quit:
+  it waits for the menu's "Install update", which asks for the password, and goes on waiting when it
+  isn't given.
+
+Known limits of installing and updating:
+- After an update that was approved with an administrator's password, the app belongs to the account
+  that installed it. On a Mac that several people use, that account can then change the app the others
+  open.
+- A Windows installer that is cut off while it writes the app (a power cut, a full disk) leaves an app
+  that doesn't start until it is installed again. Settings and own companions are in another folder
+  and stay.
+- The Mac's update is one step on APFS, which every startup disk has had for years. An app on another kind
+  of disk (HFS+, exFAT) is exchanged in two: cut off exactly between them, it is in one of the two
+  `tauri_…_app` folders beside its place.
+- If the copy in Applications hangs while it starts for the first time after a move, instead of ending, the
+  original can't open beside it: end the one that hangs, and open the original again.
+- A copy in Applications that is damaged but has the same version isn't replaced by a move: delete it first.
+- A Windows app folder that was copied somewhere else updates the installed app, not itself.
+- An update from the tray doesn't look whether the settings are open. A name half typed there is lost.
+- A download has no size limit, only a time limit. What isn't signed with the release key is never
+  installed, however big it is.
+- On a Mac with two people logged in at once, both with Companions open, the second one's app runs
+  without its single-instance lock: opened again there, it can run twice, with two sets of companions,
+  until one is quit.
+- Moving to Applications can't tell that an older Companions there is opened in the very moment it is
+  swapped. That one goes on running from the Bin until it is quit.
 
 ## Releasing
 
-1. Set the version: `npm run set-version -- 0.2.0` writes it into `package.json`,
-   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
-   fails if they disagree). Commit.
-2. Tag that commit `v0.2.0` and push the tag. The **Release desktop app** workflow
-   (`.github/workflows/release-desktop.yml`) checks that the tag is the version and creates a draft
-   release `v0.2.0`. Then, on Windows and macOS at the same time, it runs `npm test`, builds and
-   signs, and attaches the Windows installer, the macOS disk image and each system's update with
-   its `.sig`; last, it writes `latest.json` from both (`scripts/latest-json.mjs`) and attaches it.
-   It can also be started by hand (Actions > Release desktop app > Run workflow) on a branch;
-   publishing that draft then creates the tag on the commit it built. Run again for the same
-   version, it attaches to the same draft.
-3. Try the installer and the disk image from the draft, then publish the draft. Installed copies
-   install it within a few hours, at their next quiet moment.
+Whoever has the updater's private key can update every installed copy, and nobody can take it back.
+So the release workflow (`.github/workflows/release-desktop.yml`, **Release desktop app**) builds
+without any secret, and signs in other jobs that run none of the app's code. The first release needs the
+settings below; then each one goes like this:
 
-- The workflow needs two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents)
-  and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-- **For macOS, five more** once the Apple Developer ID exists (below). Without them the Mac app is
-  signed ad hoc and not notarized: the workflow says so in its log (a warning), and the draft's
-  text tells people how to open it anyway (Privacy & Security > Open Anyway). With them it is
-  signed with the Developer ID, and the app and the disk image are notarized and stapled, so it
-  opens without any question.
+1. **Try it.** Run a trial of the commit (below) when the app's build or the workflow has changed.
+2. **The version.** `npm run set-version -- 0.2.0` writes it into `package.json`,
+   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
+   fails if they disagree). Commit, and get it onto `main`. A version with a hyphen (`0.2.0-rc.1`)
+   becomes a prerelease: installed copies don't update to it.
+3. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
+   Release desktop app > Run workflow, "trial" not ticked); publishing then makes the tag.
+4. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
+   deployments > `release` > Approve and deploy. Look first whether it is the run you started, on
+   the commit you meant. This is the only moment the updater's key is used. (Other runs wait until
+   this one is done, or its approval refused.)
+5. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
+   disk image, the `.app.tar.gz` Macs update from, the signatures (`.sig`) of the installer and of that
+   one, and `latest.json`. It has checked them as an installed copy will. Install the first two.
+6. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
+   within a few hours, at their next quiet moment. A published release is never changed: what is wrong
+   with it is put right by the next version.
+
+What the jobs do, one after the other:
+
+- **check** stops a run whose tag isn't the app's version, whose commit isn't on `main`, whose version
+  has a tag on another commit or a published release, a secret or an environment that isn't kept as below
+  (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
+- **build** runs `npm test` and builds on Windows and macOS, unsigned
+  (`scripts/release-build.mjs` takes what it built).
+- **mac** signs the Mac app and has Apple notarize it, then makes the update and the disk image from
+  it (`scripts/release-mac.mjs`; the environment `release-apple`).
+- **publish** signs both updates (`scripts/release-sign.mjs`; the environment `release`), checks them
+  with the public key inside the app and writes `latest.json` (`scripts/latest-json.mjs`), makes the
+  draft and checks what comes back from GitHub (`scripts/release-draft.mjs`).
+
+**The settings**, once, in the public repository. They are what keeps the keys safe: a workflow on any
+branch can ask for an environment, and only the environment says no.
+
+1. **Nothing at the top.** Settings > Secrets and variables > Actions: none of the seven secrets below is a
+   repository secret, nor one of the organization. Every workflow on every branch could read it there.
+2. **The environment `release`** (Settings > Environments > New environment):
+   - Required reviewers: whoever may release. "Prevent self-review" stays off if that is one person.
+   - "Allow administrators to bypass configured protection rules": off.
+   - Deployment branches and tags > Selected branches and tags: the branch `main` and the tag `v*`,
+     nothing else.
+   - Environment secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents) and
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. With the CLI the key stays off the screen:
+     `gh secret set TAURI_SIGNING_PRIVATE_KEY --env release < <the key file>`.
+3. **The environment `release-apple`:** the same branch and tag, no reviewers needed. Its secrets, all
+   five once there is a Developer ID (below), none before. So whoever can merge into `main` can get at
+   them with a workflow of their own: only people who may have the certificate. `APPLE_CERTIFICATE`,
+   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY`.
+4. **The tags** (Settings > Rules > Rulesets > New tag ruleset): active, for `v*`, with Restrict
+   creations, updates and deletions; only the maintainer's role may bypass it. A tag brings its own
+   copy of the workflow, so whoever can push one can ask for the environments.
+5. **`main`** takes changes only through pull requests with green tests (a branch ruleset), for the
+   same reason.
+6. **Immutable releases** (Settings > General > Releases > Enable release immutability): a published
+   release's files and tag can't be exchanged.
+
+GitHub makes an environment that doesn't exist by itself, empty and open to every branch, when a
+workflow asks for it. So make both before the first run; **check** looks at them every time, and at 1. It
+doesn't look at 4, 5 and 6.
+
+**A trial** builds, signs and checks everything without a release and without the real key: Actions >
+Release desktop app > Run workflow, any branch, "trial" ticked (or `gh workflow run
+release-desktop.yml --ref <branch> -f trial=true`). It makes a key of its own, and an app of its own
+too, CompanionsTrial, with settings of its own, which can be installed beside Companions and looks for
+updates only on its own computer. It asks for no environment, so nobody has to approve it. It also
+proves that four wrong releases are refused: signed with another key, changed after signing, signed for
+another version, and without the Mac (`scripts/release-trial.mjs`). The result is the run's artifact
+`trial-release-<attempt>`, for three days. What it can't show is what needs the real thing: Apple's
+answer and the draft. In a trial **check** only warns about the environments.
+
+**When a run stops halfway**, its red job says why. Nothing is public before you publish the draft.
+
+- **Start again with "Re-run all jobs"**, never "Re-run failed jobs": that would put files of two
+  attempts into one release, and stops itself for that reason.
+- **A draft called "INCOMPLETE, delete: Companions v0.2.0"** is one whose files didn't all arrive, or
+  didn't come back as they were sent. Delete it on its page, then re-run all jobs. The tag stays.
+- **A draft of this version is in the way**, from an earlier run: nothing is added to it. Delete it, then
+  re-run all jobs.
+- **The draft can't be made**, "Not Found" or "Resource not accessible": probably a file in
+  `.github/workflows/` has changed on `main` since the commit, and GitHub's token may not release that
+  one any more. Release a newer commit.
+- **The commit itself was wrong:** set a new version. A version's tag is never moved.
+- **"signed with another key"**: `TAURI_SIGNING_PRIVATE_KEY` isn't the one that belongs to `pubkey`
+  in `tauri.conf.json`. Put the right one in; never change `pubkey` to fit.
+
+**To keep in mind:**
+
 - **Keep a backup of the private key and its password**, outside the repository. Installed copies
   accept only updates signed with that key: if it is lost, they can never update again, and
   everyone has to download a new installer by hand.
@@ -654,12 +1142,23 @@ location, Apple events to other apps).
   release. Keep the desktop release the latest one: publish any other release (a website bundle,
   say) as a pre-release or with "Set as the latest release" unticked (`gh release create
   --latest=false`).
+- **Without the Developer ID** the Mac app is signed ad hoc and not notarized: the workflow says so (a
+  warning), and the draft's text tells people how to open it anyway (Privacy & Security > Open
+  Anyway). With it, the app and the disk image are notarized and stapled, so it opens without any question.
 - The installer isn't code-signed yet, so Windows SmartScreen warns about it ("More info", "Run
   anyway"). Code signing (Windows, macOS) is separate from the updater's signature, which is always
   required.
 
 **The Developer ID for macOS** needs a membership in the Apple Developer Program. Only the
-account holder can make the certificate. On a Mac:
+account holder can make the certificate.
+
+**Decide first whose name it shows.** The certificate's name and team ID are in every signed app
+and disk image, for good: whoever has one can read them (`codesign -dvv`). For a person's membership that is the
+person's legal name, for an organization's the organization's. Without a decision by the account
+holder no certificate goes into the environment, and releases stay signed ad hoc. (The workflow's
+log shows neither.)
+
+On a Mac:
 
 1. **The certificate.** Keychain Access > Certificate Assistant > Request a Certificate From a
    Certificate Authority: your email, the name "Companions Developer ID", "Saved to disk". That
@@ -677,42 +1176,69 @@ account holder can make the certificate. On a Mac:
    request access), the name "Companions notarization", access **Developer**, Generate. Download
    `AuthKey_<key ID>.p8` (only possible once). The secrets: `APPLE_API_ISSUER` is the Issuer ID
    above the table, `APPLE_API_KEY` the key's Key ID, `APPLE_API_PRIVATE_KEY` the whole .p8 file
-   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize. (An
-   Apple ID works instead: `APPLE_ID`, `APPLE_PASSWORD`, an app-specific password from
-   account.apple.com, and `APPLE_TEAM_ID` from the membership page.)
-4. **The secrets.** GitHub > the repository > Settings > Secrets and variables > Actions > New
-   repository secret, once for each of the five (or `gh secret set APPLE_CERTIFICATE` and paste).
+   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize.
+4. **The secrets.** All five into the environment `release-apple` (Settings > Environments), not into
+   the repository's secrets, or `gh secret set APPLE_CERTIFICATE --env release-apple` and paste.
 5. **Check** the next release's disk image: on another Mac, download it from the draft, open it and
    start Companions from Applications; no question appears. `spctl -a -vv -t open --context
    context:primary-signature Companions_<version>_universal.dmg` and `spctl -a -vv
    /Applications/Companions.app` both say `source=Notarized Developer ID`. Apple's very first
-   notarization can take longer than usual; the job waits up to its hour.
+   notarization can take longer than usual; the job waits up to an hour for each of the two.
 
 ## Debug switches
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind,measure`: `log` prints pointer events, hit regions (by
+  companion, a list of the parts that take clicks),
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
-  input); `away` reports an hour of idle time, so they nap as if nobody were there;
+  input), but not that somebody works; `away` reports an hour of idle time, so they nap as if nobody were there;
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
-  settings window opens behind all others, and the app asks no question (the companions still show).
+  settings window opens behind all others, and the app asks no question (the companions still show);
+  `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each
+  frame began, the pace it was planned at and the power mode that was for, how many ms its parts took (moving, drawing,
+  working out where companions can be clicked, telling the app that, the companions' scripts, deciding on the next one),
+  the pace the weather asked for after it, what there is of the weather (`snow`: the
+  flakes in the air, the heaps that show, and how many pictures of heaps were drawn since it began; null without any), and
+  when each world and each move of the pointer reached the page, and
+  `{"kind":"everyone"}` comes once all of the start have been drawn. What is said as often as a frame comes is then
+  left out (hit regions, where someone on their way is, single moves of the pointer), as with everyone on the screen
+  that would cost more than what is measured. Without the switch nothing is timed.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way. At once on a change, five a second while
+  stands on with that edge, and whether it is on its way; for one a person made also its name and
+  its looks (a checksum of its drawing and colors). At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
+  What becomes of the snowball comes as `{"kind":"ball"}` (`app/ball-log.js`): its state, its place and its size, and on
+  its way how it was let go and how fast it is; at once when its state changes, twenty a second while it moves, and once
+  when it is gone, or put down on the snow as a snowman of the person's own (`put`), with whom it touched. How one that it touched took that is a line `{"kind":"met"}` a second later.
 - `COMPANIONS_DEBUG_DO=<file>`: do what each line added to that file says (tests, below): only
   in a development copy, together with `COMPANIONS_DEBUG=log`, and only if both are there when the
   app starts. The app people install never takes commands.
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
-  the open settings window's page), and `openSettings`, `closeSettings` and `quit` do what they say.
-  Each is logged (`{"kind":"command"}`, with the error if there was one).
+  the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
+  and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say. `quit` is the tray's, so it can be held:
+  then the log says `{"kind":"panel","says_first":…,"held":"quit"}`. `{"do":"stall","ms":15000}` keeps nothing for that long: what
+  is asked for meanwhile about companions, skins, animations and drawings somebody made is done and answered after it, as with
+  a disk that takes its time. It holds once the command is logged, and `{"kind":"stall","over":true}` is its end.
+  In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
+  `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
+  `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
+  (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
+  `{"do":"look"}` tells its title, its notices, what the cards on the open page say (`notes`), what a screen
+  reader was told last (`said`) and whether the system tells the page that nobody can see
+  it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
+  window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
+  events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
+  not switched off, and logs what came of it (`{"kind":"settings_did"}`).
+  Each command is logged (`{"kind":"command"}`, with the error if there was one). Lines added
+  together are done right after each other.
 - `COMPANIONS_DEBUG_CONFIG=<folder>`: keep `settings.json` there instead (tests, a clean start).
 - `COMPANIONS_DEBUG_COMPANIONS=clawd,chrome;terminal`: who is on each monitor at start (primary
   first), instead of the saved list.
@@ -725,12 +1251,14 @@ Environment variables, all off by default:
 - `COMPANIONS_DEBUG_POWER=battery`, `saver`, `mains` or `display-off`, or `=<file>`: pretend that
   power state (the file's text is read every second, so a test can switch; without it, the real
   state).
-- `COMPANIONS_INSET=1`: pixels left uncovered at each monitor's bottom. Covering a monitor
-  exactly makes Windows think a full-screen app runs and hold back notifications.
+- `COMPANIONS_INSET=1`: pixels left uncovered at each monitor's bottom (without it one on Windows, none on a Mac).
+  Covering a monitor exactly makes Windows think a full-screen app runs and hold back notifications.
 - `COMPANIONS_DEBUG_UPDATER=<url>`: read updates from this `latest.json` instead of the latest
   release, also in a copy that isn't installed. Plain http only on this computer (`127.0.0.1`,
-  `localhost`); the signature is checked the same way. An address that can't be used turns
-  updates off for that run.
+  `localhost`); the signature is checked the same way. A copy that isn't an installed one (Windows:
+  not in the folder the installer wrote down; macOS: no app bundle, or a development copy) looks and
+  downloads but doesn't install, and the log says so (`"event":"not installed"`). An address that
+  can't be used turns updates off for that run.
 - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle before an update installs
   (default 300).
 - `COMPANIONS_DEBUG_APPS=0`: no spots inside apps (measurements); a list keeps only some of
@@ -753,6 +1281,8 @@ Environment variables, all off by default:
   permission: Trying it without the permission, above).
 - `COMPANIONS_DEBUG_AX_SETTINGS=0` (macOS): System Settings never opens for the permission; the
   log says when it would have (tests on a Mac in use, where it would come to the front).
+- `COMPANIONS_DEBUG_SOURCE=0`: the menu's link to the source code opens no browser; the log says that it was asked
+  (`{"kind":"panel","source":…,"opened":false}`).
 
 ## The live test
 
@@ -761,7 +1291,95 @@ checks from the debug log where the companions are: that one gets onto a window,
 falls when it closes, the same with the settings window, that every body stays wholly on the screen
 near its top, under a window that covers it and in full screen, that Show me makes a companion travel
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
-long, what the app uses at rest, and that it quits cleanly. It judges positions, never pixels.
+long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
+window has a process of its own, that process has to end within 30 seconds after the window is closed,
+and the check says how much memory it had. It judges positions, never pixels.
+
+The part `made` makes a companion of a person's own and starts the app four times, each time with what
+the start before left. A skin file dropped on the settings window becomes a companion that is saved and
+stands on the screen; it is there again after a restart, with its name and looks; a name still being
+typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
+window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
+next start; and a change made just before Quit is saved. In the
+editor every animation to pick gets its picture, and one that is picked there ("Chases its tail", for
+"Now and then") is in the companion's file after "Use it", and is what the companion on the screen plays,
+to its end, when Show me asks for it; that companion is then deleted. A skin for Bit that is colored when the window closes, in
+the same moment, is on Bit's page as unfinished afterwards; where it can't be saved the window stays open and says so, and closes
+as soon as it can. The apps installed on this computer are in the list of "From an app" with their icons, and the first of them
+has companions to choose from; Safari or Microsoft Edge, dropped on the window, becomes one that is saved and stands on the screen.
+Of the list the results only say counts. The drop is a drop event with a real
+`File` in it, given to the page. Whether the web view hands the page a file dragged from the system has to
+be tried by hand.
+
+The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
+is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
+then, and slows its page's timers. A Pause made meanwhile has to be in the first picture it draws again; from
+the tray it has to come to the front; a name typed before has to be saved when it closes; and what can't be
+saved then has to be named there, in front, but without taking the keyboard or pulling anyone out of full
+screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
+never got out of sight.
+
+The part `unsaved` is about what isn't saved when the settings window closes or the app quits. The app keeps nothing for a
+while (`stall`, above). In that time one unfinished skin gets another name and a second one another color. Then the window is
+closed: it has to stay, to name both with how to close it anyway, and to go when it is closed again; both changes have to be there
+once the app keeps things again. The same with Quit: the app has to be there still, also after the time that Quit takes at most,
+its window has to name both with how to quit anyway, and a second Quit has to end it. Neither is tested when both changes were kept
+before the window could say anything. In every part a Quit that is held is asked for again, and the report says so.
+
+The part `files` is about "Save as a file" (`src-tauri/src/save_as.rs`) with the system's own window for saving, which no other
+test sees. The test opens it from the page of a companion somebody made, types a place into it and presses its buttons:
+
+- one window opens, above the settings window, with the proposed name, also when the button is pressed twice quickly;
+- confirmed into an empty folder, the file is there, equal to the byte to the one the app keeps, and no `.companions-*.tmp`
+  beside it (if it isn't, the check says where there is a new one instead, or that there is none); cancelled, there is none,
+  and the page is as before;
+- over a file that is there the system asks first, and after yes the new text is in it;
+- where nothing can be written the page says so, and what was there is unchanged;
+- while the window is open the companions go on, and a new name typed in the settings is saved;
+- the settings window closes with the system's window open, and opened again it saves (the check says whether the
+  system's window went with it);
+- Quit with the window open ends the app within the 4 seconds above, and one more for the test to hear of it, and the system
+  has written no report about a crash or a hang;
+- the companion, deleted, is in the list of deleted ones after a restart, and comes back with the same file. It is on the
+  screen once it is switched on: whether it was there before, the app only knows until it is started again.
+
+On macOS the helper reads the window through accessibility and types with the real keyboard (Cmd+Shift+G for the folder);
+on Windows it types the whole path into the field for the name, with the real keyboard too, and Enter saves. It never saves
+before it has seen that the place is the one it means. What the system doesn't let it do, or refuses itself in its own
+window, is not tested, never a failure. macOS needs the permission for Accessibility here as for the pointer below. All files go into a
+folder of the test's own, under a name the app doesn't propose. One that ends up in one of the usual folders on Windows
+all the same (Documents, Desktop, Downloads, the home folder, or where the system's window opened) is taken away there, and
+nothing more is saved after that if it was the first one. `saving.log` beside the app's log has everything that was seen of the system's window and
+done to it, with the time. Only on a computer that GitHub lends out one also goes into the Documents folder on macOS, for a
+moment: the report notes whether macOS asks first, and nothing fails for it. In this part there is also a picture of the
+screen for a check that could not be tested (only the first, when the system's window can't be looked at at all).
+
+The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
+somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
+front of one of the test's windows, which counts the clicks it gets. Corners is four small squares far apart: once it
+has rested for 13 seconds (a spot that took clicks goes on taking them for 12), clicks at nine places between and beside
+them have to reach the window behind and no companion, a click on each of the four the companion and not the window (so a
+part that is missing or one too many is found), and a drag that starts there carries it along. The ribbons of the other one swing all the while it stands still. The pointer comes from the side to
+16 squares left of its middle and 8 above its feet, an edge that swings back and forth, and stays there for 20 seconds:
+the log may have one `accept` line in that time, not more, and that one has to say that it takes clicks now. A click
+there goes to whoever is there by the log and to nobody else. A click counts only when it came down and up. A check that
+fails says where it clicked, whether a part of somebody is there by the log, and who got the click. It takes about a
+minute and a half. On macOS a program needs the permission to move the pointer and press its button (Accessibility, for
+whatever started the test), which is asked before each press; without it these checks are not tested, and neither is a
+place where another program's window is in front of the test's.
+
+The part `snow` is about the snowball, with the real pointer, too. It snows on two companions in front of one of the
+test's windows, and one of them makes a ball for the pointer beside it. A press on the ball takes it and the window
+hears nothing of it; let go standing still it falls straight down and lies there;
+set on one that stands in the snow it stays on that one, and can be taken off again; a click right beside it, in the corner
+of the square around it, is the window's; so is a press that begins in the window and goes across the ball and a
+companion, with its release; let go over a companion or at the top of the screen it does not stay at the pointer; swung
+and let go it flies that way; thrown at a companion it shows on that one; pressed into a hill of snow on the window's edge and dragged, a ball comes out
+of it, while the title bar 12 px under that hill still gets its press; and when the snow is switched off while the
+ball is in the hand, it is gone, and the release is nobody's. After each of these the next click on the window has to
+arrive there. A check that needs a ball when nobody makes one within 40 seconds is not tested, nor is the one with two
+balls where no snow lies yet. It takes about two and a half minutes: a hill
+can be pressed into once it has snowed for a good minute.
 
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
@@ -773,7 +1391,7 @@ wherever it lies (`identity.rs`): it never asks to move to Applications, never u
 neither meets an installed copy nor another development copy. `run.mjs` starts no other bundle, and no
 installed copy. The app gets settings of its own too.
 
-It takes the screen and the keyboard focus for some minutes, so away from a test runner it only
+It takes the screen, the keyboard focus and the pointer for some minutes, so away from a test runner it only
 starts with `--take-the-screen`. `--only windows,travel` runs some parts. `--out <folder>` (a new or an
 empty one, or one from an earlier run, which is emptied) gets the report, the logs and a picture of the
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
@@ -781,25 +1399,327 @@ it needs didn't come about on this computer (the window never went full screen, 
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
 runners manage every check.
 
-The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
-part in `tests/live/cast.mjs`, and the windows are `tests/live/windows.swift` and `windows.cs`. All but
-the windows has tests without a desktop: `tests/live-log.test.mjs` on made-up lines, and
+The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs` and the system's window for
+saving in `tests/live/saving.mjs`, how they read
+the log in `tests/live/log.mjs`, who takes
+part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, the folders that files are saved in
+in `tests/live/places.mjs`, the system's reports about crashes and hangs in `tests/live/reports.mjs`, and the windows are
+`tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
+`tests/live-log.test.mjs` on made-up lines, `tests/live-places.test.mjs` on folders, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
-with a good app and then with one thing after another going wrong.
+with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
+engine what is at the places that are clicked.
 
 `.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 
+### How fast the settings window answers
+
+A measurement beside the live test, not a check: how long a click on an entry of the companion list takes, before
+and after a change. The time runs from the click until the companion's page is there with its name and
+its picture, has been drawn, and nothing holds the window up for more than a tenth of a second any more. It
+measures a companion with a big page (a player skin) and one with a small page, each opened for the first and
+for a second time, in four rounds with a fresh start each, taking turns at which state goes first, and gives
+the median and the worst. By hand only:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=settings -f before=<commit> -f after=<commit>
+```
+
+It builds both commits and runs them by turns on the same machine, on macOS and on Windows, and writes the table
+into the run's summary. The commits need the live test's commands (`COMPANIONS_DEBUG_DO` with `drop` and `press`).
+`tests/live/answers.mjs` runs it and says how to do so on a computer of your own, `tests/live/answering.mjs` says what is
+clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
+app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
+
+### The long run
+
+Whether the app is after hours still as small, as quick and as lively as in its first minutes: `tests/live/long.mjs`
+lets the built app live through a person's day in quick motion, two hours unless told otherwise, with six companions.
+Each round of ten minutes begins with less than four in which a lot happens (windows open, move, change their size,
+are covered, minimized and closed; two dozen more come and go quickly, so that a day of two hours has over three
+hundred; in the settings two companions are switched off for two others and back again, with a Show me; a pause; more
+Show mes) and is quiet for the rest. The window that is there all day has a text of 60 lines, which the test's helper
+scrolls every ten seconds, in the quiet part too, without the pointer or the keyboard. A seed makes the day, so the same one can be played
+again. Once a minute it reads the memory and the processor time of the app with all its web views' processes, and in
+each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. At
+GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
+time):
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=app -f minutes=120 -f commit=<40 digits> -f seed=<number>
+node tests/live/long.mjs --app <the app built for the live test> --for 120 --seed 1 --take-the-screen
+```
+
+With `-f steps=weather`, or `--weather`, it snows again and again on such a day: whether something stays of each snowfall,
+and whether somebody gets stuck in one.
+
+**What would make the comparison lie,** and what is done about it:
+- Pages free memory late: theirs goes up for minutes and comes down at once, and a settings window that was closed
+  leaves something behind for a while (in the page process it shares with the overlay on Windows; on macOS its page has
+  a process of its own, gone within a minute in every run so far). So only the quiet stretches are compared, each from
+  two minutes after the last thing that happened, by its median, and only the processes that are there in all of them.
+  The others are counted, and shown with their memory.
+- Each line of a text is a place of its own for the companions, and has a new name after every scroll. Whatever keeps
+  something for each of them grows only while a text is scrolled, and only where the app sees its lines, which is up to
+  the system (a Mac has to be told to let it, under Accessibility, and a runner's isn't). So the report says how many
+  different lines the app named as places, and when it named none, or fewer than one for two scrolls, that this was
+  **not tested**, in its title too.
+- The first time costs memory for good: a companion's design, the settings, a way to travel. So every round has the
+  same things in it, with the same two visitors, and the first round is never compared.
+- What is on the screen decides the load. So all quiet stretches have the same six companions, one window at the same
+  place, and no settings window; one that turns out otherwise, or in which the overlay was paused or silent, is left
+  out, and the report says so. The log that is kept has the lines that show it, from both sides of each change, however
+  short it was (`shown` in `results.json` has their times).
+- A system that is short of memory takes it from whoever rests: a page's resident memory can shrink to a tenth while
+  it needs as much as ever. So it is the physical footprint on macOS and the private bytes on Windows that count.
+  (They are not the numbers of the tables above, which are of resident memory.)
+- What else runs on the computer isn't in the app's processor time, but slows it down. The report shows how busy the
+  whole computer was beside it.
+- Windows counts processor time in ticks of 1/64 s, for whoever works just when one comes, and can miss much of what
+  is done in shorter pieces (a run with 37 frames a second said 2 % of a core, where the 2.5 ms measured for a frame,
+  `app/pacing.js`, would make 9 %). So there the processor's cycles are read. How many of them make a second is
+  measured: the registry has one number for good, and a processor runs faster or slower than that. Before the first
+  sample and after each round (in the runs below: before and after each start of the app, and in each turn) the test's
+  helper keeps a thread at work for a second and counts its cycles, and a sample goes by the times just before and after
+  it. The report has what was measured beside what the registry says. When it can't be told, no share of a core is told
+  either: "not known", and nothing is compared by it.
+- A runner isn't a person's computer: its screen, its graphics and its processor are a virtual machine's. The numbers
+  of a run are there to be compared with each other, not with another system's or with those above.
+- The debug log is on, a few lines a second. It costs a little, and what grows with it has to be looked for without it
+  too.
+
+**What counts as a finding** (exit code 1, and a red job):
+- *Memory* that is higher in the last third of the quiet stretches than in the first by more than 15 MB (as much as it
+  goes up and down by itself) and more than 5 MB an hour (40 over a working day); *processor time* by more than a
+  quarter and 3 % of a core; four *processes* more. And it has to be three times what chance does to such a
+  difference, told from the steps between one stretch and the next: when it isn't, the report says that it can't be
+  told. It also says how much growth it would have noticed, so "nothing found" isn't more than it is. Under 50 minutes
+  nothing is compared.
+- The overlay's page process or WebView2's own ended, the page started again or said nothing for a minute, the app is
+  gone or doesn't quit cleanly.
+- A companion that is gone for 20 s, not drawn for a minute, on its way to the same place for three, on the same spot
+  for ten (awake ones go somewhere about every 20 s), or off the screen for 5 s at rest or 10 s on its way. (Up to a
+  third of one that rests, for up to 30 s, is only told: what some do beside the edge takes a tail or an arm past it.)
+- An error in the log, a switch, the settings window or a pause that didn't do what it should, a Show me without an
+  answer.
+
+The run's summary has it all with a line for each round; the artifact has every sample (`results.json`) and what
+matters of the log. The day and its playing are `tests/live/day.mjs`, the comparison, the limits and the report
+`tests/live/growth.mjs`, whose processes are the app's `tests/live/processes.mjs`; `tests/live-long.test.mjs` tests
+them with made-up numbers and with whole days on the made-up desktop, where one thing after another goes wrong.
+
+### With many companions
+
+What the app needs with more and more companions, and what somebody at the computer would notice of it:
+`tests/live/many.mjs` starts the built app with 1, 5, 20, 50 and all of them, about five minutes each. The same number
+is always the same companions, spread over the whole list (every so-manieth of `companions/index.json`), so a few are
+of many kinds already; `tools/soak/crowd.mjs`, which measures the page alone, takes the same. Once everybody is there
+and 20 s have passed, three minutes are measured in which nobody touches the computer, and one in which the pointer
+moves about and then a window is dragged around with it. The same is done before that without the app. At GitHub, on
+macOS and Windows, or on a computer nobody uses meanwhile (it moves the pointer and takes the keyboard):
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f commit=<40 digits> [-f steps=1,5,20,50,all]
+node tests/live/many.mjs --app <the app built for the live test> --steps 1,5,20,50,all --take-the-screen
+```
+
+The run's summary is one table for each system, with the difference from one number to the next, for each companion more.
+Where the larger number isn't the smaller one and some more (of 20 only 10 are among the 50), the report says that this is
+the difference between two casts, and not what one more of them adds:
+- memory and processor time, by kind of process, read as in the long run;
+- the same of the system's own compositor (WindowServer on macOS, dwm.exe on Windows), which puts all windows together into
+  one picture: what a transparent window over the whole screen costs is often its work, in none of the app's processes. It
+  works for every program, so it stands apart, is never added to the app's, and is there without the app too. macOS says of
+  its memory only what is resident. Where it can't be read, the table says so;
+- the frames that came of those that were wanted. How many are wanted depends on what goes on (`app/pacing.js`), so it is
+  counted from one frame to the next, from the pace each was planned at in the power mode of that moment, and never more
+  than `COMPANIONS_DEBUG_FPS` allows;
+- for each pace (from 60 a second down to 3) its share of the time, the frames that came at it and how much of that time
+  the page worked (by the clock), as one companion that moves fast has all of them drawn 60 times a second; and how many
+  frames less it would be if 30 were the most;
+- how much later than planned a frame came, and how long the page's scripts worked on one, by part. What the system does with
+  the picture after that is not in it, but in the processes' time;
+- how late a move of the pointer and of a window reached the page, from the moment the test made it;
+- what another program notices: the test's own window wants to be drawn anew every 33 ms, and notes how late its turn comes
+  and when it is drawn (on Windows: when the picture is on the screen, which even without the app takes up to a frame).
+
+A stall has a line of its own: each time no frame came for more than half a second although one was wanted sooner (a pause,
+a screen with nobody on it and the wait of a slow pace are none). It says when, for how long and during what; whether the
+page's own code ran meanwhile (moves of the pointer, changes of windows, its timer) or stood still although some of that
+was due, or worked on one frame all the time; and by how much the test's own window was late then, as the whole computer
+may have been. It is told and not red. The run with snow has the same lines; the long run can't, as its page doesn't time
+its frames.
+
+Compare the numbers of one run with each other, and with the column without the app: a runner is a virtual machine with
+few processors, and the next one may be a quarter slower under the same name. So never set two runs beside each other; each
+report says how long the same piece of work took its computer. Two versions are compared in one run (next part). A page's clock counts in whole milliseconds on macOS, so there one frame's work is
+rough and only the average is right. The debug log is on. In it where everybody is comes once a second, which
+is more to say the more there are.
+
+No number is too much yet. Red is only what is wrong with any number of companions: one that never comes (in two minutes) or
+goes missing, an error, a page that starts again or says nothing for a minute, an app that is gone or doesn't quit
+cleanly. The artifact has the numbers (`results.json`), for each number of companions all that was noted
+(`with-5.json`) and what matters of the log with every frame's times (`with-5.log.jsonl`). The playing is
+`tests/live/steps.mjs`, the numbers and the table `tests/live/lag.mjs`; `tests/live-many.test.mjs` tests both with made-up
+numbers and on the made-up desktop. What it has in common with the long run is `tests/live/unattended.mjs`.
+
+### Two versions with many companions
+
+Whether a change made the app need more or less: the same `tests/live/many.mjs` with a second build of the app. Both are
+built in one job and live on the same machine in turns, with each number of companions earlier, later, later, earlier, so
+that a machine that gets faster or slower meanwhile favors neither. The companions are the same (only those both versions
+know), and so are the ways of the pointer and the window; what the companions do by themselves is chance, as the app has
+no seed. Each start is shorter than with one version, two minutes with nobody at the computer and 40 seconds with the
+pointer, about a quarter of an hour for each number:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f against=<the earlier commit, 40 digits> -f commit=<the later one> [-f steps=5,20,50,all]
+node tests/live/many.mjs --app <the later app> --against <the earlier one> --take-the-screen
+```
+
+In these runs everybody is kept awake, so somebody is always moving and the frames come anyway: what a version saves while
+they rest doesn't show. For that there is `--at-rest` (`-f steps=rest:5,20`): nobody is at the computer and the behavior is
+Background, so all of them nap until the pointer moves. It works without `against`, too.
+
+The summary has a table for each number of companions: both turns of each version, the difference of the turns beside each
+other, how far two turns of the same version lie apart, and the difference. One that isn't more than that "can't be told".
+Of those that are, about one in five is still chance (four numbers aren't many), so what differs with at least three
+numbers of companions, always in the same direction, stands above the tables: believe that. No difference is too much.
+Red is what the later version does wrong, as above; what the earlier one does is only told. Both have to know
+`COMPANIONS_DEBUG=measure`; where the earlier one's page doesn't time the click areas by themselves, they count as drawing
+for both. The rules are in `tests/live/pairs.mjs`, tested by `tests/live-pairs.test.mjs`.
+
+### While it snows
+
+Whether somebody with about five companions notices in the computer's speed that it snows: the same `tests/live/many.mjs`
+with `weather` in place of the numbers. Five companions (those of `5`) are on the screen, the app is started once, and the
+settings window switches the weather in turns: none, it falls, it lies, none, falls, lies, none, falls, none, about five
+minutes each. (The third snowfall is there for the memory: whether what the second one left behind goes on growing.)
+Turns and not two starts, because a runner's speed changes within an hour. All of it once with everybody awake, and once at
+rest: nobody is at the computer (without `awake` in COMPANIONS_DEBUG), the behavior is Background, all of them nap, and the
+snow alone keeps the frames up. About two hours in all, or 45 minutes with `snowfall`, which is only what falling snow costs
+at rest: twice when nobody has touched anything for three minutes (`alone`: that is what the flakes cost), and once right after
+a touch, when everybody stays up to play in it for whoever watches:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f steps=weather -f commit=<40 digits>
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f steps=snowfall -f system=windows -f commit=<40 digits>
+node tests/live/many.mjs --app <the app built for the live test> --steps weather --take-the-screen
+```
+
+Each turn begins with a touch of the mouse and the settings window open for a moment, also where nothing is switched. It
+counts from 75 s later on, for three minutes; "it lies" begins five minutes after the last flake, when the snow has settled. How often is set to Rarely, and
+the snow is switched on when no shower would come by itself before it has fallen and lain.
+
+Two settings of the system decide how many flakes there are, so the report says what they were:
+- whether the system shows animations. Where it doesn't, the page is told that less motion is wanted and makes about a third
+  of the flakes. As all of them are to be measured, the run switches the animations on before the app starts and off
+  again at the end (on Windows without writing it to the profile): only on a machine GitHub lends out
+  (`lentOut()` in `tests/live/unattended.mjs`), never on somebody's own computer. Where they stay off, the report and its
+  title say that what all the flakes cost is **not measured**;
+- how long ago the last input was, right before and right after the test touches the mouse. If the touch doesn't count,
+  it is over ten minutes at rest, and the app makes no flakes: then the falling turns there are **not measured**, which is
+  no finding. Awake it doesn't matter, as `awake` reports no idle time.
+
+On a computer that others need now and then, the run can be made of shorter series that give way:
+
+```sh
+node tests/live/many.mjs --app <the app> --steps weather --turns off,falling,lying,off --runs awake,awake,resting --free <folder> --take-the-screen
+```
+
+`--runs` are the series, each a start of the app of its own, and `--turns` what is played in each. While anything is in the
+folder of `--free` (hidden files don't count), somebody else needs the computer. The run looks before the app starts and
+before each turn, not in the middle of one, so it can take five minutes until it gives way. Then it quits the app, closes its
+own window, looks every 20 s, and begins the series anew once the folder is empty. The turns it had played still count when
+one without weather came before them. After four hours no turn begins any more, and the report says which series are missing.
+It also says how often it gave way and for how long. What is so in every turn of its kind, over all series, and more than
+once is a finding. What a whole snowfall leaves behind in memory is only looked at in a series with two of them. Except on
+Windows, which has none, the table has the computer's load average as each turn begins to count and at its end.
+
+Whatever ends a run, an error or Ctrl-C too, the app, the test's window and caffeinate end with it. Only a run that is killed
+outright (`kill -9`) leaves the app behind.
+
+On a Windows machine that GitHub lends out there is also one picture of the whole screen in the artifact
+(`falling-snow.png`), from the first turn with falling snow. It is taken before that counts, as taking it is work for the computer.
+
+The table is the one above with a column for each turn. Falling and lying have the difference to the turn without weather
+before them and to the one after them in brackets. The load is that of the middle one of the three minutes, and only
+processes that are there in every turn count. More rows say what the weather did, from the log (`measure`): how many frames came
+because of it, what pace it asked for after how many frames, the flakes in the air, the heaps that lie, how often a heap's
+picture was drawn, and how many companions slept.
+
+Red, whatever the computer:
+- in one of the turns the weather wasn't what the turn is about: no flake though it was switched on (the message names what
+  keeps the app from it), no snow that lies, or still some after it was switched off; or "The weather ended" in the log;
+- a frame that came because of the weather while the snow lies;
+- a picture of a heap drawn while nothing changes, or more than 4 a second of one that grows. (Lying snow is drawn again for
+  who walks, lands or digs in it: awake that is told and not judged, at rest nobody does.)
+- a pace over 30 frames a second asked for by the weather.
+
+And, as it is measured, only when it is so every time and more than once (what is so once is told in a line):
+- awake, falling costs over a quarter more of a core than the turn without weather before it, the app or the compositor. At
+  rest that is told and not judged: there every frame is the snow's;
+- lying snow costs more than the turn without weather before it, by more than two such turns differ from each other;
+- the app's memory is over 10 MB higher than in the turn without weather before it, or over 35 MB higher after the third
+  snowfall than after the second. (The page's place for what it soon throws away doubles once, by up to 32 MB, at any time.
+  Whether a little stays of each snowfall, a long run with snow says.)
+A difference of less than half a percent of a core, or a twentieth of the load, counts as none.
+
+What is wrong with any number of companions is red here too. The playing is `tests/live/snow.mjs`, the numbers, limits and
+the table `tests/live/snowcost.mjs`; `tests/live-snow.test.mjs` tests both on the made-up desktop, with an app that breaks each
+of these once.
+
+### A press over something of ours
+
+A measurement as well: what the overlay does to the windows below where it takes presses and no companion is, as with a
+snowball. A plain box on the overlay stands for that. Two programs of the test's own have a window each, and it is tried
+what becomes of what a person does over the box:
+
+- **T1** Somebody types in the window in front while the box is pressed and dragged for three seconds: does every letter
+  arrive, and does the same window stay in front? The same press without the box has to change something, or the table says
+  that nobody can tell.
+- **T2, T3** The wheel and a second right click, to the first of which the box gives way (`lets`, `runtime/README.md`): how much of it reaches the
+  window behind.
+- **T5** From how far outside a window its size can be changed, by really dragging there (on Windows also at 150 %).
+- **T6, T7** How long the old place still takes presses after the pointer left the box, and after its window moved: with a box that
+  gives way and, to compare, with one that doesn't. Who got the press is said, also when it was neither of the test's windows.
+- **T4, T8** The pointer's shape over the box, and a floating window (which the box leaves its place, where the page is told of it) and an open menu at the
+  same place.
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=press [-f commit=<all 40 digits>] [-f steps=T1,T6]
+```
+
+It takes under twelve minutes after the build, on macOS and on Windows, and writes a table into the run's summary. What a system
+doesn't allow is in it with the reason. Red is only an app or a script that broke. `tests/live/pressing.mjs` runs it and says how
+to do so on a computer of your own, `tests/live/presses.mjs` says what is done, `tests/live/pressed.mjs` what the numbers mean, and
+`tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
+`tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
-  idle), hit regions, the moves between monitors, a click that opens the settings and the
+  idle), hit regions (the parts of each companion that take clicks, sent when they change; Clicks in
+  `runtime/README.md`), the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
-- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
+- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it. `app/ball-log.js`: the same for the
+  snowball (tested in `tests/ball-log.test.mjs`). `app/timing.js`: what each frame costs, for measurements (tested in
+  `tests/timing.test.mjs`).
+- `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
+  tested in `tests/by-hand.test.mjs`).
+- `app/regions.js`: the parts that take clicks as the app gets them (tested in `tests/regions.test.mjs`; the page with a thing
+  on it in `tests/things.test.mjs`).
+- `app/lease.js`: how the page tells the app where it takes clicks, and that it still lives (tested in `tests/lease.test.mjs`).
+- `app/hand.js`: what is in the hand, as page and app speak of it (tested in `tests/hand.test.mjs`, in every order of events).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `app/ahead.js`: where a window that moves will be when the next picture is on the screen. The page's world has it there, with
+  the places on it, so companions on it, their things, bubbles and clicks and its snow go along with it instead of trailing
+  32 ms behind (tested in `tests/ahead.test.mjs`, with drags looked at 60 times a second).
+- `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
@@ -808,21 +1728,38 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`).
 - `app/store.js`: every page's view of the settings store.
+- `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
+  `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
+  before its window closes (tested in `tests/closing.test.mjs`); `app/tracked.js`: somebody's skins and
+  animations as the menu gets them, so that a closing window waits for what is asked of them (tested in
+  `tests/tracked.test.mjs`). `tests/made.test.mjs` tests all of it
+  together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
+  the drawings somebody still works on, `tests/drawing.test.mjs` coloring one in the window, and
+  `tests/skins.test.mjs` a skin for one, and `tests/animations.test.mjs` an animation.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
+- `src-tauri/src/kept.rs`: a folder of files a person made, and all that can become of one of them. Two use it:
+  `src-tauri/src/made.rs`, the companions, skins and animations: what such a file is, their limits, and the commands
+  (tested, with a table of what each command does with whatever lies there), and `src-tauri/src/drafts.rs`, the drawings
+  somebody still works on, and their commands (tested). What becomes of the deleted ones is tested in
+  `src-tauri/src/deleted_tests.rs`, with a clock of its own.
+- `src-tauri/src/save_as.rs`: a made one saved as a file where the person says: the proposed name, writing it there, and
+  the system's window (all but the window tested).
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
-  (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
+  (`transfer.rs`), whose the pressed button is and what is in the hand (`press.rs`), where a page takes clicks and for how long
+  (`lease.rs`), when the person last worked (`work.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
-  back when the settings window closes (`mod.rs`), where the app bundle is (`place.rs`: the build
+  back when the settings window closes (`mod.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build
   output, Applications, a read-only volume, translocation), moving it into Applications
-  (`moving.rs`), the Accessibility permission (`accessibility.rs`: whether it is given, asking
+  (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
+  to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
   for it, the offer). `src-tauri/Info.plist` (no
-  Dock icon) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
+  Dock icon, the app's languages) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
 - `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one
   module per system behind the same functions (`mod.rs` documents them; `windows.rs` and
@@ -844,11 +1781,15 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
 - `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
-- `src-tauri/src/updater.rs`: updates: looking, downloading, the quiet moment, installing.
+- `src-tauri/src/texts.rs`: what the app writes itself, in the app's language (tested, also in
+  `tests/texts.test.mjs`); `texts/keys.rs`: which texts those are.
+- `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
+  test switches. `updates.rs`: the update that waits, and when it may be installed (tested without a
+  network). `starts.rs`: whether the last starts went well (tested).
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
   itself, or a development copy with an identity of its own), decided once at start.
-- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, Start with
-  Windows on uninstall).
+- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, its language for
+  the uninstaller, Start with Windows on uninstall).
 - `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), `LICENSES.txt`
   among it; `scripts/crate-licenses.mjs`: the Rust crates in the app and their license texts, for a
   build of the app (`--crates`); `src-tauri/licenses/` has the texts of the crates published without
@@ -859,8 +1800,13 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   the website's favicon; `--template` prints the menu bar's one-color rows for `macos/mod.rs`.
   `tests/icons.test.mjs` checks the files match the drawing. The Windows tray takes the .ico's
   picture for the screen's small icon size (`tray.rs`), so it stays sharp.
-- `scripts/latest-json.mjs`: the release's `latest.json` from its updater signatures (the release
-  workflow; tested in `tests/latest-json.test.mjs`).
+- A release's scripts, for the release workflow: `scripts/verify-update.mjs` (is this update one an
+  installed copy takes?) and `latest-json.mjs`, which checks every update with it first;
+  `release-files.mjs` (which files a release has, and how they go from job to job),
+  `release-check.mjs`, `release-build.mjs`, `release-mac.mjs`, `release-sign.mjs`, `release-draft.mjs` and
+  `release-trial.mjs`, one for each thing a job does (Releasing, above). Each has its tests in `tests/`, with
+  keys, files and a GitHub made up in `tests/release-fixtures.mjs`; `tests/release-workflow.test.mjs`
+  reads the workflow itself: which job gets which secret, and what else runs there.
 - `src-tauri/src/geometry.rs`: the one rectangle type.
 - `capabilities/overlay.json` and `capabilities/settings.json` allow each page only the commands
   it uses.

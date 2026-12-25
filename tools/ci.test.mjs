@@ -15,6 +15,7 @@ test('what a file can change', () => {
   assert.equal(of('desktop/src-tauri/src/lib.rs'), 'code,desktop');
   assert.equal(of('desktop/src/Grüße "neu".rs'), 'code,desktop');
   assert.equal(of('web/embed.js'), 'code,web');
+  assert.equal(of('tools/skin/test-skins.mjs'), 'code,web,desktop');
   assert.equal(of('web/embed.js', 'preview/main.js'), 'code,web,gallery');
   for (const all of ['engine/acts.js', 'companions/bit/design.json', '.github/workflows/test.yml', 'tools/ci.mjs', 'something/new.txt', 'package.json']) assert.equal(of(all), AREAS.join(), all);
 });

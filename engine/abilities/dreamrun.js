@@ -22,11 +22,11 @@ const CLOUD = ['..WWWWW...WWW..', '.WWWWWWWWWWWWW.', 'WWWWWWWWWWWWWWW', 'WWWWWWW
 const PUFFS = [[[-1, -2, '#FFFFFF'], [0, -2, '#FFFFFF'], [-1, -1, '#DDE4EE'], [0, -1, '#DDE4EE']], [[0, -1, '#FFFFFF']]];
 
 function dreamProp(me, nap) {
-  const d = { kind: 'dream', owner: me, drawFront(now) {
+  const d = { kind: 'dream', redraw: now => (now > nap.from ? 'active' : me.sleeping && 'calm'), owner: me, drawFront(now) {
     const t = (now - nap.from) / DREAM;
     if (t < 0 || t > 1 || me.alpha <= 0) return;
     const s = me.s, k = Math.max(1, Math.round(s * 0.7)), ctx = env.ctx, a = ctx.globalAlpha;
-    const x = me.x + me.face * 7 * s, y = me.y - 11 * s, w = Math.floor(now / 500) % 2;
+    const x = me.x + me.face * 6 * s, y = me.y - 9 * s, w = Math.floor(now / 500) % 2;
     ctx.globalAlpha = a * clamp(Math.min(t * 6, (1 - t) * 6), 0, 1);
     blit(PUFFS[1], x, y, k, now, null);
     blit(PUFFS[0], x + me.face * 2 * k, y - 2 * k, k, now, null);
@@ -45,7 +45,7 @@ export default {
   label: 'Turns round three times and dreams',
   sleep: {
     // No z's while it dreams: the cloud is up there.
-    zeds: me => { const n = naps.get(me); return n && clockNow() - n.from < DREAM && clockNow() > n.from ? false : { x: me.x + me.face * 6 * me.s, y: me.y - 9 * me.s }; },
+    zeds: me => { const n = naps.get(me); return n && clockNow() - n.from < DREAM && clockNow() > n.from ? false : { x: me.x + me.face * 5 * me.s, y: me.y - 7.5 * me.s }; },
     async fallAsleep(g) {
       const me = g.me, s = me.s;
       if (!me.design.body.side?.variants?.nap1) return;

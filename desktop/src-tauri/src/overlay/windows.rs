@@ -17,21 +17,23 @@ use ::windows::Win32::UI::HiDpi::GetDpiForWindow;
 use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2};
 use ::windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHQueryUserNotificationState, SetWindowSubclass};
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetClientRect, GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowRect,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_TOPMOST, MA_NOACTIVATE,
-    STYLESTRUCT, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    GetClassNameW, GetClientRect, GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_NOTOPMOST,
+    HWND_TOP, HWND_TOPMOST, MA_NOACTIVATE, STYLESTRUCT, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
     SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_EX_APPWINDOW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller3, ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
 };
+use webview2_com::ProcessFailedEventHandler;
 use ::windows::core::Interface;
 
-use super::{Pointer, Rect};
+use super::{buttons, Pointer, Rect};
 
 const CLICK_THROUGH: u32 = WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
 const SUBCLASS_ID: usize = 0xC0_4E;
@@ -94,6 +96,31 @@ pub fn show_behind(window: &WebviewWindow) {
     }
 }
 
+/// Brings an ordinary window of ours in front of all others, minimized or not, without activating it. With `behind`
+/// it goes right behind that window instead, in front of the rest. (Restoring a minimized window without activating
+/// it gives it its normal size, also when it was maximized before.) On the window's thread (the main thread).
+pub fn raise_quietly(window: &WebviewWindow, behind: Option<u64>) {
+    let Ok(hwnd) = window.hwnd() else { return };
+    let hwnd = HWND(hwnd.0);
+    let place = |after: HWND| unsafe {
+        let _ = SetWindowPos(hwnd, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    };
+    // SAFETY: window calls with a live window of ours; `behind` may be gone, which fails harmlessly.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+        match behind.map(|id| HWND(id as usize as *mut _)) {
+            // (Right behind an always-on-top window it would be always on top too.)
+            Some(front) if GetWindowLongPtrW(front, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 => place(HWND_TOP),
+            Some(front) => place(front),
+            // Windows lets a program in the background bring its window in front of the one in use only this way: into
+            // the always-on-top windows and out again.
+            None => [HWND_TOPMOST, HWND_NOTOPMOST].into_iter().for_each(place),
+        }
+    }
+}
+
 /// Makes the window an overlay covering exactly `bounds` and shows it without activating it.
 /// Must run on the window's thread (the main thread), before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
@@ -149,6 +176,34 @@ pub fn memory_low(window: &WebviewWindow, low: bool) {
                     let _ = webview.SetMemoryUsageTargetLevel(level);
                 }
             }
+        }
+    });
+}
+
+/// Tells `ended` when the process of the window's page ended, and loads the page again if that says so. (macOS: `lib.rs`.) With the
+/// whole browser gone the webview can't load anything any more: then the page is only lost, until the app starts anew.
+pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool + 'static + Send) {
+    let of = window.clone();
+    let _ = window.with_webview(move |webview| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |core, args| {
+            let mut kind = Default::default();
+            // SAFETY: COM calls on the webview's own (main) thread, inside its event, with what the event brought.
+            unsafe {
+                if let Some(args) = args {
+                    args.ProcessFailedKind(&mut kind)?;
+                }
+                let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+                let again = (gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) && ended(&of);
+                match core {
+                    Some(core) if gone && again => core.Reload(),
+                    _ => Ok(()),
+                }
+            }
+        }));
+        let mut token = 0;
+        // SAFETY: as above, with its live controller.
+        unsafe {
+            let _ = webview.controller().CoreWebView2().and_then(|core| core.add_ProcessFailed(&handler, &mut token));
         }
     });
 }
@@ -338,10 +393,8 @@ pub fn should_raise(native: &Native, active: u64, area: Rect, taskbars: &[u64]) 
     }
 }
 
-fn buttons_down() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
-        .iter()
-        .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16 & 0x8000 != 0)
+fn buttons_down() -> u8 {
+    buttons([VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].map(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16 & 0x8000 != 0))
 }
 
 fn cursor() -> Option<(i32, i32)> {
@@ -350,10 +403,10 @@ fn cursor() -> Option<(i32, i32)> {
     Some((pt.x, pt.y))
 }
 
-/// The cursor in physical pixels (the app is per-monitor DPI aware) and the button state.
+/// The cursor in physical pixels (the app is per-monitor DPI aware) and the buttons that are down.
 pub fn pointer() -> Option<Pointer> {
     let (x, y) = cursor()?;
-    Some(Pointer { x, y, pressed: buttons_down() })
+    Some(Pointer { x, y, buttons: buttons_down() })
 }
 
 // ---------- measurements ----------

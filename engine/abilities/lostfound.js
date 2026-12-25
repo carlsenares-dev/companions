@@ -17,14 +17,14 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, sameSurface, asOne } from './company.js';
+import { free, sameSurface } from './company.js';
 import { roomBeside } from './roombeside.js';
 import { gather } from './dansemacabre.js';
 import { FINDS, findOf, show, thingProp, tummy, mouth, drops } from './goo.js';
 
 const AGAIN = 3 * 60000;         // it gives something back at most once in this long (ms), at normal activity
 const LOST = { skeleton: 'bone', zombie: 'button' };     // what they've lost
-const GAP = 26;                  // from it to a friend (its pixels)
+const GAP = 22;                  // from it to a friend (its pixels)
 
 const another = (...not) => pick(Object.keys(FINDS).filter(n => !not.includes(n)));
 
@@ -101,7 +101,7 @@ export async function giveBack(gA, gB) {
   standHere(A); standHere(B);
   const base = B.anchor && baseOf(B.anchor), q = base?.geom();
   if (!q || !fits(A, base)) return alone(gA);
-  const lo = q.x1 + 10 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 10 * s;
+  const lo = q.x1 + 8 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 8 * s;
   const from = Math.sign(A.x - B.x) || 1, side = [from, -from].find(k => B.x + k * GAP * s >= lo && B.x + k * GAP * s <= hi);
   if (!side) return alone(gA);
   b.eyes = side > 0 ? 'right' : 'left';
@@ -187,7 +187,7 @@ export default {
     const me = g.me;
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.gaveBackAt ?? -Infinity) > AGAIN * gatherings().wait;
-    const visit = asOne(([gA, gB]) => giveBack(gA, gB));
+    const visit = ([gA, gB]) => giveBack(gA, gB);
     let gone = due && await gather(g, Object.keys(LOST), 1, visit);
     if (!gone && due && me.anchor && chance(0.6)) {            // nobody it has something for: is it anyone else's?
       const other = cast.find(o => free(me, o));
