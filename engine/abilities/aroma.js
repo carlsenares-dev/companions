@@ -121,8 +121,8 @@ export async function sniffed(g, gO) {
 // Alone: it rises in a lazy S over the mug, and Mocha breathes it in.
 async function forItself(g) {
   const me = g.me, p = me.pose, s = me.s;
-  const path = t => { const a = brim(me); return { x: a.x + Math.sin(t * Math.PI * 1.6) * 8 * t * s, y: a.y - 24 * t * s }; };
-  const scent = scentProp(me, path, () => 34 * s);
+  const path = t => { const a = brim(me); return { x: a.x + Math.sin(t * Math.PI * 1.6) * 7 * t * s, y: a.y - 20 * t * s }; };
+  const scent = scentProp(me, path, () => 28 * s);
   try {
     p.eyes = 'up';
     await animate(1500, g, t => { scent.to = t; });

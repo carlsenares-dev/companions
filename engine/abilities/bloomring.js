@@ -17,7 +17,7 @@ import { hurried } from './souls.js';
 
 // Down into the ground at her feet, among a ring of flowers (ms), and they wilt after her.
 export async function sinkAway(g, ledge, ms = 1200) {
-  const me = g.me, s = me.s, p = me.pose, blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 9, grow: 300, stagger: 240 });
+  const me = g.me, s = me.s, p = me.pose, blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 8, grow: 300, stagger: 240 });
   try {
     p.eyes = 'down';
     await wait(560, g);
@@ -36,7 +36,7 @@ export async function sinkAway(g, ledge, ms = 1200) {
 export async function riseUp(g, ledge, ms = 1100) {
   const me = g.me, s = me.s, p = me.pose;
   me.sink = 1;
-  const blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 9, grow: 300, stagger: 240 });
+  const blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 8, grow: 300, stagger: 240 });
   try {
     await wait(520, g);
     Object.assign(p, { eyes: 'closed', armL: 'down', armR: 'down' });

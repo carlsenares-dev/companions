@@ -15,19 +15,19 @@ const naps = new WeakMap();              // companion -> { q, dark, t0 }
 
 const heap = t0 => (b, i, now) => {
   const t = now - t0, breath = Math.sin(t / BREATH * Math.PI * 2);
-  if (i === 0) return { x: MID, y: 12.6 - 0.3 * breath, r: 3.1 + 0.3 * breath, w: 1.4 };
-  if (i === 1) return { x: MID, y: 16, r: 2.2, w: 2.3 };
+  if (i === 0) return { x: MID, y: 8.1 - 0.25 * breath, r: 2.5 + 0.25 * breath, w: 1.35 };
+  if (i === 1) return { x: MID, y: 11.5, r: 1.5, w: 2.2 };
   if (i === 4) {                          // the dream
     const u = (t % DREAM) / DREAM, up = u > 0.55 && u < 0.95 ? Math.sin((u - 0.55) / 0.4 * Math.PI) : 0;
-    return { x: MID + 3.4 - 2.4 * up + 0.4 * Math.sin(t / 700), y: 14 - 9.6 * up, r: 1.25 };
+    return { x: MID + 2.4 - 1.8 * up + 0.3 * Math.sin(t / 700), y: 10.4 - 7.4 * up, r: 0.95 };
   }
-  return { x: i === 2 ? MID - 4 : MID + 4, y: 14.2, r: 1.6 };
+  return { x: i === 2 ? MID - 2.6 : MID + 2.6, y: 10.4, r: 1.15 };
 };
 
 export default {
   label: 'Cools down',
   sleep: {
-    zeds: me => glassPoint(me, MID + 5, 0),
+    zeds: me => glassPoint(me, MID + 4, 0),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       standHere(me);

@@ -36,7 +36,7 @@ function lineProp(me, a, b) {
     if (!L.pegs) return;
     const ctx = env.ctx, s = me.s, { x, y } = at(), dir = Math.sign(b.x - a.x) || 1, base = ctx.globalAlpha;
     ctx.globalAlpha = base * L.alpha;
-    for (const c of [-me.face * 6, me.face * 0, -dir * 13]) {          // its two, and the one for its twin
+    for (const c of [-me.face * 5, -me.face * 1, -dir * 10]) {          // its two, and the one for its twin
       const X = Math.round(x / s + c) * s, Y = Math.round(y / s) * s;
       ctx.fillStyle = PEG[0]; ctx.fillRect(X, Y - s, s, 4 * s);
       ctx.fillStyle = PEG[1]; ctx.fillRect(X + s, Y - s, s, 4 * s);
@@ -47,7 +47,7 @@ function lineProp(me, a, b) {
   return L;
 }
 
-const drip = me => fx.emit({ kind: 'square', x: me.x + rand(-2, 7) * me.face * me.s, y: me.y - me.jump, vy: 6 * me.s, g: 90 * me.s, life: 420, size: 0.8, color: '#8FD0EE', fade: 0.7 });
+const drip = me => fx.emit({ kind: 'square', x: me.x + rand(-2, 5) * me.face * me.s, y: me.y - me.jump, vy: 6 * me.s, g: 90 * me.s, life: 420, size: 0.8, color: '#8FD0EE', fade: 0.7 });
 
 export default {
   label: 'Travels on a washing line',
@@ -61,7 +61,7 @@ export default {
     p.eyes = 'up';
     await wait(260, g);
     const up = y => Math.max(y, (tall + LIFT + 2) * s0);               // (never strung up above the screen)
-    const a = { x: x0 - dir * 18 * s0, y: up(y0) - (tall + LIFT) * s0 }, b = { x: to.x + dir * 18 * s0, y: up(to.y) - (tall + LIFT) * s0 };
+    const a = { x: x0 - dir * 15 * s0, y: up(y0) - (tall + LIFT) * s0 }, b = { x: to.x + dir * 15 * s0, y: up(to.y) - (tall + LIFT) * s0 };
     const line = lineProp(me, a, b);
     try {
       // The line's strung, and the pegs come down on it.

@@ -23,7 +23,7 @@ import { squish, turn, wobble } from './bounce.js';
 import { cubeOf, littleCube, lookOf } from './voxelcube.js';
 
 const AGAIN = 2.5 * 60000;       // a friend at most once in this long (ms), at normal activity
-const N = 7;                     // a little voxel's size, its pixels
+const N = 5;                     // a little voxel's size, its pixels (two side by side are as wide as its front)
 const UP = 2;                    // how many little voxels high it stacks itself alone
 
 // It rocks a little, balancing, for ms.

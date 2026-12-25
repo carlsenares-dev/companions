@@ -13,22 +13,21 @@ import { lieDown, getUp } from './snooze.js';
 
 const TURF = { g: '#7DB865', G: '#5E9A4C', d: '#8A5A32', D: '#6A4122', w: '#FFFFFF', y: '#F6C445' };
 const STONE = sprite(`
-..sssssss..
-.sSSSSSSSd.
-sSSSSSSSSSd
-sSzzzSSSSSd
-sSSzSSSSSSd
-sSzzzSzzzSd
-sSSSSSSzSSd
-sSSSSSzzzSd
-sSSSSSSSSSd
-gSSSSSSSSSd
-gGgSSSSSGgG
-`, { s: '#C9CDD6', S: '#A9AEBB', d: '#858B9B', z: '#5F6577', g: TURF.g, G: TURF.G }, -5, -11);
+..sssss..
+.sSSSSSd.
+szzzSSSSd
+sSzSSSSSd
+szzzSzzzd
+sSSSSSzSd
+sSSSSzzzd
+sSSSSSSSd
+gSSSSSSSd
+gGgSSSGgG
+`, { s: '#C9CDD6', S: '#A9AEBB', d: '#858B9B', z: '#5F6577', g: TURF.g, G: TURF.G }, -4, -10);
 const DAISY = sprite('.w.\nwyw\n.w.', TURF, -1, -3);
-const LONG = 10, FLOWERS = [3, 8, 5];                        // the blanket's length, and where its daisies open, in turn
+const LONG = 8, FLOWERS = [2, 6, 4];                         // the blanket's length, and where its daisies open, in turn
 const OPEN = 5200;                                           // ms from one daisy to the next
-const HUMP = 9;                                              // how high it lies over him
+const HUMP = 7;                                              // how high it lies over him
 
 // The blanket `n` of its pixels long from his feet, `h` high in the middle: turf on top, earth
 // under it at its edge.
@@ -51,10 +50,10 @@ function makeBed(me) {
   const face = me.face || 1, feet = () => me.x + face * me.shape.bh * 0.56 * me.s;     // his feet lie this way, his head the other
   bed.draw = now => {
     if (bed.stone <= 0) return;
-    const ctx = env.ctx, s = me.s, x = me.x - face * 12 * s;
+    const ctx = env.ctx, s = me.s, x = me.x - face * 9.5 * s;
     ctx.save();
     ctx.beginPath(); ctx.rect(x - 9 * s, me.y - 14 * s, 18 * s, 14 * s); ctx.clip();
-    blit(STONE, Math.round(x) - s / 2, me.y + (1 - bed.stone) * 11 * s, s, now, null);
+    blit(STONE, Math.round(x) - s / 2, me.y + (1 - bed.stone) * 10 * s, s, now, null);
     ctx.restore();
   };
   bed.drawFront = now => {
@@ -87,19 +86,19 @@ export default {
   label: 'Under a blanket of turf',
   sleep: {
     // The z's rise from his face.
-    zeds: me => ({ x: me.x - me.face * 5 * me.s, y: me.y - 13 * me.s }),
+    zeds: me => ({ x: me.x - me.face * 4 * me.s, y: me.y - 10 * me.s }),
     async fallAsleep(g) {
       const me = g.me, s = me.s;
       await lieDown(g, 900);
       const bed = makeBed(me);
-      bits(me, me.x - me.face * 10 * s, 5);
+      bits(me, me.x - me.face * 8 * s, 5);
       await animate(420, g, t => { bed.stone = easeOut(t); });
       await wait(200, g);
       // Up to his chin.
       let next = 0;
       await animate(620, g, t => {
         bed.cover = easeInOut(t);
-        if (clockNow() > next) { next = clockNow() + 90; bits(me, me.x + me.face * lerp(10, 0, t) * s, 1); }
+        if (clockNow() > next) { next = clockNow() + 90; bits(me, me.x + me.face * lerp(8, 0, t) * s, 1); }
       });
       bed.cover = 1; bed.t0 = clockNow();
     },
@@ -107,7 +106,7 @@ export default {
       const me = g.me, bed = beds.get(me);
       try {
         if (bed) {
-          bits(me, me.x + me.face * 4 * me.s, 14);
+          bits(me, me.x + me.face * 3 * me.s, 14);
           await animate(260, g, t => { bed.cover = 1 - easeOut(t); });
           bed.cover = 0;
           const stone = animate(420, g, t => { bed.stone = clamp(1 - t, 0, 1); });

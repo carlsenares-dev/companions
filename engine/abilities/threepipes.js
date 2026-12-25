@@ -16,7 +16,7 @@ const FILM = ['#A9DDF6', '#F6C7E8', '#CFF3E4', '#FFF0B8'];
 const RISE = 11;                 // how high the last one takes him (his pixels)
 
 // The bowl of his pipe on screen, where the bubbles come out ("pipe" look: front or side).
-export const bowlOf = me => bodyPoint(me, me.view === 'side' ? [12.5, 8.5] : [0.5, 8.5]);
+export const bowlOf = me => bodyPoint(me, me.view === 'side' ? [10.5, 6.5] : [0.5, 6.5]);
 
 // A soap bubble: at x, y (its middle), r of his pixels across to its rim, with `text` in it; its film shimmers.
 export function soap(me, text = '') {
@@ -98,7 +98,7 @@ export default {
       await animate(900, g, t => { me.jump = (RISE + Math.sin(t * Math.PI * 2)) * s; ride(1 + t); p.stride = 7 + t * 4; });
       // And there it is.
       burst(me, o); o = null;
-      fx.star(me.x, me.y - me.jump - 24 * s, 500);
+      fx.star(me.x, me.y - me.jump - 19 * s, 500);
       Object.assign(p, { variant: 'aha', eyes: 'wide', armR: 'up' });
       speakAha(g);
       const j = me.jump, r = me.rot;
