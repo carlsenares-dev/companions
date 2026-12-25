@@ -1,119 +1,15 @@
-// new-everyone: 19 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
-// tools/menu-everyone.test.mjs, what stands around it is new-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
+// new-everyone: 1 check, on the preview
+// Runs inside the preview with the new menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What stands around it is new-frame.js.
+// Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
-const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
+const { check, openFresh, part, pause, results } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
-const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
-const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil'];
-const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
 
-let me = null;
 await part('the page', async () => {
-  me = await openFresh();
-  me.runtime.setOptions({ alive: false, companions: ['bit', 'clawd', 'tux'], weather: { kind: 'off' }, events: {} });
+  const me = await openFresh();
   await me.click('everyone');
   await pause(60);
   check('it opens, with its name', me.title(), me.title() === STRINGS.everyone && !!me.one('.list .lit [data-item="everyone"], .list .lit[data-item="everyone"]'));
-  const there = me.all('.body [data-focus]').map(node => node.dataset.focus);
-  check('everything stands there once, from the size to the events', there, there.join() === KEYS.join());
-});
-
-await part('the size', async () => {
-  const input = me.on('size'), start = now(me).size, press = type => input.dispatchEvent(new me.w.PointerEvent(type, { bubbles: true, composed: true, pointerId: 1, pointerType: 'mouse', buttons: type === 'pointerup' ? 0 : 1 }));
-  press('pointerdown');
-  for (const to of ['1', '2', '3', input.max]) { input.value = to; input.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(30); }
-  press('pointerup'); await pause(60);
-  const pulled = now(me).size;
-  check('pulled, everybody follows, and it is the same slider afterwards', `${start} to ${pulled}`, pulled !== start && me.on('size') === input && input.value === input.max && input.getAttribute('aria-valuetext') === String(pulled));
-  undo(me); await until(() => told(me), 'what was undone');
-  check('the whole pull is one Undo', `${now(me).size}; ${told(me)}`, now(me).size === start && told(me).includes(STRINGS.size));
-});
-
-await part('switches', async () => {
-  const body = me.one('.body'), wrong = [];
-  for (const [key, is] of [['event:fights', () => now(me).events.fights], ['event:evil', () => now(me).events.evil], ['sharp', () => me.on('sharp').getAttribute('aria-checked')]]) {
-    const node = me.on(key), was = node.getAttribute('aria-checked'), at = body.scrollTop;
-    await me.click(key); await pause(80);
-    if (me.on(key) !== node || me.focus() !== key) wrong.push(`${key} is another one, or the focus is on ${me.focus()}`);
-    if (node.getAttribute('aria-checked') === was) wrong.push(`${key} shows ${was}`);
-    if (body.scrollTop !== at || me.one('.body') !== body) wrong.push(`${key} moved the page`);
-    if (is() === undefined) wrong.push(`${key} did nothing`);
-  }
-  check('are the same after a press, with the focus on them, and nothing moves', wrong, !wrong.length && now(me).events.fights === false && now(me).events.evil === true);
-  me.runtime.setOptions({ events: {} });
-  for (const id of now(me).companions) me.runtime.setCompanion(id, { does: { 'fight.duel': false } });
-  await pause(60);
-  await me.click('event:fights'); await pause(40);
-  check('one that is locked says why, in its line and when it’s clicked', `${me.one('[data-line="fights"]').textContent}; ${told(me)}`, me.one('[data-line="fights"]').textContent.includes(STRINGS['everyone.ownOff']) && told(me) === STRINGS['everyone.ownOff'] && now(me).events.fights === undefined);
-  for (const id of now(me).companions) me.runtime.setCompanion(id, { does: {} });
-  await pause(40);
-});
-
-await part('an event in the picture', async () => {
-  await until(() => !me.one('.little').hasAttribute('data-still'), 'the picture lives');
-  const cast = () => ['bit', 'clawd', 'tux'].map(id => Math.round(me.runtime.inspect.all[id].x)).join(), before = cast(), node = me.on('show:fights');
-  await me.click('show:fights'); await pause(200);
-  check('its name plays it there, and says so', node.getAttribute('aria-pressed'), node.getAttribute('aria-pressed') === 'true' && node.classList.contains('now') && me.all('.body .play.now').length === 1);
-  check('nobody on the screen has to fight for it', cast(), cast() === before);
-  await me.click('show:fights'); await pause(80);
-  check('a second press ends it', node.getAttribute('aria-pressed'), node.getAttribute('aria-pressed') === 'false' && me.on('show:fights') === node);
-});
-
-await part('the snow', async () => {
-  await me.click('weather');
-  const names = me.all('.pop button').map(node => node.textContent), [x, y, w, h] = box(me.one('.pop')), [, , width, height] = box(menu(me));
-  check('off, or how often, in a menu that lies inside the window', names, names.length === 4 && x >= 0 && y >= 0 && x + w <= width && y + h <= height);
-  me.key('End'); me.d.activeElement.click(); await pause(80);
-  check('with the keyboard, too; the focus is on its button, and there is more to set', `${me.focus()}, ${now(me).weather.kind} ${now(me).weather.often}`, me.focus() === 'weather' && now(me).weather.kind === 'snow' && now(me).weather.often === 'often' && !!me.on('weather.fold'));
-  await me.click('weather.fold'); await pause(80);
-  const there = me.all('.body [data-focus]').map(node => node.dataset.focus);
-  check('“More” opens and keeps the focus', there, me.focus() === 'weather.fold' && MORE.every(key => there.includes(key)) && me.on('weather.fold').getAttribute('aria-expanded') === 'true');
-  const more = now(me).weather.more, button = me.on('weather.now');
-  await me.click('weather.now'); await pause(60);
-  check('more of it falls at once', `${button.textContent}: ${more}, then ${now(me).weather.more}`, button.textContent === STRINGS['weather.more'] && now(me).weather.more === more + 1 && me.focus() === 'weather.now');
-});
-
-await part('nobody there', async () => {
-  me.runtime.setOptions({ companions: [] }); await pause(80);
-  const locked = me.all('.body [aria-disabled="true"]').map(node => node.dataset.focus);
-  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.now', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
-  me.runtime.setOptions({ weather: { kind: 'off' }, events: {} });
   me.close();
-});
-
-// With all of it open, in words a third longer, and from right to left.
-await part('every size', async () => {
-  for (const [width, height] of [[1040, 752], [760, 532], [360, 640]]) {
-    me = await openFresh([width, height]);
-    me.runtime.setOptions({ companions: ['bit', 'clawd', 'tux'], weather: { kind: 'snow' }, events: {} });
-    if (width < 700) await me.click('everyone');
-    await pause(80);
-    await me.click('weather.fold'); await pause(80);
-    const wrong = [], look = how => {
-      const page = me.one('.page');
-      for (const node of page.querySelectorAll('.body, .body *')) {
-        if (!me.seen(node) || node.matches('.sw, .sw *, input') || node.closest('svg')) continue;
-        const [left, , wide] = box(node);
-        if (left < 0 || left + wide > width) wrong.push(`${how}: ${node.dataset.focus ?? node.className} is outside, ${[left, wide]}`);
-        if (node.matches('.name, .btn, .value, .play') && node.scrollWidth > node.clientWidth + 1) wrong.push(`${how}: ${node.textContent.slice(0, 30)} is cut off`);
-      }
-      for (const line of page.querySelectorAll('.body .line')) { const [a, b] = [...line.children].map(node => box(node)); if (a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.line}, its name and what is set lie over each other`); }
-    };
-    look('in English');
-    if (box(me.on('weather.now'))[1] + box(me.on('weather.now'))[3] > height) wrong.push('what More opens is out of sight');
-    if (width < 700) {
-      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
-      check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));
-    }
-    const walk = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) { const text = walk.currentNode, { length } = text.data; text.data += ` ${'lorem ipsum dolor '.repeat(9).slice(0, Math.ceil(length / 3))}`.trimEnd(); }
-    look('in longer words');
-    menu(me).dir = 'rtl'; await pause(40);
-    look('from right to left');
-    check(`at ${width}: nothing is cut off or outside`, wrong.slice(0, 6), !wrong.length);
-    if (width < 700) { me.on('event:evil').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:evil')), box(me.on('event:evil'))[1] + box(me.on('event:evil'))[3] <= height); }
-    me.close();
-  }
 });
 return JSON.stringify(results);

@@ -548,6 +548,12 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
     let json = serde_json::to_value(to_world(&snap, PRIMARY, 0.0).unwrap()).unwrap();
     let line = json["surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "win:2a:edge2:top").unwrap().clone();
     assert_eq!((&line["byHand"], &line["weight"]), (&serde_json::json!(true), &serde_json::json!(0.0)));
+    assert!(line.get("near").is_none());
+    // One that is only a guess says how close somebody has to be let go.
+    snap.spots = vec![Spot { by_hand: true, weight: 0.0, ..spot("near2+0", On::Window(0x2a), SpotKind::Guess, 200, 600, 300) }];
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let line = surface(&world, "win:2a:near2+0:top").expect("the line");
+    assert_eq!((line.kind, line.by_hand, line.near, line.sit), ("edge", true, Some(spots::NEAR_BY), None));
 }
 
 #[test]

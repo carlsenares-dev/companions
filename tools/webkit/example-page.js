@@ -20,8 +20,8 @@ export function example(place, does) {
     return h('button', { type: 'button', key: skin, 'data-focus': `skin:${skin}`, class: 'tile-pick', 'aria-pressed': String(now.skin === skin), onpointerenter: tries, onfocusin: tries, onpointerleave: over, onfocusout: over,
       onclick: () => does.set(id, { skin }, says) }, pic(me, { w: 60, h: 48, look: lookFor(me.design, skin) }), says);
   };
-  // Who comes first is worked out once and stays until the page is left: nothing moves away under the pointer.
-  const order = place.still('order', () => Object.keys(runtime.inspect.all).slice(0, 6).sort((a, b) => does.onScreen().includes(b) - does.onScreen().includes(a)));
+  // Who comes first is worked out once and stays until the page is left: nothing moves away under the pointer. (Somebody can be gone by now.)
+  const order = place.still('order', () => Object.keys(runtime.inspect.all).slice(0, 6).sort((a, b) => does.onScreen().includes(b) - does.onScreen().includes(a))).filter(other => runtime.inspect.all[other]);
   const edit = around.maker?.edit(me);
 
   return page(place, does, { title: name, signs: signsOf(does, me), picture: { scene: 'close', cast: [id] }, right: edit ? btn('Change', () => edit.does(), { focus: edit.focus }) : null },

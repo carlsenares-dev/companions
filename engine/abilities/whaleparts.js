@@ -3,7 +3,7 @@
 // size, and the gull that lives on whatever has just been built. Not an ability itself.
 
 import { clockNow } from '../clock.js';
-import { env, animate, easeInOut, lerp } from '../core.js';
+import { env, density, animate, easeInOut, lerp } from '../core.js';
 import { pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, sprite, mirror } from '../pixels.js';
@@ -48,7 +48,7 @@ const spare = document.createElement('canvas'), its = spare.getContext('2d');
 keeps(() => { spare.width = 0; });
 export function turnedAbout(x, y, reach, turn, paint) {
   if (Math.abs(turn) < 0.001) { paint(Math.round(x), Math.round(y)); return; }
-  const ctx = env.ctx, R = Math.ceil(reach), dpr = window.devicePixelRatio || 1;
+  const ctx = env.ctx, R = Math.ceil(reach), dpr = density();
   const size = Math.ceil(2 * R * dpr);
   if (Math.min(spare.width, spare.height) < size) spare.width = spare.height = size;
   its.setTransform(dpr, 0, 0, dpr, 0, 0); its.clearRect(0, 0, spare.width / dpr, spare.height / dpr);

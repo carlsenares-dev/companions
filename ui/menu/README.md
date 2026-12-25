@@ -44,6 +44,9 @@ h('button', { type: 'button', key: 'gold', 'data-focus': 'skin:gold', class: 'ti
   somebody writes in one of its fields.
 - `kept(key, element)`: an element that somebody else fills and draws. It's only put in its place.
 
+What throws takes nothing else with it: a part or a picture is missing until the next drawing, and in the place of a page stands "That didn't
+work", with another try. The console says why.
+
 The older parts take what they need from around them in one object, `ctx`. Most of it is here: `rerender: does.redraw`, `say: does.say`,
 `hold: does.hold` (something is being dragged), `focus: does.lost` (the control in use goes, who has the focus then), `goTo: does.goTo`,
 `room: does.room()`, `setCompanion: partial => does.set(id, partial, '…')`. A button of theirs that offers Undo (`ctx.undo`) isn't needed any
@@ -93,8 +96,8 @@ Ask when you draw, and keep nothing:
 The last argument of `set`, `setAll` and `change` can have `pull: 'size'`: until the slider is let go of, all of it is one Undo. Undo puts
 back what this change set and nothing beside it, never goes over a newer choice, and leaves out a skin that was deleted meanwhile; for
 anything else that can be gone by then (an animation) say so with `canBe: value => …`. Don't call `runtime.setCompanion` or `setOptions`
-yourself: that would have no Undo. Deleting one of a person's own, their skins and what they draw have their Undo already
-(`around.mine`, `around.maker`).
+yourself: that would have no Undo. Deleting one of a person's own and discarding what they haven't finished coloring have their Undo
+already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.did`).
 
 `does.say('…')` shows a few words for a moment, and a screen reader says them.
 
@@ -111,18 +114,19 @@ page leaves it a place and asks nothing of it.
 - **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
   `{ played, reason }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or can't show
   that one, it plays on the screen. The moves of one that isn't on the screen can still be on their way: `runtime.ready([id])` brings them.
-- `does.lives`: whether a move can be shown in it now. `does.snow(on)`: snow in it, to look at.
+- `does.snow(on)`: snow in it, to look at.
 
 ## Going somewhere
 
 `does.go(page, more)`: a page from its start, as from the side bar. `does.into(page, more)`: a page that belongs to this one; Back leads
-here again, at the same height, with the focus on what was pressed. `more` is `{ id, tab, step, kind, query }`. `does.companion(id)`,
+here again, at the same height, with the focus on what was pressed (from a small menu: on its button).
+`more` is `{ id, tab, step, kind, query }`. `does.companion(id)`,
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
-`does.openMake()`. `does.reveal(element)` brings what has just opened into view.
+`does.openMake()`.
 
-A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. The step
-`apps` is fixed: `page(place, does, { title, body: does.appsPlace })`, with `does.around.icons.page()` put into `does.appsPlace`
-(`replaceChildren`) while it's open. `ui/app-list.js` has to know that element from the start.
+A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. Each step is a
+page of its own, and so is the same step with something else in it. The step `apps` is fixed: only `does.openApps()` leads there, its page is
+`page(place, does, { title, body: does.appsPlace })`, and the frame fills that element.
 
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
 `does.lay(tree)` with the class `pop` and `data-opener`, the key of its button, while `place.pop` is that key; `does.pop(key)` opens it.
@@ -156,10 +160,10 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 | `snow` | yes | if it brings the weather | once it has snowed | yes |
 
 Without `make` there are no companions of one's own either: no "Yours", no unfinished ones, no files.
+A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says.
 
-What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, and under Size on Everyone:
-`settings.size()`. Each gives a list of plain data, asked at every drawing (`preview/menu-host.js` has some of each).
-`hostRows(does, does.host.settings.walk)` (`host-rows.js`) draws them, and gives nothing where a host has none.
+What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, each a list of plain data, asked at
+every drawing (`preview/menu-host.js` has some of each). They are `does.host.settings`.
 
 | Row | |
 |---|---|

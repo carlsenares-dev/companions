@@ -11,6 +11,7 @@ import { FLOOR, discoverLedges } from '../engine/world.js';
 import { hooks } from '../engine/acts.js';
 import { env } from '../engine/core.js';
 import { spawnPest } from '../engine/pests.js';
+import { attackOnce } from '../engine/fights.js';
 import { commandLine } from '../engine/abilities/commandline.js';
 import { calledOn, remote } from '../engine/abilities/remotecontrol.js';
 import { filed } from '../engine/abilities/filefriend.js';
@@ -220,18 +221,17 @@ test('a bug is filed at either end of a window, and nothing of it is left', asyn
 
 test('in a duel Foldi puts its letter on whoever it has filed, not on one it has missed', async () => {
   const drawn = prop => { const { ctx } = env; let n = 0; env.ctx = { fillRect() { n++; } }; try { prop.drawFront(0); } finally { env.ctx = ctx; } return n; };
-  for (const mode of ['held', 'off']) {
+  for (const fate of ['hit', 'out']) {
     const world = await live(['explorer', 'clawd'], { seed: 'letter' });
     try {
       await world.play(1500);
       world.place('explorer', 'window', 700); world.place('clawd', 'window', 780);
       const me = world.me('explorer'), F = world.me('clawd');
-      let seen = 0, on = 0;
-      world.runtime.on('frame', () => { const label = [...props].find(p => p.kind === 'fileLabel'); if (label) { seen++; on += drawn(label); } });
-      world.runtime.commands.run(me, g => ability('filedunder').attack(g, { foe: F, mode, x: F.x, y: F.y, s: F.s, alpha: 1, alive: true, ledge: null }));
-      await world.play(100);
-      await world.until(() => me.idle, 20000);
-      assert.ok(seen); assert.equal(on > 0, mode === 'held', mode);
+      let on = 0, over = false;
+      world.runtime.on('frame', () => { const label = [...props].find(p => p.kind === 'fileLabel'); if (label) on += drawn(label); });
+      world.runtime.commands.runPair(me, F, async (g, o) => { try { await attackOnce(g, o, { move: 'own', fate }); } finally { over = true; } });
+      await world.until(() => over, 20000);
+      assert.equal(on > 0, fate === 'hit', fate);
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }

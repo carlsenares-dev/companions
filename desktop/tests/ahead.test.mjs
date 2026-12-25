@@ -17,7 +17,7 @@ const box = ({ l, t, r, b }) => [l, t, r, b].map(v => Math.round(v * 100) / 100)
 // One window as the app tells it: only as much of it as is on the screen, and where its top edge begins and ends when that is off it.
 const onScreen = (l, t, r, b) => world([{ ...win(l, t, r, b), l: Math.max(0, l), r: Math.min(W, r) }], [top(win(l, t, r, b), { ...(l < -4 && { from: l + 4 }), ...(r - 4 > W && { to: r - 4 }) })]);
 // What it says of worlds told at these times, each [ms, world].
-const told = (...worlds) => { const ahead = createAhead(4); let is; for (const [at, w] of worlds) is = ahead(w, at); return is; };
+const told = (...worlds) => { const ahead = createAhead(() => 4); let is; for (const [at, w] of worlds) is = ahead(w, at); return is; };
 
 test('a window that moves is as much further on as it goes in that time, with its edge, and says all that it covers on the way', () => {
   const { world: w, again } = told([1000, world([win(100, 100, 400, 300)])], [1020, world([win(120, 80, 420, 280)])]), far = 20 * LAG / 20;
@@ -34,7 +34,7 @@ test('one that is made wider goes on that side only, and so does its edge', () =
 
 test('one that is half a pixel wider than whole ones, as on a Mac, stays as wide on its way as it is told to be', () => {
   for (const pace of [90, 150, 400]) {
-    const ahead = createAhead(2), wide = new Set();
+    const ahead = createAhead(() => 2), wide = new Set();
     let moves = 0;
     for (let k = 0; k < 90; k++) {
       const l = 100 + pace * k / 60, now = win(Math.round(l), 100, Math.round(l + 600.5), 500), { occluders: [is] } = ahead(world([now]), 1000 + k * LOOK).world;
@@ -80,7 +80,7 @@ test('an edge whose end goes past the notch ends there on the piece before it', 
 test('the snow on a window keeps its place while that is dragged along under a camera notch and out over the sides', () => {
   const NOTCH = [660, 33, 850], WIDE = 1512, HIGH = 900, S = 5;
   for (const [l, r] of [[300, 1300], [300, 800], [60, 1460]]) for (const pace of [-22, -14, -8, 8, 14, 22]) {
-    const ahead = createAhead(2), at = x => ({ viewport: { width: WIDE, height: HIGH, dpr: 2 }, ceiling: 33, floor: { x1: 0, x2: WIDE, y: HIGH - 6, z: 2, weight: 1.2 },
+    const ahead = createAhead(() => 2), at = x => ({ viewport: { width: WIDE, height: HIGH, dpr: 2 }, ceiling: 33, floor: { x1: 0, x2: WIDE, y: HIGH - 6, z: 2, weight: 1.2 },
       surfaces: edgesOf({ id: 'win:a', l: l + x, t: 200, r: r + x }, { W: WIDE, notch: NOTCH }), occluders: [{ id: 'win:a', z: 1, l: Math.max(0, l + x), t: 200, r: Math.min(WIDE, r + x), b: 700 }] });
     let snap = at(0), now = 100;
     Object.assign(env, { S, W: WIDE, H: HIGH });
@@ -111,7 +111,7 @@ test('where it goes out over a side of the screen its edge ends there, and says 
 test('dragged out over a side of the screen and back it is as far ahead all the way, and its edge as long as it is', () => {
   const ends = ({ x1, x2, from = x1, to = x2 }) => [from, to];
   for (const [side, start, pace] of [['left', 150, -10], ['right', W - 750, 10]]) {
-    const ahead = createAhead(4);
+    const ahead = createAhead(() => 4);
     let l = start, now = 1000;
     for (const goes of [pace, -pace]) for (let k = 0; k < 40; k++) {
       const { occluders: [w], surfaces: [edge] } = ahead(onScreen(l += goes, 100, l + 600, 400), now += 20).world, far = k ? goes * LAG / 20 : null, what = `${side}, ${goes < 0 ? 'to the left' : 'to the right'}, ${l}`;
@@ -123,13 +123,13 @@ test('dragged out over a side of the screen and back it is as far ahead all the 
 });
 
 test('beside a window that fills the screen, the first other one doesn\'t move that', () => {
-  const full = win(0, 0, W, 900, 'win:2'), ahead = createAhead(4), last = world([full, win(500, 200, 900, 400)]);
+  const full = win(0, 0, W, 900, 'win:2'), ahead = createAhead(() => 4), last = world([full, win(500, 200, 900, 400)]);
   ahead(world([full]), 1000);
   assert.deepEqual(ahead(last, 1020), { world: last, again: null });
 });
 
 test('one that stands still, or another one that moves beside it, goes nowhere', () => {
-  const other = win(700, 100, 900, 300, 'win:2'), ahead = createAhead(4);
+  const other = win(700, 100, 900, 300, 'win:2'), ahead = createAhead(() => 4);
   ahead(world([win(100, 100, 400, 300), other]), 1000);
   const { world: w } = ahead(world([win(120, 100, 420, 300), other]), 1016);
   assert.ok(w.occluders[0].ahead); assert.equal(w.occluders[1], other); assert.equal(w.surfaces[1].x1, 704);
@@ -140,7 +140,7 @@ test('one that stands still, or another one that moves beside it, goes nowhere',
 });
 
 test('told again for something else while one moves, it is still on its way', () => {
-  const ahead = createAhead(4), at = l => world([win(l, 100, l + 300, 300)]);
+  const ahead = createAhead(() => 4), at = l => world([win(l, 100, l + 300, 300)]);
   ahead(at(100), 1000);
   const first = ahead(at(120), 1020), then = ahead(at(120), 1025);
   assert.deepEqual([then.world, then.again], [first.world, SETTLES - 5]);
@@ -148,7 +148,7 @@ test('told again for something else while one moves, it is still on its way', ()
 });
 
 test('a move after a pause didn\'t take the pause, two at once are no jump, and one that jumps goes nowhere from there', () => {
-  const ahead = createAhead(4), further = (l, now) => ahead(world([win(l, 100, l + 300, 300)]), now).world.occluders[0].l - l;
+  const ahead = createAhead(() => 4), further = (l, now) => ahead(world([win(l, 100, l + 300, 300)]), now).world.occluders[0].l - l;
   further(100, 1000);
   assert.equal(further(120, 9000), Math.round(4 * 20 * LAG / 50) / 4);
   assert.equal(further(130, 9000.5), Math.round(4 * 10 * LAG / LOOK) / 4);
@@ -159,7 +159,7 @@ test('a move after a pause didn\'t take the pause, two at once are no jump, and 
 test('one that jumped goes nowhere, neither then nor told again, and goes on from there as soon as it moves', () => {
   // Further than it can be dragged from one look to the next, or suddenly as large as the screen, however large it was before.
   for (const [from, ...jumps] of [[[110, 100, 410, 300], [271, 100, 571, 300], [110, 100, 410, 300], [0, 0, W, 900], [100, 100, 400, 300]], [[100, 60, W - 100, 860], [0, 0, W, 900]]]) {
-    const pace = 20, ahead = createAhead(4), its = (...at) => { const { occluders: [w], surfaces: [edge] } = ahead(onScreen(...at), now += 20).world; return [w.ahead, w.l - Math.max(0, at[0]), edge.told]; };
+    const pace = 20, ahead = createAhead(() => 4), its = (...at) => { const { occluders: [w], surfaces: [edge] } = ahead(onScreen(...at), now += 20).world; return [w.ahead, w.l - Math.max(0, at[0]), edge.told]; };
     let now = 1000;
     its(from[0] - 10, ...from.slice(1)); its(...from);
     for (const at of jumps) for (const which of ['then', 'told again']) assert.deepEqual(its(...at), [undefined, 0, undefined], `${at}, ${which}`);
@@ -181,7 +181,7 @@ test('a bar that slides in is where it is told to be', () => {
 // would be if they went by where it was told to be (`before`): the average, the most, and what changes from one picture to
 // the next, on average (`each`) and at most (`shakes`). `down`: how far down it is as well; `still`: also while it hardly moves.
 function dragged(at, { from = -100, to, down = () => 0, still = false }) {
-  const ahead = createAhead(2), off = { before: [], now: [] };
+  const ahead = createAhead(() => 2), off = { before: [], now: [] };
   let seed = 11, was = null, last = null, due = Infinity, there = null;
   const some = most => { seed = seed * 48271 % 2147483647; return seed / 2147483647 * most; };
   for (let look = from; look < to; look += LOOK) {

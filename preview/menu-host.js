@@ -17,13 +17,12 @@ export function menuHost({ runtime, canvas }) {
     restore(saved) { ({ rule, own } = saved); },
   };
 
-  const now = { sharp: false, login: true, full: false, icons: true, dock: true, inside: true, off: ['Mail'], pages: true };
+  const now = { login: true, full: false, icons: true, dock: true, inside: true, off: ['Mail'], pages: true };
   const row = (key, label, more) => ({ key, label, on: now[key], set(on) { now[key] = on; }, ...more });
   const app = label => ({ key: `app:${label}`, label, on: !now.off.includes(label), set(on) { now.off = on ? now.off.filter(one => one !== label) : [...now.off, label]; },
     ...(label === 'Browser' && { rows: () => [row('pages', 'Inside web pages', { hint: 'Reading pages takes some more power' })] }) });
   const APPS = ['Browser', 'Mail', 'Notes', 'Calendar'];
   const settings = {
-    size: () => [row('sharp', 'Extra sharp', { hint: 'At half sizes, takes some more power' })],
     computer: () => [row('login', 'Open at login'), row('full', 'Show over full-screen apps')],
     walk: () => [row('icons', 'Desktop icons'), row('dock', 'Dock'), row('inside', 'Inside other apps'),
       ...(now.inside ? [{ key: 'apps', label: 'Choose apps', says: now.off.length ? `Not in ${now.off.join(', ')}` : 'All', rows: () => APPS.map(app) }] : [])],

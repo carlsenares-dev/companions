@@ -1,18 +1,18 @@
 // Tying a pest up in silk (Anansi): a flick of the hand and a thread shoots out to it, winds round and
 // round until it's a neat white bundle with two eyes, and then he ties it to a thread from above and
-// up it goes, off the screen. Nobody was hurt; it's only been told off. In a duel the silk holds the
-// other for a moment, up to its chin, and bursts as the blow lands.
+// up it goes, off the screen. Nobody was hurt; it's only been told off. In a duel the bundle is as
+// big as the other one, whose eyes look out: up it goes, swings and struggles, and the thread snaps.
 
 import { env, wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
-import { standHere, killMite } from '../acts.js';
+import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { groundOf } from './weapons.js';
+import { grab, has, homeOf, peeking, put, sizeOf, throwOut } from './caught.js';
 import { SILK, SHADE, strand } from './webthread.js';
 
 const PEST = { w: 7, h: 6 };                          // a pest's bundle, in its pixels
-const HOLD = 620;                                      // how long the other is held in a duel (ms)
 const WHITE = ['#FFFFFF', SILK, '#D9D3E0'];
 
 // The bundle: round, `level` of it wound (0..1, from the ground up), hanging `lift` screen pixels up,
@@ -48,9 +48,9 @@ export default {
     standHere(me);
     setShape(me, 'normal', 'front');
     p.eyes = dir > 0 ? 'right' : 'left';
-    const w = foe ? Math.max(6, foe.shape.bw) : PEST.w, h = foe ? Math.max(5, Math.round((foe.shape.bh + foe.shape.leg) * 0.6)) : PEST.h;
+    const { w, h } = foe ? sizeOf(foe) : PEST;
     const at = () => (foe && mite.mode !== 'off' ? { x: foe.x, y: foe.y, k: foe.s } : { x: mite.x, y: foe ? mite.y : groundOf(mite), k: foe ? foe.s : mite.s });
-    let silk = null;
+    let silk = null, face = null;
     try {
       p[key] = 'up';
       await wait(220, g);
@@ -64,18 +64,33 @@ export default {
       } };
       props.add(shot);
       try { await animate(clamp(far * 9, 160, 360), g, t => { shot.k = easeOut(t); }); } finally { props.delete(shot); }
-      if (foe) { mite.hit = 1; if (mite.mode === 'on') { mite.still = true; mite.x = mite.x; } }
+      if (foe) mite.still = grab(mite);
+      if (foe && !has(mite)) { props.delete(silk); silk = null; fx.burst(mite.x, mite.y, s, WHITE, 6, 7, 14, 300); p.eyes = 'wide'; await wait(240, g); return; }
+      if (foe) face = peeking(me, mite);
       // ...and round and round it goes.
-      await animate(foe ? 520 : 850, g, t => { silk.from = hand(); silk.level = Math.max(0.05, easeInOut(t)); silk.turn = t * 26; });
+      await animate(foe ? 340 : 850, g, t => { silk.from = hand(); silk.level = Math.max(0.05, easeInOut(t)); silk.turn = t * 26; });
       silk.level = 1; silk.from = null;
       p[key] = 'side';
       if (foe) {
-        if (mite.mode === 'off') { silk.alpha = 0.6; await wait(120, g); } else await wait(HOLD, g);
-        mite.hit = 0;
+        // Up on a thread from above, and it swings there and struggles.
+        const home = homeOf(mite), s0 = mite.s;
+        let high = 0, swing = 0;
+        const hang = () => put(mite, { x: home().x + swing * s0, y: home().y - high * s0 });
+        p[key] = 'up'; p.eyes = 'up';
+        silk.up = true;
+        await animate(220, g, t => { high = 8 * easeOut(t); hang(); });
+        await animate(420, g, t => { swing = 3.5 * Math.sin(t * 4 * Math.PI); hang(); });
+        // It snaps.
+        silk.up = false;
+        p[key] = 'side'; p.eyes = 'wide';
+        await animate(110, g, t => { high = 8 * (1 - t * t); hang(); });
         const q = at();
         props.delete(silk); silk = null;
-        fx.burst(q.x, q.y - (h / 2) * q.k, q.k, WHITE, 16, 9, 14, 520);
-        killMite(mite);
+        props.delete(face);
+        fx.burst(q.x, q.y - (h / 2) * q.k, q.k, WHITE, 22, 9, 14, 520);
+        mite.still = false;
+        await throwOut(g, mite, home, { ms: 280, high: 5 });
+        mite.down();
       } else {
         const q = at();
         mite.alive = false; props.delete(mite);
@@ -95,8 +110,9 @@ export default {
       }
     } finally {
       if (silk) props.delete(silk);
+      if (face) props.delete(face);
       Object.assign(p, { [key]: 'side', eyes: 'center' });
     }
-    await wait(150, g);
+    await wait(foe ? 60 : 150, g);
   },
 };

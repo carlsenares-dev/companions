@@ -141,7 +141,7 @@ impl Places {
 /// A path to compare: a Mac's disks don't tell capital letters apart, and what is on the data volume is also there under
 /// that volume's own name.
 #[cfg(target_os = "macos")]
-fn plain(path: &Path) -> PathBuf {
+pub(super) fn plain(path: &Path) -> PathBuf {
     let path = PathBuf::from(path.to_string_lossy().to_lowercase());
     match path.strip_prefix("/system/volumes/data") {
         Ok(rest) => Path::new("/").join(rest),

@@ -38,10 +38,11 @@ const beginOf = s => s.from ?? s.x1;
 // As large as what the screen has for windows: zoomed, or full screen.
 const fills = ({ l, t, r, b }, { viewport: { width, height }, ceiling, floor }) => l <= 0 && t <= (ceiling ?? 0) && r >= width && b >= Math.min(height, floor?.y ?? height);
 
-export function createAhead(dpr = 1) {
+// `dpr()`: how many pixels the canvas has now for one of the page's.
+export function createAhead(dpr = () => 1) {
   let inset = 0;
   let seen = new Map();      // window id -> { looks: where it was at the last looks at which it had moved ({ l, t, r, b, at }, the newest last), goes }
-  // How far each side goes in LAG, in the screen's own pixels, or null.
+  // How far each side goes in LAG, in whole pixels of the canvas, or null.
   function goesOn(looks) {
     const last = looks.at(-1), pace = side => {
       let far = 0, n = 0, took = 0, stood = false;
@@ -55,7 +56,7 @@ export function createAhead(dpr = 1) {
       if (Math.abs(far) < ENOUGH && (Math.abs(far) < LEAST || took < STEADY)) return 0;
       return far / Math.max(QUICKEST * n, Math.min(SLOWEST * n, took));
     };
-    const goes = Object.fromEntries(SIDES.map(side => [side, Math.round(Math.max(-FAR, Math.min(FAR, pace(side) * LAG)) * dpr) / dpr]));
+    const dots = dpr(), goes = Object.fromEntries(SIDES.map(side => [side, Math.round(Math.max(-FAR, Math.min(FAR, pace(side) * LAG)) * dots) / dots]));
     // (As wide or as high as it was, but for a pixel's rounding: its two sides go as one, or what lies on its edge would slip along it.)
     for (const [a, b] of [['l', 'r'], ['t', 'b']]) if (looks.every(q => Math.abs(q[b] - q[a] - (looks[0][b] - looks[0][a])) <= 1)) goes[b] = goes[a];
     return SIDES.some(side => goes[side]) ? goes : null;

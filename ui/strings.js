@@ -398,7 +398,7 @@ export const STRINGS = {
   languageSystemPlain: 'Like the system',
   languagePage: 'Like this page ({lang})',
 
-  // the desktop app's parts (desktop/app/settings.js, access.js)
+  // the desktop app's parts (desktop/app/settings.js, access.js, pictures.js)
   clickOpens: 'Clicking it opens the settings',
   clickOpensOn: 'A click on {name} opens this window: click to switch it off',
   clickOpensOff: 'Click so that a click on {name} opens this window',
@@ -420,6 +420,11 @@ export const STRINGS = {
   itsPages: 'Its pages',
   costPage: 'Reading its page makes it use more memory and processor time until you restart it: a little, or a lot if the page is huge.',
   costBrowser: 'Reading its pages makes it use more memory and processor time until you restart it: a little, or a lot with many huge pages open.',
+  sharpTitle: 'Sharpness',
+  extraSharp: 'Extra sharp',
+  extraSharpOn: 'Companions are drawn in all of your screen’s pixels: click to switch it off',
+  extraSharpOff: 'Click so that companions are drawn in all of your screen’s pixels',
+  extraSharpCosts: 'Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.',
   systemTitle: 'Starting and full screen',
   startWindows: 'Start with Windows',
   startMac: 'Open at login',
@@ -477,13 +482,18 @@ export const STRINGS = {
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
   'access.on': 'On',
-  'access.ask': 'macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.',
+  'access.ask': 'macOS asks you to allow this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they ask you first.',
   'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
   'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
-  'access.given': 'Companions sit on icons, boxes and the ends of lines. They only look at where things are on screen, never at what they say.',
+  'access.given': 'Companions sit on icons, boxes and the ends of lines. They look at where things are on screen, never at what they say. Which files are on your desktop they ask only if you allow that too.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',
   'access.change': 'Change in System Settings…',
+  'pictures.title': 'Pictures on the desktop',
+  'pictures.ask': 'So that companions stand right on them, not just above. macOS asks you to allow all files on your desktop. The app only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.asking': 'macOS is asking you now.',
+  'pictures.given': 'Companions stand right on them. macOS allows the app all files on your desktop, but it only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.refused': 'macOS keeps the app away from the files on your desktop, so companions may stand just above a picture. You can allow it in System Settings, under Privacy & Security > Files & Folders.',
 
   // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu

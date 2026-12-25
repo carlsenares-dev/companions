@@ -5,6 +5,9 @@
 // it (spartoi.js) or the dragon of Ares rises out of it (dragon.js). They fight for it a moment
 // and go, never the same ones twice running; it watches, and raises its spear in triumph.
 //
+// In a duel the other doesn't stand and wait for them: they are there at once, and it cheers while
+// they go.
+//
 // It needs block arms and a spear it carries (weapons.js); the fire is its outfit's (fire.js).
 
 import { clockNow } from '../clock.js';
@@ -65,17 +68,17 @@ export default {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
     const [name, creature, from] = weighted(CREATURES, ([id]) => (which ? +(id === which) : id === me.lastSummon ? 0 : 1));
     me.lastSummon = name;
-    const dir = Math.sign(mite.x - me.x) || 1, a0 = carryAngle(me);
+    const dir = Math.sign(mite.x - me.x) || 1, a0 = carryAngle(me), duel = !!mite.foe;
     const tip = () => along(me, fist(me), gripAngle(me), reach);
     setShape(me, 'side', 'side', dir);
-    await wait(180, g);
-    let done = false;
+    await wait(duel ? 80 : 180, g);
+    let done = false, fight = null;
     try {
       // It draws itself up and raises its spear high to the sky, and calls.
       p.grip = weapon; p.eyes = 'up';
       setShape(me, 'stretch', 'side', dir);
-      await animate(420, g, t => holdAt(me, lerp(0, RAISED, easeInOut(t)), lerp(a0, UP, easeInOut(t))));
-      await wait(200, g);
+      await animate(duel ? 240 : 420, g, t => holdAt(me, lerp(0, RAISED, easeInOut(t)), lerp(a0, UP, easeInOut(t))));
+      await wait(duel ? 60 : 200, g);
       pulse(me, 'sideSquash');
       setShape(me, 'side', 'side', dir);
       const q = tip();
@@ -87,7 +90,7 @@ export default {
       if (from === 'sky') {
         // The sky answers: a beam of fire from the spear's tip up into it.
         beam(me, q.x, q.y, fire);
-        await wait(600, g);
+        await wait(duel ? 60 : 600, g);
       } else {
         // The earth answers: it drives the spear's point into the ground before it, and a crack
         // of fire runs off along the ground to the pest.
@@ -96,9 +99,10 @@ export default {
         fx.burst(point.x, point.y, s, ['#EDE7DF', '#D8CFC2', ...fire.slice(0, 2)], 12, 9, 20, 380);
         fx.star(point.x, point.y - s, 360);
         pulse(me, 'sideSquash');
-        fireCrack(me, point.x, mite.x, me.y, fire);
-        await wait(460, g);
+        fireCrack(me, point.x, mite.x, me.y, fire, duel ? 130 : 380);
+        await wait(duel ? 160 : 460, g);
       }
+      if (duel) { fight = creature.attack(g, mite).finally(() => { done = true; }); fight.catch(() => {}); }
       // They come and fight for it, and it watches, spear at the ready.
       const held = { out: p.armR, a: gripAngle(me) * dir };
       await animate(260, g, t => holdAt(me, lerp(held.out, 0.5, t), lerp(held.a, Math.PI / 2 - 0.2, t)));
@@ -106,19 +110,24 @@ export default {
         while (!done) { await tick(g); p.eyes = mite.x < me.x - 2 * s ? 'left' : mite.x > me.x + 2 * s ? 'right' : 'up'; }
       })();
       watching.catch(() => {});
-      try { await creature.attack(g, mite); } finally { done = true; }
-      // In triumph: the spear raised high.
-      await animate(220, g, t => holdAt(me, lerp(0.5, RAISED, easeOut(t)), lerp(Math.PI / 2 - 0.2, UP, easeOut(t))));
-      pulse(me, 'stretch');
-      fx.star(tip().x, tip().y - s, 520);
-      await wait(520, g);
-      await animate(240, g, t => holdAt(me, lerp(RAISED, 0, easeInOut(t)), lerp(UP, a0, easeInOut(t))));
+      if (duel) { while (!done && mite.alive) await tick(g); }
+      else try { await creature.attack(g, mite); } finally { done = true; }
+      // In triumph: the spear raised high. (Not if they came for nothing.)
+      const won = !duel || mite.connected;
+      if (won) {
+        await animate(duel ? 160 : 220, g, t => holdAt(me, lerp(0.5, RAISED, easeOut(t)), lerp(Math.PI / 2 - 0.2, UP, easeOut(t))));
+        pulse(me, 'stretch');
+        fx.star(tip().x, tip().y - s, 520);
+        await wait(duel ? 240 : 520, g);
+      }
+      await animate(duel ? 180 : 240, g, t => holdAt(me, lerp(won ? RAISED : 0.5, 0, easeInOut(t)), lerp(won ? UP : Math.PI / 2 - 0.2, a0, easeInOut(t))));
+      if (fight) await fight;
     } finally {
       done = true;
       Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
     }
     if (mite.alive) killMite(mite);
     setShape(me, 'normal', 'front');
-    await wait(180, g);
+    await wait(duel ? 100 : 180, g);
   },
 };

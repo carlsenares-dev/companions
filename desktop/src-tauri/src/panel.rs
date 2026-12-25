@@ -75,6 +75,8 @@ pub enum PanelEvent {
     StartWithWindows { on: bool },
     /// The tray's Pause, or its Resume.
     Paused { on: bool },
+    /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
+    FineScreen { on: bool },
     /// Show this companion's card (it was clicked).
     Show { id: String },
     /// Scroll to this part of the window and point it out (a companion's offer was clicked).
@@ -145,6 +147,9 @@ pub struct PanelConfig {
     /// "Show over full-screen apps" until it is switched (`desktop.overFullScreen`), or none where
     /// this system has no such switch.
     over_full_screen_default: Option<bool>,
+    /// Whether "Extra sharp" changes anything on one of the monitors (`Overlays::fine_screen`): only then
+    /// there is a switch for it. Later ones come as `FineScreen`.
+    fine_screen: bool,
     /// Whether this system finds places inside apps, so the page shows "Where companions go"
     /// (Windows and macOS).
     places: bool,
@@ -155,6 +160,8 @@ pub struct PanelConfig {
     /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
     /// apps"), or none where this system needs no permission for spots inside apps.
     accessibility: Option<bool>,
+    /// What is known of the permission to open the pictures on the desktop (macOS: the row below that one), or none elsewhere.
+    desktop_pictures: Option<&'static str>,
     /// The companion to show first (a click on it opened the window).
     show: Option<String>,
     /// The part to point out first (a click on a companion's offer opened the window).
@@ -292,6 +299,10 @@ impl Panel {
     /// The tray's Pause was switched.
     pub fn paused(&self, on: bool) {
         self.send(PanelEvent::Paused { on });
+    }
+
+    pub fn fine_screen(&self, on: bool) {
+        self.send(PanelEvent::FineScreen { on });
     }
 
     /// A made companion was saved: its whole file.
@@ -788,6 +799,7 @@ pub async fn settings_attach(
             start_with_windows: autostart.is_on(),
             click_opens_by_default: crate::cast::DEFAULT_CAST,
             over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
+            fine_screen: overlays.fine_screen(),
             places: cfg!(any(windows, target_os = "macos")),
             pages_on: [Engine::Chromium, Engine::WebKit].into_iter().filter(|e| e.pages_on()).collect(),
             dock: cfg!(target_os = "macos"),
@@ -795,6 +807,10 @@ pub async fn settings_attach(
             accessibility: Some(crate::system::trusted()),
             #[cfg(not(target_os = "macos"))]
             accessibility: None,
+            #[cfg(target_os = "macos")]
+            desktop_pictures: Some(crate::system::desktop_folder().access().name()),
+            #[cfg(not(target_os = "macos"))]
+            desktop_pictures: None,
             show,
             reveal,
             debug: overlays.logging(),
@@ -804,7 +820,7 @@ pub async fn settings_attach(
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
         "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
-        "reveal": config.reveal, "accessibility": config.accessibility,
+        "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
 }
@@ -1369,6 +1385,16 @@ mod tests {
         let heard = panel.listen();
         panel.paused(false);
         assert_eq!(*heard.lock().unwrap(), [json!({ "type": "paused", "on": false })], "and gets how it is when it attaches");
+    }
+
+    #[test]
+    fn the_page_hears_of_a_screen_for_extra_sharp() {
+        let panel = Panel::default();
+        let heard = panel.listen();
+        for on in [true, false] {
+            panel.fine_screen(on);
+        }
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "fineScreen", "on": true }), json!({ "type": "fineScreen", "on": false })]);
     }
 
     #[test]

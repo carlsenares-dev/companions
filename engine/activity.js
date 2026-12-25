@@ -23,8 +23,8 @@ export const ACTIVITY = {
 // things get at that level, so they stay a little rarer than those.
 
 // A host can make parties and games rarer still, or a little more frequent (the website's
-// data-gatherings): how much longer they wait (never: they don't happen on their own). Where a host
-// says nothing, it's the person's to choose in the menu (all but never: the switches there say that).
+// data-gatherings): how much longer they wait (never: they don't happen on their own). The menu
+// doesn't offer it: parties and games are switches in each companion's actions.
 export const GATHERINGS = {
   often:     { label: 'Often',     wait: 0.5 },
   normal:    { label: 'Normal',    wait: 1 },
