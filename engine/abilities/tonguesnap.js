@@ -47,7 +47,7 @@ export async function gulp(g) {
 }
 
 export default {
-  label: 'Snaps it up with its tongue',
+  label: 'Tongue snap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

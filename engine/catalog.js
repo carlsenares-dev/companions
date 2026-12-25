@@ -65,38 +65,38 @@ export const ACTIONS = [
   general('parachute', 'Parachute'),
 
   { id: 'wander', group: 'idle', label: 'Flies around', needs: airborne },   // slowly, through open air (wander.js)
-  { id: 'lounge', group: 'idle', label: 'Lounges', needs: design => !airborne(design) },   // (eyes shut, an arm behind its head: not up in the air)
+  { id: 'lounge', group: 'idle', label: 'Relaxes', needs: design => !airborne(design) },   // (eyes shut, an arm behind its head: not up in the air)
   { id: 'lean', group: 'idle', label: 'Leans on walls' },
   { id: 'text', group: 'idle', label: 'Sits on text' },
   { id: 'sunglasses', group: 'idle', label: 'Sunglasses' },
   { id: 'chair', group: 'idle', label: 'Deck chair' },
   { id: 'think', group: 'idle', label: 'Thinks' },
-  { id: 'pests', group: 'idle', label: 'Bugs and glitches' },   // they turn up for it
+  { id: 'pests', group: 'idle', label: 'Bugs' },   // they turn up for it
   { id: 'babies', group: 'idle', label: 'Has babies', needs: design => !!design.babies },
   // Pointer play (pointer.js): when the pointer idles near it, it plays with it its own way ("pointer"
   // in its "moves") or the shared one. On only where it fits ("does" in the design: Neko, Cursor, ...).
-  { id: 'pointer', group: 'idle', label: 'Plays with the pointer', on: false },
+  { id: 'pointer', group: 'idle', label: 'Pointer play', on: false },
   // Everything it does because of snow, where the host has weather (engine/weather/moves.js): catching a flake, snowballs.
-  { id: 'weather', group: 'idle', label: 'Plays in the snow' },
+  { id: 'weather', group: 'idle', label: 'Plays in snow' },
 
-  { id: 'nap', group: 'sleep', label: 'Naps when you\'re away' },
-  { id: 'bed', group: 'sleep', label: 'Sleeps in a bed', needs: design => sleepStyle(design) === 'bed' || !!ability(sleepStyle(design))?.bed },   // or its own way of sleeping uses one (a cat curls up on it)
+  { id: 'nap', group: 'sleep', label: 'Naps while away' },
+  { id: 'bed', group: 'sleep', label: 'Sleeps in bed', needs: design => sleepStyle(design) === 'bed' || !!ability(sleepStyle(design))?.bed },   // or its own way of sleeping uses one (a cat curls up on it)
 
   // Games have a part each companion can play; the menu shows a game's parts on one row ("part").
-  { id: 'party.host', group: 'together', label: 'Throws parties', part: 'Throws them', on: false },
+  { id: 'party.host', group: 'together', label: 'Starts parties', part: 'Throws them', on: false },
   { id: 'party.join', group: 'together', label: 'Joins parties', part: 'Joins in' },
   // Fights (fights.js): a duel with another, now and then, and rarely turning evil.
   { id: 'fight.duel', group: 'together', label: 'Fights others', part: 'Fights' },
-  { id: 'fight.evil', group: 'together', label: 'Can turn evil', part: 'Can turn evil', on: false },
+  { id: 'fight.evil', group: 'together', label: 'Turns evil', part: 'Can turn evil', on: false },
 
   { id: 'dance.bounce', group: 'dance', label: 'Bounce' },
   { id: 'dance.wave', group: 'dance', label: 'Wave' },
-  { id: 'dance.sway', group: 'dance', label: 'Sway' },
-  { id: 'dance.step', group: 'dance', label: 'Step' },
+  { id: 'dance.sway', group: 'dance', label: 'Side to side' },
+  { id: 'dance.step', group: 'dance', label: 'Steps' },
   { id: 'dance.turn', group: 'dance', label: 'Turn' },
-  { id: 'dance.jumpy', group: 'dance', label: 'Jumpy' },
+  { id: 'dance.jumpy', group: 'dance', label: 'Big jump' },
   { id: 'dance.spin', group: 'dance', label: 'Spin', needs: design => design.moves?.walk === 'roll' },
-  { id: 'dance.chomp', group: 'dance', label: 'Chomp', needs: canOpen },
+  { id: 'dance.chomp', group: 'dance', label: 'Open and shut', needs: canOpen },
   { id: 'dance.pulse', group: 'dance', label: 'Pulse', needs: design => !!design.body.variants?.pulse },
 ];
 

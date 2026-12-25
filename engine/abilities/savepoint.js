@@ -181,7 +181,7 @@ async function tryOut(g) {
 }
 
 export default {
-  label: 'Saves a friend, and puts them back',
+  label: 'Saves friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

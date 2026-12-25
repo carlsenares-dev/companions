@@ -180,7 +180,7 @@ export async function forecast(g, said, comes) {
 }
 
 export default {
-  label: 'Tells the weather',
+  label: 'Tells weather',
   async idle(g) {
     const me = g.me;
     if (me.idle && (isSnowy(me) || clockNow() - (me.forecastAt ?? -Infinity) < AGAIN)) return lookAround(g);

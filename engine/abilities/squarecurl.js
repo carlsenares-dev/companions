@@ -35,7 +35,7 @@ async function round(g, lying, fn) {
 }
 
 export default {
-  label: 'Sleeps as a perfect square',
+  label: 'Square nap',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 12 * me.s }),
     async fallAsleep(g) {

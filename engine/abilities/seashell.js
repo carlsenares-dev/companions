@@ -82,7 +82,7 @@ function breeze(me, x, y, dir, roses) {
 }
 
 export default {
-  label: 'Sails the sea foam on her shell',
+  label: 'Shell boat',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -43,7 +43,7 @@ const STOPS = [
 ];
 
 export default {
-  label: 'Stops at every red dot',
+  label: 'Step by step',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     const goal = spotPoint(me, spot);

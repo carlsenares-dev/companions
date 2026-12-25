@@ -57,7 +57,7 @@ async function prowl(g, dx) {
 }
 
 export default {
-  label: 'Its borrowed parts remember whose they were',
+  label: 'Borrowed parts',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

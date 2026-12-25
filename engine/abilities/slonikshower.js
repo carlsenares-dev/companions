@@ -9,7 +9,7 @@ import { rainbowProp } from './rainbowslide.js';
 import { trunkTip, WATER } from './slonikparts.js';
 
 export default {
-  label: 'Takes a trunk shower',
+  label: 'Takes shower',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

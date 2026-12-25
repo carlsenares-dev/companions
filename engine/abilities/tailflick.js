@@ -9,7 +9,7 @@ import { onFours } from './bluedye.js';
 import { tailHand, goes, goesHome, waves } from './tailhand.js';
 
 export default {
-  label: 'His tail flicks a pest away',
+  label: 'Tail flick',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
