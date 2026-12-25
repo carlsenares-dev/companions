@@ -11,12 +11,19 @@
 //
 // A surface is what a host reports (runtime/README.md): { id, kind: 'edge', x1, x2, y }. Change
 // `world.screen` while it runs to close a window or resize the screen. What goes wrong inside a run
-// (the runtime logs it and lives on) is collected in `world.errors`.
+// (the runtime logs it and lives on) is collected in `world.errors`. So is any change to what somebody was
+// drawn with (`me.rig`): it is kept for the next frame, so here it's frozen.
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
 const FRAME = 16;                          // ms
+// Whatever can't be changed any more, down to every square, once.
+function freeze(what) {
+  if (typeof what !== 'object' || what === null || Object.isFrozen(what)) return;
+  Object.freeze(what);
+  for (const key in what) freeze(what[key]);
+}
 const COLOR = /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(rgb|hsl)a?\([\d\s.,%/-]+\)|[a-z]+)$/i;
 
 // A canvas that paints nothing. Whatever it's told to paint with has to be a color.
@@ -63,9 +70,9 @@ registerDesigns(designs);                  // (an ability that draws another com
 export const WINDOW = { id: 'window', kind: 'edge', x1: 100, x2: 1500, y: 500 };
 
 // These companions on a screen, not living a life of their own (alive: false) unless asked to. `host`: an input or parts of a
-// world in the place of these here. `weather`: what a host brings for it.
+// world in the place of these here. `weather`: what a host brings for it. `storage`: its storage ({ get, set }), else none.
 // `start`: what the clock begins with (later than the last world's end, where a move keeps the time of the whole page's last one).
-export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, start = 100000, options = {}, host = {} } = {}) {
+export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, storage = null, start = 100000, options = {}, host = {} } = {}) {
   const real = { random: Math.random, error: console.error, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
   const errors = [], failed = e => { errors.push(e); };
   let now = start, frames = new Map(), timers = new Map(), serial = 0, send = () => {};
@@ -130,6 +137,7 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
     for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now) { timers.delete(id); t.fn(); }
     const due = frames; frames = new Map();
     for (const fn of due.values()) fn(now);
+    for (const me of runtime?.inspect.cast ?? []) { freeze(me.rig); for (const { c } of me.babies) freeze(c.rig); }
     await setImmediate();                  // everything that was waiting for this frame has its turn
   }
   try {
@@ -138,7 +146,7 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20, ...screen.floor }, home: screen.home, occluders: screen.occluders, ...(screen.over && { over: screen.over }) }), ...host.world },
       input: host.input ?? { subscribe(fn) { send = fn; return () => { send = () => {}; }; } },
       clock: { now: () => now, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => { frames.delete(id); } },
-      ...(weather && { weather }),
+      ...(weather && { weather }), ...(storage && { storage }),
       options: { size, alive, companions: companionsHere, language: 'en', ...options },
     });
     world.runtime = runtime;

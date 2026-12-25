@@ -62,7 +62,7 @@ export default {
       const y0 = groundOf(mite), x0 = mite.x;
       mite.ledge = null;
       const tossed = animate(620, g, t => {
-        const beak = pointOf(me, [13, 5]);
+        const beak = pointOf(me, [14, 5]);
         mite.x = lerp(x0, beak.x, t);
         mite.y = lerp(y0, beak.y + 2 * s, t) - 4 * 11 * s * t * (1 - t);
         mite.face = Math.floor(t * 10) % 2 ? 1 : -1;
@@ -75,7 +75,7 @@ export default {
       props.delete(mite);
       p.eyes = 'closed';
       pulse(me, 'sideSquash');
-      const m = pointOf(me, [13, 5]);
+      const m = pointOf(me, [14, 5]);
       fx.burst(m.x, m.y, s, mite.colors, 5, 8, 40, 320);
       await wait(320, g);
       featherPuff(me, 1);

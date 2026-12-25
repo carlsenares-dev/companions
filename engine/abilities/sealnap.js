@@ -6,10 +6,9 @@
 // The seal goes on the design's "seal" point ([col, row] of its drawing), else the middle of it.
 
 import { wait, animate } from '../core.js';
-import { applyRest, pointOf, pulse } from '../companion.js';
+import { pointOf, pulse, sitsToSleep } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
-import { FLOOR } from '../world.js';
 import * as fx from '../particles.js';
 
 const SEAL = sprite(`
@@ -33,7 +32,7 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       me.pose.eyes = 'closed';
       await wait(300, g);
       // The seal, pressed on: big, then down to size.

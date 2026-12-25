@@ -8,8 +8,7 @@
 // it the embers come from the middle of its front.
 
 import { wait, rand, pick } from '../core.js';
-import { applyRest, setShape, snapShape } from '../companion.js';
-import { FLOOR } from '../world.js';
+import { setShape, snapShape, sitsToSleep } from '../companion.js';
 import * as fx from '../particles.js';
 import { flareUp } from './flare.js';
 import { FIRE } from './fireroll.js';
@@ -27,7 +26,7 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, curl = curlOf(me);
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       if (!curl) return;
       Object.assign(p, { variant: 'curl', legs: 'none', armL: 'none', armR: 'none', eyes: 'closed' });
       me.target = { bw: curl.art[0].length, bh: curl.art.length, leg: 0, view: 'front', face: me.face };

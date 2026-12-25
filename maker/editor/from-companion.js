@@ -14,7 +14,7 @@ import { build } from '../plans/free.js';
 import { h, icon } from './kit.js';
 
 // Those copyOf gives nothing for, so nobody is offered them. (Finding out takes seconds for all; tools/copies.test.mjs does.)
-export const NOT_COPIED = ['almost', 'hermit-crab', 'goldfish', 'apollo', 'dracula', 'frankenstein', 'nota-bot'];
+export const NOT_COPIED = ['almost', 'hermit-crab', 'goldfish', 'apollo', 'frankenstein', 'nota-bot'];
 export const canCopy = id => !NOT_COPIED.includes(id);
 
 const SMALL = { w: 44, h: 40 }, LARGE = 168;
