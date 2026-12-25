@@ -31,7 +31,7 @@ function inHandProp(me, side, px, dy = 0) {
 }
 
 export default {
-  label: 'Counts coins',
+  label: 'Counts and bites his coins',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

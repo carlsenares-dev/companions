@@ -9,7 +9,7 @@ import { onFours } from './bluedye.js';
 import { dish, bowOut, goLimp, getUp, refill } from './kappadish.js';
 
 export default {
-  label: 'Polite flood',
+  label: 'Bows to a pest and washes it away',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;

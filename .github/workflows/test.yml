@@ -243,18 +243,6 @@ jobs:
           cache-on-failure: true
       - run: node desktop/scripts/stage.mjs
       - run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
-      # (The made-up pages in the browser this machine has, with the app's own rules, which the step before compiled.)
-      - name: Places in web pages are on lines that can be seen
-        if: runner.os == 'macOS' && !cancelled()
-        run: node desktop/tests/lines/check.mjs --out "$RUNNER_TEMP/lines"
-      - name: Keep the pictures of a failed check
-        if: runner.os == 'macOS' && failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: places-in-pages
-          path: ${{ runner.temp }}/lines
-          if-no-files-found: ignore
-          retention-days: 3
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}

@@ -29,7 +29,7 @@ function stayHere(me, base) {
 // Up close: over it springs and slaps down flat on it. A bug comes away stuck to its bottom and is
 // shaken off; the other companion in a duel takes the slap on its head, and off it peels.
 const slap = {
-  label: 'Sticky slap',
+  label: 'Slaps itself onto it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -123,7 +123,7 @@ function planeProp(me) {
 
 // From afar: a corner folds, out pops a tiny paper plane, and it glides at the pest.
 const dart = {
-  label: 'Paper dart',
+  label: 'Sends a paper plane at it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     p.eyes = dir > 0 ? 'right' : 'left';
@@ -163,7 +163,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Paper attacks',
+  label: 'Slaps itself on, sends a paper plane',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

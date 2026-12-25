@@ -11,7 +11,7 @@ use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, 
 use ::windows::Win32::UI::Accessibility::*;
 use ::windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetClassNameW};
 
-use super::super::spots::{Covered, Part, Role, ONE_LINE};
+use super::super::spots::{Part, Role};
 use super::uia::{el_of, El, Uia};
 
 /// Chromium's top-level windows: Chrome and Edge, apps made with Electron (`Chrome_WidgetWin_1`)
@@ -201,10 +201,8 @@ pub(super) fn role(kind: i32) -> Role {
         Role::Container
     } else if is(&[UIA_ToolBarControlTypeId, UIA_AppBarControlTypeId, UIA_StatusBarControlTypeId, UIA_HeaderControlTypeId]) {
         Role::Bar
-    } else if is(&[UIA_SeparatorControlTypeId]) {
-        Role::Line
     } else {
-        // The title bar, menus, scroll bars and their thumbs, tooltips.
+        // The title bar, menus, scroll bars and their thumbs, separators, tooltips.
         Role::Other
     }
 }
@@ -216,32 +214,12 @@ pub(super) fn descend(kind: i32) -> bool {
     matches!(role(kind), Role::Container | Role::Bar | Role::Item | Role::Document)
 }
 
-/// Whether a page's read takes in what is right in an element, though not deeper: whether a link or a button is drawn as
-/// a box shows by the room around its words.
-pub(super) fn takes_in(kind: i32) -> bool {
-    kind == UIA_HyperlinkControlTypeId.0 || matches!(role(kind), Role::Button)
-}
-
-/// What an element with such an inside is: one whose inside wasn't read (a page's read is capped) is `Role::Other`, kept
-/// free, never a top. A page's text box that holds its words in parts of their own is only that line of words when it is
-/// lower than `one_line`: the box around it (a chat's) the page doesn't tell of.
-fn role_of(kind: i32, unread: bool, worded: bool, height: i32, one_line: i32) -> Role {
-    if unread {
-        Role::Other
-    } else if worded && height < one_line {
-        Role::Label
-    } else {
-        role(kind)
-    }
-}
-
-/// A window's or a page's elements as the shared rules see them (`spots::window_spots`), on a screen with so many pixels
-/// to a unit.
-pub(super) fn parts(els: &[El], unit: f64) -> Vec<Part> {
-    let one_line = (ONE_LINE as f64 * unit).round() as i32;
+/// A window's elements as the shared rules see them (`spots::window_spots`). One whose inside
+/// wasn't read (a page's read is capped) is `Role::Other`: kept free, never a top.
+pub(super) fn parts(els: &[El]) -> Vec<Part> {
     els.iter()
         .map(|e| Part {
-            role: role_of(e.kind, e.unread, e.worded, e.rect.height(), one_line),
+            role: if e.unread { Role::Other } else { role(e.kind) },
             rect: e.rect,
             parent: e.parent,
             hidden: e.offscreen,
@@ -249,8 +227,6 @@ pub(super) fn parts(els: &[El], unit: f64) -> Vec<Part> {
             search: e.searchy,
             text: e.has_text,
             id: e.id,
-            page: false,
-            covered: Covered::default(),
         })
         .collect()
 }
@@ -296,15 +272,6 @@ mod tests {
             assert_eq!(role(kind.0), expected, "control type {}", kind.0);
         }
         assert_eq!(role(0), Other);
-    }
-
-    #[test]
-    fn a_pages_text_box_as_low_as_a_line_is_only_its_words() {
-        let edit = UIA_EditControlTypeId.0;
-        assert_eq!(role_of(edit, false, true, 24, 28), Role::Label, "a chat's box, a line high");
-        assert_eq!(role_of(edit, false, true, 40, 28), Role::Field, "with room around its words");
-        assert_eq!(role_of(edit, false, false, 21, 28), Role::Field, "a plain field");
-        assert_eq!(role_of(edit, true, true, 24, 28), Role::Other, "not read");
     }
 
     #[test]

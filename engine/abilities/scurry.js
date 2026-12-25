@@ -21,7 +21,7 @@ export async function flick(g, times = 2) {
 }
 
 export default {
-  label: 'Quick dashes',
+  label: 'Scurries along',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

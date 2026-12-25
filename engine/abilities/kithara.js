@@ -69,7 +69,7 @@ export async function playLyre(g, px, { phrases = 2, sweep = true, look = null }
 }
 
 export default {
-  label: 'Plays lyre',
+  label: 'Plays his golden lyre',
   async idle(g) {
     standHere(g.me);
     await playLyre(g, itemPx(g.me, 'lyre'));

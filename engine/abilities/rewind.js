@@ -97,7 +97,7 @@ export async function rewindTrip(g, trip) {
 }
 
 export default {
-  label: 'Rewinds',
+  label: 'Rewinds its last trip',
   async idle(g) {
     const me = g.me;
     standHere(me);

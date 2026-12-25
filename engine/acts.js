@@ -21,7 +21,7 @@ import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
-import { hiddenOn, unseen } from './cover.js';
+import { unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
@@ -104,7 +104,7 @@ function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
       if (tries === 1) pieces = free((a, b) => [a, b]);
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
-      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
+      if (x !== null && visibleOn(l, x, g.y, own, wins) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
     }
     const [whole] = besides(lo, hi, g.y, s, body);
     if (whole?.[0] === lo && whole[1] === hi) return null;     // (nobody near: it isn't the others)

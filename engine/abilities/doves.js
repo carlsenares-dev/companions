@@ -64,7 +64,7 @@ export async function flyDove(g, o, to, ms, { lift = 0, land = true, fn = () => 
 export const skyBy = (me, side) => ({ x: me.x + side * rand(60, 85) * me.s, y: Math.max(-20 * me.s, me.y - rand(70, 90) * me.s) });
 
 export default {
-  label: 'White doves',
+  label: 'Her doves',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;

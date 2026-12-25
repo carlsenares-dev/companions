@@ -61,7 +61,7 @@
   },
   "skins": {
     "manila": {
-      "label": "Paper folder",
+      "label": "Manila",
       "colors": { "T": "#B8935A", "F": "#E6CB94", "H": "#F3DFB4", "K": "#A67F49", "I": "#5E4524", "arms": "#B8935A", "legs": "#A67F49" }
     }
   }

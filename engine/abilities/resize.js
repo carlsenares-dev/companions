@@ -21,7 +21,7 @@ async function stretch(g, tall) {
 }
 
 export default {
-  label: 'Stretches',
+  label: 'Stretches as the resize arrows',
   async idle(g) {
     const me = g.me, s = me.s;
     fx.puff(me.x, me.y - 9 * s, s);

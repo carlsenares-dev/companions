@@ -20,7 +20,7 @@ const JUMP = 800, HIGH = 22;     // its jump over a cactus: ms in the air, and h
 const LEAP_AT = 11;              // it jumps as the cactus gets this close
 
 export default {
-  label: 'Endless run',
+  label: 'The endless run',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

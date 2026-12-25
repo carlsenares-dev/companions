@@ -254,7 +254,7 @@
  ],
  "skins": {
   "donkey": {
-   "label": "Donkey",
+   "label": "Land of Toys",
    "colors": {
     "P": "#E05A4F",
     "p": "#B93F37",
@@ -354,7 +354,7 @@
    }
   },
   "miracles": {
-   "label": "Green and gold",
+   "label": "Field of Miracles",
    "colors": {
     "P": "#3E9C5B",
     "f": "#FFD84A",

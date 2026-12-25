@@ -20,7 +20,7 @@ async function hop(g, high, ms) {
 }
 
 export default {
-  label: 'Too many hops',
+  label: 'Types it, and it happens',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

@@ -22,7 +22,7 @@ const GILL = [[0, 0, '@g'], [1, 0, '@G'], [2, -1, '@o'], [2, 0, '@G'], [2, 1, '@
 const UP = GILL.map(([c, r, t]) => [r, -c, t]);   // standing up, worn like a flower
 
 export default {
-  label: 'Grows back',
+  label: 'Grows back a lost gill',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

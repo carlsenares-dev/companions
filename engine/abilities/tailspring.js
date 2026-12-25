@@ -69,7 +69,7 @@ function putAway(me, spring) {
 }
 
 export default {
-  label: 'Tail bounce',
+  label: 'Bounces on its curly tail',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, x = me.x;
     standHere(me);

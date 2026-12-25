@@ -249,6 +249,6 @@ const ENDS = {
 };
 
 export default {
-  label: 'Builds figure',
+  label: 'Builds a figure of itself',
   async idle(g) { await likeness(g); },
 };

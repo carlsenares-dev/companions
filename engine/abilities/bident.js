@@ -20,7 +20,7 @@ const UP = -0.35;                     // the bident at the top: pointing up, lea
 const LAND = 12;                      // how far ahead of its middle the prongs come down, its pixels
 
 export default {
-  label: 'Bident strike',
+  label: 'Strikes with its bident',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));

@@ -56,7 +56,7 @@ function budProp(me, x, y) {
 }
 
 export default {
-  label: 'Flower nap',
+  label: 'Naps in a flower bud',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.bh - 2) * me.s }),
     async fallAsleep(g) {

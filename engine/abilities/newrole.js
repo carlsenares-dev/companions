@@ -230,7 +230,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'New role',
+  label: 'Gives a friend a new role',
   async idle(g) {
     const me = g.me;
     standHere(me);

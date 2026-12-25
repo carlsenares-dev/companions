@@ -127,6 +127,6 @@ export async function portrait([g, gF]) {
 }
 
 export default {
-  label: 'Paints portraits',
+  label: 'Paints a portrait, a little like her own',
   idle: g => withFriend(g, portrait),
 };

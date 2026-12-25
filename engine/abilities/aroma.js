@@ -134,7 +134,7 @@ async function forItself(g) {
 }
 
 export default {
-  label: 'Coffee smell',
+  label: 'Its smell wakes sleepers and draws friends',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

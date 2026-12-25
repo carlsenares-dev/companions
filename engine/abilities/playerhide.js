@@ -208,7 +208,7 @@ export async function hideAndSeek([mine, others]) {
 }
 
 export default {
-  label: 'Hide-and-seek',
+  label: 'Hides as a cushion',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

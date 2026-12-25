@@ -58,7 +58,7 @@ async function sniffTo(g, x) {
 const snout = me => ({ x: me.x + me.face * (me.shape.bw / 2 + 1) * me.s, y: me.y });
 
 export default {
-  label: 'Finds truffles',
+  label: 'Sniffs out truffles',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

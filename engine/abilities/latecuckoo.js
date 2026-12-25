@@ -42,7 +42,7 @@ const DOORS = [
 ];
 
 export default {
-  label: 'Late cuckoo',
+  label: 'Its cuckoo is late',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.idle && clockNow() - (me.cuckooAt ?? -Infinity) < AGAIN) return;

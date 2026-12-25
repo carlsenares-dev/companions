@@ -50,7 +50,7 @@ function shut(me, look) {
 function out(me) { me.pose.variant = null; setShape(me, 'normal', 'front'); snapShape(me); }
 
 export default {
-  label: 'Coffin nap',
+  label: 'Sleeps in a box of earth',
   sleep: {
     zeds: me => ({ x: me.x + 8 * me.s, y: me.y - 9 * me.s }),
     async fallAsleep(g) {

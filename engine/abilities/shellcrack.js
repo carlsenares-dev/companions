@@ -20,7 +20,7 @@ const R = 14;                         // its pond's size (its pixels either side
 const chest = me => cellPoint(me, me.design.body.side?.variants?.float?.paws || [7, 4]);
 
 export default {
-  label: 'Opens shell',
+  label: 'Cracks a shell on its belly',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.anchor?.rest !== 'stand') return;

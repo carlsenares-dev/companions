@@ -52,7 +52,7 @@ function dreamProp(me) {
 }
 
 export default {
-  label: 'Wool nap',
+  label: 'Naps in its wool, dreaming of sheep',
   sleep: {
     zeds: () => false,                                       // (the dream says it)
     async fallAsleep(g) {

@@ -96,7 +96,7 @@ export async function shake(g, ms = 480, base = 0) {
 export function settleDown(me) { Object.assign(me, { sink: 0, rot: 0, jump: 0, rotAround: 'feet' }); me.pose.tail = 0; me.pose.legs = 'stand'; }
 
 export default {
-  label: 'Snow dive',
+  label: 'Dives through the snow',
   async travel(spot, g, from) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

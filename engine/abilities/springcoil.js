@@ -32,7 +32,7 @@ export async function springLand(g) {
 }
 
 export default {
-  label: 'Snake drop',
+  label: 'Drops down and lands in a coil',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

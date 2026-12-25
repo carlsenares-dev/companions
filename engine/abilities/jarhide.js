@@ -157,7 +157,7 @@ export async function getOut(g, jar) {
 const AGAIN = [60000, 160000];   // ms between hidings, on its own
 
 export default {
-  label: 'Hides in jar',
+  label: 'Hides in a jar and peeks out',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, now = clockNow();
     if (me.idle && now < (me.jarAgain || 0)) return;        // not long ago (asked to, a Show me, always)

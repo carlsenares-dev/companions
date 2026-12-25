@@ -128,7 +128,7 @@ async function anyFriend(g) {
 }
 
 export default {
-  label: 'Steals things',
+  label: 'Borrows something from a friend',
   async idle(g) {
     const me = g.me;
     standHere(me);

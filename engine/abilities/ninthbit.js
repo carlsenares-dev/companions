@@ -120,7 +120,7 @@ export async function ninthBit(gY, gB) {
 }
 
 export default {
-  label: 'Bit on top',
+  label: 'Overflows with Bit as its ninth bit',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

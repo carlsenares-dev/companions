@@ -150,6 +150,6 @@ export async function hitchhike(g, way = SNAIL) {
 }
 
 export default {
-  label: 'Rides on friend',
+  label: 'Hitches a ride on a friend\'s head',
   idle: g => hitchhike(g),
 };

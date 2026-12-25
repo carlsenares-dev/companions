@@ -44,7 +44,7 @@ async function onTheSpot(g, set) {
 }
 
 export default {
-  label: 'Opens up',
+  label: 'Opens up, all the way down to the smallest',
   async idle(g) {
     const me = g.me;
     standHere(me);

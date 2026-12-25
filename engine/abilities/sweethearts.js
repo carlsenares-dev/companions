@@ -223,7 +223,7 @@ async function daydream(g) {
 }
 
 export default {
-  label: 'Loves Ares',
+  label: 'Ares, her sweetheart',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['ares'],
   async idle(g) {

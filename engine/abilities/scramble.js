@@ -6,7 +6,7 @@
 
 import { env, wait, animate, lerp, clamp, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale, pulse, handPoint } from '../companion.js';
-import { travelTo, walkOn, hopTo, baseOf, arrive, groundFor, upInstead } from '../travel.js';
+import { travelTo, walkOn, hopTo, baseOf, arrive, upInstead } from '../travel.js';
 import { surfaceBelow, showsAt, FLOOR } from '../world.js';
 import { can, ownTravel } from '../catalog.js';
 import * as fx from '../particles.js';
@@ -68,7 +68,7 @@ async function hangDrop(spot, g, from) {
   me.rot = 0; me.rotAround = 'feet';
   // ...and it lets go.
   p.legs = 'spread';
-  const below = groundFor(me, me.x, me.y - 2), land = below.g, x1 = me.x, y1 = me.y;
+  const below = surfaceBelow(me.x, me.y - 2), land = below.g, x1 = me.x, y1 = me.y;
   const x = clamp(end.x, land.x1 + 6 * s, Math.max(land.x1 + 6 * s, land.x2 - 6 * s));
   const tx = below.ledge.id === baseOf(spot).id ? x : x1;
   const T = clamp(Math.sqrt(2 * Math.max(1, land.y - y1) / (300 * s)) * 1000, 160, 900);
@@ -83,7 +83,7 @@ async function hangDrop(spot, g, from) {
 }
 
 export default {
-  label: 'Climbs walls',
+  label: 'Scrambles up walls and drops down',
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
     if (!end) return false;

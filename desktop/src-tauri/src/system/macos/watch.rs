@@ -13,8 +13,7 @@
 //! - Otherwise every `IDLE`, for what nobody announces (a window that opens or closes by itself).
 //!
 //! The input state (button, click count, modifier keys) is read every `TICK` from the window
-//! server's counters: no permission, no key is read. So is where the pointer is, while there is a Dock that
-//! hides itself: near its side of a screen the finder of spots looks at it often (`Apps::pointer`). AppKit's notifications (the active app,
+//! server's counters: no permission, no key is read. AppKit's notifications (the active app,
 //! the Space, apps launched, quit, hidden or shown, screen parameters) make it look at once.
 //!
 //! What lies over the windows (`Snapshot::over`) can change many times a second for as long as it is there, a small window that
@@ -37,7 +36,7 @@ use objc2_app_kit::{
     NSWorkspaceDidLaunchApplicationNotification, NSWorkspaceDidTerminateApplicationNotification,
     NSWorkspaceDidUnhideApplicationNotification,
 };
-use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventType, CGMouseButton};
+use objc2_core_graphics::{CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventType, CGMouseButton};
 use objc2_foundation::NSNotificationCenter;
 
 use super::super::{AppsControl, Snapshot, WatchOptions};
@@ -151,9 +150,6 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         let now = Instant::now();
         if input.busy() {
             pace.busy(now);
-        }
-        if let (Some(apps), Some(last)) = (&apps, &last) {
-            apps.pointer(last, pointer_at);
         }
         if pace.due(now) {
             let mut snap = snapshot();
@@ -297,12 +293,6 @@ impl Input {
         let held = CGEventSource::flags_state(state).intersects(CGEventFlags::MaskCommand | CGEventFlags::MaskControl);
         clicked || held || CGEventSource::button_state(state, CGMouseButton::Left)
     }
-}
-
-/// Where the pointer is: points, from the main display's top left corner, y down. From any thread.
-pub fn pointer_at() -> Option<(i32, i32)> {
-    let at = CGEvent::location(Some(&*CGEvent::new(None)?));
-    (at.x.is_finite() && at.y.is_finite()).then(|| (at.x.floor() as i32, at.y.floor() as i32))
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ import { baseOf } from '../travel.js';
 const BITE = ['#FFFFFF', '#E9E2D8', '#B31515'];
 
 export default {
-  label: 'Jump attack',
+  label: 'Pounces',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, side = me.shapes.side;
     setShape(me, 'side', 'side', dir);

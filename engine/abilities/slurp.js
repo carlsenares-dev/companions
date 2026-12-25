@@ -15,7 +15,7 @@ const WATER = ['#CFF1FF', '#9ADCF5', '#FFFFFF'];
 const REACH = 9;                 // from its middle to where the pull is strongest, its pixels
 
 export default {
-  label: 'Slurp',
+  label: 'Slurps it up',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);

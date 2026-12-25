@@ -20,7 +20,7 @@ const HEAD = [
 ].map(rows => sprite(rows.join('\n'), COLORS, -3, -5));
 
 export default {
-  label: 'Cauliflower',
+  label: 'Offers you a cauliflower',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

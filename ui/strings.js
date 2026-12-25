@@ -346,7 +346,7 @@ export const STRINGS = {
   homeOut: 'Goes home and comes out',
   playsBasketball: 'Plays file basketball',
   own: 'only {name}',   // beside something only this companion can do
-  pestsFight: 'Attack: {attack}',
+  pestsFight: 'Fights them: {attack}',
   togetherHint: 'Parties, games and fights happen now and then for the whole screen, more rarely than anything else.',
   doesIt: 'Does it on its own: click to switch it off',
   doesntDoIt: 'Switched off: click to switch it on',
@@ -767,7 +767,7 @@ export const STRINGS = {
   'editor.jumpsAtIt': 'Jumps up at it',
   'editor.fliesItself': 'As it does by itself',
   'editor.noMoves': 'Nothing',
-  'editor.andMore': { one: '{move} + {n} more', other: '{move} + {n} more' },
+  'editor.andMore': { one: '{move} and {n} more', other: '{move} and {n} more' },
   'editor.moreMoves': 'More',
   'editor.mood.calm': 'Calm',
   'editor.mood.funny': 'Funny',

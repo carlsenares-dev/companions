@@ -23,7 +23,7 @@ const turned = ms => ms > PEEK * 0.45 && ms < PEEK * 0.7;
 const breathes = now => Math.sin(now / 900) > 0.3;
 
 export default {
-  label: 'Straw nap',
+  label: 'Sleeps fluffed up on a nest of straw',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s, base = me.anchor && baseOf(me.anchor);

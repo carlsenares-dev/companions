@@ -45,7 +45,7 @@ export function menuOf(me, keys, extra = [], everyone = []) {
     if (a.id === 'weather' && !keysOf(a.id).length) continue;   // (a host without weather, like the website)
     const row = { id: a.id, action: a, label: actionName(a), only: a.own && !others.has(a.id), sub: '', keys: keysOf(a.id) };
     if (a.id === 'pests') row.sub = t('pestsFight', { attack: attackName(design) });
-    if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in bed" …
+    if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in a bed" …
     const group = a.id === 'pests' || a.id.startsWith('fight.') ? 'fight' : a.group === 'together' ? 'games' : a.group;
     groups[group].push(row);
   }

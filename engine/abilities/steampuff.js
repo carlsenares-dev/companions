@@ -7,7 +7,7 @@ import { smokeRing } from './smokering.js';
 import { crank, exhaust, VAPOR } from './steamparts.js';
 
 export default {
-  label: 'Smoke rings',
+  label: 'Tests its steam engine',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

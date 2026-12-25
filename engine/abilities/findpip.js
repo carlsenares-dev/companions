@@ -130,7 +130,7 @@ export async function lookingFor([g, gF]) {
 }
 
 export default {
-  label: 'Finds Pip',
+  label: 'Looks for Pip, the smallest one',
   async idle(g) {
     const me = g.me;
     standHere(me);

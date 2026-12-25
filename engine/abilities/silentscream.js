@@ -152,7 +152,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Silent scream',
+  label: 'Screams without a sound',
   async idle(g) {
     const me = g.me;
     standHere(me);

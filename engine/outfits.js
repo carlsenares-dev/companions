@@ -6,8 +6,8 @@
 import { isPicture } from './plays-here.js';
 
 export const OUTFITS = {
-  body: { none: 'None', suit: 'Suit and tie', hoodie: 'Hoodie', cape: 'Hero cape', armor: 'Knight armor', scarf: 'Scarf', chain: 'Gold chain' },
-  head: { none: 'None', tophat: 'Top hat', crown: 'Crown', party: 'Party hat', nightcap: 'Nightcap', fedora: 'Fedora' },
+  body: { none: 'Nothing', suit: 'Suit and tie', hoodie: 'Hoodie', cape: 'Superhero cape', armor: 'Knight\'s armor', scarf: 'Scarf', chain: 'Gold chain' },
+  head: { none: 'Nothing', tophat: 'Top hat', crown: 'Crown', party: 'Party hat', nightcap: 'Nightcap', fedora: 'Fedora' },
 };
 
 // A design can have clothes of its own that one of its abilities draws ("clothes" in its design.json:

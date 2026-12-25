@@ -22,7 +22,7 @@ async function strokes(g, arm, look, n) {
 }
 
 export default {
-  label: 'Pets snakes',
+  label: 'Pets her snakes',
   async idle(g) {
     const me = g.me, p = me.pose, first = chance(0.5) ? 'R' : 'L';
     if (me.anchor?.rest === 'lean') return;                // (not while leaning on a wall)

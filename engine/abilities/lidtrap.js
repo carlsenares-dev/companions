@@ -11,7 +11,7 @@ import { dollsOf } from './dolls.js';
 const LOW = 7;                             // the rows its lid stands on at home
 
 export default {
-  label: 'Lid trap',
+  label: 'Claps its lid over it',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;

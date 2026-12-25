@@ -280,7 +280,7 @@ async function gameOver(g, sc, texts, { gC, key }) {
 }
 
 export default {
-  label: 'Dino game',
+  label: 'Plays the dino game',
   async idle(g) {
     const me = g.me;
     standHere(me);

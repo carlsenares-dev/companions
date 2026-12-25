@@ -7,7 +7,7 @@ import { unitOf, popIn } from './badge.js';
 import { clientCard } from './steamparts.js';
 
 export default {
-  label: 'Downloads game',
+  label: 'Downloads a game',
   async idle(g) {
     const me = g.me, p = me.pose, u = unitOf(me.s);
     standHere(me); setShape(me, 'normal', 'front'); p.eyes = 'up';

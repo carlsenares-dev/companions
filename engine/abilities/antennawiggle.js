@@ -25,7 +25,7 @@ function signal(me, at, side) {
 }
 
 export default {
-  label: 'Gets signal',
+  label: 'Wiggles its antennae',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

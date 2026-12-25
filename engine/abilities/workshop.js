@@ -204,6 +204,6 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
 }
 
 export default {
-  label: 'Toy workshop',
+  label: 'Builds and wraps presents',
   idle: g => workshop(g),
 };

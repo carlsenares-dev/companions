@@ -121,24 +121,21 @@ test('Electron is the one of the newest VS Code, and only the file its checksum 
     const curl = `const a = process.argv.slice(1), all = JSON.parse(require('fs').readFileSync('${temp}/answers.json')), t = all[a.at(-1)]; if (t === undefined) { console.error('no ' + a.at(-1)); process.exit(22); } const o = a.indexOf('-o'); if (o < 0) process.stdout.write(t); else require('fs').writeFileSync(a[o + 1], t);`;
     const env = path.join(temp, 'env');
     fs.writeFileSync(env, '');
-    // (Windows: the tar of the system, whatever else is called tar.)
-    fs.mkdirSync(path.join(temp, 'windows/System32'), { recursive: true });
-    fs.writeFileSync(path.join(temp, 'windows/System32/tar.exe'), '#!/bin/sh\necho "unpacked with tar.exe $*"\n', { mode: 0o755 });
-    const { status, stdout, stderr } = bash(`curl() { node -e "$CURL" -- "$@"; }\nunzip() { echo "unpacked with unzip $*"; }\n${step('Electron, as VS Code has it').run}`, { CURL: curl, RUNNER_OS: system, RUNNER_TEMP: temp, GITHUB_ENV: env, SYSTEMROOT: path.join(temp, 'windows') }, folder);
+    const { status, stdout, stderr } = bash(`curl() { node -e "$CURL" -- "$@"; }\nunzip() { echo "unzip $*"; }\n${step('Electron, as VS Code has it').run}`, { CURL: curl, RUNNER_OS: system, RUNNER_TEMP: temp, GITHUB_ENV: env }, folder);
     return { status, out: stdout.replaceAll(temp, 'TEMP'), stderr, env: fs.readFileSync(env, 'utf8') };
   };
-  for (const [system, how] of [['macOS', 'unzip -q electron-v1.2.3-darwin-arm64.zip -d electron'], ['Windows', 'tar.exe -xf electron-v1.2.3-win32-x64.zip -C electron']]) {
+  for (const [system, name] of [['macOS', 'electron-v1.2.3-darwin-arm64.zip'], ['Windows', 'electron-v1.2.3-win32-x64.zip']]) {
     const { status, out, env, stderr } = fetch(system);
     assert.equal(status, 0, stderr);
-    assert.equal(out, `unpacked with ${how}\n`);
+    assert.match(out, new RegExp(`^unzip -q ${name} -d electron$`, 'm'));
     assert.equal(env, 'ABOUT=VS Code 9.8.7 has Electron v1.2.3\n');
   }
   const other = fetch('Windows', { got: 'another file' });
   assert.notEqual(other.status, 0);
-  assert.doesNotMatch(other.out, /unpacked/);
+  assert.doesNotMatch(other.out, /unzip/);
   const none = fetch('Windows', { list: `${'0'.repeat(64)} *chromedriver-v1.2.3-win32-x64.zip\n` });
   assert.notEqual(none.status, 0);
-  assert.doesNotMatch(none.out, /unpacked/);
+  assert.doesNotMatch(none.out, /unzip/);
 });
 
 test('the run gets the program that was unpacked, on each system', { skip: process.platform === 'win32' }, () => {

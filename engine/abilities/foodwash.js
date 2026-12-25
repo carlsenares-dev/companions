@@ -23,7 +23,7 @@ const UP = 2.3;                  // ...and held up high
 const HOLD = -1.15;              // both hands at its chest, holding it (seen from the front)
 
 export default {
-  label: 'Washes food',
+  label: 'Washes its food',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -55,7 +55,7 @@ export function tongueProp(me, root, tip) {
 }
 
 export default {
-  label: 'Tongue throw',
+  label: 'Flings it with its long tongue',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

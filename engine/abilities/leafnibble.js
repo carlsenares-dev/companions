@@ -168,7 +168,7 @@ export async function sharing(g, gF) {
 }
 
 export default {
-  label: 'Eats leaves',
+  label: 'Nibbles bamboo leaves',
   partners: ['panda'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.sharedAt ?? -Infinity) > AGAIN * gatherings().wait;

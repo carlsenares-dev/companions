@@ -56,7 +56,7 @@ const slip = (g, sky, i, y) => animate(520, g, t => { sky.stars[i].y = y * (t < 
 const click = q => fx.star(q.x, q.y, 380);
 
 export default {
-  label: 'Moves stars',
+  label: 'Straightens the stars',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

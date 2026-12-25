@@ -20,7 +20,7 @@ const PAST = 10;           // how far it runs on past the pest
 const BACK = -1.83;        // the bident swept back over its shoulder: pointing behind it, a little down (radians from up, as if facing right)
 
 export default {
-  label: 'Hellfire',
+  label: 'A wave of underworld fire',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me), reach = reachOf(itemPx(me, weaponOf(me)));

@@ -14,7 +14,7 @@ const TICK = `
 .#...`;
 
 export default {
-  label: 'Ticks off steps',
+  label: 'Ticks off every step',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();
