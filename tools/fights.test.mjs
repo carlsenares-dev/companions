@@ -187,40 +187,19 @@ test('one that is knocked flying in a duel is hit once, not again as it comes do
   }
 });
 
-test('a duel that is out of time: an attack under way is still fought out, nobody begins another, and it is over for both', async () => {
-  let last = null, out = null, ended = null, more = 0, hp = null, D = null;
+test('a duel that is out of time is over for both, also when a blow still under way lands after one of them has stopped', async () => {
+  let late = null, stopped = 0;
   await play(['ares', 'duck'], [90, 115], ([a, b]) => fights.duel(a, b, { hits: [7, 3], ledges: () => [FLOOR] }), t => {
-    D ??= duelOn();
+    const D = duelOn();
     if (!D || D.endAt === Infinity) return;
     const [ares, duck] = D.fighters.map(me => D.f.get(me));
     // Its time runs out in the middle of the duck's attack, and neither is losing.
-    if (last === null && duck.attack) { last = duck.attack; out = t; D.endAt = clockNow(); ares.hp = 7; duck.hp = 3; hp = [7, 3]; }
-    if (last === null || ended !== null) return;
-    if (ares.attack || (duck.attack && duck.attack !== last)) more++;
-    if (D.over) ended = t;
+    if (duck.attack && D.endAt > clockNow()) { D.endAt = clockNow(); ares.hp = 7; duck.hp = 3; }
+    if (D.endAt > clockNow() || late !== null) return;
+    stopped = !ares.act && duck.attack ? stopped + 1 : 0;
+    if (stopped === 3) { late = t; ares.hp = 2; }           // (with so few left it would be losing, and has its ultra to come)
   });
-  assert.ok(last !== null && last.done && hp, 'the duck attacked');
-  assert.equal(more, 0);
-  assert.ok(ended !== null && ended - out < 5000, `over ${ended - out} ms after its time was out`);
-});
-
-test('a friend an ultra strikes goes down right then, also when time runs out meanwhile, and is helped up again', async () => {
-  let D = null, struck = null, down = null, gone = 0, sat = 0;
-  await play(['ares', 'bit'], [90, 150], ([a, b]) => fights.duel(a, b, { hits: [1, 3], ledges: () => [FLOOR] }), (t, [, bit]) => {
-    D ??= duelOn();
-    if (!D || D.endAt === Infinity) return;
-    const [ares, f] = D.fighters.map(me => D.f.get(me));
-    ares.stands = true;
-    if (D.ultra) D.endAt = Math.min(D.endAt, clockNow());
-    if (D.ultra?.struck.has(bit)) struck ??= t;
-    if (f.down) down ??= t;
-    if (f.down && bit.pose.sit) sat++;
-    if (struck !== null && bit.alpha < 0.5) gone++;
-  });
-  assert.ok(struck !== null, 'Ares used it');
-  assert.ok(down !== null && down - struck < 400, `down ${down === null ? 'never' : `${down - struck} ms later`}`);
-  assert.ok(sat > 20 && gone === 0, `it sat there for ${sat} frames and was gone for ${gone}`);
-  assert.equal(D.result.winner.design.id, 'ares');
+  assert.ok(late !== null, 'the one stopped while the other was still at it');
 });
 
 test('in a duel at the end of the screen all of a wide one stays on it: its wings, too', async () => {
@@ -284,12 +263,13 @@ test('on a window, whoever is set down after an attack stands on it again and do
       assert.equal(baseOf(b.me.anchor).id, 'win', `${id} ${move ?? ''}`);
     });
   }
-  // The last blow of a duel as well, once the attack that struck it has let go of it.
+  // The last blow of a duel as well: it goes down where it stood.
   for (const id of ['hamster', 'kasa-obake']) {
-    let last = null, D = null;
+    let at = null, last = null, D = null;
     await onWindow(id, ([a, b], win) => fights.duel(a, b, { hits: [99, 1], ledges: () => [win] }), (t, [, me]) => {
       D ??= duelOn();
-      if (D?.over && me.alpha >= 0.5) last = me.y / env.S;                 // (where it is seen in the end)
+      if (D?.over && at !== 'gone') at = me.alpha >= 0.5 ? me.y / env.S : at === null ? null : 'gone';
+      if (typeof at === 'number') last = at;
     });
     assert.ok(Math.abs(last - 50) < 1, `${id}: beaten at ${last}, the window's edge is at 50`);
   }

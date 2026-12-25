@@ -467,7 +467,7 @@ const checks = {
     assert.deepEqual(new Set(NAMES.shared), new Set(Object.keys(engine.SKINS)));
     assert.deepEqual(new Set(NAMES.items), new Set(Object.keys(engine.ITEMS)));
     assert.deepEqual(new Set(NAMES.hats), new Set(Object.keys(engine.OUTFITS.head)));
-    assert.deepEqual(new Set(NAMES.actions), new Set(engine.ACTIONS.map(row => row.id)));
+    assert.deepEqual(new Set(NAMES.actions), new Set([...engine.ACTIONS, ...engine.ALWAYS].map(row => row.id)));
     for (const [name, table] of Object.entries({ COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS, NEEDS })) {
       assert.ok(table && ['string', 'object'].includes(typeof table), name);
     }

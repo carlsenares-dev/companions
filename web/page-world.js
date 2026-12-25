@@ -389,7 +389,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       if (!o.vis || !o.edge) continue;
       const r = o.now;
       if (o.vis.t > r.top + 0.5) continue;                       // its top is clipped away
-      const inset = Math.max(3, o.radius || 0), s = S;
+      const inset = Math.max(o.hint ? 0 : 3, o.radius || 0), s = S;   // (one the page marked itself counts to its ends: two that meet are one line)
       const span = free(o, r.left + inset, r.right - inset, r.top, s, 0, c => related(o, c));
       // Legs hanging over the edge would cover what starts just inside it (a button's label or icon
       // under a thin padding, a field), and on a control or in a link they would take its clicks: there they only stand.

@@ -40,7 +40,7 @@
     "faces": "right",
     "eyes": { "style": "none", "at": [[9, 0], [12, 0]], "closed": { "L": "b", "K": "b" } },
     "legs": { "style": "none", "length": 0 },
-    "head": { "cols": [8, 13], "top": 4 },
+    "head": { "cols": [8, 13], "top": 5 },
     "clothesRow": 7,
     "mouths": [[11, 7]],
     "nose": [12, 6],
@@ -128,7 +128,7 @@
         ".ddddddddddd.."
       ],
       "eyes": [[11, 0]],
-      "head": { "cols": [8, 12], "top": 4 },
+      "head": { "cols": [8, 12], "top": 5 },
       "back": { "col": 1, "rows": [3, 9] },
       "mouths": [[13, 8]],
       "nose": [13, 7],
@@ -250,7 +250,7 @@
           "bbssssbbbbbbb.",
           ".ddddddddddd.."
         ],
-        "head": { "cols": [8, 13], "top": 4 },
+        "head": { "cols": [8, 13], "top": 5 },
         "variants": {
           "munch": {
             "art": [
@@ -439,7 +439,7 @@
           "bb.cccbbbbbbb.",
           ".ddddddddddd.."
         ],
-        "head": { "cols": [8, 13], "top": 4 },
+        "head": { "cols": [8, 13], "top": 5 },
         "variants": {
           "munch": {
             "art": [
@@ -628,7 +628,7 @@
           "bbrrrrbbbbbbb.",
           ".ddddddddddd.."
         ],
-        "head": { "cols": [8, 13], "top": 4 },
+        "head": { "cols": [8, 13], "top": 5 },
         "variants": {
           "munch": {
             "art": [
