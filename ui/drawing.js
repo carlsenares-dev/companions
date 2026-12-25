@@ -274,7 +274,6 @@ export function createDrawingMenu(ctx) {
       const every = all();
       return { fresh: every.filter(one => one.new).map(one => ({ ...one, name: one.name ?? unnamed() })), changed: new Set(every.filter(one => !one.new).map(({ id }) => id)) };
     },
-    colored: id => find(id)?.source ?? null, // what isn't used yet of that one
     draw,                                    // a new one, as from its button on "Make your own"
     openDraft: id => open(id, `roster:${id}`),
     openCopy, openNew, openPicture,

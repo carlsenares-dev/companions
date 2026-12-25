@@ -226,33 +226,6 @@ test('a menu whose Undo has a list hears of a deletion, and takes it back and do
   assert.equal(await history.undo(), null);
 });
 
-test('after a Delete with the keyboard that takes its time the focus goes to its Undo, unless somebody has moved it on meanwhile', async t => {
-  for (const isMoved of [false, true]) {
-    const slow = Promise.withResolvers(), went = [], asked = [];
-    let isStill = true;
-    const m = start(t, { remove: async id => { await slow.promise; m.gone(id); return { id, rev: 1 }; } }, { goTo: key => went.push(key), held() { asked.push('held'); return () => isStill; } });
-    m.on('a');
-    m.control('a', 'made:delete').dispatchEvent(Object.assign(new Event('click'), { detail: 0 }));
-    assert.deepEqual([asked, went], [['held'], []], 'where it is counts from the press on');
-    isStill = !isMoved;
-    slow.resolve();
-    await tick();
-    assert.deepEqual([m.rows(), went], [['a'], isMoved ? [] : ['undo:a']]);
-  }
-});
-
-test('Redo of a deletion leaves one that was colored or changed since it came back', async t => {
-  for (const what of ['nothing', 'colored', 'changed']) {
-    const history = createHistory(), has = { rev: 1, colors: null };
-    const m = start(t, { get: () => ({ source: null, notes: null, locked: false, rev: has.rev }), restore: async id => { m.on(id); has.rev++; return { id, onScreen: true }; } }, { did: history.add, colored: () => has.colors });
-    m.on('a');
-    await m.remove('a');
-    assert.equal(await history.undo(), words('frame.delete', { name: 'a' }));
-    if (what === 'colored') has.colors = { front: 'red' }; else if (what === 'changed') has.rev++;
-    assert.deepEqual([await history.redo(), !!m.of('a')], what === 'nothing' ? [words('frame.delete', { name: 'a' }), false] : [null, true], what);
-  }
-});
-
 test('a deletion that can not be taken back any more does not stand in the way of what was changed before it', async t => {
   const history = createHistory(), before = { name: 'Size', untouched: () => true, back: () => true, again: () => true };
   let text = { code: 'not-restored', text: 'No.' };

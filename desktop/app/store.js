@@ -197,7 +197,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     saved: () => ({ rule: clickRule(), own: Object.fromEntries(ownClicks().filter(isThere).map(id => [id, cache.get(CLICK_OPENS + id) === 'true'])) }),
     restore({ rule, own }) {
       choose(CLICK_RULE, RULES.includes(rule) ? rule : '');
-      for (const id of ownClicks()) if (!Object.hasOwn(own, id)) choose(CLICK_OPENS + id, '');
+      for (const id of ownClicks()) if (isThere(id) && !Object.hasOwn(own, id)) choose(CLICK_OPENS + id, '');
       for (const [id, on] of Object.entries(own)) if (isThere(id)) choose(CLICK_OPENS + id, String(on));
     },
   });
