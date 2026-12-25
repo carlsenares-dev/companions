@@ -3,7 +3,7 @@
 //
 //   "plays": [{ "id", "label", "as", "view", "steps": [[look, ms], ...], ... }]
 //
-//   as      when it plays: "walk", "fly", "sleep", "attack" (a bug turns up), "idle" (now and then) or "dance"
+//   as      when it plays: "walk", "fly", "sleep", "attack" (a bug turns up) or "idle" (now and then)
 //   view    "front" or "side" (mirrored when it goes left)
 //   steps   its pictures, looks of that view ("variants"), and how long each shows. Each is the whole figure, limbs too
 //   back    true: after the last picture it goes backwards to the first (1 2 3 2), and that is one round
@@ -14,7 +14,6 @@
 
 import { atRest } from './at-rest.js';
 import { asDrawing } from './block.js';
-import { isSwitched } from './play-moments.js';
 import { bringPictures } from './plays-here.js';
 import { headOf } from './rig.js';
 export { LIMB_LETTERS, PICTURE_LETTERS, isPicture } from './plays-here.js';
@@ -37,9 +36,9 @@ export const playsOf = me => (me.design.plays || []).filter(play => plays(me, pl
 // The one that plays instead of what it does by itself, or null.
 export const playNow = (me, as) => me.design.plays?.find(play => play.as === as && plays(me, play)) ?? null;
 
-// The name of one for now and then, or of a dance, among its "idle" or "dance" moves and for its switch (isPlayName in plays-here.js).
+// The name of one for now and then among its "idle" moves (isPlayName in plays-here.js).
 export const playName = (design, { id }) => `${design.id}.${id}`;
-export const playOf = (me, name) => me.design.plays?.find(play => isSwitched(play.as) && playName(me.design, play) === name && plays(me, play)) ?? null;
+export const playOf = (me, name) => me.design.plays?.find(play => play.as === 'idle' && playName(me.design, play) === name && plays(me, play)) ?? null;
 
 // ---------- which picture shows ----------
 // The numbers of the pictures of one round, one after the other.

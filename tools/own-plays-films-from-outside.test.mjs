@@ -47,7 +47,7 @@ async function film(id, { saved = null, does = () => {} } = {}) {
 const same = (got, whole, what) => { const at = whole.findIndex((frame, i) => frame !== got[i]); assert.ok(at < 0 && got.length === whole.length, `${what}: another picture from frame ${at} on (${whole.length} and ${got.length} frames)`); };
 
 for (const id of WHO) test(`${id} without an animation that plays: every frame is as without any file`, async () => {
-  const files = momentsOf(read(id)), some = Object.values(files).filter(({ play }) => !['idle', 'dance'].includes(play.as)), strangers = Object.values(momentsOf(read('cactus')));
+  const files = momentsOf(read(id)), some = Object.values(files).filter(({ play }) => play.as !== 'idle'), strangers = Object.values(momentsOf(read('cactus')));
   const plays = Object.fromEntries(some.map(({ play }) => [play.as, play.id])), whole = await film(id);
   assert.ok(new Set(whole).size > 1000, 'there is something to see');
   same(await film(id), whole, 'the same once more');

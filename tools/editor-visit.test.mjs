@@ -13,7 +13,7 @@ import { createPlayWork } from '../maker/editor/play-work.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, keepPlay } from '../maker/source.js';
-import { animated, flat, heaviest, playId } from './lib/made-plays.mjs';
+import { animated, heaviest, playId } from './lib/made-plays.mjs';
 
 class Watcher { observe() {} unobserve() {} disconnect() {} }
 Object.assign(globalThis, { devicePixelRatio: 2, IntersectionObserver: Watcher, ResizeObserver: Watcher, location: { origin: 'https://app.test' }, getComputedStyle: () => ({ colorScheme: 'light' }),
@@ -68,24 +68,6 @@ test('one that was on and is for now and then now, where twelve are on: whoever 
   const off = visit(t, { ...source, picks: { idle: TWELVE } }, id); click(off.at('when:idle')); off.ways[0]();
   const on = visit(t, source, id); on.add(); on.ways[0]();
   assert.deepEqual([off, on].map(({ back: [{ says, source: { picks } }] }) => [says, picks.sleep]), [[null, undefined], [null, id]]);
-});
-
-test('a dance that is opened and changed comes back as one, and on; what becomes a dance where twelve are on is told to be off', async t => {
-  const dances = keepPlay(bit, animated(bit, 'dance', 1), { pick: true }).source;
-  assert.deepEqual([dances.picks, dances.plays[0].as], [{ dance: [id] }, 'dance']);
-  for (const i of [0, 1]) {
-    const { back, add, at, ways } = visit(t, dances, id);
-    assert.equal(at('when:dance').getAttribute('aria-checked'), 'true');
-    add(); ways[i]();
-    const [{ says, source: { picks, plays: [play] } }] = back;
-    assert.deepEqual([says, picks, play.as, Object.hasOwn(play, 'times'), play.pictures.length], [null, { dance: [id] }, 'dance', false, dances.plays[0].pictures.length + 1]);
-  }
-  const many = Array.from({ length: 12 }, (_, i) => flat('dance', [bit.front.art], { n: i + 2 })), start = sleeps(bit), source = { ...start, plays: [...start.plays, ...many], picks: { ...start.picks, dance: many.map(one => one.id) } };
-  const { back, at, ways } = visit(t, source, id), work = createWork({ source, name: 'Bo' }, { kept() {} });
-  click(at('when:dance')); ways[0]();
-  assert.deepEqual([back[0].says, back[0].source.picks], ['twelve', { dance: many.map(one => one.id) }]);
-  work.tab('moves'); work.visited(back[0]);
-  assert.deepEqual([work.state().message, work.state().moment], [{ at: 'moves', key: 'twelve' }, 'dance'], 'in the row it’s in now');
 });
 
 test('too large for the file, and then one that can’t be shown: whoever wants to go back can read what keeps them there', async t => {
