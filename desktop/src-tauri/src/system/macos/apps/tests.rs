@@ -310,6 +310,28 @@ fn its_pages_on() -> SpotRules {
 }
 
 #[test]
+fn the_places_on_the_desktop_follow_what_is_known_of_its_pictures() {
+    let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
+    looker.finder = Some((Application::new(11), Program { bundle: icons::FINDER.into(), name: "Finder".into(), ..Program::default() }));
+    looker.icons = vec![(1, Rect::new(1400, 100, 1464, 164)), (2, Rect::new(1400, 200, 1464, 264))];
+    let tops = |looker: &Looker| looker.desktop.iter().map(|s| (s.id.clone(), s.y)).collect::<Vec<_>>();
+    looker.stand_on_icons();
+    assert_eq!(tops(&looker), [("icon1".into(), 106), ("icon2".into(), 206)], "nothing known: where an icon's own picture begins");
+    // One of them is a picture of 3 to 2: whoever is on it is on the same place, a little lower.
+    looker.pictures = Pictures::knowing([(1, 1.5)]);
+    looker.stand_on_icons();
+    assert_eq!(tops(&looker), [("icon1".into(), 113), ("icon2".into(), 206)]);
+    // Taken back, or macOS doesn't show previews any more.
+    looker.pictures.forget();
+    looker.stand_on_icons();
+    assert_eq!(tops(&looker), [("icon1".into(), 106), ("icon2".into(), 206)]);
+    // The switch for icons off: no places, and nothing is known of any file.
+    looker.pictures = Pictures::knowing([(1, 1.5)]);
+    looker.follow(SpotRules::new(false, true, true, Vec::<String>::new()));
+    assert_eq!((looker.desktop.len(), looker.icons.len(), looker.pictures.count()), (0, 0, 0));
+}
+
+#[test]
 fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_places() {
     use controls::El;
     let (mut looker, window, snap) = without_page(Web::Chromium { browser: true }, its_pages_on());

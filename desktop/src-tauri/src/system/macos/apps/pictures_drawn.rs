@@ -14,9 +14,10 @@ use objc2_core_foundation::{CFArray, CFRetained, CFString, CFType, CFURL};
 use objc2_foundation::{NSString, NSURLBookmarkCreationOptions, NSURL};
 
 use super::super::super::Rect;
+use super::super::desktop_folder::{open_folder, DesktopFolder};
 use super::ax::{self, Application};
 use super::drawn::{run, Picture};
-use super::{icons, trusted};
+use super::{icons, pictures, trusted};
 
 // ---------- made-up files ----------
 
@@ -228,7 +229,7 @@ fn finder(icons_least: usize) -> Application {
     let started = Instant::now();
     loop {
         let finder = ax::pid_of(icons::FINDER).map(Application::new);
-        let count = finder.as_ref().and_then(|f| icons::images(f).ok()).map_or(0, |i| i.len());
+        let count = finder.as_ref().and_then(|f| icons::icons(f).ok()).map_or(0, |i| i.len());
         if count >= icons_least || (count > 0 && started.elapsed() > Duration::from_secs(30)) {
             println!("{count} icons ({icons_least} looked for)");
             return finder.expect("Finder");
@@ -248,26 +249,32 @@ fn live_pictures_as_drawn() {
     run(&mut Command::new("/usr/bin/sw_vers"));
     let desktop = PathBuf::from(std::env::var("HOME").expect("a home")).join("Desktop");
     let screen = super::super::snapshot().monitors.iter().find(|m| m.primary).expect("a screen").bounds;
-    let pictures = files(&desktop);
-    let mut told_all = Vec::new();
+    let made = files(&desktop);
+    let access = DesktopFolder::default();
+    access.ask(|| open_folder(&desktop));
+    let allowed = access.allowed().expect("the files on the desktop");
+    let (mut told_all, mut off) = (Vec::new(), Vec::new());
     for (size, stacks) in [(64, false), (128, false), (64, true)] {
         println!("\n===== icons of {size} points{}", if stacks { ", in stacks" } else { "" });
         finder_with(view(size, stacks));
-        let app = finder(if stacks { 3 } else { pictures.len() + 5 });
+        let app = finder(if stacks { 3 } else { made.len() + 5 });
         // Finder draws a file's picture a moment after its icon: until nothing changes any more.
         let (started, mut before) = (Instant::now(), Vec::new());
         let (images, drawn) = loop {
             std::thread::sleep(Duration::from_secs(3));
-            let images = icons::images(&app).expect("the icons");
+            let images = icons::icons(&app).expect("the icons");
             let on = Picture::taken(&screen);
-            let drawn: Vec<_> = images.iter().map(|(_, r)| (*r, green(&on, r))).collect();
+            let drawn: Vec<_> = images.iter().map(|i| (i.at, green(&on, &i.at))).collect();
             if (drawn == before && drawn.iter().any(|d| d.1.is_some()) && started.elapsed() > Duration::from_secs(12)) || started.elapsed() > Duration::from_secs(60) {
                 break (images, drawn);
             }
             before = drawn;
         };
+        // What the app reads of them, the way it does.
+        let read = pictures::read_now(&images, desktop.clone(), allowed);
         let mut names_told: Vec<Vec<String>> = Vec::new();
-        for ((image, r), (_, green)) in images.iter().zip(&drawn) {
+        for (icon, (r, green)) in images.iter().zip(&drawn) {
+            let image = icon.element();
             let names = tells(image);
             let which = names_told.iter().position(|n| *n == names).unwrap_or_else(|| {
                 names_told.push(names);
@@ -285,14 +292,25 @@ fn live_pictures_as_drawn() {
                 })
                 .collect();
             println!("{}x{} at {},{}  green in it {green:?}  tells #{which}; {}", r.width(), r.height(), r.left, r.top, says.join("; "));
-            if let Some((_, _, Some(path))) = told(image, "AXURL") {
-                told_all.push(path);
+            let Some((_, _, Some(path))) = told(image, "AXURL") else { continue };
+            // Where companions stand on it, against where its green begins; the others have no picture.
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let top = read.get(&icon.id).map(|aspect| (icons::drawn(r, *aspect).top - r.top) as f64);
+            println!("    {name}: {top:?} by the rule, {:?} as drawn", green.map(|g| g[1]));
+            let right = match (made.contains(&&*name), top, green) {
+                (true, Some(top), Some(green)) => (top - green[1]).abs() <= 1.0,
+                (picture, top, _) => !picture && top.is_none(),
+            };
+            if !right {
+                off.push(format!("{name} at {size}: {top:?}"));
             }
+            told_all.push(path);
         }
         for (k, names) in names_told.iter().enumerate() {
             println!("#{k}: {}", names.join(" "));
         }
     }
-    let missing: Vec<_> = pictures.iter().filter(|name| !told_all.contains(&desktop.join(name))).collect();
+    let missing: Vec<_> = made.iter().filter(|name| !told_all.contains(&desktop.join(name))).collect();
     assert!(missing.is_empty(), "Finder doesn't tell the address of {missing:?}");
+    assert!(off.is_empty(), "not where the picture is drawn: {off:?}");
 }

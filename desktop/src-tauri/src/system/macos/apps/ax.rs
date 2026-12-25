@@ -2,8 +2,9 @@
 //! attributes it reads (roles, subroles, frames, children, character ranges, line numbers and
 //! the bounds of ranges), each call counted and timed; which window an element is
 //! (`_AXUIElementGetWindow`); which app a process is. Never values, titles, descriptions,
-//! identifiers, selected text, strings for ranges, URLs or file names: nothing here can ask for
-//! them (`Name` lists every attribute it reads).
+//! identifiers, selected text, strings for ranges or addresses: nothing here can ask for
+//! them (`Name` lists every attribute it reads), with one exception, `file_of`: which file an icon on the
+//! desktop stands for, once the person allowed the app the files there.
 
 use std::cell::Cell;
 use std::ffi::{c_void, CStr};
@@ -14,10 +15,12 @@ use std::time::{Duration, Instant};
 
 use objc2_app_kit::NSRunningApplication;
 use objc2_application_services::{AXCopyMultipleAttributeOptions, AXError, AXObserver, AXUIElement, AXValue, AXValueType};
-use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize, Type};
+use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize, Type, CFURL};
 
 use super::super::super::Rect;
+use super::super::desktop_folder::Allowed;
 use super::super::display::rect;
+use super::icons::Icon;
 
 pub(super) type Element = CFRetained<AXUIElement>;
 
@@ -189,10 +192,25 @@ pub(super) fn set_default_timeout() {
 
 /// One attribute's value.
 pub(super) fn attr(el: &AXUIElement, name: Name) -> Result<CFRetained<CFType>, AXError> {
+    value(el, &name.cf())
+}
+
+/// The address of the file that an icon on the desktop stands for; None: it has none (a stack of files). By that name
+/// other elements tell something else, a web page its address: so it isn't among the `Name`s, and this takes such an icon
+/// only, and only where the person allowed the app the files on their desktop. The address is for opening the file right away
+/// (`pictures.rs`, `address.rs`), never kept or written anywhere. Nothing asks a disk here.
+pub(super) fn file_of(icon: &Icon, _: Allowed) -> Result<Option<String>, AXError> {
+    match value(icon.element(), &CFString::from_static_str("AXURL")) {
+        Ok(address) => Ok(address.downcast_ref::<CFURL>().map(|a| a.string().to_string())),
+        Err(AXError::NoValue | AXError::AttributeUnsupported) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+fn value(el: &AXUIElement, cf: &CFString) -> Result<CFRetained<CFType>, AXError> {
     let mut out: *const CFType = std::ptr::null();
-    let cf = name.cf();
     // SAFETY: `out` is a live local; the value follows the Create rule.
-    let e = counted(|| unsafe { el.copy_attribute_value(&cf, NonNull::from(&mut out)) });
+    let e = counted(|| unsafe { el.copy_attribute_value(cf, NonNull::from(&mut out)) });
     if e != AXError::Success {
         return Err(e);
     }

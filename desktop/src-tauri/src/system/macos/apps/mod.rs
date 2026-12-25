@@ -24,6 +24,7 @@
 //!   app's pages are on: at most once a second, not while the page moves (`spots::page_step`). The
 //!   places in it are gone when the window isn't in front any more.
 //! - `controls.rs`: the walk, and what its elements are for the shared rules; `text.rs`: lines of text; `icons.rs`: desktop icons;
+//!   `pictures.rs`, `address.rs`, `head.rs`: how wide and high the pictures on the desktop are, on a thread of their own;
 //!   `dock.rs`: the Dock's icons; `ax.rs`: the calls; `observe.rs`: notifications.
 //!
 //! Spots on a window are kept relative to where it was when they were found, so they move with
@@ -31,12 +32,15 @@
 //! While a Dock that hides itself shows, its taskbar takes the Dock's real frame (the snapshot
 //! can't know it), so the Dock hides what is behind it and its icons are in front.
 
+mod address;
 mod ax;
 mod controls;
 mod dock;
+mod head;
 mod icons;
 mod observe;
 mod page;
+mod pictures;
 mod text;
 
 use std::collections::{HashMap, HashSet};
@@ -53,6 +57,7 @@ use super::super::spots::{
     Measure, PageStep, Part, Scroll, SpotRules,
 };
 use super::super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
+use super::desktop_folder::{desktop_folder, Access};
 use super::DOCK_ID;
 use self::ax::{Application, Element, Program};
 use self::controls::{Depth, Turn, Walk};
@@ -60,6 +65,8 @@ use self::dock::{Dock, Shows};
 use self::icons::InSight;
 use self::observe::{Heard, Observer};
 use self::page::{Area, Asking, Glance, Watched, Web};
+use self::pictures::Pictures;
+pub use self::pictures::try_one as try_one_picture;
 
 /// Points per pixel of a companion at the default size: a Mac's desktop units are points and
 /// its overlays' logical pixels too (`Monitor::scale` 1).
@@ -653,6 +660,11 @@ struct Looker {
     desktop: Vec<Spot>,
     desktop_looked: Option<Instant>,
     in_sight: InSight,
+    /// The desktop's icons at the last look (id, square); what is known of the pictures among them, and what was known
+    /// of the permission for that.
+    icons: Vec<(u64, Rect)>,
+    pictures: Pictures,
+    access: Access,
     dock: Option<Dock>,
     dock_sought: Option<Instant>,
     dock_pace: dock::Pace,
@@ -685,6 +697,9 @@ impl Looker {
             desktop: Vec::new(),
             desktop_looked: None,
             in_sight: InSight::default(),
+            icons: Vec::new(),
+            pictures: Pictures::default(),
+            access: Access::default(),
             dock: None,
             dock_sought: None,
             dock_pace: dock::Pace::default(),
@@ -758,12 +773,13 @@ impl Looker {
             return;
         }
         let was = std::mem::replace(&mut self.rules, rules);
-        let rules = &self.rules;
-        if !rules.icons || !was.icons {
-            self.desktop.clear();
+        if !self.rules.icons || !was.icons {
+            self.leave_desktop();
+            self.pictures.forget();
             self.desktop_looked = None;
             self.in_sight.forget();
         }
+        let rules = &self.rules;
         if !rules.taskbar {
             self.dock = None;
         } else if !was.taskbar {
@@ -807,7 +823,8 @@ impl Looker {
         self.apps.clear();
         self.seen.clear();
         (self.finder, self.dock) = (None, None);
-        self.desktop.clear();
+        self.leave_desktop();
+        self.pictures.forget();
         self.in_sight.forget();
     }
 
@@ -1241,26 +1258,59 @@ impl Looker {
             self.desktop_looked = None;
         }
         if !self.in_sight.shown && !icons_always() {
-            self.desktop.clear();
+            self.leave_desktop();
             return;
+        }
+        // Allowed, refused or taken back: seen at once.
+        let access = desktop_folder().access();
+        if std::mem::replace(&mut self.access, access) != access {
+            self.desktop_looked = None;
+            if access != Access::Allowed {
+                self.pictures.forget();
+            }
+        }
+        if self.pictures.changed() {
+            self.stand_on_icons();
         }
         if self.dock_first || started.elapsed() >= BUDGET || !due(self.desktop_looked, cadence.desktop, now) {
             return;
         }
         self.find_finder(now);
-        let Some((element, program)) = &self.finder else { return };
+        let Some((element, _)) = &self.finder else { return };
         self.desktop_looked = Some(now);
         self.stats.desktop_looks += 1;
-        match icons::pictures(element) {
-            Ok(pictures) => self.desktop = icons::icon_spots(&pictures, S, program),
+        match icons::icons(element) {
+            Ok(icons) => {
+                // Without previews Finder draws no pictures, so nothing is asked about them.
+                if super::display::icon_previews() {
+                    self.pictures.follow(&icons, |icon| snapshot.monitors.iter().any(|m| m.bounds.intersect(&icon.at).is_some()));
+                } else {
+                    self.pictures.forget();
+                }
+                self.icons = icons.iter().map(|i| (i.id, i.at)).collect();
+                self.pictures.changed();
+                self.stand_on_icons();
+            }
             Err(e) => {
                 self.stats.failures += 1;
-                self.desktop.clear();
+                self.leave_desktop();
                 if !ax::timed_out(e) {
                     self.finder = None; // Finder restarted: found again
                 }
             }
         }
+    }
+
+    /// The places on the icons as they were at the last look, with what is known of their pictures by now.
+    fn stand_on_icons(&mut self) {
+        let Some((_, program)) = &self.finder else { return };
+        self.desktop = icons::icon_spots(&self.icons, |id| self.pictures.aspect(id), S, program);
+    }
+
+    /// No places on the desktop's icons for now. (What is known of the pictures stays: they are read again only when they change.)
+    fn leave_desktop(&mut self) {
+        self.desktop.clear();
+        self.icons.clear();
     }
 
     /// Finder's element, kept; looked for again at most every `FIND_AGAIN`.
@@ -1365,7 +1415,7 @@ impl Looker {
             "calls": tally.calls, "ax_ms": ms(tally.time), "slowest_ms": ms(tally.slowest), "timeouts": tally.timeouts,
             "looks": self.stats.looks, "reads": self.stats.reads, "pages": self.stats.pages, "asks": self.stats.asks, "failures": self.stats.failures,
             "dock_looks": self.stats.dock_looks, "desktop_looks": self.stats.desktop_looks,
-            "desktop": self.desktop.len(), "desktop_shown": self.in_sight.shown, "dock": dock, "resting": resting,
+            "desktop": self.desktop.len(), "desktop_shown": self.in_sight.shown, "pictures": self.pictures.count(), "dock": dock, "resting": resting,
             "windows": windows,
         });
         *STATS.lock().unwrap_or_else(|e| e.into_inner()) = Some(entry);

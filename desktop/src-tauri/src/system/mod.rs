@@ -156,7 +156,7 @@ pub use self::macos::pointer_at;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
-pub use self::macos::trusted;
+pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_one_picture, Access};
 
 mod covered;
 pub mod installed;
