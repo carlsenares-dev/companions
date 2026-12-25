@@ -99,7 +99,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('a click on it: it sleeps that way now, alone, and the row says so', me.picks().sleep === id && await until(() => me.one(own(id)).classList.contains('on'), 'it to be on') && me.says('sleep') === 'My animation 1' && !me.all('.ed-tiles .ed-tile.on').length, { picks: me.picks(), says: me.says('sleep') });
       check('and the preview shows it once', await until(() => me.asked.includes('nap'), 'the preview to be asked') && await me.does(id), { asked: me.asked });
       await me.click(at('move:sleep:dig'));
-      check('a ready one takes its place, and it stays there to be picked again', me.picks().sleep === 'dig' && await until(() => me.says('sleep') === 'Digs in', 'the row') && me.one(own(id)).getAttribute('aria-pressed') === 'false' && me.plays().length === 1, { picks: me.picks() });
+      check('a ready one takes its place, and it stays there to be picked again', me.picks().sleep === 'dig' && await until(() => me.says('sleep') === 'Digs into the ground', 'the row') && me.one(own(id)).getAttribute('aria-pressed') === 'false' && me.plays().length === 1, { picks: me.picks() });
 
       // Changed and used.
       const was = me.told.length; me.asked.length = 0;
@@ -115,7 +115,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
 
       // Deleted.
       me.one(own(id, 'delete')).focus(); me.on().click(); await frame();
-      check('Delete: it’s gone at once, it sleeps as it does by itself, and the keyboard is on the way to a new one', !me.one(own(id)) && !me.plays().length && !('sleep' in me.picks()) && me.focus() === 'own:make:sleep' && await until(() => me.says('sleep') === 'Lies down', 'the row'), { on: me.focus(), picks: me.picks() });
+      check('Delete: it’s gone at once, it sleeps as it does by itself, and the keyboard is on the way to a new one', !me.one(own(id)) && !me.plays().length && !('sleep' in me.picks()) && me.focus() === 'own:make:sleep' && await until(() => me.says('sleep') === 'Lies down to sleep', 'the row'), { on: me.focus(), picks: me.picks() });
       await me.key('z', undo);
       check('Undo brings it back, and it’s on again', me.picks().sleep === id && await until(() => me.one(own(id))?.classList.contains('on'), 'it to be on'));
 
@@ -124,7 +124,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       const chosen = me.one(at('when:idle')).getAttribute('aria-checked') === 'true', called = me.one('.ed-name').value; me.asked.length = 0;
       await me.begins(); await me.dab(RED); await me.use();
       const second = me.plays().at(-1), three = me.picks().idle;
-      check('from a row it’s for that moment, and used it joins what the companion does now and then', chosen && second.as === 'idle' && three.length === 4 && three.at(-1) === second.id && await until(() => /^My animation 1 \+ 3 more$/.test(me.says('idle')), 'the row') && called === 'My animation 1', { picks: three, says: me.says('idle'), called });
+      check('from a row it’s for that moment, and used it joins what the companion does now and then', chosen && second.as === 'idle' && three.length === 4 && three.at(-1) === second.id && await until(() => /^My animation 1 and 3 more$/.test(me.says('idle')), 'the row') && called === 'My animation 1', { picks: three, says: me.says('idle'), called });
       check('and the preview plays that one', await until(() => me.asked.length, 'the preview to be asked') && await me.does(second.id), { asked: me.asked });
       me.asked.length = 0; await me.pick(second.id); await pause(300);
       check('one more click takes it off, plays nothing, and leaves what was there', me.picks().idle === undefined && !me.asked.length && me.plays().length === 2, { picks: me.picks(), asked: me.asked });
@@ -200,7 +200,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         // One from the button on top, chosen there.
         await me.click(at('own:make')); await until(() => me.one(at('when:dance')), 'the moments'); await me.click(at('when:dance')); await me.begins(); await me.dab(RED); await me.use();
         const second = me.plays().at(-1).id;
-        check(`${name}: a second one is on beside it`, me.picks().dance?.join() === [id, second].join() && await until(() => me.says('dance') === 'My animation 2 + 1 more' || me.says('dance') === 'My animation 1 + 1 more', 'the row') && me.all('.ed-known.open .ed-own .ed-tile.on').length === 2, { picks: me.picks(), says: me.says('dance') });
+        check(`${name}: a second one is on beside it`, me.picks().dance?.join() === [id, second].join() && await until(() => me.says('dance') === 'My animation 2 and 1 more' || me.says('dance') === 'My animation 1 and 1 more', 'the row') && me.all('.ed-known.open .ed-own .ed-tile.on').length === 2, { picks: me.picks(), says: me.says('dance') });
         me.close();
       }
     },

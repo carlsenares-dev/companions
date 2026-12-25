@@ -1,4 +1,4 @@
-// The person's pointer, for companions that play with it ("Pointer play", the catalog's
+// The person's pointer, for companions that play with it ("Plays with the pointer", the catalog's
 // `pointer`) and to keep them out of its way. The pointer is the person's tool, so play is calm,
 // short and never in the way:
 //

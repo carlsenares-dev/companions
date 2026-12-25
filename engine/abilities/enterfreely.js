@@ -85,7 +85,7 @@ export function doorProp(me, at, side) {
 }
 
 export default {
-  label: 'Castle trap',
+  label: 'Welcomes the pest into his house',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, to = dir > 0 ? 'right' : 'left';

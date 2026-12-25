@@ -36,7 +36,7 @@ function rainbow(me, x, y, r) {
 }
 
 export default {
-  label: 'Fountain',
+  label: 'Raises a fountain',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me), side = Math.random() < 0.5 ? 1 : -1, half = me.shapes.normal.bw / 2;
     setShape(me, 'normal', 'front');

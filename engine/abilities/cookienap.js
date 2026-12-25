@@ -107,7 +107,7 @@ const naps = new WeakMap();        // what he's sleeping on or in
 const hop = (g, h, ms, fn = () => {}) => animate(ms, g, t => { g.me.jump = 4 * h * g.me.s * t * (1 - t); fn(t); }).then(() => { g.me.jump = 0; });
 
 export default {
-  label: 'Cookie nap',
+  label: 'Naps on a baking tray or in a cookie jar',
   sleep: {
     zeds(me) {
       const nap = naps.get(me), s = me.s;

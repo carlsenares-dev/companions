@@ -20,7 +20,7 @@ const LEVEL = Math.PI / 2 + 0.15;                // the spear levelled, a little
 const FRONT = 6;                                 // her shield's face, this far ahead of her middle (her pixels)
 
 export default {
-  label: 'Counterattack',
+  label: 'Reads the attack and counters',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon)), light = starlightOf(me);

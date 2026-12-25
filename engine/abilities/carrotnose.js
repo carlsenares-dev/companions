@@ -37,7 +37,7 @@ function carrotProp(me, px) {
 }
 
 export default {
-  label: 'Loses nose',
+  label: 'Loses his carrot nose',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, carrot = carrotOf(me);
     if (!carrot || !designOf(me).body.variants?.nonose) return;

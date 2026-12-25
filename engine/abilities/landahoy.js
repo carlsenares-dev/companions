@@ -251,7 +251,7 @@ const mate = me => cast.filter(o => free(me, o) && o.shapes.normal.bw <= 16 && o
   .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
 
 export default {
-  label: 'Boat trip',
+  label: 'Goes to sea with a friend',
   async idle(g) {
     const me = g.me;
     standHere(me);

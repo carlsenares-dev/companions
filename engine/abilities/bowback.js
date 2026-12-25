@@ -201,7 +201,7 @@ async function wagtail(g) {
 export const bout = tokens => (tokens.length > 1 ? sumo(tokens) : wagtail(tokens[0]));
 
 export default {
-  label: 'Bows back',
+  label: 'Bows back, whatever it costs him',
   async idle(g) {
     const me = g.me;
     standHere(me);

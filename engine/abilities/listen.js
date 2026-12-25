@@ -37,7 +37,7 @@ async function headphones(g, on) {
 }
 
 export default {
-  label: 'Headphones',
+  label: 'Listens to music',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

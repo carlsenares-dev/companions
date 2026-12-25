@@ -49,7 +49,7 @@ export async function earnTogether(g, other) {
 }
 
 export default {
-  label: 'Wins star',
+  label: 'Unlocks an achievement with a friend',
   partners: PARTNERS,
   async idle(g) {
     const me = g.me;

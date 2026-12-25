@@ -209,7 +209,7 @@ export async function findRobots(g) {
 }
 
 export default {
-  label: 'Finds robots',
+  label: 'Finds all the robots but one',
   async idle(g) {
     const me = g.me;
     standHere(me);

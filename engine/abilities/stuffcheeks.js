@@ -109,7 +109,7 @@ export async function emptyCheeks(g) {
 }
 
 export default {
-  label: 'Full cheeks',
+  label: 'Stuffs its cheeks',
   idle: g => (cheeksFull(g.me) ? nibble(g) : gather(g)),
 
   async attack(g, mite) {

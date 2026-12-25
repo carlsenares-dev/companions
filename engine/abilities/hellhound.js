@@ -20,7 +20,7 @@ export const MOVES = [
 const FAR = 24;
 
 export default {
-  label: 'Hell attacks',
+  label: 'Bites, fire and a pounce',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

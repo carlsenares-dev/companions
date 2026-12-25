@@ -27,7 +27,7 @@ function crossProp(me, at, half) {
 }
 
 export default {
-  label: 'Crosses out',
+  label: 'Crosses it out',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;

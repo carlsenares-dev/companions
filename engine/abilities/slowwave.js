@@ -11,7 +11,7 @@ const UP = 2.5;                      // its arm raised to wave (radians out from
 const SWAY = 0.38;                   // how far it waves to each side
 
 export default {
-  label: 'Waves slowly',
+  label: 'Waves, very slowly',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

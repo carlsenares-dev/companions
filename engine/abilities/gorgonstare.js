@@ -26,7 +26,7 @@ function eyesOf(me) {
 }
 
 export default {
-  label: 'Stone stare',
+  label: 'The Gorgon\'s stare',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, name = me.design.body.arms?.gripL;

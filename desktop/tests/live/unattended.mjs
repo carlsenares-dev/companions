@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
 import { readOptions, refuse } from '../../../tools/soak/options.mjs';
-import { programOf as companionsIn } from './app.mjs';
+import { programOf } from './app.mjs';
 
 export const system = process.platform === 'darwin' ? 'macOS' : 'Windows';
 // Whether this is a machine GitHub lends out for the one job and throws away: only there a run changes a setting of the
@@ -28,10 +28,9 @@ export function takenIn(folder) {
 }
 
 // `takes`: options of its own (tools/soak/options.mjs) beside --app, --out and --take-the-screen; `does(options)`:
-// what it does to the screen, for whoever has to allow it; `name`: of its folders; `programOf`: the program of what --app
-// names, when that isn't Companions. Ends the process when it can't start.
+// what it does to the screen, for whoever has to allow it; `name`: of its folders. Ends the process when it can't start.
 // `about` in what it gives: lines for the report on what computer this is.
-export function begin({ usage, takes, does, name, programOf = companionsIn }) {
+export function begin({ usage, takes, does, name }) {
   const options = readOptions(usage, { app: 'path', out: 'path', 'take-the-screen': 'flag', ...takes }, process.argv.slice(2));
   if (!options.app) refuse('Which app?', usage);
   if (!process.env.CI && !options['take-the-screen']) refuse(`This ${does(options)}. Add --take-the-screen to run it on this computer.`, usage);

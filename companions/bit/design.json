@@ -47,7 +47,6 @@
       "style": "none",
       "length": 0
     },
-    "clothesRow": 9,
     "head": {
       "cols": [1, 12],
       "top": 0
@@ -398,7 +397,7 @@
       }
     },
     "jelly": {
-      "label": "Strawberry",
+      "label": "Strawberry jelly",
       "body": {
         "art": [
           "..JJJJJJJJJJ..",

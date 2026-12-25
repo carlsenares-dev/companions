@@ -75,16 +75,16 @@
       "sized": {
         "16x10": {
           "art": [
-            ".W........w.....",
-            ".WW......wcGw...",
-            ".wWW...GGwAGWW..",
-            ".WwWW.GGGAWWWWw.",
-            ".vWwWWGAAWWWWWW.",
-            ".vwWWWAWWWWWWWWw",
-            "..vwWWAWWWWWWMMM",
-            ".wwvWAWWWWWWcMkM",
-            "wWWGAWWWWWWWwMMw",
-            ".vwwwwwwwwwwv..."
+            "..W.......w.....",
+            "..WW.....wcGw...",
+            "..wWW...GwAGWW..",
+            "..WwWW.GGAWWWWw.",
+            "..vWwWWGAWWWWWW.",
+            "..vwWWWAWWWWWWWw",
+            "...vwWWAWWWWWMMM",
+            "..wwvWAWWWWWcMkM",
+            "wwWWGAWWWWWWwMMw",
+            "..vwwwwwwwwwv..."
           ],
           "eyes": [[11, 3]]
         }
@@ -154,35 +154,35 @@
     "sized": {
       "10x12": {
         "art": [
-          "..w....w..",
-          ".GwcGGcWw.",
-          "GAWWAAWWw.",
-          "GAWGAAWWWw",
-          "AGWWGWWWWw",
-          "AWWWWWWWWw",
-          "GWWWWWWWWw",
-          "AWcWWWWcWw",
-          "AWcWWWWcWw",
-          "DwWWMMWWw.",
-          ".wWMkkMWw.",
-          "..vWMMWv.."
+          "..w.....w.",
+          ".Gwc.G.cWw",
+          "GAWWGAGWWw",
+          "GAWGAAGWWW",
+          "AGWWGWWWWW",
+          "AWWWWWWWWW",
+          "GWWWWWWWWW",
+          "AWcWWWWWcW",
+          "AWcWWWWWcW",
+          "DwWWMMMWWw",
+          ".wWMkMkMWw",
+          "..vWMMMWv."
         ],
-        "eyes": [[2, 4], [6, 4]]
+        "eyes": [[2, 4], [7, 4]]
       },
       "12x10": {
         "art": [
-          "..w......w..",
-          ".Gwc.GG.cWw.",
-          "GAWWGAAGWWw.",
-          "GAWGAAAGWWWw",
-          "AGWWGWWWWWWw",
-          "AWWWWWWWWWWw",
-          "GWWWWWWWWWWw",
-          "DwWWMMMMWWw.",
-          ".wWMkMMkMWw.",
-          "..vWMMMMWv.."
+          "...w.....w..",
+          "..Gwc.G.cWw.",
+          "GGAWWGAGWWw.",
+          "GGAWGAAGWWWw",
+          "AAGWWGWWWWWw",
+          "AAWWWWWWWWWw",
+          "GGWWWWWWWWWw",
+          "DDwWWMMMWWw.",
+          "..wWMkMkMWw.",
+          "...vWMMMWv.."
         ],
-        "eyes": [[2, 4], [8, 4]]
+        "eyes": [[3, 4], [8, 4]]
       }
     }
   },
@@ -239,7 +239,7 @@
       }
     },
     "bridle": {
-      "label": "Golden reins",
+      "label": "Golden bridle",
       "colors": { "Z": "#FFD24A", "z": "#C98A12", "H": "#FFD83A", "h": "#E0A021" },
       "extra": {
         "front": [[1, 4, ["Z", "Z", "Z", "Z"]], [9, 4, ["Z", "Z", "Z", "Z"]], [1, 8, ["ZZzZZZzZZ"]]],
@@ -247,7 +247,7 @@
       }
     },
     "thunder": {
-      "label": "Thunder",
+      "label": "Thunder-bearer",
       "colors": {
         "W": "#C3CCE0",
         "w": "#A3AEC8",

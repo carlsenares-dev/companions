@@ -13,7 +13,7 @@ const BREATH = 3600;             // ms from one breath to the next
 const sunk = (me, now) => 0.07 * (1 - Math.cos((now - (me.humpAt ?? now)) / BREATH * Math.PI * 2)) / 2;
 
 export default {
-  label: 'One hump',
+  label: 'Sleeps with only one hump out of the water',
   sleep: {
     zeds: me => ({ x: me.x + me.face * 2 * me.s, y: me.y - 10 * me.s }),
     async fallAsleep(g) {

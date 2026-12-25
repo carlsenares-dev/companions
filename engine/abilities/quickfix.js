@@ -70,7 +70,7 @@ function debugView(me, mite) {
 }
 
 export default {
-  label: 'Bug fix',
+  label: 'Debugs it',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm;

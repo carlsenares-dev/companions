@@ -40,7 +40,6 @@
     "eyes": {"style": "bead", "at": [[2, 3], [7, 3]], "color": "#3A2F28", "w": 2, "h": 3},
     "arms": {"style": "none", "row": 6},
     "legs": {"style": "none", "length": 0},
-    "clothesRow": 8,
     "head": {"cols": [0, 10], "top": 0},
     "variants": {
       "fold": {

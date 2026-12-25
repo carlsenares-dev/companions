@@ -21,7 +21,7 @@ const ORBIT = [11, 3];           // their circle around it, its pixels across an
 const VORTEX = [5, 2.5];         // ... and around the pest
 
 export default {
-  label: 'Soul swarm',
+  label: 'A swarm of souls',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);

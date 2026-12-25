@@ -14,7 +14,7 @@ const TIP = 6;                   // where the tip of her tail lands, her pixels 
 const DUST = ['#E9E2D8', '#D8CFC2', '#C9BEB0'];
 
 export default {
-  label: 'Tail slam',
+  label: 'Lashes out with its tail',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     // Her back to it, it behind her where her tail will come down.

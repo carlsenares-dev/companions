@@ -44,7 +44,7 @@ function pixelsOf(kind, bites) {
 }
 
 export default {
-  label: 'Eats sweets',
+  label: 'Snacks on a sweet',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, kind = pick(Object.keys(SWEETS)), k = Math.max(1, Math.round(s * 0.7));
     standHere(me);

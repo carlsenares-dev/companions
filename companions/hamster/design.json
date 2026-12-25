@@ -48,7 +48,7 @@
       "foot": "#F29CA8"
     },
     "head": { "cols": [3, 11], "top": 2 },
-    "clothesRow": 8,
+    "clothesRow": 6,
     "variants": {
       "cheek": {
         "art": [
@@ -174,18 +174,18 @@
     "sized": {
       "14x12": {
         "art": [
-          "..gg......gg..",
-          ".gPPg....gPPg.",
-          ".gPPhGGGGhPPg.",
-          "..gGGGhhGGGg..",
-          "..GGHKGGHKGG..",
-          ".GGGkkWWkkGGG.",
-          ".GWWWWNNWWWWG.",
-          ".gWBWWMMWWBWg.",
-          ".gGWWWFFWWWGg.",
-          "..gGWWWWWWGg..",
-          "..gGWWWWWWGg..",
-          "...ggWWWWgg..."
+          "..gg.......gg.",
+          ".gPPg.....gPPg",
+          ".gPPhGGGGGhPPg",
+          "..gGGGhhhGGGg.",
+          "..GGHKGGGHKGG.",
+          ".GGGkkGWGkkGGG",
+          ".GWWWWWNWWWWWG",
+          ".gWBWWWMWWWBWg",
+          ".gGWWWFWFWWWGg",
+          "..gGWWWWWWWGg.",
+          "..gGWWWWWWWGg.",
+          "...ggWWWWWgg.."
         ]
       },
       "16x10": {
@@ -220,7 +220,6 @@
       "eyes": [[11, 4]],
       "legs": [4, 10],
       "head": { "cols": [8, 14], "top": 2 },
-      "clothesRow": 6,
       "back": { "col": 1, "rows": [3, 8] },
       "mouths": [[15, 7]],
       "variants": {
@@ -418,18 +417,18 @@
         "sized": {
           "14x12": {
             "art": [
-              "....vVllVv....",
-              "..VVVVVVVVVV..",
-              ".RRRYRRRRYRRR.",
-              "RRYRRGhhGRRYRR",
-              "RRRRHKGGHKRRRR",
-              "RYRGkkWWkkGRYR",
-              "rRRWWWNNWWWRRr",
-              ".rrBWWMMWWBrr.",
-              ".gGWWWFFWWWGg.",
-              "..gGWWWWWWGg..",
-              "..gGWWWWWWGg..",
-              "...ggWWWWgg..."
+              "....vVVlVVv...",
+              "..VVVVVVVVVVV.",
+              ".RRRYRRRRRYRRR",
+              "RRYRRGhhhGRRYR",
+              "RRRRHKGGGHKRRR",
+              "RYRGkkGWGkkGRY",
+              "rRRWWWWNWWWWRR",
+              ".rrBWWWMWWWBrr",
+              ".gGWWWFWFWWWGg",
+              "..gGWWWWWWWGg.",
+              "..gGWWWWWWWGg.",
+              "...ggWWWWWgg.."
             ]
           },
           "16x10": {
@@ -639,18 +638,18 @@
         "sized": {
           "14x12": {
             "art": [
-              "..XXX....XXX..",
-              "..XZX....XZX..",
-              ".QQQQQQQQQQQQ.",
-              "QQQQQGhhGQQQQQ",
-              "QQQQHKGGHKQQQQ",
-              "QQQGkkWWkkGQQQ",
-              "qQQWWWNNWWWQQq",
-              ".qqBWWMMWWBqq.",
-              ".gGWWWFFWWWGg.",
-              "..gGWWWWWWGg..",
-              "..gGWWWWWWGg..",
-              "...ggWWWWgg..."
+              "..XXX.....XXX.",
+              "..XZX.....XZX.",
+              ".QQQQQQQQQQQQQ",
+              "QQQQQGhhhGQQQQ",
+              "QQQQHKGGGHKQQQ",
+              "QQQGkkGWGkkGQQ",
+              "qQQWWWWNWWWWQQ",
+              ".qqBWWWMWWWBqq",
+              ".gGWWWFWFWWWGg",
+              "..gGWWWWWWWGg.",
+              "..gGWWWWWWWGg.",
+              "...ggWWWWWgg.."
             ]
           },
           "16x10": {

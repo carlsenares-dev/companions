@@ -121,7 +121,7 @@ async function shakeOff(g, base, q) {
 }
 
 export default {
-  label: 'Carries apple',
+  label: 'Carries things on its spines',
   async idle(g) {
     const me = g.me, base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q) return;

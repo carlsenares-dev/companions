@@ -101,7 +101,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `await destroy()` cancels runs, lets their cleanup finish, clears props/effects and drawing,
   releases subscriptions, emits `destroy`, and releases the single-runtime guard. The host
   removes its own UI/listeners in response to `destroy`. The supplied canvas stays in the DOM.
-- `setOptions({ size, alive, activity, gatherings, events, companions, language, weather })` changes any supplied fields.
+- `setOptions({ size, alive, activity, gatherings, companions, language, weather })` changes any supplied fields.
   `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
   `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
   parties and games, and the get-togethers abilities start) follows it, and so does every companion
@@ -110,22 +110,6 @@ different origins. The preview listens on its scene, so empty areas still reach 
   among those whose switches allow it. `gatherings` (`often`, `normal`, `sometimes`, `rarely`,
   `never`) is the host's own choice, never saved and not in the panel: it makes that clock and the
   abilities' get-togethers that much rarer or more frequent (`never`: none on their own).
-  `events` is what is switched for everyone at once: `{ parties, fights, bugs, evil }` (`EVENTS` in `engine/catalog.js` has the
-  actions each one is), each `true` or `false`, and only those somebody switched. It's saved like `activity`, as JSON, and
-  is replaced as a whole: `{}` is nobody switched any. Anything else in it is dropped. For one companion this counts (`can`):
-
-  | | its own switch off | nobody touched its own switch | its own switch on |
-  |---|---|---|---|
-  | the event `false` | no | no | no |
-  | the event missing | no | as its design or the action has it | yes |
-  | the event `true` | no | yes | yes |
-
-  Whoever can't do it at all doesn't, and no own switch is changed by any of this. A menu's one switch for everyone shows on
-  when somebody on the screen does it (for parties: throws them, `party.host`). Pressed off it's `false`. Pressed on the value goes away,
-  and only if then still nobody on the screen would do it, it's `true`. So with Clawd there only he and Spotify throw parties
-  then, and without either of them anybody does from then on, also when one of the two comes back; the same goes for turning evil. Where
-  everybody on the screen has it switched off for itself, `true` changes nothing: such a menu locks its switch.
-  A duel, a party or an evil spell that is under way when its event is switched off goes on to its end, as with a companion's own switch.
   `size` is the shared pixel scale (2–8); per-companion size remains a relative step (−2–2). A size between
   the whole ones (the menu has 2.5 and 3.5 on a screen with two pixels to a point) is drawn in whole pixels of
   the screen: on one with a single pixel to a point that is the next whole size.
@@ -173,15 +157,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
   a supplied `does` object replaces the overrides (`does: {}` restores action defaults). So does `plays`: which animations
   somebody made it walks, flies, sleeps and fights a bug with (Skins and animations somebody made, below).
-  A saved `basketball.throw`, `basketball.catch`, `nap` or `dance.wave` (any of the ready dances) in `does` (switches once) is kept as it
-  is and changes nothing.
-  Each attack of one that has several is a switch in `does`, too, `attack.<style>.<move>` (`attack.hoplite.thrust`), on unless it's
-  `false`: `attackMoves(design)` in `engine/catalog.js` lists them, with their names, once the companion's moves are here. Off, it's never
-  taken for a bug. With all of them off all count. One that was switched off is also kept while the moves aren't here yet. An
-  animation somebody made for bugs is played instead of any of them.
-  An own `false` for what can be switched for everyone (`events`, above) is kept even where it is off anyway. `turn(design, does, id, on)`
-  (`engine/catalog.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
-  what the companion does without one.
+  A saved `basketball.throw` or `basketball.catch` in `does` (switches once) is kept as it is and changes nothing.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
   `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
@@ -223,8 +199,6 @@ different origins. The preview listens on its scene, so empty areas still reach 
   know nothing of it. It applies at once, like `setCompanion`; one that isn't here yet has it from its first frame. The next
   call for the same companion replaces it as a whole, and `null` takes it back. What the person changes meanwhile
   (`setCompanion`) counts at once and ends it for just that: the level, or that one switch in `does`; the rest of it stays.
-  Naps and the ready dances have no switch, but can be left out here (`does: { nap: false }`). An event that is off for everyone
-  stays off.
   `activity: null` is a level too: like everyone. What isn't a level or a switch is left out. An unknown id throws.
 - At creation, `options.looks` supplies starting looks by id, for example
   `{ ares: { skin: 'golden', outfit: { head: 'crown' }, size: 1,
@@ -995,8 +969,7 @@ they still decide themselves.
 - `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
   (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
   `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
-  action `pests`, `'fight.duel'`, `'fight.evil'`; for one that has several, each of them on a bug, `'attack.hoplite.thrust'`, on an
-  action with that same name), parties
+  action `pests`, `'fight.duel'`, `'fight.evil'`), parties
   (`'party.host'`, `'party.join'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
@@ -1247,12 +1220,12 @@ puts some there. Both give how much that really was, which is nothing on a surfa
 much of what lies there in front of the companion with that run token, instead of only the lowest row, until that run ends or
 it says 0. What an ability needs for a scene in the snow is in `engine/abilities/insnow.js`. Whoever stands or walks in it leaves
 prints without being asked (`engine/weather/prints.js`): small dents that fill up again by themselves in a minute or so. However much is
-trodden on, some of it always stays. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`). Whoever is in the snow is drawn only down to the edge it is on, so no feet show on the title bar (`downTo`, asked by `drawCompanion`): but for arms, tails and what it holds, or when it hangs there on purpose, by its feet or lowered over the edge. One that sits there shows its legs over the edge until about a unit of drift is in front of it.
+trodden on, some of it always stays. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`).
 
 How much snow comes down says the clock alone (`advance` in `engine/weather/field.js`): so many lots a second, each with a moment of its own, so that every page
 comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100.) Where a lot lies say the flakes: each tells the field where it came down.
 Without any (paused, a battery, too many companions) lots fall by themselves.
-What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. What somebody leaves there (a ball that burst, a lump, a snowman that fell apart, what was dug up) slides instead of standing there like a wall: within about a second it goes over the end in small lumps, down past the window's side, of which half stay where they come down, until it slopes down there, too (`engine/weather/ends.js`; `level()` is `'active'` meanwhile). The same where an end is new and the snow was cut off at it, a quarter of a second after the window has come to a stand: it was made narrower, a window in front of its end or right beside it went, a camera notch is beside it now. Not where another window is in front or stands right beside it, where only the page ends (`from`, `to`), or at the bottom of the screen. Settling only moves snow:
+What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. That only moves snow:
 what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
 While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It

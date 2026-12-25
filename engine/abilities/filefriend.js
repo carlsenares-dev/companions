@@ -103,7 +103,7 @@ export async function filed(gs) {
       ctx.restore();
     } };
     props.add(hat);
-    const top = () => F.y - F.jump + (F.sink > 0 ? F.sink * (F.shape.bh + F.shape.leg) * F.s : 0) + (F.rig ? F.rig.hatTop : -(F.shape.bh + F.shape.leg)) * F.s + (low ? 0 : 2) * s;    // (on top of a low one, whose eyes are right up there)
+    const top = () => F.y - F.jump + (F.sink > 0 ? F.sink * (F.shape.bh + F.shape.leg) * F.s : 0) + (F.rig ? F.rig.hatTop : -(F.shape.bh + F.shape.leg)) * F.s + (low ? 1 : 2) * s;
     shade.on = () => ({ x: F.x, y: top() });
     await animate(300, gF, t => { F.sink = lerp(whole, peek, t); });
     await wait(450, gF);
@@ -207,7 +207,7 @@ async function itself(g) {
 }
 
 export default {
-  label: 'Packs friends',
+  label: 'Files a friend away',
   async idle(g) {
     const me = g.me;
     standHere(me);

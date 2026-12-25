@@ -1,0 +1,15 @@
+--- maker/carry-plays.js
++++ maker/carry-plays-tried.js
+@@ -551,7 +551,11 @@
+   const isAsBegun = ({ of }) => {
+     const there = new Map();
+     for (const m of of.values()) if (squares.get(m).part === 'body') there.set(rowOf(m), (there.get(rowOf(m)) ?? 0) + 1);
+-    return of.size === shows.size && [...there].every(([r, many]) => many === ofBody({ squares, rows }, r).length);
++    // (A shoe somebody colored like the trousers is taken for the leg a row further down: then its lowest row is nowhere.)
++    const seen = new Set(of.values()), legs = new Map();
++    for (const [m, { part, which }] of squares) if (part === 'legs') legs.set(which, [...(legs.get(which) ?? []), m]);
++    const hasFeet = [...legs.values()].every(leg => { const foot = Math.max(...leg.map(rowOf)); return !leg.some(m => seen.has(m)) || leg.every(m => rowOf(m) !== foot || seen.has(m)); });
++    return of.size === shows.size && hasFeet && [...there].every(([r, many]) => many === ofBody({ squares, rows }, r).length);
+   };
+   if (ways.some(isAsBegun)) return new Set();
+   let its = null, least = Infinity;

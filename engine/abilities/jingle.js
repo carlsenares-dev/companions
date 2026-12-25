@@ -32,7 +32,7 @@ export function jingle(me, n = 1) {
 }
 
 export default {
-  label: 'Bell walk',
+  label: 'Jingles along',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();      // already there

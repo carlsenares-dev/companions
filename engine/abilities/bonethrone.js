@@ -79,7 +79,7 @@ function throneProp(me, x, y) {
 }
 
 export default {
-  label: 'Bone throne',
+  label: 'Sleeps on its throne of bones',
   sleep: {
     // Its z's rise from beside its crown.
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.bh - 1) * me.s }),

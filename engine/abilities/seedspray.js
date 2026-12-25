@@ -22,7 +22,7 @@ const SEEDS = 6;
 const SEED = ['#FF3355', '#E0203E'], GLINT = '#FFFFFF';
 
 export default {
-  label: 'Seed spray',
+  label: 'Pomegranate seeds',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

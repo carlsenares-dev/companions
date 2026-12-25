@@ -48,7 +48,7 @@ function strokeProp(me, mite, dir) {
 // Up close: it turns into an "X", springs over and lands right on the pest, crossing it out; a red
 // stroke goes through it and it's gone. In a duel it lands on the other's head (knocked back).
 const crossOut = {
-  label: 'Cross out',
+  label: 'Crosses it out',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -107,7 +107,7 @@ const crossOut = {
 // From afar: a heavy full stop appears high over the pest, wobbles, and drops on it: thud. The
 // pest is flattened (in a duel the other takes the blow); the dot stays a moment and fades.
 const fullStop = {
-  label: 'Full stop',
+  label: 'Puts a full stop on it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -170,7 +170,7 @@ function selectionProp(me, mite, dir) {
 // into an "X" with a stamp, as on the delete key: the highlight flashes and the pest is gone with
 // it, a few pixels flying (in a duel the other takes a hard blow and pops back).
 const deleteIt = {
-  label: 'Delete',
+  label: 'Selects it and deletes it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -212,7 +212,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Letter attacks',
+  label: 'Crosses out, full stops, deletes',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

@@ -16,7 +16,7 @@ const OVER = 9;                      // how high she hovers to fill it, her pixe
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 
 export default {
-  label: 'Makes honey',
+  label: 'Fills her honey jar',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

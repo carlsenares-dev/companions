@@ -172,7 +172,7 @@ async function vacant(g) {
 }
 
 export default {
-  label: 'Becomes chair',
+  label: 'Makes itself useful',
   async idle(g) {
     const me = g.me;
     standHere(me);

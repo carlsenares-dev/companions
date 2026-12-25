@@ -53,7 +53,7 @@ function stickProp(me) {
 }
 
 export default {
-  label: 'Marshmallow',
+  label: 'Roasts a marshmallow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, fire = fireOf(me);
     if (!me.anchor) return;

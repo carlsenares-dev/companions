@@ -7,7 +7,7 @@ import { stream, bezier } from './water.js';
 import { trunkTip, WATER } from './slonikparts.js';
 
 export default {
-  label: 'Water road',
+  label: 'Rides its trunk stream',
   async travel(spot, g) {
     const me = g.me, p = me.pose, to = spotPoint(me, spot);
     if (!to) return;

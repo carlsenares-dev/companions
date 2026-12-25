@@ -16,7 +16,7 @@ const LYING = [[-4, -1, handle], [-3, -1, handle], [-2, -1, handle], [-1, -1, ha
 const naps = new WeakMap();
 
 export default {
-  label: 'Color dreams',
+  label: 'Dreams in color',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;

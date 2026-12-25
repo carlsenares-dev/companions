@@ -36,7 +36,7 @@ function glowOf(me) {
 }
 
 export default {
-  label: 'Stone stare',
+  label: 'Her gaze turns it to stone',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, foe = mite.foe;

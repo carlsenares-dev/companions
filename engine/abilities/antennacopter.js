@@ -36,7 +36,7 @@ function rotorProp(me) {
 }
 
 export default {
-  label: 'Antenna flight',
+  label: 'Flies on its antennae',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

@@ -11,7 +11,7 @@ import { props } from '../stage.js';
 import { sized } from './shadowcast.js';
 
 export default {
-  label: 'Shadow trap',
+  label: 'Swallows it without a sound',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, { bw, bh } = me.shapes.normal, dir = Math.sign(mite.x - me.x) || 1;
     const geo = () => me.anchor && baseOf(me.anchor).geom();

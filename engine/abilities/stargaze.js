@@ -23,7 +23,7 @@ const EACH = 380;                // ms between one star and the next
 const LINE = 240;                // ms a line takes to draw itself
 
 export default {
-  label: 'Looks at stars',
+  label: 'Looks up at his stars',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -66,7 +66,7 @@ export async function scribble(g, ink, name, writing = false) {
 export const fadeInk = (g, ink, ms = 700) => animate(ms, g, t => { ink.alpha = 1 - t; });
 
 export default {
-  label: 'Draws',
+  label: 'Doodles on itself',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

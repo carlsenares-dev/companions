@@ -373,7 +373,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#FFF6E2" }
     },
     "blackletter": {
-      "label": "Gothic",
+      "label": "Blackletter",
       "body": {
         "art": [
           ".....rr.....",
@@ -911,7 +911,7 @@
       "eyes": { "iris": "#5A0F3C" }
     },
     "marquee": {
-      "label": "Light bulbs",
+      "label": "Marquee",
       "body": {
         "art": [
           "....LLLL....",

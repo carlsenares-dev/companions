@@ -102,7 +102,7 @@ async function stackAlone(g) {
 }
 
 export default {
-  label: 'Sits on friend',
+  label: 'Stacks itself up on its friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -1,0 +1,17 @@
+--- maker/carry-plays.js
++++ maker/carry-plays-proto.js
+@@ -546,14 +546,6 @@
+ // color of a row that is missing in that picture looks like one of that row.) But not a row of the body or a limb that they moved: most of that is somewhere else.
+ const ALIKE = 0.85;                                            // (as much of a ready picture has to be there: as in play-paint.js)
+ function coloredIn({ squares, rows }, shows, ways, ready, numberOf) {
+-  // (Nobody did where all of it is the companion's, each row of the body whole or not there. Another row than in a ready one of now can be
+-  // missing: which one that is goes by what was colored on the companion since.)
+-  const isAsBegun = ({ of }) => {
+-    const there = new Map();
+-    for (const m of of.values()) if (squares.get(m).part === 'body') there.set(rowOf(m), (there.get(rowOf(m)) ?? 0) + 1);
+-    return of.size === shows.size && [...there].every(([r, many]) => many === ofBody({ squares, rows }, r).length);
+-  };
+-  if (ways.some(isAsBegun)) return new Set();
+   let its = null, least = Infinity;
+   for (const one of ready) {
+     const there = new Map([...one.squares.values()].map(q => [numberOf(q), one.colors[q.ch]])), gone = [...there].filter(([n, color]) => shows.get(n) !== color).length, others = gone + [...shows.keys()].filter(n => !there.has(n)).length;

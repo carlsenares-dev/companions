@@ -23,7 +23,7 @@ const bow = (g, dir, from, to, ms) => animate(ms, g, t => {
 });
 
 export default {
-  label: 'Beak attack',
+  label: 'Slaps and pecks',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, reach = CLOSE * s;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();

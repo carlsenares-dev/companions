@@ -60,6 +60,6 @@ async function play(g, { shown }) {
 }
 
 export default {
-  label: "Holds still",
+  label: "Holds still while it's watched",
   pointer: { again: [60, 150], play },
 };

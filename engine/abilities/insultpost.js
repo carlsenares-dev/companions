@@ -155,7 +155,7 @@ export async function post([gR, gA, gB = null]) {
 }
 
 export default {
-  label: 'Rude mail',
+  label: 'Carries insults between friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

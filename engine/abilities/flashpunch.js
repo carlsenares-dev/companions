@@ -84,7 +84,7 @@ export async function strike(g, at, size = 1) {
 }
 
 export default {
-  label: 'Flash punch',
+  label: 'The quickest punch there is',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
     try {

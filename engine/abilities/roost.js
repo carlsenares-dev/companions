@@ -33,7 +33,7 @@ export async function flyDown(g, to = null) {
 }
 
 export default {
-  label: 'Hanging nap',
+  label: 'Sleeps hanging upside down',
   hangs: true,                                  // (the gallery gives it something to hang from)
   sleep: {
     async fallAsleep(g) {

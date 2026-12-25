@@ -126,7 +126,7 @@ export async function foxOut(g) {
 }
 
 export default {
-  label: 'Fox runs off',
+  label: 'Lets the fox out',
   async idle(g) {
     const me = g.me;
     standHere(me);

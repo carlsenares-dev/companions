@@ -18,7 +18,7 @@ const CALL = 0.12;                 // how often a long run on his own comes with
 const LONG = 70;                   // a long run, in his pixels
 
 export default {
-  label: 'Runs',
+  label: 'Dashes along',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose, s = me.s;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();     // already there

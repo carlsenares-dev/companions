@@ -19,7 +19,7 @@ const CLOSE = 10;                // ...and how close she pecks
 const BOW = 0.75;                // how far she bows for a peck (radians)
 
 export default {
-  label: 'Honey trap',
+  label: 'Leads pests into honey',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     let puddle = null;

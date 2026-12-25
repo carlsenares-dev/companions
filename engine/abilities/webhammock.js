@@ -52,7 +52,7 @@ function hammock(me, at) {
 }
 
 export default {
-  label: 'Web hammock',
+  label: 'Sleeps in a web hammock',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

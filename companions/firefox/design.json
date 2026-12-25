@@ -104,7 +104,6 @@
         ]
       },
       "world": {
-        "arms": false,
         "art": [
           "..............",
           "..............",
@@ -193,7 +192,7 @@
       }
     },
     "devedition": {
-      "label": "Developer",
+      "label": "Developer Edition",
       "colors": {
         "Y": "#80EBFF",
         "y": "#4FC3F7",
@@ -209,7 +208,7 @@
       }
     },
     "private": {
-      "label": "Private",
+      "label": "Private browsing",
       "colors": {
         "Y": "#EBD6FF",
         "y": "#B98AFF",

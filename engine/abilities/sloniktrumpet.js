@@ -7,7 +7,7 @@ import * as fx from '../particles.js';
 import { trunkTip } from './slonikparts.js';
 
 export default {
-  label: 'Trumpets',
+  label: 'Trumpets hello',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

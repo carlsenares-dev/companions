@@ -155,7 +155,7 @@ export const shoulder = me => { const q = pointOf(me, [-1.5, 9]); return { x: q.
 const skyBy = (me, side) => ({ x: me.x + side * rand(70, 95) * me.s, y: Math.max(-20 * me.s, me.y - rand(80, 100) * me.s) });
 
 export default {
-  label: 'Owl visit',
+  label: 'Her owl',
   range: 'far',
   // It lands on her shoulder for a while.
   async idle(g) {

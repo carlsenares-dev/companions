@@ -49,7 +49,7 @@ async function collect(g, mite) {
 }
 
 export default {
-  label: 'Broom sweep',
+  label: 'Garbage-collects pests',
   attack: collect,
-  moves: [{ id: 'sweep', move: { label: 'Broom sweep', attack: collect }, duel: 1, reach: 19 }]
+  moves: [{ id: 'sweep', move: { label: 'Sweeps with his broom', attack: collect }, duel: 1, reach: 19 }]
 };

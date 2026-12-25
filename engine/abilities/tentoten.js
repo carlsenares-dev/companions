@@ -18,7 +18,7 @@ function glitter(me, n) {
 }
 
 export default {
-  label: 'Makes faces',
+  label: 'Makes a friendly face',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

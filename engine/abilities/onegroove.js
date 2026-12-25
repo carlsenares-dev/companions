@@ -66,7 +66,7 @@ function armProp(me, spot) {
 }
 
 export default {
-  label: 'Stuck record',
+  label: 'Gets stuck in a groove',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -12,7 +12,7 @@ import { sunbeam } from './sunlight.js';
 const beams = new WeakMap();      // her sunbeam while she naps in it
 
 export default {
-  label: 'Sun nap',
+  label: 'Naps in a sunbeam',
   sleep: {
     zeds: me => ({ x: me.x + me.face * 6 * me.s, y: me.y - 9 * me.s }),
     async fallAsleep(g) {
