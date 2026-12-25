@@ -1,6 +1,8 @@
 // Films of a fight, and strips of pictures of one, from the desk in desk.html: always the same fight for the same seed.
 //   node tools/fights/film.mjs strip ares,artemis 1 --out <folder>       its pages: ares-artemis-1-a.jpg, -b.jpg, ...
 //   node tools/fights/film.mjs film ares,artemis 1,2 --out <folder>      ares-artemis-1.h264, ares-artemis-2.h264
+//   node tools/fights/film.mjs moves bit,clawd 1 --list shove,kick --fate hit --out <folder>    single moves of the first one, a row of pictures each
+// A film shows the whole desk, or with --close 1100 the part around the two, at least so wide.
 // Without --out they are printed, as text, between "@@ name" and "@@": for a computer whose only way back is its log.
 // Which two, and from where they begin: PAIRS, or --on browser:0.2,writer:0.5 (a window, and how far along its top).
 // --every 300 (ms between two pictures), --from 0, --until 60000 (ms).
@@ -40,8 +42,13 @@ try {
     await call('desk.hide(true);');
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
     await call(`desk.hide(false); await desk.desk(${JSON.stringify(`data:image/png;base64,${data}`)});`);
-    if (what === 'film') {
-      const { data: film, ...told } = await call('return desk.film();');
+    if (what === 'moves') {
+      for (const fate of (options.fate ?? 'hit,out').split(',')) {
+        const picture = await call(`return desk.moves(${JSON.stringify({ list: options.list.split(','), fate, gap: Number(options.gap ?? 20), every: Number(options.every ?? 100), cols: Number(options.cols ?? 10) })});`);
+        await put(`${ids.replace(',', '-')}-moves-${fate}.jpg`, picture.slice(picture.indexOf(',') + 1));
+      }
+    } else if (what === 'film') {
+      const { data: film, ...told } = await call(`return desk.film({ close: ${Number(options.close ?? 0)} });`);
       console.log(name, JSON.stringify(told));
       await put(`${name}.h264`, film);
     } else for (const letter of 'abcdefgh') {

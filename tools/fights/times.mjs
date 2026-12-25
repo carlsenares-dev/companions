@@ -1,8 +1,11 @@
 // How long every attack takes in a duel to its first blow, and altogether (ms, at its own pace, without the wind-up before
 // it), whether it goes over to the other by itself and whether it takes hold of it: engine/fight-times.js.
-//   node tools/fights/times.mjs            prints that file
+//   node tools/fights/times.mjs --write       writes that file (all of them: some minutes)
+//   node tools/fights/times.mjs bit,snowman   only prints what these do
+import { writeFileSync } from 'node:fs';
 import { live, designs, ids } from '../lib/live.mjs';
 const { attackOnce, rangeOf } = await import('../../engine/fights.js');
+const { TIMES } = await import('../../engine/fight-times.js');
 const { ability, loadAbilities } = await import('../../engine/abilities.js');
 const { attackStyle } = await import('../../engine/catalog.js');
 const { spanOf } = await import('../../engine/companion.js');
@@ -26,23 +29,30 @@ async function once(id, foe, move, gap) {
   } finally { await world.close(); }
 }
 
-for (const id of ids) {
+const write = process.argv[2] === '--write', only = write ? null : process.argv[2]?.split(',');
+for (const id of ids.filter(one => !only || only.includes(one))) {
   const foe = id === 'bit' ? 'chrome' : 'bit', style = attackStyle(designs[id]);
   for (const move of ability(style)?.moves?.map(m => m.id) ?? [null]) {
     const name = move ? `${style}.${move}` : style;
     if (times[name]) continue;
     try {
       const one = await once(id, foe, move), goes = !one.far && (await once(id, foe, move, OFF)).hits;
-      times[name] = [one.first ?? 900, one.all ?? 2000, `${goes ? 'g' : ''}${one.holds ? 'h' : ''}`];
+      times[name] = [one.first ?? 900, one.all ?? 2000, `${goes ? 'g' : ''}${one.holds ? 'h' : ''}${(TIMES[name]?.[2] ?? '').replace(/[gh]/g, '')}`];
       if (!one.hits) notes.push(`${name} doesn't hit (${id})`);
     } catch (e) { console.log('FAILED', name, id, e.stack?.split('\n').slice(0, 3).join(' | ')); process.exitCode = 1; }
   }
 }
-console.log(`// How long every attack takes in a duel (fights.js), so that whoever it's aimed at can answer in time: [ms to its first blow, ms
-// altogether, how]. how: "g", it goes over to the other by itself; "h", it takes hold of it. A move of an attack made of several
-// is "attack.move". Measured: node tools/fights/times.mjs prints this file.
-export const TIMES = {`);
-for (const [name, [first, all, how]] of Object.entries(times).sort(([a], [b]) => (a < b ? -1 : 1))) console.log(`  '${name}': [${first}, ${all}${how ? `, '${how}'` : ''}],`);
-console.log('};');
+const rows = Object.entries(times).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, [first, all, how]]) => `  '${name}': [${first}, ${all}${how ? `, '${how}'` : ''}],`);
+const file = `// How long every attack takes in a duel (fights.js), so that whoever it's aimed at can answer in time: [ms to its first blow, ms
+// altogether, how]. how: "g", it goes over to the other by itself; "h", it takes hold of it; "l", it comes along the ground (or out of
+// it), so ducking is no way out; "s", several shots one after the other, so leaping forward goes into the next one. A move of an attack
+// made of several is "attack.move". Measured: node tools/fights/times.mjs --write (all but "l" and "s", which it keeps: put them there
+// by hand).
+export const TIMES = {
+${rows.join('\n')}
+};
+`;
+if (!write) console.log(file);
+else if (!process.exitCode) writeFileSync(new URL('../../engine/fight-times.js', import.meta.url), file);   // (never one with something missing)
 for (const n of notes) console.log('note:', n);
 console.log(Object.keys(times).length, 'attacks');

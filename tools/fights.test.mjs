@@ -27,10 +27,10 @@ await loadAbilities(designs);
 
 // Plays script(tokens) with these companions on the floor, `at` (their pixels) from the left, on a
 // pretend clock; onFrame(ms, companions) after every frame drawn. Returns how long it took (ms).
-async function play(ids, at, script, onFrame = () => {}, s = 4) {
+async function play(ids, at, script, onFrame = () => {}, s = 4, seed = '') {
   const random = Math.random, frames = [], timers = [];
   let now = 100000;
-  Math.random = randomFrom(seedOf(ids.join()));
+  Math.random = randomFrom(seedOf(ids.join() + seed));
   useClock({ now: () => now, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: now + ms }); } });
   Object.assign(env, { S: s, W: 300 * s, H: 100 * s, MIN_S: 1, MAX_S: 8, unit: 1 });
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces: [], floor: { y: 90 * s }, occluders: [] }) });
@@ -269,13 +269,13 @@ test('one attack by itself can be a move that is asked for by its name', async (
 });
 
 // The two stand on a window's edge, high over the floor; run(tokens, the edge).
-const onWindow = (id, run, onFrame) => play([id, 'bit'], [130, 155], tokens => {
+const onWindow = (id, run, onFrame, seed) => play([id, 'bit'], [130, 155], tokens => {
   const y = 50 * env.S;
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces: [{ id: 'win', kind: 'edge', x1: 20, x2: env.W - 20, y }], floor: { y: 90 * env.S }, occluders: [] }) });
   const win = discoverLedges().find(l => l.id === 'win');
   for (const { me } of tokens) { arrive(me, { ledge: win, dx: me.x - win.geom().x1, rest: 'stand' }); snapShape(me); }
   return run(tokens, win);
-}, onFrame);
+}, onFrame, 4, seed);
 
 test('on a window, whoever is set down after an attack stands on it again and doesn\'t drop through it', async () => {
   for (const [id, move] of [['poseidon', 'quake'], ['athena', 'olivestrike'], ['raccoon', 'peel'], ['robot', 'magnet'], ['hamster'], ['kasa-obake']]) {
@@ -295,10 +295,11 @@ test('on a window, whoever is set down after an attack stands on it again and do
   }
   // And when the duel ends because the other one goes, in the middle of its attack.
   for (const id of ['hamster', 'raccoon', 'robot']) {
-    let off = false;
-    await onWindow(id, async ([a, b], win) => {
+    let off = false;                                                         // (not every duel has the attack that takes hold of the other)
+    for (let seed = 0; seed < 12 && !off; seed++) await onWindow(id, async ([a, b], win) => {
       await fights.duel(a, b, { hits: [99, 99], ledges: () => [win] });
-      assert.deepEqual([off, baseOf(b.me.anchor).id], [true, 'win'], id);
-    }, (t, [a, b]) => { if (!off && duelOn() && b.alpha >= 0.5 && b.y / env.S > 52) { off = true; a.gen++; } });
+      if (off) assert.equal(baseOf(b.me.anchor).id, 'win', id);
+    }, (t, [a, b]) => { if (!off && duelOn() && b.alpha >= 0.5 && b.y / env.S > 52) { off = true; a.gen++; } }, seed || '');
+    assert.ok(off, `${id} never had hold of it`);
   }
 });

@@ -85,6 +85,20 @@ test('one that comes out on the other\'s far side went over its head, not throug
   assert.deepEqual([A.x, A.jump], [B.x + near, 0]);
 }));
 
+test('a run past the other that goes on step by step from wherever it is goes over its head too, and arrives', () => beside(({ A, B, keep }) => {
+  const x0 = B.x, end = x0 + 200;
+  Object.assign(A, { moving: true, dest: { ...A.anchor, dx: A.anchor.dx + end - A.x }, anchor: null });
+  let high = 0, frames = 0, back = 0;
+  for (; A.x < end && frames < 400; frames++) {
+    const was = A.x;
+    A.x += 3; keep();
+    if (A.x < was - 1) back++;
+    if (Math.abs(A.x - x0) < 30) high = Math.max(high, A.jump);
+  }
+  assert.ok(A.x >= end && B.x === x0, `after ${frames} frames it is at ${A.x}, the other at ${B.x}`);
+  assert.ok(high >= (B.shape.bh + B.shape.leg) * B.s && back === 0, `over its head it was ${high} up, and ${back} times it went back`);
+}));
+
 test('one in the air over the other\'s head is lifted, not pushed aside, and a hold leaves both where they are', () => beside(({ A, B, keep }) => {
   Object.assign(A, { moving: true, anchor: null, x: B.x, jump: (B.shape.bh + B.shape.leg - 1) * B.s });
   const [x, jump] = keep();
@@ -95,6 +109,26 @@ test('one in the air over the other\'s head is lifted, not pushed aside, and a h
   free(1e6);
   assert.deepEqual([A.x, A.jump], [B.x, 0]);
 }));
+
+test('a way to somewhere else that never ends doesn\'t hold up the duel', async () => {
+  const { ability } = await import('../engine/abilities.js'), { tick } = await import('../engine/core.js');
+  const world = await desk(['bit', 'dino'], 'for ever'), ways = ['endlessrun', 'bigjump'].map(ability), was = ways.map(way => way.travel);
+  let ran = 0;
+  for (const way of ways) way.travel = async (spot, g) => { ran++; for (;;) await tick(g); };
+  try {
+    world.place('bit', 'left', 300); world.place('dino', 'left', 760);
+    await world.play(200);
+    const [A, B] = ['bit', 'dino'].map(world.me), t0 = world.now;
+    world.runtime.commands.startDuel(A, B);
+    await world.until(() => {
+      const D = duelOn(), f = D?.f.get(B);
+      if (f && !ran && B.anchor && f.doing === 'measures') f.leaves ??= { ledge: D.ledges().find(l => l.id === 'right'), dx: 760, rest: 'stand' };   // (far: a leap doesn't get there)
+      return world.now - t0 > 1500 && A.idle && B.idle;
+    }, 60000);
+    assert.ok(ran > 0, 'it never went that way');
+    assert.deepEqual(world.errors.map(String), []);
+  } finally { ways.forEach((way, i) => { way.travel = was[i]; }); await world.close(); }
+});
 
 test('whoever watches leaves the two the ground they need', async () => {
   const world = await live(['ares', 'dino', 'duck'], { surfaces: WINDOWS, width: 1920, height: 1080, size: 6, seed: 'watch', alive: true, options: { gatherings: 'never' } });

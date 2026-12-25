@@ -50,7 +50,7 @@ const PAIRS = [['bit', 'chrome'], ['clawd', 'cerberus'], ['snowman', 'jack-o-lan
 test('the time every attack takes is known, so that it can be answered', async () => {
   await loadAbilities(designs);
   const wanted = new Set(ids.flatMap(id => { const style = attackStyle(designs[id]); return ability(style)?.moves?.map(m => `${style}.${m.id}`) ?? [style]; }));
-  assert.deepEqual([...wanted].filter(name => !TIMES[name]), [], 'node tools/fights/times.mjs prints them');
+  assert.deepEqual([...wanted].filter(name => !TIMES[name]), [], 'node tools/fights/times.mjs --write');
   for (const [name, [first, all]] of Object.entries(TIMES)) assert.ok(first > 0 && all >= first, name);
 });
 
@@ -94,14 +94,14 @@ test('one that shoots gets its distance back from one that is right on it, and s
 });
 
 test('two that shoot don\'t stay where they are: now and then one is off to another place to shoot from', async () => {
-  let moved = 0, far = 0;
+  let moved = 0, far = 0;                                                  // (one hit on its way isn't there yet)
   for (const seed of [1, 2, 3, 4]) {
     const was = new Map();
     await duel('snowman', 'jack-o-lantern', seed, (D, A, B) => {
       for (const me of [A, B]) {
         const goes = D.f.get(me).doing === 'goes elsewhere';
-        if (goes && !was.has(me)) { moved++; was.set(me, me.x); }
-        if (!goes && was.has(me)) { if (Math.abs(me.x - was.get(me)) > 100) far++; was.delete(me); }
+        if (goes && !was.has(me)) was.set(me, [me.x, me.y]);
+        if (!goes && was.has(me)) { const [x, y] = was.get(me); if (me.anchor) { moved++; if (Math.hypot(me.x - x, me.y - y) > 100) far++; } was.delete(me); }
       }
     }, { at: [300, 800] });
   }

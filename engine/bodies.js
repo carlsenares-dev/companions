@@ -5,15 +5,16 @@
 //
 // Whatever moves one of them (a walk, an attack that runs up to the other, a way of its own) goes on as it wants to. Only
 // where that would put it into the other it is held back at the other's side, or lifted over its head when it's up in the
-// air. One that comes out on the far side goes over the other's head, in an arc. An attack that has hold of the other is
-// the one exception.
+// air. One that comes out on the far side goes over the other's head, in an arc, and so does one on its way to somewhere behind
+// the other that gets no further. An attack that has hold of the other is the one exception.
 import { env, clamp, lerp } from './core.js';
-import { rigOf, hoverBob } from './companion.js';
+import { rigOf, hoverBob, spotPoint, spanOf } from './companion.js';
 import { canSee } from './clickable.js';
 
 const AIR = 1;                 // so much stays between them (pixels at screen size)
 const PAST = 9;                // suddenly this far from where it was held back, on the other's far side: it went through
 const OVER = 220;              // ... and goes over the other's head instead, in so many ms
+const HELD = 300, STEP = 2;    // held back so long (ms) on its way past the other, and wanting no further than a step into it: over it, too
 const SLIDE = 1.6;             // coming down on the other's head it slides off it, so far a frame
 const RESTS = 3;               // ... unless it means to be up there: no lower than this
 
@@ -50,7 +51,7 @@ export const airBelow = (P, Q) => least(P.cols, Q.cols, (p, q) => q[0] - p[1]);
 // in that direction (-1 left, 1 right) on what it stands on. free(): whether they're left alone now (one in the other's hold).
 export function keeper(A, B, { weigh = () => 1, room = () => Infinity, free = () => false } = {}) {
   // Of each: where it was left (x, jump), where whatever moves it had put it (wx, wjump), how far it has slid off (off).
-  const at = new Map([A, B].map(me => [me, { x: null, jump: null, off: 0, held: false, over: null }]));
+  const at = new Map([A, B].map(me => [me, { x: null, jump: null, off: 0, held: false, since: null, over: null }]));
   let side = 0;                                                      // where B is: right (1) or left (-1) of A
   const inAir = me => me.jump > env.S || (me.moving && !me.anchor && !me.along);
   // Where whatever moves it wants it: what was done to it in the frame before counts only when something has moved it since.
@@ -65,7 +66,12 @@ export function keeper(A, B, { weigh = () => 1, room = () => Infinity, free = ()
     me.x += dx;
     if (me.anchor?.dx !== undefined && !me.moving) { me.anchor = { ...me.anchor, dx: me.anchor.dx + dx }; at.get(me).wx = me.x; }
   }
-  function forget() { side = 0; for (const q of at.values()) Object.assign(q, { x: null, jump: null, off: 0, held: false, over: null }); }
+  function forget() { side = 0; for (const q of at.values()) Object.assign(q, { x: null, jump: null, off: 0, held: false, since: null, over: null }); }
+  // Where a way past the other goes on, beyond its far side, or null: it isn't on one.
+  function beyond(me, o) {
+    const to = me.moving && !me.anchor && me.dest && spotPoint(me, me.dest), way = Math.sign(o.x - me.x), wide = q => Math.max(...spanOf(q).map(Math.abs)) * q.s;
+    return to && (to.x - o.x) * way > 0 ? o.x + way * (wide(me) + wide(o) + 2 * AIR * env.S) : null;
+  }
   function keep(now) {
     if (free() || A.alpha < 0.4 || B.alpha < 0.4) { forget(); return; }
     const S = env.S, from = [A, B].map(me => at.get(me).x);
@@ -74,11 +80,13 @@ export function keeper(A, B, { weigh = () => 1, room = () => Infinity, free = ()
       const q = at.get(me);
       // Out on the far side of the other all at once: over its head, then.
       if (q.held && !q.over && Math.abs(me.x - q.x) > PAST * S && (me.x - o.x) * (q.x - o.x) < 0) q.over = { from: q.x, t: now };
+      // (A run that goes on from wherever it is, step by step, never comes out there by itself: it would push for ever.)
+      q.since = q.held ? q.since ?? now : null;
+      if (q.held && !q.over && now - q.since > HELD && Math.abs(me.x - q.x) < STEP * S) { const to = beyond(me, o); if (to !== null) q.over = { from: q.x, to, t: now }; }
       if (q.over) {
         const k = clamp((now - q.over.t) / OVER, 0, 1);
-        if (k === 1) q.over = null;
-        else {
-          me.x = lerp(q.over.from, me.x, k * k * (3 - 2 * k));
+        if (k === 1) { if (q.over.to !== undefined) me.x = q.over.to; q.over = null; } else {
+          me.x = lerp(q.over.from, q.over.to ?? me.x, k * k * (3 - 2 * k));
           me.jump = Math.max(me.jump, (o.shape.bh + o.shape.leg + 3) * o.s * Math.min(1, 1.6 * Math.sin(Math.PI * k)));
         }
       }
