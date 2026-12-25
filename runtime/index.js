@@ -13,7 +13,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
-import { duelOn, duelApart } from '../engine/duel.js';
+import { duelOn } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -665,7 +665,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
       }
-      try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
+      try { moveApart(now); director(now); showMe.frame(now); } catch (e) { report(e); }
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).

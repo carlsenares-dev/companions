@@ -29,10 +29,8 @@ async function frame() {
 const { all } = runtime.inspect, pair = ids.map(id => all[id]);
 const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
 const begin = () => { began = at; runtime.commands.startDuel(...pair); };
-const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
+for (let k = 0; k < 40; k++) await frame();
 
-// (One frame, so that they are drawn.)
-await frame();
 // The desk behind them, as one picture (film.mjs takes it while they're hidden).
 let behind = null;
 const hide = on => { canvas.style.visibility = on ? 'hidden' : 'visible'; };
@@ -43,7 +41,7 @@ const shoot = (x, y, w, h, X, Y, W1, H1) => { to.imageSmoothingEnabled = true; t
 // The next page of a strip: a picture every `every` ms, cols x rows of them, w x h each, around the two. Null when it's over.
 let left = 2;
 async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
-  if (began === null) { for (let k = 0; k < BEFORE; k++) await frame(); begin(); }
+  if (began === null) begin();
   while (now() < from) await frame();
   if (left <= 0 || now() > until) return null;
   sheet.width = cols * (w + 4); sheet.height = rows * (h + 4);
@@ -64,7 +62,7 @@ async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
 }
 
 // The whole of it as a film, 60 pictures a second: the bytes of an H.264 stream.
-async function film({ bitrate = 9e6, after = 48 } = {}) {
+async function film({ bitrate = 9e6, before = 36, after = 48 } = {}) {
   const parts = [];
   let wrong = null, n = 0, over = null;
   const coder = new VideoEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); parts.push(b); }, error: e => { wrong = e; } });
@@ -74,7 +72,7 @@ async function film({ bitrate = 9e6, after = 48 } = {}) {
   coder.configure({ ...config, codec });
   sheet.width = W; sheet.height = H;
   for (let end = Infinity; n < end && n < 60 * 60; n++) {
-    if (n === BEFORE) begin();
+    if (n === before) begin();
     await frame();
     shoot(0, 0, W, H, 0, 0, W, H);
     const picture = new VideoFrame(sheet, { timestamp: Math.round(n * 1e6 / 60), duration: Math.round(1e6 / 60) });
