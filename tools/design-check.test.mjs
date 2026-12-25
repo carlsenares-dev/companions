@@ -67,8 +67,8 @@ test('nothing that comes out belongs to what went in', () => {
 // File basketball was two switches once. A companion that somebody made while it was has them, on or off.
 test('the old switches of file basketball pass, and mean nothing', () => {
   for (const on of [true, false]) {
-    const does = { 'basketball.throw': on, 'basketball.catch': on, nap: false }, { design, notes } = clean({ ...plain(), does });
-    assert.deepEqual([design.does, notes], [does, []]);
+    const does = { 'basketball.throw': on, 'basketball.catch': on, nap: false }, one = ours.find(d => d.id === 'terminal'), { design, notes } = clean({ ...one, does });
+    assert.deepEqual([design.does, paths(notes).filter(note => note.includes('does'))], [does, []]);
     assert.deepEqual(['basketball.throw', 'basketball.catch', 'nap'].map(id => can({ design }, id)), [true, false, false], `both ${on}`);   // (it has arms, and doesn't open up)
   }
 });

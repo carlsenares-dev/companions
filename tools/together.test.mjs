@@ -234,6 +234,7 @@ test('whoever has an arm throws to one that opens up, without anybody switching 
   delete own.does;
   assert.equal(await turn(3000), null, 'nobody is there to throw');
   await runtime.addDesign({ ...own, id: mine });
+  await runtime.setOnScreen(mine, true);
   assert.deepEqual(await turn(), [mine, 'explorer']);
   assert.deepEqual(world.errors, []);
 });
@@ -357,8 +358,9 @@ test('over a long time there are no more games than parties, and about four an h
     if (now) was = now; else if (begun.length && world.now - begun.at(-1)[1] > 60000) was = null;
   }
   const count = kind => begun.filter(([k]) => k === kind).length, parties = count('party'), balls = count('ball');
-  assert.ok(balls <= parties, `${balls} games and ${parties} parties`);
-  assert.ok(balls >= 2.5 * HOURS && balls <= 4.5 * HOURS, `${balls} games in ${HOURS} hours`);
+  const said = `${balls} games and ${parties} parties: ${begun.map(([kind, at]) => `${kind} ${Math.round((at - begun[0][1]) / 60000)}`).join(', ')}; now ${JSON.stringify(clocks)} ${JSON.stringify([!!partyOn(), runtime.inspect.cast.map(o => [o.design.id, o.idle, o.sleeping, o.dancing])])} ${world.errors.slice(0, 2)}`;
+  assert.ok(balls <= parties, said);
+  assert.ok(balls >= 2.5 * HOURS && balls <= 4.5 * HOURS, said);
 });
 
 test('without anybody who throws parties a game comes only every other time', async t => {
@@ -383,7 +385,7 @@ for (const [what, id, change, size, at, arm] of [
   ['only a right arm, to the left', 'duke', oneArmed('right'), 0, 500, 'R'], ['only a left arm, to the right', 'duke', oneArmed('left'), 0, 1200, 'R'], ['only a left arm, to the left', 'duke', oneArmed('left'), 0, 500, 'L']]) {
   test(`the throw: ${what}`, async t => {
     const { world, runtime, me } = await games(t, ['explorer', ...(change ? [] : [id])], { alive: false });
-    if (change) await runtime.addDesign({ ...change, id });
+    if (change) { await runtime.addDesign({ ...change, id }); await runtime.setOnScreen(id, true); await world.play(1500); }
     const thrower = me(id);
     if (size) runtime.setCompanion(id, { size });
     world.place(id, 'window', 850); world.place('explorer', 'window', at);
@@ -396,12 +398,12 @@ for (const [what, id, change, size, at, arm] of [
       const hand = handPoint(thrower, arm);
       assert.deepEqual([thrower.pose[key], file.x, file.y, file.s, thrower.pose.grip], ['hold', hand.x, hand.y, thrower.s, 'none']);
     }
-    const turned = thrower.shape.view === 'side';
+    const turned = thrower.view === 'side';
     assert.ok(turned ? thrower.face === Math.sign(at - 850) : armsSeen(thrower.design.body).includes(arm), 'an arm that is there');
-    await world.until(() => file.y < thrower.y - 40 * thrower.s, 9000);
-    assert.equal(thrower.pose[key], 'reach');
+    await world.until(() => thrower.pose[key] === 'reach', 3000);
+    await world.until(() => file.y < handPoint(thrower, arm).y - 8 * thrower.s, 3000);
     await world.until(() => thrower.idle, 90000);
-    assert.deepEqual([thrower.pose.grip, thrower.pose.holdArm, thrower.shape.view], [null, thrower.pose.holdArm, 'front']);
+    assert.deepEqual([thrower.pose.grip, thrower.view, thrower.pose[key]], [null, 'front', 'side']);
     assert.deepEqual(world.errors, []);
   });
 }
