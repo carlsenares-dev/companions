@@ -397,7 +397,7 @@ async function tour([nova, zuzu]) {
   await visit('App settings, on a Mac', page);
   app.given = false;
   dispatchEvent(new Event('focus'));
-  await until(() => !focusOn('place:icons'), 'the places going away');
+  await until(() => !focusOn('place:apps'), 'the places going away');      // (the widgets need no permission)
 
   // "Make your own"
   config.madeProblems = [{ file: 'my-one.json', problem: 'newer' }, { file: 'my-two.json', problem: 'damaged' }, {}];

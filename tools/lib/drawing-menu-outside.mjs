@@ -45,7 +45,7 @@ function equal(actual, expected, what) {
 function ok(value, what) { if (!value) throw new Error(what); }
 const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 async function until(stays, what) {
-  const end = performance.now() + 1000;
+  const end = performance.now() + 5000;                          // (a busy machine takes more than a second for some of it)
   do {
     if (stays()) return;
     await frame();

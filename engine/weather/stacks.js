@@ -110,7 +110,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   // ---------- a ball that comes past ----------
   // Whether that one goes too fast, or has come down from too high, to stay on another or to roll off it: it hits what it meets.
   const isHard = ({ let: how, y, top, vx }) => how !== 'gently' && (Math.abs(vx) > own.slow * field.S || (y - top) / field.S > balls.breaks);
-  const each = function* () { for (const man of men.touchable()) for (const i of man.balls.keys()) yield { man, ...men.middleOf(man, i), R: man.balls[i].across / 2 * man.s }; };
+  const each = function* (at, high) { for (const man of men.touchable(at, high)) for (const i of man.balls.keys()) yield { man, ...men.middleOf(man, i), R: man.balls[i].across / 2 * man.s }; };
   // On its way, a piece of `s` seconds further, it would be at (x, y), so fast. 'stays': it is on one of them now. Else where it is and how fast when it slides off what it touches there; or null.
   function meets(ball, { x, y, vx, vy }, s) {
     if (isHard({ ...ball, y, vx })) return null;
@@ -122,7 +122,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
       return 'stays';
     }
     let slid = null;
-    for (const { x: cx, y: cy, R: its } of each()) {
+    for (const { x: cx, y: cy, R: its } of each(x, y)) {
       const dx = x - cx, dy = y - cy, far = Math.hypot(dx, dy) || 1, in_ = own.touches * (R + its) - far;
       if (in_ <= 0) continue;
       // Out of it again, but not all at once, and on along its side; what comes down right on top goes off to one side.
@@ -137,7 +137,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   // On the ground, or about to lie there: to which side it has to make way for one that stands there, or 0.
   function pushes(ball) {
     const R = drawnRadius(ball.r);
-    for (const { x, y, R: its } of each()) if (Math.hypot(ball.x - x, ball.y - y) < own.touches * (R + its)) return Math.sign(ball.x - x) || 1;
+    for (const { x, y, R: its } of each(ball.x, ball.y)) if (Math.hypot(ball.x - x, ball.y - y) < own.touches * (R + its)) return Math.sign(ball.x - x) || 1;
     return 0;
   }
 

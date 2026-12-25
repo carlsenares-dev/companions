@@ -7,6 +7,7 @@
 //
 // Pictures are real ones here, in single pixels, and can be lost: lose() empties every canvas there is, as when the browser's drawing process ends.
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
+import { edgesOf } from './cut-edges.mjs';
 
 const pictures = [];
 const whole = v => Math.round(v);
@@ -87,10 +88,12 @@ export const someWindows = (random, n, size) => Object.fromEntries(Array.from({ 
 let here = { windows: {}, w: W, h: H, floor: {} };
 const boxes = windows => Object.entries(windows).map(([id, [l, t, r, b]], i) => ({ id, z: i + 1, l, t, r, b }));
 function snapshot() {
-  const { windows, w, h, floor, notch } = here, all = boxes(windows);
+  const { windows, w, h, floor, notch, cut } = here, all = boxes(windows);
   // (Beside a camera notch an edge comes in pieces, as the desktop hands it in.)
   const parts = ({ l, r, t }) => (!notch || t <= notch[1] || l >= notch[0] || r <= notch[2] ? [[l + INSET, r - INSET]] : [[l + INSET, notch[0]], [notch[0], notch[2], t - notch[1]], [notch[2], r - INSET]]);
-  return { viewport: { width: w, height: h }, ceiling: 0, floor: { x1: 0, x2: w, y: h - 20, ...floor }, occluders: all, surfaces: all.flatMap(one => parts(one).map(([x1, x2, room], i) => ({ id: `${one.id}:${i ? `${i}:` : ''}top`, ownerId: one.id, kind: 'edge', x1, x2, y: one.t, ...(room !== undefined && { room }) }))) };
+  const page = { viewport: { width: w, height: h }, ceiling: 0, floor: { x1: 0, x2: w, y: h - 20, ...floor }, occluders: all };
+  if (cut) return { ...page, surfaces: all.flatMap(one => edgesOf(one, { W: w, notch })) };
+  return { ...page, surfaces: all.flatMap(one => parts(one).map(([x1, x2, room], i) => ({ id: `${one.id}:${i ? `${i}:` : ''}top`, ownerId: one.id, kind: 'edge', x1, x2, y: one.t, ...(room !== undefined && { room }) }))) };
 }
 world.initWorld({ snapshot });
 function use(page) {
@@ -100,11 +103,12 @@ function use(page) {
 }
 const canvas = (w, h, listens) => { const made = new Picture(); made.width = w; made.height = h; if (listens) made.boxes = []; return made; };
 
-// kind: other numbers than snow.js has; at: the time of day it begins with; floor: more of what the host says of it; notch: [left, bottom, right] of a camera's; listens: what is drawn on the page is only written down
+// kind: other numbers than snow.js has; at: the time of day it begins with; floor: more of what the host says of it; notch: [left, bottom, right] of a camera's;
+// cut: an edge ends at the sides of the page, and says how far it goes on, as the desktop tells it; listens: what is drawn on the page is only written down
 // (page.canvas.boxes: [x, y, width, height]).
-export function lands(windows = {}, { w = W, h = H, kind = SNOW, at = NOON, bottom = false, floor = {}, notch = null, size = S, listens = false } = {}) {
+export function lands(windows = {}, { w = W, h = H, kind = SNOW, at = NOON, bottom = false, floor = {}, notch = null, cut = false, size = S, listens = false } = {}) {
   const page = {
-    windows, w, h, floor, notch, S: size, canvas: canvas(w, h, listens), now: 1000, wall: at, often: ASKED, started: 0, flakes: null, fell: [], owed: 0, blows: 0,
+    windows, w, h, floor, notch, cut, S: size, canvas: canvas(w, h, listens), now: 1000, wall: at, often: ASKED, started: 0, flakes: null, fell: [], owed: 0, blows: 0,
     see(next) { page.windows = next; },
     snow(started = page.wall, often = ASKED) { page.often = often; page.started = started; return page; },
     // Flakes, too, all over the page at once unless `whole` is false. `of`: other numbers for them.
@@ -146,7 +150,7 @@ export async function weather(windows = {}, { w = W, h = H, at = NOON, calm = fa
     set: (more = {}) => page.weather.set({ kind: 'snow', often: ASKED, started: page.wall, balls: false, bottom, ...more }),
     frame(ms = 100, wall = ms) {
       page.now += ms; page.wall += wall;
-      use(page);
+      uses();
       page.canvas.wipe();
       page.weather.step(page.now);
       page.weather.drawBehind(page.now); page.weather.drawFeet(page.now); page.weather.drawFront(page.now);
@@ -154,13 +158,15 @@ export async function weather(windows = {}, { w = W, h = H, at = NOON, calm = fa
     },
     play(ms, each = 100) { for (let left = ms; left > 0; left -= each) page.frame(Math.min(each, left)); return page; },
     // How high it lies in every column of the page, along that window's top or the floor.
-    depths(id) { use(page); const ledge = world.discoverLedges().find(one => one.id === (id === 'floor' ? id : `${id}:top`)); return ledge ? Array.from({ length: Math.floor(w / S) }, (_, c) => hooks.weather.depthAt(ledge, (c + 0.5) * S)) : []; },
+    depths(id) { uses(); const ledge = world.discoverLedges().find(one => one.id === (id === 'floor' ? id : `${id}:top`)); return ledge ? Array.from({ length: Math.floor(w / S) }, (_, c) => hooks.weather.depthAt(ledge, (c + 0.5) * S)) : []; },
     sum: id => page.depths(id).reduce((all, v) => all + v, 0),
     close() { page.weather.destroy(); useClock(null); if (had) globalThis.matchMedia = had; else delete globalThis.matchMedia; },
   };
-  use(page);
-  // (Pretend time here, too: no flakes are made when frames take long, and how busy this computer is has nothing to do with it.)
-  useClock({ now: () => page.now, frame() {}, later() {} });
+  // (Pretend time here, too: no flakes are made when frames take long, and how busy this computer is has nothing to do with it. And several pages can go on beside each other.)
+  let mine = null;
+  const uses = () => { use(page); useClock({ now: () => page.now, frame() {}, later() {} }); if (mine) hooks.weather = mine; };
+  uses();
   page.weather = createWeather({ cast: () => [], idle: () => 0, resting: () => Infinity, saving: () => saves, wallNow: () => page.wall, hintDue: () => false, hintDone() {}, report: e => errors.push(e) });
+  mine = hooks.weather;
   return page;
 }

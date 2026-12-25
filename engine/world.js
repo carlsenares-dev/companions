@@ -2,6 +2,7 @@
 // stay here. Ledge handles keep their identity and look up the latest geometry by id.
 import { env } from './core.js';
 import { later } from './clock.js';
+import { newWorld } from './edges.js';
 
 let provider = null, current = { surfaces: [], occluders: [] };
 let geometry = new Map();
@@ -31,6 +32,7 @@ export function refreshWorld() {
   if (!provider) return;
   current = provider.snapshot();
   geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, ...s, s: s.s ?? s.scale }]));
+  newWorld(geometry);
 }
 export const home = () => current.home || null;
 export const writing = () => provider?.writing || null;
@@ -88,23 +90,64 @@ export const busyIn = box => !!current.busy?.some(q => q.x >= box.l && q.x + 1 <
 // has nothing above its own things.
 export const overIn = ({ x, y, width, height }) => !!current.over?.some(w => overlaps(w, { l: x, t: y, r: x + width, b: y + height }));
 
-export function discoverLedges() {
-  refreshWorld();
+// The handle of a surface.
+export function ledgeOf(g) {
+  const { id } = g;
+  return Object.assign(handleOf(handles, id, () => makeLedge(id)), g);
+}
+function makeLedge(id) {
+  const ledge = {
+    geom() {
+      const g = geometry.get(id), on = ledge.goesOnAs;
+      if (g && on) Object.assign(ledge, { goesOnAs: null, id });   // (its old name is back)
+      if (g || !on) return g || null;
+      const now = on.ledge.geom();
+      return now && { ...now, x1: now.x1 + on.by };
+    },
+    // Its line is told by another name now (sameLine): whoever is in the middle of a move that has this handle keeps it, and it says where the
+    // new one is, until the move is over (newName). `x1`: where the line began by its old name. It goes on from there, so that what is so
+    // far from its x1 stays where it is, whoever worked that out.
+    goOnAs(now, x1) {
+      now.goesOnAs = null;
+      return Object.assign(ledge, now, { geom, goOnAs, goesOnAs: { ledge: now, by: x1 - now.x1 }, x1 });
+    },
+  };
+  const { geom, goOnAs } = ledge;
+  return ledge;
+}
+// The same spot on the handle that its line has now.
+export function newName(spot) {
+  const on = spot.ledge.geom() && spot.ledge.goesOnAs;
+  return on ? newName({ ...spot, ledge: on.ledge, dx: spot.dx + on.by }) : spot;
+}
+// `again: false`: as the last refreshWorld() found them (in the frame loop, which has just had the world look).
+// A host can offer surfaces where a companion covers something (`byHand`: a line of an app with text right above it). Nobody goes
+// there on its own, and nothing lands there; only a person puts somebody there (fallDown in travel.js), which asks for them.
+export function discoverLedges({ again = true, byHand = false } = {}) {
+  if (again) refreshWorld();
   const list = [];
   for (const surface of current.surfaces || []) {
-    if (surface.id === 'floor' || surface.riding) continue;  // occupied off-screen spots aren't destinations
-    const { id } = surface, l = handleOf(handles, id, () => ({ geom: () => geometry.get(id) || null }));
-    Object.assign(l, geometry.get(id));
-    list.push(l);
+    if (surface.id === 'floor' || surface.riding || (surface.byHand && !byHand)) continue;  // occupied off-screen spots aren't destinations
+    list.push(ledgeOf(geometry.get(surface.id)));
   }
   list.push(FLOOR);
   return list;
 }
+// Whether a person may put one anywhere there is a line for it (the world's `byHand`), also where it covers what is above that.
+export const anywhereByHand = () => !!current.byHand;
 export const windowList = () => current.occluders || [];
+// An app's window is read anew whenever something in it changes, and a line in it can be told under another name then, or in other pieces (a text
+// covers another part of it now). The edge of the same window as this one that is where its feet are, or null; of two that meet there, the one with
+// more of it around them.
+export function sameLine(ledge, x, y) {
+  const around = l => Math.min(x - l.x1, l.x2 - x);
+  return (ledge.ownerId ? discoverLedges({ again: false, byHand: true }) : []).filter(l => l.ownerId === ledge.ownerId && l.kind === 'edge' && !l.at && Math.abs(l.y - y) <= 2 && around(l) >= 0)
+    .sort((a, b) => around(b) - around(a))[0] ?? null;
+}
 // The surfaces and the floor as the last refreshWorld() found them: { surfaces: [{ id, ownerId, kind, x1, x2, y, ... }], floor: { x1, x2, y } }.
 // For whoever looks through all of them whenever something changed and keeps none (the snow, engine/weather/): no handles are
 // made, so a surface that is gone is forgotten, and the host isn't asked for another snapshot.
-export const surfacesNow = () => ({ surfaces: (current.surfaces || []).filter(s => s.id !== 'floor' && !s.riding), floor: FLOOR.geom() });
+export const surfacesNow = () => ({ surfaces: (current.surfaces || []).filter(s => s.id !== 'floor' && !s.riding && !s.byHand), floor: FLOOR.geom() });
 // Whether the host's windows really lie over each other (`layered`), so that they cover who is behind them: cover.js.
 export const layered = () => !!current.layered;
 // Who is on what just now, { me, ledge } each, as cover.js finds it every frame: that is under its feet also while a window covers it.
@@ -120,17 +163,19 @@ function coveredAt(x, y, z, wins) {
 }
 // The wall that whoever has this ledge for an anchor or a spot stands at, { side: 'L' or 'R', x }, or null: whether they lean on it or have stood up there.
 export function wallOf(ledge) { const x = ledge?.wallSide && ledge.geom()?.wallX; return typeof x === 'number' ? { side: ledge.wallSide, x } : null; }
+// The floor may be the very edge of the screen: what is just under it is looked at in the last row then.
+const onPage = (ledge, y) => (ledge === FLOOR && y <= floorY() + 2 ? Math.min(y, env.H - 1) : y);
 // Whether somebody there would show. `wall`: what they stand at there (wallOf): on that side it is looked at as far as the wall and not into it, or a
 // small one, who stands close to it, never would.
 export function visibleOn(ledge, x, y, s, wins = windowList(), wall = null) {
   const z = zOfLedge(ledge), half = 8 * s, h = 7 * s;
-  const pts = [[x, y + 1], [x - half, y - 2], [x + half, y - 2], [x, y - h], [x - half * 0.6, y - h * 0.7], [x + half * 0.6, y - h * 0.7]];
+  const pts = [[x, onPage(ledge, y + 1)], [x - half, y - 2], [x + half, y - 2], [x, y - h], [x - half * 0.6, y - h * 0.7], [x + half * 0.6, y - h * 0.7]];
   const within = px => (!wall ? px : wall.side === 'R' ? Math.min(px, wall.x - 1) : Math.max(px, wall.x));
   return pts.every(([px, py]) => !coveredAt(within(px), py, z, wins));
 }
 // Whether the point (x, y) of a surface, or of the window it belongs to, shows: on screen, with no
 // window in front of it (a climber's wall: abilities/climb.js).
-export const showsAt = (ledge, x, y, wins = windowList()) => !coveredAt(x, y, zOfLedge(ledge), wins);
+export const showsAt = (ledge, x, y, wins = windowList()) => !coveredAt(x, onPage(ledge, y), zOfLedge(ledge), wins);
 
 // ---------- open air ----------
 // Empty space to fly around in: a box of the screen ({ l, t, r, b }) that is between the floor's
@@ -222,7 +267,7 @@ export function surfaceBelow(x, y, ledges = discoverLedges(), wins = windowList(
 }
 // The lowest visible surface between two heights at x (a body's head and feet: what it is let go
 // across), or null.
-export const surfaceAcross = (x, top, bottom, ok = null) => nearestSurface(x, bottom, top, discoverLedges(), windowList(), ok);
+export const surfaceAcross = (x, top, bottom, ledges = discoverLedges(), wins = windowList(), ok = null) => nearestSurface(x, bottom, top, ledges, wins, ok);
 
 // The visible surface at x (or what somebody is on there: standing) closest to the height `from`, from there to the height `to`; null when
 // there is none. Every companion that falls asks this, so what a glance at its place rules out goes
@@ -269,13 +314,27 @@ function hopBetween(A, ga, B, gb, s) {
 
 export function planRoute(fromLedge, toLedge, s, maxHops = 5) {
   if (fromLedge.id === toLedge.id) return [];
-  const ledges = discoverLedges().filter(l => l.kind !== 'pill');
-  for (const extra of [fromLedge, toLedge]) if (!ledges.some(l => l.id === extra.id)) ledges.push(extra);   // the caret, the deck chair
-  const geoms = new Map(ledges.map(l => [l.id, l.geom()]));
-  const byId = new Map(ledges.map(l => [l.id, l]));
-  const start = byId.get(fromLedge.id), goal = byId.get(toLedge.id);
-  if (!start || !goal || !geoms.get(start.id) || !geoms.get(goal.id)) return null;
-  const prev = new Map([[start.id, null]]);
+  const prev = hopsFrom(fromLedge, [toLedge], s, maxHops, toLedge.id);
+  if (!prev.has(toLedge.id)) return null;
+  const route = [];
+  for (let h = prev.get(toLedge.id); h; h = prev.get(h.from.id)) route.unshift(h);
+  return route;
+}
+// Which of these surfaces have such a route from one, by their ids: one search for all of them, where planRoute makes one for each.
+export function inHops(fromLedge, ledges, s, maxHops = 5) {
+  const prev = hopsFrom(fromLedge, ledges, s, maxHops);
+  return new Set(ledges.map(l => l.id).filter(id => prev.has(id)));
+}
+// Surface id -> the last hop on the shortest way there (null where it begins), up to `goal` if there is one. `others`: surfaces
+// that may not be among the world's own (the caret, the deck chair, a line somebody was put on by hand): a way leads there,
+// never on from there.
+function hopsFrom(fromLedge, others, s, maxHops, goal = null) {
+  const byId = new Map(discoverLedges().filter(l => l.kind !== 'pill').map(l => [l.id, l])), own = new Set(byId.keys());
+  for (const extra of [fromLedge, ...others]) if (!byId.has(extra.id)) byId.set(extra.id, extra);
+  const ledges = [...byId.values()], geoms = new Map(ledges.map(l => [l.id, l.geom()]));
+  const start = byId.get(fromLedge.id), prev = new Map();
+  if (!geoms.get(start.id)) return prev;
+  prev.set(start.id, null);
   let frontier = [start];
   for (let depth = 0; depth < maxHops && frontier.length; depth++) {
     const next = [];
@@ -292,15 +351,11 @@ export function planRoute(fromLedge, toLedge, s, maxHops = 5) {
         // the surface (straight down from a window's top onto the one behind it) isn't a route.
         if (!visibleOn(A, hop.takeoff, ga.y, s) || !visibleOn(B, hop.land, gb.y, s)) continue;
         prev.set(B.id, hop);
-        if (B.id === goal.id) {
-          const route = [];
-          for (let h = hop; h; h = prev.get(h.from.id)) route.unshift(h);
-          return route;
-        }
-        next.push(B);
+        if (B.id === goal) return prev;
+        if (own.has(B.id)) next.push(B);
       }
     }
     frontier = next;
   }
-  return null;
+  return prev;
 }

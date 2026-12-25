@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { between, eachSeed, handDesk, hooks, MINUTE, oneOf, SECOND, SNOW_WEATHER } from './lib/hand-desk.mjs';
 import { leftOn } from './lib/left-on.mjs';
+import { only } from './lib/snow-sizes.mjs';
 
-const { stack, gaze, building: { deep }, ball: balls, colors: { man: { coal, carrot, twig } } } = SNOW_WEATHER;
+const { stack, gaze, building: { sizes: KINDS, beside }, ball: balls, colors: { man: { coal, carrot, twig } } } = SNOW_WEATHER;
 const HOLDS = 0.6, SNAPS = 1.15, BREAKS = 30, WAKES = 500, FACE = 1200, FORGETS = 20 * SECOND, WITHIN = 250, GIFT = [5 * SECOND, 20 * SECOND], ALOOF = 30;      // (of the lower radius; of both; units; ms; ms; ms; points; ms; units)
-// Hit by a ball so large (its radius, in the snowman's pixels) it is hit by a middle one, or by a large one. Two of them begin after so much snow, or so much later; for two balls and for three they need so many of its pixels above the edge.
-const HITS = [6, 11], BEGINS = [80 * SECOND, 100 * SECOND], ROOM = [28, 31];
+// Hit by a ball so large (its radius, in the snowman's pixels) it is hit by a middle one, or by a large one. Two of them begin after so much snow, or so much later; for a tiny one, a small one and a big one they need so many of its pixels above the edge.
+const HITS = [6, 11], BEGINS = [80 * SECOND, 100 * SECOND], ROOM = { tiny: 16, small: 28, big: 31 };
 const SIZES = [[2, 1], [3, 1], [5, 1], [3, 2], [5, 2], [2, 2]], A = [160, 640, 1180, 860];
 const quiet = async (seed, { windows = { a: A }, ...more } = {}) => { const [size, unit] = SIZES[seed % SIZES.length], desk = await handDesk({ size, unit, high: 900, seed: `stack ${seed}`, windows, ago: 4.98 * MINUTE, ...more }); await desk.dry(); return desk; };
 const sizes = man => man.stack.map(one => one.r), away = desk => desk.mouse.to({ x: 5, y: 5 });
@@ -253,50 +254,55 @@ async function built(desk, a, script, offer) {
   return man;
 }
 
-test('two of them build one in a snowfall: not before it has snowed for 80 s, by three minutes at the latest they may, and once it stands not another one', async () => {
+test('two of them build one in a snowfall: not before it has snowed for 80 s, by three minutes at the latest they may, and once it stands not another one, but beside a big one in time a tiny one', async () => {
   const [first, late] = BEGINS, firsts = [];
-  await eachSeed('begins', 10, async (random, seed) => {
+  await eachSeed('begins', 12, async (random, seed) => {
     // (Every other time snow of an earlier fall lies there: then it is deep enough from the start.)
-    const old = seed % 2, { desk, a, offer } = await pair(random, seed, { ago: old ? 4.98 * MINUTE : between(random, 10, 70) * SECOND });
+    const old = seed % 2, { desk, a, offer } = await pair(random, seed, { ago: old ? 4.98 * MINUTE : between(random, 10, 70) * SECOND }), size = Object.keys(KINDS)[Math.floor(seed / 2) % 3];
     try {
+      only(size);
       if (old) { await desk.dry(); desk.snows({ balls: false }); await desk.play(100); }
       const snows = () => Date.now() - desk.started;
       let script = null;
-      while (!(script = offer())) { if (snows() > first + late && thick(desk) < deep + 0.5) return; assert.ok(snows() < first + late + 2 * SECOND, `after ${Math.round(snows() / SECOND)} s of snow they still may not`); await desk.play(SECOND, 100); }
+      while (!(script = offer())) { if (snows() > first + late && thick(desk) < KINDS[size].deep + 0.5) return; assert.ok(snows() < first + late + 2 * SECOND, `after ${Math.round(snows() / SECOND)} s of snow they still may not`); await desk.play(SECOND, 100); }
       assert.ok(snows() >= first, `they may after ${Math.round(snows() / SECOND)} s of snow`);
       firsts.push(Math.round(snows() / 10000));
       const man = await built(desk, a, script, offer);
-      assert.ok(man.balls.length === 3 && man.shown);
-      while (hooks.weather.falling()) { assert.ok(!offer(), `another one, after ${Math.round(snows() / SECOND)} s`); await desk.play(SECOND, 100); }
+      assert.ok(man.look.size === size && man.balls.length === (size === 'big' ? 3 : 2) && man.shown);
+      const stands = Date.now();
+      while (hooks.weather.falling() && (size !== 'big' || Date.now() - stands < beside.stood[0] - 5 * SECOND)) { assert.ok(!offer(), `another one, after ${Math.round(snows() / SECOND)} s`); await desk.play(SECOND, 100); }
       assert.equal(desk.men().length, 1);
-    } finally { await desk.close(); }
+    } finally { only(); await desk.close(); }
   });
   if (!process.env.HAND_SEED) assert.ok(new Set(firsts).size > 2, `always at the same time: ${firsts}`);
 });
 
-test('where three balls don\'t fit above the snow but two do they build a smaller one, where neither does none; and none of its balls is over the top of the screen or on a window above', async () => {
-  const [two, three] = ROOM;
-  await eachSeed('room', 18, async (random, seed) => {
-    const [from, to, balls] = [[three + 0.7, three + 5, 3], [two + 0.7, three - 0.7, 2], [16, two - 1.5, 0]][seed % 3], room = between(random, from, to), above = seed % 2;
-    const [size, unit] = SIZES[seed % SIZES.length], S = size * unit, limit = above ? 240 * unit : 0, top = limit / unit + Math.round(room * S / unit);
-    const { desk, a, offer } = await pair(random, seed, { room, ago: 3 * MINUTE + 5 * SECOND, windows: { a: [60, top, 1140, Math.max(top + 60, 800)] } });
+test('where a big one doesn\'t fit above the snow they build a small one, where that doesn\'t a tiny one, where none does none; and none of its balls is over the top of the screen or on a window above', async () => {
+  const { tiny, small, big } = ROOM;
+  await eachSeed('room', 24, async (random, seed) => {
+    const [from, to, size, ...all] = [[big + 0.7, big + 5, 'big', 'big'], [small + 0.7, big - 0.7, 'small', 'small', 'big'], [tiny + 0.7, small - 1.5, 'tiny'], [12, tiny - 1.5, null]][Math.floor(seed / 2) % 4], room = between(random, from, to), above = seed % 2;
+    const [scale, unit] = SIZES[seed % SIZES.length], S = scale * unit, limit = above ? 240 * unit : 0, top = limit / unit + Math.round(room * S / unit);
+    const { desk, a, b } = await pair(random, seed, { room, ago: 3 * MINUTE + 5 * SECOND, windows: { a: [60, top, 1140, Math.max(top + 60, 800)] } });
+    // (Somebody asks for it: then it may also be of the size that the last one had.)
+    const offer = () => hooks.weather.builds(a, b, 'any') ?? hooks.weather.builds(b, a, 'any');
     try {
+      only(...all);                                      // (none said: any)
       // (That window comes when the snow is there already: below it there would be little. It is in front; where theirs is, they stand before it.)
       if (above) { desk.windows.over = [100, 60, 1100, 240]; await desk.play(SECOND); }
       let script = null;
       for (let i = 0; i < 40 && !(script = offer()); i++) await desk.play(SECOND, 100);
       const said = `${room.toFixed(1)} units of room below ${above ? 'a window' : 'the top of the screen'}`;
       // (Where it is deep enough for one: it lies in hills and hollows.)
-      if (balls && !script && thick(desk) < deep + 0.5) return;
-      assert.equal(!!script, balls > 0, said);
+      if (size && !script && thick(desk) < KINDS[size].deep + 0.5) return;
+      assert.equal(!!script, !!size, said);
       if (!script) return;
       let highest = Infinity;
       desk.each = () => { for (const man of desk.men()) if (man.balls?.length) highest = Math.min(highest, man.y + Math.min(...man.balls.map(one => one.top)) * man.s); };
       const man = await built(desk, a, script, offer);
       await desk.play(2 * SECOND);
-      assert.equal(man.balls.length, balls, said);
+      assert.deepEqual([man.look.size, man.balls.length], [size, size === 'big' ? 3 : 2], said);
       assert.ok(highest >= limit, `${said}: a ball is ${(limit - highest) / S} units too high`);
-    } finally { await desk.close(); }
+    } finally { only(); await desk.close(); }
   });
 });
 

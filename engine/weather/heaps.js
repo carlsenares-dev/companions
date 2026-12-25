@@ -120,13 +120,14 @@ function flatten(tall, wide, least) {
 }
 
 // All of them, where their edges are now. `wall`: the time of day by which the snow grows and melts (a test or a picture lets hours of it go by in a few frames).
-export function drawHeaps(field, now, wall) {
+// `each`: they change quickly, and are drawn again so often.
+export function drawHeaps(field, now, wall, each = null) {
   const { S, kind } = field, { pause, calm } = kind.mounds, { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) {
     if (!heap.n) continue;
-    const { strip } = heap, waits = heap.calm ? calm : pause;
+    const { strip } = heap, waits = each ?? (heap.calm ? calm : pause);
     if (!strip || strip.since !== lost || (heap.dirty && !(heap.waits && now - strip.at < waits && wall - strip.wall < waits))) { draw(heap, kind, S, now, wall); field.drawn++; }
     if (heap.strip.bare) continue;
     put(ctx, heap, S, 0, heap.n, 0);

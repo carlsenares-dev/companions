@@ -11,6 +11,7 @@ const { FLOOR, discoverUndersides } = await import('../engine/world.js');
 const { wait } = await import('../engine/core.js');
 const { spotPoint } = await import('../engine/companion.js');
 const { clickBoxes } = await import('../engine/clickable.js');
+const { hooks } = await import('../engine/hooks.js');
 
 const { calls, plan } = weather;
 let live = null, host = null, me = null, said = [];
@@ -272,6 +273,25 @@ for (const [how, end] of Object.entries(END)) for (const begun of [true, false])
     assert.deepEqual(live.errors, []);
   });
 }
+
+test('while it reacts nobody takes it along for something of their own; afterwards they do', async () => {
+  await screen({ ids: ['bit', 'fox'] });
+  const { fox } = live.all, it = reaction();
+  let went = 0;
+  const asks = () => hooks.takeAlong(fox, [me], async () => { went++; });
+  host.strike(me, it);
+  assert.equal(asks(), false, 'before it begins');
+  await live.step(3);
+  assert.equal(asks(), false, 'in the middle of it');
+  assert.equal(hooks.takeAlong(me, [fox], async () => { went++; }), false, 'nor does it take somebody along');
+  await live.step(3);
+  assert.deepEqual([said, went], [['begins'], 0]);
+  it.over = true;
+  await live.until(() => me.idle && fox.idle);
+  assert.equal(asks(), true);
+  await live.step(3);
+  assert.equal(went, 1);
+});
 
 test('hit again while it reacts: each is put back once, the first before the second begins', async () => {
   await screen();

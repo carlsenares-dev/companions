@@ -39,7 +39,7 @@ use objc2_app_kit::{
 use objc2_core_graphics::{CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventType, CGMouseButton};
 use objc2_foundation::NSNotificationCenter;
 
-use super::super::{Snapshot, WatchOptions};
+use super::super::{AppsControl, Snapshot, WatchOptions};
 use super::apps::Apps;
 use super::observers::Observers;
 use super::{display, snapshot};
@@ -153,11 +153,12 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         }
         if pace.due(now) {
             let mut snap = snapshot();
+            keep_widgets(&mut snap, &options.control);
             if let Some(apps) = &apps {
                 apps.see(&snap);
                 apps.place(&mut snap);
             }
-            // Only windows, taskbars and the like speed the pace up, not spots, nor what lies over the windows.
+            // Only windows, widgets, taskbars and the like speed the pace up, not spots, nor what lies over the windows.
             let moved = last.as_ref().is_none_or(|l| !same_windows(l, &snap));
             pace.looked(now, moved);
             if last.as_ref().is_none_or(|l| over.tells(l, &snap, now)) {
@@ -175,10 +176,19 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
     }
 }
 
+/// The desktop's widgets go with its icons: one switch for both. They come with every look, so it is asked only while there are any.
+fn keep_widgets(snapshot: &mut Snapshot, control: &AppsControl) {
+    if !snapshot.widgets.is_empty() && !control.rules().icons {
+        snapshot.widgets.clear();
+    }
+}
+
 /// Whether two snapshots differ at most in their spots and in what lies over the windows.
 fn same_windows(a: &Snapshot, b: &Snapshot) -> bool {
     a.monitors == b.monitors
         && a.windows == b.windows
+        && a.widgets == b.widgets
+        && a.desktops == b.desktops
         && a.taskbars == b.taskbars
         && a.foreground == b.foreground
         && a.active == b.active
@@ -287,7 +297,7 @@ impl Input {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::{AppWindow, Rect};
+    use super::super::super::{AppWindow, Rect, SpotRules, Widget};
     use super::*;
 
     /// One window, with what lies over it.
@@ -314,6 +324,27 @@ mod tests {
         assert_eq!(last, palette(50), "where it stays is told in the end");
         // It moves once more, long after: at once.
         assert!(over.tells(&last, &palette(70), t + BUSY * 100));
+    }
+
+    #[test]
+    fn a_widget_is_followed_like_a_window_and_goes_with_the_icons_switch() {
+        let window = Rect::new(0, 100, 800, 700);
+        let with = |x| Snapshot { widgets: vec![Widget { id: 7, bounds: Rect::new(x, 200, x + 164, 364) }], ..seen(window, &[]) };
+        assert!(same_windows(&with(900), &with(900)));
+        assert!(!same_windows(&with(900), &with(901)), "one that moves is followed at every frame");
+        assert!(!same_windows(&with(900), &seen(window, &[])));
+
+        let control = AppsControl::default();
+        let kept = |control: &AppsControl| {
+            let mut snap = with(900);
+            keep_widgets(&mut snap, control);
+            snap.widgets.len()
+        };
+        assert_eq!(kept(&control), 1);
+        control.set_rules(SpotRules::new(true, false, false, Vec::<String>::new()));
+        assert_eq!(kept(&control), 1, "the other switches don't matter");
+        control.set_rules(SpotRules::new(false, true, true, Vec::<String>::new()));
+        assert_eq!(kept(&control), 0);
     }
 
     #[test]

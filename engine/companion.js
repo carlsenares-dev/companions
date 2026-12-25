@@ -10,11 +10,14 @@ import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
-import { pillWallX, ceiling, FLOOR, busyIn } from './world.js';
+import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand } from './world.js';
+import { placesHeld, piecesUnder } from './edges.js';
 import { playsFor } from './plays-here.js';
 import { ability } from './abilities.js';
 
 export const cast = [];
+// Where each of them is on a surface, or going to, and its baby crabs.
+placesHeld.push(() => cast.flatMap(me => [me.anchor, me.dest, ...me.babies.flatMap(b => [b, b.trip?.to])]));
 
 // tilt is only used by the old jetpack, kept for comparison; everything else turns with rot.
 const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', variant: null,
@@ -23,6 +26,7 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
   pace: 1,     // pace: how fast its idle animation ("cycle") runs, 1 as designed (a sinking ghost's hem ripples faster)
   tail: 0,     // tail: how much further its tail turns, in radians (a wag; needs "tail" in its side view)
   armsFront: false,   // armsFront: both block arms drawn over the body (fists on its chest)
+  apart: null,        // apart: { L, R, legs }: its arms so much further out and its legs so much further down than they are, with something over what is between (a snowball it is in)
   grip: null, wrist: 0 });   // grip: an item in its block hand that turns with the arm (a sword), wrist: turned that much further
 
 export function makeCompanion(design, s) {
@@ -56,7 +60,7 @@ export function makeCompanion(design, s) {
     // skin somebody made can be chosen and not be there.
     chosen: { skin: 'original', chute: 'match', activity: null, does: {} },
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
-    parachute: { color: 'match', pattern: 'plain' }, rig: null, babies: [], chair: null, bed: null,
+    parachute: { color: 'match', pattern: 'plain' }, fall: null, win: null, atop: false, rig: null, babies: [], chair: null, bed: null,
   };
   // What it does all the time, whatever else it does ("always" in its moves: eyes that never leave the pointer): letters of
   // its drawing drawn as others, asked for each time it is drawn (pose.swap in rig.js; resetPose leaves it alone).
@@ -178,9 +182,10 @@ export function hatAbove(me, own = false) {
   const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)
   return !chosen ? Math.max(hat, high) : hatted === undefined ? hat : Math.max(hatted + hat, high);
 }
+// Where a person put it by hand it may stay, whatever it covers (me.put: that surface).
 export const fits = (me, ledge, s = spotScale(me, { ledge })) => {
   const room = ledge.geom()?.room;
-  return (room == null || room >= heightOf(me, s)) && clearsTop(me, ledge, s);
+  return (room == null || room >= heightOf(me, s) || (!!me.put && me.put.id === ledge.id)) && clearsTop(me, ledge, s);
 };
 // Whether it would still fit there with something else on its head (the nightcap, before it puts that on).
 export function fitsWearing(me, ledge, head) {
@@ -192,9 +197,11 @@ export function fitsWearing(me, ledge, head) {
 // world's ceiling, if the host gives one. (Hanging under something, its body is below that anyway.
 // The floor always counts: there is nothing further down to go to.)
 export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
-  const top = ceiling(), g = top === null || ledge === FLOOR ? null : ledge.geom();
-  return !g || g.y - (ledge.kind === 'under' ? 0 : Math.max(rowsOf(me), drawnReach(me).up) * s) >= top;
+  const g = ceiling() === null || ledge === FLOOR ? null : ledge.geom();
+  return !g || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
 }
+// How high its feet can be for all of it to be below that.
+export const highest = (me, s = me.s) => (ceiling() ?? 0) + Math.max(rowsOf(me), drawnReach(me).up) * s;
 
 // Its body at a place: the one box that says whether something of the world's own is under it (`busy` in world.js) for
 // everything that asks: choosing a place, a walk along a surface, coming to rest, staying. It is the same at a place whatever
@@ -210,6 +217,11 @@ export function bodyAt(me, x, y, s = me.s, rest = 'stand') {
   return { l: x - half, r: x + half, t: y - tall + lower, b: y + down };
 }
 export const bodyHere = me => bodyAt(me, me.x, me.y, me.s, me.anchor?.rest);
+// Whether it fits where it is on this surface. When its window is dragged along, it can come to stand under a camera notch or halfway beside it.
+export function fitsHere(me, ledge) {
+  const { l, r } = bodyHere(me);
+  return piecesUnder(ledge, l, r).every(piece => fits(me, piece));
+}
 
 // The box around these pixels of it, which ends FARTHEST from the middle of its feet to every side, however far out
 // something of it lies. seenBox: around what can be seen of them in this look.
@@ -296,6 +308,7 @@ export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
 // It's at a spot now, and stays there.
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
+  if (baseOf(spot).id !== me.put?.id) me.put = null;
   me.moving = me.steady = false; me.dest = null; me.anchor = spot;
   me.s = spotScale(me, spot);
   const pt = spotPoint(me, spot);
@@ -315,8 +328,15 @@ export function standHere(me) {
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
 // it chooses to go: chooseSpot in acts.js). Falling, let go of or put down, it goes past any other.
 export function landsOn(me, ledge) {
-  const g = ledge.geom(), s = spotScale(me, { ledge });
-  return !!g && g.x2 - g.x1 >= 2 * marginOn(me, g, s) && fits(me, ledge, s);
+  return longEnough(me, ledge) && fits(me, ledge);
+}
+// Whether a person can put it there: as landsOn, but it may cover something, where the world lets a person decide that.
+export function goesByHand(me, ledge) {
+  return longEnough(me, ledge) && (anywhereByHand() ? clearsTop(me, ledge) : fits(me, ledge));
+}
+function longEnough(me, ledge) {
+  const g = ledge.geom();
+  return !!g && g.x2 - g.x1 >= 2 * marginOn(me, g, spotScale(me, { ledge }));
 }
 
 // Where the lean puts the top corner of its back, relative to its feet, after turning.

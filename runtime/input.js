@@ -4,7 +4,7 @@ const RELEASE_COMES = 100;                   // ms: a release that isn't here by
 
 export function createBrowserInput({ target, activityTarget = target.ownerDocument, toPoint = e => {
   const b = target.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top };
-}, now = () => performance.now(), typedIn = () => null }) {      // (typedIn(event): the id of the window a key is for, if the page knows)
+}, now = () => performance.now() }) {
   // The pointers a press keeps here until they're let go, each with the time of its first move without a button (null: none).
   const captured = new Map();
   const release = id => { if (captured.delete(id) && target.hasPointerCapture(id)) target.releasePointerCapture(id); };
@@ -33,7 +33,7 @@ export function createBrowserInput({ target, activityTarget = target.ownerDocume
       }, { passive: true });
       // The pointer left the page (out of the window, or a finger lifted): no pointer here until it moves again.
       on(activityTarget, 'pointerout', e => { if (!e.relatedTarget) handle({ type: 'out', pointerId: e.pointerId }); }, { passive: true });
-      on(activityTarget, 'keydown', e => { const window = typedIn(e); handle({ type: 'key', ...(window != null && { window }) }); }, { capture: true });
+      on(activityTarget, 'keydown', () => handle({ type: 'key' }), { capture: true });
       on(activityTarget, 'pointerdown', () => handle({ type: 'activity' }), { passive: true, capture: true });
       on(activityTarget, 'wheel', e => handle({ type: 'activity', wheel: true, ...toPoint(e) }), { passive: true, capture: true });
       on(target, 'pointerdown', e => {

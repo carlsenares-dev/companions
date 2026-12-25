@@ -6,13 +6,18 @@
 //! monitoring. Spots inside apps (`apps/`) need Accessibility and read nothing without it
 //! (`trusted`); the watcher adds them to its snapshots.
 //!
-//! What the window list shows (`CGWindowListCopyWindowInfo`, on-screen windows without the
-//! desktop's, front to back), on macOS 26 with a notched display:
+//! What the window list shows (`CGWindowListCopyWindowInfo`, on-screen windows, front to back), on
+//! macOS 26 with a notched display:
 //!
 //! - App windows are at layer 0. Higher layers are the system's and apps' extras: the menu bar
 //!   (24, owner "Window Server"), menu bar items (25), menus and pop-ups (101), the Dock (20,
 //!   a window as big as the screen, so it says nothing about where the Dock is), and below 0 the
 //!   wallpaper, desktop icons and widgets.
+//! - The desktop's icons are Finder's: one window per display, as large as it, also while nothing of them shows. While
+//!   Stage Manager hides them, a window of its own ("WindowManager") as large as the display is at the same level; the
+//!   moment somebody clicks the wallpaper and they show, it is gone. See `desktops`.
+//! - Every widget on the desktop is a window of Notification Center, two levels above the icons. It is
+//!   a little larger than the card people see. See `widgets`.
 //! - Layer 0 also has system UI: Stage Manager's strip ("WindowManager": a frame per thumbnail,
 //!   with the app's real window, scaled down, at exactly the same bounds behind it), the text
 //!   cursor's bubbles ("CursorUIViewService", 64x64) and helpers with an alpha of 0 (an app's
@@ -59,10 +64,11 @@ use std::ops::RangeInclusive;
 use std::sync::{LazyLock, Mutex};
 
 use objc2_app_kit::NSWorkspace;
-use objc2_core_graphics::kCGDockWindowLevel;
+use objc2_core_graphics::{kCGDesktopIconWindowLevel, kCGDockWindowLevel};
 use objc2_foundation::{NSString, NSURL};
 
-use super::{AppWindow, Edge, Monitor, Rect, Snapshot, Taskbar};
+use super::widgets::WIDGETS_Z;
+use super::{AppWindow, Desktop, Edge, Monitor, Rect, Snapshot, Taskbar, Widget};
 use display::{Display, DockPrefs};
 use list::Listed;
 
@@ -70,6 +76,15 @@ use list::Listed;
 const NORMAL_LAYER: i32 = 0;
 /// The layers above app windows and below our overlays, which are right above the Dock's (`LEVEL` in `overlay/macos.rs`).
 const OVER_LAYERS: RangeInclusive<i32> = NORMAL_LAYER + 1..=kCGDockWindowLevel;
+/// Where the desktop's icons are, and their process.
+const ICONS_LAYER: i32 = kCGDesktopIconWindowLevel;
+const ICONS_HOST: &str = "Finder";
+/// Where its widgets are: above the icons, below every app window.
+const WIDGETS_LAYER: i32 = ICONS_LAYER + 2;
+/// The process whose windows they are, and how far each window reaches beyond its card on every side (seen on macOS 26 with a
+/// small one: 180x180 points for a card of 164x164).
+const WIDGETS_HOST: &str = "NotificationCenter";
+const WIDGET_MARGIN: i32 = 8;
 /// `kCGMainMenuWindowLevel`: the menu bar. Above it, across the menu bar's strip, is the title bar
 /// a full-screen window shows on hover.
 const MENU_BAR_LAYER: i32 = 24;
@@ -97,7 +112,7 @@ const BARS: [&str; 4] = ["Dock", "WindowServer", "ControlCenter", "SystemUIServe
 /// full screen.
 const SPARE_ROWS: i32 = 2;
 /// Stage Manager: a thumbnail in its strip is a frame of this process with the app's window at
-/// exactly the same bounds.
+/// exactly the same bounds, and it hides the desktop's icons with a window (`desktops`).
 const STAGE_MANAGER: &str = "WindowManager";
 /// The Dock's id as a taskbar. Window ids (CGWindowID) are 32-bit, so these never collide.
 const DOCK_ID: u64 = 2 << 32;
@@ -142,8 +157,9 @@ fn build(
             z: 0,
         })
         .collect();
-    // Front to back; the front gets the highest z, and the Dock is in front of every window.
-    let count = windows.len() as u32;
+    let widgets = widgets(listed, &monitors);
+    // Front to back; the front gets the highest z, the Dock is in front of every window and the widgets are behind.
+    let count = windows.len() as u32 + if widgets.is_empty() { 0 } else { WIDGETS_Z };
     for (i, w) in windows.iter_mut().enumerate() {
         w.z = count - i as u32;
     }
@@ -160,7 +176,35 @@ fn build(
     let foreground = front_pid.and_then(|pid| windows.iter().find(|w| w.pid == pid)).map(|w| w.id);
     let active = front_pid.map(|pid| active_of(pid, listed));
     // Spots inside apps: the watcher adds them (`apps::Apps::place`).
-    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, ..Snapshot::default() }
+    let desktops = desktops(listed, &monitors);
+    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, widgets, desktops, ..Snapshot::default() }
+}
+
+/// The monitors whose desktop is on screen (not one that shows a full-screen app's Space), and whether Stage Manager
+/// hides its icons.
+fn desktops(listed: &[Listed], monitors: &[Monitor]) -> Vec<Desktop> {
+    let of = |exe: &'static str| listed.iter().filter(move |w| w.layer == ICONS_LAYER && w.exe == exe && w.alpha > 0.0);
+    monitors
+        .iter()
+        .filter(|m| of(ICONS_HOST).any(|w| w.bounds.intersect(&m.bounds).is_some()))
+        .map(|m| Desktop { monitor: m.id.clone(), icons_hidden: of(STAGE_MANAGER).any(|w| fills(&w.bounds, m)) })
+        .collect()
+}
+
+/// The desktop's widgets, each by its card. Something of the same process as large as a monitor is no widget.
+fn widgets(listed: &[Listed], monitors: &[Monitor]) -> Vec<Widget> {
+    listed
+        .iter()
+        .filter(|w| w.layer == WIDGETS_LAYER && w.exe == WIDGETS_HOST && w.alpha > 0.0)
+        .filter(|w| !monitors.iter().any(|m| fills(&w.bounds, m)))
+        .map(|w| Widget { id: w.id as u64, bounds: within(&w.bounds, WIDGET_MARGIN) })
+        .filter(|w| monitors.iter().any(|m| m.bounds.intersect(&w.bounds).is_some()))
+        .collect()
+}
+
+/// A rectangle without `margin` on every side.
+fn within(r: &Rect, margin: i32) -> Rect {
+    Rect::new(r.left + margin, r.top + margin, r.right - margin, r.bottom - margin)
 }
 
 /// What lies above the windows and below our overlays (`Snapshot::over`), front to back. Left out are our own (`own_pid`), the

@@ -14,7 +14,7 @@ use objc2_application_services::AXError;
 
 use super::super::super::spots::{MIN_SPAN, WEIGHT_TASKBAR_ICONS};
 use super::super::super::{On, Rect, Spot, SpotKind};
-use super::ax::{self, Element, Name};
+use super::ax::{self, Application, Element, Name};
 use super::observe::{Heard, Observer};
 
 /// The Dock's own bundle id and name: its spots' program.
@@ -33,8 +33,8 @@ const ICON_MARGIN: f64 = 100.0 / 1024.0;
 pub(super) enum Shows {
     /// Away (outside every screen) or not all on one.
     Hidden,
-    /// Moved since the last look: showing or hiding.
-    Sliding,
+    /// Moved since the last look: showing or hiding. Its frame, if any of it is on a screen.
+    Sliding(Option<Rect>),
     /// On a screen and still, at this frame.
     Shown(Rect),
 }
@@ -42,7 +42,7 @@ pub(super) enum Shows {
 /// Whether the Dock shows, from its list's frame now and at the last look.
 pub(super) fn shows(last: Option<Rect>, now: Rect, screens: &[Rect]) -> Shows {
     if last != Some(now) {
-        Shows::Sliding
+        Shows::Sliding(screens.iter().any(|s| s.intersect(&now).is_some()).then_some(now))
     } else if !now.is_empty() && screens.iter().any(|s| s.contains(&now)) {
         Shows::Shown(now)
     } else {
@@ -52,7 +52,7 @@ pub(super) fn shows(last: Option<Rect>, now: Rect, screens: &[Rect]) -> Shows {
 
 pub(super) struct Dock {
     pub pid: u32,
-    app: Element,
+    app: Application,
     list: Option<Element>,
     observer: Option<Observer>,
     /// The list's frame at the last look.
@@ -69,7 +69,7 @@ impl Dock {
     pub fn new(pid: u32) -> Dock {
         Dock {
             pid,
-            app: ax::application(pid),
+            app: Application::new(pid),
             list: None,
             observer: None,
             frame: None,
@@ -102,8 +102,7 @@ impl Dock {
     pub fn look(&mut self, screens: &[Rect]) -> Result<Shows, AXError> {
         self.looked = Some(Instant::now());
         if self.list.is_none() {
-            let kids = ax::attr(&self.app, Name::Children)?;
-            self.list = ax::elements(Some(&kids)).into_iter().find(|k| {
+            self.list = self.app.children()?.into_iter().find(|k| {
                 ax::attr(k, Name::Role).is_ok_and(|r| ax::string(Some(&r)) == "AXList")
             });
         }
@@ -204,6 +203,7 @@ pub(super) fn icon_spots(items: &[(u64, Rect)], list: &Rect, s: f64) -> Vec<Spot
             bar: None,
             line: None,
             stand_only: false,
+            by_hand: false,
             weight,
             app: BUNDLE.to_string(),
             app_name: NAME.to_string(),
@@ -225,11 +225,12 @@ mod tests {
         let hidden = Rect::new(200, 982, 1300, 1042);
         assert_eq!(shows(Some(hidden), hidden, &[SCREEN]), Shows::Hidden);
         let steps = [Rect::new(200, 950, 1300, 1010), Rect::new(200, 920, 1300, 980), Rect::new(200, 915, 1300, 975)];
-        assert_eq!(shows(Some(hidden), steps[0], &[SCREEN]), Shows::Sliding);
-        assert_eq!(shows(Some(steps[1]), steps[2], &[SCREEN]), Shows::Sliding);
+        assert_eq!(shows(Some(hidden), steps[0], &[SCREEN]), Shows::Sliding(Some(steps[0])));
+        assert_eq!(shows(Some(steps[1]), steps[2], &[SCREEN]), Shows::Sliding(Some(steps[2])));
+        assert_eq!(shows(Some(steps[0]), hidden, &[SCREEN]), Shows::Sliding(None));
         assert_eq!(shows(Some(steps[2]), steps[2], &[SCREEN]), Shows::Shown(steps[2]));
         // The first look can't tell yet.
-        assert_eq!(shows(None, steps[2], &[SCREEN]), Shows::Sliding);
+        assert_eq!(shows(None, steps[2], &[SCREEN]), Shows::Sliding(Some(steps[2])));
     }
 
     #[test]

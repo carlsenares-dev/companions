@@ -5,9 +5,12 @@
 import { wait, animate } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, snapShape } from '../companion.js';
-import { apart, together, headTo, thingsTo, bubble, plop, HUMPS, GONE, UP } from './lochparts.js';
+import { changesBy, setTo } from '../changes.js';
+import { apart, together, headTo, thingsTo, bubble, plop, wave, HUMPS, GONE, UP } from './lochparts.js';
 
 const BREATH = 3600;             // ms from one breath to the next
+// How deep the hump lies at a time (of its height), as it breathes.
+const sunk = (me, now) => 0.07 * (1 - Math.cos((now - (me.humpAt ?? now)) / BREATH * Math.PI * 2)) / 2;
 
 export default {
   label: 'Sleeps with only one hump out of the water',
@@ -37,9 +40,11 @@ export default {
       plop(me, 0);
       await headTo(g, UP, 900);
       me.humpAt = clockNow();
+      const deep = now => Math.round(me.y + sunk(me, now) * (me.shape.bh + me.shape.leg) * me.s);
+      changesBy(loch, now => `${wave(now, loch.pace)}|${now > (me.bubbleAt ?? 0)}|${setTo(deep, now)}`);
     },
     sleeping(me, now) {
-      me.sink = 0.07 * (1 - Math.cos((now - (me.humpAt ?? now)) / BREATH * Math.PI * 2)) / 2;
+      me.sink = sunk(me, now);
       if (now > (me.bubbleAt ?? 0)) { me.bubbleAt = now + BREATH; bubble(me, 5, 2); }
     },
     async wakeUp(g) {

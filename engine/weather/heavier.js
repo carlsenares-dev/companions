@@ -28,7 +28,7 @@ export function createHeavier(kind, calmer) {
       if (share <= 0) { if (set && (set.on || set.falling)) endFlakes(set); return 0; }
       if (flakes.on && !set?.on) {
         set ??= createFlakes(flakes.kind === kind ? plain : calm, flakes.S, flakes.W, flakes.H, landing.more * lotsOf(kind, flakes.S, flakes.W));
-        startFlakes(set, 0, whole, field, flakes.seed + 1);
+        startFlakes(set, 0, whole, field, flakes.seed + 1, flakes.comes);
         set.wind = flakes.wind;
       }
       if (!set) return 0;

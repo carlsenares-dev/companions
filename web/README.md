@@ -5,12 +5,13 @@ headings, lines of text, search fields and cards, walk and hop between them, nap
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
 build step on your side, no account, no cookies. A page loads only the script (113.6 kB gzip) and
-the files of those on screen (8.1–59.6 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (68.9 kB gzip) and, opening
-them, every design, for the pictures and descriptions (248.2 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (16.0 kB gzip, including
-shared parts), the sky windows once somebody would go by them (7.9 kB gzip, including shared parts), and a visitor who
-chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
+the files of those on screen (8.2–60.8 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (72.8 kB gzip), what plays a Show
+me (5.3 kB gzip) and, opening them, every design, for the pictures and descriptions (233.9 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (17.5 kB gzip, including
+shared parts). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
+minutes (10.4 kB gzip, including shared parts), the sky windows once somebody would go by them (8.0 kB gzip, including shared
+parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -162,7 +163,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
 | `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
-| `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
+| `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. The first one loads the code that plays them (5.3 kB gzip) and begins once it's here, unless the visitor has been at the settings, which bring it along. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
 | `party({ ms, beat })`, `party(false)` | Everybody dances, at once. Returns a promise of who did, once the last has stopped: see [A party](#a-party). |
 | `hold(id, on)` | `hold(id)` keeps it where it is, for a bubble over it, say: it starts nothing new of its own (it still rides along when the page scrolls) until `hold(id, false)`. Returns whether it's on hold: `false` when it isn't free. The hold ends by itself when the visitor picks it up or changes Motion, when its place goes away, when it leaves the page, and on `destroy()`; `onHold` in `regions()` then turns `false`. |
 
@@ -349,8 +350,10 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads the code for them (3.4 kB gzip); a page without them loads nothing of it.
-`party(false)` while none is on does only that: call it early, and the first party doesn't wait for the file.
+The first of these calls (`place` or `party`) loads the code for them (3.6 kB gzip), the first `showMe` also what plays one
+(5.3 kB gzip), and the first `party` the dancing (10.4 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
+that: call it early, and the first party doesn't wait for the files. While they load everybody goes on with what they do.
+When the dancing can't be had, the promise comes with an empty list. A visitor in Still or Hidden never loads it.
 
 ## Page hints
 
@@ -670,6 +673,18 @@ with a function that loads it, and the runtime asks for it when a duel or an evi
 are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
 with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
 looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
+
+What companions play together (`engine/together.js`: parties, dancing, file basketball) is a file of its own in the same way,
+`together-<hash>.js`, which the runtime asks for when a party or a game is due with somebody free for it, for a Show me of one or
+of a dance, and for the page's `party()` (`runtime/README.md`, Parties and games a host brings later). The build stops when
+anything else in the script or in a companion's file imports it. Who has a party on is in the script (`engine/party.js`).
+
+What plays a Show me (`runtime/showme-play.js`) is a file of its own as well, `showme-<hash>.js`. The script knows what there is to
+show (`runtime/showme.js`) and asks for the file with the first `showMe()`, with a `place` side by side with `directed-<hash>.js`,
+and when it loads the menu, so a press on a Show me button there plays at once (`runtime/README.md`, Show me's a host brings
+later). Where it can't be had, `showMe()` answers `false`, and the next one asks again. The build stops when anything else imports
+it. It is built apart from the companions' files, as `made-<hash>.js` below: so it is one file that brings no other along, and theirs
+aren't split into more of them for it.
 
 The sky windows (`engine/skywindows.js`), one of the general ways to travel, are a file of their own too, `sky-<hash>.js`. The
 script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that

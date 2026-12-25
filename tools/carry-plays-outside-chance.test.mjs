@@ -1,12 +1,10 @@
 // Somebody colors on their companion, takes what is offered for its animations, or doesn't, takes it back, begins an animation in between and
 // changes one by hand: by chance, on the ready shapes, the kept drawings, copies of ours and what somebody could have drawn. A book is kept of whose
 // each square of each picture is (lib/carry-outside.mjs), and after every step each square that is different has to be one of the companion's.
-// One thing is allowed now and then, a known limit (maker/README.md): in a picture somebody changed by hand a stroke is on other squares of the companion
-// than it should be. Never on what somebody colored, never in a picture as it was begun, and not more often than one day in RARE.
 //   node --test tools/carry-plays-outside-chance.test.mjs                     some days: about a minute
 //   node tools/carry-plays-outside-chance.test.mjs 300 2000                   from this one on, so many (or CARRY_FROM and CARRY_DAYS)
 //   CARRY_DAY=317 node --test ...                                             that one alone (or 317,402; also as an argument), and it says what is done in it
-import { ELSEWHERE, alike, asText, ask, begun, changesOf, differing, faults, frozen, further, inTermsOf, isByHand, make, PEOPLE, person, picturesOf, playIn, rest, restShift, said, shifted, skinsIn, taken, wentOn } from './lib/carry-outside.mjs';
+import { alike, asText, ask, begun, changesOf, differing, faults, frozen, further, inTermsOf, make, PEOPLE, person, picturesOf, playIn, rest, restShift, said, shifted, skinsIn, taken, wentOn } from './lib/carry-outside.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openCarry } from '../maker/carry-plays.js';
@@ -75,7 +73,7 @@ function movedAs(i, was, now, to) {
   return best.some(Boolean) ? `all of picture ${i} is ${best} further than it should be; ` : '';
 }
 
-const sum = { answers: 0, carried: 0, squares: 0, missing: 0, silent: 0, asked: 0, other: 0 }, quiet = [], elsewhere = [], RARE = 250;
+const sum = { answers: 0, carried: 0, squares: 0, missing: 0, silent: 0, asked: 0, other: 0 }, quiet = [];
 function live(day) {
   const q = chances(day), { whole, one, chance } = q, words = [], [name, get] = chance(0.12) ? (n => [`any one, ${n}`, () => anyWalker(n)])(whole(0, 5000)) : chance(0.2) ? (who => [who, () => person(who)])(one(PEOPLE)) : one(all);
   words.push(name);
@@ -102,23 +100,15 @@ function live(day) {
     if (carry.look(after, 0) !== answer) fail('asked again with the same drawing it is another answer');
     const wrong = faults(answer, base, after);
     if (wrong.length) fail(wrong.join('; '));
-    if (answer.none) return true;
+    if (answer.none) return;
     sum.carried++;
-    let isOff = false;
     for (const { id } of after.plays) {
       const book = books.find(one => one.id === id), told = answer.plays.find(one => one.id === id), held = since[id] ?? base, got = changesOf(book, held, after, answer.source, walks[id]);
       if (ONE && got.wrong.length) for (const i of new Set(got.wrong.map(one => one.i))) {
         const [was, now] = [after, answer.source].map(one => picturesOf(one, id)[i]);
         console.log(asText([held, after].map(one => rest(make(one), book.view)).concat(was, shifted(now, got.tos[i].map(v => -v))), ['before', 'now', `picture ${i}`, 'carried']));
       }
-      if (got.wrong.length) {
-        const moved = [...new Set(got.wrong.map(({ i }) => i))].map(i => movedAs(i, picturesOf(after, id)[i], picturesOf(answer.source, id)[i], got.tos[i])).join(''), what = `animation ${id.slice(-2)} (${book.way}, ${book.view}): ${moved}${said(got.wrong)}`;
-        // (Asked for that day alone it's shown as wrong.)
-        if (ONE || moved || !got.wrong.every(({ i, why }) => why === ELSEWHERE && isByHand(book.pictures[i]))) fail(what);
-        elsewhere.push(`day ${day}: ${what}`);
-        isOff = true;
-        continue;
-      }
+      if (got.wrong.length) fail(`animation ${id.slice(-2)} (${book.way}, ${book.view}): ${[...new Set(got.wrong.map(({ i }) => i))].map(i => movedAs(i, picturesOf(after, id)[i], picturesOf(answer.source, id)[i], got.tos[i])).join('')}${said(got.wrong)}`);
       const silent = got.missing.filter(({ i }) => told && !told.left.some(one => one.i === i));
       if (silent.length) { quiet.push(`${day}: ${silent.length} in animation ${id.slice(-2)}`); if (ONE) console.log(`missing, and nothing is said of it: ${said(silent)}`); }
       sum.squares += got.changed.length; sum.missing += got.missing.length; sum.silent += silent.length;
@@ -127,7 +117,6 @@ function live(day) {
       if (told && told.pictures.some(({ i }) => !pictures.has(i))) fail(`nothing is different in a picture it names: ${told.pictures.map(({ i }) => i)} of ${id.slice(-2)}, and there is in ${[...pictures]}`);
       if (playIn(after, id) !== playIn(answer.source, id)) { const { asked, other } = skinsIn(book, held, after, answer.source, got, walks[id]); sum.asked += asked; sum.other += other.length; if (ONE && other.length) console.log(other.slice(0, 5)); }
     }
-    return !isOff;
   };
   for (let n = whole(3, 8); n > 0; n--) {
     const what = one(['color', 'color', 'color', 'color', 'color', 'yes', 'yes', 'yes', 'undo', 'begin', 'hand']);
@@ -165,7 +154,7 @@ function live(day) {
     if (chance(0.25)) { carry.look(state.source, 0, begunOn); continue; }       // (left in the middle: somebody goes on)
     answer = ask(carry, state.source, one([0, 1, 8, Infinity]), begunOn);
     words.push(`  asked: ${answer.none ?? `${answer.squares} squares in ${answer.plays.map(({ id, pictures, left }) => `${id.slice(-2)} [${pictures.map(({ i }) => i)}]${left.map(({ i, why, squares }) => ` ${why} ${squares} in ${i}`)}`).join(', ')}`}`);
-    if (!check()) break;                                       // (what comes after that would be wrong by it)
+    check();
   }
   return words;
 }
@@ -184,8 +173,6 @@ for (let at = 0; at < days.length; at += 20) {
 test('and most of what can be seen of a new color gets into the pictures, and looks in each skin as on the companion', { skip: !!ONE }, t => {
   t.diagnostic(JSON.stringify(sum));
   t.diagnostic(`days with something missing that nothing is said of: ${quiet.slice(0, 40).join(', ')}`);
-  t.diagnostic(`days with a stroke on other squares of the companion, in a picture changed by hand: ${elsewhere.length}${elsewhere.map(one => `\n${one}`).join('')}`);
-  assert.ok(elsewhere.length <= Math.ceil(DAYS / RARE), `${elsewhere.length} of ${DAYS} days have a stroke on other squares of the companion than it should be`);
   assert.ok(sum.carried > DAYS / 2, `${sum.carried} times something was carried`);
   assert.ok(sum.other <= sum.asked * 0.005, `${sum.other} of ${sum.asked} squares look otherwise in a skin`);
 });

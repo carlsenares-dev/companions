@@ -5,11 +5,13 @@
 import { clamp, isCurrent } from '../core.js';
 import { spotPoint } from '../companion.js';
 import { baseOf } from '../travel.js';
+import { alongEdge } from '../edges.js';
 import { stoppable } from '../pointer.js';
 
 // A place on the surface `ledge`, now at x, y on screen: at() is where that is by then ({ x, y }; where it was last,
 // once the surface is gone; without a surface, always there).
 export function placeOn(ledge, x, y) {
+  ledge &&= alongEdge(ledge);
   const q0 = ledge?.geom();
   let last = { x, y };
   return () => {
@@ -24,12 +26,12 @@ export function placeOn(ledge, x, y) {
 // by itself. at() is the place itself, on screen. Once it stands somewhere else (the host has put it there), by() does
 // nothing any more.
 export function footing(me) {
-  const base = baseOf(me.anchor), { dx } = me.anchor;
-  let mine = me.anchor;
-  return { at: placeOn(base, me.x, me.y), by(d) {
-    const q = me.anchor === mine && base.geom();
+  let mine = me.anchor, off = 0;
+  return { at: placeOn(baseOf(mine), me.x, me.y), by(d) {
+    const q = me.anchor === mine && baseOf(mine).geom(), dx = mine.dx - off;
     if (!q) return;
     me.anchor = mine = { ...mine, dx: clamp(dx + d, Math.min(dx, 0), Math.max(dx, q.x2 - q.x1)) };
+    off = mine.dx - dx;
     me.x = q.x1 + mine.dx; me.y = q.y;
   } };
 }

@@ -63,14 +63,14 @@ const { createRuntime } = await import('../runtime/index.js');
 
 export const design = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url)));
 
-// A clock for createRuntime that only moves when it's told to: step(n) draws n frames, 33 ms apart, and
+// A clock for createRuntime that only moves when it's told to: step(n, ms) draws n frames, 33 ms apart or `ms`, and
 // lets everything they set off run in between; until(done) steps until that is true, or false after `most`.
 export function pretendClock() {
   let time = 1000, id = 0;
   const callbacks = new Map();
-  const step = async (n = 1) => {
+  const step = async (n = 1, ms = 33) => {
     for (let i = 0; i < n; i++) {
-      time += 33;
+      time += ms;
       const batch = [...callbacks.values()]; callbacks.clear();
       for (const cb of batch) cb(time);
       await setImmediate();

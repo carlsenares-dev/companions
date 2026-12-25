@@ -23,7 +23,7 @@ import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
-import { createAhead, STOPS } from './ahead.js';
+import { createAhead } from './ahead.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { toRegions } from './regions.js';
 import { createLease } from './lease.js';
@@ -81,14 +81,19 @@ const world = {
   snapshot: () => current,
   subscribe(changed) { watchers.add(changed); return () => watchers.delete(changed); },
 };
-const ahead = createAhead();
-let stands = null;   // the timer for when the last window that moved stands still
+// A window that moves is where it will be by the time the picture is on the screen.
+const ahead = createAhead(devicePixelRatio);
+let stands = null;   // the timer for when a window that moved stands still
 function setWorld(next) {
-  const occluders = ahead(next.occluders ?? [], performance.now());
-  current = fit({ ...next, occluders });
+  const { world: there, again } = ahead(next, performance.now());
+  current = fit(there);
   for (const changed of watchers) changed();
   clearTimeout(stands);
-  stands = occluders.some(o => o.ahead) ? setTimeout(() => { const was = hidesSome(); setWorld(next); if (was || hidesSome()) pacer.boost(WORLD_BOOST, 'active'); }, STOPS + 5) : null;
+  stands = again === null ? null : setTimeout(() => {
+    const was = hidesSome();
+    setWorld(next);
+    if (carried() || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
+  }, again + 1);
 }
 
 // ---------- input ----------
@@ -147,6 +152,9 @@ const GRAB_BOOST = 800;
 const WORLD_BOOST = 150;
 let givesWay = false;
 const hidesSome = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0 || !!runtime?.inspect.behind();
+// Whether a window somebody stands on has moved since the last frame: the next one comes at once then, and at the fast rate, for in one that
+// comes late they are beside their place on it.
+const carried = () => !!runtime?.inspect.cast.some(me => { const win = me.win && current.occluders.find(o => o.id === me.win.id); return win && (win.l !== me.win.l || win.t !== me.win.t); });
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
@@ -396,8 +404,8 @@ async function hostEvent(event) {
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
       if (windows() === before) break;
       // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
-      // was behind a window, or is from now on, is drawn as it was.
-      if (was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
+      // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
+      if (carried() || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
     }
     case 'idle':

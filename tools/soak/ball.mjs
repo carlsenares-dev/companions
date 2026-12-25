@@ -1,8 +1,8 @@
 // Two hours with the snowball (engine/weather/ball.js, offers.js): some companions live on a pretend desktop with a shower after five minutes and another
 // one in the second hour, and somebody whose pointer rests here and there, who takes a ball now and then, rolls it, throws it, sets it on one of their own that lies there, throws it at somebody or at a snowman and now and then
-// one that is large enough to take that one along, or only looks at it. It counts the balls, how they ended, how many were thrown back, who went along in one and what became of the snowmen, and
-// looks at every frame: one ball at most, no boxes without one, none that moves under its boxes, none thrown back too soon after another one, none lobbed to a resting pointer
-// too soon after one that nobody took, nobody in one that lies there or for too long, nothing left at the end and everybody free. And there has to be a ball in every snowfall.
+// one that is large enough to take that one along, or only looks at it. It counts the balls, how they ended, what became of those that nobody took, how many were thrown back, who went along in one and what became of the snowmen, and
+// looks at every frame: one ball at most, no boxes without one, none that moves under its boxes, none that lies there but the person's (one that was thrown back to them for a moment), none thrown back too soon after
+// another one, nobody in one that lies there or for too long, nothing left at the end and everybody free. And somebody has to hold one out in every snowfall.
 //
 //   node tools/soak/ball.mjs 20 [--minutes 120] [--seed a] [--idle]
 //
@@ -15,30 +15,31 @@ import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 import { crowd } from './snow.mjs';
 
-const MINUTE = 60000, SHOWERS = [5 * MINUTE, 75 * MINUTE], FRAME = 32;
+const SECOND = 1000, MINUTE = 60 * SECOND, SHOWERS = [5 * MINUTE, 75 * MINUTE], FRAME = 32;
 
 export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {}) {
   const chance = randomFrom(seedOf(`person:${seed}`)), between = (a, b) => a + chance() * (b - a), some = list => list[Math.floor(chance() * list.length)];
   const desk = await snowballDesk(who, { seed, alive: true, every: FRAME, snow: false, lies: null, windows: [[60, 560, 520], [700, 1180, 380, 600], [1220, 1560, 640]], host: { hintDue: () => true } });
-  const got = { who, minutes, offered: 0, formed: 0, taken: 0, thrown: 0, aimed: 0, large: 0, along: new Map(), men: { aimed: 0, all: new Set(), stood: new Set(), headless: new Set(), begun: 0, finished: 0 }, own: { all: new Set(), set: 0, woke: new Set(), given: new Set(), most: 0 }, returned: [], lobbed: [], ends: {}, longest: 0, by: new Map(), wrong: new Set() };
+  const got = { who, minutes, offered: 0, taken: 0, thrown: 0, aimed: 0, large: 0, along: new Map(), men: { aimed: 0, all: new Set(), stood: new Set(), headless: new Set(), begun: 0, finished: 0 }, own: { all: new Set(), set: 0, woke: new Set(), given: new Set(), most: 0 }, returned: [], gifts: {}, ends: {}, longest: 0, by: new Map(), wrong: new Set() };
   const wrong = text => { if (got.wrong.size < 20) got.wrong.add(text); }, from = desk.world.now, t = () => desk.world.now - from;
-  // (Lobbed over is one that was thrown back by whoever was hit, and one that somebody has for a resting pointer: that one begins with what the weather tells a companion at rest.)
-  const gives = new WeakSet(), told = new WeakSet();
-  let was = null, last = null, since = 0, had = -Infinity;
-  function listen() {
-    const { weather } = hooks;
-    if (!weather || told.has(weather)) return;
-    told.add(weather);
-    const { notice } = weather;
-    weather.notice = me => { const script = notice(me); return script && (g => { gives.add(g); return script(g); }); };
+  const had = new WeakSet();                               // those that the person had in the hand
+  let was = null, last = null, since = 0, lies = null, counted = null, before = {};
+  // (Counted from the start again with every snowfall that is chosen.)
+  function gifts() {
+    const now = hooks.weather?.gifts?.() ?? null;
+    if (now && hooks.weather === counted) for (const [what, n] of Object.entries(now)) got.gifts[what] = (got.gifts[what] ?? 0) + n - (before[what] ?? 0);
+    counted = hooks.weather; before = now ?? {};
   }
   function look() {
-    listen();
+    gifts();
     const ball = desk.ball(), boxes = desk.boxes();
-    if (ball?.state === 'inHand') had = t();
+    if (ball?.state === 'inHand') had.add(ball);
+    lies = ball?.state === 'lying' && !had.has(ball) ? lies ?? t() : null;
+    if (lies !== null && !ball.from) wrong(`one that nobody had in the hand lies there at ${t()}`);
+    if (lies !== null && t() - lies > SNOW_WEATHER.ball.lies.back + SNOW_WEATHER.ball.sinks + 2 * SECOND) wrong(`one that was thrown back lies there for ${t() - lies} ms at ${t()}`);
     if (ball !== was) {
       if (was) { const end = was.put ? 'set down' : last.state; got.ends[end] = (got.ends[end] ?? 0) + 1; }
-      if (ball) { since = t(); if (ball.state === 'forming') got.formed++; else { got.offered++; const { id } = ball.offer?.g.me.design ?? {}; got.by.set(id, (got.by.get(id) ?? 0) + 1); } }
+      if (ball) { since = t(); got.offered++; const { id } = ball.offer?.g.me.design ?? {}; got.by.set(id, (got.by.get(id) ?? 0) + 1); }
     }
     if (ball) got.longest = Math.max(got.longest, t() - since);
     const inPaws = desk.left().filter(o => o.kind === 'snowball' && o.owner.pose.armsFront);
@@ -48,9 +49,9 @@ export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {
     if (ball && !(ball.r >= 0.9 && ball.r <= SNOW_WEATHER.ball.most.floor && Number.isFinite(ball.x + ball.y + ball.angle))) wrong(`a ball of ${ball.r} at ${ball.x}, ${ball.y} at ${t()}`);
     if (ball?.state === 'lying' && !ball.going && ball.on.hangs === false && (ball.x < 0 || ball.x > 1600 || ball.y > 880)) wrong(`it lies at ${ball.x}, ${ball.y} at ${t()}`);
     if (ball && ball === was && last.state === 'offered' && ball.state === 'flying' && ball.let === 'gently' && ball.vx) {
-      const { list, again, what } = gives.has(last.by) ? { list: got.lobbed, again: SNOW_WEATHER.offers.ignored[0], what: 'lobbed to the pointer' } : { list: got.returned, again: SNOW_WEATHER.back.again, what: 'thrown back' }, before = list.at(-1) ?? -Infinity;
-      if (t() - before < again && !(list === got.lobbed && had > before)) wrong(`${what} at ${t()}, ${t() - before} ms after another one`);
-      list.push(t());
+      const before = got.returned.at(-1) ?? -Infinity;
+      if (t() - before < SNOW_WEATHER.back.again) wrong(`thrown back at ${t()}, ${t() - before} ms after another one`);
+      got.returned.push(t());
     }
     if (ball?.since != null) {
       const far = me => Math.hypot(me.x - ball.x, me.y - ball.y), [nearest] = who.map(desk.me).filter(me => me?.moving && !me.held).sort((a, b) => far(a) - far(b));
@@ -80,7 +81,7 @@ export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {
     }
     if (snowmen) Object.assign(got.men, { begun: snowmen.claimed, finished: snowmen.finished });
     if (theirs.length > SNOW_WEATHER.snowman.most) wrong(`${theirs.length} snowmen at ${t()}`);
-    was = ball; last = ball && { by: ball.offer?.g, inside: ball.since != null, state: ball.state, x: ball.x, y: ball.y, boxes: !!boxes };
+    was = ball; last = ball && { inside: ball.since != null, state: ball.state, x: ball.x, y: ball.y, boxes: !!boxes };
   }
   const play = async ms => { for (const end = desk.world.now + ms; desk.world.now < end;) { await desk.play(1); look(); } };
   // (In pieces of one frame at most, to look at each.)
@@ -165,9 +166,9 @@ export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {
     await play(20000);
     if (desk.ball() || desk.boxes() || desk.left().length) wrong('something is left');
     if (weather?.snowmen().men.length || weather?.snowmen().air.length) wrong('something of a snowman is left');
-    // It has to be played with, too: a ball in every snowfall, and somebody took one.
+    // It has to be played with, too: one is held out in every snowfall, and somebody took one.
     const falls = SHOWERS.filter(at => at + 10 * MINUTE <= minutes * MINUTE).length;
-    if (got.offered + got.formed < falls) wrong(`${got.offered + got.formed} balls in ${falls} snowfalls`);
+    if (got.offered < falls) wrong(`${got.offered} balls in ${falls} snowfalls`);
     if (falls && takes && !got.taken) wrong('nobody ever had one in the hand');
     got.wrong = [...desk.errors.map(String), ...got.wrong];
     return got;
@@ -178,7 +179,7 @@ if (process.argv[1]?.endsWith('soak/ball.mjs')) {
   const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or), t0 = performance.now();
   const most = (times, within) => Math.max(0, ...times.map((from, i) => times.slice(i).filter(at => at < from + within).length));
   const got = await hours(crowd(Number(args[0]) || 5), { minutes: +value('--minutes', 120), seed: value('--seed', 'a'), takes: !args.includes('--idle') });
-  console.log(`${got.who.length} for ${got.minutes} minutes: ${got.offered} held out by ${got.by.size}, ${got.formed} rolled together, ${got.taken} times taken, ${got.thrown} times thrown (${Math.round((performance.now() - t0) / 1000)} s)`);
+  console.log(`${got.who.length} for ${got.minutes} minutes: ${got.offered} held out by ${got.by.size}, ${got.taken} times taken, ${got.thrown} times thrown (${Math.round((performance.now() - t0) / 1000)} s)`);
   console.log(`  how they ended: ${Object.entries(got.ends).map(([state, n]) => `${n} ${state}`).join(', ')}; the longest was there for ${Math.round(got.longest / 1000)} s`);
   const { along } = got, rides = [...along.values()].reduce((sum, n) => sum + n, 0);
   console.log(`  a large one rolled at somebody ${got.large} times: ${rides} times somebody went along in it (${[...along].map(([id, n]) => `${id} ${n}`).join(', ')})`);
@@ -188,7 +189,7 @@ if (process.argv[1]?.endsWith('soak/ball.mjs')) {
   console.log(`  the person's own: ${own.all.size}, ${own.most} at a time at most, ${own.set} times one was set on another, ${own.woke.size} got a face and ${own.given.size} something to wear`);
   const often = list => { const gaps = list.slice(1).map((at, i) => at - list[i]); return `${list.length} times: at most ${most(list, 10 * MINUTE)} in ten minutes${gaps.length ? `, at least ${Math.round(Math.min(...gaps) / 1000)} s apart` : ''}`; };
   console.log(`  thrown at somebody ${got.aimed} times, thrown back ${often(got.returned)}`);
-  console.log(`  lobbed over to a resting pointer ${often(got.lobbed)}`);
+  console.log(`  what became of those that nobody took: ${Object.entries(got.gifts).filter(([what]) => what !== 'held').map(([what, n]) => `${n} ${what}`).join(', ')}`);
   for (const text of got.wrong) console.log('  WRONG ' + text);
   process.exit(got.wrong.length ? 1 : 0);
 }

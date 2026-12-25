@@ -9,10 +9,12 @@ import { mixHex } from './color.js';
 import { chairPixels, castlePixels, bedBackPixels, blanketPixels, FILE,
   speakerPixels, standPixels, STAND, PARTY_COLORS, HOOK_GUN, HOOK, ROPE, wormholePixels, discPixels } from './props.js';
 import { home, castleLeft, castleScale, floorY } from './world.js';
+import { placesHeld } from './edges.js';
 import { handPoint } from './companion.js';
 import { cut, thingBehind } from './cover.js';
 
 export const props = new Set();
+placesHeld.push(() => props);
 // The one being drawn just now, null outside of it: when a drawing throws, the runtime takes away
 // that one and its owner.
 export let drawing = null;

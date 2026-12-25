@@ -1293,7 +1293,8 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   });
 
   // ---------- snowballs ----------
-  // While it snows somebody makes a snowball for a pointer that rests beside them, and a person can take it, let it fall and throw it. It takes clicks only
+  // While it snows somebody makes a snowball for a pointer that rests beside them, and a person can take it, let it fall and throw it. (One that nobody takes within 8 seconds is thrown at somebody else, or used up in
+  // another way: only one of the person's own lies about, for as long as they like, and one that was thrown back at them for a moment.) It takes clicks only
   // where it can be seen, and is the pointer's while it is in the hand (Things that can be grabbed in runtime/README.md). Here the real pointer does all
   // that, in front of a window of the test's which has to get every other click. TWO makes the balls; ONE is at Still, so it is there to be hit.
   // (Snow may lie at the bottom of the screen here, so that a ball comes to lie in it as on a window.)
@@ -1316,7 +1317,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     }
     // Where there is snow to make a ball of: on the upper edge of the test's window. (That catches nearly all of it, so the floor in front of it stays as bare as it was.)
     // (`enough`: what else will do. On its way there it may see the pointer and go straight to that with a ball.)
-    const inSnow = async (id, enough) => { const c = here(id); if (!settled(c) || notOn(c, behind.key)) await go(id, behind.key, { enough }); };
+    // One that is on its way already is left to that. A ball is made only of snow that shows, and that lies on less than half of the edge: whoever stands where there is none goes over to it by itself for the first ball, but
+    // only twice in a snowfall (engine/weather/goingup.js), and sent anywhere meanwhile it never gets there. (The first snow shows after about half a minute, and the ball comes within a minute of the window.)
+    const inSnow = async (id, enough = () => false) => {
+      await until(`${id} has got to where it was going`, () => (enough() || settled(here(id)) ? null : 'it is still on its way'), 60000);
+      if (!enough() && notOn(here(id), behind.key)) await go(id, behind.key, { enough });
+    };
     // One that can be taken, or null after `ms`. While there is none the pointer rests beside TWO, now and then coming anew.
     async function ballWithin(ms) {
       for (const end = now() + ms; !ready() && now() < end;) {
@@ -1350,21 +1356,21 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
       return null;
     }
-    // (Once there was none for so long, a check doesn't wait as long again.)
-    let patience = 60000;
+    // (After one that nobody took the next one comes 45 seconds later. Once there was none for so long, a check doesn't wait as long again.)
+    let patience = 75000;
     async function aBall() {
       const ms = patience, b = ready() ?? await rubbed() ?? await ballWithin(ms);
-      patience = b ? 60000 : 5000;
+      patience = b ? 75000 : 5000;
       if (!b) throw new NotTested(`nobody made another ball within ${ms / 1000} s${last() ? `; the last one is ${last().state}` : ''}`);
       return b;
     }
-    // Whether it is over the upper edge of the test's window. (One also rolls together by itself, on the snow of any window.)
+    // Whether it is over the upper edge of the test's window. (One that was thrown back may lie on the snow of any window.)
     const isOver = b => b.y < inWorld(behind.key).t;
     // Takes it, or says who got the press instead. What comes back is press()'s.
     async function take(b) {
       // (As a hand does: one that is under the pointer the moment it is there takes no press, runtime/things.js.)
       await sleep(300);
-      b = ready() ?? b;                      // (one that was held out may have been put down meanwhile)
+      b = ready() ?? b;                      // (whoever holds it out may have moved a little)
       await point(onDesktop(b), await windows.pointer());
       const from = app.log.read(), who = await press(onDesktop(b), { above: isOver(b) });
       for (const end = now() + 1000; last(from)?.state !== 'inHand' && now() < end;) await sleep(50);
@@ -1412,7 +1418,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await letGo(to);
       return ends(mark);
     }
-    // One that lies in front of the test's window. (Over its upper edge, where they are made, there is none of it behind them.) It's put down where the floor is bare: on snow it would
+    // One of the person's own that lies in front of the test's window. (Over its upper edge, where they are made, there is none of it behind them.) It's put down where the floor is bare: on snow it would
     // stand there as a snowman.
     async function inFront() {
       let b = await aBall();
@@ -1595,7 +1601,8 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await checkBall("a ball is pulled out of a hill of snow, and the title bar right under that hill stays the window's", async () => {
         // A place in the widest part of one, away from everybody, as near to its middle as there is one: { x, y }, or null.
         const onHill = () => {
-          const mine = inWorld(behind.key), wide = p => p.r - p.l, free = x => x > mine.l + 120 && x < mine.r - 170 && PLAYERS.every(id => Math.abs(here(id).x - x) > 110);
+          const mine = inWorld(behind.key), wide = p => p.r - p.l, far = ({ x, y }, to) => Math.abs(x - to) > 110 || y > mine.t + 110;
+          const free = x => x > mine.l + 120 && x < mine.r - 170 && PLAYERS.every(id => far(here(id), x));   // (whoever stands on the floor, well below the window's edge, is out of the way)
           if (!mine) return null;
           for (const { l, t, r, b } of hills().map(parts => parts.reduce((a, b) => (wide(b) > wide(a) ? b : a))).filter(p => p.t < mine.t && p.b > mine.t - 20))
             for (let off = 0; off <= (r - l) / 2 - 6; off += 4) for (const x of [(l + r) / 2 - off, (l + r) / 2 + off]) if (free(x)) return { x, y: (t + b) / 2, edge: mine.t };

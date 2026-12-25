@@ -35,6 +35,12 @@ test('it asks what the companion should do, the keyboard on the first, and one c
   assert.equal(find(at('begin:stay')), null, 'nothing is there to stay with');
 });
 
+test('under them stands when that is, for now and then and for a dance, whose names don’t say it', t_ => {
+  const { it, find } = start(t_), says = as => { it.show({ ways: [way('still', 1)], moments: ['idle', 'dance', 'walk'].map(as => ({ as, why: null })), as, views: ['front'], view: 'front', says: null, goes: 0 }); return find('.ed-hint').textContent; };
+  assert.deepEqual(['idle', 'dance', 'walk'].map(says), ['beginIdle', 'beginDance', 'beginHow'].map(one => t(`play.${one}`)));
+  assert.equal(find(at('when:dance')).textContent, t('when.dance'));
+});
+
 test('the moment and the side are chosen over them, and the keyboard goes along', t_ => {
   const { it, all, find, focus, asked } = start(t_);
   assert.equal(all(`${at('when:fly')}.ed-cant`).length, 1, 'what it can’t be for says so');

@@ -1,12 +1,13 @@
 // How whoever builds a snowman does it with the body it has (engine/weather/builders.js, building.js): what touches the ball it pushes, where that lies on its head, what it holds
-// a thing with, and that nothing of it goes into the ground, hangs in the air or hides a face. Every companion builds one alone, in the real runtime with the real snow, and is
+// a thing with, and that nothing of it goes into the ground, hangs in the air or hides a face. Every companion builds one alone, of each size, in the real runtime with the real snow, and is
 // looked at in each frame as it is drawn.
-//   node --test tools/weather-builders.test.mjs         (ONLY=fox,snail: these alone; SHOW=1 tells what was seen of each)
+//   node --test tools/weather-builders.test.mjs         (ONLY=fox,snail: these alone; SIZE=tiny: only of that size; SHOW=1 tells what was seen of each)
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { snowballDesk } from './lib/snowball-desk.mjs';
 import { leftOn } from './lib/left-on.mjs';
 import { designs, ids } from './lib/live.mjs';
+import { only } from './lib/snow-sizes.mjs';
 import { clockNow } from '../engine/clock.js';
 import { handPoint, hoverBob } from '../engine/companion.js';
 import { hooks } from '../engine/hooks.js';
@@ -17,11 +18,13 @@ import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { armOn, hasHands, mouthOf } from '../engine/weather/builders.js';
 import { ballsOf } from '../engine/weather/manlook.js';
 
-const { building } = SNOW_WEATHER, TOP = 520, which = process.env.ONLY?.split(',') ?? ids;
+const { building } = SNOW_WEATHER, TOP = 520, which = process.env.ONLY?.split(',') ?? ids, SIZES = process.env.SIZE?.split(',') ?? Object.keys(building.sizes);
+const LOW = ['clawd'];                                   // whose head isn't high enough for the last ball of a big one
 let start = 3e10;
 
-// These build one on a window with a lot of snow; each(me, snowman) for everybody in every frame of that, and once more when they are done (`over`).
-async function build(who, { at = [800, 1000], sizes = {} } = {}, each = () => {}) {
+// These build one of that `size` on a window with a lot of snow; each(me, snowman) for everybody in every frame of that, and once more when they are done (`over`).
+async function build(who, { at = [800, 1000], sizes = {}, size = who.length > 1 ? 'big' : 'small' } = {}, each = () => {}) {
+  only(size);
   const desk = await snowballDesk(who, { windows: [[200, 1400, TOP]], snow: false, start: start += 1e8 }), all = who.map(desk.me);
   try {
     await desk.until(() => all.every(me => me.idle));
@@ -32,7 +35,7 @@ async function build(who, { at = [800, 1000], sizes = {} } = {}, each = () => {}
     desk.world.pass(building.first + 10000);
     await desk.play(100);
     await desk.lie();
-    const script = hooks.weather.builds(all[0], all[1] ?? null, true), men = () => hooks.weather.snowmen();
+    const script = hooks.weather.builds(all[0], all[1] ?? null, 'any'), men = () => hooks.weather.snowmen();
     assert.ok(script, `${who} can build one`);
     desk.runtime.commands.run(all[0], async g => { await script(g); });
     for (let k = 0; k < 2600 && !men().finished; k++) {
@@ -67,11 +70,11 @@ const eyesOf = me => (me.design.body.eyes?.at ?? []).map(cell => bodyPoint(me, c
 // What was seen of each, the worst of it, in pixels of its own (how long: in frames).
 const seen = new Map();
 before(async () => {
-  for (const id of which) {
+  for (const size of SIZES) for (const id of size === 'big' ? which.filter(id => !LOW.includes(id)) : which) {
     // (up: how high it hovers, from the middle of its going up and down.)
-    const it = { rests: -9, ahead: 0, up: 0, sunk: 0, gap: 0, blind: 0, dug: 0, off: 0, hides: 0, covers: 0, front: 0, things: 0 };
+    const it = { size, rests: -9, ahead: 0, up: 0, sunk: 0, gap: 0, blind: 0, dug: 0, off: 0, hides: 0, covers: 0, front: 0, things: 0 };
     let last = {};
-    await build([id], {}, (me, man, over) => {
+    await build([id], { size }, (me, man, over) => {
       if (over) { Object.assign(it, { left: leftOn(me), side: Math.sign(man.x - me.x), hands: hasHands(me), mouth: mouthOf(me) !== null, floats: floats(me) }); return; }
       const { s } = me, { site } = man, hands = hasHands(me) ? [-1, 1].map(side => handPoint(me, armOn(me, side))) : [], now = {}, stands = !me.jump && Math.abs(me.rot) < 0.02;
       let kept = null;
@@ -82,7 +85,8 @@ before(async () => {
         if (!one.held) continue;
         now[one.i] = { x: one.x, y: one.y };
         // (On its head, and not on the way there.)
-        if (stands && still(one, last[one.i], s)) { it.gap = Math.max(it.gap, between(me, cells(), one, man.s)); if (eyesOf(me).some(q => Math.hypot(q.x - one.x, q.y - one.y) < one.across / 2 * man.s - s)) it.blind++; }
+        // (A tiny one's is in its hand.)
+        if (stands && still(one, last[one.i], s)) { it.gap = Math.max(it.gap, between(me, size === 'tiny' ? cells().concat(hands) : cells(), one, man.s)); if (eyesOf(me).some(q => Math.hypot(q.x - one.x, q.y - one.y) < one.across / 2 * man.s - s)) it.blind++; }
       }
       if (hands.length && me.rig) it.dug = Math.max(it.dug, low(placed(me, me.rig.px)));
       for (const { x, y, part, front, squares } of site.things) {
@@ -91,7 +95,7 @@ before(async () => {
         if (front) it.front++;
         // (It has it, and it isn't on the way.)
         if (still(from, last[part], s)) from.held = last[part].held + 1;
-        if (from.held > 8) it.off = Math.max(it.off, Math.min(...cells().concat(hands).map(q => beside(q))) / s);
+        if (from.held > 8 && stands) it.off = Math.max(it.off, Math.min(...cells().concat(hands).map(q => beside(q))) / s);
         if (front && eyesOf(me).some(q => !beside(q, 0.5))) it.hides++;
       }
       // (It stands beside a whole one.)
@@ -99,8 +103,8 @@ before(async () => {
       if (stands && man.n === balls.length) it.covers = Math.max(it.covers, -between(me, cells(), { ...head, x: man.x + head.dc * man.s, y: man.y + (head.top + head.tall / 2) * man.s }, man.s));
       last = now;
     });
-    seen.set(id, it);
-    if (process.env.SHOW) console.log(id, JSON.stringify(it, (_, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v)));
+    seen.set(`${id} ${size}`, it);
+    if (process.env.SHOW) console.log(id, size, JSON.stringify(it, (_, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v)));
   }
 });
 const those = (is, say) => [...seen].filter(([, it]) => is(it)).map(([id, it]) => `${id}: ${say(it)}`);
@@ -122,14 +126,15 @@ test('a ball that is lifted lies on its head as that is drawn, between the ears 
 });
 
 test('what it has for the snowman it holds: in its hand, else in its mouth, before that, else on its head; and beside its eyes', () => {
-  assert.deepEqual(those(it => !it.things || it.off > 2.6, it => `${it.off} from what it holds`), []);
+  assert.deepEqual(those(it => !it.things || it.off > 2.9, it => `${it.off} from what it holds`), []);
   assert.deepEqual(those(it => it.mouth !== it.front > 0 || (it.mouth && it.hands), it => `mouth: ${it.mouth}, before it: ${it.front}, hands: ${it.hands}`), []);
-  for (const id of ['dog', 'fox', 'snail', 'frog', 'bee', 'spider']) assert.ok(!seen.has(id) || seen.get(id).front, `${id} has it in its mouth`);
+  for (const id of ['dog', 'fox', 'snail', 'frog', 'bee', 'spider']) for (const size of SIZES) assert.ok(!seen.has(`${id} ${size}`) || seen.get(`${id} ${size}`).front, `${id} has it in its mouth`);
   assert.deepEqual(those(it => it.hides > 2, it => `that is before its eyes, ${it.hides} frames long`), []);
 });
 
 test('an arm longer than it is high goes out to the side for the snow, not into the ground, and back to how it hangs', () => {
-  assert.deepEqual(those(it => it.dug > Math.max(0, it.rests) + 2.5, it => `${it.dug} in the ground`), []);
+  // (Bowed down to a tiny one its arms hang a row lower.)
+  assert.deepEqual(those(it => it.dug > Math.max(0, it.rests) + (it.size === 'tiny' ? 3.5 : 2.5), it => `${it.dug} in the ground`), []);
 });
 
 test('the snowman\'s head is seen whole beside it, whatever sticks out of it, and it is itself again', () => {

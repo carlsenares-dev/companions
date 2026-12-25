@@ -1,11 +1,12 @@
 // What the website's build puts where (web/build.mjs): the shared script holds nothing that grows with each companion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { ability } from '../engine/abilities.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
 import { PLANS } from '../engine/plans.js';
@@ -14,6 +15,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
+const FIGHTS_MOST = 30500;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -58,7 +60,20 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+});
+
+// (Everything a visitor's page gets when a duel is due. It may grow, but not unnoticed.)
+test('the fights, the plain blows with them, are a file of their own and stay small', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  spawnSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: 'ignore' });   // (whether the script itself keeps to its budget is another test's)
+  const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$/.test(name)), [], 'the script has none of it');
+  const parts = path.join(folder, 'companions'), [file] = (await readdir(parts)).filter(name => /^fights-.*\.js$/.test(name));
+  const text = await readFile(path.join(parts, file)), size = gzipSync(text).length;
+  assert.match(String(text), /Shoves it/);
+  assert.ok(size < FIGHTS_MOST, `${size} bytes gzip, ${FIGHTS_MOST} at the most`);
 });
 
 test('the script leaves out what only some companions or hosts need, and says so when skins somebody made are asked for', async t => {
@@ -199,15 +214,24 @@ test('the script has no weather, and something in its place with all the runtime
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
   const standIn = async (name, where = 'runtime') => {
-    await writeFile(path.join(folder, 'it.mjs'), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`${where}/${name}.js`))]);
-    return import(`${pathToFileURL(path.join(folder, 'it.mjs'))}?${name}`);
+    await writeFile(path.join(folder, `${name}.mjs`), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`/${where}/${name}.js`))]);
+    return import(pathToFileURL(path.join(folder, `${name}.mjs`)));
   };
   const gesture = { holds: () => false, busy: () => false }, me = { gen: 1 }, all = { gesture, shown: () => true, release() {}, changed() {}, here: () => false };
-  for (const [name, make, given, asked] of [
-    ['things', 'createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
-    ['strike', 'createStrikes', [all], [['hittable', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
-    ['work', 'createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
-  ]) {
+  const compared = {
+    things: ['createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
+    strike: ['createStrikes', [all], [['hittable', me], ['reacts', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
+    'over-top': ['createOverTop', [], [['watch'], ['remember', {}], ['placeOn', {}], ['level', { anchor: { ledge: { geom: () => ({ y: 5 }) } } }, 7]]],
+    work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
+  };
+  // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)
+  const elsewhere = ['weather', 'sight', 'follow-own'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
+  for (const [i, source] of map.sources.entries()) {
+    const name = source.match(/\/runtime\/([\w-]+)\.js$/)?.[1];
+    if (name && map.sourcesContent[i] !== await readFile(path.join(ROOT, 'runtime', `${name}.js`), 'utf8')) replaced.push(name);
+  }
+  assert.deepEqual(replaced.sort(), [...Object.keys(compared), ...elsewhere, ...loaders].sort(), 'every stand-in is compared with the real one: here, or in a test of its own');
+  for (const [name, [make, given, asked]] of Object.entries(compared)) {
     const theirs = (await standIn(name))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
     assert.deepEqual(Object.keys(theirs).sort(), Object.keys(its).sort(), name);
     for (const [what, ...values] of asked) assert.deepEqual(theirs[what](...values), its[what](...values), `${name}.${what}`);

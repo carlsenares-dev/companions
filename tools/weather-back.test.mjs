@@ -8,6 +8,7 @@ import { ids } from './lib/live.mjs';
 import { leftOn } from './lib/left-on.mjs';
 import { holdIdle } from '../engine/companion.js';
 import { hooks } from '../engine/hooks.js';
+import { fighters } from '../engine/abilities/snowballfight.js';
 import { pointerInput, pointerWas, resetPointer } from '../engine/pointer.js';
 import { props } from '../engine/stage.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
@@ -27,14 +28,17 @@ async function withSome(at = { clawd: 1000 }, { on = 'w0:top', ...more } = {}) {
   desk = await snowballDesk(Object.keys(at), { every: 50, options: { activity: 'background', gatherings: 'never' }, ...more });
   for (const [id, x] of Object.entries(at)) desk.world.place(id, on, x);
   await desk.aBall();
+  // (One that lives there may have gone somewhere else meanwhile.)
+  if (more.alive) for (const [id, x] of Object.entries(at)) { await desk.until(() => me(id).idle && !me(id).moving); desk.world.place(id, on, x); }
   desk.every = 16;
 }
-// The person takes the ball and hits somebody with it.
-async function throwsAt(id = 'clawd', { r = own.size, takes = () => desk.grab(), ...more } = {}) {
+// The person takes the ball that lies there, or rubs another one together, and hits somebody with it.
+async function throwsAt(id = 'clawd', { r = own.size, takes = async () => { await desk.aBall(); return desk.grab(); }, ...more } = {}) {
   assert.deepEqual(await takes(), { thing: 'snowball' });
   const { gen } = me(id);
   await desk.throwsAt(id, { r, ...more });
-  await desk.until(() => !ball(), 2 * SECOND);
+  assert.equal(ball().from, null, 'the person let go of it');
+  await desk.until(() => !ball(), 8 * SECOND);               // (a middle one may roll on with them first)
   assert.notEqual(me(id).gen, gen, `${id} takes notice of it`);
 }
 // Until its reaction is over: what came of it.
@@ -48,6 +52,14 @@ async function goesOn(id = 'clawd') {
 }
 const NOTHING = { looked: false, made: false, held: false, flew: false };
 const lies = () => desk.until(() => ball()?.state === 'lying', 4 * SECOND);
+// It doesn't throw or give it: what it has made goes somewhere else then (endings.js), and is no ball that lies there.
+const gift = () => [...props].find(o => o.gift), gifts = () => hooks.weather.gifts();
+async function usedUp() {
+  await desk.until(() => { assert.ok(!ball() || ball().state === 'offered', 'none lies there'); return !ball() && !gift() && me().idle; }, 30 * SECOND);
+  const { held, burst, ...ends } = gifts();
+  assert.deepEqual([held, burst, Object.values(ends).reduce((a, b) => a + b)], [1, 0, 1], JSON.stringify(gifts()));
+  assert.deepEqual([leftOn(me()), desk.left()], [[], []]);
+}
 
 // ---------- it comes back ----------
 for (const r of [own.size, MIDDLE]) for (const every of [16, 100]) for (const from of [-440, 340]) {
@@ -58,6 +70,7 @@ for (const r of [own.size, MIDDLE]) for (const every of [16, 100]) for (const fr
     await desk.until(() => looks('clawd'), 8 * SECOND);
     assert.equal(me().pose.eyes, from < 0 ? 'left' : 'right', 'it looks at the pointer');
     await desk.until(() => returns() && ball().state === 'flying', 5 * SECOND);
+    assert.equal(hooks.weather.thrower(), me(), 'for as long as it is in the air nobody else throws one');
     let high = Infinity;
     await desk.until(() => { high = Math.min(high, ball().y); return ball().state !== 'flying'; }, 4 * SECOND);
     assert.equal(ball().state, 'lying');
@@ -71,12 +84,69 @@ for (const r of [own.size, MIDDLE]) for (const every of [16, 100]) for (const fr
   });
 }
 
+test(`it lies there for ${own.lies.back / SECOND} seconds for the next throw, and crumbles then; one that the person had in their hand since lies as long as any of theirs`, async () => {
+  for (const takes of [false, true]) {
+    await withSome();
+    await throwsAt();
+    await desk.until(returns, 8 * SECOND); await lies();
+    const from = desk.world.now;
+    if (takes) {
+      // (Where no snow lies it stays a ball.)
+      assert.deepEqual(await desk.grab(), { thing: 'snowball' });
+      for (let x = 560; x < 700; x += S) desk.take(x, 9);
+      await desk.mouse.moves([{ x: 630, y: 400, ms: 300 }, { x: 630, y: TOP - 6 * S, ms: 200 }]); await desk.play(300);
+      desk.mouse.up(); desk.mouse.to({ x: 100, y: 100 });
+      await lies();
+      await desk.play(own.lies.back + 30 * SECOND);
+      assert.equal(ball()?.state, 'lying', 'it is theirs');
+      continue;
+    }
+    desk.mouse.to({ x: 100, y: 100 });
+    await desk.until(() => !ball() || ball().going, 60 * SECOND);
+    assert.ok(Math.abs(desk.world.now - from - own.lies.back) < 200, `after ${desk.world.now - from} ms`);
+    await desk.until(() => !ball(), 6 * SECOND);
+  }
+});
+
+for (const [falls, below, bottom] of [['the window below', [[200, 800, 700]], true], ['the bottom of the screen, with snow there', [], true], ['the bottom of the screen, without snow there', [], false]]) {
+  test(`its time runs on when its window closes and it falls on ${falls}`, async () => {
+    const stays = [[820, 1300, TOP], ...below];
+    await withSome({ clawd: 1000 }, { on: 'w1:top', windows: [[100, 800, TOP, 640], ...stays] });
+    desk.choose({ bottom });
+    await throwsAt();
+    await desk.until(returns, 8 * SECOND); await lies();
+    const from = desk.world.now, one = ball(), { y } = one;
+    assert.ok(one.x < 800 && one.from === me(), 'it lies on the left window');
+    desk.mouse.to({ x: 100, y: 100 });
+    await desk.play(4 * SECOND);
+    desk.let([[], ...stays]);
+    await desk.until(() => ball() !== one || (one.state === 'lying' && one.y > y + 100), 4 * SECOND);
+    assert.equal(ball(), one, 'it lies there now');
+    await desk.until(() => ball() !== one || one.going, 60 * SECOND);
+    assert.ok(Math.abs(desk.world.now - from - own.lies.back) < 200, `after ${desk.world.now - from} ms`);
+    await desk.until(() => ball() !== one, 6 * SECOND);
+  });
+}
+
 test('it can be taken from there at once, without moving away first, and thrown again', async () => {
   await withSome({ clawd: 1000, bit: 500 });
   await throwsAt('clawd');
-  await desk.until(returns, 8 * SECOND); await lies();
+  await desk.until(returns, 8 * SECOND);
+  assert.equal(ball().from, me('clawd'), 'it is that one\'s then');
+  await lies();
   await desk.play(300);
   await throwsAt('bit', { from: 200, takes: () => desk.mouse.press() });
+});
+
+test('while two have a snowball fight it holds its ball out beside itself, and throws it only without that', async () => {
+  for (const fight of [true, false]) {
+    await withSome({ clawd: 1000, bit: 300, tux: 460 });
+    assert.deepEqual(await desk.grab(), { thing: 'snowball' });
+    if (fight) assert.ok(hooks.weather.fights(me('bit'), me('tux')));
+    await throwsAt('clawd', { takes: () => ({ thing: 'snowball' }) });
+    const { made, held, flew } = await goesOn();
+    assert.deepEqual([made, held, flew, !!fighters()], [true, fight, !fight, fight], `${fight}`);
+  }
 });
 
 test('it is aimed at where the pointer was a moment before it let go', async () => {
@@ -150,23 +220,21 @@ for (const [what, works] of Object.entries(WORKS)) {
       works();
       const got = await goesOn();
       assert.deepEqual([got.flew, got.held], [false, false], 'neither thrown nor held out');
-      await lies();
-      assert.ok(Math.abs(ball().x - me().x) < 80 && Math.abs(ball().y - TOP) < 40, `it lies at ${ball().x}, ${ball().y}`);
-      assert.deepEqual(leftOn(me()), []);
+      await usedUp();
     }
   });
 }
 
-test('one put down because the person works counts as one that nobody took', async () => {
+test('one that it has for something else because the person works counts as one that nobody took', async () => {
   await withSome({ clawd: 1000 }, { alive: true });
   await throwsAt();
   await desk.until(() => makes('clawd'), 8 * SECOND);
   WORKS['a key']();
-  await lies();
-  const its = ball();
-  desk.world.place('clawd', 'w0:top', 500);                               // (so far from it that another one would be made there)
+  const from = desk.world.now;
   desk.every = 50;
-  for (const end = desk.world.now + 40 * SECOND; desk.world.now < end;) { const b = me().bbox; if (Math.abs(desk.mouse.at.x - b.r - 60) > 40) desk.mouse.to({ x: b.r + 60, y: b.t }); await desk.play(1); assert.ok(!ball() || ball() === its); }
+  await desk.until(() => !ball() && !gift() && me().idle, 30 * SECOND);
+  desk.world.place('clawd', 'w0:top', 500);                               // (where there is snow enough for another one)
+  while (desk.world.now < from + 40 * SECOND) { const b = me().bbox; if (Math.abs(desk.mouse.at.x - b.r - 60) > 40) desk.mouse.to({ x: b.r + 60, y: b.t }); await desk.play(1); assert.equal(ball(), null); }
 });
 
 test('not once its "Plays in the snow" is off, also when that comes while it makes the ball or winds up', async () => {
@@ -177,8 +245,8 @@ test('not once its "Plays in the snow" is off, also when that comes while it mak
     desk.runtime.setCompanion('clawd', { does: { weather: false } });
     const got = await goesOn();
     assert.deepEqual([got.flew, got.held], [false, false], 'neither thrown nor held out');
-    await lies();
-    assert.deepEqual(leftOn(me()), []);
+    await usedUp();
+    assert.equal(gifts().crumbled, 1, 'in its hand');
   }
 });
 
@@ -192,7 +260,7 @@ test('not when the pointer has left, before that or while it winds up', async ()
   await desk.until(() => Math.abs(me().rot) > 0.1 && ball(), 8 * SECOND);
   desk.mouse.out();
   assert.equal((await goesOn()).flew, false);
-  await lies();
+  await usedUp();
 });
 
 test('not for one that was only dropped on it', async () => {
@@ -206,6 +274,16 @@ test('not for one that was only dropped on it', async () => {
   assert.notEqual(me().gen, gen, 'it hit it');
   desk.mouse.to({ x: 640, y: 440 });
   assert.deepEqual(await goesOn(), NOTHING);
+});
+
+test('not where no snow can be seen beside it: it looks at who that was and that is all, also with snow only on the page elsewhere', async () => {
+  await withSome();
+  for (let x = 1000 - 40 * S; x < 1000 + 40 * S; x += S) desk.take(x, 9);
+  await desk.play(1500);
+  await throwsAt();
+  const got = await goesOn();
+  assert.deepEqual(got, { ...NOTHING, looked: true });
+  assert.deepEqual([leftOn(me()), gifts().held], [[], 0]);
 });
 
 test('not for snow that falls on it off a window', async () => {
@@ -323,10 +401,9 @@ for (const [what, { at, to, from = -300, falls, ...more }] of Object.entries(NO_
   assert.ok(leans < back.leans / 2, 'it knows before it winds up');
   await desk.until(() => desk.boxes());
   const since = desk.world.now;
-  await desk.until(() => ball().state === 'lying');
+  await desk.until(() => !ball());
   assert.ok(desk.world.now - since > offers.holds - SECOND, 'for a while');
-  await desk.until(() => me().idle);
-  assert.deepEqual(leftOn(me()), []);
+  await usedUp();
 });
 
 test('the pointer comes closer while it winds up: it holds it out after all', async () => {
@@ -363,7 +440,7 @@ const CUTS = {
   'its window gone': async () => { desk.let([[]]); },
   'sent off': async () => { desk.runtime.setOnScreen('clawd', false); await desk.play(3 * SECOND); desk.runtime.setOnScreen('clawd', true); await desk.play(SECOND); },
 };
-for (const [how, cut] of Object.entries(CUTS)) test(`${how}, at whatever moment: one ball at most, which lies there, and nothing left on it`, async () => {
+for (const [how, cut] of Object.entries(CUTS)) test(`${how}, at whatever moment: what it has in its hands bursts, what is in the air comes down, and nothing is left on it`, async () => {
   for (const [when, there] of Object.entries(STAGES)) {
     await withSome();
     await throwsAt();
@@ -373,7 +450,8 @@ for (const [how, cut] of Object.entries(CUTS)) test(`${how}, at whatever moment:
     await desk.until(() => !leftOn(me()).length && (!ball() || ball().state === 'lying'), 40 * SECOND);
     await desk.play(400);
     assert.deepEqual([leftOn(me()), desk.left(), [...props].filter(o => o.kind === 'glint').length], [[], [], 0], when);
-    if (had && how !== 'its window gone') assert.ok(ball() === had && had.state === 'lying', `${when}: the ball is gone`);
+    const flew = when === 'with the ball in the air';
+    if (how !== 'its window gone') assert.equal(ball(), flew ? had : null, flew ? `${when}: the ball is gone` : `${when}: a ball lies there`);
   }
 });
 

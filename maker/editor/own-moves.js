@@ -6,7 +6,7 @@
 //                                rows: those of each moment the companion has, in the order they were made. gone: those for a moment that
 //                                its kind of body has no more. isFull: there are as many as there can be
 //   ownPicked(source, id)        a click on one → { source, key, full }, like picked() in moves.js: where only one can be on it takes
-//                                the place of what was; for now and then it joins the others, or leaves them
+//                                the place of what was; for now and then and to dance it joins the others, or leaves them
 //   nextName(source, nameOf)     the first of nameOf(1), nameOf(2) ... that none of them has yet
 //   shownColors(source, design)  letter -> the color it shows in now, in the pictures of all of them. That's the one of what it follows:
 //                                ready arms and legs get another color without any letter of the source getting it
@@ -20,6 +20,7 @@
 import { limbColors } from '../../engine/arms.js';
 import { cleanName } from '../../engine/made-name.js';
 import { PLAYED } from '../../engine/made-source.js';
+import { isSwitched } from '../../engine/play-moments.js';
 import { MOST, followsNow, pickedOf, pickPlay } from '../source.js';
 import { keyOf, placesOf } from './moves.js';
 
@@ -40,7 +41,7 @@ export function ownPicked(source, id) {
   const play = source.plays?.find(one => one.id === id), same = { source, key: null, full: false };
   if (!play || !placesOf(source.kind).includes(play.as)) return same;
   const { as } = play, isOn = pickedOf(source).includes(play);
-  if (isOn && as === 'idle') return { ...same, source: pickPlay(source, id, false) };
+  if (isOn && isSwitched(as)) return { ...same, source: pickPlay(source, id, false) };
   const next = pickPlay(source, id);
   return next === source && !isOn ? { ...same, full: true } : { source: next, key: keyOf(as, id), full: false };
 }

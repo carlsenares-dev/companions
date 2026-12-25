@@ -87,7 +87,10 @@ export function lookBehind() {
     const { on, from } = ways.get(host) ?? START;
     if (!ways.get(me)?.on?.host) ways.set(me, { on: null, from: on ?? from, past: NONE });
   }
-  standing(all ? cast.flatMap(me => { const ledge = ways.get(me)?.on; return ledge ? [{ me, ledge }] : NONE; }) : NONE);
+  standing(all ? cast.flatMap(me => {
+    const on = ways.get(me)?.on;                             // (of an edge in pieces, the one under its feet: edges.js)
+    return on ? [{ me, ledge: on.pieceAt?.(me.x) ?? on }] : NONE;
+  }) : NONE);
   for (const me of cast) if (!unseen(me)) hidden.delete(me); else if (!hidden.has(me)) hidden.set(me, clockNow());
 }
 // It is put somewhere by hand or by the host: what it was behind doesn't count any more.

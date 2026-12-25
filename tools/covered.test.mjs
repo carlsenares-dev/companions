@@ -442,7 +442,7 @@ test('covered, there is nothing about the snow for it, and as much as before onc
   try {
     runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: wall, bottom: true } });
     for (let i = 0; i < 200 && !hooks.weather; i++) await play(1);
-    hooks.weather.depthAt = () => 3;
+    hooks.weather.depthAt = hooks.weather.drawnAt = () => 3;
     await play(800);
     assert.deepEqual([unseen(me), hooks.weather.things(me).length, hooks.weather.notice(me)], [true, 0, null]);
     put(me, 'own', 850); await play(12);

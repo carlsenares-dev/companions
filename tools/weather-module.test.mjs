@@ -923,9 +923,302 @@ test('another size of the page or of the companions begins again, with what fell
   assert.ok(flakes(page), 'it still snows');
   env.S = S; page.frame();
   assert.ok(Math.abs(sum(page.tall(FLOOR)) - lay) < 0.25 * lay, `${sum(page.tall(FLOOR))} units, before it ${lay}`);
-  // Dry, there is nothing to begin with.
-  page.pass(6 * MINUTE); env.S = 5; page.frame();
+  // After it as well, as long as that lies there; and then there is nothing to begin with.
+  page.pass(6 * MINUTE); env.S = 5; page.frame(); env.S = S; page.frame();
+  assert.ok(!flakes(page) && sum(page.tall(FLOOR)) > 0.4 * lay, `${sum(page.tall(FLOOR))} units after the shower`);
+  page.pass(60 * MINUTE); env.S = 5; page.frame();
   assert.deepEqual(page.heaps(), []);
+});
+
+// ---------- a shower as if it had begun a while ago, whose snow settles in a moment ----------
+const AGO = 150 * SECOND, { lasts } = SNOW_WEATHER.settling;
+// How high it lies right now, on each column of every edge of the page.
+const lies = () => world.discoverLedges().filter(({ id }) => id === 'floor' || id.endsWith(':top')).flatMap(ledge => {
+  const { x1, x2 } = ledge.geom();
+  return Array.from({ length: Math.floor((x2 - x1) / S) }, (_, c) => hooks.weather.depthAt(ledge, x1 + (c + 0.5) * S));
+});
+const asIfSince = (page, started, settles = true) => { page.weather.set({ kind: 'snow', often: ASKED, started, bottom: true }, { settles }); };
+// (As the runtime tells of it: the rest of the choice stays.)
+const goesOff = page => page.weather.set({ kind: 'off', often: ASKED, started: NOON, bottom: true });
+const furthest = (a, b) => a.reduce((most, units, c) => Math.max(most, Math.abs(units - b[c])), 0);
+// The ways to such a shower: the first word of any weather; a frame or some after it was switched on, with the first of its own snow there already; and switched on once more.
+const WAYS = {
+  'with the first word': () => open(),
+  'in the frame after it was switched on': () => { const page = open(); page.snow(); page.frame(); return page; },
+  'some frames after it was switched on': () => { const page = open(); page.snow(); page.play(700); assert.ok(sum(lies()) > 0); return page; },
+  'switched on again': () => { const page = open(); page.snow(); page.pass(MINUTE); goesOff(page); page.play(11 * SECOND); assert.equal(page.weather.over(), true); return page; },
+};
+// What the same page has where all of it lies there at once.
+const atOnce = way => { const page = WAYS[way](); asIfSince(page, page.wall - AGO, false); page.frame(); const first = lies(); page.play(lasts); const last = lies(); page.weather.destroy(); return { first, last }; };
+
+for (const way of Object.keys(WAYS)) test(`a shower as if it had begun ${AGO / SECOND} seconds ago settles within 1.8 seconds, evenly, and then lies as it does where it is there at once: ${way}`, () => {
+  const { first, last } = atOnce(way), page = WAYS[way]();
+  asIfSince(page, page.wall - AGO); page.frame();
+  let was = lies(), biggest = 0;
+  assert.ok(sum(was) < 0.1 * sum(first), `${sum(was)} units: hardly any lies there at first`);
+  const sums = [sum(was)], drawn = page.weather.counts().strips;
+  for (let t = 0; t < lasts; t += 33) {
+    assert.equal(page.weather.level(), 'active');
+    page.frame();
+    const now = lies();
+    biggest = Math.max(biggest, furthest(now, was)); sums.push(sum(now)); was = now;
+  }
+  assert.equal(page.weather.level(), 'drift', 'it is over');
+  assert.ok(biggest < 1.5, `${biggest} units from one frame to the next`);
+  assert.ok(sums.every((units, i) => !i || units >= sums[i - 1] - 1e-6), 'it only gets more');
+  const half = sums[sums.length >> 1];
+  assert.ok(half > 0.2 * sum(last) && half < 0.8 * sum(last), `${half} of ${sum(last)} half way`);
+  assert.ok(page.weather.counts().strips - drawn > 20, 'and all of that is drawn');
+  assert.ok(furthest(was, last) < 0.5, `${furthest(was, last)} units more or less than at once`);
+});
+
+// How many flakes can be seen in the air, how strongly the clearest is drawn, and in how many of eight strips of the page, one below the other, there are at least two.
+const inTheAir = page => {
+  const all = page.air().filter(one => one[6] === colors.under), rows = new Array(8).fill(0);
+  for (const [, , y] of all) if (y >= 0 && y < H) rows[Math.floor(y / H * 8)]++;
+  return { n: all.length, bright: bright(page), rows: rows.filter(k => k > 1).length };
+};
+for (const [how, begins] of Object.entries({
+  'on a page without any snow': () => open({}),
+  'in a shower that has only just begun by itself, whose first flakes come in from the top': () => {
+    const page = open({}, { wall: nextOften() - SECOND });
+    page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true }); page.play(3 * SECOND);
+    assert.ok(inTheAir(page).rows < 5);
+    return page;
+  },
+  'with less motion': () => { calmPage = true; return open({}); },
+})) test(`the flakes of such a shower are all over the page within 0.2 seconds, as many as in the middle of one: ${how}`, () => {
+  const page = begins(), often = how.startsWith('in a shower') ? 'often' : ASKED, first = page.wall;
+  page.weather.set({ kind: 'snow', often, started: first - AGO, bottom: true }, { settles: true });
+  let was = often === ASKED ? 0 : 1;
+  for (let t = 0; t < 230; t += 33) { page.frame(); const { bright: now } = inTheAir(page); assert.ok(now >= was && now - was < 0.3, `${was} and then ${now}`); was = now; }
+  const soon = inTheAir(page);
+  // (In the middle of it: now and then over a quarter of a minute.)
+  page.play(5 * SECOND, 100);
+  let sum = 0;
+  for (let k = 0; k < 30; k++) { page.play(500, 100); sum += inTheAir(page).n; }
+  assert.ok(soon.bright > 0.95, `${soon.bright}`);
+  assert.ok(soon.n > 0.8 * sum / 30, `${soon.n} of ${sum / 30}`);
+  if (!calmPage) assert.equal(soon.rows, 8);
+});
+test('those of one that begins now appear as softly as ever, and nowhere else than ever', () => {
+  const place = page => page.air().filter(one => one[6] === colors.under).map(one => one.slice(0, 5));
+  const page = open({}); page.snow(); page.frame(); page.play(200);
+  assert.ok(bright(page) > 0.1 && bright(page) < 0.35, `${bright(page)}`);
+  const its = place(page); page.play(SECOND); assert.equal(bright(page), 1);
+  page.weather.destroy();
+  const other = open({}); asIfSince(other, other.wall); other.weather.set({ kind: 'snow', often: ASKED, started: other.wall, bottom: true }); other.frame(); other.play(200);
+  assert.equal(place(other).length, its.length);
+});
+
+test('without a word that it is to settle, all of such a shower lies there with the next frame: on a page that opens in the middle of it, later from off to on, and where another page asked for it', () => {
+  for (const way of Object.keys(WAYS)) {
+    const page = WAYS[way]();
+    page.weather.set({ kind: 'snow', often: ASKED, started: page.wall - AGO, bottom: true }); page.frame();
+    const first = sum(lies());
+    assert.ok(first > 850 && page.heaps().length === 3, `${way}: ${first} units`);
+    assert.equal(page.weather.level(), 'drift', way);
+    page.play(lasts);
+    assert.ok(sum(lies()) < 1.05 * first, way);
+    page.weather.destroy();
+  }
+});
+
+test('one of now, or of a moment ago, settles as ever, whatever is said', () => {
+  for (const ago of [0, SECOND]) {
+    const page = open();
+    asIfSince(page, page.wall - ago); page.frame();
+    assert.equal(page.weather.level(), 'drift');
+    page.play(lasts);
+    assert.ok(sum(lies()) < 60, `${sum(lies())} units`);
+    page.weather.destroy();
+  }
+});
+
+test('where snow lies from before it only gets more, on every edge', () => {
+  for (const dry of [0, 2 * MINUTE]) {
+    const page = open();
+    page.snow(); page.pass(2 * MINUTE);
+    if (dry) page.pass(4 * MINUTE);
+    const edges = () => { const all = lies(); return [all.slice(0, 148), all.slice(148, 321), all.slice(321)].map(sum); };
+    page.frame();
+    let was = edges();
+    const before = was;
+    asIfSince(page, page.wall - AGO);
+    for (let t = 0; t < lasts + 100; t += 33) { page.frame(); const now = edges(); assert.ok(now.every((units, i) => units >= was[i] - 1e-6), `${was} and then ${now}`); was = now; }
+    assert.ok(sum(was) > 1.05 * sum(before), `${before} and then ${was}`);
+    page.weather.destroy();
+  }
+});
+
+test('with less motion, or where everything is held still, all of it lies there at once, also when that comes in the middle', () => {
+  const all = atOnce('with the first word').first;
+  for (const [why, begins] of [['less motion', () => { calmPage = true; }], ['held still', () => holdIdle(true)], ['a gap', page => page.pass(3 * SECOND, 3 * SECOND)]]) for (const after of why === 'a gap' ? [600] : [0, 600]) {
+    const page = open();
+    if (!after) begins(page);
+    asIfSince(page, page.wall - AGO); page.frame();
+    if (after) { page.play(after); assert.ok(sum(lies()) < 0.5 * sum(all)); begins(page); page.frame(); }
+    assert.ok(sum(lies()) > 0.98 * sum(all), `${why} after ${after}: ${sum(lies())} of ${sum(all)} units`);
+    assert.notEqual(page.weather.level(), 'active', why);
+    page.weather.destroy(); calmPage = false; holdIdle(false);
+  }
+});
+
+test('switched off in the middle of that it is cleared away like any snow, and what hadn\'t settled never comes', () => {
+  const page = open();
+  asIfSince(page, page.wall - AGO); page.play(1100);
+  goesOff(page);
+  let was = sum(lies());
+  assert.equal(was, 0, 'nobody hears of any');
+  const drawn = () => sum([A[1], B[1], FLOOR].flatMap(y => page.tall(y)));
+  page.frame();
+  assert.ok((was = drawn()) > 100);
+  for (let t = 0; t < 10 * SECOND; t += 33) { page.frame(); const now = drawn(); assert.ok(now <= was, `${was} and then ${now}`); if (t < SECOND) assert.ok(now > 0); was = now; }
+  assert.deepEqual([was, page.weather.over()], [0, true]);
+  // On again, it begins with nothing.
+  page.snow({ started: page.wall }); page.play(500);
+  assert.ok(sum(lies()) < 40); assert.equal(page.weather.level(), 'drift');
+});
+
+// Switched off and, while the snow still goes, on again. How many units lie on each of the three edges.
+const onEach = () => { const all = lies(); return [all.slice(0, 148), all.slice(148, 321), all.slice(321)].map(sum); };
+// The same shower on a page that begins at that moment.
+const onNewPage = (wall, started, settles) => { const page = open(APART, { wall }); asIfSince(page, started, settles); page.play(lasts + 33); const its = onEach(); page.weather.destroy(); return its; };
+// So long frame by frame: by how much any column got higher or lower from one to the next (`most`), and whether it was settling after the first (`settles`).
+const watched = (page, ms) => {
+  let was = [A[1], B[1], FLOOR].flatMap(y => page.tall(y)), most = 0, settles = null;
+  for (let t = 0; t < ms; t += 33) { page.frame(); settles ??= page.weather.level() === 'active'; const now = [A[1], B[1], FLOOR].flatMap(y => page.tall(y)); most = Math.max(most, furthest(now, was)); was = now; }
+  return { most, settles };
+};
+const AGAIN = {
+  'at once as if since a while ago': page => { asIfSince(page, page.wall - AGO); return [page.wall - AGO, 0]; },
+  'and some frames later as if since a while ago': page => { page.snow(); const { most } = watched(page, 200); asIfSince(page, page.wall - AGO); return [page.wall - AGO, most]; },
+  'as if since a while ago, and all of that once more': (page, off) => { asIfSince(page, page.wall - AGO); page.play(900); goesOff(page); page.play(off); asIfSince(page, page.wall - AGO); return [page.wall - AGO, 0]; },
+  'with the shower it had, and no word that it is to settle': (page, off, started) => { asIfSince(page, started, false); return [started, 0]; },
+};
+for (const how of Object.keys(AGAIN)) test(`switched off and on again while the snow still goes, ${how}: within 1.8 seconds no less lies on any edge than on a page that begins at that moment, and nothing jumps`, () => {
+  for (const before of [20 * SECOND, 2 * MINUTE]) for (const off of [1, 3, 6, 9].map(seconds => seconds * SECOND)) {
+    const page = open(), first = page.wall - AGO;
+    asIfSince(page, first); page.play(lasts + 33); page.pass(before); page.play(SECOND);
+    goesOff(page); page.play(off);
+    const lay = [A[1], B[1], FLOOR].some(y => page.tall(y).some(Boolean)), [started, moved] = AGAIN[how](page, off, first), wall = page.wall, { most, settles } = watched(page, lasts + 33), now = onEach();
+    page.weather.destroy();
+    const least = onNewPage(wall, started, settles), which = `${off / SECOND} s off after ${before / SECOND}`;
+    assert.ok(sum(least) > 700, which);
+    now.forEach((units, i) => assert.ok(units > 0.99 * least[i] - 0.5, `${which}: ${now} units, on a new page ${least}`));
+    // (Where nothing lies any more, and nobody said that it is to settle, it lies there with the next frame, as on a page that opens.)
+    assert.ok(settles || (!lay && how === Object.keys(AGAIN).at(-1)), which);
+    if (settles) assert.ok(Math.max(moved, most) <= 1.5, `${which}: ${Math.max(moved, most)} units from one frame to the next`);
+  }
+});
+
+test('off and on again before anybody saw it go: no more lies there than did, or than on a page that begins then', () => {
+  for (const ago of [MINUTE, AGO]) for (const off of [0, 100, 240]) {
+    const page = open();
+    asIfSince(page, page.wall - ago); page.play(lasts + 33); page.play(SECOND);
+    const before = sum(onEach());
+    goesOff(page); page.play(off);
+    const { wall } = page;
+    asIfSince(page, wall - ago); page.play(lasts + 33);
+    const now = sum(onEach());
+    page.weather.destroy();
+    const its = sum(onNewPage(wall, wall - ago, true));
+    assert.ok(now < 1.2 * Math.max(before, its), `${ago / SECOND} s, off for ${off} ms: ${before} and then ${now} units, on a new page ${its}`);
+  }
+});
+
+// What a window covered while it snowed is bare once that window goes under a dry sky (tools/weather-dry.test.mjs). With the next snow it is an edge like any other. (The window reaches up to the top of the screen: none lies on it, to fall when it goes.)
+for (const [what, l, r] of [['all of an edge', 100, 700], ['a part of an edge', 380, 480]]) for (const how of ['in a moment', 'with less motion, at once']) for (const [when, goes, dry] of [
+  ['after minutes of a dry sky', page => page.pass(6 * MINUTE), SECOND], ['while the snow of before still went, switched off', page => { goesOff(page); page.play(2 * SECOND); }, 100],
+]) test(`${what} was behind a window in the last shower, and out in the open ${when}: of one asked for as if since a while ago it gets as much as any, ${how}`, () => {
+  calmPage = how.startsWith('with less');
+  const [from, to] = [l, r].map(x => Math.max(0, Math.round((x - A[0] - 4) / S))), covered = () => { const its = lies().slice(0, 148).slice(from, to); return sum(its) / its.length; };
+  const page = open({ a: A, b: B, front: [l, 0, r, 600] });
+  asIfSince(page, page.wall - AGO); page.play(lasts + 33); page.play(SECOND);
+  goes(page); page.see(APART); page.play(dry);
+  assert.ok(covered() < 0.01, `${covered()} units on average there before it snows again`);
+  const { wall } = page;
+  asIfSince(page, wall - AGO); page.play(lasts + 33);
+  const now = covered(), all = onEach()[0];
+  page.weather.destroy();
+  const [its] = onNewPage(wall, wall - AGO, true);
+  // (More of it comes to lie than the thin layer that is blown in under a window. Where some lay beside it, the hills are where they were, and what lay there is still there.)
+  assert.ok(now > 1.5, `${now} units on average`);
+  if (what.startsWith('all') || dry < SECOND) assert.ok(Math.abs(all - its) < 0.02 * its, `${all} units, on a new page ${its}`);
+});
+
+test('of the same shower no more lies after that than if it had never been switched off', () => {
+  for (const off of [0, 0.1, 1, 3, 6]) {
+    const page = open(), started = page.wall - AGO;
+    asIfSince(page, started); page.play(lasts); page.pass(20 * SECOND);
+    goesOff(page); page.play(off * SECOND);
+    const wall = page.wall;
+    asIfSince(page, started, false); page.play(lasts + 33);
+    const now = sum(onEach());
+    page.weather.destroy();
+    const its = sum(onNewPage(wall, started, false));
+    assert.ok(Math.abs(now - its) < 0.02 * its, `after ${off} s ${now} units, else ${its}`);
+  }
+});
+
+test('with less motion all of that is there with the next frame, and switched off in the middle of it what hadn\'t come by then never does', () => {
+  const page = open();
+  asIfSince(page, page.wall - AGO); page.play(lasts + 33);
+  const full = sum(lies());
+  goesOff(page); page.play(4 * SECOND);
+  const drawn = () => sum([A[1], B[1], FLOOR].flatMap(y => page.tall(y))), left = drawn();
+  assert.ok(left > 0 && left < 0.5 * full);
+  asIfSince(page, page.wall - AGO); page.play(600);
+  const middle = sum(lies());
+  assert.ok(middle < 0.6 * full);
+  goesOff(page); page.frame(); page.frame();
+  assert.ok(drawn() < middle + 20);
+  page.snow(); page.play(SECOND);
+  assert.ok(sum(lies()) < middle + 20, 'it goes on with what still lies');
+  goesOff(page); page.play(SECOND);
+  calmPage = true;
+  asIfSince(page, page.wall - AGO); page.frame();
+  assert.ok(sum(lies()) > 700); assert.notEqual(page.weather.level(), 'active');
+});
+
+test('another size in the middle of that begins with all of it, and another choice changes nothing', () => {
+  const all = atOnce('with the first word').first, page = open();
+  asIfSince(page, page.wall - AGO); page.play(600);
+  env.S = 5; page.frame(); env.S = S;
+  assert.equal(page.weather.level(), 'drift'); assert.equal(page.heaps().length, 3);
+  page.frame();
+  assert.ok(sum(lies()) > 0.95 * sum(all));
+  page.weather.destroy();
+  // (The host's own word for what it was told comes back to it, or the person asks for more showers.)
+  const other = open();
+  asIfSince(other, other.wall - AGO); other.play(600);
+  const middle = sum(lies());
+  other.weather.set({ kind: 'snow', often: ASKED, started: NOON - AGO, bottom: true }); other.frame();
+  assert.equal(other.weather.level(), 'active');
+  assert.ok(sum(lies()) < 1.3 * middle, 'it goes on settling');
+  other.play(lasts);
+  assert.ok(sum(lies()) > 0.98 * sum(all) && sum(lies()) < 1.05 * sum(all));
+});
+
+test('who treads on it, takes some or puts some down in the middle of that finds what lies there then', () => {
+  const page = open(APART, { cast: [someone('a'), someone('b', 1100, B[1])] });
+  asIfSince(page, page.wall - AGO); page.play(1000);
+  const ledge = world.discoverLedges().find(({ id }) => id === 'a:top'), x = 420, lay = hooks.weather.depthAt(ledge, x);
+  assert.ok(lay > 0.5);
+  assert.equal(hooks.weather.take(ledge, x, 0.5), 0.5);
+  assert.ok(Math.abs(hooks.weather.depthAt(ledge, x) - lay + 0.5) < 1e-9);
+  assert.ok(hooks.weather.put(ledge, x, 1) > 0.9);
+  for (const me of page.cast) me.x += 60;
+  page.play(1000);
+  assert.ok(hooks.weather.depthAt(ledge, x) > lay);
+  assert.deepEqual(page.errors, []);
+});
+
+test('the frames of that moment are not taken for a page that is slow', () => {
+  const page = open(APART, { busy: 40 });
+  asIfSince(page, page.wall - AGO); page.play(lasts);
+  page.busy = 1; page.play(5 * SECOND);
+  assert.ok(many(page) > 50, `${many(page)} flakes`);
 });
 
 test('destroy gives everything back, also a second time, and leaves what isn\'t its own', () => {
@@ -1027,6 +1320,13 @@ test('where windows leave nothing to see of it, it snows no flakes, asks for no 
   // And so is the next one, asked for while that one still falls.
   page.snow(); page.play(5 * SECOND, 100);
   assert.ok(flakes(page) > 0, `the second time: ${flakes(page)}`);
+  // And one that is asked for as if it had begun a while ago: its first moments are those after somebody asked. Whoever only hears of it has none.
+  for (const settles of [true, false]) {
+    page.play(20 * SECOND, 100);
+    assert.equal(many(page), 0);
+    asIfSince(page, page.wall - AGO - (settles ? 0 : 7), settles); page.play(5 * SECOND, 100);
+    assert.equal(flakes(page) > 0, settles, `asked for here: ${settles}, ${flakes(page)}`);
+  }
 });
 function nextOften() { for (let wall = NOON; ; wall += MINUTE) { const next = shower(wall, 'often', 0); if (next) return next.start; } }
 
@@ -1080,17 +1380,17 @@ test('a flake of a big snowfall costs a page no more to draw than one of an ordi
 test('while snow only lies nothing is made that has to be cleaned up', () => {
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc'), page = open(APART, { cast: [someone('bit')] });
-  page.snow(); page.pass(5 * MINUTE); page.play(20 * SECOND);
+  page.snow({ more: 2 }); page.pass(5 * MINUTE); page.play(20 * SECOND);
   assert.equal(page.weather.level(), 'still');
   page.ctx.keeps = false;
   Object.assign(page.ctx, { save() {}, restore() {}, fillRect() {}, drawImage() {} });    // (what it writes down isn't the weather's)
   const { weather } = page, quiet = frames => { for (let i = 0; i < frames; i++) { weather.step(at); weather.drawBehind(at); weather.drawFeet(at); weather.drawFront(at); } };
   const at = 1e6;                                          // (always the same moment: no number is made for it)
   quiet(20000);
-  // (The least of several tries: the compiler takes some now and then. What stays is a few times of day: 88 to 122 bytes, from one run to the next.)
+  // (The least of several tries: the compiler takes some now and then. What stays is a few times of day: 130 to 144 bytes, from one run to the next. An empty list more in every frame is about 30.)
   let each = Infinity;
-  for (let i = 0; i < 40 && each >= 140; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
-  assert.ok(each < 140, `${each.toFixed(0)} bytes a frame`);
+  for (let i = 0; i < 40 && each >= 152; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
+  assert.ok(each < 152, `${each.toFixed(0)} bytes a frame`);
 });
 
 test('it reads the world once a frame at most: what the runtime has just read is enough, also for a host that tells everything anew each time', () => {

@@ -10,7 +10,7 @@ import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, fallDown } from './travel.js';
-import { discoverLedges, discoverWalls, planRoute, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
+import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
   floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
@@ -85,8 +85,9 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
 // (The scale LEAST counts in, apart.js: the surface's own, where that is smaller than everyone's.)
 const unitOn = geo => Math.min(env.S, geo.s ?? env.S);
 function inReach(me, cands) {
-  const from = me.anchor ? baseOf(me.anchor) : null;
-  return from ? cands.filter(c => baseOf(c.spot).id === from.id || planRoute(from, baseOf(c.spot), env.S, 3)) : cands;
+  if (!me.anchor) return cands;
+  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3);
+  return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
 // A place for its middle between lo and hi on a surface, { x, tight }, or null: where it has room for all of it beside the
@@ -219,8 +220,11 @@ export async function stepAside(g) {
   const { me } = g;
   const up = aloft(me), spot = up ? null : placeAside(me);
   stays(me, up || !!spot);
-  if (spot) await travelTo(spot, g);
-  else if (up && can(me, 'wander') && canWander(me)) await flyAround(g);
+  if (!spot) { if (up && can(me, 'wander') && canWander(me)) await flyAround(g); return; }
+  // (Cut short on its way, by a snowball that hits it, say, it may stand over somebody still: then it can be asked again.)
+  const { staysUntil } = me;
+  let there = false;
+  try { await travelTo(spot, g); there = true; } finally { if (!there && me.staysUntil === staysUntil) me.staysUntil = 0; }
 }
 export function placeAside(me) {
   const a = me.anchor, ledge = a && baseOf(a), geo = ledge?.geom();
@@ -364,7 +368,7 @@ export async function sleep(g, awake, how) {
   // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
   const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
   const own = play ? plays.sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
-  try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; }
+  try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; g.me.nextPicture = Infinity; }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
@@ -412,7 +416,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
     }
   }
   // Waking up: the cap goes up (or it comes back out), a blink, a stretch, and the bed goes away.
-  me.sleeping = false; p.breath = false; me.bob = 0;
+  me.sleeping = false; p.breath = false; me.bob = 0; me.nextPicture = Infinity;
   if (own) await own.wakeUp(g);
   if (nightcap) { p.armR = 'up'; await wait(250, g); p.capDown = false; }
   p.eyes = 'closed'; await wait(300, g);
@@ -686,12 +690,14 @@ export async function goHome(g) {
   me.alpha = 0; me.atHome = true; me.anchor = null;
 }
 
+// (The door is past the end of the floor, and whoever rests there is taken for lost, which ends its run: follow in runtime/index.js. One under way isn't.)
 export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
   if (!home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
+  me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
   me.alpha = 1;
   await travelTo({ ledge: FLOOR, dx: castleDoorX() - 30 * env.S, rest: 'stand' }, g);

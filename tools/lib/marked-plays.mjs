@@ -3,27 +3,30 @@
 //   marked(file, version)      the same file with a few squares of each picture in a color that nothing else has. Another version is
 //                              the same animation with other pictures. (Where a file has no room for so many colors, the last
 //                              pictures share one.)
-//   markedMoments(design, version)   one for each moment it has: { walk | fly, sleep, attack, idle }
+//   markedMoments(design, version)   one for each moment it has: { walk | fly, sleep, attack, idle, dance }
 //   picksOf(files)             { walk: id, … } of those that are picked for a moment
+//   isSwitched(moment)         whether those for it aren't picked, but on or off: now and then, and dancing
 //   stand(ids, run, options)   a runtime with these on the floor, nobody doing anything by itself. run gets the live runtime with:
 //     seen(id)                 the pictures on the canvas now, ['walk 1.0', …]: the moment, the version and the number of the picture
-//     begin(id, moment)        it does that now. { over, answer, x }: whether it is over, what came of it, where it was going
+//     begin(id, moment, { name })   it does that now (name: the id of the animation, for one that is switched). { over, answer, x }:
+//                              whether it is over, what came of it, where it was going
 //     told(id)                 its `own` changes so far
 //     broken(id, animation, how)   from now on that animation throws: 'asked' whenever the companion looks at it, 'drawn' only while
-//                              its picture is drawn. (Not where it is only laid in: what a file has in it can't throw there.) Answers a function that makes it whole again
+//                              its picture is drawn, or measured in a duel just before that. (Not where it is only laid in: what a file has in it can't throw there.) Answers a function that makes it whole again
 //     looksLike(me)            how it stands there, in words that can be compared: size, turn, pose, colors, where its feet are
 import { design as read, startLive } from '../live-runtime.mjs';
 import { asDrawing } from '../../engine/block.js';
 import { playName } from '../../engine/play-pictures.js';
 import { cleanAnimation } from '../../engine/own-file.js';
+import { isSwitched } from '../../engine/play-moments.js';
 import { PAINT_LETTERS } from '../../engine/design-check.js';
 import { travelTo } from '../../engine/travel.js';
 import { FLOOR } from '../../engine/world.js';
 import { momentsOf } from './our-plays.mjs';
 
-export { read };
+export { isSwitched, read };
 export const WIDE = 1200, HIGH = 800;
-const NUMBER = { walk: 1, fly: 2, sleep: 3, attack: 4, idle: 5 }, marks = new Map();                 // color -> what it stands for
+const NUMBER = { walk: 1, fly: 2, sleep: 3, attack: 4, idle: 5, dance: 6 }, marks = new Map();                 // color -> what it stands for
 const MOST_COLORS = 32;                                      // (in one file: engine/own-file.js)
 const hex = (n, digits) => n.toString(16).padStart(digits, '0');
 
@@ -41,7 +44,7 @@ export function marked(file, version = 1) {
   return { colors: got.colors, follows: got.follows, on: got.on, play: got.play };
 }
 export const markedMoments = (design, version = 1) => Object.fromEntries(Object.entries(momentsOf(design)).map(([as, file]) => [as, marked(file, version)]));
-export const picksOf = files => Object.fromEntries(Object.values(files).filter(({ play }) => play.as !== 'idle').map(({ play }) => [play.as, play.id]));
+export const picksOf = files => Object.fromEntries(Object.values(files).filter(({ play }) => !isSwitched(play.as)).map(({ play }) => [play.as, play.id]));
 export const renamed = (file, name = `${file.play.name} again`) => ({ ...file, play: { ...file.play, name } });
 
 // What a companion keeps in its pose that says nothing about an animation: where its eyes go, its breath, how far its legs were.
@@ -50,10 +53,12 @@ const plain = value => (typeof value === 'function' ? 'a function' : typeof valu
 
 // Whether it is laid in just now: that also happens where another one has thrown and is taken out.
 const LAYS = /runtime\/(own|follow-own)\.js/;
-function laying() {
+// Whether the two of a duel are being kept apart: that looks at the picture first, and then it's drawn as it was kept.
+const APART = /engine\/bodies\.js/;
+function within(files) {
   const { stackTraceLimit } = Error;
   Error.stackTraceLimit = 60;
-  try { return LAYS.test(new Error().stack); } finally { Error.stackTraceLimit = stackTraceLimit; }
+  try { return files.test(new Error().stack); } finally { Error.stackTraceLimit = stackTraceLimit; }
 }
 
 export async function stand(ids, run, { designs = {}, options = {}, throws = false, ...more } = {}) {
@@ -62,7 +67,7 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
   let drawing = false, gone = false, calls = 0;
   for (const name of ['setOwn', 'setSkins', 'setCompanion', 'replaceDesign']) { const real = runtime[name]; runtime[name] = (...args) => { calls++; try { return real(...args); } finally { calls--; } }; }
   runtime.on('draw', () => { drawing = true; });
-  runtime.on('frame', () => { drawing = false; });
+  runtime.on('frame', () => { drawing = false; for (const id of ids) delete all[id]?.pose.anew; });   // (one can be sent off meanwhile)
   const watched = promise => { const it = { over: false, answer: null }; promise.then(answer => { it.over = true; it.answer = answer; }, error => { it.over = true; it.answer = String(error); }); return it; };
   const page = { ...live,
     async stop() { if (!gone) { gone = true; await live.stop(); } },
@@ -80,13 +85,15 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
     },
     broken(id, animation, how = 'asked') {
       const { design } = all[id], play = design.plays.find(({ id: which }) => which === animation);
+      if (how === 'drawn') all[id].pose.anew = true;         // (its drawing is kept while its pose stays the same: companion.js)
       let on = true;
-      const say = () => { if (on && !calls && (how === 'asked' || drawing) && !laying()) throw new Error(`broken when ${how}`); };
-      const spoil = (it, key) => { const value = it[key]; Object.defineProperty(it, key, { configurable: true, enumerable: true, get() { say(); return value; } }); };
+      const say = () => { if (on && !calls && (how === 'asked' || drawing || within(APART)) && !within(LAYS)) throw new Error(`broken when ${how}`); };
+      const quietly = ask => { calls++; try { return ask(); } finally { calls--; } };       // (one that was broken before)
+      const spoil = (it, key) => { const value = quietly(() => it[key]); Object.defineProperty(it, key, { configurable: true, enumerable: true, get() { say(); return value; } }); };
       if (how === 'asked') spoil(play, 'steps');
       else {
         const { body } = asDrawing(design), looks = (play.view === 'side' ? body.side : body).variants;
-        for (const look of new Set(play.steps.map(([one]) => one))) spoil(looks[look], 'art');
+        for (const look of new Set(quietly(() => play.steps).map(([one]) => one))) spoil(looks[look], 'art');
       }
       return () => { on = false; };
     },

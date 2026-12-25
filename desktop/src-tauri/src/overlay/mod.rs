@@ -68,8 +68,9 @@ const MARGIN: f64 = 2.0;
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
 /// exactly makes Windows report a full-screen app (`SHQueryUserNotificationState` says busy,
 /// so notifications are held back); one pixel less avoids that. That row is taskbar, which the
-/// companions only stand on.
-const INSET: i32 = 1;
+/// companions only stand on. macOS has nothing of the kind, and without a Dock at the bottom they stand on the very
+/// edge of the screen, so there none is.
+const INSET: i32 = if cfg!(windows) { 1 } else { 0 };
 
 /// The cursor's moves over an overlay that ignores the mouse reach its page at most this often.
 const FEED_EVERY: Duration = Duration::from_millis(33);
@@ -86,6 +87,9 @@ pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 /// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
 const WEATHER: &str = "weather";
 const WEATHER_BALLS: &str = "weather.balls";
+/// The size of everybody on screen, and the app's own until one is chosen (desktop/app/store.js).
+const SIZE: &str = "desktop.size";
+const APP_SIZE: f64 = 3.0;
 /// Each system's default for it, or `None` where there is no switch (full screen always hides
 /// and pauses). macOS: on, since people work in full-screen apps there; Windows: no switch yet
 /// (full screen there is mostly games and videos).
@@ -160,7 +164,7 @@ pub enum Halves {
 /// - `COMPANIONS_DEBUG_COMPANIONS`: who is on screen per monitor, primary first, monitors
 ///   separated by `;` (for example `clawd,chrome,terminal,explorer;chrome`).
 /// - `COMPANIONS_POLL_MS`: how often the tracker samples the cursor (default 8 ms).
-/// - `COMPANIONS_INSET`: pixels left uncovered at each monitor's bottom edge (default 1).
+/// - `COMPANIONS_INSET`: pixels left uncovered at each monitor's bottom edge (default 1 on Windows, 0 on macOS).
 /// - `COMPANIONS_DEBUG_FPS`: another frame-rate cap than the page's 60 (for measurements).
 /// - `COMPANIONS_DEBUG_SPLIT`: `1` shows every monitor as two overlays (left and right half), or a
 ///   file path: split while that file exists (`left` or `right` in it: only that half).
@@ -770,6 +774,30 @@ impl Snowballs {
     }
 }
 
+/// The sizes a person chose, as the pages save them (desktop/app/store.js, `companion.<id>` in runtime/index.js): the one for
+/// everybody and what each companion has more or less than that. Places inside windows are measured for the smallest on screen.
+#[derive(Debug, Default)]
+struct Sizes {
+    all: Option<f64>,
+    own: BTreeMap<String, f64>,
+}
+
+impl Sizes {
+    fn set(&mut self, key: &str, value: &str) {
+        if key == SIZE {
+            self.all = value.parse().ok().filter(|s: &f64| s.is_finite() && *s > 0.0);
+        } else if let Some(id) = key.strip_prefix("companion.") {
+            let own = serde_json::from_str::<serde_json::Value>(value).ok().and_then(|v| v.get("size")?.as_f64()).unwrap_or_default();
+            self.own.insert(id.to_string(), own);
+        }
+    }
+
+    fn smallest(&self, on_screen: &[String]) -> f64 {
+        let own = on_screen.iter().map(|id| self.own.get(id).copied().unwrap_or_default());
+        self.all.unwrap_or(APP_SIZE) + own.reduce(f64::min).unwrap_or_default()
+    }
+}
+
 struct State {
     overlays: Vec<Overlay>,
     pause: Pause,
@@ -780,6 +808,7 @@ struct State {
     moved_at: Instant,
     work: work::Work,
     snowballs: Snowballs,
+    sizes: Sizes,
     cast: Cast,
     rng: Rng,
     /// The press that is down, and what is in the hand.
@@ -846,6 +875,7 @@ impl Overlays {
             moved_at: Instant::now(),
             work: work::Work::new(Instant::now()),
             snowballs: Snowballs::default(),
+            sizes: Sizes::default(),
             hand: press::Hand::default(),
             pages: 0,
             cast,
@@ -901,6 +931,7 @@ impl Overlays {
         {
             let mut st = self.shared.lock();
             st.snowballs.set(key, Some(value));
+            st.sizes.set(key, value);
             for o in st.overlays.iter().filter(|o| o.label != from) {
                 o.send(HostEvent::Stored { key: key.to_string(), value: value.to_string() });
             }
@@ -1281,9 +1312,11 @@ impl Shared {
     }
 
     /// Spots inside apps are looked for only while someone is on screen and nothing pauses
-    /// them, less often on battery: the finder hears it at once.
+    /// them, less often on battery, and measured for the smallest of them: the finder hears it at once.
     fn sync_apps(&self, st: &State) {
-        let pace = apps_pace(st.cast.ids().is_empty(), st.pause.any(), st.power.mode);
+        let on_screen = st.cast.ids();
+        self.apps.set_size(st.sizes.smallest(&on_screen));
+        let pace = apps_pace(on_screen.is_empty(), st.pause.any(), st.power.mode);
         if self.apps.set_pace(pace) {
             self.log(json!({ "kind": "apps", "pace": pace }));
         }
@@ -1621,6 +1654,8 @@ fn page_regions(shared: &Shared, label: &str, which: (u64, u64, u64), regions: &
     if !o.lease.renew(which, boxes, now) || same {
         return Ok(Vec::new()); // (overtaken, or only that the page still lives)
     }
+    shared.apps.set_bodies(st.overlays.iter().flat_map(|o| o.lease.boxes()).copied().collect());
+    let o = &st.overlays[i];
     if shared.logging() && !shared.config.measure {
         // Of each companion (or thing) all its parts.
         let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
@@ -1799,6 +1834,22 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn places_are_measured_for_the_smallest_on_screen() {
+        let (mut sizes, both) = (Sizes::default(), ["bit".to_string(), "clawd".to_string()]);
+        assert_eq!((sizes.smallest(&[]), sizes.smallest(&both)), (APP_SIZE, APP_SIZE));
+        sizes.set("desktop.size", "5");
+        sizes.set("companion.clawd", r#"{"skin":"gold","size":-2}"#);
+        sizes.set("companion.duck", r#"{"size":-3}"#);
+        assert_eq!((sizes.smallest(&both), sizes.smallest(&both[..1]), sizes.smallest(&[])), (3.0, 5.0, 5.0));
+        // All of them larger; and what can't be read counts as nothing chosen.
+        sizes.set("companion.clawd", r#"{"size":1}"#);
+        assert_eq!(sizes.smallest(&both[1..]), 6.0);
+        sizes.set("companion.clawd", "[");
+        sizes.set("desktop.size", "big");
+        assert_eq!(sizes.smallest(&both), APP_SIZE);
+    }
 
     #[test]
     fn a_press_somewhere_is_input_that_no_move_of_the_cursor_explains() {

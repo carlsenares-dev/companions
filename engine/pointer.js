@@ -10,7 +10,7 @@
 //   it moved with purpose (fast and straight, going somewhere): then every play stops at once, and
 //   none starts. A companion never goes where the pointer is (only beside it, keeping clear, so the
 //   pointer never ends up over it), so it never takes a click meant for what's under the pointer.
-//   (A few times in a snowfall a snowball bursts beside the tip of one that rests, with rules of its own: engine/weather/teasing.js.)
+//   (A few times in a snowfall a snowball bursts right beside its tip, with rules of its own: engine/weather/teasing.js.)
 //
 // The runtime feeds it every input signal (pointerInput); what it keeps is a few numbers and the
 // last two seconds of where the pointer went, so it costs nothing while nobody plays. Abilities use
@@ -19,7 +19,7 @@
 // its own ("pointer" in its "moves": an ability with `pointer: { play(g, { shown }), reach, again }`).
 
 import { clockNow } from './clock.js';
-import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, Cancelled } from './core.js';
+import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Cancelled } from './core.js';
 import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
 import { unseen } from './cover.js';
@@ -213,10 +213,7 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
 const taken = (me, x, y) => cast.some(o => o !== me && o.alpha > 0.5 && [o, o.dest && spotPoint(o, o.dest)]
   .some(q => q && Math.abs(q.y - y) < 2 * me.s && Math.abs(q.x - x) < 0.8 * (halfWidth(me) + halfWidth(o))));
 
-// A run token for a part of a move that stop() can cut short: g's own (its companion, its tempo),
-// but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
-// catches that and goes on with g (chase does: it stops where it is).
-export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+export { stoppable };
 
 // A script for a few who do something with each other, over for all of them as soon as one is taken away
 // (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so

@@ -21,9 +21,6 @@ const PAGE: &str = "app/overlay.html";
 
 /// Logical pixels trimmed from both ends of a window's top edge: nobody sits on a rounded corner.
 const EDGE_INSET: f64 = 4.0;
-/// The floor stays at least this many page pixels above the overlay's bottom (system::to_world's
-/// margin).
-const FLOOR_MARGIN: f64 = 2.0;
 
 /// How long the page of an overlay that is taken down has to finish with what was in the hand there.
 const FINISHES: Duration = Duration::from_millis(150);
@@ -65,6 +62,9 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         for key in [super::WEATHER, super::WEATHER_BALLS] {
             let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(key));
             st.snowballs.set(key, saved.as_deref());
+        }
+        for (key, value) in app.try_state::<crate::settings::Settings>().map(|s| s.values()).unwrap_or_default() {
+            st.sizes.set(&key, &value);
         }
     }
     rebuild(&shared, app)?;
@@ -381,7 +381,7 @@ pub(super) fn world_for(o: &Overlay, snapshot: &Snapshot) -> Option<World> {
     let mut world = system::to_world_in(snapshot, &o.monitor.id, EDGE_INSET * o.pixel_scale(), s)?;
     world.viewport.width = f64::from(o.area.width()) / s;
     world.viewport.height = f64::from(o.area.height()) / s;
-    world.floor.y = world.floor.y.min((world.viewport.height - FLOOR_MARGIN).max(0.0));
+    world.floor.y = world.floor.y.min(world.viewport.height);
     Some(world)
 }
 
@@ -524,8 +524,11 @@ mod tests {
             active: None,
             fullscreen: vec!["L".into()],
             spots: Vec::new(),
+            by_hand: false,
             web: Vec::new(),
             over: Vec::new(),
+            widgets: Vec::new(),
+            desktops: Vec::new(),
         }
     }
 
@@ -560,12 +563,12 @@ mod tests {
         assert_eq!(world.viewport.width, 1536.0);
         assert!((world.viewport.height - 1079.0 / 1.25).abs() < 1e-9);
         assert_eq!(world.floor.y, 816.0);
-        // Without a taskbar the floor stays above the window's bottom.
+        // Without a taskbar the floor is the window's bottom.
         let mut bare = snap.clone();
         bare.taskbars.clear();
         bare.monitors[0].work = bare.monitors[0].bounds;
         let world = world_for(&o, &bare).unwrap();
-        assert!(world.floor.y <= world.viewport.height - FLOOR_MARGIN);
+        assert_eq!(world.floor.y, world.viewport.height);
     }
 
     #[test]

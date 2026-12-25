@@ -120,6 +120,37 @@ test('put away and back again, on the same place or another, and pulled half off
   rests(page, 5 * MINUTE); nothingGrew(line(page), left, 'and back');
 });
 
+// The number of the column that lies there now: the same snow has the same number.
+const columnAt = (page, x, { first, x0 } = page.heap('a')) => first + Math.floor((x - x0) / S + 0.01);
+test('dragged over a side of the screen, where its edge is cut off, and back: nothing grows, and what is on it stays where it is on it', () => {
+  for (const x of [-700, 900]) for (const steps of [30, 1]) {
+    const what = `${x} in ${steps}`, page = snowed(ALONE, { ms: 10 * MINUTE, cut: true }), had = page.heap('a').n, at = (x < 0 ? A[2] : A[0]) - Math.sign(x) * 200, one = columnAt(page, at);
+    let before = line(page);
+    for (const [way, there] of [['off', part => x * part], ['and back', part => x - x * part]]) {
+      drags(page, part => ({ a: shift(A, there(part)) }), steps);
+      const now = line(page);
+      assert.ok(way === 'off' ? now.size < had : now.size === had, `${what}, ${way}: ${now.size} columns of ${had}`);
+      assert.ok(all(now) > 5, `${what}, ${way}: with snow on it`);
+      assert.equal(columnAt(page, at + there(1)), one, `${what}, ${way}: the same snow in the same place on it`);
+      for (const [c, high] of now) assert.ok(high <= (before.get(c) ?? 0) + NEAR, `${what}, ${way}: ${high} on column ${c}, not ${before.get(c) ?? 0}`);
+      rests(page, 5 * MINUTE); nothingGrew(line(page), now, `${what}, ${way}, and left there`);
+      before = line(page);
+    }
+  }
+});
+
+test('past the right side of the screen, made larger or smaller by its upper left corner: its snow stays where it is on the screen', () => {
+  const out = [700, 200, 1900, 600];
+  for (const [dx, dy] of [[-200, -60], [200, 60], [-200, 0], [200, 0]]) {
+    const page = snowed({ a: out }, { ms: 10 * MINUTE, cut: true }), before = line(page), one = columnAt(page, 1200);
+    see(page, { a: [out[0] + dx, out[1] + dy, out[2], out[3]] });
+    const now = line(page);
+    assert.equal(columnAt(page, 1200), one, `by ${dx}, ${dy}`);
+    assert.ok(all(now) > 5);
+    for (const [c, high] of now) assert.ok(high <= (before.get(c) ?? 0) + NEAR, `by ${dx}, ${dy}: ${high} on column ${c}, not ${before.get(c) ?? 0}`);
+  }
+});
+
 // (As macOS's Stage Manager does it: whatever goes to the strip at the side is gone at once, and what comes from there appears small and grows to its size in half a second.)
 const SMALL = [8, 300, 276, 522], BIG = [230, 120, 1270, 690];
 const comes = (page, id, others = {}, to = BIG) => { let fell = 0; for (let i = 0; i <= 30; i++) { see(page, { ...others, [id]: SMALL.map((v, k) => Math.round(v + (to[k] - v) * i / 30)) }); fell += page.fell.splice(0).filter(({ y }) => y).length; if (i % 15 === 14) snow.advance(page.field, page.field.at + 250, ASKED, page.wet ? page.field.at : 0); } return fell; };
@@ -309,8 +340,8 @@ test('when it snows again it lies there like anywhere else: half an hour later o
   }
 });
 
-test('a page that begins after the shower has no snow, and one that begins in it has it on the windows as they are', async () => {
-  for (const [since, some] of [[3 * MINUTE, true], [7 * MINUTE, false]]) {
+test('a page that begins in a shower somebody asked for, or after it, has its snow on the windows as they are, for as long as that lies', async () => {
+  for (const [since, some] of [[3 * MINUTE, true], [7 * MINUTE, true], [40 * MINUTE, true], [61 * MINUTE, false]]) {
     const page = await weather(ALONE, WIDE);
     try { page.set({ started: page.wall - since }); page.play(SECOND); assert.equal(page.sum('a') > 50, some, `${page.sum('a')} units, ${since} ms after it began`); } finally { page.close(); }
   }
