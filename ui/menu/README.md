@@ -112,7 +112,8 @@ page leaves it a place and asks nothing of it.
 - **Trying on:** `does.tryOn({ id, skin })`, `{ id, outfit: { head } }`, `{ id, parachute: { color } }` while the pointer or the focus is on
   a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null)` when it leaves (`onpointerleave`, `onfocusout`). Nothing is saved, and the
   short waits are in there.
-- **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
+- **Playing:** `does.play(id, key, { with }, design)` with a key of `runtime.showMe.list(id)`; a second time ends it. `design`: another one that
+  companion has in the picture for as long as it plays (one of a person's own animations, whether it's chosen or not). It resolves to
   `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
   can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
   way: `runtime.ready([id])` brings them.
@@ -135,7 +136,7 @@ page of its own, and so is the same step with something else in it. The step `ap
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
 `does.lay(tree)` with the class `pop` and `data-opener`, the key of its button, while `place.pop` is that key; `does.pop(key)` opens it.
 
-**Locked:** `sw`, `check` and `btn` take `locked: 'Nobody on screen can'`. It's pale and says why, with the pointer on it and when it's clicked.
+**Locked:** `sw`, `check` and `btn` take `locked: 'Nobody on screen can'`, and an item of `more` has it as its third. It's pale and says why, with the pointer on it and when it's clicked.
 Say why whenever something can't be done; leave out only what this host doesn't have.
 
 ## An editor, and what is a person's own
@@ -147,6 +148,9 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   `cardFacts(me, maker)` everything it shows, for `part`.
 - `around.ownSkins` (`ui/skins-menu.js`): skins of one's own. `about(me)` is plain data: the skins, the lines under them with their buttons,
   and the way to a new one; `null` for a companion that can have none.
+- `around.ownMoves` (`ui/menu/own-moves.js`): animations of one's own, with `drawing.animations`. `about(me)` is plain data: what there is to say
+  about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
+  over them, and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the

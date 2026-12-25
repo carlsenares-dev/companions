@@ -18,11 +18,14 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 // ctx: { made, runtime, container, undo (undo.js), redraw(), show(id) opens a companion's page, showMake() the
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
-//   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null,
+//   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null, moves() the one for
+//   animations (menu/own-moves.js), or null,
 //   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, or "make",
 //   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
 //   named(fileName) → a promise of the app that a file stands for, or of null }. Without apps the last two are null.
 // did(change): one was deleted here, for a menu whose Undo knows such changes (ui/menu/history.js), or nothing.
+// held() → a function that says whether the keyboard's focus is still where it was then (focus.js). colored(id): what somebody has colored on
+// that one and not used yet (drawing.js), or nothing.
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
@@ -304,10 +307,10 @@ export function createMadeMenu(ctx) {
   }
 
   // ---------- deleting, and what was deleted ----------
-  const itsSkins = () => ctx.skins?.() ?? null;
-  const bin = createDeleted({ made, runtime, redraw, during, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, skins: itsSkins,
+  const itsSkins = () => ctx.skins?.() ?? null, itsMoves = () => ctx.moves?.() ?? null;
+  const bin = createDeleted({ made, runtime, redraw, during, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, skins: itsSkins, moves: itsMoves,
     isBack(row, back, isHere) {
-      if (row.kind) return itsSkins()?.isBack(row, back, isHere) ?? false;
+      if (row.kind) return (row.kind === 'companion-skin' ? itsSkins() : itsMoves())?.isBack(row, back, isHere) ?? false;
       const { id, rev, name } = row;
       if (rev === null && !all[back.id]) return false;         // (an unfinished one of its own: it's further up on this page)
       if (rev !== null) {
@@ -340,13 +343,17 @@ export function createMadeMenu(ctx) {
     return answer;
   }
   const remove = during(async (id, byKey) => {
-    const name = nameOf(id), answer = await takeAway(id, name);
+    const name = nameOf(id), isStill = ctx.held?.(), answer = await takeAway(id, name), isMoved = isStill?.() === false;
     if (answer.refused) { changed(id, answer); return; }
     // (Deleted once more it has its row again, too. What failed is said there.)
     const isGone = () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over;
-    ctx.did?.({ name: t('frame.delete', { name }), untouched: isBack => (isBack ? !!all[id] : isGone()), back: () => bringBack(id), again: () => takeAway(id, name) });
+    // (Redo deletes it only as it came back: what was colored or changed on it since stays.)
+    let was = null;
+    const looks = () => JSON.stringify([made.get(id)?.rev, ctx.colored?.(id)]);
+    ctx.did?.({ name: t('frame.delete', { name }), untouched: isBack => (isBack ? !!all[id] && looks() === was : isGone()),
+      async back() { const how = await bringBack(id); was = looks(); return how; }, again: () => takeAway(id, name) });
     ctx.leavePage(id);                       // (to the row with Undo)
-    if (byKey) ctx.goTo(`undo:${id}`);       // (from wherever the end of its page has put it)
+    if (byKey && !isMoved) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
   });
   function offerBack(gone) {
     const { id, name, failed, over } = gone;
@@ -439,6 +446,7 @@ export function createMadeMenu(ctx) {
       deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
     card: (me, coloring) => madeCard(cardOf(coloring), me),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
+    download,                                // (text, file): a file that this page gives away itself, for a host that saves none
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {
       if (state.opening) return;

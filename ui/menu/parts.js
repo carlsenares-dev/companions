@@ -40,10 +40,11 @@ export function value(does, { focus, label, options, now, pick }) {
   option === mine ? icon('check') : h('i'), h('b', { lang: option[3] }, option[1]), option[2] ? h('span', {}, option[2]) : null))));
   return h('button', { ...props, class: 'value', 'aria-label': `${label}: ${mine?.[1] ?? ''}` }, h('span', { lang: mine?.[3] }, mine?.[1] ?? ''), icon('choose'));
 }
-// Three dots with what else can be done with one thing. items: [its name, what it does], null for a line.
+// Three dots with what else can be done with one thing. items: [its name, what it does (byKey), why it can't be done now, if so], null for
+// a line.
 export function more(does, { focus, label, items }) {
   const { open, props } = opener(does, focus);
-  if (open) pop(does, focus, label, false, items.map((item, i) => (item === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: item[0], role: 'menuitem', tabindex: '-1', onclick: () => { does.pop(null); item[1](); } }, h('i'), h('b', {}, item[0])))));
+  if (open) pop(does, focus, label, false, items.map((item, i) => (item === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: item[0], role: 'menuitem', tabindex: '-1', ...lock(item[2]), onclick: event => { does.pop(null); if (!item[2]) item[1](event.detail === 0); } }, h('i'), h('b', {}, item[0])))));
   return h('button', { ...props, class: 'dots', 'aria-label': label }, icon('more'));
 }
 

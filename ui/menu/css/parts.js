@@ -49,6 +49,9 @@ export default `
 & .pop .on b { font-weight: var(--heavy); }
 & .pop button > span:last-child { color: var(--ink-3); font-size: var(--text-mid); }
 & .pop hr { height: 1px; margin: var(--space-1) var(--space-2); background: var(--rule); border: 0; }
+& .pop button[aria-disabled="true"] b { color: var(--ink-3); }
+& .dots { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--corner); color: var(--plate-ink); }
+& .dots:hover, & .dots[aria-expanded="true"] { background: var(--hover); }
 & .popover { z-index: 5; inset-inline-end: 0; top: 30px; min-width: 140px; }
 & .popover button { display: block; width: 100%; min-height: var(--control-high); padding: 0 var(--space-3); border-radius: var(--corner); text-align: start; }
 & :is(.pop, .popover) button:is(:hover, :focus) { background: var(--hover); outline: none; }

@@ -12,7 +12,7 @@ import { tracked, unnamed } from '../app/tracked.js';
 mock.timers.enable({ apis: ['setTimeout'] });
 const [A, B, C] = [1, 2, 3].map(madeId), KINDS = { skins: 'companion-skin', animations: 'companion-animation' };
 // What changes nothing somebody could lose, or says for itself what isn't kept (keep, flush), or can stay open for as long as somebody likes (saveFile).
-const NOT = ['ready', 'canHave', 'whose', 'noMore', 'counts', 'list', 'open', 'keep', 'beforeUse', 'unfinished', 'unsent', 'flush', 'on', 'canSave', 'saveFile'];
+const NOT = ['ready', 'canHave', 'whose', 'noMore', 'counts', 'list', 'unreadable', 'byItself', 'open', 'keep', 'beforeUse', 'unfinished', 'unsent', 'flush', 'on', 'canSave', 'saveFile'];
 
 async function start(kind, files) {
   const world = skinWindows();

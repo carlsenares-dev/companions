@@ -480,6 +480,15 @@ test('another size of the picture: they are drawn for it and stand in their plac
   assert.deepEqual(feet(me('bit')), [293, 184]);
 });
 
+test('a friend that comes along takes part: whoever climbs onto it stands on it for a while', async t => {
+  const { put, shows, me, step, play } = await open(t);
+  put(design('snail'));
+  await shows('wide', ['snail']); await step(20);
+  let onIt = 0;
+  assert.equal((await play('snail', 'hitchhike', {}, () => { const friend = me('bit'), snail = me('snail'); if (friend && Math.abs(friend.x - snail.x) < 20 && snail.y < friend.y - 20) onIt++; })).played, true);
+  assert.ok(onIt > 60, `${onIt}`);
+});
+
 test('the friends that come along are there, and so are the moves they come for', () => {
   for (const id of WITH_A_FRIEND) assert.ok(existsSync(new URL(`../engine/abilities/${id}.js`, import.meta.url)), id);
   assert.deepEqual([friendOf('bit'), friendOf('fox')], ['chrome', 'bit']);

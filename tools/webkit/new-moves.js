@@ -38,7 +38,7 @@ let me = await open('bit');
 await part('as tiles, without pictures', async () => {
   check('it opens, with its name', me.title(), me.title() === 'Bit' && me.on('tab:moves').getAttribute('aria-selected') === 'true' && !!me.one('.list .lit [data-item="bit"], .list .lit[data-item="bit"]'));
   const titles = me.all('.moves-of').map(node => node.dataset.part);
-  check('its groups stand in their order, and one without a move isn’t there', titles, titles.join() === ['editor.walk', 'editor.sleep', 'moves.travel', 'moves.free', 'moves.attacks', 'moves.basics'].map(key => STRINGS[key]).join());
+  check('its groups stand in their order', titles, titles.join() === ['editor.walk', 'editor.sleep', 'moves.travel', 'moves.free', 'editor.when.dance', 'moves.attacks', 'moves.basics'].map(key => STRINGS[key]).join());
   check('without pictures a tile has its sign and its name', me.shows().length, me.shows().length > 8 && !me.one('.still') && !me.one('.film') && me.shows().every(node => node.querySelector('.ic') && node.querySelector('.name').textContent.trim()));
   check('its file of pictures is asked for once', me.asked, me.asked.join() === 'bit');
   check('the basics are closed, and say what is on in them', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !me.on('does:lounge') && me.on('moves:basics').textContent.length > STRINGS['moves.basics'].length + 10);
@@ -155,10 +155,10 @@ await part('the only attack that is left', async () => {
 await part('as groups', async () => {
   me = await open('ares', { way: 'groups', size: [760, 532], on: ['bit', 'ares'] });
   const isOpen = () => me.all('.grouprow[aria-expanded="true"]').map(node => node.dataset.focus);
-  check('each group is a row that says what is on in it', me.on('moves:free').textContent, !isOpen().length && !me.shows().length && me.all('.grouprow').length === 6 && me.on('moves:free').querySelector('.count').textContent.length > 4 && !me.on('moves:walk').querySelector('.count'));
+  check('each group is a row that says what is on in it', me.on('moves:free').textContent, !isOpen().length && !me.shows().length && me.all('.grouprow').length === 7 && me.on('moves:free').querySelector('.count').textContent.length > 4 && !me.on('moves:walk').querySelector('.count'));
   await me.click('moves:travel'); await me.click('moves:attacks'); await pause(60);
-  const section = me.on('moves:attacks').closest('section');
-  check('one is open at a time, all of it in view', isOpen(), isOpen().join() === 'moves:attacks' && isIn(box(section), box(me.body())) && me.focus() === 'moves:attacks');
+  const its = box(me.on('moves:attacks').closest('section')), inner = box(me.body()), isWhole = isIn(its, inner), isFromTop = its.height > inner.height - 60 && its.top >= inner.top && its.top < inner.top + 40;
+  check('one is open at a time, all of it in view, or from its name on when it’s higher than the page', [isOpen(), its, inner], isOpen().join() === 'moves:attacks' && (isWhole || isFromTop) && me.focus() === 'moves:attacks');
   const mark = me.all('[data-focus^="does:attack."]')[0], count = me.on('moves:attacks').querySelector('.count').textContent;
   await me.click(mark); await pause(60);
   check('a check mark in it counts at once', `${count}, ${me.on('moves:attacks').querySelector('.count').textContent}`, count !== me.on('moves:attacks').querySelector('.count').textContent && isOpen().join() === 'moves:attacks');
@@ -187,7 +187,7 @@ await part('every size', async () => {
         if (box(me.on('level')).bottom > box(me.one('.tabs')).bottom - 2) wrong.push(`${at}: its Activity lies on the line`);
         if (way === 'groups' && new Set(boxes.map(({ left }) => left)).size !== (size[0] < 700 ? 1 : 2)) wrong.push(`${at}: ${size[0] < 700 ? 'more than one column' : 'not two columns'}`);
         for (const [i, move] of moves.entries()) {
-          const mark = move.querySelector('.check'), name = move.querySelector('.name > span') ?? move.querySelector('.name');
+          const mark = move.querySelector('.check'), name = move.querySelector('.name > span') ?? move.querySelector('.name') ?? move;
           if (boxes[i].left < inner.left - 1 || boxes[i].right > inner.right + 1) wrong.push(`${at}: ${move.textContent} is outside`);
           if (boxes.some((other, j) => j > i && boxes[i].left < other.right - 1 && other.left < boxes[i].right - 1 && boxes[i].top < other.bottom - 1 && other.top < boxes[i].bottom - 1)) wrong.push(`${at}: ${move.textContent} lies over another one`);
           if (name.scrollWidth > name.clientWidth + 1 && name.clientWidth) wrong.push(`${at}: ${move.textContent} is cut off`);
