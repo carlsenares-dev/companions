@@ -143,7 +143,7 @@ const KEPT = {
   hedgehog: /^pose\.form: \w+ -> (0|leaf|apple)$/,        // what sticks to its spines
   // (Letters it wears for good, all of them at once: one or two others are what a move left.)
   unread: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,           // its number, on the 35 cells of its belly
-  slime: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,            // what's in its tummy, 35 cells too
+  slime: /^pose\.swap: \S+ -> \{(.,){27}.\}$/,            // what's in its tummy, 28 cells
   robot: /^pose\.swap: \S+ -> \{([1-4Vv](,[1-4Vv])*)?\}$/,  // its battery (none while it's full) and its wheel
   'hermit-crab': /^pose\.swap: \S+ -> \{[1-7](,[1-7])*\}$/,  // the number its dice shows, when it lives in one
   clock: /^alarmDue: 0 -> true$/,                         // an alarm it was woken before: its next nap forgets it

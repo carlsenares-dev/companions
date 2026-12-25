@@ -5,14 +5,14 @@
 import { wait, animate } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, snapShape } from '../companion.js';
-import { apart, together, headTo, thingsTo, bubble, plop, GONE, UP } from './lochparts.js';
+import { apart, together, headTo, thingsTo, bubble, plop, HUMPS, GONE, UP } from './lochparts.js';
 
 const BREATH = 3600;             // ms from one breath to the next
 
 export default {
   label: 'Sleeps with only one hump out of the water',
   sleep: {
-    zeds: me => ({ x: me.x + me.face * 3 * me.s, y: me.y - 12 * me.s }),
+    zeds: me => ({ x: me.x + me.face * 2 * me.s, y: me.y - 10 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       setShape(me, 'normal', 'front');
@@ -29,7 +29,7 @@ export default {
       humps.catch(() => {});
       await headTo(g, GONE, 1500);
       await humps;
-      bubble(me, 3, 4);
+      bubble(me, 2, 4);
       await wait(600, g);
       loch.things = [];
       p.variant = 'hump';
@@ -40,7 +40,7 @@ export default {
     },
     sleeping(me, now) {
       me.sink = 0.07 * (1 - Math.cos((now - (me.humpAt ?? now)) / BREATH * Math.PI * 2)) / 2;
-      if (now > (me.bubbleAt ?? 0)) { me.bubbleAt = now + BREATH; bubble(me, 8, 2); }
+      if (now > (me.bubbleAt ?? 0)) { me.bubbleAt = now + BREATH; bubble(me, 5, 2); }
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose, loch = me.loch || apart(me);
@@ -49,9 +49,9 @@ export default {
         await headTo(g, GONE, 420);
         plop(me, 0);
         p.variant = 'neck'; p.eyes = 'closed';
-        loch.things = [{ item: 'humplet', at: -9, up: 0 }, { item: 'hump', at: -4, up: 0 }];
+        loch.things = HUMPS().map(h => ({ ...h, up: 0 }));
         await wait(260, g);
-        plop(me, 4, 0.5);
+        plop(me, 3, 0.5);
         await headTo(g, UP, 420);
         await thingsTo(g, loch, 1, { ms: 340, gap: 200 });
         await animate(320, g, t => { me.rot = 0.05 * Math.sin(t * Math.PI * 4) * (1 - t); });

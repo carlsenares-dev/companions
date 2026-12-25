@@ -12,7 +12,7 @@ import { refoldAs, bits } from './folding.js';
 
 const BEAT = [null, 'flymid', 'flydown', 'flymid'];
 const BEAT_MS = 85;              // a quarter of a wingbeat
-const SPEED = 30;                // its pixels a second
+const SPEED = 27;                // its pixels a second
 
 // Its wings at `now`, and how far the beat lifts it (its pixels).
 export const beating = (me, now, ms = BEAT_MS) => {

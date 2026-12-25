@@ -15,7 +15,7 @@ const naps = new WeakMap();
 export default {
   label: 'Asleep as a puddle',
   sleep: {
-    zeds: me => ({ x: me.x + 9 * me.s, y: me.y - 10 * me.s }),
+    zeds: me => ({ x: me.x + 7 * me.s, y: me.y - 8 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s, name = findOf(me);
       p.sit = false;
@@ -31,12 +31,12 @@ export default {
       }
       const down = melt(g, 800);
       down.catch(() => {});
-      if (nap.thing) await animate(800, g, t => { nap.thing.x = lerp(from.x, me.x, t); nap.thing.y = lerp(from.y + 2 * s, me.y - 5 * s, easeOut(t)); });
+      if (nap.thing) await animate(800, g, t => { nap.thing.x = lerp(from.x, me.x, t); nap.thing.y = lerp(from.y + 2 * s, me.y - 4 * s, easeOut(t)); });
       await down;
       nap.t0 = clockNow();
       nap.bubble = { kind: 'goobubble', owner: me, drawFront(now) {
         const k = ((now - nap.t0) % BREATH) / BREATH, r = 0.8 + 2.4 * Math.max(0, Math.sin(k * Math.PI * 2 - 0.5));
-        if (r > 1) blit(bubblePx(r), me.x + 6 * me.s, me.y - (4 + r) * me.s, me.s, now, me.look);
+        if (r > 1) blit(bubblePx(r), me.x + 5 * me.s, me.y - (3 + r) * me.s, me.s, now, me.look);
       } };
       props.add(nap.bubble);
     },
@@ -45,12 +45,12 @@ export default {
       const nap = naps.get(me);
       if (!nap?.thing) return;
       const t = (now - nap.t0) / 1000, s = me.s;
-      nap.thing.x = me.x + Math.sin(t * 0.7) * 3 * s; nap.thing.y = me.y - (Math.sin(t * 2.1) > 0 ? 5 : 4) * s;
+      nap.thing.x = me.x + Math.sin(t * 0.7) * 3 * s; nap.thing.y = me.y - (Math.sin(t * 2.1) > 0 ? 4 : 3) * s;
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose, nap = naps.get(me);
       try {
-        if (nap?.bubble) { drops(me, me.x + 6 * me.s, me.y - 7 * me.s, 5); props.delete(nap.bubble); }
+        if (nap?.bubble) { drops(me, me.x + 5 * me.s, me.y - 6 * me.s, 5); props.delete(nap.bubble); }
         p.eyes = 'wide';
         await wait(350, g);
         if (nap?.thing) {

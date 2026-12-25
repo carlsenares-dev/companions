@@ -621,7 +621,7 @@ test('a firm one is the same size in everything it does, one with sizes of its o
   assert.deepEqual(sizes(low, steps), [[11, 3], [11, 3], [11, 3], [11, 3], [10, 4], [9, 5], [9, 5]]);
   assert.deepEqual(sizes(made(drawing(BLOB)).design, steps), steps.map(k => [10 + k, 7 - k]), 'without any it goes as far as it always did');
   const sock = JSON.parse(readFileSync(new URL('../companions/odd-sock/design.json', import.meta.url)));
-  assert.deepEqual(sizes(sock, [2, 1, 0, -1]), [2, 1, 0, -1].map(k => [17 + k, 17 - k]), 'a companion of ours too');
+  assert.deepEqual(sizes(sock, [2, 1, 0, -1]), [2, 1, 0, -1].map(k => [13 + k, 13 - k]), 'a companion of ours too');
 });
 
 // ---------- what is found by itself ----------
@@ -689,7 +689,7 @@ test('an eye that is found is never larger than one can be, and looking for them
 });
 test('on our own companions the guesses are as often right as maker/guess.js says', t => {
   const got = measureGuesses(), right = Object.fromEntries(Object.entries(got).map(([what, { exact, near, wrong, none }]) => [what, [exact, near, wrong.length - none, none]]));
-  assert.deepEqual(right, { eyes: [69, 33, 31, 0], mouth: [15, 0, 0, 61], noMouth: [48, 0, 2, 0], legs: [90, 1, 8, 0], noLegs: [35, 0, 11, 0], arms: [19, 6, 1, 22], noArms: [95, 0, 2, 0], head: [65, 54, 16, 0] },
+  assert.deepEqual(right, { eyes: [65, 31, 37, 0], mouth: [17, 0, 0, 59], noMouth: [48, 0, 2, 0], legs: [90, 1, 8, 0], noLegs: [35, 0, 11, 0], arms: [19, 5, 1, 23], noArms: [95, 0, 2, 0], head: [67, 51, 17, 0] },
     'exact, within one square, wrong, not found: a new companion or a better guess changes them, here and in the head of maker/guess.js');
   t.diagnostic(JSON.stringify(right));
 });

@@ -65,7 +65,7 @@ export default {
         me.x = lerp(x0, end.x, k);
         me.y = lerp(lerp(y0, end.y, easeInOut(clamp(t * 1.15 - 0.075, 0, 1))), up, Math.pow(u, 0.8)) + Math.sin(t * Math.PI * 2 * waves) * 3 * s * u;
         me.rot = dir * (Math.PI * 2 * turns * k + 0.25 * Math.sin(t * 9) * u);
-        if (clockNow() > dust) { dust = clockNow() + 60; fx.emit({ kind: 'square', x: me.x - dir * 4 * s + rand(-3, 3) * s, y: me.y - rand(2, 9) * s, vx: -dir * rand(1, 5) * s, vy: rand(-2, 3) * s, life: rand(400, 700), size: rand(0.35, 0.65), color: pick(DUST), shrink: true, fade: 0.8 }); }
+        if (clockNow() > dust) { dust = clockNow() + 60; fx.emit({ kind: 'square', x: me.x - dir * 4 * s + rand(-3, 3) * s, y: me.y - rand(2, 7) * s, vx: -dir * rand(1, 5) * s, vy: rand(-2, 3) * s, life: rand(400, 700), size: rand(0.35, 0.65), color: pick(DUST), shrink: true, fade: 0.8 }); }
       });
       wind.blowing = false;
       // Tock. A small hop, and it's still.
