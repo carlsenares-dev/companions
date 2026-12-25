@@ -63,8 +63,9 @@ export const NAMES = {
   items: ['drink', 'file', 'swordUp', 'swordDiag', 'swordForward', 'berries', 'disc'],     // props.js
   arms: ['side', 'down', 'hold', 'reach', 'up', 'head', 'crossed', 'forward'],             // rig.js
   actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer', 'weather',   // catalog.js
-    'nap', 'bed', 'party.host', 'party.join', 'basketball.throw', 'basketball.catch', 'fight.duel', 'fight.evil',
-    'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse'],
+    'nap', 'bed', 'party.host', 'party.join', 'fight.duel', 'fight.evil',
+    'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse',
+    'basketball.throw', 'basketball.catch'],                                               // (no switches any more: in "does" they pass and mean nothing)
 };
 const LIMBS = ['arms', 'hands', 'legs', 'feet', 'armsR', 'handsR'];   // the colors of limbs, beside the letters (arms.js: the right arm's own)
 

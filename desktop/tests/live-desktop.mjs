@@ -373,9 +373,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     // Snow lies all along a window, and on the floor in the middle only.
     const snowAt = (x, y) => y < FLOOR.y || (x > 0.2 * W && x < 0.8 * W && !is('no snow lies on the floor'));
-    function makesOne() {
+    function makesOne(anywhere = false) {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
-      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes')) || isBare()) return;
+      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || (!anywhere && (far < 15 || far > 78)) || is('no ball ever comes') || (given && is('only one ball ever comes')) || isBare()) return;
       given++;
       const f = open.get(stack.at(-1));
       if (f && (is('every odd ball rolls together on the window') && given % 2 || is('every even ball rolls together on the window') && given % 2 === 0)) {
@@ -776,7 +776,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'go' && c) {
         const s = what.to === 'floor' ? FLOOR : world.surfaces.find(x => x.ownerId === what.to);
         say({ kind: 'go', id: what.id, to: what.to, found: Boolean(s) });
-        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800 });
+        // (It sees the pointer as it gets there, and goes down to that with the first ball.)
+        const downAgain = !given && c.id === 'robot' && is('off again at once with the first ball') && { then: () => trip(c, FLOOR, { then: () => makesOne(true) }) };
+        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800, ...(s !== FLOOR && downAgain) });
       }
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }

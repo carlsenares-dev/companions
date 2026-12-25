@@ -1,5 +1,5 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
-import { env, clamp, rand, pick, weighted, Cancelled, frame, startRun, tick } from '../engine/core.js';
+import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
@@ -711,31 +711,32 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // a little rarer than the things each companion does on its own, and rarer the calmer the
     // screen's level (and a host's gatherings option: gatherings() in activity.js). The time only
     // counts while someone awake on screen could play, and once it's due the game starts as soon as
-    // players are free. Who throws parties, joins them, shoots or catches comes from each companion's
-    // switches (catalog.js).
+    // players are free. Who throws parties and joins them comes from each companion's switches, who
+    // throws and catches files from what it is (catalog.js).
     const PLAY_FIRST = [3, 6], PLAY_EVERY = [6, 10];             // minutes, at normal activity
-    // The games those that pass ok() could play: a party with one of them as the host, or file
-    // basketball for a shooter and a catcher.
-    function games(ok) {
-      const list = [], hosts = cast.filter(me => ok(me) && can(me, 'party.host'));
-      if (hosts.length) list.push({ w: 0.8, go: () => startParty(pick(hosts)) });
-      const pairs = basketballPairs(me => ok(me) && !me.babies.length);
-      if (pairs.length) list.push({ w: 1, go: () => { const [a, b] = pick(pairs); runPair(a, b, together.basketball); } });
-      return list;
-    }
+    // The two take turns, a party first, so there are never more games than parties: nearly everybody can
+    // throw, and going by who is free just then a host who is busy would lose every turn. With nobody to
+    // throw a party its turns pass, so a game comes only every other time; with nobody to catch, all turns
+    // are the parties'.
+    const hosts = ok => cast.filter(me => ok(me) && can(me, 'party.host'));
+    const whoseTurn = (party, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !party)) ? 'ball' : 'party');
     function director(now) {
       const dt = Math.min(1000, now - (clocks.last ?? now));
       clocks.last = now;
       const P = together.partyOn();
       if (P) { for (const me of cast) if (me !== P.host && free(me) && joinsParty(me)) joinParty(me, P); return; }
       if (fightDirector(now, dt)) return;                      // a duel, or an evil one about: no games meanwhile
-      if (!alive || chatOpen || !games(playsAlong).length) return;
+      if (!alive || chatOpen) return;
+      const party = hosts(playsAlong).length > 0, ball = basketballPairs(playsAlong).length > 0;
+      if (!party && !ball) return;
       clocks.play += dt;
       if (clocks.play < clocks.playDue * gatherings().wait) return;
-      const game = weighted(games(me => joins(me)), game => game.w);
-      if (!game) return;                                       // due: it starts once players are free
-      Object.assign(clocks, { play: 0, playDue: minutes(PLAY_EVERY) });
-      game.go();
+      const turn = whoseTurn(party, ball), passes = turn === 'party' && !party;
+      const ready = passes ? [] : turn === 'party' ? hosts(me => joins(me)) : basketballPairs(me => joins(me));
+      if (!ready.length && !passes) return;                    // due: it starts once players are free
+      Object.assign(clocks, { play: 0, playDue: minutes(PLAY_EVERY), played: turn });
+      if (passes) return;
+      if (turn === 'party') startParty(pick(ready)); else runPair(...pick(ready), together.basketball);
     }
 
     // Fights now and then: a duel about once in 30 to 60 minutes while two that fight are on screen,
@@ -746,7 +747,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const FIGHT_EVERY = [30, 60], EVIL_EVERY = [110, 150];       // minutes, at normal activity
     const minutes = ([lo, hi]) => rand(lo, hi) * 60000;
     const clocks = { fight: 0, evil: 0, fightDue: minutes(FIGHT_EVERY), evilDue: minutes(EVIL_EVERY),
-      play: 0, playDue: minutes(PLAY_FIRST), last: null };
+      play: 0, playDue: minutes(PLAY_FIRST), played: null, last: null };   // (played: whose turn it was last, 'party' or 'ball')
     function fightDirector(now, dt) {
       // Switched off, an evil one is itself again at once, unless a Show me turned it: that plays out.
       if (!alive) for (const me of cast) if (me.evil && !showMe.of(me)) me.evil = null;
@@ -788,9 +789,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return evil.length > 0;
     }
 
-    // Every pair of a shooter and a catcher among the companions that pass ok().
-    const basketballPairs = (ok, list = cast) => list.flatMap(a => (ok(a) && can(a, 'basketball.throw')
-      ? list.filter(b => b !== a && ok(b) && can(b, 'basketball.catch')).map(b => [a, b]) : []));
+    // Every pair of one that throws and one that catches among the companions that pass ok(), none of them with babies.
+    function basketballPairs(ok) {
+      const able = cast.filter(me => ok(me) && !me.babies.length), catchers = able.filter(me => can(me, 'basketball.catch'));
+      return catchers.length ? able.filter(me => can(me, 'basketball.throw')).flatMap(a => catchers.filter(b => b !== a).map(b => [a, b])) : [];
+    }
 
 
     // Who takes a click at a point: the front one of which something can be seen there (clickable.js).
