@@ -864,6 +864,15 @@ mod tests {
             self.measure();
         }
 
+        /// Runs until it is noticed that something came or went, at most four seconds; whether it was.
+        fn notices(&mut self) -> bool {
+            self.cover.stirred = false;
+            (0..80).any(|_| {
+                self.passes(50);
+                self.cover.stirred
+            })
+        }
+
         /// The places on the line at `y`: from, to, and whether by hand. Without those that are only a guess.
         fn on(&self, y: i32) -> Vec<(i32, i32, bool)> {
             self.sure().filter(|s| s.y == y).map(|s| (s.x1, s.x2, s.by_hand)).collect()
@@ -1052,7 +1061,7 @@ mod tests {
 
     #[test]
     fn many_in_one_page_share_the_time_and_leave_some_for_the_others() {
-        for late in [5, 50] {
+        for (late, soon) in [(5, 1200), (50, 1200), (190, 3200)] {
             let mut f = Finder::new(long_page());
             f.browser.late = Duration::from_millis(late);
             f.passes(12_000);
@@ -1067,7 +1076,7 @@ mod tests {
                 f.passes(50);
                 longest = sat.iter().map(|l| f.now.duration_since(f.cover.lines[l].under.unwrap().0)).max().unwrap().max(longest);
             }
-            assert!(longest <= Duration::from_millis(1200), "{late} ms late: {longest:?}");
+            assert!(longest <= Duration::from_millis(soon), "{late} ms late: {longest:?}");
             let others = all.iter().filter(|l| !sat.contains(l)).map(|l| f.cover.lines[l].asked.unwrap());
             assert!(others.clone().count() >= 6 && others.min().unwrap() > was, "{late} ms late: the others' turn comes too");
             // One more, on a line under a panel that just opened over it: gone soon.
@@ -1204,14 +1213,7 @@ mod tests {
         assert_eq!(sides(&f), whole, "{:?}", f.places);
         // Over all of it.
         f.panel = Some(Rect::new(50, 0, 450, 800));
-        f.cover.stirred = false;
-        for _ in 0..80 {
-            f.passes(50);
-            if f.cover.stirred {
-                break;
-            }
-        }
-        assert!(f.cover.stirred, "noticed within four seconds, with half of the lines under it");
+        assert!(f.notices(), "with half of the lines under it");
         let now = sides(&f);
         assert_eq!([now[0].0, now[1].0], [0, 0], "nobody chooses any of them");
         assert!(now[0].1 >= 6 && now[1].1 >= 7, "whoever is there or on the way still can: {now:?}");
@@ -1228,15 +1230,33 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_over_one_end_of_the_lines_leaves_all_of_them_whole_once_it_closes() {
+        let mut f = Finder::new(wall());
+        f.browser = Browser::new(Duration::from_millis(190));
+        f.passes(20_000);
+        let lines = |f: &Finder| {
+            let mut all: Vec<_> = f.sure().map(|s| (s.y, s.x1, s.x2, s.by_hand)).collect();
+            all.sort_unstable();
+            all
+        };
+        let whole = lines(&f);
+        for right in [250, 300] {
+            f.panel = Some(Rect::new(50, 0, right, 800));
+            f.passes(30_000);
+            assert_ne!(lines(&f), whole);
+            f.panel = None;
+            f.passes(16_000);
+            assert_eq!(lines(&f), whole, "up to {right}");
+        }
+    }
+
+    #[test]
     fn whoever_comes_down_on_a_line_in_doubt_stays_if_it_shows_and_leaves_at_once_if_not() {
         for hidden in [true, false] {
             let mut f = Finder::new(wall());
             f.passes(12_000);
             f.panel = Some(Rect::new(50, 0, if hidden { 900 } else { 450 }, 800));
-            f.cover.stirred = false;
-            while !f.cover.stirred {
-                f.passes(50);
-            }
+            assert!(f.notices());
             let k = f.cover.lines.iter().find(|((id, side), k)| *side == Side::Top && k.doubt && id % 2 == 0).map(|(_, k)| (k.x1, k.y)).expect("one of the right column");
             f.bodies = vec![Rect::new(k.0 + 100, k.1 - 40, k.0 + 140, k.1)];
             f.passes(400);
@@ -1253,9 +1273,10 @@ mod tests {
         assert!(f.sure().next().is_none());
         // Closed, and open again as soon as three of them were seen to show.
         f.panel = None;
-        while f.sure().filter(|s| !s.by_hand).count() < 3 {
+        assert!((0..200).any(|_| {
             f.passes(50);
-        }
+            f.sure().filter(|s| !s.by_hand).count() >= 3
+        }));
         f.panel = Some(VIEW);
         f.passes(12_000);
         assert!(f.sure().next().is_none(), "{:?}", f.places);

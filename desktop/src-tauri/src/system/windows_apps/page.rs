@@ -179,18 +179,34 @@ mod tests {
     }
 
     /// A page with one list of so many rows, ten of them on screen, in a browser of its own: what comes from it for one
-    /// read, and how long that takes. On a computer nobody works on: a window opens in front.
+    /// read, and how long that takes; and how long the ways take to find the rows on screen. On a computer nobody works on: a
+    /// window opens in front.
     #[test]
     #[ignore = "opens a browser"]
     fn live_a_long_list_in_a_page() {
         use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
-        use ::windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+        use ::windows::core::w;
+        use ::windows::Win32::UI::Accessibility::UIA_ListControlTypeId;
+        use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId, IsWindowVisible};
 
         let browser = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].into_iter().find(|p| std::path::Path::new(p).exists()).expect("a browser");
         let uia = unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             Uia::new().expect("UI Automation")
         };
+        // (By its process: the second one may open behind something.)
+        let window_of = |pid: u32| unsafe {
+            let (mut at, mut its) = (None, 0);
+            while let Ok(next) = FindWindowExW(None, at, w!("Chrome_WidgetWin_1"), None) {
+                GetWindowThreadProcessId(next, Some(&mut its));
+                if its == pid && IsWindowVisible(next).as_bool() {
+                    return Some(next);
+                }
+                at = Some(next);
+            }
+            None
+        };
+        let whole = Rect::new(-10_000, -10_000, 10_000, 10_000);
         let mut seen = Vec::new();
         for rows in [30, 3000, 20_000] {
             let folder = std::env::temp_dir().join(format!("companions-long-list-{}-{rows}", std::process::id()));
@@ -206,21 +222,73 @@ mod tests {
                 .spawn()
                 .unwrap();
             // The page's tree is built after the first question: until the list's rows are in it.
-            let (started, mut found) = (Instant::now(), None);
+            let (started, mut found, mut so_far) = (Instant::now(), None, String::from("no window"));
             while found.is_none() && started.elapsed() < Duration::from_secs(60) {
                 std::thread::sleep(Duration::from_millis(500));
-                let window = unsafe { GetForegroundWindow() };
-                let Ok(Some(doc)) = (unsafe { find_document(&uia, window) }) else { continue };
-                let whole = Rect::new(-10_000, -10_000, 10_000, 10_000);
-                let read = unsafe { read(&uia, &doc, &whole) };
-                found = read.ok().flatten().filter(|r| r.els.len() > 20).map(|_| doc);
+                let Some(window) = window_of(child.id()) else { continue };
+                let list = unsafe {
+                    let doc = match find_document(&uia, window) {
+                        Ok(Some(doc)) => doc,
+                        other => {
+                            so_far = format!("a window, its page: {:?}", other.map(|_| "none"));
+                            continue;
+                        }
+                    };
+                    let list = doc.FindAllBuildCache(TreeScope_Children, &uia.onscreen, &uia.page).and_then(|l| (0..l.Length()?).map(|i| l.GetElement(i)).collect::<Result<Vec<_>>>());
+                    let list = list.map(|l| l.into_iter().find(|e| e.CachedControlType().is_ok_and(|k| k == UIA_ListControlTypeId)));
+                    let t = Instant::now();
+                    let read = read(&uia, &doc, &whole).map(|r| r.map(|r| (r.els.len(), r.came, r.calls, r.capped)));
+                    so_far = format!("a page, its list: {}, one read (elements, came, calls, cut short): {read:?} in {} ms", list.as_ref().is_ok_and(|l| l.is_some()), t.elapsed().as_millis());
+                    list.ok().flatten().map(|l| (doc, l))
+                };
+                found = list.filter(|(_, l)| unsafe { l.FindFirst(TreeScope_Children, &uia.onscreen).is_ok() });
             }
-            let doc = found.expect("the list in the page");
+            println!("{rows} rows, after {} ms: {so_far}", started.elapsed().as_millis());
+            let Some((doc, list)) = found else {
+                let _ = child.kill();
+                let _ = child.wait();
+                seen.push((rows, usize::MAX, u128::MAX));
+                continue;
+            };
+            // The ways to the rows on screen: how many they give, and how long they take in the middle of five times.
+            let timed = |name: &str, find: &dyn Fn() -> Result<usize>| {
+                let mut all: Vec<_> = (0..5).map(|_| (Instant::now(), find())).map(|(t, n)| (t.elapsed().as_millis(), n)).collect();
+                all.sort_by_key(|(t, _)| *t);
+                println!("  {name}: {:?} in {} ms", all[2].1, all[2].0);
+            };
+            unsafe {
+                let children = |on: &::windows::Win32::UI::Accessibility::IUIAutomationCondition, with| Ok(list.FindAllBuildCache(TreeScope_Children, on, with)?.Length()? as usize);
+                let all = uia.automation.CreateTrueCondition().unwrap();
+                timed("those on screen, with what they hold", &|| children(&uia.onscreen, &uia.page_with));
+                timed("those on screen", &|| children(&uia.onscreen, &uia.page));
+                timed("all", &|| children(&all, &uia.page));
+                timed("from the one in its middle to both sides", &|| {
+                    let view = el_of(&list.BuildUpdatedCache(&uia.page)?, None, false).rect;
+                    let mut row = uia.automation.ElementFromPointBuildCache(POINT { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 }, &uia.page)?;
+                    while let Ok(holder) = uia.walker.GetParentElementBuildCache(&row, &uia.page) {
+                        if el_of(&holder, None, false).id == el_of(&list.BuildUpdatedCache(&uia.page)?, None, false).id {
+                            break;
+                        }
+                        row = holder;
+                    }
+                    let mut n = 1;
+                    for down in [true, false] {
+                        let mut at = row.clone();
+                        while let Ok(next) = if down { uia.walker.GetNextSiblingElementBuildCache(&at, &uia.page) } else { uia.walker.GetPreviousSiblingElementBuildCache(&at, &uia.page) } {
+                            if !meets(&el_of(&next, None, false).rect, &view) {
+                                break;
+                            }
+                            (at, n) = (next, n + 1);
+                        }
+                    }
+                    Ok(n)
+                });
+            }
             let mut times = Vec::new();
             let mut last = None;
             for _ in 0..10 {
                 let t = Instant::now();
-                last = unsafe { read(&uia, &doc, &Rect::new(-10_000, -10_000, 10_000, 10_000)) }.expect("an answer");
+                last = unsafe { read(&uia, &doc, &whole) }.expect("an answer");
                 times.push(t.elapsed().as_millis());
             }
             let last = last.expect("the page shows");
@@ -241,6 +309,7 @@ mod tests {
             let _ = std::fs::remove_dir_all(&folder);
         }
         for (rows, came, took) in &seen {
+            assert!(*came < usize::MAX, "{rows} rows: no list in the page");
             assert!(*came <= seen[0].1 + 20, "{rows} rows: {came} elements came, not only what shows");
             assert!(*took < 500, "{rows} rows: {took} ms");
         }
