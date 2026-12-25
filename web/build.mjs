@@ -72,7 +72,7 @@ export const WEATHER_GONE = {};`,
   'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', reacts: () => false, strike: () => false, putBack() {} });`,
   // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
-  'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge;',
+  'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
   // (Of the weather's choices only which plays a Show me can ask for: none. The menu has a copy of the real ones: COPIED.)
   'engine/weather-options': 'export const WEATHER_PLAYS = [];',
@@ -80,7 +80,7 @@ export const WEATHER_GONE = {};`,
   'engine/hint': 'export const hintAt = () => ({ way: null });',
   // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
-  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes;`,
+  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
@@ -389,7 +389,6 @@ console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with wha
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
-console.log(`two building a snowman on a page ${kB([...sizeOf].find(([file]) => file.startsWith('directed-scene-'))[1]).trim()} gzip, loaded with the first one`);
 console.log(`languages besides English: ${languages.length ? languages.map(code => `${code} ${kB(partSize('lang-' + code)).trim()} + ${kB(partSize('lang-' + code + '-menu')).trim()} with the menu`).join(', ') + ' gzip' : 'none yet'}`);
 if (scriptGz > BUDGET) { console.error(`The script is over budget by ${kB(scriptGz - BUDGET).trim()}.`); process.exit(1); }
 if (designsGz > DESIGNS_BUDGET) {

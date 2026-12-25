@@ -10,7 +10,7 @@ import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, hatRow, clothesOf, hatOn, wornNow } from './outfits.js';
-import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand } from './world.js';
+import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges } from './world.js';
 import { placesHeld, piecesUnder } from './edges.js';
 import { playsFor } from './plays-here.js';
 import { ability } from './abilities.js';
@@ -308,6 +308,12 @@ export function seatX(me, g, s) {
 export const takesPlace = o => o.alpha > 0 || o.moving;
 // The surface a spot stands on (a lean spot stands on a ledge; inside the search bar it's reached over the bar's top).
 export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
+// The surfaces there are for one companion. One that is by hand only (`byHand` in world.js) is there for whoever a person put on it,
+// and for whoever is on it or on the way there: a line can become one, while the host doesn't know whether something lies over it.
+export function ledgesFor(me, options) {
+  const its = [me.put, me.along, me.anchor && baseOf(me.anchor), me.dest && baseOf(me.dest)].map(l => l?.id);
+  return discoverLedges({ ...options, byHand: true }).filter(l => !l.byHand || its.includes(l.id));
+}
 // It's at a spot now, and stays there.
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }

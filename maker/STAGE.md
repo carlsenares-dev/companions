@@ -84,8 +84,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 | File | What it does |
 |---|---|
-| `stage-link.js` | the editor's end: sends the designs, and what is asked for |
-| `frame-link.js` | makes the frame, watches that it lives and loads it again when it stops answering; the same for the menu's big picture ([`SCENE.md`](SCENE.md)) |
+| `stage-link.js` | the editor's end: makes the frame, sends the designs, loads the frame again when it stops answering |
 | `stage.html`, `stage.js`, `stage.css` | the frame, and its end of the messages |
 | `stage-lock.js` | the frame's first script: closes the functions the desktop app puts into its pages |
 | `stage-check.js` | the check of a design, used at both ends: one that somebody makes goes through `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)), one with the id of a companion that comes with the app has to be that one, unchanged, but for skins somebody made for it (`my-...`, as `worn()` in [`coloring.js`](coloring.js) gives them), which are checked by themselves, and animations somebody made for it: next section |

@@ -41,18 +41,16 @@ export default {
   label: 'Moon arrow',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me), duel = !!mite.foe;
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);
     let moon = null, shaft = null, arrow = null;
     try {
       await takeBow(g, dir);
       // Up to the sky, and the moon answers.
       p.eyes = 'up';
-      const up = swing(g, 2.45, duel ? 240 : 340);
-      up.catch(() => {});
-      if (!duel) await up;
+      await swing(g, 2.45, 340);
       moon = moonProp(me, { x: me.x - dir * 6 * s, y: Math.max(8 * s, me.y - 62 * s), r: 5, alpha: 0 });
       shaft = shaftProp(me, { x: me.x, bottom: me.y, w: 9, alpha: 0 });
-      await animate(duel ? 440 : 900, g, t => {
+      await animate(900, g, t => {
         moon.alpha = easeOut(Math.min(1, t * 1.6)); shaft.alpha = easeOut(Math.min(1, t * 1.4)); shaft.x = me.x;
         // Specks of moonlight drift in from all around to the bow.
         const h = fist(me);
@@ -64,14 +62,14 @@ export default {
       });
       // The arrow of light forms on her bow as she draws it at the pest.
       p.eyes = dir > 0 ? 'right' : 'left';
-      await swing(g, aimAt(me, markOf(mite)), duel ? 160 : 300);
+      await swing(g, aimAt(me, markOf(mite)), 300);
       arrow = lightArrow(me, light);
       const onBow = () => Object.assign(arrow, arrowTip(me), { angle: arrowAngle(me) });
       p.grip = 'bowDrawn';
-      await animate(duel ? 300 : 520, g, t => { onBow(); arrow.grow = easeOut(t); p.armR = aimAt(me, markOf(mite)); });
+      await animate(520, g, t => { onBow(); arrow.grow = easeOut(t); p.armR = aimAt(me, markOf(mite)); });
       const tip = arrowTip(me);
       glint(me, tip.x, tip.y, { color: light[0], arm: 3, life: 480 });
-      await animate(duel ? 100 : 420, g, () => onBow());
+      await animate(420, g, () => onBow());
       // Loose: it streaks to the pest, leaving a glowing wake.
       const nock = nockOf(me), from = arrowTip(me);
       p.grip = UP;
@@ -91,12 +89,12 @@ export default {
       flare(me, hit.x, hit.y, light, { n: 18, speed: 18, arm: 4 });
       const flash = moonProp(me, { x: hit.x, y: hit.y - 2 * s, r: 6, phase: 0.45, tilt: dir > 0 ? 0 : Math.PI, front: true, alpha: 1 });
       const beam = shaftProp(me, { x: hit.x, bottom: mite.foe ? mite.y + 4 * s : mite.y, w: 6, alpha: 1 });
-      await wait(duel ? 60 : 140, g);
+      await wait(140, g);
       killMite(mite);
-      await animate(duel ? 480 : 700, g, t => { flash.alpha = 1 - easeInOut(t); flash.r = lerp(6, 8, t); beam.alpha = swell(1 - t, 0.5); if (duel) moon.alpha = shaft.alpha = 1 - t; });
+      await animate(700, g, t => { flash.alpha = 1 - easeInOut(t); flash.r = lerp(6, 8, t); beam.alpha = swell(1 - t, 0.5); });
       props.delete(flash); props.delete(beam);
       // The moon and its light fade.
-      if (!duel) await animate(420, g, t => { moon.alpha = 1 - t; shaft.alpha = 1 - t; });
+      await animate(420, g, t => { moon.alpha = 1 - t; shaft.alpha = 1 - t; });
       await lower(g);
     } finally {
       for (const q of [moon, shaft, arrow]) if (q) props.delete(q);

@@ -12,8 +12,6 @@
 //                              it walks, fights and sleeps)
 //   style.walk.<style>         how it walks, the engine's own ways  style.walk.profile: Walks sideways
 //   style.attack.<style>       how it fights pests (sword)          style.attack.sword: Sword swing
-//   attack.<style>.<move>      one move of an attack made of        attack.hoplite.thrust: Spear thrust
-//                              several (an ability's "moves")
 //   style.sleep.<style>        how it sleeps (bed, sit)             style.sleep.bed: Sleeps in bed
 //   skin.<key>                 a skin every companion has           skin.rainbow: Rainbow
 //   skin.<id>.<key>            a companion's own skin               skin.santa.nikolaus: St. Nikolaus
@@ -60,8 +58,6 @@ const styleName = (kind, name, builtIn) => (Object.hasOwn(builtIn, name) ? tr(`s
 export const walkName = design => styleName('walk', walkStyle(design), WALKS);
 export const hopName = design => (design.moves?.hop ? tr(`ability.${design.moves.hop}`, ability(design.moves.hop)?.label || design.moves.hop) : '');
 export const attackName = design => styleName('attack', attackStyle(design), ATTACKS);
-// One of its attacks, where it has several (attackMoves in engine/catalog.js).
-export const attackMoveName = ({ id, label }) => tr(id, label);
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;

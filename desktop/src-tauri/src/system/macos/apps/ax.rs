@@ -83,6 +83,17 @@ thread_local! {
     static TALLY: Cell<Tally> = const { Cell::new(Tally { calls: 0, time: Duration::ZERO, slowest: Duration::ZERO, timeouts: 0 }) };
 }
 
+#[cfg(test)]
+thread_local! {
+    static AT: Cell<(u32, Duration, Duration)> = const { Cell::new((0, Duration::ZERO, Duration::ZERO)) };
+}
+
+/// How often this thread asked an app what is at a point since the last time, how long that took in all, and the slowest.
+#[cfg(test)]
+pub(super) fn take_at() -> (u32, Duration, Duration) {
+    AT.with(|t| t.replace((0, Duration::ZERO, Duration::ZERO)))
+}
+
 pub(super) fn take_tally() -> Tally {
     TALLY.with(|t| t.replace(Tally::default()))
 }
@@ -138,6 +149,27 @@ impl Application {
 
     pub fn children(&self) -> Result<Vec<Element>, AXError> {
         attr(&self.0, Name::Children).map(|v| elements(Some(&v)))
+    }
+
+    /// What of the app is at this point of the screen; None: nothing. Only of an app whose page is read: Chromium looks
+    /// for it in its pages.
+    pub fn at(&self, x: i32, y: i32) -> Result<Option<Element>, AXError> {
+        let mut out: *const AXUIElement = std::ptr::null();
+        #[cfg(test)]
+        let started = Instant::now();
+        // SAFETY: `out` is a live local; the element follows the Create rule.
+        let e = counted(|| unsafe { self.0.copy_element_at_position(x as f32 + 0.5, y as f32 + 0.5, NonNull::from(&mut out)) });
+        #[cfg(test)]
+        AT.with(|t| {
+            let (n, all, slowest) = t.get();
+            t.set((n + 1, all + started.elapsed(), slowest.max(started.elapsed())));
+        });
+        match e {
+            // SAFETY: as above.
+            AXError::Success => Ok(NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) })),
+            AXError::NoValue => Ok(None),
+            e => Err(e),
+        }
     }
 
     /// Asks for its role, which makes Chromium tell of its pages from then on, until it quits

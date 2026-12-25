@@ -448,7 +448,7 @@ function install() {
     if (!holds.size) runtime.start();
 
     return {
-      runtime, world: pageWorld, emit, on: api.on, // (the last three for directed.js)
+      runtime, world: pageWorld, emit,             // (the last two for directed.js)
       scroll,
       get motion() { return motion; },
       get regions() { return regions; },
@@ -526,8 +526,6 @@ function install() {
     },
     // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.
     party: async options => (await loadDirected()).party(need(), options),
-    // The snowman that two built (showMe with 'snowman'): snowman(false) takes it away; with none there it only loads what the next one needs.
-    snowman: async () => (await loadDirected()).snowman(need()),
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),
     getCompanion: id => need().runtime.getCompanion(loaded(id)),
     // A level and switches the page wants of it for a while, never saved and not in its settings; null takes them back.

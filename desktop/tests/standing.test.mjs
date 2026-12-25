@@ -266,6 +266,65 @@ test('a line they cover something on: whoever is put there stays, and nobody goe
   assert.equal(fits(me, discoverLedges().find(l => l.id === 'win:0:edge2:top')), false);
 });
 
+test('a line that is only a guess takes only who is let go right at it', async t => {
+  const guess = withLines();
+  guess.surfaces.push({ ...guess.surfaces.at(-1), id: 'win:0:near1:top', y: 600, near: 8 });
+  const d = await desktop(t, ['bit'], guess), [me] = d.cast;
+  await d.run(500);
+  for (const off of [0, -5, 5, -8, 8]) assert.equal(await drop(d, me, 500, 600 + off), 'win:0:near1:top', `feet ${off} px below it`);
+  await d.run(3000);
+  assert.deepEqual([standsOn(me), me.y], ['win:0:near1:top', 600], 'it stays there');
+  // From further away it falls past, on the next line that is there for sure.
+  for (const off of [-9, -60, 9]) assert.equal(await drop(d, me, 500, 600 + off), 'win:0:edge1:top', `feet ${off} px below it`);
+});
+
+/// The same window with a line in it that is by hand only from now on, or not any more: something may lie over it, nobody
+/// knows yet (system/covered.rs).
+const doubted = (byHand, more = {}) => ({ ...withLines(false), byHand: true, surfaces: [...withLines(false).surfaces,
+  { id: 'win:0:edge3:top', ownerId: 'win:0', kind: 'edge', x1: 204, x2: 1296, y: 700, sit: false, app: 'app', weight: byHand ? 0 : 1, room: 150, ...(byHand && { byHand }), ...more }] });
+
+test('whoever is on its way to a line that is by hand only from now on gets there, and nobody else sets out for it', async t => {
+  const d = await desktop(t, ['bit', 'clawd'], doubted(false)), [me, other] = d.cast;
+  await d.run(500);
+  const line = () => discoverLedges({ byHand: true }).find(l => l.id === 'win:0:edge3:top');
+  for (const way of ['hop', 'jetpack', 'parachute', 'wormhole', 'hook', 'skywindows']) for (const wait of [200, 700]) {
+    d.show(doubted(false));
+    seat(me, 400);
+    await d.run(66);
+    d.runtime.commands.run(me, async g => { await travelTo({ ledge: line(), dx: 500, rest: 'stand' }, g, way); });
+    await d.run(wait);
+    assert.ok(me.moving, `${way}: under way after ${wait} ms`);
+    d.show(doubted(true));
+    assert.ok(!chooses(other, 200).has('win:0:edge3:top'));
+    assert.ok(await d.until(() => !me.moving, 20000));
+    assert.equal(standsOn(me), 'win:0:edge3:top', `${way}, ${wait} ms on its way`);
+    await d.run(1000);
+    assert.equal(standsOn(me), 'win:0:edge3:top', `${way}: and stays`);
+  }
+});
+
+test('who walks along a line that is by hand only from now on stops where it is, and is no guest there once it is free again', async t => {
+  const d = await desktop(t, ['bit'], doubted(false)), [me] = d.cast;
+  await d.run(500);
+  const line = discoverLedges().find(l => l.id === 'win:0:edge3:top');
+  arrive(me, { ledge: line, dx: 100, rest: 'stand' });
+  d.runtime.commands.run(me, async g => { await travelTo({ ledge: line, dx: 900, rest: 'stand' }, g, 'walk'); });
+  await d.run(1500);
+  assert.ok(me.moving);
+  d.show(doubted(true));
+  await d.run(66);
+  const at = me.x;
+  d.runtime.commands.run(me, async g => { await wait(500, g); });
+  await d.run(300);
+  assert.equal(standsOn(me), 'win:0:edge3:top');
+  assert.ok(Math.abs(me.x - at) < 20, `${at} -> ${me.x}`);
+  // Free again: anybody may choose it, and it is no line it was put on.
+  d.show(doubted(false));
+  assert.ok(chooses(me, 200).has('win:0:edge3:top'));
+  assert.equal(await drop(d, me, 900, 695), 'win:0:edge3:top');
+  assert.deepEqual([line.byHand, me.put], [false, null]);
+});
+
 test('it leaves a line it was put on by itself after a while, and falls when the line goes away', async t => {
   const d = await desktop(t, ['bit'], withLines()), [me] = d.cast;
   await d.run(500);
