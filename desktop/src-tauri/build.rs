@@ -70,6 +70,8 @@ fn main() {
         "show_me",
         "accessibility_state", // macOS only
         "ask_accessibility",   // macOS only
+        "desktop_pictures_state", // macOS only
+        "ask_desktop_pictures",   // macOS only
         // both
         "store_set",
         "debug_log",

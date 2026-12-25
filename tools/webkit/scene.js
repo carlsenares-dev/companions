@@ -126,7 +126,7 @@ const PARTS = {
     const view = open(), moves = [
       ['a walk', 'bit', 'near', {}, s => s.x > 200], ['a trip through the air', 'bit', 'jetpack', {}, s => s.up > 60], ['a nap', 'bit', 'nap', {}, s => s.slept], ['the deck chair', 'bit', 'lounge', {}, s => s.up > 20],
       ['something in its free time', 'clawd', null, {}, () => true], ['an attack', 'bit', 'attack', {}, s => s.pest], ['one move of an attack made of several', 'ares', 'attack', { attack: null }, s => s.pest],
-      ['down by parachute', 'bit', 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
+      ['down by parachute', 'bit', 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['the last resort', 'ares', 'fight.ultra', {}, s => s.others.has('bit') && s.up > 20], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
     ];
     for (const [what, id, asked, how, saw] of moves) {
       if (!await view.shows(wants('wide', [id]))) { check(`${what}: the scene comes`, false, { said: said(view) }); continue; }

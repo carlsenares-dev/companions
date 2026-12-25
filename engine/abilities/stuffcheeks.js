@@ -5,7 +5,7 @@
 // nibbles it in its paws, quick little bites, bits of shell flying (its "nibble" look), or empties
 // them into its bedding (bedding.js). A pest goes into a cheek too: it wriggles in there a moment,
 // the hamster pulls a face and spits it out, ptoo, and it lands on its back. In a duel the other
-// is stuffed in and spat out the same way.
+// one is stuffed in, too, as far as it goes: it sticks out of its mouth, struggling, until it's spat out.
 
 import { clamp, lerp, rand, chance, wait, animate } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
@@ -14,6 +14,7 @@ import { miteTo, killMite, standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { props } from '../stage.js';
 import { shove, ledgeOf, groundOf } from './weapons.js';
+import { grab, homeOf, inside, put, sizeOf, throwOut } from './caught.js';
 import { snackProp, appear, crumbs, SEED } from './snack.js';
 
 const MOUTH = [7, 7];            // its mouth in its front drawing (seeds go in, pests come out)
@@ -108,6 +109,41 @@ export async function emptyCheeks(g) {
   await wait(200, g);
 }
 
+// In a duel: in it goes feet first, one push for each cheek, and the rest of it sticks out at the side. Ptoo.
+async function stuffOther(g, mite, dir) {
+  const me = g.me, s = me.s, p = me.pose, F = mite.foe, s0 = mite.s;
+  if (!grab(mite)) { p.eyes = 'wide'; await wait(320, g); return; }
+  const home = homeOf(mite), { w, h } = sizeOf(F), from = { x: F.x, y: F.y - (h / 2) * s0 };
+  // (A flat one goes in as it is, a tall one lying down; `long`: how long it is, the way it goes in.)
+  const flat = w > h * 0.9, long = flat ? w : h, lying = flat ? 0 : dir * Math.PI / 2, form = p.form;
+  const small = Math.max(1, Math.min(Math.round(s0 * 0.7), Math.floor(11 * s / (flat ? h : w))));
+  let it = null, out = 0.42;                                  // (how much of it is still out: 0.5 is all of it)
+  try {
+    const middle = () => { const m = pointOf(me, MOUTH); return { x: m.x + dir * out * long * small, y: m.y + s }; };
+    await animate(280, g, t => { const m = middle(), z = t > 0.5 ? small : s0; put(mite, { x: lerp(from.x, m.x, t), y: lerp(from.y, m.y, t) + (h / 2) * z - 4 * 6 * s * t * (1 - t), s: z, rot: lying * t }); });
+    it = inside(me, mite, now => { const m = middle(); return { x: m.x, y: m.y + Math.round(Math.sin(now / 40)) * 0.5 * s, s: small, rot: lying + 0.18 * Math.sin(now / 60), clip: dir > 0 ? { l: pointOf(me, MOUTH).x, t: -1e5, r: 1e5, b: 1e5 } : { l: -1e5, t: -1e5, r: pointOf(me, MOUTH).x, b: 1e5 } }; });
+    for (const [cheek, left] of [['cheek', 0.32], ['stuffed', 0.22]]) {
+      p.form = cheek; p.eyes = 'closed';
+      out = left;
+      pulse(me, 'squash');
+      await wait(210, g);
+    }
+    p.eyes = 'wide';
+    await wait(110, g);
+    // Ptoo.
+    const m = middle();
+    props.delete(it);
+    p.form = null; p.variant = 'spit';
+    pulse(me, 'stretch');
+    fx.burst(m.x, m.y - 2 * s, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 10, 10, 0, 340);
+    await throwOut(g, mite, home, { from: { ...m, s: small, rot: lying }, s: s0, ms: 420, high: 8 });
+    mite.down();
+    p.variant = null; p.eyes = 'closed';
+    await wait(80, g);
+  } finally { if (it) props.delete(it); p.form = form; p.variant = null; }
+  p.eyes = 'center';
+}
+
 export default {
   label: 'Full cheeks',
   idle: g => (cheeksFull(g.me) ? nibble(g) : gather(g)),
@@ -123,6 +159,7 @@ export default {
     await wait(120, g);
     await shove(g, me.x + dir * 3 * s, 130);
     setShape(me, 'normal', 'front');
+    if (mite.foe) { await stuffOther(g, mite, dir); return; }
     const from = { x: mite.x, y: mite.y }, s0 = mite.s;
     mite.hit = 1;
     mite.ledge = null;

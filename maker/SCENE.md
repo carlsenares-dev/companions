@@ -40,7 +40,7 @@ Everybody stands there at Still: nothing happens by itself but what their drawin
 | `attack.<style>.<move>` | the same as one key |
 | `parties`, `fights`, `bugs`, `evil` | in a `line`: what they do together, each time begun by another one |
 
-A move moves one from `close` to `wide` by itself, and is over when the promise resolves: then the scene that was wanted is put up again. While it plays, changes wait, but for another scene or another move: those end it. Who isn't on the page but is needed (a friend, somebody to fight with, whoever a move calls) comes along and leaves again.
+A move moves one from `close` to `wide` by itself (`fight.ultra`, the last resort of one that has one, to `storm`), and is over when the promise resolves: then the scene that was wanted is put up again. While it plays, changes wait, but for another scene or another move: those end it. Who isn't on the page but is needed (a friend, somebody to fight with, whoever a move calls) comes along and leaves again.
 
 `played: false` has a `reason`: those of Show me, `elsewhere` for a move that needs more of a screen (`shows(id, key)` says so beforehand; the list is in `scene-keys.js`), `empty` when nobody is there, `paused` when the frame rests, is lost or takes too long, `replaced`, and `still`.
 

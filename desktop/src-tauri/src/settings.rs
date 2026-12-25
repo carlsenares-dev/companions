@@ -54,8 +54,11 @@ pub const MAX_KEYS: usize = 512;
 const MAX_FILE: u64 = 16 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
-/// the list of apps companions have been in.
-const NATIVE_ONLY: [&str; 3] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN];
+/// the list of apps companions have been in, nor what macOS allowed.
+const NATIVE_ONLY: [&str; 4] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED];
+
+/// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
+pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
 
 /// When changes are saved.
 #[derive(Clone, Copy, Debug)]

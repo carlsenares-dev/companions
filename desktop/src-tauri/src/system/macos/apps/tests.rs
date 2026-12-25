@@ -3,6 +3,7 @@
 
 use super::super::display::Icons;
 use super::*;
+use crate::system::covered::{browser::Browser, Answer};
 use crate::system::{Desktop, Edge, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -218,7 +219,7 @@ fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
     let mut seen = Seen { parts: controls::parts(&own, &bounds), looked: Some(Instant::now()), looks: 9, ..Seen::new(11, bounds, Depth::All) };
     seen.area = Some(Area { element: gone.clone(), id: 7, index: 1, view: bounds });
     seen.page = Some(Page { parts: controls::parts(&page, &bounds), read: Some(Instant::now()), ..Page::default() });
-    seen.places(Measure { unit: 1.0, size: 3.0 }, &program, Find { fields: true, edges: true, by_hand: true });
+    seen.places(Measure { unit: 1.0, size: 3.0 }, &program, Find { fields: true, edges: true, by_hand: true }, &[]);
     let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, text: false, ..AppParts::ALL }, AppsControl::default());
     looker.apps.insert(11, App { web, element: Application::new(i32::MAX as u32), ..App::new(11, program.clone()) });
     looker.programs.insert(11, program);
@@ -309,6 +310,28 @@ fn its_pages_on() -> SpotRules {
 }
 
 #[test]
+fn the_places_on_the_desktop_follow_what_is_known_of_its_pictures() {
+    let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
+    looker.finder = Some((Application::new(11), Program { bundle: icons::FINDER.into(), name: "Finder".into(), ..Program::default() }));
+    looker.icons = vec![(1, Rect::new(1400, 100, 1464, 164)), (2, Rect::new(1400, 200, 1464, 264))];
+    let tops = |looker: &Looker| looker.desktop.iter().map(|s| (s.id.clone(), s.y)).collect::<Vec<_>>();
+    looker.stand_on_icons();
+    assert_eq!(tops(&looker), [("icon1".into(), 106), ("icon2".into(), 206)], "nothing known: where an icon's own picture begins");
+    // One of them is a picture of 3 to 2: whoever is on it is on the same place, a little lower.
+    looker.pictures = Pictures::knowing([(1, 1.5)]);
+    looker.stand_on_icons();
+    assert_eq!(tops(&looker), [("icon1".into(), 113), ("icon2".into(), 206)]);
+    // Taken back, or macOS doesn't show previews any more.
+    looker.pictures.forget();
+    looker.stand_on_icons();
+    assert_eq!(tops(&looker), [("icon1".into(), 106), ("icon2".into(), 206)]);
+    // The switch for icons off: no places, and nothing is known of any file.
+    looker.pictures = Pictures::knowing([(1, 1.5)]);
+    looker.follow(SpotRules::new(false, true, true, Vec::<String>::new()));
+    assert_eq!((looker.desktop.len(), looker.icons.len(), looker.pictures.count()), (0, 0, 0));
+}
+
+#[test]
 fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_places() {
     use controls::El;
     let (mut looker, window, snap) = without_page(Web::Chromium { browser: true }, its_pages_on());
@@ -350,10 +373,11 @@ fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_place
     ];
     (seen.parts, seen.web, seen.area) = (controls::parts(&own, &bounds), 1, Some(Area { element: ax::some_element(i32::MAX as u32), id: 7, index: 2, view }));
     seen.page = Some(Page { parts: controls::parts(&page, &view), read: Some(Instant::now()), ..Page::default() });
-    seen.places(Measure { unit: 1.0, size: 3.0 }, &looker.apps[&11].program, Find { fields: true, edges: true, by_hand: true });
-    let lines: HashSet<i32> = looker.seen[&5].controls.iter().map(|c| c.y - view.top).collect();
-    // The search field, the picture, the line above the list, the bar at the bottom, the song's progress.
-    assert!([20, 90, 400, 550, 617].iter().all(|y| lines.contains(y)), "{lines:?}");
+    seen.places(Measure { unit: 1.0, size: 3.0 }, &looker.apps[&11].program, Find { fields: true, edges: true, by_hand: true }, &[]);
+    let sure = looker.seen[&5].controls.iter().filter(|c| c.kind != SpotKind::Guess);
+    let lines: HashSet<i32> = sure.map(|c| c.y - view.top).collect();
+    // The search field, the picture, the bar at the bottom, the song's progress; nothing is drawn around the list.
+    assert!([20, 90, 550, 617].iter().all(|y| lines.contains(y)) && !lines.contains(&400), "{lines:?}");
     // While it has one nothing more is asked; without it, at once (it was hidden for a while).
     looker.apps.get_mut(&11).unwrap().asking.long_ago();
     assert_eq!((pass(&mut looker), looker.seen[&5].asked), (1, false));
@@ -484,15 +508,15 @@ fn a_page_gives_places_while_it_is_read_and_moves_with_its_window() {
     let mut seen = Seen { parts: controls::parts(&own, &window), ..Seen::new(11, window, Depth::All) };
     seen.area = Some(Area { element: ax::some_element(11), id: 7, index: 3, view });
     let picture = |s: &Seen| s.controls.iter().filter(|c| c.x1 >= 200).map(|c| (c.x1 / 100, c.y)).collect::<Vec<_>>();
-    seen.places(measure, &program, find);
+    seen.places(measure, &program, find, &[]);
     assert_eq!(picture(&seen), [], "not read: kept free as a whole");
     seen.page = Some(Page { parts: controls::parts(&page, &view), ..Page::default() });
-    seen.places(measure, &program, find);
+    seen.places(measure, &program, find, &[]);
     assert_eq!(picture(&seen), [(3, 400)]);
     // The window is dragged: the same places with it, also when they are worked out again.
     seen.go_to(&Rect::new(150, 130, 1150, 830));
     assert_eq!(picture(&seen), [(3, 430)]);
-    seen.places(measure, &program, find);
+    seen.places(measure, &program, find, &[]);
     assert_eq!((picture(&seen), seen.area.as_ref().map(|a| a.view)), (vec![(3, 430)], Some(Rect::new(150, 182, 1150, 830))));
     // Another window comes in front: the page's places go, the window's own stay.
     let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
@@ -586,7 +610,7 @@ fn icons_go_with_the_look_that_sees_them_hidden_each_on_its_own_monitor() {
 
 #[test]
 fn the_pace_on_battery_and_with_energy_saver() {
-    assert_eq!((factor(AppsPace::Mains), factor(AppsPace::Battery), factor(AppsPace::Saver)), (1, 2, 3));
+    assert_eq!((AppsPace::Mains.factor(), AppsPace::Battery.factor(), AppsPace::Saver.factor()), (1, 2, 3));
 }
 
 // ---------- live, on a real desktop ----------
@@ -631,7 +655,7 @@ fn live_spots() {
             t.slowest.as_secs_f64() * 1e3,
             t.timeouts
         );
-        std::thread::sleep(DOCK_IDLE + Duration::from_millis(100));
+        std::thread::sleep(MIN_PASS);
     }
     // Once more after nothing changed: the text's glance only.
     let ((), wall, _) = timed(|| {
@@ -869,4 +893,233 @@ fn live_apps() {
     drop(watcher);
     let used = cpu() - cpu_before;
     println!("CPU {:.1} ms in {seconds} s = {:.3} % of a core", used.as_secs_f64() * 1e3, used.as_secs_f64() * 100.0 / seconds as f64);
+}
+
+/// Looks into a window that shows a page (`one_window`) for `COMPANIONS_WATCH_SECONDS` (default 60) as the finder does,
+/// what lies over its lines included, and prints a line whenever its page's places change: the milliseconds, the page's
+/// size, how many milliseconds late the browser's answers are, and of each place where it begins and ends, how far down the
+/// page it is and whether it is by hand alone. Not those that are only a guess: nobody says they are on a line. And every
+/// second what the asking took (`asking`): the passes and how long one was, the questions what is at a point, how long one
+/// was and the slowest, and the other calls, all in milliseconds.
+/// desktop/tests/lines/live.mjs reads that. No names, no texts.
+#[test]
+#[ignore]
+fn live_places_of_a_page() {
+    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    println!("trusted {}", trusted());
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    let (start, mut last) = (Instant::now(), None);
+    let (mut passes, mut busy, mut said, mut before) = (0u32, Duration::ZERO, Instant::now(), ax::tally());
+    ax::take_at();
+    while start.elapsed().as_secs() < seconds {
+        let pass = Instant::now();
+        objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+        (passes, busy) = (passes + 1, busy + pass.elapsed());
+        if said.elapsed().as_secs() >= 1 {
+            let ((asked, took, slowest), all) = (ax::take_at(), ax::tally());
+            let ms = |d: Duration, n: u32| d.as_secs_f64() * 1e3 / n.max(1) as f64;
+            let others = (all.0 - before.0 - asked, (all.1 - before.1).saturating_sub(took));
+            let told = serde_json::json!({ "passes": passes, "pass": ms(busy, passes), "asked": asked, "each": ms(took, asked), "slowest": ms(slowest, 1), "others": others.0, "other": ms(others.1, others.0), "reads": looker.stats.pages });
+            println!("asking {told}");
+            (passes, busy, said, before) = (0, Duration::ZERO, Instant::now(), all);
+        }
+        if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
+            let on = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 1 && c.y < view.bottom);
+            let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, c.by_hand)).collect();
+            if last.as_ref() != Some(&places) {
+                let late = seen.page.as_ref().and_then(|p| p.cover.lateness()).map(|d| d.as_millis() as u64);
+                let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "late": late, "places": places });
+                println!("places {told}");
+                last = Some(places);
+            }
+        }
+        std::thread::sleep(looker.tick().saturating_sub(pass.elapsed()));
+    }
+}
+
+/// What looking into a window's page (`one_window`) costs with 1, 4 and 8 companions on its lines, on mains and on
+/// battery: for each `COMPANIONS_WATCH_SECONDS` (default 60), once the page is known. Prints the calls to the browser and
+/// the milliseconds in them, both a second, and how often the page was read. desktop/tests/lines/costs.mjs reads that.
+#[test]
+#[ignore]
+fn live_costs_of_a_page() {
+    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    println!("trusted {}", trusted());
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    let look = |looker: &mut Looker, seconds: u64| {
+        let start = Instant::now();
+        while start.elapsed().as_secs() < seconds {
+            let pass = Instant::now();
+            objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+            std::thread::sleep(looker.tick().saturating_sub(pass.elapsed()));
+        }
+    };
+    for (pace, name) in [(AppsPace::Mains, "mains"), (AppsPace::Battery, "battery")] {
+        for sitting in [1, 4, 8] {
+            looker.control.set_pace(pace);
+            looker.control.set_bodies(Vec::new());
+            look(&mut looker, 15);
+            let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) else { return println!("no page") };
+            let mut lines: Vec<&Spot> = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 30 && c.y < view.bottom).collect();
+            lines.sort_by_key(|c| (c.y, c.x1));
+            lines.dedup_by_key(|c| c.y);
+            if lines.len() < sitting {
+                return println!("only {} lines", lines.len());
+            }
+            let on = (0..sitting).map(|k| lines[k * lines.len() / sitting]);
+            let bodies = on.map(|c| Rect::new((c.x1 + c.x2) / 2 - 12, c.y - 30, (c.x1 + c.x2) / 2 + 12, c.y)).collect();
+            looker.control.set_bodies(bodies);
+            look(&mut looker, 5);
+            let (before, reads) = (ax::tally(), looker.stats.pages);
+            look(&mut looker, seconds);
+            let (after, each) = (ax::tally(), seconds as f64);
+            let (calls, ms) = ((after.0 - before.0) as f64 / each, (after.1 - before.1).as_secs_f64() * 1e3 / each);
+            let elements = looker.seen.get(&w.id).and_then(|s| s.page.as_ref()).map_or(0, |p| p.parts.len());
+            let told = serde_json::json!({ "pace": name, "sitting": sitting, "calls": calls, "ms": ms, "reads": looker.stats.pages - reads, "elements": elements, "seconds": seconds });
+            println!("cost {told}");
+        }
+    }
+}
+
+// ---------- the bench for places in web pages (desktop/tests/lines/) ----------
+
+/// An element of a page as `desktop/tests/lines/tree.mjs` says macOS would tell it.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct Told {
+    role: String,
+    subrole: String,
+    rect: [i32; 4],
+    parent: Option<usize>,
+    whole: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct TestPage {
+    view: [i32; 4],
+    size: f64,
+    els: Vec<Told>,
+    points: TestPoints,
+}
+
+/// What really lies at the page's points: of every row of pixels which element, and for how many columns `step` wide.
+#[derive(serde::Deserialize)]
+struct TestPoints {
+    step: i32,
+    rows: Vec<Vec<(usize, i32)>>,
+}
+
+/// What Chromium takes to be at a point from its elements' frames alone: in a part's children, the last first, the deepest
+/// that has the point in it, else the first such child itself.
+fn guess(els: &[Told], i: usize, inside: &dyn Fn(&[i32; 4]) -> bool) -> usize {
+    let mut direct = None;
+    for k in (0..els.len()).rev().filter(|&k| els[k].parent == Some(i) && inside(&els[k].rect)) {
+        let deep = guess(els, k, inside);
+        if deep != k {
+            return deep;
+        }
+        direct = direct.or(Some(k));
+    }
+    direct.unwrap_or(i)
+}
+
+/// What a browser that shows this page says is at a point (`covered::browser`).
+fn said(browser: &mut Browser, page: &TestPage, (x, y): (i32, i32), now: Instant) -> Option<Answer> {
+    let answer = |part: usize| Answer { part, rect: rect_of(&page.els[part].rect) };
+    let mut column = x / page.points.step;
+    let is = page.points.rows.get(y as usize).and_then(|row| {
+        row.iter().find(|(_, times)| {
+            column -= times;
+            column < 0
+        })
+    });
+    browser.at((x, y), is.map(|(k, _)| answer(*k)), || Some(answer(guess(&page.els, 0, &|r| r[0] <= x && x < r[2] && r[1] <= y && y < r[3]))), now)
+}
+
+fn rect_of(r: &[i32; 4]) -> Rect {
+    Rect::new(r[0], r[1], r[2], r[3])
+}
+
+/// The places in the pages of the file `COMPANIONS_PAGES` (a list of `TestPage`), as the finder would offer them in a
+/// browser's window with a toolbar above the page, written to the file `COMPANIONS_PLACES`.
+#[test]
+#[ignore]
+fn places_of_pages() {
+    let file = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} names a file"));
+    let pages: Vec<TestPage> = serde_json::from_slice(&std::fs::read(file("COMPANIONS_PAGES")).unwrap()).unwrap();
+    let places: Vec<Vec<Spot>> = pages.iter().map(places_of).collect();
+    std::fs::write(file("COMPANIONS_PLACES"), serde_json::to_vec(&places).unwrap()).unwrap();
+}
+
+fn places_of(page: &TestPage) -> Vec<Spot> {
+    const TOOLBAR: i32 = 88;
+    let view = rect_of(&page.view);
+    let window = Rect { top: view.top - TOOLBAR, ..view };
+    let els: Vec<controls::El> = page
+        .els
+        .iter()
+        .enumerate()
+        .map(|(k, e)| {
+            let read = if e.whole { controls::Read::Whole } else { controls::Read::Part };
+            controls::El { read, id: k as u64 + 100, ..controls::El::new(&e.role, &e.subrole, rect_of(&e.rect), e.parent) }
+        })
+        .collect();
+    let own = [("AXWindow", window, None), ("AXToolbar", Rect { bottom: view.top, ..window }, Some(0)), ("AXWebArea", view, Some(0))];
+    let own: Vec<controls::El> = own.map(|(role, r, parent)| controls::El::new(role, "", r, parent)).into();
+    let mut seen = Seen::new(1, window, Depth::All);
+    seen.parts = controls::parts(&own, &window);
+    seen.area = Some(Area { element: ax::some_element(1), id: 0, index: 2, view });
+    seen.page = Some(Page { parts: controls::parts(&els, &view), ..Page::default() });
+    let program = Program { bundle: "com.example.browser".into(), name: "Browser".into(), path: Default::default() };
+    let (measure, find, mut now) = (Measure { unit: 1.0, size: page.size }, find(AppParts::ALL, Depth::All), Instant::now());
+    seen.places(measure, &program, find, &[]);
+    let late = std::env::var("COMPANIONS_LATE").ok().and_then(|ms| ms.parse().ok()).unwrap_or(5);
+    let (mut browser, began) = (Browser::new(Duration::from_millis(late)), now);
+    // (Until every line is known, and for a minute at most.)
+    while now - began < Duration::from_secs(60) {
+        let of = seen.page.as_mut().unwrap();
+        let Some(point) = of.cover.next(&of.parts, &seen.controls, &[], 1.0, now) else {
+            if !of.cover.asking() {
+                break;
+            }
+            now += MIN_PASS;
+            continue;
+        };
+        let answer = said(&mut browser, page, (point.x, point.y), now);
+        if of.cover.hear(&of.parts, &[], answer, now) {
+            of.cover.mark(&mut of.parts);
+            seen.places(measure, &program, find, &[]);
+        }
+    }
+    if std::env::var("COMPANIONS_ASKS").is_ok() {
+        println!("asked {} times in {} ms for {} places", browser.asked, (now - began).as_millis(), seen.controls.len());
+    }
+    choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default())
+}
+
+/// `COMPANIONS_AX_WINDOW=<process id>` of an app of Chromium's that shows a page (`one_window`): the page's elements as
+/// they are read, written to the file `COMPANIONS_ELEMENTS` in the bench's form, to compare with what `tree.mjs` makes
+/// of the same page. No names, no texts.
+#[test]
+#[ignore]
+fn live_page() {
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    for _ in 0..100 {
+        objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+        if looker.seen.get(&w.id).is_some_and(|s| s.area.is_some()) {
+            break;
+        }
+        std::thread::sleep(TICK);
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    let area = looker.seen[&w.id].area.clone().expect("a page");
+    let els = page::read(&area.element, area.view).unwrap();
+    let told: Vec<Told> = els
+        .iter()
+        .map(|e| {
+            let r = e.rect.map(|r| shift(&r, -area.view.left, -area.view.top)).unwrap_or_default();
+            Told { role: e.role.clone(), subrole: e.subrole.clone(), rect: [r.left, r.top, r.right, r.bottom], parent: e.parent, whole: e.read == controls::Read::Whole }
+        })
+        .collect();
+    std::fs::write(std::env::var("COMPANIONS_ELEMENTS").unwrap(), serde_json::to_vec(&told).unwrap()).unwrap();
+    println!("{} elements in {:?}", told.len(), area.view);
 }

@@ -3,7 +3,7 @@
 // where the mines are, never written down. Its flag and its even smaller mines are here, too. Not an ability itself.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, lerp, easeOut } from '../core.js';
+import { env, wait, animate, clamp, lerp, easeOut, onPixel } from '../core.js';
 import { baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { props } from '../stage.js';
@@ -37,7 +37,7 @@ export function drawTile(ctx, s, { turn = 0, n = 0, mine = false, now = 0 } = {}
   const open = turn > 0.5, high = Math.max(0.12, Math.abs(Math.cos(turn * Math.PI))), look = open ? OPEN : COVER;
   ctx.save();
   ctx.translate(0, -TALL / 2 * s); ctx.scale(1, high); ctx.translate(0, TALL / 2 * s);
-  const box = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(c * s, r * s, w * s, h * s); }, l = -TALL / 2;
+  const box = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(onPixel(c * s), r * s, w * s, h * s); }, l = -TALL / 2;
   box(l, -TALL + 1, TALL, TALL - 2, look.face);
   box(l + 1, -TALL, TALL - 2, 1, look.top); box(l + 1, -1, TALL - 2, 1, look.low); box(l, -2, TALL, 1, look.low);
   if (!open) { box(l + 2, -TALL + 2, 1, 1, look.dot); box(l + 6, -TALL + 2, 1, 1, look.dot); box(l + 2, -4, 1, 1, look.dot); box(l + 6, -4, 1, 1, look.dot); box(l + 4, -TALL + 4, 1, 1, look.dot); }

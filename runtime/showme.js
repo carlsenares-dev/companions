@@ -1,7 +1,7 @@
 // Show me: a companion does one of its moves now, once, so the person can see what it does. It's
 // the one exception to "companions act on their own": everything else they still decide
 // themselves. Every action a companion can do has one, whatever its switch says, and
-// so do its attacks (a pest of each kind it meets, each attack of one that has several, a duel, turning evil), walking and hopping, going
+// so do its attacks (a pest of each kind it meets, each attack of one that has several, a duel, its last resort, turning evil), walking and hopping, going
 // home and coming out (where the world has a home) and the games. Keys are stable strings without
 // interface text: the menu has their labels. runtime/README.md documents the API:
 //
@@ -46,11 +46,12 @@ import { comesLater } from './later.js';
 // Who can be the partner in the games and fights that need one: the part that other one plays.
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
+  'fight.ultra': 'fight.duel',            // its last resort: one it strikes
   'basketball.throw': 'basketball.catch', // throwing files: one that catches
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
 };
-const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
+const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
@@ -71,7 +72,11 @@ export function createShowMe(rt, source) {
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
-      if (a.id !== 'pests') { add(a.id, a.id); continue; }
+      if (a.id !== 'pests') {
+        add(a.id, a.id);
+        if (a.id === 'fight.duel' && ability(me.design.fight?.ultra)?.ultra) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        continue;
+      }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');
       for (const attack of attackMoves(me.design)) add(attack.id, attack.id);   // (each on a bug)
     }
