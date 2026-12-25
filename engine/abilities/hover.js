@@ -9,7 +9,7 @@ import { floats, overHead } from './anybody.js';
 const LIFT = 3;                // how high one on the ground lifts off it, in its pixels
 
 export default {
-  label: 'Floating nap',
+  label: 'Hovers asleep',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

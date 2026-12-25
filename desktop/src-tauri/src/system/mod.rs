@@ -150,6 +150,9 @@ pub use self::macos::{
     app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
     watch, watch_session, SessionWatcher, Watcher,
 };
+/// For the overlays' own pointer, which knows the buttons too.
+#[cfg(target_os = "macos")]
+pub use self::macos::pointer_at;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
@@ -284,7 +287,7 @@ impl Snapshot {
 }
 
 /// A window that shows web content (a browser, an app made with Electron, CEF or WebView2), told
-/// apart before anything in it is read. Its program's page has a switch of its own
+/// apart before anything in it is read. Its program's page can be switched on
 /// (`SpotRules::page_on`), and the app is listed in the settings once such a window was in front,
 /// even before companions have been in it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

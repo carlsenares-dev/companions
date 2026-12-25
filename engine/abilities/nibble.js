@@ -32,7 +32,7 @@ function pale(mite) {
 }
 
 export default {
-  label: 'Small bite',
+  label: 'A little nibble',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
     await shift(g, 'vampire');

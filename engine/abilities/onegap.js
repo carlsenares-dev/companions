@@ -79,7 +79,7 @@ function bucketProp(me, arm) {
 }
 
 export default {
-  label: 'Paint spill',
+  label: 'Fills in a picture',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

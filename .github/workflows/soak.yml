@@ -1,4 +1,4 @@
-# Runs started by hand (Actions > Long random runs > Run workflow). Seven kinds:
+# Runs started by hand (Actions > Long random runs > Run workflow). Six kinds:
 #
 # random (without any choice): trips by sky window, moves cut short at any moment, web pages that scroll and change
 # under whoever is on the way (tools/soak/), people's own companions, changed by several pages at once that hear of it in
@@ -33,23 +33,18 @@
 # A plain box stands for that thing: it is put into the checkout before the build, so no other build has it. `steps` says
 # which tries (T1,T6). Twelve minutes, and the build.
 #
-# electron: a measurement as well (desktop/tests/live/electron.mjs), on macOS and on Windows: what an app made with Electron
-# says about a screen reader (app.accessibilitySupportEnabled) while the desktop app's own code looks for places in its
-# window, a minute with its page switched off, one with it on and one off again. The app is a small page of ours in the
-# Electron that the newest VS Code has. The table is in the run's summary. A quarter of an hour, most of it for compiling.
-#
 # tests: only some test files, and one script of ours with its arguments, on Linux, Windows or macOS; or only some of the desktop
-# app's own tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
+# app's own tests, compiled on Windows, or on macOS with `system` macos: for a state that isn't ready for everything test.yml does.
 name: Long random runs
-run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || (inputs.kind == 'press' && 'What becomes of a press over something of ours') || (inputs.kind == 'electron' && 'What an app made with Electron says about a screen reader') || 'Long random runs' }}
+run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || (inputs.kind == 'press' && 'What becomes of a press over something of ours') || 'Long random runs' }}
 
 on:
   workflow_dispatch:
     inputs:
       kind:
-        description: What to run (settings = how fast the settings window answers, app = the built app over hours, many = the built app with more and more companions, press = what becomes of a press over something of ours, electron = what an app made with Electron says about a screen reader, tests = only some test files).
+        description: What to run (settings = how fast the settings window answers, app = the built app over hours, many = the built app with more and more companions, press = what becomes of a press over something of ours, tests = only some test files).
         type: choice
-        options: [random, settings, app, many, press, electron, tests]
+        options: [random, settings, app, many, press, tests]
         default: random
       seed:
         description: random, app - a whole number. Empty = the number of this run.
@@ -64,7 +59,7 @@ on:
         type: string
         default: ''
       commit:
-        description: tests, app, many, press, electron - the commit to test, all 40 digits. Empty = the one this runs at.
+        description: tests, app, many, press - the commit to test, all 40 digits. Empty = the one this runs at.
         type: string
         default: ''
       minutes:
@@ -89,7 +84,7 @@ on:
         type: string
         default: ''
       system:
-        description: tests - where the files and the script run (macOS often has to wait for a machine). app, many, press, electron - only there; ubuntu = on macOS and Windows.
+        description: tests - where the files and the script run (macOS often has to wait for a machine); the desktop app's own tests run on Windows unless it is macos. app, many, press - only there; ubuntu = on macOS and Windows.
         type: choice
         options: [ubuntu, windows, macos]
         default: ubuntu
@@ -332,81 +327,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  electron:
-    name: What an app made with Electron says about a screen reader (${{ matrix.name }})
-    if: inputs.kind == 'electron' && toJSON(github.event.repository.private) == 'false'
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    env:
-      COMMIT: ${{ inputs.commit || github.sha }}
-    steps:
-      - name: What to run
-        run: |
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.commit || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Rust
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: desktop/src-tauri -> target
-          cache-on-failure: true
-      - run: node desktop/scripts/stage.mjs
-      # (The code that looks for places runs as a test of its own. Compiled here, so that nothing else goes on later.)
-      - name: Compile
-        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib --no-run
-      # From Electron's own releases, but only the file whose checksum VS Code has in its list for the same version.
-      - name: Electron, as VS Code has it
-        run: |
-          cd "$RUNNER_TEMP"
-          get() { curl -fsSL --retry 3 "$@"; }
-          latest="$(get https://update.code.visualstudio.com/api/update/win32-x64/stable/latest | node -p 'const { version, productVersion } = JSON.parse(require("node:fs").readFileSync(0, "utf8")); version + " " + productVersion')"
-          read -r commit version <<< "$latest"
-          [[ "$commit" =~ ^[0-9a-f]{40}$ && "$version" =~ ^[0-9.]+$ ]] || { echo "::error::VS Code's newest release is not told as expected: $latest"; exit 1; }
-          if [ "$RUNNER_OS" = macOS ]; then system=darwin-arm64; else system=win32-x64; fi
-          get -o checksums.txt "https://raw.githubusercontent.com/microsoft/vscode/$commit/build/checksums/electron.txt"
-          line="$(tr -d '\r' < checksums.txt | grep -E "^[0-9a-f]{64} \*electron-v[0-9.]+-$system\.zip$")" || { echo "::error::VS Code $version lists no Electron for $system."; exit 1; }
-          read -r sum name <<< "$line"
-          name="${name#\*}"; tag="${name#electron-}"; tag="${tag%-"$system".zip}"
-          get -o "$name" "https://github.com/electron/electron/releases/download/$tag/$name"
-          got="$(node -p 'require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(process.argv[1])).digest("hex")' "$name")"
-          [ "$got" = "$sum" ] || { echo "::error::$name is not the file VS Code lists: $got"; exit 1; }
-          mkdir electron
-          # (GitHub's Windows has no unzip; the tar of Windows itself opens a zip, the one of Git doesn't.)
-          if [ "$RUNNER_OS" = Windows ]; then "$SYSTEMROOT/System32/tar.exe" -xf "$name" -C electron; else unzip -q "$name" -d electron; fi
-          echo "ABOUT=VS Code $version has Electron $tag" >> "$GITHUB_ENV"
-      - name: WebView2 and the screen
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: .\desktop\tests\live\windows-screen.ps1
-      - name: Ask it
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then program=Electron.app; else program=electron.exe; fi
-          node desktop/tests/live/electron.mjs --app "$RUNNER_TEMP/electron/$program" --note "$ABOUT. The commit $COMMIT" --out "$RUNNER_TEMP/said"
-      - name: Keep what was said
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: electron-${{ matrix.name }}
-          path: ${{ runner.temp }}/said
-          if-no-files-found: ignore
-          retention-days: 7
-
   tests:
     name: Some tests
     if: inputs.kind == 'tests' && !inputs.rust && toJSON(github.event.repository.private) == 'false'
@@ -453,7 +373,7 @@ jobs:
   rust:
     name: The desktop app's own tests
     if: inputs.kind == 'tests' && inputs.rust != '' && toJSON(github.event.repository.private) == 'false'
-    runs-on: windows-latest
+    runs-on: ${{ inputs.system == 'macos' && 'macos-latest' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:

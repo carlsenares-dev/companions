@@ -14,7 +14,7 @@ import { cornerBadge, GRAY } from './cornerbadge.js';
 const TURN = 0.055, ONCE = 150;                              // how far it tilts to a side, and how long there and back takes (ms)
 
 export default {
-  label: 'Shakes',
+  label: 'Jiggles',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

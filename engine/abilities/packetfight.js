@@ -38,7 +38,7 @@ function wallProp(me, x, y, s) {
 // The firewall: up it comes in front of the pest (under the other, in a duel), flames along its top;
 // the pest runs into it, bonk, and is singed.
 const firewall = {
-  label: 'Firewall',
+  label: 'A little firewall',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -82,7 +82,7 @@ const firewall = {
 
 // Dropped: a red cross pops up over the pest, and it sinks away and is gone.
 const drop = {
-  label: 'Red X',
+  label: 'Drops it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -133,7 +133,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Network attacks',
+  label: 'A firewall, or dropped',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

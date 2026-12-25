@@ -16,7 +16,7 @@ const HEIGHT = 2;                // how high it bounces, its pixels
 const LIFT = 0.35;               // how far its arms lift at the top of a hop (radians)
 
 export default {
-  label: 'Hops',
+  label: 'Hops along',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

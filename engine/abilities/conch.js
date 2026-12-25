@@ -46,7 +46,7 @@ function rings(me, at, dir, water, ms) {
 }
 
 export default {
-  label: 'Blows shell',
+  label: 'Blows its conch',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me), dir = Math.random() < 0.5 ? 1 : -1;
     if (!designOf(me).items?.conch) return;

@@ -17,7 +17,7 @@ const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
 const FLAT = Math.PI / 2;
 
 export default {
-  label: 'Falling tree',
+  label: 'Falls on it like a tree',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, tall = me.shapes.normal.bh + me.shapes.normal.leg;
     const dir = Math.sign(mite.x - me.x) || 1;

@@ -30,7 +30,7 @@ function close(me, pair, k) {
 }
 
 export default {
-  label: 'Empty brackets',
+  label: 'Travels as an empty pair of brackets',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

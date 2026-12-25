@@ -72,7 +72,7 @@ const run = (g, h, x, y, ms, gait = 'run') => {
 };
 
 export default {
-  label: 'Hunting dogs',
+  label: 'Lets loose her hounds',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

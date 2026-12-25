@@ -16,7 +16,7 @@ const HEAP = [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [0, -2]];   // where ea
 const ROOM = 34;                 // it needs this much room on one side (its pixels)
 
 export default {
-  label: 'Sweeps up',
+  label: 'Sweeps up stray pixels',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, q = base?.geom();
     if (!q) return;

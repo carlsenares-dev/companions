@@ -60,7 +60,6 @@
     "eyes": { "style": "bead", "at": [[2, 5], [6, 5]], "h": 2, "iris": "#7DF3FF", "white": "#E9FFFF" },
     "arms": { "style": "block", "row": 6, "width": 1, "length": 3, "art": ["A", "A", "c"] },
     "legs": { "style": "none", "length": 0 },
-    "clothesRow": 9,
     "head": { "cols": [1, 9], "top": 3 },
     "jets": [[3, 13], [7, 13]],
     "hat": { "letters": ["e", "o", "O", "a", "b", "B"], "head": { "cols": [1, 9], "top": 3 } },

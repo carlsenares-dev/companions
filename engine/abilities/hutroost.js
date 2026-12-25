@@ -15,7 +15,7 @@ const lit = (g, level) => () => (isCurrent(g) ? level() : null);
 const between = (g, a, b, share) => lit(g, () => (hash(Math.floor(clockNow() / 80), 23, 5) < share ? a : b));
 
 export default {
-  label: 'Goes to bed',
+  label: 'Goes to roost',
   sleep: {
     zeds: me => { const q = chimneyOf(me); return { x: q.x + 2 * me.s, y: q.y - 4 * me.s }; },
     async fallAsleep(g) {

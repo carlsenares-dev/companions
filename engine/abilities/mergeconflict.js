@@ -70,7 +70,7 @@ function bothProp(me, side, eyes) {
 const LOOKS = { left: [0, 1], right: [1, 1], up: [null, 0], down: [null, 1], shut: null };
 
 export default {
-  label: 'Two versions',
+  label: 'Disagrees with itself',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

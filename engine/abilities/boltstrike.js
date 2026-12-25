@@ -18,7 +18,7 @@ import { startle } from './warcry.js';
 const glowing = k => color => (color[0] === '#' ? blendHex(color.slice(0, 7), '#FFFFFF', k) : color);
 
 export default {
-  label: 'Lightning jump',
+  label: 'Strikes down as lightning',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -40,7 +40,7 @@ function stack(me, tower, lean) {
 }
 
 export default {
-  label: 'One more box',
+  label: 'Takes one more on board',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || !me.design.body.variants?.bare) return;

@@ -253,7 +253,7 @@ export async function practise(g, { there = () => true, must = false } = {}) {
 }
 
 export default {
-  label: 'Snowball fight',
+  label: 'Has a snowball fight',
   async idle(g) {
     // On its own a friend only now and then (and less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), it always looks for one.

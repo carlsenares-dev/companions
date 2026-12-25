@@ -84,6 +84,6 @@ async function charge(g, mite) {
 }
 
 export default {
-  label: 'Horn charge',
+  label: 'A horn charge',
   attack: charge,
 };

@@ -86,7 +86,7 @@ async function volley(g, mite, fire, dir, hits, darts) {
 }
 
 export default {
-  label: 'Fire feathers',
+  label: 'Flings burning feathers',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me), darts = [];

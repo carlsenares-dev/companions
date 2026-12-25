@@ -54,7 +54,7 @@ function basketProp(me, ledge, x) {
 const baskets = new WeakMap();
 
 export default {
-  label: 'Basket nap',
+  label: 'Naps in his basket',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (1 - me.sink) * (me.shape.bh + me.shape.leg) * me.s + 3 * me.s }),
     async fallAsleep(g) {

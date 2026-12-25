@@ -64,7 +64,7 @@ async function digUp(g, dir) {
 }
 
 export default {
-  label: 'Brings fruit',
+  label: 'Brings Hades something',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['hades'],
   async idle(g) {

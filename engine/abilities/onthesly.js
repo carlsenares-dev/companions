@@ -10,7 +10,7 @@ const DASH = [13, 22];           // how far he dashes, his pixels
 const STILL = [260, 520];        // ms he stands there
 
 export default {
-  label: 'Sneaks',
+  label: 'Dashes along on the sly',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;
     let geo = ledge.geom();

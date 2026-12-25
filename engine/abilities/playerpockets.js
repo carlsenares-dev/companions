@@ -328,7 +328,7 @@ function done(g, pile) {
 }
 
 export default {
-  label: 'Tidies up',
+  label: 'Tidies its pockets',
   async idle(g) {
     const me = g.me, spots = places(me), all = !me.idle || chance(0.35);
     if (spots.length >= 3 && (all || chance(0.45))) {

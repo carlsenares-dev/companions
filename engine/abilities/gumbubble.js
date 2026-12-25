@@ -16,7 +16,7 @@ const PUFFS = [2.4, 4, 5.8, 7.6];      // the bubble's radius after each breath,
 const GUM = ['#F27FB2', '#FBC3DB', '#FFFFFF'];   // bubble gum: its rim, its film, its shine
 
 export default {
-  label: 'Blows bubble',
+  label: 'Blows a bubble',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

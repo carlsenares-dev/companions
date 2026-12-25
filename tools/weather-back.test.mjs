@@ -237,7 +237,7 @@ test('one that it has for something else because the person works counts as one 
   while (desk.world.now < from + 40 * SECOND) { const b = me().bbox; if (Math.abs(desk.mouse.at.x - b.r - 60) > 40) desk.mouse.to({ x: b.r + 60, y: b.t }); await desk.play(1); assert.equal(ball(), null); }
 });
 
-test('not once its "Plays in snow" is off, also when that comes while it makes the ball or winds up', async () => {
+test('not once its "Plays in the snow" is off, also when that comes while it makes the ball or winds up', async () => {
   for (const when of [() => makes('clawd'), () => Math.abs(me().rot) > 0.1 && !!ball()]) {
     await withSome();
     await throwsAt();

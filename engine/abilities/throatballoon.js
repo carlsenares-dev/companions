@@ -38,7 +38,7 @@ function throatProp(me) {
 const above = (me, r) => Math.max(0, Math.round(2 * Math.ceil(r) + CHIN + 1 - me.shapes.normal.bh));
 
 export default {
-  label: 'Frog balloon',
+  label: 'Croaks until it floats',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

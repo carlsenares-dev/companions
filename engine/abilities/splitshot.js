@@ -15,7 +15,7 @@ import { moonOf, flare } from './moonlight.js';
 const FAN = 7;            // how far apart the three come down, her pixels
 
 export default {
-  label: 'Triple arrow',
+  label: 'An arrow that splits in three',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

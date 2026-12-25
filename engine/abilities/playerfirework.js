@@ -254,7 +254,7 @@ export async function blastOff(spot, g, from, plan = rocketSpot(g.me, spot, from
 }
 
 export default {
-  label: 'Firework ride',
+  label: 'Rides a firework up',
   up: true,
   often: 1,
   // Where there's no room for the rocket it goes another way (blastOff).

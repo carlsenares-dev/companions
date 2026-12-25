@@ -7,7 +7,7 @@ import { popIn } from './badge.js';
 import { mark, HAND, above } from './teamsui.js';
 
 export default {
-  label: 'Raises hand',
+  label: 'Raises its hand',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

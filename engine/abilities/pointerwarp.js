@@ -7,7 +7,7 @@ import { spotPoint, spotScale, pulse } from '../companion.js';
 import { clickRing, leaveTrail, tipOf } from './cursorshapes.js';
 
 export default {
-  label: 'Teleports',
+  label: 'Warps across the screen',
   async travel(spot, g) {
     const me = g.me, s0 = me.s, end = spotPoint(me, spot);
     if (!end) return;

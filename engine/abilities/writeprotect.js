@@ -12,7 +12,7 @@ const BREATH = 4200, IN = [500, 1150, 1800], OUT = 2500;      // ms: a breath, w
 const naps = new WeakMap();                                   // companion -> { t0, n }
 
 export default {
-  label: 'Locked nap',
+  label: 'Sleeps write-protected',
   sleep: {
     zeds: () => false,                       // its own, with every clack
     async fallAsleep(g) {

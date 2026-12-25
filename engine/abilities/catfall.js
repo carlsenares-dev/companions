@@ -18,7 +18,7 @@ const G = 300;                   // gravity, in her pixels per second squared (a
 const UP = 22;                   // the little spring off an edge, her pixels per second upward
 
 export default {
-  label: 'Lands on feet',
+  label: 'Lands on her feet',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

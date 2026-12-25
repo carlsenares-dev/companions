@@ -17,7 +17,7 @@ const DARK = '#23304A';
 const digit = ch => glyph(ch).flatMap((row, r) => [...row].flatMap((c, x) => (c === '#' ? [[x - 1, r - 5, DARK]] : [])));
 
 export default {
-  label: 'More nines',
+  label: 'Gets nine after nine',
   async idle(g) {
     const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };
     standHere(me);

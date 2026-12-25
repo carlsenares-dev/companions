@@ -1,9 +1,9 @@
 // Company, now and then: it lies down like a loaf, at ease, and others come and sit on it, as
 // everyone does on a capybara. Mostly it's the birds: two or three little birds flutter down onto
 // its back and head, hop about and chirp, and fly off again. Now and then, with others on screen
-// that are free and not too big, one or two of them come over instead, hop up onto its back (or
-// stay beside it, when there's no more room up there) and sit there a while, hearts floating up,
-// and hop down again. It doesn't mind either way; it shuts its eyes.
+// that are free and not too big, one or two of them come over instead, hop up onto its back and
+// sit there a while, hearts floating up, and hop down again. It doesn't mind either way; it shuts
+// its eyes.
 //
 // Friends need the host's hooks.playWith (runtime/index.js), and only what every companion has
 // (walking, a hop, sitting). company() is the visit itself, with every run token (its own first),
@@ -25,7 +25,8 @@ const AGAIN = 3 * 60000;              // friends come at most once in this long 
 const MOST = 2;                       // at most this many sit on it
 const BIG = 18;                       // ...none bigger than this (its pixels, wide or tall)
 const BIRD = 7;                       // the room a bird needs on one that stands (its pixels)
-const APART = 2, OVER = 6;            // up on it they sit this far apart, and stick out past the ends of it by at most this much in all (its pixels)
+const SEATS = [-0.8, 0.6];            // where they sit: of its width from its middle toward its head (its back, its head)
+const APART = 2, OVER = 6;            // on one that stands they sit this far apart, and stick out past its sides by at most this much in all (its pixels)
 
 // Free to come: on screen and standing around (not moving, carried, asleep, at home, dancing or
 // evil), and taking part in what `me` starts (hooks.joins, the runtime's own rule for playWith: not
@@ -79,29 +80,19 @@ export function beside(me, side, guest = null, wide = undefined) {
   return { ledge: at.base, dx: x - at.x1, rest: 'stand' };
 }
 
-// Where on it there's room to sit (its pixels): how much, and how far from its middle toward its head the middle of
-// that is. Lying like a loaf it's its back, up to its head, so that nobody's legs hang over its face.
-function room(me) {
-  const art = loafArt(me), { side } = me.design.body;
-  if (!art) return { bw: me.shapes.normal.bw, wide: me.shapes.normal.bw, mid: 0 };
-  const { head = side.head, eyes = side.eyes || [] } = side.variants.loaf, bw = art[0].length;
-  const wide = head ? head.cols[0] : Math.min(bw, ...eyes.map(([c]) => c));   // (a drawing of somebody's own names no head: up to its eyes)
-  return { bw, wide, mid: (wide - bw) / 2 };
-}
-
-// Friends side by side up on it, whichever way it lies (`face`): where each sits (of its width from its middle, for
+// Friends side by side across the top of one that stays standing: where each sits (of its width from its middle, for
 // topLedge), and whether they all fit there.
-function across(me, friends, face = 1) {
-  const seats = new Map(), { bw, wide: most, mid } = room(me), wide = o => o.shapes.normal.bw;
+function across(me, friends) {
+  const seats = new Map(), { bw } = me.shapes.normal, wide = o => o.shapes.normal.bw;
   const all = friends.reduce((sum, o) => sum + wide(o), (friends.length - 1) * APART);
-  let x = face * mid - all / 2;
+  let x = -all / 2;
   for (const o of [...friends].sort((a, b) => a.x - b.x)) { seats.set(o, (x + wide(o) / 2) / (bw / 2)); x += wide(o) + APART; }
-  return { seats, fit: all <= most + OVER };
+  return { seats, fit: all <= bw + OVER };
 }
 
-// Where friends (the nearest first) visit it, whichever way it lies (`face`): up on it as long as they fit there, or else
-// beside it, one on each side. seats: of its width, by friend; sides: 1 right, -1 left. Who finds no room is in neither.
-function visit(me, friends, face) {
+// Where friends (the nearest first) visit one that stays standing: up on it as long as they fit there, or else beside
+// it, one on each side. seats: of its width, by friend; sides: 1 right, -1 left. Who finds no room is in neither.
+function visit(me, friends) {
   const up = [], sides = new Map(), free = d => ![...sides.values()].includes(d) && roomAt(me, [d]);
   for (const o of friends) {
     // (Who sits up there comes down beside it in the end, so with somebody standing there it's on the other side.)
@@ -109,12 +100,14 @@ function visit(me, friends, face) {
     if (across(me, [...up, o]).fit && (!sides.size || free(1) || free(-1))) up.push(o);
     else if (side) sides.set(o, side);
   }
-  return { seats: across(me, up, face).seats, sides };
+  return { seats: across(me, up).seats, sides };
 }
 
 // Who of those `near` (the nearest first) comes: two at most, each with a place.
 function guests(me, near) {
-  const two = near.slice(0, MOST), { seats, sides } = visit(me, two);
+  const two = near.slice(0, MOST);
+  if (loafArt(me)) return two;
+  const { seats, sides } = visit(me, two);
   return two.filter(o => seats.has(o) || sides.has(o));
 }
 
@@ -142,15 +135,17 @@ export async function company([g, ...friends]) {
   await wait(400, g);
   if (!friends.length) await birds(g, lying);
   else {
-    const here = () => friends.filter(isCurrent), { seats, sides } = visit(me, friends.map(gg => gg.me), face), from = new Map();
-    // Over they come, one after the other, and up onto its back, or to its other side.
+    const here = () => friends.filter(isCurrent), taken = new Set();
+    const { seats, sides } = lying ? { sides: new Map() } : visit(me, friends.map(gg => gg.me)), from = new Map();
+    // Over they come, and up onto its back, one after the other, each to the seat on its side.
     await Promise.allSettled(here().map(async (gg, i) => {
-      const o = gg.me, side = Math.sign(o.x - me.x) || 1;
-      if (!seats.has(o) && !sides.has(o)) return;
-      from.set(o, side);
+      const o = gg.me, side = Math.sign(o.x - me.x) || 1, near = side === face ? 1 : 0, seat = taken.has(near) ? 1 - near : near;
+      taken.add(seat);
+      if (seats && !seats.has(o) && !sides.has(o)) return;
+      if (seats) from.set(o, side);
       await wait(i * 700, gg);
       await travelTo(beside(me, sides.get(o) || side), gg);
-      if (!sides.has(o)) await travelTo({ ledge: topLedge(me, seats.get(o)), dx: 0, rest: 'sit' }, gg, 'hop');
+      if (!sides.has(o)) await travelTo({ ledge: topLedge(me, seats ? seats.get(o) : face * SEATS[seat]), dx: 0, rest: 'sit' }, gg, 'hop');
       o.pose.eyes = o.x < me.x ? 'right' : 'left';
     }));
     still(g);                                                  // (it may have lost its place meanwhile)
@@ -166,10 +161,11 @@ export async function company([g, ...friends]) {
     // And down they hop, off to the side they came from (or the other one, where somebody stands there).
     const full = new Set(sides.values());
     await Promise.allSettled(here().filter(gg => !sides.has(gg.me)).map(async (gg, i) => {
-      const own = from.get(gg.me), side = [own, -own].find(d => !full.has(d) && roomAt(me, [d])) || own;
+      const own = from.get(gg.me);
+      const side = own && ([own, -own].find(d => !full.has(d) && roomAt(me, [d])) || own);
       full.add(side);
       await wait(i * 300, gg);
-      await travelTo(beside(me, side), gg, 'hop');
+      await travelTo(beside(me, side || Math.sign(gg.me.x - me.x) || 1), gg, 'hop');
     }));
     still(g);                                                  // (it may have lost its place meanwhile)
   }
@@ -179,7 +175,7 @@ export async function company([g, ...friends]) {
 }
 
 export default {
-  label: 'Gets visitors',
+  label: 'Birds and friends visit',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

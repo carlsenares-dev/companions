@@ -191,7 +191,7 @@ async function plop(g, spot) {
 }
 
 export default {
-  label: 'Sled ride',
+  label: 'Sleds down',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);

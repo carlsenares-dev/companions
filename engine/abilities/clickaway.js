@@ -129,13 +129,13 @@ async function intoTheBin(g, mite) {
 }
 
 const MOVES = [
-  { id: 'click', move: { label: 'Click', attack: click }, near: 3, duel: 2 },
-  { id: 'double', move: { label: 'Double click', attack: doubleClick }, near: 2, duel: 1.5 },
-  { id: 'bin', move: { label: 'Drag to bin', attack: intoTheBin }, near: 1.5, duel: 1 },
+  { id: 'click', move: { label: 'Clicks it away', attack: click }, near: 3, duel: 2 },
+  { id: 'double', move: { label: 'Double-clicks it', attack: doubleClick }, near: 2, duel: 1.5 },
+  { id: 'bin', move: { label: 'Drags it into the bin', attack: intoTheBin }, near: 1.5, duel: 1 },
 ];
 
 export default {
-  label: 'Mouse clicks',
+  label: 'Clicks pests away',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),
   async attack(g, mite) {

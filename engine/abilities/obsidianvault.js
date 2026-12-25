@@ -8,7 +8,7 @@ import * as fx from '../particles.js';
 
 const naps = new WeakMap();
 export default {
-  label: 'Notebook nap',
+  label: 'Closes its vault to sleep',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, col = colorsOf(me);

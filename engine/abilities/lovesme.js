@@ -19,7 +19,7 @@ const GREY = ['#F2EEF2', '#B9B0BC', '#8E8494'];
 const PLUCKS = [[-1, -4], [1, -4], [-1, -3], [1, -3], [0, -5]];
 
 export default {
-  label: 'Loves me?',
+  label: 'Loves me, loves me not',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;

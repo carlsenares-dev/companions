@@ -12,7 +12,7 @@ import { shadowOf, shadowTo, ripples, upright } from './oldoneparts.js';
 const NEAR = 27;                 // where it lets a pest come to (its pixels)
 
 export default {
-  label: 'Giant shadow',
+  label: 'Its shadow is bigger',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, foe = mite.foe, arm = dir > 0 ? 'armR' : 'armL', fast = foe ? 0.45 : 1;

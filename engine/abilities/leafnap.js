@@ -24,7 +24,7 @@ function drift(me) {
 }
 
 export default {
-  label: 'Leaf nap',
+  label: 'Naps curled up in a pile of leaves',
   sleep: {
     zeds: me => ({ x: me.x + me.face * 3 * me.s, y: me.y - (2 * ballRadius(me) + 1) * me.s }),
     async fallAsleep(g) {

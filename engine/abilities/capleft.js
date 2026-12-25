@@ -12,7 +12,7 @@ const NEAR = 32;                 // this close (its pixels), the pointer is look
 const PATIENCE = 18000;          // ms he stays under it at most
 
 export default {
-  label: 'Hides in cap',
+  label: 'Is gone when the pointer comes',
   pointer: {
     again: [20, 60],
     async play(g, { shown }) {

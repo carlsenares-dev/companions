@@ -23,7 +23,7 @@ const SINK = 1;                  // how much lower it floats asleep, its pixels 
 const halos = new WeakMap();
 
 export default {
-  label: 'Glowing nap',
+  label: 'Sleeps in a corner, glowing softly',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, corner = cornerOf(me);

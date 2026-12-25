@@ -3,9 +3,7 @@
 
 import { clamp } from '../core.js';
 import { armsKind } from '../arms.js';
-import { placesOn } from '../block-shape.js';
-import { aboveHead, hoverBob, pointOf, reachOf } from '../companion.js';
-import { clockNow } from '../clock.js';
+import { aboveHead, pointOf, reachOf } from '../companion.js';
 import { walkOn } from '../travel.js';
 import { walkStyle } from '../catalog.js';
 import { knowsLetters } from './fire.js';
@@ -49,7 +47,7 @@ export function restingX(me, base, x) {
 // drawing marks none, so it's a little under its eyes, or under the middle of one that has none drawn on, and
 // side-on at the very front of it at that height (where it has nothing there, at the nearest height it has).
 export function mouthOf(me) {
-  const { rig, s } = me, b = me.design.body, Y = me.y + liftOf(me);
+  const { rig, s } = me, b = me.design.body, Y = me.y - me.jump + me.bob;
   if (!rig) return { x: me.x, y: Y - 6 * s };
   const eyes = (me.view === 'side' && b.side?.eyes) || b.eyes?.at || [], tall = rig.bottom - rig.top + 1;
   const under = eyes.length ? (pointOf(me, eyes[0]).y - Y) / s + Math.max(1.5, tall * 0.12) : rig.top + tall * 0.55;
@@ -65,18 +63,6 @@ export function mouthOf(me) {
   const at = { x: (front + 0.5) * s, y: (row + 0.5) * s }, pivot = (me.rotAround === 'center' ? (rig.top + rig.bottom + 1) / 2 : me.rotAround === 'top' ? rig.top : 0) * s;
   const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
   return { x: me.x + at.x * cos - (at.y - pivot) * sin, y: Y + pivot + at.x * sin + (at.y - pivot) * cos };
-}
-
-// How far its feet are from where it stands (screen pixels, up is less): in a jump, bobbing, or hovering.
-export const liftOf = me => me.bob - me.jump + hoverBob(me, clockNow());
-// The squares its eyes are on, seen from the front in the shape it has now: [column, row] from the middle of its feet (its pixels),
-// wherever those are (liftOf).
-export function eyeSquares(me) {
-  const { body } = me.design, { bw, bh, leg } = me.shape, { style = body.kind === 'art' ? 'pupil' : 'notch', w = 2, h = 3 } = body.eyes || {};
-  const [wide, tall] = { bead: [w, h], block: [w, 1], notch: [1, 1] }[style] || [2, 2], Y = me.y + liftOf(me);
-  const first = body.kind === 'art' ? (body.eyes?.at || []).map(cell => { const q = pointOf(me, cell); return [(q.x - me.x) / me.s - 0.5, (q.y - Y) / me.s - 0.5].map(Math.round); })
-    : placesOn(bw, bh, false).eyes.map(([c, r]) => [c - Math.floor(bw / 2), r - bh - leg]);
-  return first.flatMap(([c, r]) => Array.from({ length: wide * tall }, (_, k) => [c + (k % wide), r + Math.floor(k / wide)]));
 }
 
 // Where its z's rise: above its head, or above all of it when its design marks no head.

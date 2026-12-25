@@ -61,7 +61,7 @@ function bowerProp(me) {
 }
 
 export default {
-  label: 'Rose nap',
+  label: 'Naps under a bower of roses',
   sleep: {
     // Her z's rise beside her head, away from the dove.
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - (me.shape.bh + me.shape.leg - 4) * me.s }),

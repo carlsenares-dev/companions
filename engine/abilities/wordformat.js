@@ -7,7 +7,7 @@ import { drawPill, unitOf } from './badge.js';
 import { pageProp, openPage, closePage, ALL, BLUE } from './wordpage.js';
 
 export default {
-  label: 'Bold and italic',
+  label: 'Tries bold, italic and underline',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me); setShape(me, 'normal', 'front');

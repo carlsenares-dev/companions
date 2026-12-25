@@ -14,7 +14,7 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'Coal and snow',
+  label: 'A lump of coal or a snowball',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

@@ -114,7 +114,7 @@ export async function fortune([g, friend]) {
 }
 
 export default {
-  label: 'Tells future',
+  label: 'Tells fortunes',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

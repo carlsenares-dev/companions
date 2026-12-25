@@ -11,7 +11,7 @@ import { drawPage, ALL, INK } from './wordpage.js';
 const PAGE_W = 16, PAGE_H = 17;            // the page it stands on, in its pixels
 
 export default {
-  label: 'Page break',
+  label: 'Takes a page break',
   async travel(spot, g) {
     const me = g.me, s0 = me.s;
     let end = spotPoint(me, spot);

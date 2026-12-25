@@ -91,6 +91,6 @@ export async function visit([g, gF]) {
 }
 
 export default {
-  label: 'Moves in secret',
+  label: 'Only moves while nobody is looking',
   idle: g => withFriend(g, visit),
 };

@@ -93,7 +93,7 @@ function bird(me) {
 }
 
 export default {
-  label: 'Vulture visit',
+  label: 'Its sacred vulture',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, reach = reachOf(itemPx(me, weaponOf(me)));
     if (!reach) return;

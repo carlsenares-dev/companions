@@ -63,7 +63,7 @@ export async function wrongThenRight(g, tools) {
 }
 
 export default {
-  label: 'Falls apart',
+  label: 'Falls to pieces without work',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

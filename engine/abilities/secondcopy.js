@@ -33,7 +33,7 @@ function drawLabel(x, y, s, turn = 0) {
 }
 
 export default {
-  label: 'Second copy',
+  label: 'Makes a copy of itself',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

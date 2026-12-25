@@ -55,7 +55,7 @@ const LONG = 12;                 // a hand and its forearm, its pixels
 const AT = [[-7, 0.42], [0, 0.05], [7, -0.42]];   // where they come up around the pest (its pixels) and how they lean in
 
 export default {
-  label: 'Dead hands',
+  label: 'Hands of the dead',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);

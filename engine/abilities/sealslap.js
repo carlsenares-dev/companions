@@ -18,7 +18,7 @@ const REACH = 14;                    // from his middle to the end of his hands,
 const PAPER = ['#FFD84A', '#FFF3B8', '#D8322E'];
 
 export default {
-  label: 'Paper spell',
+  label: 'Slaps a paper slip on it',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, base = me.anchor && baseOf(me.anchor);
     let slip = null;

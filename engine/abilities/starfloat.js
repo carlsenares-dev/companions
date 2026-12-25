@@ -53,6 +53,6 @@ export async function floatTo(g, spot) {
 }
 
 export default {
-  label: 'Floats along',
+  label: 'Floats along, twinkling',
   travel: (spot, g) => floatTo(g, spot),
 };

@@ -99,7 +99,7 @@ async function eureka(g) {
 }
 
 export default {
-  label: 'Listens to you',
+  label: 'Listens to your bug',
   async idle(g) {
     const me = g.me;
     const spot = besideText(me);

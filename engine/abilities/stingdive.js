@@ -11,7 +11,7 @@ import { trailProp, loop } from './buzztrail.js';
 import { knockFlying } from './knockback.js';
 
 export default {
-  label: 'Sting dive',
+  label: 'Dives at it, sting first',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x;
     let dir = Math.sign(mite.x - me.x) || me.face || 1, flying = null;

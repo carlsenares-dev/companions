@@ -128,7 +128,7 @@ export async function remote([g, gF]) {
 }
 
 export default {
-  label: 'Remote control',
+  label: 'Types what a friend does',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -286,7 +286,7 @@ function roomFor(me) {
 
 const rested = new WeakMap();                     // until when it isn't hungry
 export default {
-  label: 'Kitchen armor',
+  label: 'Goes for the cake in armor from the kitchen',
   async idle(g) {
     const me = g.me, asked = !me.idle, now = clockNow();
     if (duelOn()?.f.has(me)) return;

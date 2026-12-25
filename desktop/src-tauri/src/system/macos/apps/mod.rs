@@ -63,7 +63,8 @@ use self::page::{Area, Asking, Glance, Watched, Web};
 /// Points per pixel of a companion at the default size: a Mac's desktop units are points and
 /// its overlays' logical pixels too (`Monitor::scale` 1).
 const S: f64 = DEFAULT_SIZE;
-/// The thread looks at least this often to see what is due (less often while it may not look).
+/// The thread looks at least this often to see what is due (less often while it may not look, every `MIN_PASS` while
+/// a Dock that hides itself shows or may come out).
 const TICK: Duration = Duration::from_millis(100);
 const TICK_OFF: Duration = Duration::from_millis(500);
 /// Passes are at least this far apart (notifications come in bursts).
@@ -79,12 +80,10 @@ const SETTLE: Duration = Duration::from_secs(1);
 const BACK_WINDOWS: usize = 4;
 /// An app's windows are listed again at most this often while one of them isn't known.
 const LIST_AGAIN: Duration = Duration::from_secs(2);
-/// How often to check whether a setting hides the desktop's icons, and to look at the frame of a
-/// Dock that hides itself, at the pace of the mains (twice as long on battery, three times with
-/// energy saver). What the window list says of the icons is followed at once, and so are the
-/// Dock's notifications.
+/// How often to check whether a setting hides the desktop's icons, at the pace of the mains (twice as
+/// long on battery, three times with energy saver). What the window list says of the icons is
+/// followed at once.
 const DESKTOP_GATE: Duration = Duration::from_millis(500);
-const DOCK_IDLE: Duration = Duration::from_secs(1);
 /// How often a page is looked at to notice that it moved: while somebody is in it or it moves, and
 /// else. The pace of the mains, as above.
 const GLANCE: Duration = Duration::from_millis(250);
@@ -140,6 +139,8 @@ struct State {
     stop: bool,
     /// The latest snapshot from the watcher (its own spots left out).
     snapshot: Option<Arc<Snapshot>>,
+    /// Where the pointer is for a Dock that hides itself.
+    pointer: dock::Pointer,
     found: Arc<Found>,
     /// The thread's run loop, to wake it when it should stop.
     waker: Option<Waker>,
@@ -156,7 +157,7 @@ struct Found {
     /// Per window: its spots and where it was when they were found.
     windows: HashMap<u64, Placed>,
     desktop: Vec<Spot>,
-    /// The Dock while it shows or slides: its frame, and its icons while it holds still.
+    /// The Dock while it shows or slides: its frame, and its icons.
     dock: Option<(Rect, Vec<Spot>)>,
     /// Windows that show web content (which one is in front, the snapshot says).
     web: Vec<WebWindow>,
@@ -192,6 +193,17 @@ impl Apps {
         let mut snap = snapshot.clone();
         snap.spots.clear();
         self.shared.lock().snapshot = Some(Arc::new(snap));
+    }
+
+    /// The pointer is at `at` now (asked only while there is a Dock that hides itself): near that the thread looks at it
+    /// with every pass, from now on.
+    pub(super) fn pointer(&self, snapshot: &Snapshot, at: impl FnOnce() -> Option<(i32, i32)>) {
+        let bar = snapshot.taskbars.iter().find(|t| t.id == DOCK_ID && t.auto_hide);
+        let is = bar.and_then(|bar| Some(dock::pointer(bar, &snapshot.monitors, at()?))).unwrap_or_default();
+        let was = std::mem::replace(&mut self.shared.lock().pointer, is);
+        if is != was {
+            self.shared.wake();
+        }
     }
 
     /// Puts into the snapshot the spots as `spots::choose` keeps them: those of its windows
@@ -284,7 +296,7 @@ fn run(shared: Arc<Shared>, parts: AppParts, control: AppsControl, changed: Box<
     let mut published = Arc::new(Found::default());
     let mut last_pass: Option<Instant> = None;
     loop {
-        let tick = if looker.off { TICK_OFF } else { TICK };
+        let tick = looker.tick();
         if let Some(t) = last_pass {
             // Until the next tick, or until an app says something.
             run_loop_for((t + tick).saturating_duration_since(Instant::now()), true);
@@ -302,6 +314,7 @@ fn run(shared: Arc<Shared>, parts: AppParts, control: AppsControl, changed: Box<
             if st.stop {
                 return;
             }
+            looker.dock_pace.pointer_at(st.pointer, Instant::now());
             st.snapshot.clone()
         };
         last_pass = Some(Instant::now());
@@ -627,6 +640,10 @@ struct Looker {
     in_sight: InSight,
     dock: Option<Dock>,
     dock_sought: Option<Instant>,
+    dock_pace: dock::Pace,
+    /// Whether the Dock is looked at with every pass, and whether what takes long waits for it.
+    dock_close: bool,
+    dock_first: bool,
     /// The user's switches as last followed.
     rules: SpotRules,
     /// Whether the last pass was told not to look, or had no permission; whether it was told
@@ -655,12 +672,26 @@ impl Looker {
             in_sight: InSight::default(),
             dock: None,
             dock_sought: None,
+            dock_pace: dock::Pace::default(),
+            dock_close: false,
+            dock_first: false,
             rules: SpotRules::default(),
             off: false,
             paused: false,
             trusted: false,
             stats: Stats::default(),
             stats_since: Instant::now(),
+        }
+    }
+
+    /// How long after this pass the next one is, unless an app says something before.
+    fn tick(&self) -> Duration {
+        if self.off {
+            TICK_OFF
+        } else if self.dock_close {
+            MIN_PASS
+        } else {
+            TICK
         }
     }
 
@@ -778,6 +809,11 @@ impl Looker {
         }
         self.leave_pages(snapshot.foreground);
         let rules = self.rules.clone();
+        // (First: it can be gone again before a window or a page is read.)
+        (self.dock_close, self.dock_first) = (false, false);
+        if self.parts.taskbar && rules.taskbar {
+            self.dock(snapshot, heard, cadence);
+        }
         let changed: HashSet<u32> = heard.iter().filter(|(_, h)| *h == Heard::Changed).map(|(pid, _)| *pid).collect();
 
         if (self.parts.controls || self.parts.edges || self.parts.text) && rules.apps && ax::can_match_windows() {
@@ -803,9 +839,6 @@ impl Looker {
         self.observe_text();
         if self.parts.desktop && rules.icons {
             self.desktop(snapshot, cadence, started);
-        }
-        if self.parts.taskbar && rules.taskbar {
-            self.dock(snapshot, heard, cadence);
         }
     }
 
@@ -846,7 +879,7 @@ impl Looker {
         }
         let settling = seen.settling(now);
         let deeper = depth == Depth::All && seen.depth == Depth::Fields;
-        let look = still && (seen.walk.is_some() || resized || deeper || settling || due(seen.looked, controls_every, now));
+        let look = still && !self.dock_first && (seen.walk.is_some() || resized || deeper || settling || due(seen.looked, controls_every, now));
         let read = !resized
             && seen.docs.iter().any(|d| !d.full_rows)
             && (due(seen.read, text_every, now) || (changed && due(seen.read, cadence.nudge_text, now)));
@@ -861,7 +894,7 @@ impl Looker {
         self.page(w, front, still && !resized, cadence);
     }
 
-    /// Asks an app of Chromium's to tell of its pages: only while they are on, and when its
+    /// Asks an app of Chromium's to tell of its pages: only while they are switched on, and when its
     /// window in front was read and has none. (What nobody watches isn't looked at: `step`.)
     fn ask(&mut self, w: &AppWindow) {
         let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
@@ -926,7 +959,7 @@ impl Looker {
         let changed = page.changed && since.is_some_and(|d| d >= page.cost.time * 10);
         match page_step(true, since, changed, page.scroll.moving(now, cadence.page_quiet), cadence) {
             PageStep::Off | PageStep::Keep => return,
-            PageStep::Read if page.rest_until.is_some_and(|t| now < t) => return,
+            PageStep::Read if self.dock_first || page.rest_until.is_some_and(|t| now < t) => return,
             PageStep::Scrolling if page.parts.is_empty() => return,
             PageStep::Scrolling => {
                 page.parts.clear();
@@ -1158,7 +1191,7 @@ impl Looker {
             self.desktop.clear();
             return;
         }
-        if started.elapsed() >= BUDGET || !due(self.desktop_looked, cadence.desktop, now) {
+        if self.dock_first || started.elapsed() >= BUDGET || !due(self.desktop_looked, cadence.desktop, now) {
             return;
         }
         self.find_finder(now);
@@ -1185,7 +1218,7 @@ impl Looker {
         }
     }
 
-    /// The Dock's icons, while it shows.
+    /// The Dock: where it is, and its icons while it shows.
     fn dock(&mut self, snapshot: &Snapshot, heard: &[(u32, Heard)], cadence: &Cadence) {
         let now = Instant::now();
         let Some(bar) = snapshot.taskbars.iter().find(|t| t.id == DOCK_ID) else { return };
@@ -1207,14 +1240,9 @@ impl Looker {
                 }
             }
         }
-        // While it slides, every pass; else now and then (a Dock that stays up changes only
-        // when items come or go, which it says).
-        let every = match dock.state {
-            Shows::Sliding(_) => Duration::ZERO,
-            _ if bar.auto_hide => DOCK_IDLE * factor(self.control.pace()),
-            _ => cadence.taskbar,
-        };
-        if !poke && !due(dock.looked, every, now) {
+        self.dock_first = self.dock_pace.expects(dock.state, bar.auto_hide, now);
+        let every = |state| self.dock_pace.every(state, bar.auto_hide, self.control.pace(), cadence);
+        if !poke && !due(dock.looked, every(dock.state), now) {
             return;
         }
         let screens: Vec<Rect> = snapshot.monitors.iter().map(|m| m.bounds).collect();
@@ -1224,8 +1252,11 @@ impl Looker {
             dock.state = Shows::Hidden;
             if !ax::timed_out(e) && ax::pid_of(dock::BUNDLE) != Some(dock.pid) {
                 self.dock = None; // the Dock restarted: found again
+                return;
             }
         }
+        self.dock_close = every(dock.state).is_zero();
+        self.dock_first = self.dock_pace.expects(dock.state, bar.auto_hide, now);
     }
 
     fn found(&self, snapshot: &Snapshot) -> Found {
@@ -1243,10 +1274,8 @@ impl Looker {
             let spots = seen.controls.iter().chain(&seen.lines).map(|s| Spot { on: On::Window(w.id), ..s.clone() }).collect();
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
-        let dock = self.dock.as_ref().and_then(|d| match d.state {
-            Shows::Shown(frame) | Shows::Sliding(Some(frame)) => Some((frame, d.spots(S))),
-            _ => None,
-        });
+        let bar = snapshot.taskbars.iter().find(|t| t.id == DOCK_ID);
+        let dock = self.dock.as_ref().zip(bar).and_then(|(d, bar)| d.found(bar, S));
         Found { windows, desktop: self.desktop.clone(), dock, web }
     }
 
@@ -1318,5 +1347,7 @@ fn icons_always() -> bool {
     *ALWAYS.get_or_init(|| std::env::var("COMPANIONS_DEBUG_APPS_ICONS").is_ok_and(|v| v.trim() == "always"))
 }
 
+#[cfg(test)]
+mod drawn;
 #[cfg(test)]
 mod tests;
