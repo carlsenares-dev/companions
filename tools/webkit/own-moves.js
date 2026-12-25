@@ -2,6 +2,8 @@
 // (maker/editor/own-rows.js, play-visit.js), run by editor.js in its page:
 //   ownMoves     from the button over the rows to an animation that the preview plays: Escape, Back, Undo, "Use it", Change, Delete. And
 //                its small picture: in the colors of now, and there again when the browser has lost it
+//   ownDances    one to dance: from its row, or chosen on its screen, to the switch that has it on, in a wide window and in a narrow one
+//                with long names for the moments. Opened again it's still a dance
 //   ownDrafts    what the host has while one is drawn, whichever way somebody leaves, and what the bar says
 //   ownKeys      all of it with the keyboard alone, and where it is afterwards
 //   ownSizes     every size of the window, light and dark, left to right and the other way
@@ -11,6 +13,7 @@
 //                nothing is left when both are closed
 // kit: what editor.js has for all of them (see its open()).
 import { animated, given, heaviest, playId } from '/tools/lib/made-plays.mjs';
+import { tr as translated } from '/engine/i18n.js';
 import { look as lookAgain } from '/engine/lost.js';
 import { added, tinted } from '/maker/editor/marks.js';
 import { setKind } from '/maker/source.js';
@@ -163,6 +166,43 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       await until(() => small(now, one).colors.size > 1, 'the picture again');
       check('the browser has lost it, and it’s there again, every pixel as before', empty && small(now, one).pixels === is.pixels, { empty });
       now.close();
+    },
+
+    async ownDances() {
+      // (As long as they are in German. Only what is asked for here is another language.)
+      const LONG = { 'when.idle': 'Ab und zu', 'when.dance': 'Tänze', 'when.walk': 'Wenn es geht', 'when.sleep': 'Wenn es schläft', 'when.attack': 'Wenn ein Käfer auftaucht' };
+      const long = (key, text, vars) => LONG[key.replace('menu.editor.', '')] ?? translated(key, text, vars);
+      for (const [size, tr] of [[[1040, 782]], [[760, 520], long]]) {
+        const name = `${size[0]} px wide${tr ? ', with long names' : ''}`, me = open(figure(), { size, ...(tr && { tr }) }), dance = tr ? LONG['when.dance'] : 'Dances';
+        await ready(me); me.hears(); await me.moves(); await until(() => me.says('dance'), 'the rows');
+        const rows = me.all('.ed-known').map(el => el.dataset.part);
+        check(`${name}: the dances have a row after now and then, and without one of its own it says that it dances as by itself`, rows.indexOf('dance') === rows.indexOf('idle') + 1 && me.says('dance') === 'As it does by itself', { rows, says: me.says('dance') });
+        await me.click(at('moment:dance'));
+        check(`${name}: opened there is only the way to a new one`, me.can(at('own:make:dance')) && !me.one('.ed-known.open .ed-tiles') && !me.one('.ed-known.open .ed-tile'));
+        await me.click(at('own:make:dance')); await until(() => me.one('.ed-begin'), 'the beginnings');
+        // Nothing of a name is cut off, none lies over another one, and all are in their card.
+        const fit = () => { const all = me.all('.ed-moments [role="radio"]'), boxes = all.map(el => el.getBoundingClientRect()), room = me.one('.ed-moments').parentElement.getBoundingClientRect(); return all.length === 5 && all.every((el, i) => el.scrollWidth <= el.clientWidth + 1 && boxes[i].left >= room.left - .5 && boxes[i].right <= room.right + .5 && boxes.every((b, k) => k === i || b.right <= boxes[i].left + .5 || b.left >= boxes[i].right - .5 || b.bottom <= boxes[i].top + .5 || b.top >= boxes[i].bottom - .5)); };
+        const chosen = () => me.all('.ed-moments [aria-checked="true"]').map(el => el.textContent).join();
+        check(`${name}: its screen is for dances then, says when that is, and has them beside now and then`, chosen() === dance && me.one('.ed-hint').textContent.startsWith('It does this at parties, to the beat.') && me.all('.ed-moments [role="radio"]').map(el => el.dataset.focus).join() === 'when:idle,when:dance,when:walk,when:sleep,when:attack' && fit(), { chosen: chosen(), hint: me.one('.ed-hint').textContent });
+        await me.begins('hop'); await me.dab(RED);
+        const [{ id }] = me.plays();
+        check(`${name}: beside the pictures the moments are all there, too, and the preview dances`, chosen() === dance && fit() && !me.one('.ed-times') && await me.does(id));
+        me.asked.length = 0; await me.use();
+        const face = () => me.one(own(id)), isOn = () => until(() => face().classList.contains('on'), 'it to be on');
+        check(`${name}: used, it is on, with a switch like those for now and then, and the row says so`, me.picks().dance?.join() === id && me.plays()[0].as === 'dance' && !('times' in me.plays()[0]) && await isOn() && !!face().querySelector(':scope > i') && face().getAttribute('aria-pressed') === 'true' && me.says('dance') === 'My animation 1', { picks: me.picks(), says: me.says('dance') });
+        check(`${name}: and the preview dances just that one`, await until(() => me.asked.includes(`stage.${id}`), 'the preview to be asked') && await me.does(id), { asked: me.asked });
+        me.asked.length = 0; await me.pick(id); await pause(300);
+        check(`${name}: a click takes it off, plays nothing, and it stays there`, !me.picks().dance && !me.asked.length && me.plays().length === 1 && me.says('dance') === 'As it does by itself', { picks: me.picks(), asked: me.asked });
+        await me.pick(id); await isOn();
+        await me.click(own(id, 'change')); await until(() => me.visits() && me.all('.ed-picture').length, 'its pictures');
+        const opened = chosen(); await me.dab(LIME); await me.back();
+        check(`${name}: opened again and changed it is still a dance, and still on`, opened === dance && me.plays()[0].as === 'dance' && me.picks().dance?.join() === id && has(me, 0, LIME), { opened, as: me.plays()[0].as, picks: me.picks() });
+        // One from the button on top, chosen there.
+        await me.click(at('own:make')); await until(() => me.one(at('when:dance')), 'the moments'); await me.click(at('when:dance')); await me.begins(); await me.dab(RED); await me.use();
+        const second = me.plays().at(-1).id;
+        check(`${name}: a second one is on beside it`, me.picks().dance?.join() === [id, second].join() && await until(() => me.says('dance') === 'My animation 2 and 1 more' || me.says('dance') === 'My animation 1 and 1 more', 'the row') && me.all('.ed-known.open .ed-own .ed-tile.on').length === 2, { picks: me.picks(), says: me.says('dance') });
+        me.close();
+      }
     },
 
     async ownDrafts() {

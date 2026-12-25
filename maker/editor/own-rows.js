@@ -14,6 +14,7 @@
 //
 // For the keyboard those of a row are one stop, like the tiles: the arrow keys go from one to the next. From the one it's on the Tab
 // key goes on to its Change and its Delete.
+import { isSwitched } from '../../engine/play-moments.js';
 import { whenLost } from '../../ui/lost.js';
 import { MOST } from '../source.js';
 import { button, h, icon } from './kit.js';
@@ -43,7 +44,7 @@ export function createOwnRows({ t, on }) {
   function createItem(id, as) {
     const canvas = h('canvas', { 'aria-hidden': 'true' }), called = h('b', { dir: 'auto' }), says = h('small', {}), inside = [h('span', { class: 'ed-film' }, canvas), h('span', { class: 'ed-called' }, called, says)];
     // (One whose moment is gone can't be picked.)
-    const face = as ? h('button', { type: 'button', 'data-focus': `own:${id}`, onclick: () => on.pick(id) }, inside, as === 'idle' && h('i', { 'aria-hidden': 'true' }, icon('check'))) : h('div', {}, inside);
+    const face = as ? h('button', { type: 'button', 'data-focus': `own:${id}`, onclick: () => on.pick(id) }, inside, isSwitched(as) && h('i', { 'aria-hidden': 'true' }, icon('check'))) : h('div', {}, inside);
     const does = (what, press) => h('button', { type: 'button', class: 'btn', 'data-focus': `own:${what}:${id}`, onclick: press }, t(`own.${what}`));
     const change = does('change', () => { if (!noChange) on.change(id, `own:change:${id}`); }), remove = does('delete', () => on.remove(id));
     let drawn = null;                                          // what its picture was drawn from: { play, colors }

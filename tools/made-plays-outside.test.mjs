@@ -813,7 +813,7 @@ const first = change => play => { change(play.pictures[0], play); };
 const WRONG = [
   ...['my-00000000000', 'my-0000000000000', 'my-00000000000A', 'hop', '', 7, null].map(id => [`the id ${JSON.stringify(id)}`, hopId, play => ({ ...play, id })]),
   ...['', 24, null, 'x'.repeat(25), ['Hop']].map(title => [`the name ${JSON.stringify(title)}`, hopId, play => ({ ...play, name: title })]),
-  ...['dance', 'hop', 'pointer', '', null, ['idle'], '__proto__'].map(as => [`the moment ${JSON.stringify(as)}`, hopId, play => ({ ...play, as })]),
+  ...['party', 'hop', 'pointer', '', null, ['idle'], '__proto__'].map(as => [`the moment ${JSON.stringify(as)}`, hopId, play => ({ ...play, as })]),
   ...['left', 'back', '', null, 1].map(view => [`the view ${JSON.stringify(view)}`, hopId, play => ({ ...play, view })]),
   ...[false, 1, 'true', null].map(back => [`"back": ${JSON.stringify(back)}`, hopId, play => ({ ...play, back })]),
   ...[[], null, {}, 'pictures', [null], [7]].map(pictures => [`the pictures ${JSON.stringify(pictures)}`, hopId, play => ({ ...play, pictures })]),
@@ -832,6 +832,9 @@ const WRONG = [
   ['more than twenty seconds', hopId, play => ({ ...play, times: 5, pictures: play.pictures.map(picture => ({ ...picture, ms: 5000 })) })],
   ...[-1, 24, 0.5, '0', null].map(hit => [`the bug hit at ${JSON.stringify(hit)}`, biteId, play => ({ ...play, hit })]),
   ['rounds for a nap', napId, play => ({ ...play, times: 2 })],
+  ['rounds for a dance', hopId, play => ({ ...play, as: 'dance' })],
+  ['a stride for a dance', napId, play => ({ ...play, as: 'dance', stride: 4 })],
+  ['a dance of more than eight seconds', hopId, ({ times, back, ...play }) => ({ ...play, as: 'dance', pictures: [4000, 4001].map(ms => ({ ...play.pictures[0], ms })) })],
   ['a word from a later version', hopId, play => ({ ...play, sound: 'boing' })],
   ['a word from a later version in a picture', hopId, first(picture => { picture.glow = true; })],
 ];
@@ -1073,8 +1076,9 @@ function anything(source, { pick, one }, n) {
     merge: () => { const from = one(letters), into = one(letters); inAnother(from, source.colors[into]); return draw.mergeColors(source, from, into); },
     kind: () => draw.setKind(source, one(['legs', 'noLegs', 'floats'])), facing: () => draw.setFacing(source, !source.faces), side: () => draw.setSide(source, one([{ from: 'front' }, { from: 'plain' }, { from: 'drawn' }])), firm: () => draw.setFirm(source, !source.firm),
     part: () => draw.setPart(source, view, one(['eyes', 'arms', 'legs', 'hanging']), one([NONE, marked(box()), { how: 'added', row: pick(h), color: one(PALETTE) }, { how: 'added', style: 'pupil', at: [at()], color: one(PALETTE) }, { how: 'added', cols: [pick(w)], length: 1, color: one(PALETTE) }])),
-    pick: () => { const as = one(['walk', 'fly', 'sleep', 'attack', 'idle']); return pickMove(source, as, pick(3) === 0 ? null : one([play?.id ?? hopId, idAt(99), 'peekaboo', 'liedown', 'stomp'])); },
+    pick: () => { const as = one(['walk', 'fly', 'sleep', 'attack', 'idle', 'dance']); return pickMove(source, as, pick(3) === 0 ? null : one([play?.id ?? hopId, idAt(99), 'peekaboo', 'liedown', 'stomp'])); },
     only: () => (play ? pickMove(source, 'idle', plays.filter(other => other.as === 'idle').map(other => other.id)) : source),
+    dance: () => { if (play?.as !== 'idle') return source; const { times, ...its } = play, { colors, follows } = playToOpen(source, built(source).design, play.id); return keepPlay(source, { play: { ...its, as: 'dance' }, colors, follows }).source; },
     rename: () => (play ? renamePlay(source, play.id, `Name ${n}`) : source), remove: () => (play ? removePlay(source, play.id) : source),
     skin: () => (skins.length < 3 ? draw.addSkin(source, coloredFor(source, n, { id: idAt(300 + n) })) : draw.removeSkin(source, one(skins).id)),
     make() {
@@ -1140,7 +1144,7 @@ for (const [index, [who, start]] of five.entries()) {
           opens(next);
           for (const [id, grids] of wanted) {
             sameColors(inFile(next, id), grids, `${id} in the file`);
-            const { as } = playIn(next, id), picked = as === 'idle' ? !!next.picks.idle?.includes(id) : next.picks[as] === id, runs = design.plays?.some(play => play.id === id) ?? false;
+            const { as } = playIn(next, id), picked = ['idle', 'dance'].includes(as) ? !!next.picks[as]?.includes(id) : next.picks[as] === id, runs = design.plays?.some(play => play.id === id) ?? false;
             assert.equal(plays.some(one => one.id === id), picked && !runs, `${id}: what is picked plays, or it is said why not`);
             if (!runs) { rested++; continue; }
             assert.ok(picked, 'only what is picked plays');
