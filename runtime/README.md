@@ -53,6 +53,18 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
+**Parties and games a host brings later.** The same goes for what companions play together (`engine/together.js`: parties, all
+their dancing, file basketball), with the option `together` and `runtime/together-source.js`, `runtime/together.js` and
+`engine/party.js` (`partyOn`). The runtime asks for it when a party or a game is due and somebody is free for it, for a
+Show me of a dance, a party or file basketball, for a host's `startParty`, and for `runtime.commands.bringTogether()`, a promise
+of the module for a host's own dances (or of `null` when it can't be had). One companion alone never has it brought by itself,
+and its time until the next party doesn't count while it isn't here. What is due stays due until then: whoever is free at that
+moment begins, and nobody is taken from anything before. `runtime/later.js` is what this, the fights and the website's sky
+windows have in common.
+
+A command that had to wait (`startParty`, `startDuel`, `turnEvil`) begins only if all it's for are still on screen and weren't
+picked up, didn't fall asleep and weren't asked for something else meanwhile.
+
 **Animations a person drew** (`"plays"` in a design) need `engine/plays.js`, which the engine doesn't load itself
 (`engine/plays-here.js`). A host whose designs can have some makes them moves with `withPlays(design)` from that file, as
 `runtime/made.js` and the editor's preview (`maker/stage-show.js`) do. Import it at the start of the page: a companion can get
@@ -138,6 +150,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
   a supplied `does` object replaces the overrides (`does: {}` restores action defaults). So does `plays`: which animations
   somebody made it walks, flies, sleeps and fights a bug with (Skins and animations somebody made, below).
+  A saved `basketball.throw` or `basketball.catch` in `does` (switches once) is kept as it is and changes nothing.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
   `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
@@ -305,7 +318,8 @@ empty for one nobody has made anything for (on the website always). It throws fo
   `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
-  its end. Show me has each on its own, by its name in `does`.
+  its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
+  first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
 - Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
   dances that are on, then what is switched off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
@@ -760,8 +774,8 @@ and `later()` from `engine/clock.js`; Ticki's wall clock stays real. The gallery
 pretend browser clock directly, without creating a runtime. `?timer` is a preview option.
 
 For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
-`runGroup`, `startParty`, `startDuel`, `turnEvil`, `startShower` (Weather, below) and `setBusy(id, on)` (chat
-suppresses games).
+`runGroup`, `startParty`, `startDuel`, `turnEvil`, `bringTogether` (Parties and games a host brings later, above),
+`startShower` (Weather, below) and `setBusy(id, on)` (chat suppresses games).
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
@@ -892,12 +906,13 @@ they still decide themselves.
 - `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
   (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
   `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
-  action `pests`, `'fight.duel'`, `'fight.evil'`), the games
-  (`'party.host'`, `'party.join'`, `'basketball.throw'`, `'basketball.catch'`), and those that
-  belong to no action (`action: null`): `'near'` and `'far'`, and where the world has a home
-  `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  action `pests`, `'fight.duel'`, `'fight.evil'`), parties
+  (`'party.host'`, `'party.join'`), and those that
+  belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
+  (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
+  where the world has a home `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
-  duel's foe, a catcher for its shots, a shooter for its catches, a host for the party it joins.
+  duel's foe, one that catches what it throws, one that throws to it, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
   for the actions that depend on them, its abilities: a host that brings companions later readies
   its moves first, as for its switches).
@@ -915,8 +930,8 @@ they still decide themselves.
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
   over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
   for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
-  (an error in it or its partner ended it, it failed too often and stays off, or it's a fight and the host
-  couldn't bring the fights, or snow and it couldn't bring the weather's module). It throws for an
+  (an error in it or its partner ended it, it failed too often and stays off, or it's a fight, a dance, a party or a game and
+  the host couldn't bring the code for it, or snow and it couldn't bring the weather's module). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
@@ -935,7 +950,8 @@ where companions may stay (the floor's `rest`); with none it stays where it is a
 floor too short to go anywhere, everything covered, no window's side down to the floor to climb.
 Known limits: on the way to an edge near the top of the screen, some ways fly past the screen's top
 for a moment; and it is looked at once, before the move: when a window closes, the floor changes or
-the companion is taken off during it, it ends where it can, and may say it played all the same.
+the companion is taken off during it, or an animation somebody made is deleted or breaks, it ends where it can, and may say it
+played all the same.
 
 One that isn't on screen comes for it as a visitor (on screen like a newcomer, its puff and hop),
 and so does a partner it needs. A visit is no change of who is on screen: `getOptions().companions`,

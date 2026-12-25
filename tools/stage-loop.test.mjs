@@ -16,7 +16,6 @@ import { discoverLedges } from '../engine/world.js';
 import { layPlays } from '../engine/lay-plays.js';
 import { build } from '../maker/plans/free.js';
 import { REST } from '../maker/stage-loop.js';
-import { nameOnStage } from '../maker/stage-name.js';
 
 const FRAME = 33, ORDERS = Number(process.env.LOOP_ORDERS) || 300;
 const EYES = marked([2, 2, 3, 2], [6, 2, 7, 2]), ROUND = ['..BBBBBB..', '.BBBBBBBB.', '.BWKBBWKB.', '.BBBBBBBB.', '..BBBBBB..'], ASIDE = { art: ['..BBBBB...', '.BBBBBBB..', '.BBBBWKB..', '.BBBBBBB..', '..BBBBB...'] };
@@ -53,7 +52,7 @@ const lastLoop = told => told.findLast(m => m.type === 'looping');
 
 // ---------- which picture is on ----------
 const marks = told => told.filter(m => m.type === 'picture').map(m => m.look), nameOf = what => (what === null ? null : `${MY}-${what}`);
-for (const as of ['idle', 'dance', 'walk', 'sleep', 'fly']) {
+for (const as of ['idle', 'walk', 'sleep', 'fly']) {
   test(`the editor hears which picture is on, each time it is another one, and when none is: ${as}`, async t => {
     const { loop, frames, told } = await staged(t, animated(design(as === 'fly' ? 'jellyfish' : 'bit'), as));
     assert.equal(await loop(MY), 'played');
@@ -105,38 +104,6 @@ for (const [who, d] of [['Bit', design('bit')], ['Medusa', design('medusa')], ['
     inside(seen, SIZES[0]);
   });
 }
-
-// (The beat of a party is 120 a minute, half a second each, and a companion can have a slower one. Four beats at least, or a round.)
-const BEAT = 500, slow = { ...design('bit'), moves: { ...design('bit').moves, danceTempo: 0.5 } }, timed = (...ms) => play => ({ ...play, back: false, pictures: ms.map((ms, i) => ({ ...dotted(play, i).pictures[0], ms })) });
-for (const [who, d, more, beats, beat = BEAT] of [['Bit', design('bit'), {}, 4], ['one that hovers', design('jellyfish'), {}, 4], ['Medusa, seen from the side', design('medusa'), { view: 'side', way: 'still', change: timed(300, 600) }, 4], ['one somebody made, with a long round', walker(), { change: timed(1000, 1500, 1200) }, 8], ['one with a slower beat', slow, { change: timed(500, 500) }, 4, 2 * BEAT]]) {
-  test(`dancing, ${who}: move after move on the floor to the beat, and nothing between them`, async t => {
-    const mine = animated(d, ['dance', more]), [play] = mine.plays, { loop, frames, fit } = await staged(t, mine), round = roundOf(play), pace = 2 ** Math.round(Math.log2(round / beat)) * beat / round;
-    assert.equal(await loop(MY), 'played');
-    await frames(60);
-    const seen = await frames(900), parts = stretches(seen).slice(1, -1), { floor } = fit();
-    for (const f of seen) assert.deepEqual([f.look === null, f.x, f.bugs.length, f.effects, f.other], [false, seen[0].x, 0, 0, null]);
-    assert.ok(seen.every(f => f.y === floor.y)); inside(seen, SIZES[0]);
-    if (!play.back) for (const { what, n } of parts) near(n * FRAME, shape(play)[what] * pace, 2.5 * FRAME, `picture ${what}`);
-    // (One of them can have several rounds. Each move begins with the next frame, so it can be that much later.)
-    const rounds = Math.round(beats * beat / (round * pace)), begun = seen.filter((f, i) => i && f.look === 0 && seen[i - 1].look !== 0 && (play.back ? seen[i - 1].look === 1 : true)).filter((_, i) => i % rounds === 0);
-    assert.ok(begun.length >= 3, `${begun.length} moves, ${rounds} rounds each`);
-    near((begun.at(-1).at - begun[0].at) / (begun.length - 1), beats * beat, 1.5 * FRAME, 'a move');
-  });
-}
-
-test('dancing with a single picture it hops on every beat', async t => {
-  const { loop, frames, fit, me } = await staged(t, animated(design('bit'), ['dance', { way: 'still' }]));
-  assert.equal(await loop(MY), 'played');
-  await frames(30);
-  const hops = stretches(await frames(300), f => f.box.b < fit().floor.y - 0.5 * me().s).filter(({ what }) => what);
-  near(hops.length, 300 * FRAME / BEAT, 1, 'hops');
-});
-
-test('... and in the other preview, where it is clicked in the list, it dances as well', async t => {
-  const { play, seen, step } = await staged(t, animated(design('bit'), 'dance'));
-  assert.equal((await play(nameOnStage(MY))).played, true);
-  await step(20); assert.ok(seen.some(f => f.look !== null));
-});
 
 for (const [who, d, more] of [['Bit', design('bit')], ['Medusa', design('medusa'), { way: 'still' }], ['one with a left side of its own', design('goldfish')], ['one somebody made', walker()]]) {
   test(`walking, ${who}: along the floor at its pace, and at the end it turns and comes back`, async t => {
@@ -209,7 +176,7 @@ for (const [who, d, more] of [['Bit', design('bit')], ['Medusa', design('medusa'
 
 // ---------- a newer design ----------
 // (turns: so near to an end of the floor, in its pixels, it may be about to turn.)
-const NEWER = [['now and then', 'bit', 'idle'], ['dancing', 'bit', 'dance'], ['dancing, seen from the side', walker, ['dance', { view: 'side', way: 'still' }]], ['walking', 'medusa', ['walk', { way: 'still' }], 16], ['walking, one somebody made', walker, 'walk', 16], ['flying up and down', 'spark', 'fly'], ['flying aside', 'docker', 'fly', 16], ['sleeping', 'ghost', 'sleep']];
+const NEWER = [['now and then', 'bit', 'idle'], ['walking', 'medusa', ['walk', { way: 'still' }], 16], ['walking, one somebody made', walker, 'walk', 16], ['flying up and down', 'spark', 'fly'], ['flying aside', 'docker', 'fly', 16], ['sleeping', 'ghost', 'sleep']];
 for (const [what, who, wanted, turns = 0] of NEWER) {
   test(`${what}: a newer design goes on with it where it is, with no other picture of it between`, async t => {
     const d = typeof who === 'string' ? design(who) : who(), [as, more] = [wanted].flat(), changed = n => animated(d, [as, { ...more, change: play => dotted(play, n) }]);
@@ -338,14 +305,13 @@ test('while it does one on the floor there are no shelves to be seen, and they a
 // ---------- beginning at another picture ----------
 // The same with five pictures, each with a square of its own that is another color, and picture CHANGED with n more: what is
 // there after somebody clicked on that so often. (300 ms each, so it's seen when one is cut short.)
-const CHANGED = 3, MS = 300, PICTURES = 5, DANCED = 400;    // (DANCED: as long as they take to the beat: a round of 1.5 seconds is danced in four)
+const CHANGED = 3, MS = 300, PICTURES = 5;
 const five = (n = 0) => play => {
   const one = { ...play.pictures[0], ms: MS }, dots = (...at) => at.reduce((all, k) => dotted({ pictures: all }, k).pictures, [one])[0];
   return { ...play, back: false, ...(play.as === 'idle' && { times: 2 }), ...(play.as === 'walk' && { stride: 15 }), pictures: Array.from({ length: PICTURES }, (_, i) => (i === CHANGED ? dots(i, ...Array.from({ length: n }, (_, k) => PICTURES + k)) : dots(i))) };
 };
 const KINDS = Object.entries({
   'now and then': n => animated(design('bit'), ['idle', { change: five(n) }]), 'now and then, from the side': n => animated(design('bit'), ['idle', { view: 'side', way: 'still', change: five(n) }]),
-  dancing: n => animated(design('bit'), ['dance', { change: five(n) }]), 'dancing, from the side': n => animated(design('bit'), ['dance', { view: 'side', way: 'still', change: five(n) }]),
   walking: n => animated(design('bit'), ['walk', { way: 'still', change: five(n) }]), 'walking, one with a left side of its own': n => animated(design('goldfish'), ['walk', { way: 'still', change: five(n) }]),
   sleeping: n => animated(design('bit'), ['sleep', { change: five(n) }]), 'sleeping on its side': n => animated(design('medusa'), ['sleep', { view: 'side', way: 'still', change: five(n) }]),
   'a bug': n => animated(design('bit'), ['attack', { way: 'still', change: play => ({ ...five(n)(play), hit: PICTURES - 1 }) }]), 'a bug, from the front': n => animated(design('ghost'), ['attack', { view: 'front', way: 'still', change: play => ({ ...five(n)(play), hit: 1 }) }]),
@@ -359,7 +325,7 @@ for (const [what, having] of KINDS) {
     const { loop, seen, step, put, shown } = await staged(t, having(0)), begins = { id: MY, picture: CHANGED };
     const wants = (pictures, how) => {
       assert.deepEqual(pictures.slice(0, 2).map(([one]) => one), [CHANGED, CHANGED + 1], how);
-      near(pictures[0][1] * FRAME, what.startsWith('dancing') ? DANCED : MS, 2 * FRAME, how);
+      near(pictures[0][1] * FRAME, MS, 2 * FRAME, how);
     };
     assert.equal(await loop(MY, 1, CHANGED), 'played');
     await step(90);
@@ -771,8 +737,8 @@ test('with less motion asked for in the system it plays when somebody asks, and 
 
 // ---------- anything in any order ----------
 const change = n => play => dotted(play, n), MAKES = [
-  // Six of three companions that have it, for another moment each, some with a second one; and what has none, throws or is refused.
-  ...[0, 1, 2].flatMap(n => [animated(design('bit'), ['walk', { change: change(n) }]), animated(design('bit'), ['idle', { change: change(n) }], ['sleep', { id: MY_OTHER }]), animated(design('jellyfish'), ['fly', { change: change(n) }]), animated(design('medusa'), ['sleep', { change: change(n) }]), animated(design('bit'), ['attack', { way: 'still', change: change(n) }], ['idle', { id: MY_OTHER }]), animated(design('bit'), ['dance', { change: change(n) }], ['idle', { id: MY_OTHER }])]),
+  // Five of three companions that have it, for another moment each, some with a second one; and what has none, throws or is refused.
+  ...[0, 1, 2].flatMap(n => [animated(design('bit'), ['walk', { change: change(n) }]), animated(design('bit'), ['idle', { change: change(n) }], ['sleep', { id: MY_OTHER }]), animated(design('jellyfish'), ['fly', { change: change(n) }]), animated(design('medusa'), ['sleep', { change: change(n) }]), animated(design('bit'), ['attack', { way: 'still', change: change(n) }], ['idle', { id: MY_OTHER }])]),
 ].map(d => ({ d, has: d.plays.map(({ id }) => id) }));
 const NONE = [design('bit'), design('medusa')].map(d => ({ d, has: [] })), BAD = [{ ...design('bit'), body: { ...design('bit').body, eyes: [null] } }, { ...design('bit'), refuse: true }].map(d => ({ d, has: [], bad: true }));
 

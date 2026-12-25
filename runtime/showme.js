@@ -6,7 +6,7 @@
 // interface text: the menu has their labels. runtime/README.md documents the API:
 //
 //   list(id)                → [{ key, action, partner? }]: action is the catalog action it belongs
-//                             to (catalog.js; null for walking and going home), partner: true when it
+//                             to (catalog.js; null for what has no switch), partner: true when it
 //                             needs another companion the person may pick (a duel's foe)
 //   partners(id, key)       → the ids that could take part in one with a partner, best first: on
 //                             screen and free, then on screen, then the others
@@ -40,7 +40,7 @@ import { FLOOR, floorY, castleLeft, home } from '../engine/world.js';
 import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/travel.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
-import * as together from '../engine/together.js';
+import { partyOn } from '../engine/party.js';
 import { play as playWithPointer } from '../engine/pointer.js';
 import { canWander } from '../engine/wander.js';
 import { leaveOver } from './edges.js';
@@ -48,17 +48,18 @@ import { leaveOver } from './edges.js';
 // Who can be the partner in the games and fights that need one: the part that other one plays.
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
-  'basketball.throw': 'basketball.catch', // shooting: a catcher
-  'basketball.catch': 'basketball.throw', // catching: a shooter
+  'basketball.throw': 'basketball.catch', // throwing files: one that catches
+  'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
 };
 const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
+const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 const PARTNER_WAIT = 6000;                // ms a friend has to get ready for an own thing done with it (one walking in needs a few seconds)
 const NAP = 12000;                        // ms of a nap (a click wakes it sooner)
 const LONGEST = 5 * 60000;                // ms after which a Show me counts as over, whatever happens
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
-// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), weather (null for a
+// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), together (together.js), weather (null for a
 // host without: brings the module's code, or null), letItSnow() (weather.js, show), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
 // free(me), joins(me, asker), emit.
@@ -78,6 +79,9 @@ export function createShowMe(rt) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
+    // File basketball, once: it throws, or it catches if it has nothing to throw with.
+    const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
+    if (part) add(part, null);
     if (home()) { add('home', null); add('out', null); }
     return keys;
   }
@@ -237,10 +241,10 @@ export function createShowMe(rt) {
   }
   // One dance move on its own for two bars, to a beat only it hears. (One somebody made for it goes on to the end of its round.)
   async function soloDance(g, move) {
-    const t0 = clockNow(), beatMs = 60000 / together.BPM;
+    const { BPM, dance } = rt.together.code, t0 = clockNow(), beatMs = 60000 / BPM;
     const beat = { host: null, t0, beatMs, on: true, live: () => true,
       beat: now => { const k = Math.max(0, now - t0); return { n: Math.floor(k / beatMs), f: (k % beatMs) / beatMs }; } };
-    await together.dance(g, beat, 8, move);
+    await dance(g, beat, 8, move);
   }
   const STEPS = {
     near: g => acts.goNear(g),
@@ -301,19 +305,19 @@ export function createShowMe(rt) {
       case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
-      case 'basketball.throw': return rt.runPair(me, partner, both(together.basketball));
-      case 'basketball.catch': return rt.runPair(partner, me, both(together.basketball));
+      case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
+      case 'basketball.catch': return rt.runPair(partner, me, both(rt.together.code.basketball));
       case 'party.join':
         // The partner throws it; this one waits for the beat and dances along, its switch or not.
         rt.startParty(partner);
         return rt.run(me, async g => {
           await out(g);
           const t0 = clockNow();
-          while (together.partyOn()?.host !== partner) {
+          while (partyOn()?.host !== partner) {
             if (clockNow() - t0 > 30000 || partner.idle || !rt.cast.includes(partner)) return;   // the party didn't happen
             await tick(g);
           }
-          await together.danceAlong(g, together.partyOn());
+          await rt.together.code.danceAlong(g, partyOn());
         });
       default: {
         const step = own || stepOf(me, key);
@@ -365,10 +369,11 @@ export function createShowMe(rt) {
     } else partnerId = partnerOf(me, key, away);
     if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
+    const part = FIGHTS.has(key) ? rt.fights : TOGETHER.test(key) || ownDance(me.design).includes(key) ? rt.together : null;
     const equipped = key === 'weather' ? !!(snow ??= await rt.weather())
-      : FIGHTS.has(key) ? !!rt.fights.code || await rt.fights.bring() : key !== 'skywindows' || await bringSky();
+      : part ? !!part.code || await part.bring() : key !== 'skywindows' || await bringSky();
     if (rt.destroyed() || !rt.started()) return no('paused');
-    if (!equipped) return no('failed');                        // the weather's code, a fight or the sky windows, and they can't be had
+    if (!equipped) return no('failed');                        // the weather's code, a fight, a game or the sky windows, and they can't be had
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.

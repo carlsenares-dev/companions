@@ -5,7 +5,7 @@ import { isCurrent, Cancelled } from '../engine/core.js';
 import { letGo, resetPose, setShape } from '../engine/companion.js';
 import { duelOn } from '../engine/duel.js';
 import { hooks } from '../engine/hooks.js';
-import { partyOn } from '../engine/together.js';
+import { partyOn } from '../engine/party.js';
 import { fallDown, arrive, spotUnder } from '../engine/travel.js';
 import { turnDown } from '../engine/abilities/hang.js';
 

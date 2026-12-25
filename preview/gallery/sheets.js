@@ -31,7 +31,7 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
-import { dance, movesFor, BPM } from '../../engine/together.js';
+import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
@@ -1419,6 +1419,9 @@ const HIT = { S: 3, w: 72, h: 46, sky: SNOWY.sky, start: ['floor', 42], blocks: 
 const hitRows = rows => ds => rows.map(([id, how, size = 0]) => ({ design: ds[id], label: [ds[id].name, { edge: 'at the edge', asleep: 'asleep', air: 'in the air', hang: 'hanging', sit: 'sitting', lean: 'leaning' }[how],
   { '-1': 'tiny', 2: 'huge' }[size]].filter(Boolean).join('\n'), setup: me => { me.stripRest = how; me.size = size; } }));
 
+// Who throws a file in file basketball, and to whom: [thrower, catcher, words, where the catcher is, the thrower's size].
+const SHOTS = [['clawd', 'explorer', '', 80], ['medusa', 'recycle-bin', 'to the left', 8], ['dino', 'explorer', 'to the left', 8], ['leprechaun', 'recycle-bin', '', 80], ['terminal', 'explorer', 'tiny', 80, -2], ['terminal', 'explorer', 'huge', 80, 2]];
+
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
   const t0 = performance.now(), beatMs = 60000 / BPM;
@@ -1588,6 +1591,11 @@ const STRIPS = [
   { ...ACT, id: 'glitch', title: 'Glitch', w: 56, start: ['floor', 16], cast: ['clawd', 'vscode', 'ferris', 'duck', 'neko', 'recycle-bin'],
     about: 'Rarely a glitch turns up instead of a bug: a missing-texture cube in a color scheme of its own that loads in out of static, jitters and skips. Hit, it shatters into pixels; scared off, it switches off.',
     run: g => acts.pestFight(g, g.me.anchor, 'glitch') },
+  // File basketball (engine/together.js): one shot each, by arms of every kind.
+  { id: 'file-basketball', title: 'File basketball', S: 3, w: 88, h: 50, frames: 12, wrap: 6, start: ['floor', 44], cast: ['clawd', 'explorer', 'medusa', 'recycle-bin', 'dino', 'leprechaun', 'terminal'],
+    about: 'Now and then, while somebody who can open up is on screen, one with an arm throws files to it, 3 to 5 of them (here one): it takes a file, dribbles it once (or tosses it up, with a hand that is close to the ground) and throws it in a high arc, and the catcher runs or dives to where it comes down. What the thrower carries is put away meanwhile. Not every file goes in.',
+    rows: ds => SHOTS.map(([id, to, how, at, size = 0]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'), setup: me => { me.size = size; }, with: [{ design: ds[to], start: ['floor', at] }] })),
+    run: (g, w, [other]) => basketball(g, other, 1) },
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
