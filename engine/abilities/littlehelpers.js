@@ -185,7 +185,7 @@ export async function sentOut([g, gF]) {
       const goal = () => spotPoint(F, spot)?.x ?? F.x;
       // Up goes the friend, and there's somebody very small under there.
       F.moving = true; F.dest = spot; F.anchor = null;
-      carried = holding(F, me);
+      carried = holding(F);
       const k = three, [g2] = asLongAs([g], carried);
       Object.assign(k, { behind: false, armL: 'up', armR: 'up' });
       const under = () => { const q = geo(); if (q) k.dx = F.x - q.x1; };

@@ -35,18 +35,10 @@ test('told again for something else while one moves, it is still on its way', ()
   assert.deepEqual(box(on.ahead), [140, 100, 440 + 20 * LAG / 20, 300], 'at its pace since it last moved');
 });
 
-test('a move after a pause didn\'t take the pause, two at once are no jump, and it goes only so far', () => {
+test('a move after a pause didn\'t take the pause, two at once are no jump, and a jump goes only so far', () => {
   const ahead = createAhead(), at = l => win(l, 100, l + 300, 300), further = (l, now) => { const [w] = ahead([at(l)], now); return w.ahead.r - w.r; };
   ahead([at(100)], 1000);
   assert.equal(further(110, 9000), 10 * LAG / 50);
   assert.equal(Math.round(further(112, 9000.5)), Math.round(2 * LAG / (1000 / 60)));
-  assert.equal(further(262, 9020), 160);
-});
-
-test('one that jumped has none, neither then nor told again, and one as soon as it goes on from there', () => {
-  const ahead = createAhead(), its = (...at) => ahead([win(...at)], now += 20)[0].ahead;
-  let now = 1000;
-  its(100, 100, 400, 300);
-  for (const at of [[261, 100, 561, 300], [100, 100, 400, 300], [0, 0, 1600, 900], [100, 100, 400, 300]]) assert.deepEqual([its(...at), its(...at)], [undefined, undefined], `${at}`);
-  assert.deepEqual(box(its(120, 100, 420, 300)), [120, 100, 420 + 20 * LAG / 40, 300], 'at its pace since it last moved');
+  assert.equal(further(1200, 9020), 160);
 });

@@ -21,6 +21,7 @@ import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { cleanSource, same } from './made-source.js';
 import { cleanAnimation, cleanOwnSkin, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
+import { PICKED, SWITCHED } from './play-moments.js';
 
 export { cleanName, inOrder, isMadeId, newMadeId, numbered } from './made-name.js';
 
@@ -228,11 +229,11 @@ function checkEyes(eyes) {
 //   colors    { letter: "#rrggbb" }, for the paint and the pictures of the animations
 //   follows   { letter of colors: { part, color } }, a color of the figure on that part that it goes along with
 //   painted   { view: { part: rows } }, letters of colors over the pixels of that part (partsOf), "." for none
-//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle": [ids] }, which of
+//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle", "dance": [ids] }, which of
 //             them it uses. A pick can be of one that isn't there (yet).
 // What can't be right in them is left out alone. (Whether an animation fits the figure isn't looked at: nothing plays it
 // from here.) The import asks this too (maker/skin/index.js), so what it makes and keeps is what is read here.
-const MOST_ADDED = { colors: 32, plays: 16, idle: 12 }, MOST_INKS = 16, ON_FIGURE = ['head', 'body', 'arm', 'leg'];
+const MOST_ADDED = { colors: 32, plays: 16, on: 12 }, MOST_INKS = 16, ON_FIGURE = ['head', 'body', 'arm', 'leg'];
 export function addedTo(source) {
   const has = (key, isRight) => Object.hasOwn(source, key) && isRight(source[key]);
   const colors = has('colors', isObject) ? solidsOf(source.colors, isPaint, MOST_ADDED.colors) : null, letters = colors ?? {};
@@ -284,8 +285,8 @@ function playsOf(json, letters) {
 }
 function picksOf(json) {
   const picks = {};
-  for (const as of ['walk', 'fly', 'sleep', 'attack']) if (Object.hasOwn(json, as) && isMadeId(json[as])) picks[as] = json[as];
-  if (Object.hasOwn(json, 'idle') && Array.isArray(json.idle)) picks.idle = [...new Set(json.idle)].filter(isMadeId).slice(0, MOST_ADDED.idle);
+  for (const as of PICKED) if (Object.hasOwn(json, as) && isMadeId(json[as])) picks[as] = json[as];
+  for (const as of SWITCHED) if (Object.hasOwn(json, as) && Array.isArray(json[as])) picks[as] = [...new Set(json[as])].filter(isMadeId).slice(0, MOST_ADDED.on);
   return picks;
 }
 

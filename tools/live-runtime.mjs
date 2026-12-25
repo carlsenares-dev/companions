@@ -1,4 +1,4 @@
-// The real runtime in Node, for tests: a canvas that only remembers which colors were painted (and where, once a test asks: marks), a
+// The real runtime in Node, for tests: a canvas that only remembers which colors were painted, a
 // pretend clock moved on frame by frame, the same chance every time, and a floor to stand on. Import it before the engine.
 //   const live = await startLive({ designs: { bit: design('bit') }, options: { companions: ['bit'] } });
 //   await live.step(30);
@@ -8,45 +8,18 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 class PaintedContext {
   constructor(canvas) { this.canvas = canvas; this.reset(); }
-  reset() { this.colors = new Set(); this.saved = 0; this.fillStyle = '#000000'; this.globalAlpha = 1; this.at = [1, 0, 0, 1, 0, 0]; this.path = []; this.clips = []; this.kept = []; if (this.marks) this.marks = []; }
-  save() { this.saved++; this.kept.push([this.at, this.clips]); }
-  restore() { this.saved--; const was = this.kept.pop(); if (was) [this.at, this.clips] = was; }
-  clearRect() { this.colors.clear(); if (this.marks) this.marks = []; }
-  fillRect(x, y, w, h) { if (this.globalAlpha > 0) { this.colors.add(this.fillStyle); this.mark(x, y, w, h); } }
-  drawImage(canvas, ...to) {
-    if (!(this.globalAlpha > 0)) return;
-    for (const c of canvas.getContext('2d').colors) this.colors.add(c);
-    const [x, y, w = canvas.width, h = canvas.height] = to.length > 4 ? to.slice(4) : to;
-    this.mark(x, y, w, h);
-  }
-  // `marks`, null unless a test puts a list there: where something was painted since the last clearRect, { l, t, r, b } each on the
-  // page (around what is turned), only as much of it as the clips leave. They go by rectangles, any other shape clips nothing here.
-  marks = null;
-  mark(...box) {
-    if (!this.marks) return;
-    let left = [this.box(...box)];
-    for (const clip of this.clips) left = left.flatMap(q => clip.map(c => ({ l: Math.max(q.l, c.l), t: Math.max(q.t, c.t), r: Math.min(q.r, c.r), b: Math.min(q.b, c.b) })).filter(p => p.l < p.r && p.t < p.b));
-    this.marks.push(...left);
-  }
-  box(x, y, w, h) {
-    const [a, b, c, d, e, f] = this.at, xs = [], ys = [];
-    for (const [p, q] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { xs.push(a * p + c * q + e); ys.push(b * p + d * q + f); }
-    return { l: Math.min(...xs), t: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys) };
-  }
-  setTransform(...m) { this.at = m; }
-  transform(a, b, c, d, e, f) { const [A, B, C, D, E, F] = this.at; this.at = [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F]; }
-  translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
-  scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
-  rotate(angle) { const cos = Math.cos(angle), sin = Math.sin(angle); this.transform(cos, sin, -sin, cos, 0, 0); }
-  beginPath() { this.path = []; }
-  rect(...box) { this.path?.push(this.box(...box)); }
-  clip() { if (this.path) this.clips = [...this.clips, this.path]; }
+  reset() { this.colors = new Set(); this.saved = 0; this.fillStyle = '#000000'; this.globalAlpha = 1; }
+  save() { this.saved++; }
+  restore() { this.saved--; }
+  clearRect() { this.colors.clear(); }
+  fillRect() { if (this.globalAlpha > 0) this.colors.add(this.fillStyle); }
+  drawImage(canvas) { if (this.globalAlpha > 0) for (const c of canvas.getContext('2d').colors) this.colors.add(c); }
   getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; }
   createLinearGradient() { return { addColorStop() {} }; }
   createRadialGradient() { return { addColorStop() {} }; }
 }
-for (const name of ['closePath', 'fill', 'stroke', 'strokeRect', 'putImageData']) PaintedContext.prototype[name] = () => {};
-for (const name of ['moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'ellipse']) PaintedContext.prototype[name] = function () { this.path = null; };
+for (const name of ['setTransform', 'transform', 'translate', 'rotate', 'scale', 'beginPath', 'closePath', 'rect', 'clip', 'moveTo',
+  'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'ellipse', 'fill', 'stroke', 'strokeRect', 'putImageData']) PaintedContext.prototype[name] = () => {};
 export class PaintedCanvas {
   constructor() { this.ctx = new PaintedContext(this); this.w = 300; this.h = 150; this.style = {}; }
   set width(v) { this.w = v; this.ctx.reset(); }

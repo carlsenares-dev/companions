@@ -21,7 +21,6 @@ import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
-import { unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
@@ -171,15 +170,15 @@ export async function goNear(g) {
 
 // A short walk along what it's on. Where there is nothing to walk along (a seat at a line's end, a
 // box too short for a walk) it stays a while instead and looks around: it came to be there, and
-// leaves with its next trip (goNear, a far trip), not at its first little move. (Nor does it leave while windows cover it.)
+// leaves with its next trip (goNear, a far trip), not at its first little move.
 export async function shuffle(g) {
-  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g));
-  if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return leave();
+  const me = g.me, a = me.anchor;
+  if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return travelTo(spots.near(me) || spots.far(me), g);
   const geo = a.ledge.geom();
   if (!geo) return;
   if (geo.at) return lookAround(g);   // a seat: nothing to walk along
   const s = me.s, ends = stretchOf(me, a.ledge, geo, s);
-  if (!ends) return leave();
+  if (!ends) return travelTo(spots.near(me) || spots.far(me), g);
   let [lo, hi] = ends;
   if (hi - lo < 12 * s) return lookAround(g);
   [lo, hi] = onScreen(me, s, lo, hi);
@@ -779,7 +778,7 @@ export async function aliveLoop(g, state) {
 async function nap(g, state) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => state.wakeUp(me)); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
@@ -793,7 +792,6 @@ export async function moveOn(g, covered = false) {
   // as this run began).
   if (['sit', 'lounge'].includes(me.anchor?.rest) && busyIn(bodyHere(me)) && !busyIn(bodyAt(me, me.x, me.y))) standHere(me);
   if (!covered && !restless(me)) return;
-  if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
   const spot = spots.near(me) || elsewhere(me);
   if (spot) await travelTo(spot, g);
   else if (restless(me) || aloft(me)) await awayUntilFree(g);   // nowhere it may stay: out of sight until there is
@@ -832,22 +830,21 @@ async function awayUntilFree(g) {
 // something big). Moving about is always possible; the rest only when it does that (see
 // catalog.js). With babies around it stays close. A glitch is six times rarer than a bug. One that
 // floats flies around about a third of the time, when there's open air above it (wander.js); up in
-// the air, no pest turns up for it (they come out of a surface). While windows cover all of it, it only does what it can do
-// where it is, by itself.
+// the air, no pest turns up for it (they come out of a surface).
 function nextThings(me) {
-  const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
+  const kids = me.babies.length > 0, up = aloft(me);
   const pest = type => g => (me.anchor ? pestFight(g, me.anchor, type) : null);
   return [
     [null, 36, shuffle, 1],
-    [null, here ? 0 : 34, goNear, 1.2],
-    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g), 2],
-    ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
+    [null, 34, goNear, 1.2],
+    [null, kids ? 0 : 14, g => travelTo(spots.far(me), g), 2],
+    ['wander', can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
-    ['chair', kids || here ? 0 : 4, chairBreak, 2],
+    ['chair', kids ? 0 : 4, chairBreak, 2],
     ['think', 4, think, 1.3],
-    ['pests', up || here ? 0 : 1, pest('bug'), 2],
-    ['pests', up || here ? 0 : 1 / 6, pest('glitch'), 2],
-    ['babies', kids || here ? 0 : 3, spawnBabies, 2],
+    ['pests', up ? 0 : 1, pest('bug'), 2],
+    ['pests', up ? 0 : 1 / 6, pest('glitch'), 2],
+    ['babies', kids ? 0 : 3, spawnBabies, 2],
     ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }

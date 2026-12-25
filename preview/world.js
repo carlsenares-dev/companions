@@ -135,11 +135,10 @@ export function createPreviewWorld(scene, { viewport = () => {
   return {
     relEl,
     colorAt,
-    // (Its windows lie over each other, and over whoever is on one behind: engine/cover.js.)
     snapshot() {
       const size = Math.min(env.S, 6), view = viewport(), left = view.width - 24 * size - 24;
       return {
-        viewport: view, layered: true,
+        viewport: view,
         home: { x: left, y: view.height - 6, scale: size, doorX: left + 12 * size },
         surfaces: discoverLedges().flatMap(({ geom, ...l }) => {
           const g = geom();

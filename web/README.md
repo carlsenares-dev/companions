@@ -652,9 +652,7 @@ tool, and nothing of another package goes in.
 The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
-Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`LEFT_OUT`), and so does what a companion does
-only in snow, `"weather"` in its moves: `companionParts` in `parts.mjs` leaves it out unless a page that has weather asks for it
-(`{ snow: true }`), and `WITHOUT_SNOW` in `build.mjs` stands in where the same file has something for dry weather, too.
+Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`LEFT_OUT`).
 
 The code for animations a person drew (`"plays"` in a design: `engine/plays.js` and what only that needs) isn't in the
 script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has

@@ -22,7 +22,6 @@ import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, Cancelled } from './core.js';
 import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
-import { unseen } from './cover.js';
 import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
@@ -154,10 +153,10 @@ const ownPlay = me => ability(me.design.moves?.pointer)?.pointer || null;
 // the last time, and the pointer is calm (and not left alone for a long while: nobody is there)
 // and lingers close to it. One whose own play reaches the
 // whole screen ("reach": "screen": Neko, Cursor) also comes when the pointer rests or wanders
-// anywhere it can see. None plays from under a window. Cheap enough to ask every frame while it rests (acts.js: dwell).
+// anywhere it can see. Cheap enough to ask every frame while it rests (acts.js: dwell).
 export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
-  if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
+  if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer')) return false;
   if (lingers(me, LINGER, now)) return true;
   if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
