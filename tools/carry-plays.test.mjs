@@ -800,6 +800,13 @@ test('one that somebody shifted by hand to where the companion stands by now sta
     assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6) && [1, 2].every(n => colorsOf(answer.source, playId(n)).has(RED)));
   }
 });
+test('one from before that somebody shifted by another number, or in some of its pictures only, goes with the companion and stays shifted by as much', () => {
+  for (const [long, mended] of [[3, -2], [-3, 2]]) for (const by of [[1], [-1], [2], [-2], [3], [-3], [0, mended], [mended, 0]].filter(([by, ...more]) => more.length || by !== mended)) {
+    const { source: before, book } = hop(painted, 1), { source: after } = outside.wentOn(tailed(before, long), book, aside(...by)), answer = carried(before, after);
+    assert.deepEqual(asideOf(answer.source, book.id), six(...by), `a tail of ${long}, shifted by ${by}`);
+    assert.ok(answer.plays[0].pictures.length === 6 && colorsOf(answer.source, book.id).has(RED));
+  }
+});
 test('asked again with the companion as it was before that, nothing goes aside a second time', () => {
   for (const long of [2, 3, -2, -3]) {
     // (The second one was begun in between.)

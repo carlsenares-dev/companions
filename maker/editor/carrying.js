@@ -42,6 +42,8 @@
 //     body. What is colored after that is, until the draft is closed.
 //   - For an animation that came after the companion was last used, what was colored before the draft was opened again isn't offered. Nor for any of one
 //     that was never used.
+//   - Once the companion got wider: an animation from before that somebody moved over by hand, and copied or took out a picture of, goes over once more with
+//     the press. And in a draft opened again one with an odd width on a companion with an even one can end one column aside. Undo has it back.
 //   - It's all or nothing. Nothing is ever colored without the press.
 //   - Somebody very fast with the largest companion and a dozen animations is ahead of it, and a press then takes a few seconds.
 import { openCarry } from '../carry-plays.js';
@@ -61,7 +63,7 @@ function untouched(source, used) {
 // was begun in that one: an animation nobody knew before, or the one the step says all pictures of were made in it.
 const baseOf = source => ({ source, since: new Map() });
 function passed(base, { source, begun }) {
-  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => !isKnown(id));
+  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => id === begun || !isKnown(id));
   return news.length ? { source: base.source, since: new Map([...base.since, ...news.map(({ id }) => [id, source])]) } : base;
 }
 
