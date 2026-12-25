@@ -32,15 +32,6 @@ export function createUndo({ container, redraw }) {
   function clear() {
     for (const [from, { key }] of [...offers]) if (key === NEXT) end(from);
   }
-  function offered(...keys) {
-    const from = keys.find(key => offers.has(key));
-    if (from === undefined) return null;
-    const { key, back } = offers.get(from);
-    return { key, does: back && (() => {
-      end(from);
-      Promise.resolve(back()).then(done => { if (done) say(t('undone')); }, e => console.error(e));
-    }) };
-  }
   return {
     say,                         // (for whatever else has to be heard)
     clear,
@@ -58,14 +49,16 @@ export function createUndo({ container, redraw }) {
       say(back ? t('undoReady', { what }) : what);
       redraw();
     },
-    // What there is to undo for whoever draws one of these buttons, { key, does }; null while there is nothing of theirs. does: null when
-    // there is only the place, without a button.
-    offered,
-    // The button itself.
+    // The button, for whoever draws one of these buttons; null while there is nothing of theirs to undo.
     beside(...keys) {
-      const one = offered(...keys);
-      if (!one) return null;
-      return one.does ? h('button', { type: 'button', class: 'undo', 'data-focus': one.key, onclick: one.does }, icon('undo'), t('undo')) : h('span');
+      const from = keys.find(key => offers.has(key));
+      if (from === undefined) return null;
+      const { key, back } = offers.get(from);
+      if (!back) return h('span');
+      return h('button', { type: 'button', class: 'undo', 'data-focus': key, onclick: () => {
+        end(from);
+        Promise.resolve(back()).then(done => { if (done) say(t('undone')); }, e => console.error(e));
+      } }, icon('undo'), t('undo'));
     },
     destroy: () => { for (const { timer } of offers.values()) clearTimeout(timer); },
   };

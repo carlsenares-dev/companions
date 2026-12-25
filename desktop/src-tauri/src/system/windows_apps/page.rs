@@ -1,5 +1,5 @@
-//! A web page's visible part, read through UI Automation only for a program whose page the user
-//! switched on (`SpotRules::page_on`) and only while its window is in front (`spots::page_step`
+//! A web page's visible part, read through UI Automation only for a program whose pages are
+//! on (`SpotRules::page_on`) and only while its window is in front (`spots::page_step`
 //! decides when; `mod.rs` drives it). Geometry only: control types, rectangles, whether on screen
 //! and whether a password; automation ids are only matched (a search box), never kept. Never
 //! names, values or text, and no event handlers in the app: what changed comes from the WinEvents

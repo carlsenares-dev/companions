@@ -3,6 +3,8 @@
 // when it squashes, stretches, turns or tilts. Clothes cover the body's own pixels from the arm
 // row down, so they fit any shape: Clawd's block, Chromie's ball, Foldi's folder.
 
+import { isPicture } from './plays-here.js';
+
 export const OUTFITS = {
   body: { none: 'Nothing', suit: 'Suit and tie', hoodie: 'Hoodie', cape: 'Superhero cape', armor: 'Knight\'s armor', scarf: 'Scarf', chain: 'Gold chain' },
   head: { none: 'Nothing', tophat: 'Top hat', crown: 'Crown', party: 'Party hat', nightcap: 'Nightcap', fedora: 'Fedora' },
@@ -47,14 +49,26 @@ export function hatHeight(name, capDown = false) {
 // Returns the highest row the outfit reaches (for placing a thought bubble above a hat).
 export function drawOutfit(outfit, p, b) {
   if (!outfit) return b.top;
-  CLOTHES[outfit.body]?.(withBody(b));
+  CLOTHES[outfit.body]?.(withBody(b, p));
   const own = outfit.own || { clothes: brought.get(outfit.body) }, head = outfit.head;
   const high = own.clothes?.draw(b, outfit, own.state, p) ?? b.top;
   if (!head || head === 'none') return high;
   // A hat sits on the head: the whole top of the body, or the head the design marks (a
   // head between its wings). b.putHat, if given, draws it
   // (so the hat goes along when the head turns at the neck).
-  return HATS[head] ? Math.min(high, HATS[head]({ ...b, ...b.hat, top: b.hatOn ?? b.hat?.top ?? b.top, put: b.putHat || b.put }, p)) : b.top;
+  if (!HATS[head]) return b.top;
+  const on = { ...b, ...b.hat, top: b.hatOn ?? b.hat?.top ?? b.top };
+  // (Eyes that are in the drawing: a picture of somebody's own animation can be without those of its design.)
+  const eyes = on.eyes.filter(([c, r]) => b.bodyPx.some(q => q[0] === c && q[1] === r));
+  return Math.min(high, HATS[head]({ ...on, top: hatRow(head, { ...on, eyes }, p), put: b.putHat || b.put }, p));
+}
+// The row a hat sits on: the top of the head, or where the eyes begin if they are above that, on stalks, and the hat would hide them
+// all (a snail's top hat).
+export function hatRow(name, { L0, R0, top, eyes = [] }, p = {}) {
+  const hidden = new Set();
+  if (!eyes.length || eyes.some(([, r]) => r >= top)) return top;
+  HATS[name]?.({ L0, R0, top, put: (c, r) => hidden.add(c + ',' + r) }, p);
+  return eyes.every(([c, r]) => hidden.has(c + ',' + r)) ? Math.min(...eyes.map(([, r]) => r)) : top;
 }
 
 // ---------- clothes ----------
@@ -62,13 +76,37 @@ export function drawOutfit(outfit, p, b) {
 //   chest: the body's pixels from the arm row down, inBody(c, r): is (c, r) part of the body,
 //   on(c, r, color): paint only where the body is, mid: [left, right] middle columns (or the
 //   front column twice when turned, since the front is on the right before mirroring).
-function withBody(b) {
-  const cells = new Set(b.bodyPx.map(([c, r]) => c + ',' + r));
+function withBody(b, p) {
+  const cells = new Set(b.bodyPx.map(([c, r]) => c + ',' + r)), ar = belowFace(b, p);
   const inBody = (c, r) => cells.has(c + ',' + r);
   const cl = Math.floor((b.L0 + b.R0) / 2), cr = Math.ceil((b.L0 + b.R0) / 2);
-  return { ...b, inBody, chest: b.bodyPx.filter(([, r]) => r >= b.ar),
+  return { ...b, ar, inBody, chest: trunkOf(b.bodyPx.filter(([, r]) => r >= ar), cl, q => q[1] === ar && inBody(q[0], ar - 1)),
     on: (c, r, color) => { if (inBody(c, r)) b.put(c, r, color); },
     mid: b.side ? [b.R0 - 1, b.R0 - 1] : [cl, cr] };
+}
+
+// The row clothes begin on: the one its design says, but never over its face. They go below its eyes and below the mouth and the
+// nose its design names, and at the least its last row is theirs.
+// (On a picture of somebody's own animation they go by its main drawing, where that lies in it, whatever the head does there.)
+const EYE_ROWS = { pupil: 2, bead: 3 };
+function belowFace({ ar, top, bottom, side, eyes, now, design: { body } }, p) {
+  const profile = (side && body.side) || null, { art, mouths = [], nose } = profile || body, look = { ...body.eyes, ...profile?.eye };
+  const tall = look.h || EYE_ROWS[look.style || 'pupil'] || 1, high = (bottom - top + 1) / (art || body.art)?.length;
+  const shown = p.variant || p.form || p.fly?.(now, p.view), eyeRows = shown && isPicture(shown) ? ((profile ? profile.eyes : body.eyes.at) || []).map(([, r]) => top + Math.round(r * high)) : eyes.map(([, r]) => r);
+  const under = [...eyeRows.map(r => r + tall), ...[...mouths, ...(nose ? [nose] : [])].map(([, r]) => top + Math.round((Math.ceil(r) + 1) * high))];
+  return Math.min(bottom, Math.max(ar, ...under));
+}
+// Of the body's pixels from there down, without the end of what hangs into those rows beside it (the tip of a gill): a piece of its own
+// that comes from above, lies to one side of the middle and stops before the others do.
+function trunkOf(px, middle, fromAbove) {
+  const left = new Map(px.map(q => [q.slice(0, 2).join(), q])), last = Math.max(...px.map(q => q[1])), trunk = [];
+  for (const q of px) {
+    if (!left.delete(q.slice(0, 2).join())) continue;
+    const piece = [q];
+    for (const [c, r] of piece) for (const next of [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]].map(at => left.get(at.join()))) if (next) { left.delete(next.slice(0, 2).join()); piece.push(next); }
+    if (piece.some(([c, r]) => r === last || c === middle) || !piece.some(fromAbove)) trunk.push(...piece);
+  }
+  return trunk;
 }
 
 const SUIT = { jacket: '#2E3038', lapel: '#3A3D47', shirt: '#F4F4F4', tie: '#C0392B', knot: '#E04B3C', trousers: '#25272E' };

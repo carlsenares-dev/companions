@@ -6,6 +6,7 @@
   "body": {
     "kind": "art",
     "faces": "right",
+    "fit": "careful",
     "art": [
       ".......LL.LL.",
       "......LggLggL",

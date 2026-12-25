@@ -44,7 +44,7 @@ const PAGE_ENDS = 30000;   // the longest the page process of a settings window 
 export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
-  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
+  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
   const STILL = { ...QUIET, ...Object.fromEntries(PLAYERS.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) };
 
   // ---------- results ----------

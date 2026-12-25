@@ -148,9 +148,9 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
 export function snowOn(me, { specks: { per, least, most, sticks, off: offIn }, colors }, cast) {
   const specks = [];                 // { across, down, color, until }
   const there = () => (cast().includes(me) && me.hit && me.rig ? me.hit : null);
-  // Its body's squares that can be seen: the largest layer that turns with it (its limbs swing, and what stays level doesn't turn).
+  // Its body's squares that can be seen: the largest layer (its limbs swing; on a bowl whose water stays level the snow goes round with the glass).
   const squares = now => {
-    const layers = me.rig.layers.filter(({ px, level }) => px && !level).map(({ px }) => px), body = layers.reduce((a, b) => (b.length > a.length ? b : a), []);
+    const layers = me.rig.layers.filter(({ px }) => px).map(({ px }) => px), body = layers.reduce((a, b) => (b.length > a.length ? b : a), []);
     return body.filter(canSee(me.look, now));
   };
   const box = ({ L0, R0, top, bottom }) => ({ L0, top, wide: R0 - L0 + 1, tall: bottom - top + 1 });

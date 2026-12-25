@@ -4,7 +4,7 @@
 import { newMadeId } from '../engine/made-name.js';
 import { t } from './strings.js';
 import { companionName, groupOf } from './content.js';
-import { h, noteOf } from './dom.js';
+import { h, icon, note } from './dom.js';
 import { makePage, question } from './made-page.js';
 import { madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
@@ -411,12 +411,12 @@ export function createMadeMenu(ctx) {
     redraw();
   }
   // What stands under its switch: it couldn't be put there, or everyone is paused.
-  // (Plain data: noteOf in dom.js.)
-  function aboutScreen(me) {
+  function underSwitch(me) {
     const { id } = me.design;
     if (!made.isMade(id)) return null;
-    if (state.offScreen.has(id)) return { text: state.offScreen.get(id).text };
-    return !(ctx.isPaused?.() ?? !runtime.getOptions().alive) ? null : { text: t('made.paused'), buttons: [{ focus: 'made:resume', sign: 'play', text: t('resume'), does: () => { runtime.setOptions({ alive: true }); ctx.focus('hero:onScreen'); } }] };
+    if (state.offScreen.has(id)) return note(state.offScreen.get(id).text);
+    return runtime.getOptions().alive ? null : note(t('made.paused'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:resume',
+      onclick: () => { runtime.setOptions({ alive: true }); ctx.focus('hero:onScreen'); } }, icon('play'), t('resume')));
   }
 
   const offNotes = made.on(redraw);          // what its picture says is known now
@@ -425,7 +425,7 @@ export function createMadeMenu(ctx) {
     if (type === 'designs') state.answers = state.answers.filter(isHere);
   });
   return {
-    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, aboutScreen, underSwitch: me => noteOf(aboutScreen(me)), deletedRows,
+    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
     page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, openApps: ctx.openApps, pickApp, open: ctx.show, cameTo, asks,
       deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),

@@ -52,6 +52,12 @@ const lifts = (me, o) => free(me, o) && !['none', 'roll'].includes(walkStyle(o.d
 // reminder.js.)
 export const seat = host => (host.design.body.kind === 'art' ? headTop(host) : topAt(host, 0) || { x: host.x, y: host.bbox?.t ?? host.y });
 
+// Where its feet go for it to sit there. One that always hovers over the ground settles down on it (Camelia).
+function perch(S, H) {
+  const q = seat(H), hovers = S.design.body.legs?.style === 'none' ? S.shape.leg : 0;
+  return { x: q.x, y: q.y + hovers * S.s };
+}
+
 // Somewhere far for the friend to carry it: along its surface or on one the friend can walk and
 // hop to from there, with room for the friend. With the route there.
 function destination(me, host) {
@@ -97,7 +103,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   // Up it hops onto the friend's head. (Riding, it's on its way, but to nowhere of its own.)
   S.anchor = null; S.moving = true; S.dest = null;
   holding(S, H);
-  await hopTo(() => seat(H), gS);
+  await hopTo(() => perch(S, H), gS);
   way.seated(S, true);
   let done = false, ok = true;
   const there = travelTo(spot, gH, { route }).catch(() => { ok = false; }).finally(() => { done = true; });
@@ -105,7 +111,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   let lastX = H.x, nextGlee = clockNow() + 600;
   while (!done) {
     await tick(gS);
-    const top = seat(H);
+    const top = perch(S, H);
     S.x = top.x; S.y = top.y; S.alpha = H.alpha;
     const dx = H.x - lastX;
     lastX = H.x;
