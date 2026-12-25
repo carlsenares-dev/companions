@@ -1422,10 +1422,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     // stand there as a snowman.
     async function inFront() {
       let b = await aBall();
-      for (const part of [0.1, 0.9, 0.16, 0.84, 0.24, 0.76]) {
+      // (Three places on each side weren't enough: once snow lay on one side and somebody stood on the other. Those in the middle come last.)
+      for (const part of [0.1, 0.9, 0.16, 0.84, 0.24, 0.76, 0.32, 0.68, 0.4, 0.6, 0.5]) {
         const x = u(where().width * part);
         if (!isOver(b)) return b;
-        if (Math.abs(here(ONE).x - x) < 110) continue;
+        if ((part > 0.3 && part < 0.7 ? PLAYERS : [ONE]).some(id => Math.abs(here(id).x - x) < 110)) continue;
         await take(b);
         await sets(b, { x, y: above(60) });
         b = await aBall();

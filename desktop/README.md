@@ -808,8 +808,8 @@ under one clear link with the link. **An answer makes sure only of what it names
   says nothing about what lies just there, a notice that was open before the page was read. When they aren't, or there is none within 80 points,
   it counts as covered (a place on nothing is worse than a line without one).
 
-Such a guess is asked for again at every turn of its line, the part itself first, so its lines are sure once a notice closes (after 2 to 8 seconds in
-made-up pages). WebKit
+Such a guess is asked for again at every turn of its line, the part itself first, so its lines are sure once a notice closes (in made-up pages
+after up to 13 seconds the way Safari answers, 8.5 the way Chrome does). WebKit
 tells the whole frame of a part that shows only as far as the edge of a box that scrolls (`cut_by`): only what is in the same box tells about such a part,
 nothing whose own middle is cut off is asked, and beyond that edge it counts as covered. A box that something in it shows wholly outside of
 cuts nothing off (`open`): what is really cut off WebKit doesn't tell of.
@@ -856,9 +856,15 @@ its words and not of its box, lettering with room around it, a round picture, on
 others, a card in the page's own color, a table without lines. They stand on nothing then. On 27 public pages 125 of 147 places that they
 chose lay on an edge one can see (at size 3; measured in the pictures, and where nothing was measured looked at one by one), so that is about one in seven. Nothing a page tells sets these apart, and the app doesn't look at the screen's pixels. The other way round, some
 lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
-one inside a picture. Pictures that take no clicks have places by hand only, unless a link holds them. In a page whose lines are all other ones every few seconds companions choose few of them. Behind a panel that the page doesn't tell of (Safari often
+one inside a picture. Pictures that take no clicks have places by hand only, unless a link holds them, and none at
+all where what is nearest to them takes no clicks either (another such picture, with a caption right below or not: one to four pictures on
+2 or 3 of 27 public sites). Whoever was put on one falls when something covers only the caption beside it that told for it. In a page whose lines are all other ones every few seconds companions choose few of them. Behind a panel that the page doesn't tell of (Safari often
 doesn't), or that never answers itself because something in it lies over every point that is asked, a hidden heading or word still counts as being
-in the way: a line in or beside the panel has a place by hand only where one reaches into the room above it. In Safari a panel's own SVG picture can
+in the way: a line in or beside the panel has a place by hand only where one reaches into the room above it. Where a menu hangs out of
+the bar that holds it, Safari and Windows answer in the menu's empty room with the bar, whose frame isn't there. That says nothing (`over`), so a wide
+picture with only one end or its middle behind the menu keeps its whole line, and companions choose it, while the menu is open. (Taking such an
+answer for something in the way isn't safe as it stands: on a Mac the frame of a part that was read is the one from that read, so it isn't at the point either while a page
+scrolls, and Safari names a label's control, which is elsewhere.) In Safari a panel's own SVG picture can
 pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
 in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
 box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Also where they cover something** off,
