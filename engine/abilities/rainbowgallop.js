@@ -4,14 +4,14 @@
 // side, leaning with the slope, legs stretched out and gathered in turn, sparkles streaming off its
 // hooves, and it lands on the spot with a bounce; the rainbow fades away from its start.
 //
-// The rainbow is the Leprechaun's (rainbowProp in rainbowslide.js), in its mane's colors.
+// The rainbow is the Leprechaun's (rainbowProp in rainbowarch.js), in its mane's colors.
 
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, tick, wait, animate } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { rainbowProp, lean } from './rainbowslide.js';
+import { rainbowProp, lean } from './rainbowarch.js';
 import { maneOf } from './hornmagic.js';
 
 const SPEED = 60;               // its pixels per second along the rainbow
@@ -25,7 +25,7 @@ function hooves(me, dir, n = 1, x = me.x, y = me.y) {
 }
 
 export default {
-  label: 'Gallops off along a rainbow',
+  label: 'Rainbow run',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

@@ -5,13 +5,18 @@ import { wait, animate, easeInOut } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
+import { changesBy, setTo } from '../changes.js';
 import { roomBeside } from './roombeside.js';
-import { tileRow, lamp } from './tiles.js';
+import { tileRow, lamp, TALL } from './tiles.js';
 
 const EVERY = 3400, ON = 420;    // the lamp's pace (ms)
+const shines = now => now % EVERY < ON;
+// How far in it has breathed at a time (0..1), and how far up the tile over it is then.
+const breathes = now => 0.5 + 0.5 * Math.sin(now / 1100);
+const lifted = now => 0.58 + 0.12 * breathes(now);
 
 export default {
-  label: 'Sleeps under a tile, with its lamp on',
+  label: 'Tile nap',
   sleep: {
     zeds: () => false,
     async fallAsleep(g) {
@@ -24,6 +29,7 @@ export default {
         const side = room ? room.side : 1, row = tileRow(me, base, me.x, side, room ? 2 : 1, [0]);
         row.small = false; row.tiles[0].high = 0.62;
         me.napGear = { row, lean: room ? -side : 1 };
+        changesBy(row, now => `${shines(now)}|${setTo(t => Math.round((1 - lifted(t)) * TALL * me.s), now)}`);
         if (room) {
           p.eyes = side > 0 ? 'right' : 'left'; row.rise(1); await wait(420, g);
           row.open(1); await wait(620, g);
@@ -39,10 +45,9 @@ export default {
     },
     sleeping(me, now) {
       const { row, lean = 1 } = me.napGear || {};
-      const breath = 0.5 + 0.5 * Math.sin(now / 1100);
-      me.rotAround = 'feet'; me.rot = lean * (0.09 + 0.012 * breath);
-      if (row) row.tiles[0].high = 0.58 + 0.12 * breath;
-      lamp(me, now % EVERY < ON);
+      me.rotAround = 'feet'; me.rot = lean * (0.09 + 0.012 * breathes(now));
+      if (row) row.tiles[0].high = lifted(now);
+      lamp(me, shines(now));
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose, row = me.napGear?.row, r = me.rot;

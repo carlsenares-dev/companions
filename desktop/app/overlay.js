@@ -15,6 +15,7 @@ import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
 import { say } from '../engine/speech.js';
 import { redraws as effects } from '../engine/particles.js';
+import { cutOff, unseen } from '../engine/cover.js';
 import { env } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { clockNow } from '../engine/clock.js';
@@ -22,7 +23,8 @@ import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
-import { createAhead, STOPS } from './ahead.js';
+import { createAhead } from './ahead.js';
+import { canvasDpr } from './sharp.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { toRegions } from './regions.js';
 import { createLease } from './lease.js';
@@ -59,7 +61,10 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // Where the host couldn't, the page is in logical pixels; at a fractional scale the canvas then
 // draws at logical resolution and the browser enlarges it without smoothing (overlay.css): edges
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
-const dpr = Number.isInteger(devicePixelRatio) ? devicePixelRatio : 1;
+// (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
+const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
+const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
 // The host sends this monitor's world (its windows' top edges and outlines, the floor on the
@@ -69,21 +74,39 @@ const dpr = Number.isInteger(devicePixelRatio) ? devicePixelRatio : 1;
 // from (a bat roosting: engine/world.js), with the room below them down to the floor.
 const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
   room: (world.floor?.y ?? world.viewport.height - 6) - o.b }));
-const fit = world => ({ ...world, viewport: { ...world.viewport, dpr }, undersides: world.undersides ?? undersides(world) });
+// Its windows really lie over each other: one in front of what a companion is on covers the companion, too (engine/cover.js).
+// Not the strip of a taskbar or a Dock, which is wider than what can be seen of it: nobody rests under that, but it cuts nobody.
+const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
+const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
+const fit = world => ({ ...world, layered: true, viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
+let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
 const world = {
   snapshot: () => current,
   subscribe(changed) { watchers.add(changed); return () => watchers.delete(changed); },
 };
-const ahead = createAhead();
-let stands = null;   // the timer for when the last window that moved stands still
+// A window that moves is where it will be by the time the picture is on the screen.
+const ahead = createAhead(dpr);
+let stands = null;   // the timer for when a window that moved stands still
 function setWorld(next) {
-  const occluders = ahead(next.occluders ?? [], performance.now());
-  current = fit({ ...next, occluders });
+  const { world: there, again } = ahead(next, performance.now());
+  current = fit(there);
   for (const changed of watchers) changed();
   clearTimeout(stands);
-  stands = occluders.some(o => o.ahead) ? setTimeout(() => { setWorld(next); if (snowLies()) pacer.boost(WORLD_BOOST, 'active'); }, STOPS + 5) : null;
+  stands = again === null ? null : setTimeout(() => {
+    const was = hidesSome();
+    setWorld(next);
+    if (carried() || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
+  }, again + 1);
+}
+
+// The canvas gets other pixels, when that was switched or the size changed. The next frame gives it its new size and draws all of
+// it again, at once: the world's watchers don't hear of it, since a canvas that is given a size outside of a frame is empty until one.
+function sharpen() {
+  if (dpr() === current.viewport.dpr) return;
+  current = fit(current);
+  pacer.boost(SHARPEN_BOOST);
 }
 
 // ---------- input ----------
@@ -120,10 +143,11 @@ const lease = createLease({ page: config.page, send: list => invoke('set_hit_reg
 // Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
 // saver (the host says which). COMPANIONS_DEBUG_FPS caps every rate for measurements.
-let runtime = null, drawnAt = 0;   // (drawnAt: the runtime's time of the last frame)
+let drawnAt = 0;   // (drawnAt: the runtime's time of the last frame)
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
+  hidden: unseen,
   weather: () => { const asked = runtime.inspect.weatherLevel(); return timing ? timing.weatherAsked(asked) : asked; },
   clock: clockNow,
   driftMs: () => 1000 / RATES[pacer.mode].drift,
@@ -135,23 +159,27 @@ const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: ()
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
+// ... and the next frame comes at once for a canvas with other pixels (sharpen, above).
+const SHARPEN_BOOST = 50;
 // ... and for this long after windows moved: at the active rate while a thing that gives way (runtime/things.js) has a box, and at
-// the fast one while snow can be seen. It lies on one window and behind another, and every frame that comes late shows it in front of that one.
+// the fast one while snow can be seen or somebody is behind a window. That lies on one window and behind another, and every frame that comes late
+// shows it in front of that one.
 const WORLD_BOOST = 150;
 let givesWay = false;
-const snowLies = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0;
+const hidesSome = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0 || !!runtime?.inspect.behind();
+// Whether a window somebody stands on has moved since the last frame: the next one comes at once then, and at the fast rate, for in one that
+// comes late they are beside their place on it.
+const carried = () => !!runtime?.inspect.cast.some(me => { const win = me.win && current.occluders.find(o => o.id === me.win.id); return win && (win.l !== me.win.l || win.t !== me.win.t); });
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
 function cursorAt(x, y) {
-  const near = runtime?.inspect.cast.some(me => me.bbox && x > me.bbox.l - NEAR && x < me.bbox.r + NEAR && y > me.bbox.t - NEAR && y < me.bbox.b + NEAR);
+  const near = runtime?.inspect.cast.some(me => me.bbox && !unseen(me) && x > me.bbox.l - NEAR && x < me.bbox.r + NEAR && y > me.bbox.t - NEAR && y < me.bbox.b + NEAR);
   if (near) pacer.boost(NEAR_BOOST, 'active');
 }
 
 // ---------- the runtime ----------
 // The catalog lists everyone; only this monitor's companions need their drawings and moves now.
-const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
 const loading = performance.now();
 const catalogResponse = await fetch(new URL('../companions/catalog.json', import.meta.url));
 if (!catalogResponse.ok) throw new Error(`Could not load the companion catalog (${catalogResponse.status})`);
@@ -174,6 +202,7 @@ runtime = await createRuntime({
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
+runtime.on('change', change => { if (change.type === 'options') sharpen(); });
 store.bind(runtime);
 // The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
 // carries its number. Nothing is changed here.
@@ -224,7 +253,8 @@ function update() {
   });
 }
 
-const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome);
+// Who could say something now, where all of it can be read.
+const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && !cutOff(c));
 
 // At the app's first start: once a companion here has been on screen a few seconds, it says once
 // how to find the settings, and that is remembered. One whose click opens them invites the click;
@@ -250,7 +280,7 @@ function hintOnce(hint) {
   });
 }
 
-// macOS: a while after the companions appear, one offers once what the settings window's part
+// macOS: a while after the companions appear, one offers once in a run what the settings window's part
 // `part` is about (the Accessibility permission: src-tauri/src/macos/accessibility.rs), when
 // offer.js says it's time and the app still wants it. A click on it opens the settings there.
 let idleMs = 0;        // the whole computer's, from the host
@@ -383,11 +413,13 @@ async function hostEvent(event) {
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
     case 'world': {
-      const lies = snowLies(), windows = () => (givesWay || lies) && JSON.stringify([current.occluders.map(({ ahead: _, ...o }) => o), current.over]), before = windows();
+      const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, ...o }) => o), current.over]), before = windows(), was = hidesSome();
       timing?.worldCame(); setWorld(event.world);
-      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now.
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
-      if (windows() !== before) pacer.boost(WORLD_BOOST, lies ? 'fast' : 'active');
+      if (windows() === before) break;
+      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
+      // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
+      if (carried() || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
     }
     case 'idle':
@@ -403,7 +435,7 @@ async function hostEvent(event) {
     case 'hold': intoTheHand(event); break;
     case 'remove': hand.left(event.id); if (runtime.isReady(event.id)) runtime.commands.remove(event.id); update(); break;
     case 'vanish': hand.left(event.id); if (runtime.isReady(event.id)) runtime.setOnScreen(event.id, false); update(); break;
-    case 'stored': store.apply(event.key, event.value); break;
+    case 'stored': store.apply(event.key, event.value); if (event.key === KEYS.extraSharp) sharpen(); break;
     case 'power': pacer.setMode(event.mode); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;

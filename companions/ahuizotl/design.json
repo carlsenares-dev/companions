@@ -2,6 +2,7 @@
   "id": "ahuizotl",
   "name": "Ahuizotl",
   "group": "Mythology",
+  "kind": "water dog",
   "about": "The water dog of the old Aztec stories, with wet, spiky fur and a hand at the end of his tail. He's a good dog. The hand is another matter: it waves at everybody, plays tricks behind his back and pulls things out of the water that aren't his. They're only borrowed. He sleeps holding his own hand.",
   "body": {
     "kind": "art",
@@ -231,7 +232,7 @@
   },
   "skins": {
     "mosaic": {
-      "label": "Turquoise mosaic",
+      "label": "Mosaic",
       "colors": {
         "B": "#25A79B",
         "b": "#177A78",
@@ -250,7 +251,7 @@
       }
     },
     "stone": {
-      "label": "Carved in stone",
+      "label": "Stone",
       "colors": {
         "B": "#8C8A85",
         "b": "#66645F",

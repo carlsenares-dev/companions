@@ -21,6 +21,7 @@ import { turnTo } from './jump.js';
 import { headTop } from './ontop.js';
 import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
+import { holding } from './footing.js';
 import { ack, lightUp } from './packetparts.js';
 
 const AGAIN = 2.5 * 60000;       // at most once in this long (ms), at normal activity
@@ -61,6 +62,7 @@ export async function carry(gP, gB) {
   await wait(450, gP);
   // Up Bit hops onto its top, and sinks into it, smaller and smaller: loaded.
   B.anchor = null; B.moving = true; B.dest = null;
+  holding(B, P);
   try {
     await hopTo(() => headTop(P), gB);
     setShape(B, 'normal', 'front');
@@ -108,7 +110,7 @@ export async function carry(gP, gB) {
 }
 
 export default {
-  label: 'Takes Bit along as its payload',
+  label: 'Carries Bit',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

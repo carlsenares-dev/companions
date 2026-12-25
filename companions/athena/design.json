@@ -2,6 +2,7 @@
   "id": "athena",
   "name": "Athena",
   "group": "Mythology",
+  "kind": "wisdom goddess",
   "about": "Athena, the Greek goddess of wisdom and of strategy in war: a crested Corinthian helmet pushed up on her head, long hair, the golden aegis with the Gorgon's head, her spear, her shield with Medusa on it, and her owl. Six outfits of her own: Minerva, Parthenos, Promachos, Glaukopis, Neith and Panathenaia.",
   "body": {
     "kind": "art",
@@ -385,7 +386,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#5A3A20", "lid": "@s" }
     },
     "parthenos": {
-      "label": "Parthenos",
+      "label": "Gold statue",
       "colors": {
         "U": "#FFF3B0",
         "u": "#F2C230",
@@ -539,7 +540,7 @@
       "fx": "gold"
     },
     "promachos": {
-      "label": "Promachos",
+      "label": "Bronze statue",
       "colors": {
         "U": "#FFF3B0",
         "u": "#F2C230",
@@ -637,7 +638,7 @@
       "eyes": { "white": "#EAFFF6", "iris": "#25584C", "lid": "@s" }
     },
     "glaukopis": {
-      "label": "Glaukopis",
+      "label": "Owl eyes",
       "colors": {
         "U": "#EFE4CC",
         "u": "#8C6A48",
@@ -825,7 +826,7 @@
       "eyes": { "white": "#FFF6D0", "iris": "#EFA91E", "lid": "@s" }
     },
     "neith": {
-      "label": "Neith",
+      "label": "Egyptian",
       "colors": {
         "U": "#F26450",
         "u": "#C8301F",
@@ -987,7 +988,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#1A120C", "lid": "#1A120C" }
     },
     "panathenaia": {
-      "label": "Panathenaia",
+      "label": "Festival",
       "colors": {
         "U": "#C890F0",
         "u": "#7A3AA8",

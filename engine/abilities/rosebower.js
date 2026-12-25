@@ -11,6 +11,7 @@ import { clockNow } from '../clock.js';
 import { env, wait, animate, rand, hash, easeOut } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blendHex } from '../color.js';
 import { petalsOf, petals, floatHeart } from './hearts.js';
 import { doveProp, flyDove, skyBy } from './doves.js';
@@ -60,7 +61,7 @@ function bowerProp(me) {
 }
 
 export default {
-  label: 'Naps under a bower of roses',
+  label: 'Rose nap',
   sleep: {
     // Her z's rise beside her head, away from the dove.
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - (me.shape.bh + me.shape.leg - 4) * me.s }),
@@ -71,7 +72,7 @@ export default {
       await wait(200, g);
       // Two vines spring up either side of her and meet over her head; roses open along them.
       const bower = bowerProp(me);
-      me.napGear = { bower, dove: null, step: 0, t0: clockNow(), next: 0 };
+      const gear = me.napGear = { bower, dove: null, step: 0, t0: clockNow(), next: 0 };
       p.eyes = 'up';
       await animate(1400, g, t => { bower.grow = easeOut(t); if (Math.random() < 0.08) petals(me, me.x + rand(-HALF, HALF) * s, me.y - rand(4, TALL) * s, 1, 1, GREEN); });
       await animate(500, g, t => { bower.bloom = t; });
@@ -87,6 +88,7 @@ export default {
       await flyDove(g, dove, bower.top, 1400, { lift: -10 });
       await wait(400, g);
       dove.look = 'tucked';
+      changesBy(dove, now => now > gear.next);              // (when the next petal or heart comes)
       await wait(200, g);
     },
     // Now and then a petal drifts down on her, and a little heart floats up as she dreams.

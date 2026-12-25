@@ -21,7 +21,7 @@ const SINK = 16;          // how fast the moonbeam lets her down, her pixels per
 const SHORT = 16;         // a drop shorter than this (her pixels) is only a glint and a soft landing
 
 export default {
-  label: 'Comes down on a moonbeam',
+  label: 'Moonbeam',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

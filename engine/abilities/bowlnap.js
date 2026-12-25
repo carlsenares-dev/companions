@@ -10,6 +10,7 @@ import { env, wait, animate, lerp, easeOut, easeInOut } from '../core.js';
 import { setShape, snapShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { hold } from './meltdown.js';
@@ -30,13 +31,14 @@ const BOWL_PX = BOWL.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.'
 const RIM = BOWL.length;         // from the ground to the rim, its pixels
 const naps = new WeakMap();
 
-const twitches = now => Math.sin(now / 900) > 0.55;   // (the tip of the tail)
+const flicks = now => (Math.sin(now / 900) > 0.55 && Math.sin(now / 90) > 0 ? 1 : 0);   // (the tip of the tail)
+const breathes = now => Math.sin(now / 1100) > 0.2;
 function bowlProp(me) {
-  const b = { kind: 'catBowl', redraw: now => me.sleeping && (twitches(now) ? 'drift' : 'calm'), owner: me, alpha: 0, tail: false, drawFront(now) {
+  const b = { kind: 'catBowl', owner: me, alpha: 0, tail: false, drawFront(now) {
     const s = me.s, ctx = env.ctx, a = ctx.globalAlpha;
     // The tail over the rim, its tip twitching now and then.
     if (b.tail) {
-      const color = k => me.look.color(k, 0, 0, now), flick = twitches(now) ? Math.sin(now / 90) > 0 ? 1 : 0 : 0;
+      const color = k => me.look.color(k, 0, 0, now), flick = flicks(now);
       const rows = [[6, -9, 't'], [8, -9, 't'], [9, -8, 'r'], [10, -7, 't'], [10, -6, 'r'], [10, -5, 't'], [11, -4, 't'], [12 + flick, -3, 'r'], [14 + flick, -3 - flick, 'r'], [15 + flick, -4 - flick, 't']];
       for (const [c, r, k] of rows) { ctx.fillStyle = color('@' + k); ctx.fillRect(Math.round(me.x + c * s), Math.round(me.y + r * s), 2 * s, s); }
     }
@@ -47,6 +49,7 @@ function bowlProp(me) {
     blit(BOWL_PX, me.x, me.y, s, now, null);
     ctx.globalAlpha = a;
   } };
+  changesBy(b, now => `${flicks(now)}|${breathes(now)}`);
   props.add(b);
   return b;
 }
@@ -54,7 +57,7 @@ function bowlProp(me) {
 const pouredOf = me => { const a = me.design.body.variants.poured.art; return { w: a[0].length, h: a.length }; };
 
 export default {
-  label: 'Naps poured into a bowl',
+  label: 'Bowl nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 17 * me.s }),
     async fallAsleep(g) {
@@ -88,7 +91,7 @@ export default {
     sleeping(me, now) {
       if (!naps.get(me)) return;
       const q = pouredOf(me);
-      hold(me, q.w, q.h + (Math.sin(now / 1100) > 0.2 ? 0 : -1));
+      hold(me, q.w, q.h + (breathes(now) ? 0 : -1));
     },
     async wakeUp(g) {
       const me = g.me, s = me.s, p = me.pose, nap = naps.get(me), q = pouredOf(me);

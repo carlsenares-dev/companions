@@ -37,7 +37,7 @@ function ribbonProp(me) {
 }
 
 export default {
-  label: 'Fast-forwards',
+  label: 'Fast forward',
   travel: (spot, g, from) => onTape(g, async () => {
     const me = g.me, p = me.pose, s = me.s, quick = me.hurry ? 1.8 : 1;
     let end = spotPoint(me, spot);

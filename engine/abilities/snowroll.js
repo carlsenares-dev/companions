@@ -26,7 +26,7 @@ function packed(me, dir) {
 }
 
 export default {
-  label: 'Rolls up into a snowball',
+  label: 'Snowball ride',
   async travel(spot, g, from) {
     const me = g.me, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

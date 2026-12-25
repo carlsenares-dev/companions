@@ -124,7 +124,7 @@ async function outOfSync(g) {
 }
 
 export default {
-  label: 'Answers too late',
+  label: 'Late answer',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -8,7 +8,7 @@ import { walkOn } from '../travel.js';
 import { ripples, drops, beatWings } from './oldoneparts.js';
 
 export default {
-  label: 'Strides as if a mile high',
+  label: 'Giant steps',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();

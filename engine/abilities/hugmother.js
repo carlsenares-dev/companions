@@ -132,7 +132,7 @@ async function blowKiss(g) {
 }
 
 export default {
-  label: 'Flies to his mother for a hug',
+  label: 'Hugs mother',
   // Who it does this with (Show me brings her on screen when she isn't: runtime/showme.js).
   partners: ['aphrodite'],
   async idle(g) {

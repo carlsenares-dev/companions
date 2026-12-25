@@ -94,6 +94,27 @@ test('at the end of the floor nobody sits down on it, legs under it, after they 
   } finally { await world.close(); }
 });
 
+test('asked to lounge where there is no edge to do that on, one that leans does it a step from there', async () => {
+  const some = ['clawd', 'frankenstein', 'dino'];
+  for (const [windows, walls] of [[{ surfaces: [], occluders: [] }, ['floor:castle', 'floor:edgeL']], [{ surfaces: [], occluders: [HIGH] }, ['floor:castle']]]) {
+    const world = await live(some, windows);
+    try {
+      for (const id of some) for (const wall of walls) {
+        const me = world.me(id), spot = places(world, some, id).find(spot => spot.ledge.id === wall);
+        arrive(me, { ...spot });
+        await world.play(300);
+        const from = me.x;
+        let was = me.x, rested = false;
+        world.runtime.showMe.run(id, 'lounge');
+        for (let k = 0; k < 400; k++) { await world.frame(); assert.ok(Math.abs(me.x - was) < 12, `${id} at ${wall}: from ${was} to ${me.x}`); was = me.x; rested ||= me.anchor?.rest === 'lounge' && !me.moving; }
+        assert.ok(rested && Math.abs(me.x - from) < 200, `${id} at ${wall}: ${me.anchor?.rest} at ${me.x}`);
+        assert.equal(me.anchor.ledge.id, 'floor');
+      }
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
 test('a page told to hold still leaves those who lean where they are, and in sight', async () => {
   let on = false;
   const some = ['clawd', 'ares'], still = createStill({ on: () => on }), world = await live(some, { ...screen([HIGH]), options: { place: still.place } });

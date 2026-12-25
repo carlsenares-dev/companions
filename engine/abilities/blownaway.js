@@ -10,7 +10,7 @@ import { knockFlying } from './knockback.js';
 import { ringsProp, skyProp, skyTo } from './skywaves.js';
 
 export default {
-  label: 'Screams it away',
+  label: 'Big scream',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;

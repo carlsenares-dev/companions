@@ -7,26 +7,33 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // The runtime doesn't store the size or Alive; this does, under the desktop's own keys.
 
-export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen' };
+export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
 const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
+const EVENTS = 'events';                          // ... one that is no plain word: what is switched for everyone, as JSON
+const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
-const WEATHER = ['weather.started', 'weather.often', 'weather.balls', 'weather.bottom', 'weather'];
-// Whether a click on a companion opens the settings window: one key per companion,
-// `desktop.clickOpens.<id>`, 'true' or 'false'. Until it is switched, it is on for the companions
-// of the first start (the app's default cast) and off for everyone else.
-export const CLICK_OPENS = 'desktop.clickOpens.';
+const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather'];
+// Whether a click on a companion opens the settings window. What was chosen for one of them comes first: one key
+// each, `desktop.clickOpens.<id>`, 'true' or 'false' ('' is no choice: a page can't take a key away). Then what was
+// chosen for all, `desktop.clickOpens`, 'all' or 'none', which holds for those who come later, too. Until somebody
+// chooses, it is on for the companions of the first start (the app's default cast) and off for everyone else.
+export const CLICK_RULE = 'desktop.clickOpens', CLICK_OPENS = `${CLICK_RULE}.`;
+const RULES = ['all', 'none'];
 // Where companions go (src-tauri/src/places.rs reads the same keys): desktop icons, the taskbar's
-// search box and inside apps, 'false' when switched off; the apps switched off on their own, a
-// JSON list of app keys in lower case; the apps whose web page is switched on (off until listed),
-// a list like it; the apps companions have been in, most recently seen first (`{ app, name, file,
-// web }`, `web` 'page' or 'browser' for apps that show web content; written by the app only).
-export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', apps: 'desktop.places.apps' };
+// search box, inside apps, and where they cover something (only a person puts one there), 'false'
+// when switched off; the apps switched off on their own, a JSON list of app keys in lower case; the
+// apps whose web pages are switched on, and those whose are switched off, lists like it; the apps
+// companions have been in, most recently seen first (`{ app, name, file, web, engine }`, `web`
+// 'page' or 'browser' for apps that show web content, `engine` what draws it, Chromium's if it isn't
+// said; written by the app only).
+export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', apps: 'desktop.places.apps', byHand: 'desktop.places.byHand' };
 export const APPS_OFF = 'desktop.apps.off';
 export const APPS_PAGES = 'desktop.apps.pages';
+export const APPS_PAGES_OFF = 'desktop.apps.pagesOff';
 export const APPS_SEEN = 'desktop.apps.seen';
 const WEB = new Set(['page', 'browser']);
 // Apps compare without case (an executable's name on Windows).
@@ -44,9 +51,10 @@ function jsonList(text) {
 // `send(key, value)` returns a promise (the app's `store_set`). `frozen`: Alive stays off whatever
 // the settings say (the COMPANIONS_DEBUG=freeze test switch). `clickOpensByDefault`: the ids whose
 // click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
-// "Show over full-screen apps" until switched (the app follows the saved value itself).
+// "Show over full-screen apps" until switched (the app follows the saved value itself). `pagesOn`: the
+// engines whose apps have their web pages switched on until somebody chooses.
 export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
-  overFullScreenDefault = false }) {
+  overFullScreenDefault = false, pagesOn = [] }) {
   const cache = new Map(Object.entries(values));
   let runtime = null, options = null, applying = 0;
 
@@ -148,9 +156,11 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [started, often, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
-        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, balls, bottom } });
+        const [started, more, often, piles, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
+        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, more, piles, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
+      else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
+      else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
     } catch (e) {
@@ -163,13 +173,34 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   // A click on it opens the settings window (or not); switched in the settings window, the same
   // on every monitor.
+  const clickRule = () => (RULES.includes(cache.get(CLICK_RULE)) ? cache.get(CLICK_RULE) : '');
+  const ownClicks = () => [...cache.keys()].filter(key => key.startsWith(CLICK_OPENS) && cache.get(key)).map(key => key.slice(CLICK_OPENS.length)).sort();
+  const choose = (key, value) => { if (value || cache.has(key)) storage.set(key, value); };   // (nothing chosen needs no key)
   function opensSettings(id) {
-    const saved = cache.get(CLICK_OPENS + id);
-    return saved === undefined ? clickOpensByDefault.includes(id) : saved === 'true';
+    const own = cache.get(CLICK_OPENS + id), rule = clickRule();
+    if (own) return own === 'true';
+    return rule ? rule === 'all' : clickOpensByDefault.includes(id);
   }
+  // (Whoever does what was chosen for all has no choice of their own any more, and goes along when that changes.)
   function setOpensSettings(id, on) {
-    storage.set(CLICK_OPENS + id, String(Boolean(on)));
+    const rule = clickRule();
+    choose(CLICK_OPENS + id, rule && Boolean(on) === (rule === 'all') ? '' : String(Boolean(on)));
   }
+  // The same for a menu that sets it for all at once and can take that back (`opens` in ui/menu/README.md). isThere(id): whether that
+  // companion is here. Of one that is gone nothing is told, and nothing is written.
+  const opensFor = isThere => ({
+    of: opensSettings, set: setOpensSettings,
+    all(on) {
+      choose(CLICK_RULE, on ? 'all' : 'none');
+      for (const id of ownClicks()) choose(CLICK_OPENS + id, '');
+    },
+    saved: () => ({ rule: clickRule(), own: Object.fromEntries(ownClicks().filter(isThere).map(id => [id, cache.get(CLICK_OPENS + id) === 'true'])) }),
+    restore({ rule, own }) {
+      choose(CLICK_RULE, RULES.includes(rule) ? rule : '');
+      for (const id of ownClicks()) if (!Object.hasOwn(own, id)) choose(CLICK_OPENS + id, '');
+      for (const [id, on] of Object.entries(own)) if (isThere(id)) choose(CLICK_OPENS + id, String(on));
+    },
+  });
 
   // Whether companions stay on monitors where an app is full screen.
   function overFullScreen() {
@@ -180,7 +211,13 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.overFullScreen, String(Boolean(on)));
   }
 
-  // Where companions go: `which` is 'icons', 'taskbar' or 'apps'; on until switched off.
+  // Whether the overlays draw in all of their screen's pixels (sharp.js). Off until somebody switches it on.
+  const extraSharp = () => cache.get(KEYS.extraSharp) === 'true';
+  function setExtraSharp(on) {
+    storage.set(KEYS.extraSharp, String(Boolean(on)));
+  }
+
+  // Where companions go: `which` is 'icons', 'taskbar', 'apps' or 'byHand'; on until switched off.
   function placeOn(which) {
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     return cache.get(PLACES[which]) !== 'false';
@@ -189,7 +226,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     storage.set(PLACES[which], String(Boolean(on)));
   }
-  // The apps listed under `key` (APPS_OFF, APPS_PAGES), as saved.
+  // The apps listed under `key` (APPS_OFF, APPS_PAGES, APPS_PAGES_OFF), as saved.
   function appList(key) {
     return jsonList(cache.get(key)).filter(a => typeof a === 'string').map(appKey).filter(Boolean);
   }
@@ -206,27 +243,34 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   function setAppOn(app, on) {
     setListed(APPS_OFF, app, !on);
   }
-  // An app's web page: off until switched on (reading it costs the app; places.rs).
+  // An app's web pages (reading them costs the app; places.rs): what was chosen for them, both ways, else
+  // what holds for its engine.
+  const seenApps = () => jsonList(cache.get(APPS_SEEN)).filter(e => typeof e?.app === 'string' && appKey(e.app));
+  const engineOf = key => seenApps().find(e => appKey(e.app) === key)?.engine ?? 'chromium';
   function pageOn(app) {
-    return appList(APPS_PAGES).includes(appKey(app));
+    const key = appKey(app);
+    if (appList(APPS_PAGES_OFF).includes(key)) return false;
+    return appList(APPS_PAGES).includes(key) || pagesOn.includes(engineOf(key));
   }
   function setPageOn(app, on) {
-    setListed(APPS_PAGES, app, on);
+    for (const [list, listed] of [[APPS_PAGES, on], [APPS_PAGES_OFF, !on]]) {
+      if (appList(list).includes(appKey(app)) !== listed) setListed(list, app, listed);
+    }
   }
   // Every app with a switch: those companions have been in, most recently seen first, then any
-  // switched off, or with its page switched on, that the list no longer has (named by their key).
+  // switched off, or with its page switched on or off, that the list no longer has (named by their key).
   // `{ app, name, on, web, page }`: `web` is 'page' (all it shows is its page), 'browser' (its own
   // controls and its pages) or null; `page` whether its page is switched on.
   function apps() {
     const out = [], keys = new Set();
     const entry = (app, name, web) => ({ app, name, on: appOn(app), web, page: pageOn(app) });
-    for (const e of jsonList(cache.get(APPS_SEEN))) {
-      const key = typeof e?.app === 'string' ? appKey(e.app) : '';
-      if (!key || keys.has(key)) continue;
+    for (const e of seenApps()) {
+      const key = appKey(e.app);
+      if (keys.has(key)) continue;
       keys.add(key);
       out.push(entry(e.app, typeof e.name === 'string' && e.name.trim() ? e.name.trim() : e.app, WEB.has(e.web) ? e.web : null));
     }
-    for (const [list, web] of [[APPS_OFF, null], [APPS_PAGES, 'page']]) {
+    for (const [list, web] of [[APPS_OFF, null], [APPS_PAGES, 'page'], [APPS_PAGES_OFF, 'page']]) {
       for (const key of appList(list)) {
         if (keys.has(key)) continue;
         keys.add(key);
@@ -237,7 +281,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
-    overFullScreen, setOverFullScreen, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
+    storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opensFor,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

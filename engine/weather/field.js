@@ -7,8 +7,8 @@
 // falls where its own number says. So nothing about the flakes changes how much snow there is, and where somebody sees one land, some lies. From there it settles into the
 // hills that this edge has in this snowfall (hills.js). Where they are is decided only while it snows: under a dry sky windows come, go, move and change size, and no snow grows for it anywhere (hold).
 //
-//   field = { kind, S, W, H, at, fell, heaps: Map(owner -> heap), away: Map(owner -> heap), edges, landY, landOwner, veil, open, bottom, sinks, drawn, told }
-//   heap  = { owner, seed, max, y, x0, n, first, pieces, sides, h, cap, got, show, limit, trod, feet, line, runs, held, hills, fall, busy, restX, restY, wide, movedAt, shaken, whole, goneAt, strip, dirty, waits, calm, stands }
+//   field = { kind, S, W, H, at, fell, heaps: Map(owner -> heap), away: Map(owner -> heap), edges, landY, landOwner, veil, open, bottom, beneath, sinks, drawn, slopes, falls, told }
+//   heap  = { owner, seed, max, y, from, to, x0, n, first, pieces, sides, h, cap, got, show, limit, trod, feet, line, runs, held, hills, fall, busy, restX, restY, wide, movedAt, shaken, whole, goneAt, strip, dirty, waits, calm, stands, leans, beyond, loose, slides, free, newAt }
 //
 // A field is made for one size (S page pixels per unit, a page of W by H): when that changes, make a new one. `at` is how far it was brought by
 // advance(), `fell` when it last snowed until then (0: not yet). A heap belongs to a window (its id in windowList()) or to the floor ('floor').
@@ -17,17 +17,20 @@
 // on it, show whether it can be seen. `dirty`:
 // its picture has to be drawn again (the drawer clears it, and may keep the picture in `strip`); `waits`: that may wait a moment, since only
 // how high it lies changed, and longer when that was nobody's doing (`calm`). `pieces` [{ x1, x2, room }] are the edge itself, from its left
-// end to its right, `sides` how many page pixels further the window goes at either end of it (under its round corners); `first` is column 0's number in the heap's pattern, which stays in place when columns come or go on the left. While
+// end to its right, `from` and `to` where the whole edge begins and ends, also beside the page, `sides` how many page pixels further the window goes at either end of it (under its round corners); `first` is column 0's number in the heap's pattern, which stays in place when columns come or go on the left. While
 // `goneAt` is set, the window is gone and its snow still hangs in the air. `away` isn't drawn. `edges` are the heaps with room for snow
 // somewhere, the highest first: a flake looks there for the first it comes down on (comesDownAt). For each column of the page, landY is the y
 // of the highest edge that shows there and has room for snow (H: none), landOwner whose it is; veil is 1 where a window without that room shows.
 // `open` is whether there is anywhere to see it snow: some sky between the windows, or an edge that snow comes down on (isOpen). Where there is neither, nothing comes down.
 // `runs` are the stretches of it that snow comes down on, each with its share of the `hills`, `fall` when the snowfall began that those are for, and `busy` that some of it is still on its way to where it will lie:
-// `line`, how high it is there. `held`: windows changed since it last snowed, so that line stays what it was then (hills.js), and the next snow finds runs of its own. `whole` is all that a window had that comes back just now, or null: { until: when that is over, ... }; what is cut off of it meanwhile isn't gone, but set aside there (restores).
+// `line`, how high it is there. `held`: windows changed since it last snowed, so that line stays what it was then (hills.js), and the next snow finds runs of its own, on top of what lies there. `whole` is all that a window had that comes back just now, or null: { until: when that is over, ... }; what is cut off of it meanwhile isn't gone, but set aside there (restores).
 // `stands` is what stands in it (snowman.js), a list or null: { from, to, thaws } each, from which to which of the pattern's numbers, and when the first of the snow there began to
 // melt (null: not yet). Such a heap is kept while its window is away, also with no snow left on it.
-// `bottom` is whether any may lie on the floor, which is the bottom of the screen or its taskbar (setBottom), and `sinks` that what lies there is on its way out since it may not.
+// `bottom` is whether any may lie on the floor, which is the bottom of the screen or its taskbar (setBottom), `beneath` that some was laid there in front of windows, too, which catch what falls (snowMore): it lies as if under the open sky then, and `sinks` that what lies there is on its way out since it may not.
 // `drawn` is how many pictures of heaps the drawer has made, `told` where the last flakes came down, for the lots to come.
+// `beyond` is `sides` in full: how far it is from either end of the edge to the window's side; `leans` whether another window stands in front right beside that end, so high that snow leans on it. `loose` is set when somebody put snow on it, until all of it lies
+// still: only such a heap can have too much of it at an end, which slides off there then (`slides`). How high it can lie there says `slopes`, and what went over an end waits in `falls` until somebody asks for it (goneOver): lumps as below, each with
+// `off`, the owner of the edge it came off, and `from`, where on that it began to slide. `free` are the ends it is known to have, `newAt` since when the window stands as it does with a new one where snow was cut off. All of that: ends.js.
 //
 // sync() returns what falls in this step, for whoever draws that: a list, mostly the same empty one, of lumps { x, y, units, got, to, toY }.
 //   x, y   where it starts, in page pixels: the middle of a column that showed, at the height of the edge it lay on
@@ -37,7 +40,8 @@
 // A lump that has come down to toY is handed to land(), which leaves some of it there, and is gone.
 import { clamp, hash, lerp } from '../core.js';
 import { nextSnow, snowsUntil, beganAt, strengthAt } from './showers.js';
-import { hold, runAt, shape, slump, unlikeness } from './hills.js';
+import { fill, hold, liesOn, raise, runAt, shape, slump, unlikeness } from './hills.js';
+import { findsEnds, freesEnds, loosens, slip, slopesOf } from './ends.js';
 
 const FLOOR = 'floor', NOTHING = Object.freeze([]), NONE = Object.freeze([0, 0]);
 const TINY = 1e-6;                                       // (sums of fractions of a pixel aren't exact)
@@ -45,17 +49,18 @@ const TINY = 1e-6;                                       // (sums of fractions o
 export function createField(kind, S, W, H, wall) {
   const cols = Math.ceil(W / S), room = Math.ceil(lotsOf(kind, S, W) / 2) + 8;            // (what comes down within half a second: older than that it's no longer where one saw it land)
   return { kind, S, W, H, at: wall, fell: 0, heaps: new Map(), away: new Map(), edges: [],
-    landY: new Float64Array(cols).fill(H), landOwner: new Array(cols).fill(null), veil: new Uint8Array(cols), open: true, bottom: false, sinks: false,
+    landY: new Float64Array(cols).fill(H), landOwner: new Array(cols).fill(null), veil: new Uint8Array(cols), open: true, bottom: false, beneath: false, sinks: false,
     seen: null, mark: -1, due: Infinity, drawn: 0,                                         // (sync's: the list of windows it saw last, a number made from the world, when something is due)
+    slopes: slopesOf(kind), falls: [],                                                     // (how steep it can be at the end of an edge, and what went over one: ends.js)
     told: { heaps: new Array(room).fill(null), spots: new Int32Array(room), from: 0, n: 0 } };
 }
 
 const seedOf = owner => { let n = 7; for (let i = 0; i < owner.length; i++) n = (Math.imul(n, 31) + owner.charCodeAt(i)) | 0; return Math.abs(n); };
 const row = () => new Float64Array(0);
 function createHeap({ S, kind: { heights } }, top) {
-  const { owner, x1, x2, y } = top, heap = { owner, seed: seedOf(owner), max: owner === FLOOR ? heights.floor : heights.window,
-    y, x0: x1, n: 0, first: 0, pieces: NOTHING, h: row(), cap: row(), got: row(), show: new Uint8Array(0), limit: new Uint8Array(0), veiled: new Uint8Array(0), trod: row(), feet: row(), line: row(),
-    runs: [], held: true, hills: [], fall: null, busy: false, restX: x1, restY: y, wide: x2 - x1, movedAt: null, shaken: false, whole: null, goneAt: null, strip: null, dirty: true, waits: false, calm: false, stands: null };
+  const { owner, x1, y } = top, heap = { owner, seed: seedOf(owner), max: owner === FLOOR ? heights.floor : heights.window,
+    y, from: top.from, to: top.to, x0: x1, n: 0, first: 0, pieces: NOTHING, h: row(), cap: row(), got: row(), show: new Uint8Array(0), limit: new Uint8Array(0), veiled: new Uint8Array(0), trod: row(), feet: row(), line: row(),
+    runs: [], held: true, hills: [], fall: null, busy: false, restX: top.from, restY: y, wide: top.to - top.from, movedAt: null, shaken: false, whole: null, goneAt: null, strip: null, dirty: true, waits: false, calm: false, stands: null, leans: NONE, beyond: NONE, loose: false, slides: null, free: null, newAt: null };
   place(heap, top, S, 0);
   return heap;
 }
@@ -67,8 +72,9 @@ export function wave(seed, at, which) {
 }
 // ---------- growing and melting ----------
 // Brings the snow from field.at up to `wall`, shower by shower: one call over a gap gives what many small ones give. As
-// often as somebody wants to see it change; and once before `often` or `started` change, so that what fell until then counts as it was.
-export function advance(field, wall, often, started) {
+// often as somebody wants to see it change; and once before `often`, `started` or `times` change, so that what fell until then counts as it was.
+// (`times`: how many times the units each lot brings.)
+export function advance(field, wall, often, started, times = 1) {
   if (wall < field.at) {                                 // the clock was set back: no time went by, and nothing fell later than now
     for (const heaps of [field.heaps, field.away]) for (const { got } of heaps.values()) for (let c = 0; c < got.length; c++) got[c] = Math.min(got[c], wall);
     field.fell = Math.min(field.fell, wall);
@@ -79,15 +85,50 @@ export function advance(field, wall, often, started) {
   if (t < replay) { melt(field, t, replay); settles(field, t, replay); t = replay; }
   while (t < wall) {
     const wet = Math.min(wall, snowsUntil(t, often, started)), next = wet > t ? Math.min(wet, t + field.kind.hills.pieces) : Math.min(nextSnow(t, wall, often, started), t < field.fell + lies ? field.fell + lies : wall);      // (until it melts it settles)
-    if (wet > t) grow(field, t, next, often, started); else { forget(field); melt(field, t, next); }
+    if (wet > t) grow(field, t, next, often, started, null, times); else { forget(field); melt(field, t, next); }
     settles(field, t, next); t = next;
   }
   field.at = wall;
 }
+// From now on no less lies on any edge than on the same one of `other`, a field of the same size: what is missing comes where its own hills lack the most.
+export function atLeast(field, other) {
+  const all = heap => liesOn(heap, { from: 0, to: heap.n });
+  field.beneath ||= other.beneath;
+  for (const heap of field.heaps.values()) {
+    if (heap.goneAt == null) shape(field, heap, skyOver(field, heap));      // (to where snow comes down now, whatever the windows did since it last snowed)
+    const its = other.heaps.get(heap.owner), missing = its && heap.goneAt == null ? all(its) - all(heap) : 0;
+    if (!(missing > 0)) continue;
+    // (Where nothing lies, or its hills can't hold that much, it takes the other's.)
+    if (heap.fall !== its.fall && (!heap.h.some(Boolean) || heap.runs.reduce((sum, { full }) => sum + full, 0) < all(its))) {
+      const aside = heap.first - its.first + Math.round((its.x0 - heap.x0) / field.S);
+      Object.assign(heap, { seed: its.seed, fall: its.fall, runs: [], hills: its.hills.map(hill => ({ ...hill, at: hill.at + aside })) });
+      shape(field, heap, skyOver(field, heap));
+    }
+    fill(heap, missing, (c, units) => {
+      if (!heap.h[c]) heap.got[c] = Math.min(other.fell, field.at);
+      setHeight(heap, c, heap.h[c] + units, heap.trod[c], true);
+    });
+  }
+}
 // So long all of it moves on toward its hills. (A heap whose snow is on its way there is looked at more often: `busy`.)
 function settles(field, from, to) {
   const { lies } = field.kind.melting, thaws = got => got + lies < to;
-  for (const heap of field.heaps.values()) if (heap.goneAt == null) heap.busy = slump(field, heap, from, to, (c, units, trod, calm) => setHeight(heap, c, units, trod, calm), thaws);
+  for (const heap of field.heaps.values()) if (heap.goneAt == null) {
+    heap.busy = slump(field, heap, from, to, (c, units, trod, calm) => setHeight(heap, c, units, trod, calm), thaws);
+    if (!heap.loose) continue;
+    slidesOff(field, heap, to - from);
+    heap.loose = heap.busy || heap.slides !== null;          // (once it lies still nothing slides there until somebody puts more on it)
+  }
+}
+const slidesOff = (field, heap, ms) => slip(field, heap, ms, (c, units) => goesDown(heap, c, units), (c, units, got) => comesBack(field, heap, c, units, got));
+// (It lies there for good, as the rest does, and a print stays what it is.)
+function comesBack(field, heap, c, units, got) {
+  const { h, trod, cap, line } = heap, stays = Math.min(units, cap[c] - h[c] - trod[c]);
+  if (!(stays > 0)) return 0;
+  if (!h[c]) heap.got[c] = Math.min(got, field.at);
+  setHeight(heap, c, h[c] + stays, trod[c]);
+  line[c] += stays;
+  return stays;
 }
 // Whether some of it still is.
 export function moves({ heaps }) { for (const { busy } of heaps.values()) if (busy) return true; return false; }
@@ -110,14 +151,16 @@ function redraw(heap) { heap.dirty = true; heap.waits = false; }
 
 // It snows from `from` to `to`: what lies there is fresh again, on every column that shows and on all of the floor, and the lots of that time come down. Each has its
 // moment, so that the same ones fall however often this is called for a stretch of time. (`often`, `started`: which showers there are; without those it has snowed for ever. `only`: just those that
-// come down on that owner's edge, on top of all there are anyway: nothing changes anywhere else.)
-export function grow(field, from, to, often = null, started = 0, only = null) {
+// come down on that owner's edge, on top of all there are anyway: nothing changes anywhere else. `times`: so many times the units in each.)
+export function grow(field, from, to, often = null, started = 0, only = null, times = 1) {
   if (to <= from) return;
-  const { kind, S, W } = field, told = only === null ? field.told : NO_WORD, { landing: { more } } = kind, exact = lotsOf(kind, S, W), n = Math.ceil(exact), heavy = Math.ceil(exact * more), units = kind.landing.units * exact / n;
+  const { kind, S, W } = field, told = only === null ? field.told : NO_WORD, { landing: { more } } = kind, exact = lotsOf(kind, S, W), n = Math.ceil(exact), heavy = Math.ceil(exact * more), units = kind.landing.units * times * exact / n;
   const since = often === null ? null : beganAt(from, often, started), whole = since === null || since === started;
-  if (only === null) field.fell = to;
-  for (const heap of field.heaps.values()) if (heap.held && heap.goneAt == null) shape(field, heap, skyOver(field, heap));      // (the windows changed since it last snowed)
-  for (const heap of field.heaps.values()) if (heap.fall !== since && heap.goneAt == null && !heap.h.some(Boolean)) begins(field, heap, since);
+  if (only === null) {
+    if (field.fell && field.fell < from) for (const heap of field.heaps.values()) heap.held = true;      // (it begins to snow again: on whatever lies there by now, also where no window changed and some of it melted)
+    field.fell = to;
+  }
+  snows(field, since);
   if (field.open) for (let second = Math.floor(from / 1000); second * 1000 < to; second++) {
     const strength = often === null ? 0 : strengthAt(second * 1000, often, started), all = n + (strength > 0 ? heavy : 0);
     for (let i = 0; i < n; i++) {
@@ -132,6 +175,30 @@ export function grow(field, from, to, often = null, started = 0, only = null) {
   for (const { owner, goneAt, n: wide, got, show } of field.heaps.values()) if (goneAt == null) for (let c = 0; c < wide; c++) if (show[c] || owner === FLOOR) got[c] = to;
 }
 const NO_WORD = Object.freeze({ n: 0 });
+// It snows, in a snowfall that began at `since`: each edge has the runs and the hills for that, and what lay there stays as high as it was (hills.js, stays).
+function snows(field, since) {
+  for (const heap of field.heaps.values()) if (heap.held && heap.goneAt == null) shape(field, heap, skyOver(field, heap));      // (it begins to, or the windows changed since it last snowed)
+  for (const heap of field.heaps.values()) if (heap.fall !== since && heap.goneAt == null && !heap.h.some(Boolean)) begins(field, heap, since);
+}
+// As much more as falls within `ms` of an ordinary snowfall, on every window's edge, or (`bottom`) at the bottom of the screen: there on all of it that shows, though windows catch what falls. Nothing falls for it, no lot and no flake: it lies where the hills
+// of each edge lack it the most, so that no column sinks. The nearer an edge is to holding as much as it can, the less of it stays, as of what falls. `since`: when that snowfall began, `got`: when it snowed on what lies there first by this.
+export function snowMore(field, ms, bottom, since, got) {
+  const { kind: { landing: { lots, units }, flakes: { thin } }, heaps } = field, each = lots * units * (1 + thin) / 2 * ms / 1000, floor = heaps.get(FLOOR);      // (each: on a bare column under the sky; how thick it comes down is between `thin` and 1)
+  if (!(ms > 0)) return;
+  if (bottom && !field.beneath && floor) { field.beneath = true; if (!floor.held) shape(field, floor, skyOver(field, floor)); }
+  snows(field, since);
+  for (const heap of heaps.values()) {
+    if (heap.goneAt != null || (heap === floor) !== bottom) continue;
+    const sky = skyOver(field, heap);
+    for (const run of heap.runs) {
+      let wide = 0;
+      for (let c = run.from; c < run.to; c++) if (bottom || sky(c)) wide++;
+      const comes = Math.max(0, run.full - liesOn(heap, run)) * (1 - Math.exp(-each * wide / run.full));
+      // (Into the prints first, as what falls.)
+      if (comes > 0) raise(heap, run, comes, (c, more) => { const { h, trod } = heap, print = Math.min(trod[c], more); if (!h[c]) heap.got[c] = got; setHeight(heap, c, h[c] + more + print, trod[c] - print, true); });
+    }
+  }
+}
 // Another snowfall, and nothing lies there any more: other hills, and of a few that there could be some that aren't like those of another edge.
 function begins(field, heap, since) {
   const { tries, unlike } = field.kind.hills, second = Math.floor((since ?? 0) / 1000), grows = seed => { Object.assign(heap, { seed, runs: [], hills: [] }); shape(field, heap, sky); }, sky = skyOver(field, heap), own = seedOf(heap.owner), others = [...field.heaps.values()].filter(one => one !== heap && one.fall === since && one.runs.length);
@@ -191,7 +258,7 @@ function leave(field, heap, c, units, at, which) {
 // So many units more, at x on that heap: a soft mound, as from a lot that falls on snow.
 export function bring(field, heap, x, units) {
   const c = columnAt(field, heap, x), { cap, n, show, limit } = heap, { wide: mound } = field.kind.landing;
-  if (c >= 0) for (let i = 0, k = c - (mound >> 1); i < mound; i++, k++) if (k >= 0 && k < n && show[k] && limit[k] && cap[k] > 0) heapUp(field, heap, k, units * shareOf(i, mound) * Math.max(0, 1 - heap.h[k] / cap[k]), field.at);
+  if (c >= 0) for (let i = 0, k = c - (mound >> 1); i < mound; i++, k++) if (k >= 0 && k < n && show[k] && limit[k] && cap[k] > 0) puts(field, heap, k, units * shareOf(i, mound) * Math.max(0, 1 - heap.h[k] / cap[k]), field.at);
 }
 
 // How thick it comes down on a column of the page at a time: from `thin` to 1. Large clouds of it that pass slowly, and small ones in them. It is what takes the windows out of step.
@@ -254,6 +321,7 @@ export function clear(field, wall) {
 function lower(field, heap, units) {
   let left = false;
   hold(field, heap);
+  heap.slides = heap.newAt = null;                         // (what slides goes with the rest)
   for (let c = 0; c < heap.n; c++) if (heap.h[c]) { goesDown(heap, c, Math.max(0, heap.h[c] + heap.trod[c] - units)); left ||= heap.h[c] > 0; }
   staysSo(heap);
   return left;
@@ -276,7 +344,7 @@ function sink(field, ms) {
 // Once per step, after the world was read. `world` is engine/world.js, `now` the runtime's clock; `gap` says that the last step is
 // a while ago (the computer slept, everything was paused): then nobody knows how things went, and nothing is shaken off or falls.
 export function sync(field, world, now, gap = false) {
-  const { heaps, kind: { windows } } = field;
+  const { heaps, kind: { windows, slips } } = field;
   let changed = null;
   if (gap || world.windowList() !== field.seen) {        // (the desktop makes a new list when something changed, the preview every time)
     const here = world.surfacesNow(), mark = markOf(world, here);
@@ -285,7 +353,11 @@ export function sync(field, world, now, gap = false) {
   }
   if (!changed && now < field.due) return NOTHING;
 
-  for (const heap of heaps.values()) if (now >= settlesAt(heap, windows)) settle(heap);
+  for (const heap of heaps.values()) if (now >= settlesAt(heap, windows)) {
+    const { whole } = heap;
+    settle(heap);
+    if (whole && heap.goneAt == null) findsEnds(field, heap, now, true);      // (back, it has its size only now)
+  }
   const fell = changed ? follow(field, world, changed, now, gap) : [];
   for (const heap of heaps.values()) if (heap.goneAt != null && now - heap.goneAt >= windows.hangs) {
     heaps.delete(heap.owner);
@@ -294,6 +366,7 @@ export function sync(field, world, now, gap = false) {
   field.due = Infinity;
   for (const heap of heaps.values()) {
     if (heap.goneAt != null) field.due = Math.min(field.due, heap.goneAt + windows.hangs);
+    else if (heap.newAt !== null && !heap.whole) { if (now >= heap.newAt + slips.still) freesEnds(field, heap); else field.due = Math.min(field.due, heap.newAt + slips.still); }
     field.due = Math.min(field.due, settlesAt(heap, windows));
   }
   return fell.length ? fell : NOTHING;
@@ -318,42 +391,45 @@ function markOf(world, { surfaces, floor: { x1, x2, y } }) {
     mark = mix(mixId(mark, w.id), w.z);
     for (const { l, t, r, b } of w.ahead ? [w, w.ahead] : [w]) mark = mix(mix(mix(mix(mark, l), t), r), b);
   }
-  for (const one of surfaces) if (mayBeTop(one)) mark = mix(mix(mix(mix(mixId(mark, one.ownerId), one.x1), one.x2), one.y), one.room ?? -1);
+  for (const one of surfaces) if (mayBeTop(one)) mark = mix(mix(mix(mix(mix(mix(mixId(mark, one.ownerId), one.x1), one.x2), one.y), one.room ?? -1), one.from ?? one.x1), one.to ?? one.x2);
   mark = mix(mix(mix(mark, x1), x2), y);
   for (const [a, b] of world.floorRest() ?? NOTHING) mark = mix(mix(mark, a), b);
   return mark;
 }
 
-// The windows' top edges: owner -> { owner, ledge (its surface), y, x1, x2, pieces }. An edge is its window's top when it lies as high as the window
-// begins (a search box or a toolbar lies lower); beside a camera notch it comes in pieces, which make one row of columns.
+// The windows' top edges: owner -> { owner, ledge (its surface), y, from, to, x1, x2, pieces }. An edge is its window's top when it lies as high as the window
+// begins (a search box or a toolbar lies lower); beside a camera notch it comes in pieces, which make one row of columns. `from` and `to` are where
+// the whole edge begins and ends, also beside the page (world.js), and by those its snow goes along.
 function topsOf(field, world, surfaces) {
   const tops = new Map(), sky = world.ceiling() ?? 0;
   for (const ledge of surfaces) {
     const { ownerId: owner, x1, x2, y, room } = ledge, win = mayBeTop(ledge) && world.windowList().find(w => w.id === owner);
     if (!win || win.t !== y || win.r <= win.l || win.b <= win.t) continue;
     const piece = { x1, x2, room: Math.min(y - sky, room ?? Infinity) };
-    if (tops.has(owner)) tops.get(owner).pieces.push(piece);
-    else tops.set(owner, { owner, ledge, y, pieces: [piece], win });
+    const to = ledge.to ?? x2, top = tops.get(owner);          // (where the whole edge ends: its last piece knows)
+    if (top) { top.pieces.push(piece); top.to = Math.max(top.to, to); }
+    else tops.set(owner, { owner, ledge, y, from: ledge.from ?? x1, to, pieces: [piece], win });
   }
   for (const top of tops.values()) {
     top.pieces.sort((a, b) => a.x1 - b.x1);
     top.x1 = top.pieces[0].x1; top.x2 = top.pieces.at(-1).x2;
-    top.sides = [clamp(top.x1 - top.win.l, 0, 2 * field.S), clamp(top.win.r - top.x2, 0, 2 * field.S)];
+    top.beyond = [Math.max(0, top.x1 - top.win.l), Math.max(0, top.win.r - top.x2)];
+    top.sides = top.beyond.map(px => Math.min(px, 2 * field.S));
   }
   return tops;
 }
 // The floor counts its columns from the page's left edge, so its snow stays where it is when the floor gets narrower, and goes along up and down.
 function floorOf(field, world, { x1, x2, y }) {
-  const room = y - (world.ceiling() ?? 0);
+  const room = y - (world.ceiling() ?? 0), W = field.landY.length * field.S;
   const pieces = (world.floorRest() ?? [[x1, x2]]).map(([a, b]) => ({ x1: Math.max(a, x1), x2: Math.min(b, x2), room })).filter(piece => piece.x2 > piece.x1);
-  return { owner: FLOOR, ledge: world.FLOOR, y, x1: 0, x2: field.landY.length * field.S, pieces };
+  return { owner: FLOOR, ledge: world.FLOOR, y, from: 0, to: W, x1: 0, x2: W, pieces };
 }
 
 // The world is another one than at the last step. The page never learns why a window isn't there any more, so how many are gone
 // at once decides: a single one was closed (or minimized), several mean another Space or everything put away. Returns what falls.
 function follow(field, world, { surfaces, floor: ground }, now, gap) {
   const { heaps, away, S, kind: { windows } } = field, tops = topsOf(field, world, surfaces), floor = floorOf(field, world, ground);
-  const stayed = [], gone = [], hanging = [], back = [], snows = field.fell === field.at;      // (it does until now)
+  const stayed = [], gone = [], hanging = [], back = [], went = new Set(), snows = field.fell === field.at;      // (it does until now)
   if (!snows) for (const heap of heaps.values()) hold(field, heap);
   for (const heap of heaps.values()) {
     if (heap.owner === FLOOR) continue;
@@ -385,7 +461,8 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
   for (const heap of starts) heap.shaken = true;
   const lumps = starts.length === 1 ? lumpsOff(field, starts[0], windows.shaken) : [];
   for (const heap of stayed) {
-    const top = tops.get(heap.owner), [left] = wentBy(heap, top), moves = moved(heap, top);
+    const top = tops.get(heap.owner), [left, right] = wentBy(heap, top), moves = moved(heap, top);
+    if (left || right || top.y !== heap.y) went.add(heap);
     restores(heap, S);
     place(heap, top, S, heap.whole ? left : carried(field, heap, top));
     if (gap) { settle(heap); continue; }
@@ -398,6 +475,11 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
 
   field.landY.fill(field.H); field.landOwner.fill(null); field.veil.fill(0);
   for (const heap of heaps.values()) if (heap.goneAt == null) survey(field, heap, heap.owner === FLOOR ? floor.ledge : tops.get(heap.owner).ledge, world);
+  // Where an end of an edge is a new one now. (After a gap whatever slid there has long come down.)
+  for (const heap of heaps.values()) if (heap.goneAt == null && heap.owner !== FLOOR && !heap.whole) {
+    findsEnds(field, heap, now, went.has(heap));
+    if (gap && heap.newAt !== null) { freesEnds(field, heap); slidesOff(field, heap, field.kind.slips.within); }
+  }
   field.open = isOpen(field, world);
   if (snows) for (const heap of heaps.values()) if (heap.goneAt == null) shape(field, heap, skyOver(field, heap));
   field.edges = [...heaps.values()].filter(heap => heap.goneAt == null && heap.limit.some(Boolean) && (heap.owner !== FLOOR || field.bottom)).sort((a, b) => a.y - b.y);
@@ -406,12 +488,12 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
 
 // How far its left and its right end went; whether that, or its height, makes it a move; and how far sideways its snow goes along with it. Of
 // another width only, its columns stay where they are on the screen, whichever ends moved, also when it was made larger or smaller by its
-// upper left corner (the right end stayed, and not because the page ends there). Moved and of another width at once, they count from the left:
+// upper left corner (the right end stayed, and not because the page ends there and nobody says how far it goes on). Moved and of another width at once, they count from the left:
 // that is when it went up or down, or to where nothing of it was before. A window whose width isn't a whole number is a pixel wider or
 // narrower with every step of a drag, since each end is rounded by itself: as long as it is about as wide as when it last stood still (`wide`),
 // it only moves.
-const wentBy = (heap, top) => [top.x1 - heap.pieces[0].x1, top.x2 - heap.pieces.at(-1).x2];
-const asWide = (heap, top, [left, right]) => Math.abs(right - left) < TINY || (Math.abs(right - left) <= 1 && Math.abs(top.x2 - top.x1 - heap.wide) <= 1);
+const wentBy = (heap, top) => [top.from - heap.from, top.to - heap.to];
+const asWide = (heap, top, [left, right]) => Math.abs(right - left) < TINY || (Math.abs(right - left) <= 1 && Math.abs(top.to - top.from - heap.wide) <= 1);
 function moved(heap, top) {
   if (top.y !== heap.y || top.x1 >= heap.pieces.at(-1).x2 || top.x2 <= heap.pieces[0].x1) return true;
   const went = wentBy(heap, top);
@@ -419,13 +501,13 @@ function moved(heap, top) {
 }
 function carried({ W }, heap, top) {
   const went = wentBy(heap, top), [left, right] = went;
-  return moved(heap, top) && (asWide(heap, top, went) || Math.abs(right) >= TINY || top.x2 >= W) ? left : 0;
+  return moved(heap, top) && (asWide(heap, top, went) || Math.abs(right) >= TINY || (top.x2 >= W && top.to === top.x2)) ? left : 0;
 }
-const isFar = (heap, top, nudge) => Math.abs(top.x1 - heap.restX) > nudge || Math.abs(top.y - heap.restY) > nudge;
+const isFar = (heap, top, nudge) => Math.abs(top.from - heap.restX) > nudge || Math.abs(top.y - heap.restY) > nudge;
 // When it has stood still for long enough, or, just back, has had its time to get to its size.
 const settlesAt = ({ whole, movedAt }, { still }) => whole?.until ?? (movedAt == null ? Infinity : movedAt + still);
 // It stands still here: the next move is a new one.
-function settle(heap) { heap.movedAt = heap.whole = null; heap.shaken = false; heap.restX = heap.pieces[0].x1; heap.restY = heap.y; heap.wide = heap.pieces.at(-1).x2 - heap.restX; }
+function settle(heap) { heap.movedAt = heap.whole = null; heap.shaken = false; heap.restX = heap.from; heap.restY = heap.y; heap.wide = heap.to - heap.from; }
 function putAway(field, heap) {
   const { heaps, away, kind: { windows } } = field;
   restores(heap, field.S); hold(field, heap); heaps.delete(heap.owner);
@@ -468,7 +550,7 @@ function place(heap, top, S, dx) {
     }).filter(({ from, to }) => to > from);
     redraw(heap);
   }
-  Object.assign(heap, { x0: start, n, first: heap.first - more, y: top.y, pieces: top.pieces, sides: top.sides ?? NONE });
+  Object.assign(heap, { x0: start, n, first: heap.first - more, y: top.y, from: top.from, to: top.to, pieces: top.pieces, sides: top.sides ?? NONE, beyond: top.beyond ?? NONE });
 }
 
 // Whether it could be seen to snow anywhere: on `share` of the page's columns snow comes down on a window's edge that shows, or `free` of the column has no
@@ -500,6 +582,9 @@ function survey(field, heap, ledge, world) {
   // What stands or hangs in front of it, close above the edge: under a window only what fits there is drawn, before one that reaches down to the floor a little.
   const front = all.find(w => w.id === owner)?.z ?? -Infinity, fitsUnder = w => (owner === FLOOR ? heights.under : Math.max(1, Math.floor((y - w.b) / S - heights.air)));
   const low = all.filter(w => (owner === FLOOR ? w.t < y - heights.under * S && w.b >= y - heights.near * S : w.z > front && w.b <= y && w.b > y - (max + heights.air) * S));
+  // Whether a window stands in front right beside an end of it, so high that snow leans on that there (ends.js).
+  const stands = x => over.some(w => w.z > front && w.t <= y - max * S / 2 && x >= w.l && x < w.r);
+  if (owner !== FLOOR && pieces.length) heap.leans = [stands(pieces[0].x1 - heap.beyond[0] - S), stands(pieces.at(-1).x2 + heap.beyond[1] + S)];
   let lower = false;
   for (let c = 0; c < n; c++) {
     const x = x0 + (c + 0.5) * S, k = x >= 0 && x < W ? Math.floor(x / S) : -1, piece = pieceAt(pieces, x), roomy = piece !== null && piece.room >= need && (owner !== FLOOR || bottom || sinks), holds = roomy && (owner !== FLOOR || bottom);
@@ -510,7 +595,7 @@ function survey(field, heap, ledge, world) {
     const hidden = soon.length && !(world.showsAt(ledge, x, above, soon) && world.showsAt(ledge, x, below, soon)) ? 1 : 0;
     if (shows !== show[c] || units !== limit[c] || hidden !== veiled[c]) { show[c] = shows; limit[c] = units; veiled[c] = hidden; redraw(heap); }
     if (k < 0) continue;
-    if (holds && shows && y < landY[k]) { landY[k] = y; landOwner[k] = owner; }
+    if (holds && shows && (y < landY[k] || (y === field.H && landOwner[k] === null))) { landY[k] = y; landOwner[k] = owner; }   // (the floor can be the very edge)
     if (piece && !roomy && owner !== FLOOR && world.showsAt(ledge, x, y + 1, all)) veil[k] = 1;
   }
   if (owner === FLOOR && !bottom) { cap.fill(0); return; }  // (what lies there sinks: advance)
@@ -520,15 +605,17 @@ function survey(field, heap, ledge, world) {
 // ---------- what falls ----------
 // `share` of each column's snow comes off, and all of one that would keep too little to see: what showed as lumps, what was covered is simply gone. (What is too little for a lump of its own falls with the next one.)
 function lumpsOff({ S, H, kind: { lumps: { most, wide }, windows: { least } } }, heap, share) {
-  const { n, h, got, show, x0, y } = heap, step = Math.max(wide, Math.ceil(n / most)), lumps = [], keeps = c => (h[c] * (1 - share) < least ? 0 : h[c] * (1 - share));
+  const { n, h, got, show, x0, y } = heap, step = Math.max(wide, Math.ceil(n / most)), lumps = [], shows = x => show[Math.floor((x - x0) / S)] !== 0, keeps = c => (h[c] * (1 - share) < least ? 0 : h[c] * (1 - share));
   let units = 0;
+  // (With all of it goes what was sliding over an end just then.)
+  if (share === 1 && heap.slides) { for (const { owed } of heap.slides) units += owed; heap.slides = null; }
   for (let from = 0; from < n; from += step) {
     let last = 0, tallest = -1;
     for (let c = from; c < Math.min(n, from + step); c++) if (show[c] && h[c]) {
       units += h[c] - keeps(c); last = Math.max(last, got[c]);
       if (tallest < 0 || h[c] > h[tallest]) tallest = c;
     }
-    if (tallest >= 0 && h[tallest] >= least) { lumps.push({ x: x0 + (tallest + 0.5) * S, y, units, got: last, to: null, toY: H }); units = 0; }
+    if (tallest >= 0 && h[tallest] >= least) { lumps.push({ x: x0 + (tallest + 0.5) * S, y, units, got: last, to: null, toY: H, shows }); units = 0; }
   }
   if (lumps.length) lumps.at(-1).units += units;
   for (let c = 0; c < n; c++) setHeight(heap, c, keeps(c), heap.trod[c] * (1 - share));
@@ -538,12 +625,19 @@ function lumpsOff({ S, H, kind: { lumps: { most, wide }, windows: { least } } },
 }
 
 // Where each one comes down: on the next edge below that shows there, never on the one it fell off (a window pulled down would catch its own).
-function aim(field, lumps, from) {
+function aim(field, lumps, from = null) {
   for (const lump of lumps) for (const heap of field.heaps.values()) {
-    if (heap.owner === from || heap.goneAt != null || heap.y <= lump.y || heap.y >= lump.toY || columnAt(field, heap, lump.x) < 0) continue;
+    if (heap.owner === (lump.off ?? from) || heap.goneAt != null || heap.y <= lump.y || heap.y > lump.toY || (heap.y === lump.toY && lump.to !== null) || columnAt(field, heap, lump.x) < 0) continue;
     lump.to = heap.owner; lump.toY = heap.y;
   }
   return lumps;
+}
+// The lumps that went over the ends of edges since somebody asked last (ends.js).
+export function goneOver(field) {
+  const { falls } = field;
+  if (!falls.length) return NOTHING;
+  field.falls = [];
+  return aim(field, falls);
 }
 // The heap's column at x, when it shows; else -1.
 export function columnAt({ S }, heap, x) {
@@ -588,7 +682,7 @@ export function land(field, { x, units, got, to, toY }) {
   if (at < 0) return false;
   for (let i = 0; i < spread.length; i++) {
     const c = at + i - (spread.length >> 1);
-    if (c >= 0 && c < heap.n && heap.show[c]) heapUp(field, heap, c, units * leaves * spread[i], got);
+    if (c >= 0 && c < heap.n && heap.show[c]) puts(field, heap, c, units * leaves * spread[i], got);
   }
   return true;
 }
@@ -665,5 +759,20 @@ export const shareOf = (i, n) => 3 * n / (2 * n * n + 1) * (1 - ((2 * i + 1) / n
 // So many units more, as far as the column can hold them; `got`: when it last snowed on what is put there. Gives how many stay.
 export function put(field, heap, x, units, got) {
   const c = columnAt(field, heap, x);
-  return c < 0 ? 0 : heapUp(field, heap, c, units, got);
+  return c < 0 ? 0 : puts(field, heap, c, units, got);
+}
+// (Whatever doesn't fall from the sky can end up too steep at an end of the edge: ends.js.)
+function puts(field, heap, c, units, got) {
+  const more = heapUp(field, heap, c, units, got);
+  if (more) loosens(field, heap, c);
+  return more;
+}
+// So many units again that were only taken away for a while: that is no new snow, and a print there stays what it is.
+export function putBack(field, heap, x, units, got) {
+  const c = columnAt(field, heap, x), more = c < 0 ? 0 : Math.min(units, heap.cap[c] - heap.h[c] - heap.trod[c]);
+  if (!(more > 0)) return 0;
+  if (!heap.h[c]) heap.got[c] = Math.min(got, field.at);
+  setHeight(heap, c, heap.h[c] + more, heap.trod[c]);
+  loosens(field, heap, c);
+  return more;
 }

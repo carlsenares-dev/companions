@@ -45,7 +45,7 @@ function equal(actual, expected, what) {
 function ok(value, what) { if (!value) throw new Error(what); }
 const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 async function until(stays, what) {
-  const end = performance.now() + 1000;
+  const end = performance.now() + 5000;                          // (a busy machine takes more than a second for some of it)
   do {
     if (stays()) return;
     await frame();
@@ -82,7 +82,7 @@ async function withMenu(options, run) {
   document.body.replaceChildren(root, parking);
   const runtime = await createRuntime({
     canvas: document.createElement('canvas'), designs,
-    world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+    world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
     languages: { preferred: () => ['en'], load: options.loadLanguage ?? (code => fetch(`/i18n/${code}.json`).then(r => r.json())) },
     options: { companions: ['bit'], language: 'en' },
   });

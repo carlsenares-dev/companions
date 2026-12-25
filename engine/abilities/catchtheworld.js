@@ -35,7 +35,7 @@ function pawsProp(me) {
 }
 
 export default {
-  label: 'Is thrown over, and caught',
+  label: 'Gets thrown',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y, from = placeOn(start, x0, y0);
     let end = spotPoint(me, spot);

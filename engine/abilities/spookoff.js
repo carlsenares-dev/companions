@@ -118,7 +118,7 @@ async function practise(g) {
 }
 
 export default {
-  label: 'Has a spook-off with Mallow',
+  label: 'Scares Mallow',
   // Who it does this with (Show me brings Mallow on screen when it isn't: runtime/showme.js).
   partners: [FRIEND],
   async idle(g) {

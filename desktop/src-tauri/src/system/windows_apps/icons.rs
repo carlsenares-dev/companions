@@ -6,7 +6,7 @@ use ::windows::Win32::Foundation::HWND;
 use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
 
 use super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
-use super::super::{AppWindow, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
+use super::super::{AppWindow, Hold, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
 use super::uia::{pid_of, rect, wide, Programs, Uia};
 
 /// Every icon's spot: (the cells that show, the program that draws them).
@@ -51,6 +51,8 @@ pub(super) fn spots_of(cells: &[(i32, Rect)], windows: &[AppWindow], always: boo
                 bar: None,
                 line: None,
                 stand_only: false,
+                by_hand: false,
+                hold: Hold::No,
                 weight,
                 app: app.0.to_string(),
                 app_name: app.1.to_string(),

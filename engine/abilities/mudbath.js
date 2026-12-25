@@ -75,7 +75,7 @@ function splat(me, n, power, x = me.x) {
 }
 
 export default {
-  label: 'Takes a mud bath',
+  label: 'Mud bath',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

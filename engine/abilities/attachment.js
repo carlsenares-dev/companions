@@ -264,7 +264,7 @@ async function withMoth(g) {
 }
 
 export default {
-  label: 'Forgets the attachment',
+  label: 'Clips friend on',
   async idle(g) {
     const me = g.me;
     standHere(me);

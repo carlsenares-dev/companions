@@ -9,6 +9,7 @@ import { env, wait, animate, chance, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
+import { changesBy, setTo } from '../changes.js';
 import * as fx from '../particles.js';
 import { potProp, popIn, popOut, splash, glitter, POT_W } from './potofgold.js';
 
@@ -64,6 +65,8 @@ async function intoPot(g, base) {
     if (pot || t < 0.35) return;
     pot = potProp(me, { ledge: base, x: me.x, s });
     naps.set(me, { pot });
+    const glints = pot.picture, deep = now => Math.round(me.y + sunk(now) * (me.shape.bh + me.shape.leg) * me.s);
+    changesBy(pot, now => `${glints(now)}|${setTo(deep, now)}`);
     popIn(pot);
   });
   splash(pot, 10);
@@ -96,8 +99,11 @@ async function underStool(g, base) {
   await animate(500, g, t => { me.rot = side * LEAN * easeInOut(t); });
 }
 
+// How deep he lies in it at a time, as he breathes.
+const sunk = now => SUNK + 0.025 * Math.sin(now / 900);
+
 export default {
-  label: 'Naps in his pot of gold',
+  label: 'Gold pot nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 15 * me.s) + 2 * me.s }),
     async fallAsleep(g) {
@@ -111,7 +117,7 @@ export default {
     // Snug in his gold: he rises and falls a little with his breath.
     sleeping(me, now) {
       const nap = naps.get(me);
-      if (nap?.pot && props.has(nap.pot)) me.sink = SUNK + 0.025 * Math.sin(now / 900);
+      if (nap?.pot && props.has(nap.pot)) me.sink = sunk(now);
       if (nap?.stool) { me.rotAround = 'feet'; me.rot = nap.side * (LEAN + 0.02 * Math.sin(now / 1300)); }
     },
     async wakeUp(g) {

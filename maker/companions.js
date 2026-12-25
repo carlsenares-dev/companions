@@ -338,7 +338,7 @@ export function createMade({ runtime, host }) {
   // how: 'both' keeps it under a new id, beside whatever is there. like: the id of a companion whose place it takes for
   // the person: it's set like that one, and on screen only if that one belongs there.
   // A skin, or an animation for one of the moments that have one each, is only kept: nobody puts it on or plays it because of this. One for now and
-  // then plays from here on, since its switch is on at the start.
+  // then or a dance plays from here on, since its switch is on at the start.
   async function takeIn(text, { how, like } = {}) {
     const { kind, problem, ...file } = readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);

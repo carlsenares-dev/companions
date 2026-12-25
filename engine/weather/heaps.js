@@ -3,12 +3,13 @@
 // is a moment ago, or a little longer when snow only lands, settles or melts there (`calm`). Into the frame it goes as it is. It is kept in the heap's `strip`: { canvas, ctx, m, lips, rows, tall, white, front, low, print, fine, bare, at, wall, since }. m is how many fine
 // pixels a unit has (`fine` in snow.js), lips how many columns of them it goes on beside the edge at either end, rows how many it can be high, with those over the corner. For each fine column: `tall`, `white`,
 // `front`, `low` and `print` as measure() works them out; `fine` is `tall` on the edge itself. bare: there is none; at and wall: when it was drawn (by the runtime's clock and by the wall's), since: after how many losses.
-import { env, hash } from '../core.js';
+import { env, density, hash } from '../core.js';
 import { keeps } from '../lost.js';
+import { cut } from '../cover.js';
 
 // A half of a unit isn't always a whole pixel of the page: a box from (x1, y1) to (x2, y2) on the screen's own pixels.
 export function box(ctx, x1, y1, x2, y2) {
-  const dpr = globalThis.devicePixelRatio || 1, on = v => Math.round(v * dpr) / dpr, left = on(x1), top = on(y1);
+  const dpr = density(), on = v => Math.round(v * dpr) / dpr, left = on(x1), top = on(y1);
   ctx.fillRect(left, top, on(x2) - left, on(y2) - top);
 }
 
@@ -119,13 +120,14 @@ function flatten(tall, wide, least) {
 }
 
 // All of them, where their edges are now. `wall`: the time of day by which the snow grows and melts (a test or a picture lets hours of it go by in a few frames).
-export function drawHeaps(field, now, wall) {
-  const { S, kind } = field, { pause, calm } = kind.mounds, { ctx } = env;
+// `each`: they change quickly, and are drawn again so often.
+export function drawHeaps(field, now, wall, each = null) {
+  const { S, kind } = field, { mounds: { pause, calm }, settling } = kind, { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) {
     if (!heap.n) continue;
-    const { strip } = heap, waits = heap.calm ? calm : pause;
+    const { strip } = heap, waits = each ?? (heap.slides ? settling.each : heap.calm ? calm : pause);
     if (!strip || strip.since !== lost || (heap.dirty && !(heap.waits && now - strip.at < waits && wall - strip.wall < waits))) { draw(heap, kind, S, now, wall); field.drawn++; }
     if (heap.strip.bare) continue;
     put(ctx, heap, S, 0, heap.n, 0);
@@ -169,6 +171,21 @@ function glint(ctx, { heaps, S, kind: { glints: { every, chance }, colors } }, n
   box(ctx, x, y, x + half, y + half);
 }
 
+// Whoever stands in the snow is seen down to the edge that lies on, and nothing of it below (companion.js): not the feet of one that rocks, bobs or crouches, and not those of one that sits there with its legs over the edge, where the drift
+// in front is so high that it is over them. How far down that is, or null: it isn't in any snow, or it hangs there on purpose, by its feet or lowered over the edge. (`l`, `r`: from where to where it is drawn.)
+export function seenDownTo(field, { y, s, jump, pose, anchor }, l, r) {
+  const { S, kind: { mounds: { hangs } } } = field;
+  if (anchor?.rest === 'hang' || jump < -hangs * s) return null;
+  for (const { strip, x0, n, y: edge } of field.heaps.values()) {
+    if (!strip || strip.bare || Math.abs(y - edge) >= 1) continue;
+    const { front, m, lips } = strip, from = m * Math.max(0, Math.floor((l - x0) / S)) + lips[0], to = m * Math.min(n, Math.ceil((r - x0) / S)) + lips[0];
+    let high = 0;
+    for (let k = from; k < to; k++) high += front[k];
+    if (high > (pose.sit ? m * (to - from) : 0)) return Math.round(edge);
+  }
+  return null;
+}
+
 // Whoever stands in the snow has the drift in front of its feet, up to its belly in a high hill: never more than a part of it (`hides`), and there the snow goes down a little around it.
 // One that is in it deeper has as many rows in front as deep(me) says, as far as so many are drawn there.
 // (Only there: somebody flying past isn't crossed by a white line.)
@@ -177,19 +194,29 @@ export function drawFeetRow(field, cast, deep = () => 1) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) if (heap.strip && !heap.strip.bare) for (const me of cast) {
-    feet(ctx, field, heap, me, deep(me));
-    for (const baby of me.babies ?? []) feet(ctx, field, heap, baby.c, 1);
+    if (me.behind?.length) cutFeet(ctx, field, heap, me, deep); else allFeet(ctx, field, heap, me, deep);
   }
   ctx.restore();
+}
+function allFeet(ctx, field, heap, me, deep) {
+  feet(ctx, field, heap, me, deep(me));
+  for (const baby of me.babies ?? []) feet(ctx, field, heap, baby.c, 1);
+}
+// The windows it is behind are in front of that row, too. (Apart from the rest: where nothing is cut, nothing is made for it in a frame.)
+const cutFeet = (ctx, field, heap, me, deep) => cut(me.behind, () => allFeet(ctx, field, heap, me, deep));
+// How far one that is turned is seen beside its box, which is that of its drawing before it is turned. Head first in the snow (`dives`) it is as wide as it is high; rocking on its feet it leans out, the more the higher up the drift is.
+function leansOut(rot, wide, tall, drift, dives) {
+  const aside = Math.abs(Math.sin(rot));
+  if (dives) return Math.max(0, tall - wide) / 2 * aside;
+  return Math.cos(rot) > 0.8 ? (drift + wide / 2 * aside) * aside : 0;
 }
 function feet(ctx, field, heap, { y, rot, bbox }, rows) {
   const { S } = field;
   if (!bbox || Math.abs(y - heap.y) >= 1) return;
-  // (Its box is that of its drawing before it is turned: head first in the snow it is as wide as it is high.)
-  const more = rows > 1 && rot ? Math.max(0, (bbox.b - bbox.t) - (bbox.r - bbox.l)) / 2 * Math.abs(Math.sin(rot)) : 0;
+  const { hides, bowl } = field.kind.mounds, tall = bbox.b - bbox.t, most = Math.max(1, Math.round(hides * tall / S)), more = rot ? leansOut(rot, bbox.r - bbox.l, tall, most * S, rows > 1) : 0;
   const from = Math.max(0, Math.floor((bbox.l - more - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((bbox.r + more - heap.x0) / S));
   if (to <= from) return;
-  const { hides, bowl } = field.kind.mounds, most = Math.max(1, Math.round(hides * (bbox.b - bbox.t) / S)), { max, strip: { front, m, lips } } = heap;
+  const { max, strip: { front, m, lips } } = heap;
   let high = 0;
   for (let k = m * from + lips[0]; k < m * to + lips[0]; k++) high = Math.max(high, front[k]);
   put(ctx, heap, S, from, to, Math.max(0, max - most), true);

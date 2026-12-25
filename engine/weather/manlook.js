@@ -1,11 +1,14 @@
-// What a snowman (snowman.js) looks like: two or three soft round balls that sit in one another, light blue with a blue shade to the lower right, so that it shows on a
-// white page as well as on a dark one. Few marks: two coal eyes and a carrot, coal buttons, twigs for arms, a hat in its builder's color and a scarf in the friend's. No
-// two need to be the same: which hat, how the carrot is, how its head sits, how its arms are and how many buttons goes by chance (dressFor).
+// What a snowman (snowman.js) looks like: soft round balls that sit in one another, light blue with a blue shade to the lower right, so that it shows on a
+// white page as well as on a dark one. There are three sizes of them (`size`), each with drawings of its own: a big one of three balls and a small one of two, both as wide at the foot, and a tiny one
+// of two little balls, about half as wide and as high as the small one, like a child beside the big one.
+// Few marks: two coal eyes and a carrot, coal buttons, twigs for arms, a hat in its builder's color and a scarf in the friend's. A tiny one has its two eyes, a little carrot, and either
+// a scarf or a little hat, never both. No two need to be the same: which hat, how the carrot is, how its head sits, how its arms are and how many buttons goes by chance (dressFor),
+// and one is a row higher or lower than the next (`rows`).
 // Its face can look: `gaze` is [to the side, up or down], each -1, 0 or 1, and moves eyes and carrot (snowman.js says where it looks).
-// It melts in pictures: 0 is all of it, the last of STAGES a hat on a little heap.
+// It melts in pictures: 0 is all of it, the last of STAGES a little heap with what it wore: its hat, or the scarf of one that had none.
 //
 // Everything is squares, [column, row, color]: column 0 is its middle one, row -1 the lowest, which stands on the ground. Its own colors are `man` in snow.js.
-import { env, pick, chance } from '../core.js';
+import { env, density, pick, chance } from '../core.js';
 import { mixHex, blendHex } from '../color.js';
 import { SNOW_WEATHER } from './snow.js';
 import { keeps } from '../lost.js';
@@ -45,18 +48,33 @@ const HATS = {
   bucket: { rows: ['..hhhhh..', '..mmmmd..', '..mmmmd..', '.hhhhhhh.'], own: { h: man.tin } },
   pot: { rows: ['....p....', '...pyp...', '....p....', '....g....', '.mmmmmmd.', '..mmmmd..', '..mmmmd..'], own: { p: man.petal, y: man.band, g: man.leaf } },
 };
-// What it wears besides its balls, in the order it is put on. Some are put on piece by piece (PIECES): an eye after the other, each twig from its side.
+// The little ones of a tiny one.
+const LITTLE_HATS = {
+  top: { rows: ['.mmd.', '.bbb.', 'mmmmd'], own: { b: man.band } },
+  bobble: { rows: ['..w..', '.mmd.', 'wwwww'], own: { w: 'l' } },
+  bucket: { rows: ['.mmd.', '.mmd.', 'hhhhh'], own: { h: man.tin } },
+};
+// What it can wear besides its balls, in the order it is put on. Some are put on piece by piece (PIECES): an eye after the other, each twig from its side.
 export const DRESS = ['face', 'buttons', 'scarf', 'arms', 'hat'];
 export const PIECES = { face: ['eye0', 'eye1', 'carrot'], buttons: ['button0', 'button1', 'button2'], arms: ['arm-1', 'arm1'] };
 
-// How one is dressed: `scarf` and `cap` are the colors of those (no scarf: null), `small`: of two balls, face: 1, its carrot points right when it looks ahead, -1
-// left. `carrot`: how long it is and whether its tip hangs; `tilt`: its head sits a square to that side; `arms`: how its twigs are; `buttons`: how many.
-export const dressFor = ({ scarf = null, cap, small = false, face = 1 }) => ({ small, face, scarf, cap, hat: pick(Object.keys(HATS)), arms: pick(['up', 'out', 'wave']), buttons: pick([2, 2, 3]),
-  carrot: pick(['short', 'long', 'long', 'hangs']), tilt: chance(0.4) ? pick([-1, 1]) : 0 });
+// How one is dressed: `size`: 'big', 'small' or 'tiny', `rows`: so many rows higher than usual (-1, 0 or 1), `scarf` and `cap`: the colors of scarf and hat (no scarf: null), face: 1, its carrot points right when it
+// looks ahead, -1 left. `hat`: which one, or null; `carrot`: how long it is and whether its tip hangs; `tilt`: its head sits a square to that side; `arms`: how its twigs are; `buttons`: how many.
+// (A tiny one with a scarf has it in the friend's color, or in its builder's own.)
+export function dressFor({ scarf = null, cap, size = 'big', rows = 0, face = 1 }) {
+  if (size === 'tiny') {
+    const warm = chance(0.5);
+    return { size, rows, face, scarf: warm ? scarf ?? cap : null, cap, hat: warm ? null : pick(Object.keys(LITTLE_HATS)), arms: null, buttons: 0, carrot: 'short', tilt: 0 };
+  }
+  return { size, rows, face, scarf, cap, hat: pick(Object.keys(HATS)), arms: pick(['up', 'out', 'wave']), buttons: pick([2, 2, 3]),
+    carrot: pick(['short', 'long', 'long', 'hangs']), tilt: chance(0.4) ? pick([-1, 1]) : 0 };
+}
+// What this one wears, of DRESS.
+export const dressOf = look => DRESS.filter(part => ({ buttons: look.buttons > 0, scarf: look.scarf, arms: look.arms, hat: look.hat })[part] ?? part === 'face');
 
 // The balls from the lowest up: how many squares across and high, and by how many rows each is sunk into the one below (the lowest: into the ground, at the end of its days).
 // Then what else changes as it melts: how far the hat has slid down over its eyes, the carrot (it `hangs`, then `lies` there), its arms (`droop`, then `lie` there)
-// and in the end which is the only thing left of it all.
+// and in the end (`last`) that nothing else is left of it than the last thing it wears.
 const TALL = [
   { balls: [[13, 9], [11, 7], [9, 7]], sunk: [0, 2, 2] },
   { balls: [[13, 8], [11, 7], [9, 7]], sunk: [0, 3, 3], hat: 1, carrot: 'hangs' },
@@ -65,7 +83,7 @@ const TALL = [
   { balls: [[13, 7], [9, 6]], sunk: [1, 2], hat: 2, carrot: 'lies', arms: 'droop' },
   { balls: [[13, 6], [9, 5]], sunk: [2, 3], hat: 2, carrot: 'lies', arms: 'lie' },
   { balls: [[11, 7]], sunk: [3], hat: 1, carrot: 'lies', arms: 'lie' },
-  { balls: [[9, 5]], sunk: [3], hat: 1, only: 'hat' },
+  { balls: [[9, 5]], sunk: [3], hat: 1, last: true },
 ];
 const SMALL = [
   { balls: [[13, 10], [9, 8]], sunk: [0, 2] },
@@ -75,18 +93,31 @@ const SMALL = [
   { balls: [[13, 7], [7, 5]], sunk: [2, 3], hat: 2, carrot: 'lies', arms: 'droop' },
   { balls: [[11, 5], [7, 4]], sunk: [2, 3], hat: 2, carrot: 'lies', arms: 'lie' },
   { balls: [[11, 7]], sunk: [4], hat: 1, carrot: 'lies', arms: 'lie' },
-  { balls: [[9, 5]], sunk: [3], hat: 1, only: 'hat' },
+  { balls: [[9, 5]], sunk: [3], hat: 1, last: true },
 ];
+const TINY = [
+  { balls: [[7, 5], [5, 4]], sunk: [0, 1] },
+  { balls: [[7, 5], [5, 4]], sunk: [0, 2], carrot: 'hangs' },
+  { balls: [[7, 4], [5, 4]], sunk: [0, 2], hat: 1, carrot: 'hangs' },
+  { balls: [[7, 4], [5, 3]], sunk: [0, 2], hat: 1, carrot: 'hangs' },
+  { balls: [[7, 4], [5, 3]], sunk: [1, 2], hat: 1, carrot: 'lies' },
+  { balls: [[7, 4]], sunk: [1], hat: 1, carrot: 'lies' },
+  { balls: [[7, 3]], sunk: [1], hat: 1, carrot: 'lies' },
+  { balls: [[5, 3]], sunk: [1], hat: 1, last: true },
+];
+// Of each size: its pictures, how far its eyes are from the middle, how far under the top of its head they are, and how far it reaches from its middle with all it has, and a little more.
+const SIZES = { big: { stages: TALL, eye: 2, brow: 2, reach: 12 }, small: { stages: SMALL, eye: 2, brow: 2, reach: 12 }, tiny: { stages: TINY, eye: 1, brow: 1, reach: 5 } };
 export const STAGES = TALL.length;
-const formOf = ({ small }, stage) => (small ? SMALL : TALL)[stage];
+const formOf = ({ size }, stage) => SIZES[size].stages[stage];
+export const reachOf = ({ size }) => SIZES[size].reach;
 
 // Its balls: [{ across, tall, top, bottom, dc }], rows from the ground up, `n` of them (all, if not said); dc: how many columns beside the middle one it sits (its head, tilted).
 // `press`: by how many rows each is pressed down for a moment (something has just come down on it): as much lower and wider.
 export function ballsOf(look, stage = 0, n = 3, press = null) {
-  const { balls, sunk } = formOf(look, stage);
+  const { balls, sunk } = formOf(look, stage), more = balls.length > 1 ? look.rows ?? 0 : 0;      // (its lowest ball is that much higher, as long as another one sits on it)
   let foot = 0;
-  return balls.slice(0, n).map(([wide, high], i) => {
-    const by = Math.min(press?.[i] ?? 0, high - 2), across = wide + 2 * Math.ceil(by / 2), tall = high - by, bottom = foot + sunk[i];
+  return balls.slice(0, n).map(([wide, tallest], i) => {
+    const high = tallest + (i ? 0 : more), by = Math.min(press?.[i] ?? 0, high - 2), across = wide + 2 * Math.ceil(by / 2), tall = high - by, bottom = foot + sunk[i];
     foot = bottom - tall;
     return { across, tall, top: foot, bottom, dc: stage < 3 && i && i === balls.length - 1 ? look.tilt ?? 0 : 0 };
   });
@@ -104,10 +135,12 @@ const AHEAD = [0, 0];
 const parts = {
   eyes(look, form, balls, [gx, gy] = AHEAD) {
     if (form.carrot === 'lies' && balls.length < 2) return [];
-    const { top, dc } = balls.at(-1), e = top + 2 + gy;
-    return [[dc - 2 + gx, e, man.coal], [dc + 2 + gx, e, man.coal]];
+    const { top, dc } = balls.at(-1), { eye, brow } = SIZES[look.size], e = top + brow + gy;
+    return [[dc - eye + gx, e, man.coal], [dc + eye + gx, e, man.coal]];
   },
-  carrot(look, { carrot }, balls, [gx, gy] = AHEAD) {
+  carrot(look, form, balls, [gx, gy] = AHEAD) {
+    if (look.size === 'tiny') return littleCarrot(look, form, balls, gx, gy);
+    const { carrot } = form;
     const { top, dc, across } = balls.at(-1), r = top + 3 + gy, [bright, dark] = man.carrot, f = look.face, long = look.carrot !== 'short', half = across >> 1;
     if (carrot === 'lies') return moved(f < 0 ? mirrored([...row(7, 9, -1, bright), [10, -1, dark]]) : [...row(7, 9, -1, bright), [10, -1, dark]], 0, 0);
     if (carrot === 'hangs') return [[dc, r, bright], [dc + f, r, bright], [dc + f, r + 1, bright], [dc + 2 * f, r + 1, bright], [dc + 2 * f, r + 2, dark]];
@@ -126,13 +159,25 @@ const parts = {
   scarf(look, form, balls) {
     if (!look.scarf) return [];
     const { m, d, l } = shades(look.scarf), f = look.face;
+    if (look.size === 'tiny') {
+      // (Round its neck, one end hanging down; in the end it lies over what is left of it.)
+      const { dc, top, bottom } = balls.at(-1), n = balls.length < 2 ? top : bottom - 1, half = form.last ? 2 : balls.length < 2 ? 3 : 2;
+      return [...row(dc - half, dc + half - 1, n, m), [dc + half, n, d], [dc - 2 * f, n + 1, m], ...(balls.length < 2 ? [] : [[dc - 2 * f, n + 2, d]])];
+    }
     if (balls.length < 2) return [...row(-10, -7, -1, m), [-11, -1, l], [-6, -1, d]];
     const head = balls.at(-1), n = head.bottom - 1, half = (head.across >> 1) - 1, dc = head.dc;
     return [...row(dc - half, dc + half - 2, n, m), ...row(dc + half - 1, dc + half, n, d), [dc - 3 * f, n + 1, m], [dc - 3 * f, n + 2, f > 0 ? m : d]];
   },
   arms: (look, form, balls) => [...armSquares(look, form, balls, -1), ...armSquares(look, form, balls, 1)],
-  hat: (look, { hat = 0 }, balls) => moved(hatSquares(look), balls.at(-1).dc, balls.at(-1).top - 1 + hat),
+  hat: (look, { hat = 0 }, balls) => (!look.hat ? [] : moved(hatSquares(look), balls.at(-1).dc, balls.at(-1).top - 1 + hat)),
 };
+// The carrot of a tiny one: a square and its tip; to a side it reaches out past the head, too.
+function littleCarrot({ face: f }, { carrot }, balls, gx, gy) {
+  const { top, dc } = balls.at(-1), r = top + 2 + gy, [bright, dark] = man.carrot;
+  if (carrot === 'lies') return [[4 * f, -1, bright], [5 * f, -1, dark]];
+  if (carrot === 'hangs') return [[dc, r, bright], [dc + f, r + 1, dark]];
+  return gx ? [[dc + gx, r, bright], [dc + 2 * gx, r, bright], [dc + 3 * gx, r, dark]] : [[dc, r, bright], [dc + f, r, dark]];
+}
 // A twig on that side: out of the middle ball (of two: the lower one's shoulder) and up, with a little fork.
 const TWIGS = {
   up: [[0, 0], [1, -1], [2, -2], [2, -3], [3, -2]],
@@ -140,6 +185,7 @@ const TWIGS = {
   droop: [[0, 0], [1, 1], [2, 2], [2, 3], [3, 2]],
 };
 function armSquares(look, { arms }, balls, side) {
+  if (!look.arms) return [];
   if (arms === 'lie') return side < 0 ? [...row(-12, -8, -1, man.twig), [-11, -2, man.twig]] : [];
   const ball = balls[balls.length < 3 ? 0 : 1], half = (ball.across >> 1) + 1, a = ball.top + (balls.length < 3 ? 1 : 2);
   // (Waving: the one on the side it faces is up, the other out.)
@@ -152,8 +198,8 @@ for (const side of [-1, 1]) parts[`arm${side}`] = (look, form, balls) => armSqua
 
 // The row its hat stands on.
 export const hatRow = (look, stage = 0) => ballsOf(look, stage).at(-1).top - 1 + (formOf(look, stage).hat ?? 0);
-function hatSquares({ hat, cap }) {
-  const { rows, own } = HATS[hat], its = shades(cap);
+function hatSquares({ size, hat, cap }) {
+  const { rows, own } = (size === 'tiny' ? LITTLE_HATS : HATS)[hat], its = shades(cap);
   return rows.flatMap((line, r) => [...line].flatMap((k, c) => (k === '.' ? [] : [[c - (line.length >> 1), r - rows.length + 1, its[own[k]] ?? own[k] ?? its[k]]])));
 }
 // The squares of a part of its dress, or of a piece of one.
@@ -164,12 +210,12 @@ const ballAt = ({ across, tall, top, dc }) => moved(ballSquares(across, tall), d
 // [column, row]. `gaze`: where it looks, `nose`: where its carrot points by then. `press`: as ballsOf has it. `shift`: the one on top lies so many columns beside its place. `only`: just its face, or all but that
 // (`body`). (What is in the ground isn't there.)
 export function manSquares(look, stage = 0, { n = 3, has = () => true, snowed = [], gaze = AHEAD, nose = gaze, press = null, shift = 0, only: just = null } = {}) {
-  const form = formOf(look, stage), { only = null } = form, whole = ballsOf(look, stage), balls = ballsOf(look, stage, n, press), at = new Map();
+  const form = formOf(look, stage), only = form.last ? dressOf(look).at(-1) : null, whole = ballsOf(look, stage), balls = ballsOf(look, stage, n, press), at = new Map();
   if (shift) balls.at(-1).dc += shift;
   // (Its dress is where it is on all of it, and goes down with what is pressed.)
   const down = press ? balls.at(-1).top - whole[balls.length - 1].top : 0;
   const one = part => moved(parts[part](look, form, whole, part === 'carrot' ? nose : gaze, nose), 0, down);
-  const of = part => (only ? [] : has(part) ? one(part) : (PIECES[part] ?? []).filter(has).flatMap(one));
+  const of = part => (only && only !== part ? [] : has(part) ? one(part) : (PIECES[part] ?? []).filter(has).flatMap(one));
   const add = list => { for (const [c, r, color] of list) if (r < 0) at.set(`${c},${r}`, [c, r, color]); };
   if (just !== 'face') {
     add(of('arms'));
@@ -192,8 +238,8 @@ export function headSquares(look, stage = 0) {
 }
 // An eye shut, the one away from its carrot: what is drawn over it then, a dash.
 export function winkSquares(look, stage = 0, [gx, gy] = AHEAD) {
-  const { top, dc } = ballsOf(look, stage).at(-1), c = dc - 2 * look.face + gx;
-  return [[c, top + 2 + gy, man.coal], [c - look.face, top + 2 + gy, man.coal]];
+  const { top, dc } = ballsOf(look, stage).at(-1), { eye, brow } = SIZES[look.size], c = dc - eye * look.face + gx;
+  return [[c, top + brow + gy, man.coal], [c - look.face, top + brow + gy, man.coal]];
 }
 
 // A picture of some squares, in the screen's own pixels for squares of `s` page pixels: { canvas, x, y, wide, high, dpr }: its upper left corner as seen from the middle
@@ -205,12 +251,12 @@ keeps(() => { lost++; });
 const NOTHING = { canvas: null, x: 0, y: 0, wide: 0, high: 0, good: () => true, again: () => NOTHING };
 export function pictureOf(squares, s, from = 0) {
   if (!squares.length) return NOTHING;
-  const dpr = globalThis.devicePixelRatio || 1, cs = squares.map(([c]) => c), rs = squares.map(([, r]) => r), left = Math.min(...cs) - 1, top = Math.min(...rs) - 1;
+  const dpr = density(), cs = squares.map(([c]) => c), rs = squares.map(([, r]) => r), left = Math.min(...cs) - 1, top = Math.min(...rs) - 1;
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), at = k => Math.round(k * s * dpr);
   canvas.width = at(Math.max(...cs) + 2 - left); canvas.height = at(Math.max(...rs) + 2 - top);
   for (const [c, r, color] of squares) { ctx.fillStyle = color; ctx.fillRect(at(c - left), at(r - top), at(c + 1 - left) - at(c - left), at(r + 1 - top) - at(r - top)); }
   const since = lost;
-  return { canvas, x: -at(-left) / dpr - 0.5 * s, y: -at(-top) / dpr - from * s, wide: canvas.width / dpr, high: canvas.height / dpr, good: () => since === lost && dpr === (globalThis.devicePixelRatio || 1), again: () => pictureOf(squares, s, from) };
+  return { canvas, x: -at(-left) / dpr - 0.5 * s, y: -at(-top) / dpr - from * s, wide: canvas.width / dpr, high: canvas.height / dpr, good: () => since === lost && dpr === density(), again: () => pictureOf(squares, s, from) };
 }
 // The last `most` pictures there were a need for: shelf(key, make) gives the one of that key, made anew when there is none or it can't be used any more.
 export function createShelf(most) {

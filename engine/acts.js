@@ -4,23 +4,24 @@
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { clockNow, later } from './clock.js';
-import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
+import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
 import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, fallDown } from './travel.js';
-import { discoverLedges, discoverWalls, planRoute, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
+import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
   floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
-import { can, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
+import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
+import { hiddenOn, unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
@@ -84,8 +85,9 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
 // (The scale LEAST counts in, apart.js: the surface's own, where that is smaller than everyone's.)
 const unitOn = geo => Math.min(env.S, geo.s ?? env.S);
 function inReach(me, cands) {
-  const from = me.anchor ? baseOf(me.anchor) : null;
-  return from ? cands.filter(c => baseOf(c.spot).id === from.id || planRoute(from, baseOf(c.spot), env.S, 3)) : cands;
+  if (!me.anchor) return cands;
+  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3);
+  return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
 // A place for its middle between lo and hi on a surface, { x, tight }, or null: where it has room for all of it beside the
@@ -102,7 +104,7 @@ function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
       if (tries === 1) pieces = free((a, b) => [a, b]);
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
-      if (x !== null && visibleOn(l, x, g.y, own, wins) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
+      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
     }
     const [whole] = besides(lo, hi, g.y, s, body);
     if (whole?.[0] === lo && whole[1] === hi) return null;     // (nobody near: it isn't the others)
@@ -170,15 +172,15 @@ export async function goNear(g) {
 
 // A short walk along what it's on. Where there is nothing to walk along (a seat at a line's end, a
 // box too short for a walk) it stays a while instead and looks around: it came to be there, and
-// leaves with its next trip (goNear, a far trip), not at its first little move.
+// leaves with its next trip (goNear, a far trip), not at its first little move. (Nor does it leave while windows cover it.)
 export async function shuffle(g) {
-  const me = g.me, a = me.anchor;
-  if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return travelTo(spots.near(me) || spots.far(me), g);
+  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g));
+  if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return leave();
   const geo = a.ledge.geom();
   if (!geo) return;
   if (geo.at) return lookAround(g);   // a seat: nothing to walk along
   const s = me.s, ends = stretchOf(me, a.ledge, geo, s);
-  if (!ends) return travelTo(spots.near(me) || spots.far(me), g);
+  if (!ends) return leave();
   let [lo, hi] = ends;
   if (hi - lo < 12 * s) return lookAround(g);
   [lo, hi] = onScreen(me, s, lo, hi);
@@ -218,8 +220,11 @@ export async function stepAside(g) {
   const { me } = g;
   const up = aloft(me), spot = up ? null : placeAside(me);
   stays(me, up || !!spot);
-  if (spot) await travelTo(spot, g);
-  else if (up && can(me, 'wander') && canWander(me)) await flyAround(g);
+  if (!spot) { if (up && can(me, 'wander') && canWander(me)) await flyAround(g); return; }
+  // (Cut short on its way, by a snowball that hits it, say, it may stand over somebody still: then it can be asked again.)
+  const { staysUntil } = me;
+  let there = false;
+  try { await travelTo(spot, g); there = true; } finally { if (!there && me.staysUntil === staysUntil) me.staysUntil = 0; }
 }
 export function placeAside(me) {
   const a = me.anchor, ledge = a && baseOf(a), geo = ledge?.geom();
@@ -363,7 +368,7 @@ export async function sleep(g, awake, how) {
   // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
   const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
   const own = play ? plays.sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
-  try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; }
+  try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; g.me.nextPicture = Infinity; }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
@@ -411,7 +416,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
     }
   }
   // Waking up: the cap goes up (or it comes back out), a blink, a stretch, and the bed goes away.
-  me.sleeping = false; p.breath = false; me.bob = 0;
+  me.sleeping = false; p.breath = false; me.bob = 0; me.nextPicture = Infinity;
   if (own) await own.wakeUp(g);
   if (nightcap) { p.armR = 'up'; await wait(250, g); p.capDown = false; }
   p.eyes = 'closed'; await wait(300, g);
@@ -449,8 +454,8 @@ async function getIntoBed(g) {
 const topOf = me => (me.bbox ? me.bbox.t : me.y - (me.shape.bh + me.shape.leg) * me.s);
 const bangY = me => Math.min(me.y - 12 * me.s, topOf(me) - 3 * me.s);
 
-// A pest of a kind ('bug' or 'glitch') turns up beside it on its surface.
-export async function pestFight(g, spot, type) {
+// A pest of a kind ('bug' or 'glitch') turns up beside it on its surface. attack: this one, whatever it would do now.
+export async function pestFight(g, spot, type, attack = null) {
   const me = g.me, s = me.s, p = me.pose;
   const mite = spawnPest(g, spot, type);
   if (!mite) return;
@@ -461,7 +466,7 @@ export async function pestFight(g, spot, type) {
   fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: bangY(me), vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
   pulse(me, 'stretch');
   await wait(380, g);
-  await attackOf(me)(g, mite);
+  await (attack ?? attackOf(me))(g, mite);
   p.eyes = 'center';
   await wait(200, g);
   // (Many an attack carries it to where the pest was, whoever rests there.)
@@ -472,11 +477,23 @@ export async function pestFight(g, spot, type) {
 
 // A companion's attack by its style (a duel aims it at the other companion: fights.js).
 export const attackWith = style => (style === 'sword' ? swordAttack : ability(style)?.attack || swordAttack);
-// The one it has now: one that somebody drew for it (plays.js), or its style's.
+// The one it has now: one that somebody drew for it (plays.js), or its style's, with some of those off one of the others.
 export function attackOf(me) {
   const plays = playsFor(me.design), play = plays?.playNow(me, 'attack');
-  return play ? plays.attackIn(play) : attackWith(attackStyle(me.design));
+  if (play) return plays.attackIn(play);
+  const on = attacksOn(me);
+  return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
+// An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
+// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+const FAR = 20;                  // far: more than so many of its pixels away
+export const oneOf = moves => async (g, mite) => {
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  standHere(me);                 // (up off an edge it sat on)
+  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  me.lastMove = m.id;
+  await m.move.attack(g, mite);
+};
 
 // The sword: it draws it, the pest comes at it, two swings and it's gone.
 async function swordAttack(g, mite) {
@@ -685,12 +702,14 @@ export async function goHome(g) {
   me.alpha = 0; me.atHome = true; me.anchor = null;
 }
 
+// (The door is past the end of the floor, and whoever rests there is taken for lost, which ends its run: follow in runtime/index.js. One under way isn't.)
 export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
   if (!home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
+  me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
   me.alpha = 1;
   await travelTo({ ledge: FLOOR, dx: castleDoorX() - 30 * env.S, rest: 'stand' }, g);
@@ -778,7 +797,7 @@ export async function aliveLoop(g, state) {
 async function nap(g, state) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => state.wakeUp(me)); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
@@ -792,6 +811,7 @@ export async function moveOn(g, covered = false) {
   // as this run began).
   if (['sit', 'lounge'].includes(me.anchor?.rest) && busyIn(bodyHere(me)) && !busyIn(bodyAt(me, me.x, me.y))) standHere(me);
   if (!covered && !restless(me)) return;
+  if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
   const spot = spots.near(me) || elsewhere(me);
   if (spot) await travelTo(spot, g);
   else if (restless(me) || aloft(me)) await awayUntilFree(g);   // nowhere it may stay: out of sight until there is
@@ -830,21 +850,22 @@ async function awayUntilFree(g) {
 // something big). Moving about is always possible; the rest only when it does that (see
 // catalog.js). With babies around it stays close. A glitch is six times rarer than a bug. One that
 // floats flies around about a third of the time, when there's open air above it (wander.js); up in
-// the air, no pest turns up for it (they come out of a surface).
+// the air, no pest turns up for it (they come out of a surface). While windows cover all of it, it only does what it can do
+// where it is, by itself.
 function nextThings(me) {
-  const kids = me.babies.length > 0, up = aloft(me);
+  const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
   const pest = type => g => (me.anchor ? pestFight(g, me.anchor, type) : null);
   return [
     [null, 36, shuffle, 1],
-    [null, 34, goNear, 1.2],
-    [null, kids ? 0 : 14, g => travelTo(spots.far(me), g), 2],
-    ['wander', can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
+    [null, here ? 0 : 34, goNear, 1.2],
+    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g), 2],
+    ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
-    ['chair', kids ? 0 : 4, chairBreak, 2],
+    ['chair', kids || here ? 0 : 4, chairBreak, 2],
     ['think', 4, think, 1.3],
-    ['pests', up ? 0 : 1, pest('bug'), 2],
-    ['pests', up ? 0 : 1 / 6, pest('glitch'), 2],
-    ['babies', kids ? 0 : 3, spawnBabies, 2],
+    ['pests', up || here ? 0 : 1, pest('bug'), 2],
+    ['pests', up || here ? 0 : 1 / 6, pest('glitch'), 2],
+    ['babies', kids || here ? 0 : 3, spawnBabies, 2],
     ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }

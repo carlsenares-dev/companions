@@ -25,6 +25,9 @@ use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Probl
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
 use crate::settings::Settings;
+use crate::system::Engine;
+use crate::updater::Real;
+use crate::updates::{Found, Updates};
 use crate::Parts;
 
 pub const LABEL: &str = "settings";
@@ -72,8 +75,10 @@ pub enum PanelEvent {
     Closing { ticket: u64, wait: u64 },
     /// Starting with the system was switched (from the tray).
     StartWithWindows { on: bool },
-    /// The tray's Pause, or its Resume.
+    /// Everyone was hidden, or shown again: from here or from the tray (`tray::set_hidden`).
     Paused { on: bool },
+    /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
+    FineScreen { on: bool },
     /// Show this companion's card (it was clicked).
     Show { id: String },
     /// Scroll to this part of the window and point it out (a companion's offer was clicked).
@@ -121,6 +126,8 @@ pub const CLICK_HINT: &str = "Click me for settings";
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelConfig {
+    /// The app's version, as About says it.
+    version: String,
     store: BTreeMap<String, String>,
     /// Who is on screen, as of the number of `made`.
     cast: Vec<String>,
@@ -135,7 +142,7 @@ pub struct PanelConfig {
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
     saves_settings: bool,
-    /// The tray's Pause is on.
+    /// Everyone is hidden.
     paused: bool,
     start_with_windows: bool,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
@@ -144,14 +151,21 @@ pub struct PanelConfig {
     /// "Show over full-screen apps" until it is switched (`desktop.overFullScreen`), or none where
     /// this system has no such switch.
     over_full_screen_default: Option<bool>,
+    /// Whether "Extra sharp" changes anything on one of the monitors (`Overlays::fine_screen`): only then
+    /// there is a switch for it. Later ones come as `FineScreen`.
+    fine_screen: bool,
     /// Whether this system finds places inside apps, so the page shows "Where companions go"
     /// (Windows and macOS).
     places: bool,
+    /// Of which engines the pages are read until somebody chooses (`Engine::pages_on`).
+    pages_on: Vec<Engine>,
     /// The taskbar is the Dock (macOS): its row is the Dock's icons, not a search box.
     dock: bool,
     /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
     /// apps"), or none where this system needs no permission for spots inside apps.
     accessibility: Option<bool>,
+    /// What is known of the permission to open the pictures on the desktop (macOS: the row below that one), or none elsewhere.
+    desktop_pictures: Option<&'static str>,
     /// The companion to show first (a click on it opened the window).
     show: Option<String>,
     /// The part to point out first (a click on a companion's offer opened the window).
@@ -286,9 +300,13 @@ impl Panel {
         self.send(PanelEvent::Failed(who));
     }
 
-    /// The tray's Pause was switched.
+    /// Everyone was hidden, or shown again.
     pub fn paused(&self, on: bool) {
         self.send(PanelEvent::Paused { on });
+    }
+
+    pub fn fine_screen(&self, on: bool) {
+        self.send(PanelEvent::FineScreen { on });
     }
 
     /// A made companion was saved: its whole file.
@@ -773,6 +791,7 @@ pub async fn settings_attach(
         let _still = made.hold();
         let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
         PanelConfig {
+            version: window.app_handle().package_info().version.to_string(),
             store: settings.values(),
             cast: overlays.cast(),
             made: made.whole(),
@@ -785,12 +804,18 @@ pub async fn settings_attach(
             start_with_windows: autostart.is_on(),
             click_opens_by_default: crate::cast::DEFAULT_CAST,
             over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
+            fine_screen: overlays.fine_screen(),
             places: cfg!(any(windows, target_os = "macos")),
+            pages_on: [Engine::Chromium, Engine::WebKit].into_iter().filter(|e| e.pages_on()).collect(),
             dock: cfg!(target_os = "macos"),
             #[cfg(target_os = "macos")]
             accessibility: Some(crate::system::trusted()),
             #[cfg(not(target_os = "macos"))]
             accessibility: None,
+            #[cfg(target_os = "macos")]
+            desktop_pictures: Some(crate::system::desktop_folder().access().name()),
+            #[cfg(not(target_os = "macos"))]
+            desktop_pictures: None,
             show,
             reveal,
             debug: overlays.logging(),
@@ -800,7 +825,7 @@ pub async fn settings_attach(
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
         "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
-        "reveal": config.reveal, "accessibility": config.accessibility,
+        "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
 }
@@ -928,6 +953,16 @@ pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>
         .map_err(|e| e.to_string())
 }
 
+/// The menu's Hide everyone (`on`) and Show everyone: the same as the tray's item, which then says the other. What
+/// it is to be and not a switch, so asking twice for the same is asking once.
+#[tauri::command]
+pub async fn set_hidden(window: WebviewWindow, on: bool) -> Result<(), String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    // Off the threads the pages' commands share: it waits for the UI thread.
+    tauri::async_runtime::spawn_blocking(move || crate::tray::set_hidden(&app, on)).await.map_err(|e| e.to_string())
+}
+
 /// The settings window's switch: returns whether the app starts with the system now.
 #[tauri::command]
 pub async fn set_start_with_windows(window: WebviewWindow, on: bool) -> Result<bool, String> {
@@ -949,6 +984,18 @@ pub async fn open_source(window: WebviewWindow, overlays: tauri::State<'_, Overl
     };
     overlays.logger()(serde_json::json!({ "kind": "panel", "source": page, "opened": opened.is_ok() && !stays_closed, "error": opened.as_ref().err() }));
     opened
+}
+
+/// The menu's "Check for updates": whether there is a newer version (`Updates::check`). It only looks: what is
+/// downloaded and installed, and when, stays with `updater.rs`.
+#[tauri::command]
+pub async fn check_for_updates(window: WebviewWindow) -> Result<Found, String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    // Off the threads the pages' commands share: it waits for the network.
+    tauri::async_runtime::spawn_blocking(move || app.try_state::<Updates<Real>>().map_or(Found::Unknown, |updates| updates.check()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The icon of an app in the list of apps companions have been in (`places::SEEN`), `size`
@@ -1365,6 +1412,16 @@ mod tests {
         let heard = panel.listen();
         panel.paused(false);
         assert_eq!(*heard.lock().unwrap(), [json!({ "type": "paused", "on": false })], "and gets how it is when it attaches");
+    }
+
+    #[test]
+    fn the_page_hears_of_a_screen_for_extra_sharp() {
+        let panel = Panel::default();
+        let heard = panel.listen();
+        for on in [true, false] {
+            panel.fine_screen(on);
+        }
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "fineScreen", "on": true }), json!({ "type": "fineScreen", "on": false })]);
     }
 
     #[test]

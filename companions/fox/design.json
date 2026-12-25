@@ -2,6 +2,7 @@
   "id": "fox",
   "name": "Paprika",
   "group": "Critters",
+  "kind": "fox",
   "about": "In winter, real foxes listen, spring high up and dive into the snow nose first. Paprika, a red fox, travels that way, lands on pests that way and hunts that way. What it comes up with is somebody's lost mitten. It taps a friend on their far shoulder with its big tail and looks the other way.",
   "body": {
     "kind": "art",

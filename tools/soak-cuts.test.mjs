@@ -103,6 +103,22 @@ test('letters left swapped by a cut are a finding, the colors a companion wears 
   } finally { own.idle = was; }
 });
 
+test('with --all every key Show me has is played, file basketball too, though it has no switch', async t => {
+  let late = false;                                              // (out of time once it knows what to play: then it says what it didn't)
+  const now = performance.now;
+  performance.now = () => (late ? Infinity : now.call(performance));
+  t.after(() => { performance.now = now; });
+  const asked = async id => {
+    late = false;
+    const { unreached } = await soak(E, { names: [id], all: true, for: 600 }, () => { late = true; });
+    return unreached.map(text => text.slice(id.length + 1));
+  };
+  const throws = await asked('terminal');
+  for (const key of ['near', 'pests:bug', 'dance.step', 'party.join', 'jetpack', 'lean', 'basketball.throw']) assert.ok(throws.includes(key), `${key} is missing: ${throws.join(', ')}`);
+  assert.ok((await asked('kasa-obake')).includes('basketball.catch'));
+  assert.ok(!(await asked('bit')).some(key => key.startsWith('basketball')), 'Bit takes no part in it');
+});
+
 // ---------- what stays on purpose ----------
 const { props } = await import('../engine/stage.js');
 const { lookFor } = await import('../engine/skins.js');

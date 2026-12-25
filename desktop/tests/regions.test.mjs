@@ -18,6 +18,11 @@ test("a companion's part is the whole pixels around it, a thing's those within i
   assert.deepEqual(toRegions([{ id: 'ball', exact: true, parts: [whole] }]), [{ id: 'ball', ...whole, exact: true }]);
 });
 
+test('so are those of a companion beside a window that covers the rest of it', () => {
+  assert.deepEqual(toRegions([{ id: 'bit', x: 0, y: 0, width: 0, height: 0, parts: [{ ...BOX, exact: true }, { ...BOX, x: 60 }] }]),
+    [{ id: 'bit', x: 11, y: 21, width: 29, height: 4, exact: true }, { id: 'bit', x: 60, y: 20, width: 31, height: 6 }]);
+});
+
 test('a part of a thing without a whole pixel in it takes nothing', () => {
   for (const part of [{ ...BOX, width: 0.7 }, { ...BOX, height: 1.1 }, { x: 10.5, y: 10.5, width: 1.4, height: 9 }]) {
     assert.deepEqual(toRegions([{ id: 'ball', exact: true, parts: [part, BOX] }]).length, 1, JSON.stringify(part));

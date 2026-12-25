@@ -1,4 +1,4 @@
-// The person's pointer, for companions that play with it ("Plays with the pointer", the catalog's
+// The person's pointer, for companions that play with it ("Pointer play", the catalog's
 // `pointer`) and to keep them out of its way. The pointer is the person's tool, so play is calm,
 // short and never in the way:
 //
@@ -10,7 +10,7 @@
 //   it moved with purpose (fast and straight, going somewhere): then every play stops at once, and
 //   none starts. A companion never goes where the pointer is (only beside it, keeping clear, so the
 //   pointer never ends up over it), so it never takes a click meant for what's under the pointer.
-//   (A few times in a snowfall a snowball bursts beside the tip of one that rests, with rules of its own: engine/weather/teasing.js.)
+//   (A few times in a snowfall a snowball bursts right beside its tip, with rules of its own: engine/weather/teasing.js.)
 //
 // The runtime feeds it every input signal (pointerInput); what it keeps is a few numbers and the
 // last two seconds of where the pointer went, so it costs nothing while nobody plays. Abilities use
@@ -19,9 +19,10 @@
 // its own ("pointer" in its "moves": an ability with `pointer: { play(g, { shown }), reach, again }`).
 
 import { clockNow } from './clock.js';
-import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, Cancelled } from './core.js';
+import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Cancelled } from './core.js';
 import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
+import { hiddenOn, unseen } from './cover.js';
 import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
@@ -153,10 +154,10 @@ const ownPlay = me => ability(me.design.moves?.pointer)?.pointer || null;
 // the last time, and the pointer is calm (and not left alone for a long while: nobody is there)
 // and lingers close to it. One whose own play reaches the
 // whole screen ("reach": "screen": Neko, Cursor) also comes when the pointer rests or wanders
-// anywhere it can see. Cheap enough to ask every frame while it rests (acts.js: dwell).
+// anywhere it can see. None plays from under a window. Cheap enough to ask every frame while it rests (acts.js: dwell).
 export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
-  if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer')) return false;
+  if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
   if (lingers(me, LINGER, now)) return true;
   if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
@@ -203,7 +204,7 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
   for (const off of tries) {
     const x = clamp(p.x + off, g.x1 + half, g.x2 - half);
     if (low && Math.abs(x - p.x) < beside) continue;     // the surface ends there: it would be under the pointer
-    if (!visibleOn(l, x, g.y, s) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
+    if (!visibleOn(l, x, g.y, s) || hiddenOn(me, l, x) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
     return { ledge: l, dx: x - g.x1, rest: 'stand' };
   }
   return null;
@@ -212,10 +213,7 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
 const taken = (me, x, y) => cast.some(o => o !== me && o.alpha > 0.5 && [o, o.dest && spotPoint(o, o.dest)]
   .some(q => q && Math.abs(q.y - y) < 2 * me.s && Math.abs(q.x - x) < 0.8 * (halfWidth(me) + halfWidth(o))));
 
-// A run token for a part of a move that stop() can cut short: g's own (its companion, its tempo),
-// but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
-// catches that and goes on with g (chase does: it stops where it is).
-export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+export { stoppable };
 
 // A script for a few who do something with each other, over for all of them as soon as one is taken away
 // (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so

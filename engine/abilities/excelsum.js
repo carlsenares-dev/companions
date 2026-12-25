@@ -8,7 +8,7 @@ import * as fx from '../particles.js';
 import { worksheet, selection, excelText, GREEN, GRID, PALE } from './excelparts.js';
 
 export default {
-  label: 'Adds it up with AutoSum',
+  label: 'Adds up',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

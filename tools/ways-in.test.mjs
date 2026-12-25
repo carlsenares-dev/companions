@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { setLanguage } from '../engine/i18n.js';
 import { look } from '../engine/lost.js';
 import { loadEveryone } from '../engine/designs.js';
-import { companionName, groupOf, inListOrder } from '../ui/content.js';
+import { companionName, groupName, groupOf, inListOrder } from '../ui/content.js';
 import { STRINGS } from '../ui/strings.js';
 import { copyOf } from '../maker/copy.js';
 import { createCrop } from '../maker/editor/crop.js';
@@ -88,7 +88,7 @@ test('all that can be copied are there, in the menu’s order and groups, and th
   assert.equal(page.focus(), 'ours:find');
   assert.deepEqual(page.ids(), offered.map(({ design }) => design.id));
   assert.equal(offered.length, everyone.length - NOT_COPIED.length);
-  assert.deepEqual(page.all('.group').map(one => one.getAttribute('aria-label')), [...new Set(offered.map(({ design }) => groupOf(design)))]);
+  assert.deepEqual(page.all('.group').map(one => one.getAttribute('aria-label')), [...new Set(offered.map(({ design }) => groupName(groupOf(design))))]);
   assert.equal(page.find('.ed-picked').textContent, words('ours.pick'));
 });
 

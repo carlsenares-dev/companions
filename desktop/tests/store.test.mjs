@@ -2,7 +2,7 @@
 // the settings window, "Show over full-screen apps", and where companions go.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from '../app/store.js';
+import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from '../app/store.js';
 import { createStorage } from '../../runtime/storage.js';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -217,12 +217,13 @@ test("the weather's settings go to the app one after the other, the kind last", 
   await settle();
   assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
   s.set('weather', 'off');
-  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
+  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
   let gone = false;
   s.allSent().then(() => { gone = true; });
   assert.deepEqual(await next(), [['weather.started', '2']]);
   assert.deepEqual(await next(), [], "(that was the activity's answer)");
   assert.deepEqual(await next('fail'), [['weather.often', 'often']], 'one the app refuses holds up nobody');
+  assert.deepEqual(await next(), [['weather.piles', 'fast']]);
   assert.deepEqual(await next(), [['weather.balls', 'false']]);
   assert.deepEqual(await next(), [['weather.bottom', 'true']]);
   assert.deepEqual(await next(), [['weather', 'snow']]);
@@ -251,18 +252,46 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather', 'snow');
   s.apply('weather.started', '1234');
   s.apply('weather.started', '1234');
+  s.apply('weather.more', '1234:2');
   s.apply('weather.often', 'often');
+  s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: 0, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: 1234, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, balls: 'false', bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, balls: 'false', bottom: 'true' },
-    { kind: 'off', often: 'often', started: 1234, balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'rarely', started: 0, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
   ]);
+  await settle();
+  assert.deepEqual(sent, []);
+});
+
+test('what another page switched for everyone reaches the runtime whole, and is never sent back', async () => {
+  const { s, sent } = store(), told = [];
+  // (The runtime saves what it is given, as in runtime/index.js.)
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('events', JSON.stringify(next.events)); } });
+  s.apply('events', '{"parties":false,"evil":true}');
+  s.apply('events', '{"parties":false,"evil":true}');
+  s.apply('events', '{}');
+  assert.deepEqual(told, [{ events: { parties: false, evil: true } }, { events: {} }]);
+  await settle();
+  assert.deepEqual(sent, []);
+});
+
+test('how often they get together, chosen on another page, reaches the runtime under its own name, and is never sent back', async () => {
+  const { s, sent } = store(), told = [];
+  // (The runtime saves what it is given, as in runtime/index.js.)
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('together', next.gatherings); } });
+  s.apply('together', 'rarely');
+  s.apply('together', 'rarely');
+  s.apply('gatherings', 'often');                              // (of an old version)
+  assert.deepEqual(told, [{ gatherings: 'rarely' }]);
   await settle();
   assert.deepEqual(sent, []);
 });
@@ -294,6 +323,20 @@ test('"Show over full-screen apps" follows the system\'s default until switched,
   assert.deepEqual(sent, [[KEYS.overFullScreen, 'true']]);
 });
 
+test('"Extra sharp" is off until somebody switches it on, whatever else is in the file', async () => {
+  for (const values of [{}, { [KEYS.extraSharp]: 'false' }, { [KEYS.extraSharp]: 'yes' }, { [KEYS.extraSharp]: '1' }, { [KEYS.extraSharp]: '' }, { [KEYS.extraSharp]: 'True' }]) {
+    assert.equal(store(values).s.extraSharp(), false, JSON.stringify(values));
+  }
+  const { s, sent } = store({ [KEYS.extraSharp]: 'true' });
+  assert.equal(s.extraSharp(), true, 'the saved value wins');
+  s.apply(KEYS.extraSharp, 'false');
+  assert.equal(s.extraSharp(), false, 'switched on another page');
+  s.setExtraSharp(true);
+  assert.equal(s.extraSharp(), true);
+  await settle();
+  assert.deepEqual(sent, [['desktop.extraSharp', 'true']], 'only what was switched here is sent');
+});
+
 test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {
   const { s, sent } = store({ [PLACES.taskbar]: 'false', [PLACES.apps]: 'yes' });
   assert.equal(s.placeOn('icons'), true);
@@ -303,6 +346,7 @@ test('desktop icons, the taskbar search box and inside apps are on until switche
   s.setPlace('taskbar', true);
   s.setPlace('taskbar', true);
   assert.equal(s.placeOn('icons'), false);
+  assert.equal(s.placeOn('byHand'), true, 'where they cover something, too');
   assert.throws(() => s.placeOn('constructor'));
   assert.throws(() => s.setPlace('lines', false));
   await settle();
@@ -349,7 +393,29 @@ test('the list shows the apps seen, most recent first, then any switched off it 
   assert.deepEqual(store({ [APPS_SEEN]: '{bad' }).s.apps(), []);
 });
 
-test("an app's web page is off until switched on, under one key of its own", async () => {
+test('where the web pages of an engine are on until somebody chooses, and both choices stay', async () => {
+  const seen = JSON.stringify([
+    { app: 'com.example.mail', name: 'Mail', web: 'browser', engine: 'webkit' },
+    { app: 'com.example.chat', name: 'Chat', web: 'page' },
+    { app: 'com.example.odd', name: 'Odd', web: 'page', engine: 'steam' },
+  ]);
+  const open = values => { const sent = []; return { sent, s: createStore({ values, send: async (key, value) => { sent.push([key, value]); }, pagesOn: ['webkit'] }) }; };
+  const { s, sent } = open({ [APPS_SEEN]: seen });
+  assert.deepEqual(s.apps().map(a => a.page), [true, false, false]);
+  s.setPageOn('com.example.mail', false);
+  s.setPageOn('com.example.chat', true);
+  assert.deepEqual(s.apps().map(a => a.page), [false, true, false]);
+  await settle();
+  assert.deepEqual(sent, [[APPS_PAGES_OFF, '["com.example.mail"]'], [APPS_PAGES, '["com.example.chat"]']]);
+  // On again: in the one list, out of the other.
+  s.setPageOn('Com.Example.Mail', true);
+  await settle();
+  assert.deepEqual(sent.slice(2), [[APPS_PAGES, '["com.example.chat","com.example.mail"]'], [APPS_PAGES_OFF, '[]']]);
+  // One the list no longer has still shows, so it can be switched on again.
+  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', on: true, web: 'page', page: false }]);
+});
+
+test("an app's web page that nobody chose is off where the app names no engine, and has a key of its own", async () => {
   const seen = JSON.stringify([
     { app: 'Discord.exe', name: 'Discord', web: 'page' },
     { app: 'chrome.exe', name: 'Google Chrome', web: 'browser' },
@@ -366,12 +432,14 @@ test("an app's web page is off until switched on, under one key of its own", asy
   s.setPageOn('DISCORD.EXE', true);
   s.setPageOn('chrome.exe', true);
   s.setPageOn('chrome.exe', false);
+  s.setPageOn('chrome.exe', false);
   assert.equal(s.pageOn('discord.exe'), true);
   assert.equal(s.pageOn('chrome.exe'), false);
   // Its own key, apart from the apps switched off.
   assert.equal(s.appOn('chrome.exe'), true);
   await settle();
-  assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES, '["discord.exe"]']]);
+  // What was switched off is kept as well: it stays off when what holds for the rest changes.
+  assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES_OFF, '["chrome.exe"]'], [APPS_PAGES, '["discord.exe"]']]);
   // A page switched on that the list no longer has still shows, so it can be switched off.
   const left = store({ [APPS_PAGES]: '["slack.exe", 4]' }).s;
   assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', on: true, web: 'page', page: true }]);

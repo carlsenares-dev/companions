@@ -7,12 +7,19 @@
 import { animate } from '../core.js';
 import { aboveHead, bodyAt, insideMargin, spotScale } from '../companion.js';
 import { freeBeside } from '../apart.js';
+import { nextChange, setTo } from '../changes.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, floorRest, floorStretches, visibleOn } from '../world.js';
 
 const FADED = 0.55;              // how solid it is asleep (at least half: it can still be picked up and clicked)
+const STEPS = 12;                // asleep it fades in and out by that many
 const NEAR = 4;                  // already this close to the corner (its pixels), it stays where it is
 const FAR = 160;                 // a corner further than this (its pixels) is too far to go for a nap
+
+// How high it breathes at a time (screen pixels), and how much of its fading in and out has come (0..1).
+const risen = (me, now) => Math.round((0.5 + 0.5 * Math.sin(now / 1300)) * me.s);
+const solid = now => Math.round((0.5 + 0.5 * Math.sin(now / 1900)) * STEPS) / STEPS;
+const next = new WeakMap();      // me -> when it breathes by a pixel next
 
 // The nearer end of the surface it's on, where it may stay (on the floor, of the stretch it's on), or null.
 // (A little star naps in a corner too: starnap.js.)
@@ -38,18 +45,20 @@ export function cornerOf(me) {
 }
 
 export default {
-  label: 'Naps in a corner',
+  label: 'Corner nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, corner = cornerOf(me);
       if (corner) await travelTo(corner, g);
       Object.assign(me.pose, { variant: 'tuck', eyes: 'closed', armL: 'none', armR: 'none' });
       await animate(1000, g, t => { me.alpha = 1 - (1 - FADED) * t; });
+      next.set(me, nextChange(now => setTo(t => risen(me, t), now)));
     },
     // Breathing slowly, and fading a little in and out.
     sleeping(me, now) {
-      me.bob = Math.round((0.5 + 0.5 * Math.sin(now / 1300)) * me.s);
-      me.alpha = FADED + 0.1 * (0.5 + 0.5 * Math.sin(now / 1900));
+      me.bob = risen(me, now);
+      me.alpha = FADED + 0.1 * solid(now);
+      me.nextPicture = next.get(me)?.(now) ?? Infinity;
     },
     zeds: aboveHead,
     async wakeUp(g) {

@@ -33,7 +33,7 @@ async function sendSmall(g, mite, dir) {
 }
 
 export default {
-  label: 'Waits until it steps on it',
+  label: 'Hidden mine',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, base = me.anchor && baseOf(me.anchor);

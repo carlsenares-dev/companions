@@ -13,7 +13,7 @@ const LOOKS = ['lead', null, 'trail'];      // a step: her head ahead, above, be
 const SPEED = 9;                             // her pixels per second
 
 export default {
-  label: 'Struts along, her head held still',
+  label: 'Hen walk',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

@@ -169,7 +169,7 @@ async function faintUp(fF, get, set, side, ms = 1300) {
 }
 
 export default {
-  label: 'Plays the violin',
+  label: 'Plays violin',
   async idle(g) {
     const me = g.me;
     standHere(me);

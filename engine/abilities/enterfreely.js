@@ -3,9 +3,10 @@
 // happiness you bring!" says he in the book. The door shuts. He goes in after it. What the door does then is its own
 // affair, and he comes out again and dabs his moustache.
 //
-// In a duel nobody comes in by themselves: there the door comes up round the other one, and shuts.
+// In a duel nobody comes in by themselves: there the door comes up behind the other one, takes it in and shuts. It rattles, a hatch
+// opens in it and two eyes look out, and then the guest leaves, faster than it came. He bows.
 
-import { env, wait, animate, clamp, isCurrent, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, lerp, clamp, isCurrent, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { miteTo, standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -15,6 +16,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { footing } from './footing.js';
 import { ledgeOf } from './weapons.js';
+import { asideOf, eyeRows, grab, homeOf, peeking, put, sizeOf, throwOut } from './caught.js';
 
 const INK = { a: '#9A97A6', A: '#7B7889', d: '#5F5C6E', k: '#121016', w: '#6B4630', W: '#855A3E', i: '#33303D', g: '#D9A92E', R: '#E2333F' };
 const FRAME = sprite([
@@ -85,26 +87,52 @@ export function doorProp(me, at, side) {
 }
 
 export default {
-  label: 'Welcomes the pest into his house',
+  label: 'Castle trap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, to = dir > 0 ? 'right' : 'left';
     setShape(me, 'normal', 'front');
     p.eyes = to;
     if (mite.foe) {
-      const base = ledgeOf(mite), at = () => ({ x: mite.x, y: base?.geom()?.y ?? mite.y });
+      const base = ledgeOf(mite), F = mite.foe;
       p.variant = 'bow';
-      const spot = at(), door = doorProp(me, () => spot, dir);
+      const spot = { x: F.x, y: base?.geom()?.y ?? F.y }, door = doorProp(me, () => spot, dir);
+      let hatch = null, eyes = null;
       try {
         await animate(260, g, t => { door.up = easeOut(t); });
         p.variant = null;
         await wait(90, g);
-        await animate(110, g, t => { door.shut = t * t; });
-        mite.ledge = null; mite.alive = false; props.delete(mite);
+        if (!grab(mite)) {                                 // (it shuts on nobody)
+          await animate(110, g, t => { door.shut = t * t; });
+          await animate(220, g, t => { door.up = 1 - easeInOut(t); });
+          return;
+        }
+        // In it goes, a step back into the dark, as small as it has to be for that.
+        const home = homeOf(mite), s0 = mite.s, { w, h } = sizeOf(F), small = clamp(Math.floor(Math.min(10 * s / w, 13 * s / h)), 1, s0), x0 = F.x;
+        const stand = k => put(mite, { x: lerp(x0, spot.x, k) + door.shake * s, y: spot.y - s * k, s: Math.round(lerp(s0, small, k)) });
+        await animate(130, g, stand);
+        await animate(90, g, t => { door.shut = t * t; });
         fx.burst(spot.x, spot.y - 8 * s, s, [INK.w, INK.W, INK.a], 8, 10, 20, 320);
-        for (const k of [1, -1, 1, -1, 0]) { door.shake = k; await wait(55, g); }
-        await animate(180, g, t => { door.up = 1 - easeInOut(t); });
-      } finally { props.delete(door); if (isCurrent(g)) { p.variant = null; p.eyes = 'center'; } }
+        // The hatch, and who is behind it.
+        const [from, to] = eyeRows(F);
+        hatch = { kind: 'hatch', owner: me, drawFront() {
+          const ctx = env.ctx, half = Math.max(3 * s, (w / 2) * small), top = F.y + from * small - s, high = (to - from + 1) * small + 2 * s;
+          for (const [fill, m] of [[INK.i, 0], [INK.k, Math.round(s / 2)]]) { ctx.fillStyle = fill; ctx.fillRect(Math.round(F.x - half + m), Math.round(top + m), Math.round(2 * half - 2 * m), Math.round(high - 2 * m)); }
+        } };
+        props.add(hatch);
+        eyes = peeking(me, mite);
+        for (const k of [1, -1, 1, -1, 0, 0, 1, -1, 1, 0]) { door.shake = k; stand(1); await wait(50, g); }
+        // Out again, and the house is gone.
+        props.delete(eyes); props.delete(hatch);
+        p.variant = 'bow';
+        door.shut = 0;
+        fx.burst(spot.x, spot.y - 8 * s, s, [INK.a, '#FFFFFF', ...mite.colors.slice(0, 2)], 12, 12, 20, 340);
+        const gone = wait(160, g).then(() => animate(260, g, t => { door.up = 1 - easeInOut(t); }));
+        gone.catch(() => {});
+        await throwOut(g, mite, asideOf(mite, home, dir * (w / 2 * s0 + 9 * s)), { s: s0, ms: 440, high: 8 });
+        mite.down();
+        await gone;
+      } finally { for (const prop of [door, hatch, eyes]) if (prop) props.delete(prop); if (isCurrent(g)) { p.variant = null; p.eyes = 'center'; } }
       return;
     }
     standHere(me);

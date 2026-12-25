@@ -169,7 +169,7 @@ async function reign([g, ...friends]) {
 export const court = tokens => (tokens.length > 2 ? asOne(reign)(tokens) : reign(tokens));
 
 export default {
-  label: 'Is king until somebody howls',
+  label: 'Plays king',
   async idle(g) {
     const me = g.me;
     standHere(me);

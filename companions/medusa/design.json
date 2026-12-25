@@ -2,6 +2,7 @@
   "id": "medusa",
   "name": "Medusa",
   "group": "Mythology",
+  "kind": "snake lady",
   "about": "Medusa, the Gorgon of Greek myth, as a little chibi: snakes for hair that look about on their own, a snake's tail, a purple chiton with a golden belt, golden wings when she flies, and a gaze that turns things to stone. Five skins of her own: her sisters Stheno and Euryale, Statue, Roman mosaic and Black-figure vase.",
   "body": {
     "kind": "art",
@@ -1418,7 +1419,7 @@
   },
   "skins": {
     "stheno": {
-      "label": "Stheno",
+      "label": "Red sister",
       "colors": {
         "S": "#F3DCC2",
         "s": "#D9B996",
@@ -1451,7 +1452,7 @@
       }
     },
     "euryale": {
-      "label": "Euryale",
+      "label": "Blue sister",
       "colors": {
         "S": "#E8E2FA",
         "s": "#C6BCE6",
@@ -2264,7 +2265,7 @@
       }
     },
     "blackfigure": {
-      "label": "Black-figure vase",
+      "label": "Greek vase",
       "colors": {
         "S": "#EEE4D2",
         "s": "#CDBDA4",

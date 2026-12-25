@@ -16,7 +16,7 @@ import { upInstead } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { eagleProp } from './eagle.js';
-import { cloud, WHITE_CLOUD } from './lightning.js';
+import { cloud, WHITE_CLOUD } from './cloud.js';
 
 const G = 260;            // gravity, its pixels per second squared
 const SINK = 20;          // how fast the eagle lets it down, its pixels per second (a parachute: 19)
@@ -105,7 +105,7 @@ async function byEagle(g, spot, end, from) {
 }
 
 export default {
-  label: 'Its eagle lowers it down',
+  label: 'Eagle flight',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

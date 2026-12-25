@@ -44,7 +44,7 @@ const PULL = ['#FF8A84', '#E5383B'];
 const CLIPS = [{ c: -6, r: 2, from: [-34, 10], off: 120 }, { c: 7, r: 3, from: [30, 14], off: 0 }, { c: -8, r: -5, from: [-30, -16], off: 200 }, { c: 0, r: -3, from: [36, -10], off: 1050, head: true }];
 
 export default {
-  label: 'Is pulled over by a magnet',
+  label: 'Magnet pull',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

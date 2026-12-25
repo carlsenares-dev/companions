@@ -30,7 +30,7 @@ function twigs(me, x, y, dir) {
 }
 
 export default {
-  label: 'Swats with his switches',
+  label: 'Stick hit',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, reach = reachOf(itemPx(me, 'rute'));
     setShape(me, 'side', 'side', dir);

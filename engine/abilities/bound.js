@@ -16,7 +16,7 @@ import { leaves } from './leapshot.js';
 const STEP = 15, LOW = 5;       // a bound of the run-up: how far and how high, her pixels
 
 export default {
-  label: 'Runs and bounds like a deer',
+  label: 'Deer run',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

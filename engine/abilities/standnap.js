@@ -26,7 +26,7 @@ async function wings(g, from, to, ms) {
 }
 
 export default {
-  label: 'Dozes standing up',
+  label: 'Standing nap',
   sleep: {
     // His z's rise from his muzzle, down low.
     zeds: me => { const at = pointOf(me, NOSE); return { x: at.x + me.face * me.s, y: at.y + 3 * me.s }; },

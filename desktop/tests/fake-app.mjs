@@ -77,12 +77,13 @@ function keepDrafts(files) {
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
 // saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
-// once (config.hint).
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null }) {
+// once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
+// the same later, for a page opened then.
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null, pixels = [1, 1] }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
-    kept, asked: [], errors: [], windows: {},
+    kept, asked: [], errors: [], windows: {}, pixels,
     logged: [],                              // the pages' lines for the debug log
     fail: {},                                // command -> a number of times to fail, or true; `code`: with which code
     code: 'write-failed',
@@ -93,6 +94,9 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
     pages: 0,                                // how many overlays were loaded: each has its number
+    hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below)
+    starts: false,                           // with the computer
+    newer: 'newest',                         // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -106,7 +110,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   const listing = text => ({ rev: app.rev, files: [...kept.files].map(([id, file]) => ({ id, rev: app.revs.get(id), text: text(file) })) });
 
   // ---------- a page ----------
-  async function open(label, file, handle) {
+  async function open(label, file, handle, dots = app.pixels[0]) {
     const page = await openTarget(browser.cdp), queue = [];
     const evaluate = async expression => {
       const { result, exceptionDetails: e } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -142,7 +146,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (later.length) { await sleep(60); for (const [to, event] of later) app.windows[to]?.send(event); }
     });
     await page.send('Runtime.addBinding', { name: 'toApp' });
-    await page.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: 1, mobile: false });
+    await page.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: dots, mobile: false });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: BRIDGE });
     await page.send('Page.navigate', { url: `${server.base}/app/${file}` });
     return win;
@@ -180,6 +184,10 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   }
   const buildsOn = (id, on) => { if (now(id).rev !== on) throw refused('changed', now(id)); };
   const commands = {
+    accessibility_state: () => app.config?.accessibility ?? null,   // (the settings window asks every second)
+    ask_accessibility: ({ open }) => (open ? null : app.config?.dialog ?? null),
+    desktop_pictures_state: () => app.config?.desktopPictures ?? null,
+    ask_desktop_pictures: ({ open }) => { app.picturesAsked = [...app.picturesAsked ?? [], open]; return app.config?.desktopPictures ?? null; },
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
     draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },
@@ -229,6 +237,13 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (!known(id)) throw refused('not-found');
       return onScreen(id, on, tell);
     },
+    set_hidden({ on }, tell) {
+      if (app.hidden === on) return;
+      app.hidden = on;
+      tell('settings', { type: 'paused', on });
+    },
+    set_start_with_windows: ({ on }) => (app.starts = on),
+    check_for_updates: () => app.newer,
     // (Every page but the one that changed it hears of it.)
     store_set({ key, value }, tell, from) {
       kept.store[key] = value;
@@ -247,6 +262,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       return null;
     },
   };
+  // Everyone is hidden, or shown again, from the tray.
+  app.hide = on => commands.set_hidden({ on }, (to, event) => app.windows[to]?.send(event));
   // Changed by somebody else than the settings window. What that hears comes back, to be sent when the test likes.
   app.elsewhere = (id, text) => {
     const events = [];
@@ -266,9 +283,9 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
       if (command === 'settings_attach') {
         self.ready = true;
-        return { store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
-          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: false, startWithWindows: false,
-          clickOpensByDefault: ['bit'], overFullScreenDefault: null, places: false, dock: true, accessibility: null, show: null, reveal: null, debug: true };
+        return { version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
+          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: app.hidden, startWithWindows: app.starts,
+          clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;
     });
@@ -295,7 +312,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
+        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
@@ -310,7 +327,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         tell(`overlay-${1 - i}`, { type: 'arrive', id: args.id, side: args.side === 'right' ? 'left' : 'right', at: 0.5 });
       }
       return commands[command]?.(args, tell, self.label) ?? null;
-    });
+    }, app.pixels[i]);
     await win.until('!!window.__companions && __companions.runtime.inspect.cast.every(c => c.bbox)', 'the overlay runs');
     return win;
   };

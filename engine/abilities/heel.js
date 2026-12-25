@@ -78,7 +78,7 @@ export async function patHeads(gH, gC, side) {
 }
 
 export default {
-  label: 'Cerberus at its feet',
+  label: 'Calls Cerberus',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, real = freeCerberus(me), side = sideFor(me, real ? Math.sign(real.x - me.x) || -1 : -1);
     if (!side || me.anchor?.rest === 'lean') return;

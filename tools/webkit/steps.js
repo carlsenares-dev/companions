@@ -5,6 +5,11 @@
 import { companionName } from '/ui/content.js';
 import { STRINGS } from '/ui/strings.js';
 
+// Where the same thing is in today's menu and in the new one: the menu itself, its page, and whatever scrolls in it.
+// (As preview/menu-here.js has it, but not from there: that one waits for the menu, the preview loads it at the same time, and in WebKit one
+// of the two then sometimes never gets it.)
+const isNew = new URLSearchParams(location.search).get('menu') === 'new';
+const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll, .them' : '.main, .list, .side';
 export const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 export const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 export const focusOn = key => one(`[data-focus="${key}"]`);
@@ -16,7 +21,7 @@ export const words = node => (node.getAttribute('aria-label') || node.textConten
 export function hit(node) {
   const r = node.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
   if (node === at || node.contains(at)) return true;
-  const pane = node.closest('.pop, .list, .main')?.getBoundingClientRect();
+  const pane = node.closest(isNew ? '.pop, .them, .scroll' : '.pop, .list, .main')?.getBoundingClientRect();
   return Boolean(pane) && (y < pane.top || y > pane.bottom || x < pane.left || x > pane.right) && getComputedStyle(node).pointerEvents !== 'none';
 }
 // The companions the list shows, by id.
@@ -41,7 +46,7 @@ export async function size(width, height = 744) {
   Object.assign(one('#panel').style, { width: `${width}px`, height: `${height}px` });
   await frames();
   await frames();
-  const { offsetWidth: w, offsetHeight: h } = one('.companion-settings');
+  const { offsetWidth: w, offsetHeight: h } = one(MENU);
   sure(w === width && h === height, `the menu is ${w} x ${h} px, not ${width} x ${height}`);
 }
 // Scroll bars that are always there and take room (Windows, a Mac with a mouse), or that lie over the page and take none
@@ -56,11 +61,11 @@ export async function bars(there) {
   for (const text of [`* { overflow: hidden !important; } ${rules}`, rules]) {
     barRules.textContent = text;
     document.head.append(barRules);
-    one('.main').getBoundingClientRect();
+    one(PAGE).getBoundingClientRect();
   }
   await frames();
   await frames();
-  const taken = all('.main, .list, .side').filter(pane => pane.scrollHeight > pane.clientHeight).map(pane => pane.offsetWidth - pane.clientWidth);
+  const taken = all(PANES).filter(pane => pane.scrollHeight > pane.clientHeight).map(pane => pane.offsetWidth - pane.clientWidth);
   sure(taken.every(width => width === room), `the scroll bars take ${taken.join(' and ') || 0} px, not ${room}`);
 }
 export async function scroll(node, top) {
@@ -71,7 +76,7 @@ export async function scroll(node, top) {
 // The menu in another language: its own texts, not only the language it says it has.
 export async function speak(code) {
   const text = code === 'en' ? STRINGS.find : (await (await fetch(`/i18n/${code}.json`)).json())['menu.find'];
-  const spoken = () => one('.companion-settings').lang === code && one('.search input').placeholder === text;
+  const spoken = () => one(MENU).lang === code && one('.search input').placeholder === text;
   runtime.setOptions({ language: code });
   for (let i = 0; i < 200 && !spoken(); i++) await new Promise(done => setTimeout(done, 25));
   await frames();
@@ -82,7 +87,7 @@ export async function dress(theme, colors) {
   runtime.setPreference('panel.theme', theme);
   runtime.setPreference('panel.colors', colors);
   await openAgain();
-  const { dataset } = one('.companion-settings'), { colorScheme } = getComputedStyle(one('.companion-settings'));
+  const { dataset } = one(MENU), { colorScheme } = getComputedStyle(one(MENU));
   sure(dataset.theme === theme && dataset.colors === colors && [colorScheme, 'system'].includes(theme), `the menu isn't in ${theme} ${colors}`);
 }
 export async function onScreen(ids) {
@@ -93,16 +98,16 @@ export async function onScreen(ids) {
 }
 // A new menu, as a new window would open it.
 export async function openAgain(options) {
-  const old = one('.companion-settings');
+  const old = one(MENU);
   openMenu(options);
   await frames();
-  sure(one('.companion-settings') && !old.isConnected, "the menu didn't open again");
+  sure(one(MENU) && !old.isConnected, "the menu didn't open again");
 }
 // A companion's page, chosen by the host.
 export async function openPage(id) {
   sure(panel.choose(id), `no companion “${id}”`);
   await frames();
-  sure(one('.main h1').textContent === companionName(runtime.inspect.all[id].design), `the page of “${id}” didn't open`);
+  sure(one(`${PAGE} h1`).textContent === companionName(runtime.inspect.all[id].design), `the page of “${id}” didn't open`);
 }
 // Types into the search, another text than before with another answer.
 export async function search(text) {

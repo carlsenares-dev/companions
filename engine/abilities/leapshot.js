@@ -24,7 +24,7 @@ export function leaves(me, x, y, n = 5) {
 }
 
 export default {
-  label: 'Leaps back and shoots from the air',
+  label: 'Jump shot',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

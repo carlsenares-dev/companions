@@ -83,7 +83,7 @@ async function dig(g, ground, to, ms) {
 }
 
 export default {
-  label: 'Digs into the ground',
+  label: 'Digs in',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, there = baseOf(spot);
     if (!spotPoint(me, spot)) return;

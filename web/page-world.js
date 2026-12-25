@@ -389,7 +389,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       if (!o.vis || !o.edge) continue;
       const r = o.now;
       if (o.vis.t > r.top + 0.5) continue;                       // its top is clipped away
-      const inset = Math.max(3, o.radius || 0), s = S;
+      const inset = Math.max(o.hint ? 0 : 3, o.radius || 0), s = S;   // (one the page marked itself counts to its ends: two that meet are one line)
       const span = free(o, r.left + inset, r.right - inset, r.top, s, 0, c => related(o, c));
       // Legs hanging over the edge would cover what starts just inside it (a button's label or icon
       // under a thin padding, a field), and on a control or in a link they would take its clicks: there they only stand.
@@ -640,6 +640,8 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // The id this world gives an element: its owner id, and the prefix of its surfaces' ids
     // (`${idOf(el)}:top`), for a host that wants to start a companion somewhere.
     idOf(el) { catchUp(); return el && typeof el === 'object' ? idOf(el) : null; },
+    // ... and those of everything it is in, itself first.
+    idsAround(el) { const all = []; for (catchUp(); el; el = dom.up(el)) all.push(idOf(el)); return all; },
     // The element's own opening spots, best first, by the same heading rule as discovery (including
     // large text and navigation): above a heading's letters, else the top of its box (a heading styled
     // as a box, with a background, may only have that), and the other way round for anything else.

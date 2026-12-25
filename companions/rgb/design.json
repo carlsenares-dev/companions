@@ -2,6 +2,7 @@
   "id": "rgb",
   "name": "RGB",
   "group": "Originals",
+  "kind": "color bars",
   "about": "RGB, three tiny subpixels, red, green and blue, standing together as one companion: tall thin bars with faces, Bit's little cousins, the three lights every pixel on a screen is made of. When they huddle close they glow into one white pixel, and two of them together make yellow, cyan or magenta. They scoot along together, and for far trips they split up, each taking its own way, and meet again over there in a flash of white. They do a little color-mixing dance, now and then they squabble and make up, and with Bit about they mix up Bit's own color between them. Pests get a beam of mixed light, or a dazzling flash. They sleep as three dim stripes cuddled up. Their own outfits: CMY, Pastel, Crayons and Ice pops.",
   "body": {
     "kind": "art",
@@ -85,6 +86,7 @@
     "eyes": { "style": "bead", "w": 1, "h": 3, "at": [[0, 3], [2, 3], [5, 3], [7, 3], [10, 3], [12, 3]], "color": "#1B2A40" },
     "arms": { "style": "none", "row": 6 },
     "legs": { "style": "none", "length": 0 },
+    "clothesRow": 7,
     "head": { "cols": [5, 8], "top": 0 },
     "variants": {
       "nap": {

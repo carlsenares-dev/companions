@@ -20,6 +20,7 @@ import * as fx from '../particles.js';
 import { headTop } from './ontop.js';
 import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
+import { holding } from './footing.js';
 import { inkProp, scribble, fadeInk } from './doodle.js';
 
 const AGAIN = 3 * 60000;             // at most once in this long (ms), at normal activity
@@ -45,6 +46,7 @@ export async function clipped(gN, gC) {
     await say(gN, 'Yes!', 800);
     // Up Clippy hops, and clips himself onto its top edge.
     C.anchor = null; C.moving = true; C.dest = null;
+    holding(C, N);
     if (!(await hopTo(() => { const t = headTop(N); return { x: t.x, y: t.y + CLIP * s }; }, gC))) return;
     let on = true, ok = true;
     const hold = (async () => {
@@ -82,7 +84,7 @@ export async function clipped(gN, gC) {
 }
 
 export default {
-  label: 'Clippy clips onto it',
+  label: 'Clippy helps',
   // Who it does this with (Show me brings Clippy on screen when he isn't: runtime/showme.js).
   partners: ['clippy'],
   async idle(g) {

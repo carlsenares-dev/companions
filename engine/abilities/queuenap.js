@@ -17,7 +17,7 @@ const COME = 450;                // ms one takes to zip up into its place
 const naps = new WeakMap();
 
 export default {
-  label: 'Waits in a queue',
+  label: 'Waits in line',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;

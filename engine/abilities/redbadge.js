@@ -13,7 +13,7 @@ import { cornerBadge, RED } from './cornerbadge.js';
 const MOST = 9, FIRST = 620, LAST = 130;                     // one more every so many ms, at first and at the end
 
 export default {
-  label: 'Gets a badge',
+  label: 'Red badge',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

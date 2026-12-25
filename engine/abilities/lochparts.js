@@ -45,6 +45,16 @@ function strip(l, r, rows, f) {
   return px;
 }
 
+// Which of its frames the water shows at a time.
+export const wave = (now, pace) => Math.floor(now * pace / EVERY) % FRAMES;
+
+// How much further before her the water has to reach for her head to go through it (her pixels): nothing while it's
+// well above the water or well under it.
+const wider = me => {
+  const k = me.pose.variant === 'neck' ? me.sink || 0 : 0;
+  return clamp(Math.min((k - 0.16) / 0.12, (1 - k) / 0.2), 0, 1) * (Math.ceil(me.shape.bw / 2) + 1 - HALF);
+};
+
 // Her loch as a prop: its water in front of everyone, its things behind her. It goes where she goes
 // (x and y null) or stays at x, y; `w` (0..1) is how much of it is there, `back` and `fore` how far
 // it reaches behind and before her, `pace` how fast it moves. All live.
@@ -68,7 +78,8 @@ export function lochProp(me, { things = [], ...rest } = {}) {
   loch.drawFront = now => {
     if (loch.w <= 0.02 || me.alpha <= 0) return;
     const q = at(), rows = clamp(Math.ceil(DEEP * loch.w * 1.5), 1, DEEP);
-    const px = strip(-Math.max(1, Math.round(loch.back * loch.w)), Math.max(1, Math.round(loch.fore * loch.w)) - 1, rows, Math.floor(now * loch.pace / EVERY) % FRAMES);
+    const fore = loch.x === null ? Math.max(loch.fore, HALF + wider(me)) : loch.fore;
+    const px = strip(-Math.max(1, Math.round(loch.back * loch.w)), Math.max(1, Math.round(fore * loch.w)) - 1, rows, wave(now, loch.pace));
     blit(q.face < 0 ? mirror(px) : px, q.x, q.y, me.s, now, lookOf(me));
   };
   props.add(loch);

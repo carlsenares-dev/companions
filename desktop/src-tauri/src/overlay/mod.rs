@@ -68,8 +68,9 @@ const MARGIN: f64 = 2.0;
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
 /// exactly makes Windows report a full-screen app (`SHQueryUserNotificationState` says busy,
 /// so notifications are held back); one pixel less avoids that. That row is taskbar, which the
-/// companions only stand on.
-const INSET: i32 = 1;
+/// companions only stand on. macOS has nothing of the kind, and without a Dock at the bottom they stand on the very
+/// edge of the screen, so there none is.
+const INSET: i32 = if cfg!(windows) { 1 } else { 0 };
 
 /// The cursor's moves over an overlay that ignores the mouse reach its page at most this often.
 const FEED_EVERY: Duration = Duration::from_millis(33);
@@ -86,6 +87,9 @@ pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 /// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
 const WEATHER: &str = "weather";
 const WEATHER_BALLS: &str = "weather.balls";
+/// The size of everybody on screen, and the app's own until one is chosen (desktop/app/store.js).
+const SIZE: &str = "desktop.size";
+const APP_SIZE: f64 = 3.0;
 /// Each system's default for it, or `None` where there is no switch (full screen always hides
 /// and pauses). macOS: on, since people work in full-screen apps there; Windows: no switch yet
 /// (full screen there is mostly games and videos).
@@ -93,6 +97,16 @@ const WEATHER_BALLS: &str = "weather.balls";
 pub const OVER_FULL_SCREEN_DEFAULT: Option<bool> = Some(true);
 #[cfg(not(target_os = "macos"))]
 pub const OVER_FULL_SCREEN_DEFAULT: Option<bool> = None;
+
+/// Whether an overlay's canvas has one pixel for a point where its screen has two or more, until "Extra sharp" is
+/// switched on (`app/sharp.js`). macOS: its pages are in points. On Windows they are in the monitor's own pixels
+/// (`windows::device_pixels`), and places in them can be odd ones, which half as many couldn't show evenly.
+const HALVES_CANVAS: bool = cfg!(target_os = "macos");
+
+/// Whether "Extra sharp" changes anything on one of these monitors: only then the settings window has the switch.
+fn any_fine(halves: bool, monitors: &[Monitor]) -> bool {
+    halves && monitors.iter().any(|m| m.dpr >= 2.0)
+}
 
 /// Whether the overlays stay over full-screen apps, from the saved value (if any).
 pub fn over_full_screen(saved: Option<&str>) -> bool {
@@ -160,7 +174,7 @@ pub enum Halves {
 /// - `COMPANIONS_DEBUG_COMPANIONS`: who is on screen per monitor, primary first, monitors
 ///   separated by `;` (for example `clawd,chrome,terminal,explorer;chrome`).
 /// - `COMPANIONS_POLL_MS`: how often the tracker samples the cursor (default 8 ms).
-/// - `COMPANIONS_INSET`: pixels left uncovered at each monitor's bottom edge (default 1).
+/// - `COMPANIONS_INSET`: pixels left uncovered at each monitor's bottom edge (default 1 on Windows, 0 on macOS).
 /// - `COMPANIONS_DEBUG_FPS`: another frame-rate cap than the page's 60 (for measurements).
 /// - `COMPANIONS_DEBUG_SPLIT`: `1` shows every monitor as two overlays (left and right half), or a
 ///   file path: split while that file exists (`left` or `right` in it: only that half).
@@ -273,7 +287,7 @@ pub struct Moment {
     /// The companions stay over full-screen apps ("Show over full-screen apps"), so full screen
     /// doesn't hide them.
     pub over_full_screen: bool,
-    /// The tray's Pause is on.
+    /// Everyone is hidden (`tray::set_hidden`).
     pub paused: bool,
     /// The session is locked (an app started now wouldn't know).
     pub locked: bool,
@@ -526,6 +540,8 @@ pub struct OverlayConfig {
     unit: f64,
     /// Page pixels per logical pixel: the runtime's `pixelScale` (sizes stay logical).
     pixel_scale: f64,
+    /// `HALVES_CANVAS`.
+    halves_canvas: bool,
     /// What is on this monitor (none before the first system snapshot, and on systems whose
     /// layer reports nothing yet).
     world: Option<World>,
@@ -556,7 +572,7 @@ pub struct Hint {
     pub tray: &'static str,
 }
 
-/// What a companion on the primary monitor offers once, `after_ms` after the companions appear
+/// What a companion on the primary monitor offers once in a run, `after_ms` after the companions appear
 /// (macOS: the Accessibility permission, `macos/accessibility.rs`; none elsewhere). A click on it
 /// while it says so opens the settings window at `part`. The page asks the app again when the
 /// moment comes (`offer_accessibility`), so it is never said once it's no longer wanted.
@@ -720,7 +736,7 @@ impl Overlay {
     }
 }
 
-/// Why everything is paused. The tray's Pause is the user's choice and wins: unlocking or
+/// Why everything is paused. Hiding everyone (`tray`) is the user's choice and wins: unlocking or
 /// waking never undoes it.
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 struct Pause {
@@ -770,6 +786,30 @@ impl Snowballs {
     }
 }
 
+/// The sizes a person chose, as the pages save them (desktop/app/store.js, `companion.<id>` in runtime/index.js): the one for
+/// everybody and what each companion has more or less than that. Places inside windows are measured for the smallest on screen.
+#[derive(Debug, Default)]
+struct Sizes {
+    all: Option<f64>,
+    own: BTreeMap<String, f64>,
+}
+
+impl Sizes {
+    fn set(&mut self, key: &str, value: &str) {
+        if key == SIZE {
+            self.all = value.parse().ok().filter(|s: &f64| s.is_finite() && *s > 0.0);
+        } else if let Some(id) = key.strip_prefix("companion.") {
+            let own = serde_json::from_str::<serde_json::Value>(value).ok().and_then(|v| v.get("size")?.as_f64()).unwrap_or_default();
+            self.own.insert(id.to_string(), own);
+        }
+    }
+
+    fn smallest(&self, on_screen: &[String]) -> f64 {
+        let own = on_screen.iter().map(|id| self.own.get(id).copied().unwrap_or_default());
+        self.all.unwrap_or(APP_SIZE) + own.reduce(f64::min).unwrap_or_default()
+    }
+}
+
 struct State {
     overlays: Vec<Overlay>,
     pause: Pause,
@@ -780,6 +820,7 @@ struct State {
     moved_at: Instant,
     work: work::Work,
     snowballs: Snowballs,
+    sizes: Sizes,
     cast: Cast,
     rng: Rng,
     /// The press that is down, and what is in the hand.
@@ -846,6 +887,7 @@ impl Overlays {
             moved_at: Instant::now(),
             work: work::Work::new(Instant::now()),
             snowballs: Snowballs::default(),
+            sizes: Sizes::default(),
             hand: press::Hand::default(),
             pages: 0,
             cast,
@@ -895,12 +937,18 @@ impl Overlays {
         self.shared.lock().cast.ids()
     }
 
+    /// Whether there is a monitor on which "Extra sharp" changes anything.
+    pub fn fine_screen(&self) -> bool {
+        any_fine(HALVES_CANVAS, &self.shared.lock().monitors)
+    }
+
     /// A setting changed on the page `from`: every other overlay's page applies it, and the
     /// overlays follow "Show over full-screen apps" themselves.
     pub fn stored(&self, from: &str, key: &str, value: &str) {
         {
             let mut st = self.shared.lock();
             st.snowballs.set(key, Some(value));
+            st.sizes.set(key, value);
             for o in st.overlays.iter().filter(|o| o.label != from) {
                 o.send(HostEvent::Stored { key: key.to_string(), value: value.to_string() });
             }
@@ -1100,12 +1148,18 @@ impl Overlays {
         }
     }
 
-    /// The tray's Pause: hides the companions and makes every overlay click-through until Resume.
-    pub fn set_paused(&self, paused: bool) {
+    /// Everyone is hidden (`tray::set_hidden`), and every overlay lets clicks through, until they are shown
+    /// again. The same once more changes nothing. `then` runs still under the lock, so what is told of it comes in
+    /// the order it happened.
+    pub fn set_paused(&self, paused: bool, then: impl FnOnce()) {
         let (switches, shows) = {
             let mut st = self.shared.lock();
+            if st.pause.tray == paused {
+                return;
+            }
             st.pause.tray = paused;
             let shows = self.shared.sync_pause(&mut st);
+            then();
             (self.shared.reevaluate(&mut st), shows)
         };
         self.shared.log(json!({ "kind": "paused", "paused": paused }));
@@ -1132,7 +1186,7 @@ impl Overlays {
     }
 
     /// The session was locked or unlocked, or the computer sleeps or woke. Coming back, the
-    /// overlays first get a fresh look at the desktop, then resume (unless the tray paused them).
+    /// overlays first get a fresh look at the desktop, then resume (unless everyone is hidden).
     pub fn session(&self, app: &AppHandle, event: SessionEvent) {
         self.shared.log(json!({ "kind": "session", "event": event }));
         let resuming = matches!(event, SessionEvent::Unlocked | SessionEvent::Resumed | SessionEvent::DisplayOn);
@@ -1281,9 +1335,11 @@ impl Shared {
     }
 
     /// Spots inside apps are looked for only while someone is on screen and nothing pauses
-    /// them, less often on battery: the finder hears it at once.
+    /// them, less often on battery, and measured for the smallest of them: the finder hears it at once.
     fn sync_apps(&self, st: &State) {
-        let pace = apps_pace(st.cast.ids().is_empty(), st.pause.any(), st.power.mode);
+        let on_screen = st.cast.ids();
+        self.apps.set_size(st.sizes.smallest(&on_screen));
+        let pace = apps_pace(on_screen.is_empty(), st.pause.any(), st.power.mode);
         if self.apps.set_pace(pace) {
             self.log(json!({ "kind": "apps", "pace": pace }));
         }
@@ -1574,6 +1630,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
         height: f64::from(o.area.height()) / s,
         unit: s,
         pixel_scale: o.pixel_scale(),
+        halves_canvas: HALVES_CANVAS,
         world: o.world.clone(),
         companions,
         store: parts.settings.values(),
@@ -1621,6 +1678,8 @@ fn page_regions(shared: &Shared, label: &str, which: (u64, u64, u64), regions: &
     if !o.lease.renew(which, boxes, now) || same {
         return Ok(Vec::new()); // (overtaken, or only that the page still lives)
     }
+    shared.apps.set_bodies(st.overlays.iter().flat_map(|o| o.lease.boxes()).copied().collect());
+    let o = &st.overlays[i];
     if shared.logging() && !shared.config.measure {
         // Of each companion (or thing) all its parts.
         let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
@@ -1801,6 +1860,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn places_are_measured_for_the_smallest_on_screen() {
+        let (mut sizes, both) = (Sizes::default(), ["bit".to_string(), "clawd".to_string()]);
+        assert_eq!((sizes.smallest(&[]), sizes.smallest(&both)), (APP_SIZE, APP_SIZE));
+        sizes.set("desktop.size", "5");
+        sizes.set("companion.clawd", r#"{"skin":"gold","size":-2}"#);
+        sizes.set("companion.duck", r#"{"size":-3}"#);
+        assert_eq!((sizes.smallest(&both), sizes.smallest(&both[..1]), sizes.smallest(&[])), (3.0, 5.0, 5.0));
+        // All of them larger; and what can't be read counts as nothing chosen.
+        sizes.set("companion.clawd", r#"{"size":1}"#);
+        assert_eq!(sizes.smallest(&both[1..]), 6.0);
+        sizes.set("companion.clawd", "[");
+        sizes.set("desktop.size", "big");
+        assert_eq!(sizes.smallest(&both), APP_SIZE);
+    }
+
+    #[test]
     fn a_press_somewhere_is_input_that_no_move_of_the_cursor_explains() {
         let still = Duration::from_secs(5);
         assert!(pressed_somewhere(300, still));
@@ -1841,6 +1916,29 @@ mod tests {
         // No switch (Windows for now): full screen always hides, whatever was saved.
         assert!(!over_full_screen_with(None, Some("true")));
         assert_eq!(over_full_screen(None), OVER_FULL_SCREEN_DEFAULT.unwrap_or(false));
+    }
+
+    #[test]
+    fn extra_sharp_is_for_a_screen_with_two_pixels_to_a_point() {
+        let bounds = Rect::new(0, 0, 1000, 800);
+        let screens = |dprs: &[f64]| -> Vec<Monitor> {
+            dprs.iter().map(|&dpr| Monitor { id: format!("display:{dpr}"), primary: false, bounds, work: bounds, scale: 1.0, dpr, cutouts: Vec::new() }).collect()
+        };
+        for (dprs, there) in [(&[][..], false), (&[1.0], false), (&[1.0, 1.5], false), (&[2.0], true), (&[1.0, 2.0], true), (&[3.0], true)] {
+            assert_eq!(any_fine(true, &screens(dprs)), there, "{dprs:?}");
+            assert!(!any_fine(false, &screens(dprs)), "a system whose overlays have all the pixels anyway: {dprs:?}");
+        }
+    }
+
+    #[test]
+    fn the_settings_window_knows_whether_there_is_such_a_screen() {
+        with_two_overlays("fine-screen", |parts| {
+            assert!(!parts.overlays.fine_screen());
+            parts.overlays.shared.lock().monitors[1].dpr = 2.0;
+            assert_eq!(parts.overlays.fine_screen(), HALVES_CANVAS, "plugged in later, where the overlays go by it");
+            let (config, _) = attached(parts, "overlay-0");
+            assert_eq!(serde_json::to_value(&config).unwrap()["halvesCanvas"], json!(HALVES_CANVAS));
+        });
     }
 
     /// A page that attaches to the overlay `label`: what it starts with, and what it hears from then on.
@@ -2569,6 +2667,21 @@ mod tests {
             assert_eq!((d.taken(), config.page > d.pages[0]), ([false; 2], true));
             page_regions(d.shared, "overlay-0", (config.page, config.stretch, 1), &same, Instant::now()).unwrap();
             assert_eq!(d.taken(), [true, false]);
+        });
+    }
+
+    #[test]
+    fn hiding_everyone_twice_is_hiding_them_once_and_it_is_told_in_order() {
+        with_two_overlays("hidden", |parts| {
+            let (_, heard) = attached(parts, "overlay-0");
+            let told = parts.panel.listen();
+            for on in [true, true, false, false, true] {
+                parts.overlays.set_paused(on, || parts.panel.paused(on));
+                assert_eq!((parts.overlays.is_paused(), parts.overlays.moment().paused), (on, on));
+            }
+            assert_eq!(*told.lock().unwrap(), [true, false, true].map(|on| json!({ "type": "paused", "on": on })));
+            let page: Vec<Value> = only(&heard, &["pause", "resume"]).iter().map(|event| event["type"].clone()).collect();
+            assert_eq!(page, ["pause", "resume", "pause"]);
         });
     }
 

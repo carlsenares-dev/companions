@@ -15,7 +15,7 @@ const FAR = 13;                  // it leaps from this far off, its pixels
 const TAPS = 8;
 
 export default {
-  label: 'Stomps on it in its socks',
+  label: 'Sock stomp',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);

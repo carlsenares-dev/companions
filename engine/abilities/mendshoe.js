@@ -23,7 +23,7 @@ const RAISED = [Math.PI * 0.6, Math.PI * 0.2], STRUCK = [Math.PI * 0.6, Math.PI 
 const SPARKS = ['#FFF6C8', '#FFD23F', '#FFFFFF'];
 
 export default {
-  label: 'Mends a shoe',
+  label: 'Fixes shoe',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (!me.anchor || me.anchor.rest === 'lean') return;

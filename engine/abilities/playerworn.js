@@ -26,7 +26,7 @@
 // The body has to be the skin import's (the "player" plan, engine/plans.js): 8 wide, a big head on a short body.
 
 import { clockNow } from '../clock.js';
-import { env, clamp, rand } from '../core.js';
+import { env, density, clamp, rand } from '../core.js';
 import { toLab } from '../color.js';
 import { mainColors } from '../maincolors.js';
 import { evilLook } from '../skins.js';
@@ -172,7 +172,7 @@ export function drawPiece(me, set, piece, x, y, { rot = 0, size = 1, alpha = 1, 
   ctx.globalAlpha = a * alpha;
   if (!rot && size === 1) blit(px, Math.round(x - mx * s), Math.round(y - my * s), s, clockNow(), look);
   else {
-    const dpr = window.devicePixelRatio || 1, w = c1 - c0, h = r1 - r0;
+    const dpr = density(), w = c1 - c0, h = r1 - r0;
     spare.width = Math.ceil(w * s * dpr); spare.height = Math.ceil(h * s * dpr);
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
     pen.clearRect(0, 0, w * s, h * s);

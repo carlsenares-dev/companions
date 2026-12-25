@@ -13,7 +13,8 @@
 //
 // ROW: { as, several, on: [id], waits: [{ id, needs }], own: [id], tiles: [TILE], opens }
 //   as        its place in "moves": walk, hop, travel, sleep, attack, idle or pointer, or "fly": how one that floats looks on its
-//             way. Only an animation somebody made can be picked there         several: more than one can be on
+//             way, or "dance". Only an animation somebody made can be picked in those two (the ready dances are everybody's, so
+//             "dance" has no tiles)         several: more than one can be on
 //   on        what it does now       waits: what was picked and doesn't fit       opens: one that is on, or waits, is behind "More"
 //   own       the animations somebody made that are picked there (own-moves.js has all there is about them). While one plays, none of
 //             the tiles is on where only one can be
@@ -28,12 +29,13 @@ import { NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { isMadeId } from '../../engine/made-name.js';
 import { SOME } from '../../engine/made-source.js';
+import { SWITCHED, isSwitched } from '../../engine/play-moments.js';
 import { GENERAL } from '../film-moves.js';
 import { pickMove } from '../source.js';
 import { nameOnStage } from '../stage-name.js';
 
 export const MOODS = ['calm', 'funny', 'magic'], MOST = 12;   // (MOST: as many as picksOf in engine/made-source.js keeps)
-const MOMENTS = ['walk', 'hop', 'fly', 'travel', 'sleep', 'attack', 'idle', 'pointer'], SEVERAL = new Set(SOME), GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
+const MOMENTS = ['walk', 'hop', 'fly', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'], SEVERAL = new Set([...SOME, ...SWITCHED]), GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
 export const UP = MADE_DEFAULTS.floats.travel[0];              // the way one that floats has by itself
 export const placesOf = kind => MOMENTS.filter(as => !(kind === 'floats' ? GROUND : AIR).has(as));
 
@@ -86,7 +88,7 @@ export function momentsOf(source, design, table = MADE_MOVES) {
 
 // The Show me key (runtime/showme.js) that plays a move, or an animation somebody made for that moment.
 export function keyOf(as, id) {
-  if (as === 'idle' && isMadeId(id)) return nameOnStage(id);
+  if (isSwitched(as) && isMadeId(id)) return nameOnStage(id);
   if (as === 'walk') return 'near';
   if (as === 'fly') return 'far';
   if (as === 'hop') return 'hop';

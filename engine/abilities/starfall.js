@@ -93,7 +93,7 @@ async function asStar(g, spot, end, from) {
 }
 
 export default {
-  label: 'Falls like a star',
+  label: 'Falling star',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

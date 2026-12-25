@@ -143,7 +143,7 @@ export async function voyage([g, gF]) {
     pulse(F, 'squash');
     await wait(180, gF);
     F.anchor = null; F.moving = true; F.dest = null;
-    riding = holding(F);
+    riding = holding(F, me);
     const [sea, seaF] = asLongAs([g, gF], riding);          // (the trip is over when somebody else puts the friend somewhere)
     await hopTo(() => lookout(me), seaF);
     const ride = () => { const at = lookout(me); F.x = at.x; F.y = at.y; F.rot = me.rot * 0.7; };
@@ -251,7 +251,7 @@ const mate = me => cast.filter(o => free(me, o) && o.shapes.normal.bw <= 16 && o
   .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
 
 export default {
-  label: 'Goes to sea with a friend',
+  label: 'Boat trip',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -7,7 +7,7 @@ import { dish, dishAt, waterOf } from './kappadish.js';
 import { drops } from './water.js';
 
 export default {
-  label: 'Walks without spilling a drop',
+  label: 'Careful walk',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();    // already there

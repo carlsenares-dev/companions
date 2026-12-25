@@ -6,8 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lands, weather, field as snow, SNOW, forSeeds, between, oneOf, someWindows, beginning, SECOND, MINUTE, ASKED, S } from './lib/snow-lands.mjs';
+import { slopesOf } from '../engine/weather/ends.js';
 
-const { hills: { steep, still }, melting: { lies, melts }, windows: { hangs } } = SNOW, WIDE = { w: 1500, h: 700 }, AT = beginning(5), NEAR = 0.05;
+const { hills: { steep, still }, melting: { lies, melts }, windows: { hangs } } = SNOW, WIDE = { w: 1500, h: 700 }, AT = beginning(5), NEAR = 0.05, { rests: slope } = slopesOf(SNOW);
 const A = [40, 200, 1240, 600], B = [400, 100, 700, 500], BOTH = { a: A, b: B }, ALONE = { a: A };
 const sum = list => list.reduce((all, v) => all + v, 0);
 
@@ -87,12 +88,18 @@ for (const [when, ms, near] of WHEN) {
     later([page, twin], after => alike(line(page), line(twin), `uncovered for ${after} ms`, near));
   });
 
-  test(`made wider or narrower ${when}, on either side: what was there stays, what is new is bare`, () => {
+  test(`made wider or narrower ${when}, on either side: what was there stays, what is new is bare, and where it was cut off it slides down to the end`, () => {
     const [l, t, r, b] = A, sizes = { 'wider on the right': [l, t, r + 200, b], 'wider on the left': [l - 30, t, r, b], 'narrower on the right': [l, t, r - 400, b], 'narrower on the left': [l + 500, t, r, b], 'narrower on both': [l + 300, t, r - 300, b] };
     for (const [size, to] of Object.entries(sizes)) for (const slowly of [false, true]) {
       const page = snowed(ALONE, { ms }), twin = snowed(ALONE, { ms: ms + (slowly ? 1000 : 0) }), what = `${size}${slowly ? ', dragged' : ''}`;
       if (slowly) drags(page, part => ({ a: A.map((v, i) => Math.round(v + (to[i] - v) * part)) }), 60); else see(page, { a: to });
-      later([page, twin], after => alike(line(page), line(twin), `${what}, ${after} ms later`, near));
+      // (Near a new end it only gets lower: tools/weather-ends.test.mjs. Further in than such a slope can go nothing changes.)
+      const { first, n } = page.heap('a'), cut = [to[0] > l + S ? first : -Infinity, to[2] < r - S ? first + n - 1 : Infinity], far = at => Math.min(at - cut[0], cut[1] - at);
+      later([page, twin], after => {
+        const now = line(page), were = line(twin), which = `${what}, ${after} ms later`;
+        alike(new Map([...now].filter(([at]) => far(at) >= slope.length)), were, which, near);
+        for (const [at, high] of now) if (far(at) < slope.length) assert.ok(high <= were.get(at) + near && (after < 2 * SECOND || high <= slope[far(at)] + near), `${which}: ${high} on column ${at}, ${far(at)} from the end, before ${were.get(at)}`);
+      });
       // And back again: what was cut off is gone, and beside it only slides what stands steeply now.
       const kept = line(page);
       see(page, ALONE); rests(page, 2 * MINUTE);
@@ -118,6 +125,37 @@ test('put away and back again, on the same place or another, and pulled half off
   const left = line(page);
   assert.ok(all(left) > 5 && all(left) < all(shook) + 1e-6);
   rests(page, 5 * MINUTE); nothingGrew(line(page), left, 'and back');
+});
+
+// The number of the column that lies there now: the same snow has the same number.
+const columnAt = (page, x, { first, x0 } = page.heap('a')) => first + Math.floor((x - x0) / S + 0.01);
+test('dragged over a side of the screen, where its edge is cut off, and back: nothing grows, and what is on it stays where it is on it', () => {
+  for (const x of [-700, 900]) for (const steps of [30, 1]) {
+    const what = `${x} in ${steps}`, page = snowed(ALONE, { ms: 10 * MINUTE, cut: true }), had = page.heap('a').n, at = (x < 0 ? A[2] : A[0]) - Math.sign(x) * 200, one = columnAt(page, at);
+    let before = line(page);
+    for (const [way, there] of [['off', part => x * part], ['and back', part => x - x * part]]) {
+      drags(page, part => ({ a: shift(A, there(part)) }), steps);
+      const now = line(page);
+      assert.ok(way === 'off' ? now.size < had : now.size === had, `${what}, ${way}: ${now.size} columns of ${had}`);
+      assert.ok(all(now) > 5, `${what}, ${way}: with snow on it`);
+      assert.equal(columnAt(page, at + there(1)), one, `${what}, ${way}: the same snow in the same place on it`);
+      for (const [c, high] of now) assert.ok(high <= (before.get(c) ?? 0) + NEAR, `${what}, ${way}: ${high} on column ${c}, not ${before.get(c) ?? 0}`);
+      rests(page, 5 * MINUTE); nothingGrew(line(page), now, `${what}, ${way}, and left there`);
+      before = line(page);
+    }
+  }
+});
+
+test('past the right side of the screen, made larger or smaller by its upper left corner: its snow stays where it is on the screen', () => {
+  const out = [700, 200, 1900, 600];
+  for (const [dx, dy] of [[-200, -60], [200, 60], [-200, 0], [200, 0]]) {
+    const page = snowed({ a: out }, { ms: 10 * MINUTE, cut: true }), before = line(page), one = columnAt(page, 1200);
+    see(page, { a: [out[0] + dx, out[1] + dy, out[2], out[3]] });
+    const now = line(page);
+    assert.equal(columnAt(page, 1200), one, `by ${dx}, ${dy}`);
+    assert.ok(all(now) > 5);
+    for (const [c, high] of now) assert.ok(high <= (before.get(c) ?? 0) + NEAR, `by ${dx}, ${dy}: ${high} on column ${c}, not ${before.get(c) ?? 0}`);
+  }
 });
 
 // (As macOS's Stage Manager does it: whatever goes to the strip at the side is gone at once, and what comes from there appears small and grows to its size in half a second.)
@@ -309,8 +347,8 @@ test('when it snows again it lies there like anywhere else: half an hour later o
   }
 });
 
-test('a page that begins after the shower has no snow, and one that begins in it has it on the windows as they are', async () => {
-  for (const [since, some] of [[3 * MINUTE, true], [7 * MINUTE, false]]) {
+test('a page that begins in a shower somebody asked for, or after it, has its snow on the windows as they are, for as long as that lies', async () => {
+  for (const [since, some] of [[3 * MINUTE, true], [7 * MINUTE, true], [40 * MINUTE, true], [61 * MINUTE, false]]) {
     const page = await weather(ALONE, WIDE);
     try { page.set({ started: page.wall - since }); page.play(SECOND); assert.equal(page.sum('a') > 50, some, `${page.sum('a')} units, ${since} ms after it began`); } finally { page.close(); }
   }
@@ -350,7 +388,9 @@ test('on a window that was opened after the shower what falls there stays where 
   assert.ok(fell > 15 && Math.abs(sum(inside(line(page), at - 12, at + 13)) - fell) < 1e-6 && Math.abs(all(line(page)) - fell) < 1e-6, `${sum(inside(line(page), at - 12, at + 13))} of ${fell} units there`);
 });
 
-test('whatever windows do one after the other: between two of them nothing is lost, nothing grows, and it comes to rest', () => forSeeds('dry', Number(process.env.MANY ?? 40), (random, seed) => {
+// What went over the ends of its edge since the last time, or is about to.
+const over = (page, owner, gone) => sum(gone.filter(({ off }) => off === owner).map(({ units }) => units)) + sum((page.heap(owner).slides ?? []).map(({ owed }) => owed));
+test('whatever windows do one after the other: between two of them nothing is lost but what slides over a new end, nothing grows, and it comes to rest', () => forSeeds('dry', Number(process.env.MANY ?? 40), (random, seed) => {
   let windows = someWindows(random, 3, WIDE);
   const page = snowed(windows, { minutes: between(random, 1, 6), ms: 4 * MINUTE, at: beginning(seed), bottom: seed % 2 === 0, notch: seed % 3 ? null : [600, 30, 800, 30] });
   for (let i = 0; i < 25; i++) {
@@ -361,12 +401,15 @@ test('whatever windows do one after the other: between two of them nothing is lo
     else windows = { ...windows, [`w${3 + i}`]: Object.values(someWindows(random, 1, WIDE))[0] };
     windows = Object.fromEntries(Object.entries(windows).map(([name, box]) => [name, box.map(Math.round)]));
     see(page, windows); page.now += 300; page.sync();
-    const before = new Map([...page.field.heaps.keys()].map(owner => [owner, line(page, owner)]));
+    snow.goneOver(page.field);
+    const before = new Map([...page.field.heaps.keys()].map(owner => [owner, line(page, owner)])), owed = new Map([...before.keys()].map(owner => [owner, over(page, owner, [])]));
     rests(page, oneOf(random, [250, 5 * SECOND, 40 * SECOND]));
+    const gone = snow.goneOver(page.field);
     for (const [owner, was] of before) {
-      const now = line(page, owner), what = `after ${i + 1} changes, on ${owner}`;
-      assert.ok(Math.abs(all(now) - all(was)) <= 1e-6 * (1 + all(was)), `${what}: ${all(was)} units, then ${all(now)}`);
-      nothingGrew(now, was, what);
+      const now = line(page, owner), what = `after ${i + 1} changes, on ${owner}`, slid = over(page, owner, gone) - owed.get(owner);
+      assert.ok(Math.abs(all(now) + slid - all(was)) <= 1e-6 * (1 + all(was)), `${what}: ${all(was)} units, then ${all(now)}, and ${slid} went over its ends`);
+      // (What was sliding when its end went elsewhere lies there again, spread over nine columns.)
+      nothingGrew(now, was, what, NEAR + owed.get(owner) / 9);
     }
   }
   rests(page, 3 * MINUTE);

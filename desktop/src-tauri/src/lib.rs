@@ -188,12 +188,14 @@ pub fn run() {
             panel::settings_attach,
             panel::settings_sent,
             panel::set_on_screen,
+            panel::set_hidden,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
             installed::installed_apps,
             installed::installed_app_icon,
             panel::open_source,
+            panel::check_for_updates,
             panel::show_me,
             #[cfg(target_os = "macos")]
             macos::accessibility::accessibility_state,
@@ -201,6 +203,10 @@ pub fn run() {
             macos::accessibility::ask_accessibility,
             #[cfg(target_os = "macos")]
             macos::accessibility::offer_accessibility,
+            #[cfg(target_os = "macos")]
+            macos::desktop_pictures::desktop_pictures_state,
+            #[cfg(target_os = "macos")]
+            macos::desktop_pictures::ask_desktop_pictures,
         ])
         .setup(move |app| {
             // macOS: no Dock icon and no menu bar of its own, like any menu bar app (the bundle's
@@ -238,6 +244,8 @@ pub fn run() {
             }
             // Where companions go, before anything is looked at.
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
+            #[cfg(target_os = "macos")]
+            macos::desktop_pictures::start(&opened.settings);
             app.manage(opened.settings);
             app.manage(made);
             app.manage(drafts);
@@ -249,7 +257,7 @@ pub fn run() {
                 return Ok(());
             }
             // macOS: a while after the companions appear, one offers the Accessibility permission
-            // (spots inside apps), once and only while it isn't given.
+            // (spots inside apps), only while it isn't given: once, and once more for each time it is lost.
             #[cfg(target_os = "macos")]
             if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()).filter(|_| !overlays.stays_behind()) {
                 overlays.offer_once(offer);

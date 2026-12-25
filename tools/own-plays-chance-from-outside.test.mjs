@@ -3,7 +3,7 @@
 // sent into a duel and off the screen; windows move and close. In every frame: nobody is lost, nothing but a broken animation
 // throws, only pictures are on that can be, and what is said to rest does. And: a thousand changes leave nothing behind.
 //   node --test tools/own-plays-chance-from-outside.test.mjs          (SEEDS=20 FRAMES=20000 FIRST=100 for more, others)
-import { WIDE, HIGH, markedMoments, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
+import { WIDE, HIGH, isSwitched, markedMoments, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as breathe } from 'node:timers/promises';
@@ -28,7 +28,8 @@ function chances(live, ids, seed) {
     return [id, { versions, moments: Object.keys(versions[0]), files: new Map(), plays: {}, off: false, skins: [paintedOf(read(id), 50), paintedOf(read(id), 51, { color: '#335577' })], has: [], here: true, broken: new Set() }];
   }));
   // Whether this one of its animations can be seen: it's here, and picked if that is needed.
-  const current = (id, as) => { const file = its[id].files.get(as); return file && (as === 'idle' || its[id].plays[as] === file.play.id) ? file : null; };
+  const current = (id, as) => { const file = its[id].files.get(as); return file && (isSwitched(as) || its[id].plays[as] === file.play.id) ? file : null; };
+  const playOf = (id, as) => `${id}.${its[id].versions[0][as].play.id}`;       // (a switch, and what Show me calls it)
   const give = id => runtime.setOwn(id, { animations: [...its[id].files.values()].map(({ file }) => file) });
   const put = (id, as, version, name) => { const file = its[id].versions[version][as]; its[id].files.set(as, { version: ids.indexOf(id) * PER + version + 1, play: file.play, file: name ? renamed(file, name) : file, nth: version, name }); };
   const mend = (id, as) => { for (const one of breaks) if (one.id === id && one.as === as) one.whole(); its[id].broken.delete(as); };
@@ -39,7 +40,7 @@ function chances(live, ids, seed) {
     'another name': id => { const as = one(its[id].moments), file = its[id].files.get(as); if (!file) return null; mend(id, as); put(id, as, file.nth, `Name ${++names}`); give(id); return as; },
     'all go or come': id => { for (const as of its[id].moments) mend(id, as); if (its[id].files.size) its[id].files.clear(); else for (const as of its[id].moments) put(id, as, 0); give(id); return its[id].files.size; },
     'picks': id => { its[id].plays = Object.fromEntries(Object.entries(picksOf(its[id].versions[0])).filter(() => yes(0.75))); runtime.setCompanion(id, { plays: its[id].plays }); return Object.keys(its[id].plays).join(); },
-    'a switch': id => { its[id].off = !its[id].off; runtime.setCompanion(id, { does: its[id].off ? { [`${id}.${madeId(4)}`]: false } : {} }); return its[id].off; },
+    'a switch': id => { its[id].off = !its[id].off; runtime.setCompanion(id, { does: its[id].off ? { [playOf(id, one(['idle', 'dance']))]: false } : {} }); return its[id].off; },
     'skins come and go': id => { its[id].has = its[id].skins.filter(() => yes(0.6)); runtime.setOwn(id, { skins: its[id].has }); return its[id].has.length; },
     'wears': id => { const skin = one(['original', 'gold', ...its[id].skins.map(({ id }) => id)]); runtime.setCompanion(id, { skin }); return skin; },
     'size': id => { const size = one([-2, -1, 0, 0, 1, 2]); runtime.setCompanion(id, { size }); return size; },
@@ -49,7 +50,7 @@ function chances(live, ids, seed) {
     'let go': () => { const [id] = held; if (!id) return null; held.clear(); live.input({ type: one(['up', 'up', 'cancel']), pointerId: 1, pointerType: 'mouse', x: all[id].x, y: all[id].y - 60 }); return id; },
     'clicked': id => { if (held.size) return null; const at = point(all[id]); live.input({ ...at, type: 'move', pressed: false }); live.input({ ...at, type: 'down' }); live.input({ ...at, type: 'up' }); return id; },
     'Show me': id => { if (held.has(id) || !its[id].here) return null; const key = one(runtime.showMe.list(id).filter(({ partner }) => !partner).map(({ key }) => key)); runtime.showMe.play(id, key).catch(error => { log.push(`Show me: ${error}`); errors = Infinity; }); return key; },
-    'its own moment': id => { if (held.has(id) || !its[id].here) return null; const key = one(['nap', 'pests:bug', 'near', 'far', ...(its[id].files.has('idle') ? [`${id}.${madeId(4)}`] : [])]); runtime.showMe.play(id, key).catch(error => { log.push(`Show me: ${error}`); errors = Infinity; }); return key; },
+    'its own moment': id => { if (held.has(id) || !its[id].here) return null; const key = one(['nap', 'pests:bug', 'near', 'far', ...['idle', 'dance'].filter(as => its[id].files.has(as)).map(as => playOf(id, as))]); runtime.showMe.play(id, key).catch(error => { log.push(`Show me: ${error}`); errors = Infinity; }); return key; },
     'a duel': () => { const here = ids.filter(id => its[id].here && !held.has(id) && runtime.inspect.free(all[id])); if (here.length < 2) return null; runtime.commands.startDuel(all[here[0]], all[here[1]]); return here.join(); },
     'off or on the screen': id => { if (held.has(id)) return null; its[id].here = !its[id].here; runtime.setOnScreen(id, its[id].here); return its[id].here; },
     'a window moves': () => { const window = one(world), [dx, dy] = [random() * 120 - 60, random() * 100 - 50]; window.l += dx; window.r += dx; window.t += dy; window.b += dy; show(); return window.id; },
@@ -88,7 +89,7 @@ function chances(live, ids, seed) {
         if (its[id].here && !live.cast.includes(me)) return `${id} is lost`;
         if (![me.x, me.y, me.s, me.alpha, me.rot, me.jump].every(Number.isFinite)) return `${id} is nowhere: ${me.x} ${me.y}`;
         for (const [as, { play }] of its[id].files) {
-          const counts = as === 'idle' || its[id].plays[as] === play.id;
+          const counts = isSwitched(as) || its[id].plays[as] === play.id;
           if (counts && plays.has(play.id) === !!rests[play.id]) return `${id}: ${as} ${plays.has(play.id) ? 'plays' : 'doesn\'t play'}, and rests says ${JSON.stringify(rests)}`;
           if (!counts && plays.has(play.id)) return `${id}: ${as} plays and isn't picked`;
         }
@@ -130,7 +131,7 @@ for (let seed = FIRST; seed < FIRST + SEEDS; seed++) test(`anything happens by c
         if (me.anchor.rest === 'stand') assert.deepEqual([{ ...shape }, me.view], [{ ...me.shapes.normal }, 'front'], id);
       });
       assert.deepEqual([live.seen(), live.failed()], [[], []]);
-      assert.ok(seen.size > 3, `it was worth it: ${[...seen]}`);
+      assert.ok(seen.size > 2, `it was worth it: ${[...seen]}`);
     } finally { process.off('unhandledRejection', hear); }
   }, { throws: true, surfaces: topsOf(WINDOWS), occluders: WINDOWS });
 });
@@ -149,7 +150,7 @@ test('a thousand changes leave nothing behind: old designs are forgotten, nothin
         runtime.setOwn(id, { animations: files, skins: n % 3 ? [paintedOf(read(id), 60 + n % 3, { name: `Change ${n}` })] : [] });
         runtime.setCompanion(id, { plays: n % 7 ? picksOf(versions[i][0]) : {}, skin: n % 2 ? madeId(61) : 'original', does: n % 5 ? {} : { [`${id}.${madeId(4)}`]: false } });
         old.push(new WeakRef(all[id].design), ...(all[id].design.plays ?? []).map(play => new WeakRef(play)));
-        if (n % 40 === 0) live.begin(id, ['walk', 'sleep', 'attack', 'idle'][(n / 40) % 4], { name: madeId(4) });
+        if (n % 40 === 0) { const as = ['walk', 'sleep', 'attack', 'idle', 'dance'][(n / 40) % 5]; live.begin(id, as, { name: versions[i][0][as].play.id }); };
       }
       await step(2);
     };

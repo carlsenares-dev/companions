@@ -22,6 +22,7 @@
 
 import { MADE_MOVES, MADE_DEFAULTS } from './made-moves.js';
 import { cleanName, isMadeId } from './made-name.js';
+import { LONGEST, MOMENTS, isSwitched } from './play-moments.js';
 import { isPicture, roundMs } from './play-pictures.js';
 import { armOf, armsKind, eachArm, fitsArm } from './arms.js';
 import { drawingOf } from './drawings.js';
@@ -63,8 +64,9 @@ export const NAMES = {
   items: ['drink', 'file', 'swordUp', 'swordDiag', 'swordForward', 'berries', 'disc'],     // props.js
   arms: ['side', 'down', 'hold', 'reach', 'up', 'head', 'crossed', 'forward'],             // rig.js
   actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer', 'weather',   // catalog.js
-    'nap', 'bed', 'party.host', 'party.join', 'basketball.throw', 'basketball.catch', 'fight.duel', 'fight.evil',
-    'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse'],
+    'nap', 'bed', 'party.host', 'party.join', 'fight.duel', 'fight.evil',
+    'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse',
+    'basketball.throw', 'basketball.catch'],                                               // (no switches any more: in "does" they pass and mean nothing)
 };
 const LIMBS = ['arms', 'hands', 'legs', 'feet', 'armsR', 'handsR'];   // the colors of limbs, beside the letters (arms.js: the right arm's own)
 
@@ -472,7 +474,7 @@ function shapes(value, c) {
     ...Object.fromEntries([...all(SHAPES.front, art), ...all(SHAPES.side, turned)]), sideLie: core(near(turned)) })(value, c);
 }
 const TOP = object({
-  id: ours(value => (isKey(value) ? value : WRONG)), group: ours(name), name: need(name), about: text(1200),
+  id: ours(value => (isKey(value) ? value : WRONG)), group: ours(name), kind: ours(name), name: need(name), about: text(1200),
   outfits: names(oneOf(['head', 'body']), 2), does: map((key, c) => NAMES.actions.includes(key) || c.can.has(key), flag, 64), bed: flag,
   fight: object({ hits: (value, c) => { const got = row(whole(1, 9), whole(1, 9))(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }, tempo: number(0.5, 1.5), ultra: ours(move()), fall: ours(move()) }),
   clothes: ours(map(isKey, name, 8)), blocks: ours(map(isKey, name, 8)), babies: ours(flag), evil: ours(object({ colors: SKIN_COLORS, eyes: object({ white: eyeTint, iris: eyeTint }) })), winter: ours(SEASON),
@@ -560,7 +562,7 @@ const PICTURE = { art: need(ART), arms: need(only(false)), legs: need(NOTHING), 
 const PICTURES = { front: object(PICTURE, { drawn: true }), side: object({ ...PICTURE, tail: need(only(false)) }, { drawn: true }) };
 const ONLY_IN = { stride: 'walk', times: 'idle', hit: 'attack' };
 const PLAY = object({
-  id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(['walk', 'fly', 'sleep', 'attack', 'idle'])), view: need(oneOf(['front', 'side'])),
+  id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(MOMENTS)), view: need(oneOf(['front', 'side'])),
   back: core(value => (typeof value === 'boolean' ? value : WRONG)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
   steps: need(list(row(value => (typeof value === 'string' && isPicture(value) ? value : WRONG), MS), LIMITS.pictures, 1)),
 }, { then: fitPlay });
@@ -571,7 +573,7 @@ function fitPlay(play, c) {
   if (!numbers.every(n => /^(0|[1-9]\d?)$/.test(n) && n < LIMITS.pictures)) return WRONG;
   for (const [key, one] of Object.entries(ONLY_IN)) if (as === one ? play[key] === undefined : play[key] !== undefined) { if (as === one) return WRONG; c.note('dropped', key); delete play[key]; }
   if ((as === 'walk' || as === 'fly') && steps.length < 2) return WRONG;
-  if ((as === 'idle' && play.times * roundMs(play) > 20000) || (as === 'attack' && (play.hit >= steps.length || roundMs(play) > 10000))) return WRONG;
+  if ((as === 'attack' && play.hit >= steps.length) || (play.times ?? 1) * roundMs(play) > (LONGEST[as] ?? Infinity)) return WRONG;
 }
 
 // Its body without the pictures: [the body, { front, side } with the pictures by name]. They are read once it's known
@@ -616,7 +618,7 @@ export function cleanPlays(input, pictures, body, c) {
       const start = c.notes.length, got = c.within('*', read, value), leave = code => { c.notes.length = start; c.note(code, '*'); if (isObject(value)) gone.add(value.id); };
       if (got === WRONG) { leave('wrong'); continue; }
       const { play: { id, as, view }, looks } = got, more = Object.keys(looks).length;
-      if (out.filter(({ play }) => play.as === as).length >= (as === 'idle' ? 12 : 1) || count[view] + more > LIMITS.looks) { leave('limit'); continue; }
+      if (out.filter(({ play }) => play.as === as).length >= (isSwitched(as) ? 12 : 1) || count[view] + more > LIMITS.looks) { leave('limit'); continue; }
       had.add(id); count[view] += more; out.push(got);
     }
   });

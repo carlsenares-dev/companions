@@ -59,7 +59,7 @@ export async function filed(gs) {
     const back = placeOn(baseOf(F.anchor), F.x, F.y);              // (where they stood)
     F.moving = true;
     // (It's over for both when somebody else puts them somewhere. As long as they're down in it, they go where it goes.)
-    const held = holding(F);
+    const held = holding(F, me);
     [g, gF] = asLongAs([g, gF], () => { if (held() && F.sink > 0) inside(); return out || held(); });
     pulse(F, 'squash');
     await wait(140, gF);
@@ -103,7 +103,7 @@ export async function filed(gs) {
       ctx.restore();
     } };
     props.add(hat);
-    const top = () => F.y - F.jump + (F.sink > 0 ? F.sink * (F.shape.bh + F.shape.leg) * F.s : 0) + (F.rig ? F.rig.hatTop : -(F.shape.bh + F.shape.leg)) * F.s + (low ? 1 : 2) * s;
+    const top = () => F.y - F.jump + (F.sink > 0 ? F.sink * (F.shape.bh + F.shape.leg) * F.s : 0) + (F.rig ? F.rig.hatTop : -(F.shape.bh + F.shape.leg)) * F.s + (low ? 0 : 2) * s;    // (on top of a low one, whose eyes are right up there)
     shade.on = () => ({ x: F.x, y: top() });
     await animate(300, gF, t => { F.sink = lerp(whole, peek, t); });
     await wait(450, gF);
@@ -207,7 +207,7 @@ async function itself(g) {
 }
 
 export default {
-  label: 'Files a friend away',
+  label: 'Packs friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

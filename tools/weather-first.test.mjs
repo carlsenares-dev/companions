@@ -1,5 +1,5 @@
-// How soon there is something to do in the snow as it really falls and lies, in drifts with little of it at first: the first snowball, a snowman, one made of flakes where none can
-// lie, and what a Show me has. In the real runtime with the real snow.   node --test tools/weather-first.test.mjs
+// How soon there is something to do in the snow as it really falls and lies, in drifts with little of it at first: the first snowball, a snowman, neither where no snow can
+// be seen, and what a Show me has. In the real runtime with the real snow.   node --test tools/weather-first.test.mjs
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { snowballDesk } from './lib/snowball-desk.mjs';
@@ -7,7 +7,7 @@ import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
-const S = 4, SECOND = 1000, { offers, building } = SNOW_WEATHER, WINDOWS = [[60, 760, 520, 800], [820, 1540, 380, 700]], FULL = [[0, 1600, 0, 880]], HALF = [[0, 800, 0, 880]];                        // (down to the floor, on which companions stand)
+const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, { building } = SNOW_WEATHER, WINDOWS = [[60, 760, 520, 800], [820, 1540, 380, 700]], FULL = [[0, 1600, 0, 880]], HALF = [[0, 800, 0, 880]];                        // (down to the floor, on which companions stand)
 building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); });
@@ -16,18 +16,24 @@ const page = async (who, more = {}) => { await desk?.close(); desk = null; retur
 const lying = () => WINDOWS.some(([l, r], i) => { for (let x = l + 2; x < r; x += S) if (desk.depth(x, i) > 0) return true; return false; });
 const under = me => (me.anchor ? hooks.weather?.depthAt?.(me.anchor.ledge, me.x) ?? 0 : 0);
 
-test('within 90 seconds of the first snow that lies there is a snowball, with companions about or none that is free', async () => {
-  for (const seed of ['a', 'b', 'c', 'd']) for (const alive of [true, false]) {
-    await page(['clawd', 'bit'], { seed, alive });
+test('within 90 seconds of the first snow that lies somebody holds a snowball out; with nobody free there is none', async () => {
+  for (const seed of ['a', 'b', 'c', 'd']) {
+    await page(['clawd', 'bit'], { seed, alive: true });
     desk.snows({ bottom: false });                         // (as it is for whoever hasn't touched that switch)
     desk.world.place('clawd', 'w0:top', 300); desk.world.place('bit', 'w1:top', 1200);
     let first = null;
     while (!desk.ball()) {
       await desk.play(500); desk.world.touch();
       if (first === null && lying()) first = desk.world.now;
-      assert.ok(first === null || desk.world.now - first < 90 * SECOND, `${seed}, ${alive ? 'about' : 'at rest'}: none after 90 s`);
+      assert.ok(first === null || desk.world.now - first < 90 * SECOND, `${seed}: none after 90 s`);
     }
+    assert.equal(desk.ball().state, 'offered');
   }
+  await page(['clawd', 'bit'], { seed: 'a' });
+  desk.snows({ bottom: false });
+  desk.world.place('clawd', 'w0:top', 300); desk.world.place('bit', 'w1:top', 1200);
+  for (const end = desk.world.now + 180 * SECOND; desk.world.now < end;) { await desk.play(500); desk.world.touch(); assert.equal(desk.ball(), null); }
+  assert.ok(lying());
 });
 
 test('after a hundred seconds of snow two on a window can build a snowman, and not sooner', async () => {
@@ -35,7 +41,7 @@ test('after a hundred seconds of snow two on a window can build a snowman, and n
   for (const seed of ['a', 'b', 'c', 'd']) {
     await page(['clawd', 'bit'], { seed });
     desk.world.place('clawd', 'w0:top', 350); desk.world.place('bit', 'w0:top', 470);
-    const builds = () => hooks.weather.builds(desk.me('clawd'), desk.me('bit'), true);
+    const builds = () => hooks.weather.builds(desk.me('clawd'), desk.me('bit'), 'any');
     const from = desk.world.now;
     await desk.play(100);
     desk.world.pass(building.first - 4 * SECOND); await desk.play(200);
@@ -47,24 +53,25 @@ test('after a hundred seconds of snow two on a window can build a snowman, and n
   assert.ok(could >= 3, `${could} of 4`);
 });
 
-test('where no edge can hold any snow somebody makes a ball of the flakes it catches, after half a minute of snow and once in a snowfall', async () => {
-  await page(['clawd', 'duck'], { windows: HALF, snow: false, alive: true });
-  desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
-  await desk.play(500); desk.world.touch();
-  const from = desk.world.now;
-  desk.snows({ bottom: false });
-  await desk.until(() => desk.ball(), 80 * SECOND);
-  const after = desk.world.now - from;
-  assert.ok(after >= offers.catches && after < 75 * SECOND, `after ${after} ms`);
-  assert.equal(desk.ball().state, 'offered');
-  assert.equal(under(desk.me('clawd')) + under(desk.me('duck')), 0);
-  let again = 0;
-  await desk.until(() => desk.ball()?.state !== 'offered', 30 * SECOND);
-  for (const end = desk.world.now + 100 * SECOND; desk.world.now < end;) { await desk.play(500); desk.world.touch(); desk.mouse.to({ x: 5, y: 5 }); if (desk.ball()?.state === 'offered') again++; }
-  assert.equal(again, 0, 'no second one of that kind');
+// Where no snow can be seen there is nothing to make a ball of, whatever comes down: none is given, thrown or made up of something else.
+const balls = () => desk.ball() || [...props].some(o => o.kind === 'snowball');
+for (const [what, windows] of Object.entries({ 'no edge can hold any snow': HALF, 'only a tiny window can hold any, and never enough': [...HALF, [780, 820, 400, 480]] })) test(`where ${what} nobody has a snowball, though it snows and they play in it`, async () => {
+  let looks = 0;
+  for (const seed of ['a', 'b']) {
+    await page(['clawd', 'duck'], { windows, snow: false, alive: true, seed });
+    desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
+    await desk.play(500); desk.world.touch();
+    desk.snows({ bottom: false });
+    for (const end = desk.world.now + 4 * MINUTE; desk.world.now < end; await desk.play(100)) {
+      desk.world.touch(); assert.equal(balls(), false, `${seed}: with ${under(desk.me('clawd'))} and ${under(desk.me('duck'))} units under them`);
+      for (const id of ['clawd', 'duck']) if (hooks.weather?.cap(desk.me(id)).length) looks++;
+    }
+    desk.mouse.to({ x: desk.me('clawd').x + 60, y: 850 });
+  }
+  assert.ok(looks > 0, 'it snows on them');
 });
 
-test('behind windows that leave nothing to see of the snow nobody catches a flake, makes a ball or gets snow on its head', async () => {
+test('behind windows that leave nothing to see of the snow nobody catches a flake, has a ball or gets snow on its head', async () => {
   await page(['clawd', 'duck'], { windows: FULL, snow: false, alive: true });
   desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
   await desk.play(500); desk.world.touch();
@@ -73,17 +80,6 @@ test('behind windows that leave nothing to see of the snow nobody catches a flak
   let most = 0;
   for (const end = desk.world.now + 150 * SECOND; desk.world.now < end;) { await desk.play(1000); desk.world.touch(); assert.equal(desk.ball(), null); for (const id of ['clawd', 'duck']) most = Math.max(most, hooks.weather.cap(desk.me(id)).length); }
   assert.equal(most, 0);
-});
-
-test('where only a tiny window can hold any, and never enough, somebody makes it of flakes, too, after a minute and a half', async () => {
-  await page(['clawd', 'duck'], { windows: [...HALF, [780, 820, 400, 480]], snow: false, alive: true });
-  desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
-  await desk.play(500); desk.world.touch();
-  const from = desk.world.now;
-  desk.snows({ bottom: false });
-  while (!desk.ball()) { await desk.play(500); desk.world.touch(); assert.ok(desk.world.now - from < 150 * SECOND, 'none after two and a half minutes'); }
-  assert.ok(desk.world.now - from >= offers.late, `after ${desk.world.now - from} ms`);
-  assert.equal(desk.ball().state, 'offered');
 });
 
 test('Show me with the weather off: from the bottom it goes up on a window first, there it snows more over that one, and after some seconds enough lies under it to play in', async () => {

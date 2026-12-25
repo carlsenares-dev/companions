@@ -53,11 +53,12 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 | walking | along the floor at the pace its `stride` gives; at the end it turns and comes back |
 | flying | its own way through the air, there and back: of several the first on which it's seen from the view of its pictures (`ways-seen.js`). The ways that turn to the side for a trip across, and are seen from the front only straight up and down, go up and down when the pictures are from the front. A flight goes on in the pictures where the last one ended, since many are shorter than a round and the last pictures would never be seen. On the screen each trip begins with the first |
 | sleeping | it falls asleep once, and stays so |
+| dancing | one move after the other on the floor, to the beat of a party (120 a minute): each a bar of four beats, or its round where that's longer. Its pictures take the time they have there, so a round is up to 1.4 times as long or as short as they say. At a party a ready dance comes between two of them |
 | a bug | a fresh one, met where there's room for it. It comes up in a hurry, and nobody hops for joy after it, so at most 1.5 seconds pass without a picture. What is left of the last one is gone by the next hit |
 
 - **A newer design with the same id goes on with it.** It has the stage at once and begins its next round where the one before was, turned the same way and in the air if that was: a sleeper doesn't yawn again, and the same bug is there already, where it's hit from. Its usual look isn't seen between the two, also when the one before was just turning or resting.
 - **`picture` is the one to begin with,** from 0, for one that somebody just changed: it's there at once, for its full time, and the rest of the turn follows. Only the first round of that design begins with it, every other one with the first picture (a flight where the last one ended). So whoever colors one picture click after click sees that one all the time, and then what comes after it.
-  - Now and then: from there to the end of its `times`. Walking and flying: the first step, or the first of the flight, is that picture; so near the end of a walk, or of a flight aside, that it would hardly be seen, the companion goes the other way. Sleeping: so is the first of the nap. A bug: so is the first that is seen as it's met. If the hit comes before that picture the bug flies off with it.
+  - Now and then: from there to the end of its `times`. Walking and flying: the first step, or the first of the flight, is that picture; so near the end of a walk, or of a flight aside, that it would hardly be seen, the companion goes the other way. Sleeping: so is the first of the nap. A bug: so is the first that is seen as it's met. If the hit comes before that picture the bug flies off with it. Dancing: from there to the end of the move.
   - It counts once for each design, and goes along with the design when both are asked for in one go, so nothing else is seen before it. Asked for later, it begins with it then.
   - Anything but the whole number of one of its pictures counts as none. Both ends look at that.
 - It belongs to the design it's asked for with. That one isn't there any more: `dropped`. Without a `design` it's whichever is there once nothing newer is on its way. One that still waits when a newer design comes goes over to that.
@@ -83,7 +84,8 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 | File | What it does |
 |---|---|
-| `stage-link.js` | the editor's end: makes the frame, sends the designs, loads the frame again when it stops answering |
+| `stage-link.js` | the editor's end: sends the designs, and what is asked for |
+| `frame-link.js` | makes the frame, watches that it lives and loads it again when it stops answering; the same for the menu's big picture ([`SCENE.md`](SCENE.md)) |
 | `stage.html`, `stage.js`, `stage.css` | the frame, and its end of the messages |
 | `stage-lock.js` | the frame's first script: closes the functions the desktop app puts into its pages |
 | `stage-check.js` | the check of a design, used at both ends: one that somebody makes goes through `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)), one with the id of a companion that comes with the app has to be that one, unchanged, but for skins somebody made for it (`my-...`, as `worn()` in [`coloring.js`](coloring.js) gives them), which are checked by themselves, and animations somebody made for it: next section |

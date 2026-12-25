@@ -84,29 +84,27 @@ export const takesOne = (me, ledge = me.anchor && baseOf(me.anchor)) => x => (le
 
 // The throw's first half: he bends down and scoops up snow, and pats it round between his hands. Where
 // snow lies (the weather's: engine/weather/) it's a little less then. The snowball, held there (`units`: how much of
-// that snow is in it; `takes(x)`: takes it there and says how much it got). `gathers`: how it gets the snow another way (nothing lies
-// there), with its hands empty.
-export async function scoop(g, takes = takesOne(g.me), gathers = null) {
+// that snow is in it; `takes(x)`: takes it there and says how much it got). `looks()`: where its eyes are meanwhile, if not on what it does. `there(x)`: whether there is any to be
+// seen where its hands go, asked as it has bent down: if not it stands up again without a ball (null).
+export async function scoop(g, takes = takesOne(g.me), { looks = () => 'down', there = () => true } = {}) {
   const me = g.me, p = me.pose, s = me.s;
   let ball = null;
   try {
     // He bends down and scoops up snow...
     setShape(me, 'normal', 'front');
-    p.eyes = 'down';
+    p.eyes = looks();
     Object.assign(p, { grip: EMPTY });                       // (whatever he carries, put away)
-    if (gathers) await gathers();
-    else {
-      me.target = { ...me.shapes.squash, view: 'front', face: me.face };
-      Object.assign(p, { armL: 0.5, armR: 0.5 });
-      await wait(260, g);
-    }
+    me.target = { ...me.shapes.squash, view: 'front', face: me.face };
+    Object.assign(p, { armL: 0.5, armR: 0.5 });
+    await wait(260, g);
+    if (!there(me.x)) { await findsNone(g); return null; }
     const units = takes(me.x);
-    if (!gathers) for (let k = 0; k < 6; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-4, 4) * s, vy: -rand(4, 9) * s, g: 50 * s,
+    for (let k = 0; k < 6; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-4, 4) * s, vy: -rand(4, 9) * s, g: 50 * s,
       life: rand(300, 500), size: rand(0.4, 0.7), color: pick(SNOW), fade: 1 });
     setShape(me, 'normal', 'front');
     // ...and pats it round between his hands.
     const between = () => { const a = handPoint(me, 'L'), b = handPoint(me, 'R'); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - s }; };
-    Object.assign(p, { armsFront: true, armL: -0.7, armR: -0.7, eyes: 'down' });
+    Object.assign(p, { armsFront: true, armL: -0.7, armR: -0.7, eyes: looks() });
     ball = Object.assign(snowballProp(me, { size: 0, held: between }), { units });
     for (let k = 0; k < 3; k++) {
       await animate(140, g, t => { p.armL = p.armR = -0.7 + 0.25 * Math.sin(Math.PI * t); });
@@ -118,6 +116,16 @@ export async function scoop(g, takes = takesOne(g.me), gathers = null) {
     if (ball) props.delete(ball);
     throw e;
   }
+}
+
+// None lies there any more: up again, its hands empty, and a look at the bare ground.
+export async function findsNone(g) {
+  const { me } = g, p = me.pose;
+  setShape(me, 'normal', 'front');
+  Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', eyes: 'down' });
+  await wait(620, g);
+  p.eyes = 'closed'; await wait(130, g);
+  p.eyes = 'down'; await wait(260, g);
 }
 
 // Its second half: he winds up on the side of dir (-1, 1) and throws the ball in an arc to aim()
@@ -135,7 +143,7 @@ export async function hurl(g, ball, aim, dir) {
 }
 
 export default {
-  label: 'Throws a snowball',
+  label: 'Snowball',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'armR' : 'armL';
     let ball = null;

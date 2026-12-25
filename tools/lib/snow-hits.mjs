@@ -1,9 +1,10 @@
 // The real runtime in Node (tools/live-runtime.mjs) with a weather that is only what hits companions: the real rules and reactions of
 // engine/weather/hits.js, bury.js and throwback.js, through the runtime's own `strike`, and a ball and snow of the test's own.
 //   const w = await snowy({ ids: ['bit'], surfaces: [SHELF] });
-//   w.throwAt('bit', 2);                       a small one from the left ({ dir: -1 }: from the right); 'stop' or 'through'. ({ thrown: true }: by the person)
+//   w.throwAt('bit', 2);                       a small one from the left ({ dir: -1 }: from the right); 'stop' or 'through'. ({ thrown: true }: by the person; { from }: by that companion, with what it does at last, `back`)
 //   w.rollAt('bit', 13);                       the real ball, thrown by a person, rolls at it from the left along what it's on
 //   w.drop('bit', [4, 4, 4]);                  lumps of so many units that come down on it
+//   w.holdsOut('bit', 500, 380, 5);            the real ball, held out at x, y, so many units large, until the next one
 //   await w.live.step(30); ... await w.live.stop();
 import { startLive, design } from '../live-runtime.mjs';
 
@@ -24,9 +25,9 @@ export const { leftOn } = await import('./left-on.mjs');
 export const SHELF = { id: 'shelf', kind: 'edge', x1: 100, x2: 900, y: 400 };
 export const MIDDLE = SNOW_WEATHER.hits.middle;
 
-// `log`: what became of each reaction, in order ('begins', 'over' or 'stops' when it was ended, 'put back'). host: what the runtime hands the weather.
+// `log`: what became of each reaction, in order ('begins', 'over' or 'stops' when it was ended, 'put back'). `backs`: how often somebody may have thrown one back. `met`: what the real ball said of itself to whoever it met. busy = true: everybody has something to do with others. host: what the runtime hands the weather.
 export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = false, options = {}, ...world } = {}) {
-  const w = { log: [], landed: [], falls: null, reactions: 0 }, kind = SNOW_WEATHER;
+  const w = { log: [], landed: [], met: [], falls: null, reactions: 0, backs: 0, busy: false }, kind = SNOW_WEATHER;
   const weather = { createWeather(given) {
     w.host = given;
     const strike = (me, it) => given.strike(me, { ...it,
@@ -39,11 +40,12 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
     // (The ball is there for whoever throws one back.)
     let last = null;
     const { cast } = given, upToNow = () => {}, field = createField(kind, env.S, env.W, env.H, 0);
-    w.hits = createHits({ kind, host: { ...given, strike }, back: g => back(g) });
-    const ball = createBall({ kind, things: given.things, cast, hit: w.hits.hit, upToNow });
+    w.hits = createHits({ kind, host: { ...given, strike, hittable: (me, at) => (w.busy ? 'busy' : given.hittable(me, at)) }, back: g => { w.backs++; return back.throwsBack(g); } });
+    const ball = createBall({ kind, things: given.things, cast, hit: (me, it) => { w.met.push(it); return w.hits.hit(me, it); }, upToNow });
     const back = createThrowBack({ kind, ball, offers: createOffers({ kind, ball, cast, idle: given.idle, hint: () => false }), resting: given.resting });
     w.ball = () => ball.now();
     w.puts = (x, y, r, way) => { ball.clear(); ball.step(last, field); ball.offer({ at: () => ({ x, y }), r }); Object.assign(ball.now(), { offer: null, state: 'rolling', let: 'thrown', met: new Set(), ...way }); };
+    w.holdsOut = (id, x, y, r) => { ball.clear(); ball.step(last, field); const me = w.me(id); ball.offer({ g: { me, n: me.gen }, at: () => ({ x, y }), r, ready: true }); };
     w.clumps = createClumps(kind);
     const bury = createBury({ kind, cast: given.cast, hits: w.hits });
     return { set() {}, drawBehind() {}, drawFeet() {}, drawFront: ball.draw, destroy() {}, over: () => true, level: () => 'active',
@@ -84,9 +86,9 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
     return me;
   };
   // A ball `size` of its pixels thick flies against its side, half way up. dir: to which side it flies.
-  w.throwAt = (id, size, { dir = 1, vx = 400 * dir, vy = 60, thrown = false } = {}) => {
+  w.throwAt = (id, size, { dir = 1, vx = 400 * dir, vy = 60, from = null, thrown = !!from, back = null } = {}) => {
     const me = w.me(id), b = me.bbox;
-    return w.hits.hit(me, { x: dir > 0 ? b.l : b.r, y: (b.t + b.b) / 2, r: size * me.s / env.S, vx, vy, thrown });
+    return w.hits.hit(me, { x: dir > 0 ? b.l : b.r, y: (b.t + b.b) / 2, r: size * me.s / env.S, vx, vy, thrown, ...(from && { from, back }) });
   };
   // The ball itself, `size` of its pixels large, rolls towards it from so far beside it (pixels) and so fast (units a second).
   w.rollAt = (id, size, { dir = 1, from = 60, speed = 260 } = {}) => {

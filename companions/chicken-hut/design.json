@@ -2,6 +2,7 @@
   "id": "chicken-hut",
   "name": "Izbushka",
   "group": "Mythology",
+  "kind": "walking hut",
   "about": "In the Slavic fairy tales, the witch Baba Yaga lives deep in the forest in a little hut on chicken legs. This is the hut. It shows you its back until it's asked nicely (a click will do), and strides over everything on legs as long as it likes. It scratches the yard like a hen and sits down on pests.",
   "body": {
     "kind": "art",
@@ -182,7 +183,7 @@
       }
     },
     "khokhloma": {
-      "label": "Khokhloma",
+      "label": "Red and gold",
       "colors": {
         "Y": "#C4202B",
         "S": "#C4202B",
@@ -213,7 +214,7 @@
       }
     },
     "gzhel": {
-      "label": "Gzhel",
+      "label": "Blue and white",
       "colors": {
         "Y": "#2C63C6",
         "S": "#2C63C6",

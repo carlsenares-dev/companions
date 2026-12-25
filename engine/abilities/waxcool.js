@@ -7,7 +7,8 @@ import { clockNow } from '../clock.js';
 import { wait, animate, lerp } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
-import { takeWax, giveBack, drifting, glassPoint, lightDown, lightUp } from './waxwork.js';
+import { changesBy } from '../changes.js';
+import { takeWax, waxAt, giveBack, drifting, glassPoint, lightDown, lightUp } from './waxwork.js';
 import { MID } from './waxblobs.js';
 
 const BREATH = 3600, DREAM = 9000;       // ms for a breath, and from one dream to the next
@@ -34,6 +35,7 @@ export default {
       setShape(me, 'normal', 'front');
       const q = takeWax(g, { ms: 1100, mouth: 'oh' }), dark = lightDown(me);
       naps.set(me, { q, dark, t0: clockNow() });
+      changesBy(q.flows, now => waxAt(q, now));
       p.eyes = 'closed';
       await wait(500, g);
       p.eyes = 'center'; q.mouth = 'flat';

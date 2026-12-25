@@ -8,9 +8,9 @@ import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
 import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, mayLieAt, comesDownAt } from '../engine/weather/field.js';
 import { lay } from './lib/snow-lays.mjs';
+import { edgesOf, INSET } from './lib/cut-edges.mjs';
 
 const S = 5, H = 1000, SECOND = 1000, MINUTE = 60 * SECOND, T0 = Date.UTC(2026, 11, 22);
-const INSET = 4;                                             // (a window's top edge is a little shorter than the window)
 const ASKED = 'only when asked for';                         // (no word for how often, so a slot never has a shower of its own)
 
 // The world of one monitor as the desktop hands it in (to_world_in in desktop/src-tauri/src/system/mod.rs): the windows from the back to the front
@@ -19,12 +19,9 @@ const ASKED = 'only when asked for';                         // (no word for how
 function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead } = {}) {
   const surfaces = [], occluders = [], front = Object.keys(windows).length + 1;
   Object.entries(windows).forEach(([name, [l, t, r, b]], i) => {
-    const id = `win:${name}`, x1 = Math.max(0, l + INSET), x2 = Math.min(W, r - INSET), edge = { ownerId: id, kind: 'edge', y: t, weight: 2 };
+    const id = `win:${name}`;
     if (r <= 0 || l >= W || b <= 0 || t >= H) return;
-    if (t >= 0 && notch && x1 < notch[0] && x2 > notch[2] && t > notch[1]) {
-      const room = t - notch[1];
-      surfaces.push({ ...edge, id: `${id}:top`, x1, x2: notch[0], inside: true }, { ...edge, id: `${id}:1:top`, x1: notch[0], x2: notch[2], room }, { ...edge, id: `${id}:2:top`, x1: notch[2], x2, inside: true });
-    } else if (t >= 0) surfaces.push({ ...edge, id: `${id}:top`, x1, x2 });
+    if (t >= 0) surfaces.push(...edgesOf({ id, l, t, r }, { W, notch }));
     occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
   });
   const y = H - Math.max(bar, dock + 6);
@@ -144,8 +141,9 @@ test('on an edge none lies before a flake could have come down that far, but for
 test('prints fill only where something comes down, though all that shows is fresh', () => {
   const p = page({ a: A }), heap = p.heap('a');
   heap.cap.fill(5); heap.h.fill(2); heap.trod.fill(1); heap.got.fill(7);
-  for (const half of [0, 1]) { for (let i = 0; i < 100; i++) tell(p.field, heap, 304); grow(p.field, T0 + half * 500, T0 + (half + 1) * 500); }
-  assert.ok(heap.got.every(got => got === T0 + SECOND));
+  // (So much lies there that only a part of what comes down stays.)
+  for (const half of [0, 1, 2]) { for (let i = 0; i < 100; i++) tell(p.field, heap, 304); grow(p.field, T0 + half * 500, T0 + (half + 1) * 500); }
+  assert.ok(heap.got.every(got => got === T0 + 1.5 * SECOND));
   assert.ok(heap.trod[40] < 0.5);
   for (let c = 0; c < heap.n; c++) if (Math.abs(c - 40) > 12) { assert.equal(heap.trod[c], 1); assert.equal(heap.h[c], 2); }
 });
@@ -355,6 +353,23 @@ test('a window beside a camera notch has one heap, with none under the notch', (
   assert.ok(at(698) < 1 && at(902) < 1, 'and it runs out on both sides of it');
   p.to({ a: [100, 40, 1500, 700] }, { notch: null });        // (only its edge is another one)
   assert.equal(heap.pieces.length, 1); assert.ok(heap.cap[120] > 1);
+});
+
+for (const [what, window, options, pace] of [
+  ['out over the left side of the screen', [100, 400, 900, 800], {}, -35],
+  ['out over the right side', [700, 400, 1500, 800], {}, 35],
+  ['so that it begins under a camera notch without room for snow', [660, 32, 1500, 700], { notch: [700, 32, 900] }, 9],
+]) test(`the snow goes along with a window that is dragged ${what}`, () => {
+  const p = page({ a: window, b: B }, options), of = (heap, k) => heap.h[k - heap.first];
+  fill(p.field);
+  p.to({ a: shift(window, pace), b: B });                    // (what the first move shakes off is gone now)
+  const heap = p.heap('a'), before = { ...heap, h: heap.h.slice() }, place = heap.x0 - heap.first * S;
+  for (let k = 2; k < 20; k++) p.to({ a: shift(window, k * pace), b: B });
+  assert.equal(p.heap('a'), heap);
+  near(heap.x0 - heap.first * S, place + 18 * pace, 1e-6, 'its pattern');
+  let seen = 0;
+  for (let k = heap.first; k < heap.first + heap.n; k++) if (heap.cap[k - heap.first] > 2 && before.cap[k - before.first] > 2) { near(of(heap, k), of(before, k), 1e-6, `column ${k}`); seen++; }
+  assert.ok(seen > 30, `${seen}`);
 });
 
 test('no snow without room above the window, nor on a very narrow one', () => {

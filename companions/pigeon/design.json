@@ -2,6 +2,7 @@
   "id": "pigeon",
   "name": "Coo",
   "group": "Critters",
+  "kind": "pigeon",
   "about": "A city pigeon who is sure that everybody has bread. Coo stands in front of anyone and stares until a crumb falls, and she's never the only pigeon for long. Her head jerks at every step, nothing at all sends her up in a clatter of wings, and for far trips she likes to take the metro.",
   "body": {
     "kind": "art",
@@ -1010,7 +1011,7 @@
       }
     },
     "passenger": {
-      "label": "Passenger pigeon",
+      "label": "Wild pigeon",
       "colors": {
         "N": "#5C86AD",
         "H": "#7DA5C8",

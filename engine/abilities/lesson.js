@@ -58,7 +58,7 @@ function mark(me, b, art) {
 }
 
 export default {
-  label: 'Does a lesson',
+  label: 'Does lesson',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

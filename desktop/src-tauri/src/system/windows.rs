@@ -119,9 +119,8 @@ pub fn snapshot() -> Snapshot {
             foreground,
             active,
             fullscreen,
-            spots: Vec::new(),
-            web: Vec::new(),
-            over: Vec::new(), // (such windows lie above our overlays here)
+            // (The watcher adds the spots. Windows over the others lie above our overlays here, and no widgets lie on the desktop.)
+            ..Snapshot::default()
         }
     }
 }
@@ -704,6 +703,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                     apps.see(&snap);
                     snap.spots = apps.place(&snap);
                     snap.web = apps.web(&snap);
+                    snap.by_hand = options.control.rules().by_hand;
                 }
                 KNOWN.with(|k| {
                     if let Ok(mut known) = k.try_borrow_mut() {

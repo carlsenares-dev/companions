@@ -2,6 +2,7 @@
   "id": "snake",
   "name": "Ninety",
   "group": "Classics",
+  "kind": "snake",
   "about": "The snake from the old game: a line of squares that only ever goes straight on or turns by ninety degrees. It goes round the corners of your windows, eats dots, and gets one square longer with every one of them, until it bites its own tail. Then it's short again, and would rather not talk about it.",
   "body": {
     "kind": "art",
@@ -203,7 +204,7 @@
   },
   "skins": {
     "pocket": {
-      "label": "In your pocket",
+      "label": "Old phone",
       "colors": {
         "G": "#4A5638",
         "L": "#5B6946",
@@ -236,7 +237,7 @@
       }
     },
     "ruler": {
-      "label": "Set square",
+      "label": "Ruler",
       "colors": {
         "G": "#F2C84B",
         "L": "#F7DC83",

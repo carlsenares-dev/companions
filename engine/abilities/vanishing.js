@@ -17,6 +17,7 @@ import { evilLook } from '../skins.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { designOf, drawTurned } from './weapons.js';
+import { eyeSquares, liftOf, mouthOf } from './anybody.js';
 
 export const PIECES = ['tail', 'body', 'head', 'ears', 'eyes', 'grin'];
 const OF = { T: 'tail', U: 'tail', B: 'body', b: 'body', C: 'body', q: 'body', E: 'ears', p: 'ears', Y: 'eyes', W: 'grin', t: 'grin', G: 'grin' };
@@ -35,11 +36,23 @@ const lateness = {
 };
 const SHADES = [1, 0.66, 0.33];            // a square goes in steps
 
-// Its grin's squares round its own middle, its jaws `open` rows apart, dark inside.
-export function grinPx(open = 0) {
-  const up = ['GW.......WG', 'GWtWtWtWtWG'], low = ['.GWtWtWtWG.', '..GGGGGGG..'], n = Math.round(open);
+// Its grin's squares round its own middle, its jaws `open` rows apart, dark inside. A flatter one, three rows high, is as wide.
+export function grinPx(open = 0, flat = false) {
+  const up = [flat ? 'G.........G' : 'GW.......WG', 'GWtWtWtWtWG'], low = flat ? ['.GGGGGGGGG.'] : ['.GWtWtWtWG.', '..GGGGGGG..'], n = Math.round(open);
   const gap = Array.from({ length: n }, (_, k) => (k >= n - 2 && n > 2 ? 'GGGnnnnnGGG' : 'GGGGGGGGGGG')), rows = [...up, ...gap, ...low], top = -2 - Math.floor(n / 2);
   return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 5, r + top, '@' + ch]])));
+}
+
+// Where its grin goes in somebody else's face, as they stand there now: its middle on screen, how it is turned, its size, and whether
+// it is the flat one. Around their mouth, as much lower as it takes for their eyes to stay free, and flat where there isn't that much
+// room above their feet.
+export function grinIn(F) {
+  const s = F.s, lift = liftOf(F), eyes = eyeSquares(F), q = mouthOf(Object.assign(Object.create(F), { rot: 0 })), middle = (q.x - F.x) / s - 0.5, low = F.shapes.normal.bh > 8 ? 1.6 : 0;   // (under the eyes of one with room for it there)
+  const from = Math.round((q.y - F.y - lift) / s + low - 2), last = Math.min(-1, (F.rig?.bottom ?? -2) + 1);
+  const hides = (px, top) => px.some(([c, r]) => eyes.some(e => e[1] === top + 2 + r && Math.abs(e[0] - c - middle) < 0.75));
+  const fits = [false, true].flatMap(flat => { const px = grinPx(0, flat), rows = flat ? 3 : 4; return Array.from({ length: Math.max(0, last - rows + 2 - from) }, (_, k) => ({ top: from + k, flat })).filter(({ top }) => !hides(px, top)); });
+  const { top, flat } = fits[0] || { top: Math.max(from, last - 2), flat: true }, x = q.x - F.x, y = (top + 2) * s, cos = Math.cos(F.rot), sin = Math.sin(F.rot);
+  return { x: F.x + x * cos - y * sin, y: F.y + lift + x * sin + y * cos, rot: F.rot, s, flat };
 }
 
 export function inPieces(me, n = 1) {
@@ -49,8 +62,8 @@ export function inPieces(me, n = 1) {
   const unseen = c => (props.has(cat) ? '#00000000' : c), hide = () => { if (me.tint !== unseen) { light = me.tint; me.tint = unseen; } };
   // Each: show (how much of each piece is there, 0..1), off (where a piece is from its place: x, y, its pixels, and rot),
   // jaw (how far its grin is open), at() and s (where it stands and its scale: its own, unless said), bare: without its
-  // grin its face is only fur, eyes: a look of its own, alpha.
-  const one = () => ({ show: Object.fromEntries(PIECES.map(k => [k, 1])), off: Object.fromEntries(PIECES.map(k => [k, { x: 0, y: 0, rot: 0 }])), jaw: 0, at: null, s: null, bare: false, eyes: null, alpha: 1 });
+  // grin its face is only fur, eyes: a look of its own, alpha. grin: { flat, s } while that is in somebody else's face (grinIn).
+  const one = () => ({ show: Object.fromEntries(PIECES.map(k => [k, 1])), off: Object.fromEntries(PIECES.map(k => [k, { x: 0, y: 0, rot: 0 }])), jaw: 0, at: null, s: null, bare: false, eyes: null, alpha: 1, grin: null });
   const list = Array.from({ length: n }, one);
   const cat = { kind: 'cheshire', owner: me, list, drawFront(now) {
     hide();
@@ -76,10 +89,10 @@ export function inPieces(me, n = 1) {
       };
       for (const { piece, shade, px } of shades.values()) put(px, piece, shade);
       if (it.show.grin > 0) {
-        const { x: dx, y: dy, rot } = it.off.grin;
+        const { x: dx, y: dy, rot } = it.off.grin, { flat, s: size = s } = it.grin || {}, px = grinPx(it.jaw, flat);
         ctx.globalAlpha = it.show.grin * it.alpha * me.alpha;
         const gx = x + (GRIN.x + dx) * s, gy = y + (GRIN.y + dy) * s;
-        if (rot) drawTurned(grinPx(it.jaw), gx, gy, s, rot, look, now); else blit(grinPx(it.jaw), gx - s / 2, gy, s, now, look, light);
+        if (rot) drawTurned(px, gx, gy, size, rot, look, now); else blit(px, gx - size / 2, gy, size, now, look, light);
       }
       ctx.globalAlpha = 1;
     }

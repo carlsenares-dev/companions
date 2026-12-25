@@ -4,7 +4,7 @@
 //   { skin: 'gold', paint: { 'head#F0C09A': false, … }, outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm',
 //     parachute: { color: 'match', pattern: 'stripes' }, block: 'linen',
 //     plays: { walk: 'my-…', sleep: 'my-…' },
-//     does: { jetpack: false, 'party.host': true } }       (only what differs from the defaults)
+//     does: { jetpack: false, 'party.host': true, 'attack.hoplite.thrust': false } }       (only what differs from the defaults)
 // paint is which of its colors take the skin's and which stay (paint.js), or {}: as its design says. It's always
 // there, so that going back to that reaches the other pages a host tells.
 // size is a step bigger or smaller than the others (see SIZES in companion.js). activity is its own
@@ -29,11 +29,15 @@
 // Those for now and then are switches in `does`, under the name of the move (playName in play-pictures.js), on at the start.
 // Like a skin, an animation can be chosen or switched off and not be there: what it is, is kept and written back, and counts
 // once its file is here (runtime/follow-own.js). (Of the switches the newest MOST_OFF: files that are gone for good.)
+// A switch there is no longer (hasSwitch in catalog.js: naps, the ready dances, file basketball) is written back as it was
+// saved, too, and changes nothing. A single attack that is off (attackMoves there) is kept also before its abilities are loaded.
+// What can be switched for everyone (EVENTS there) is off for this one alone also where it is anyway: while it's on for
+// everyone, that keeps this one out.
 
 import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
-import { actionsFor, canByDefault } from './catalog.js';
+import { actionsFor, canByDefault, eventOf, hasSwitch, possible } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
 
@@ -65,14 +69,17 @@ export function settingsOf(me) {
     ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...me.chosen.does } };
 }
 
+// What counts of the switches that were chosen: not those of what has none any more.
+const counting = does => Object.fromEntries(Object.entries(does ?? {}).filter(([id]) => hasSwitch(id)));
+
 // The same companion as the person set it up, for can() and keepsStill(): what a menu shows and changes, whatever a page wants
 // of it for now (goBy).
-export const asChosen = ({ design, chosen }) => ({ design, activity: chosen?.activity ?? null, does: chosen?.does });
+export const asChosen = ({ design, chosen }) => ({ design, activity: chosen?.activity ?? null, does: counting(chosen?.does) });
 
 // What it goes by from now on: what was chosen, and over it what a page wants of it for now, { activity, does }, either or both.
 export function goBy(me, now = {}) {
   me.activity = now.activity === undefined ? me.chosen.activity : now.activity;
-  me.does = { ...me.chosen.does, ...now.does };
+  me.does = { ...counting(me.chosen.does), ...now.does };
 }
 
 // It and its little ones in this look from now on.
@@ -103,7 +110,13 @@ export function applySettings(me, s = {}) {
   // the animations that aren't here, the last ones first: a choice goes to the end.)
   const actions = new Set(actionsFor(design).map(a => a.id)), own = `${design.id}.`;
   let room = MOST_OFF;
-  me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(([id, on]) => (actions.has(id) ? typeof on === 'boolean' && on !== canByDefault(design, id)
-    : on === false && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0)).reverse());
+  const isKept = ([id, on]) => {
+    if (typeof on !== 'boolean') return false;
+    if (!hasSwitch(id)) return true;
+    if (actions.has(id)) return on !== canByDefault(design, id) || (!on && !!eventOf(id));
+    if (id.startsWith('attack.')) return possible(design, id) && on !== canByDefault(design, id);
+    return !on && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0;
+  };
+  me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(isKept).reverse());
   goBy(me);
 }

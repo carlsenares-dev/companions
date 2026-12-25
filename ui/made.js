@@ -4,9 +4,9 @@
 import { newMadeId } from '../engine/made-name.js';
 import { t } from './strings.js';
 import { companionName, groupOf } from './content.js';
-import { h, icon, note } from './dom.js';
+import { h, noteOf } from './dom.js';
 import { makePage, question } from './made-page.js';
-import { madeCard } from './made-card.js';
+import { cardFacts, madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
 
 const MOST_FILES = 10;                       // at once
@@ -22,6 +22,7 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 //   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, or "make",
 //   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
 //   named(fileName) → a promise of the app that a file stands for, or of null }. Without apps the last two are null.
+// did(change): one was deleted here, for a menu whose Undo knows such changes (ui/menu/history.js), or nothing.
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
@@ -339,32 +340,38 @@ export function createMadeMenu(ctx) {
     return answer;
   }
   const remove = during(async (id, byKey) => {
-    const answer = await takeAway(id, nameOf(id));
+    const name = nameOf(id), answer = await takeAway(id, name);
     if (answer.refused) { changed(id, answer); return; }
+    // (Deleted once more it has its row again, too. What failed is said there.)
+    const isGone = () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over;
+    ctx.did?.({ name: t('frame.delete', { name }), untouched: isBack => (isBack ? !!all[id] : isGone()), back: () => bringBack(id), again: () => takeAway(id, name) });
     ctx.leavePage(id);                       // (to the row with Undo)
-    if (byKey) ctx.focus(`undo:${id}`);
+    if (byKey) ctx.goTo(`undo:${id}`);       // (from wherever the end of its page has put it)
   });
   function offerBack(gone) {
-    const { id, rev, name, wasOn, failed, over } = gone;
+    const { id, name, failed, over } = gone;
     state.deleted.set(id, gone);
-    undo.offer(`deleted:${id}`, failed ?? t('made.deleted', { name }), over ? null : during(async () => {
-      const back = await made.restore(id, rev);
-      if (back.refused) {                    // its row says so, and Undo can be tried again unless there is nothing to bring back
-        const over = back.refused.code === 'gone';
-        offerBack({ ...gone, failed: back.refused.text, over });
-        ctx.focus(over ? 'roster:' : `undo:${id}`);
-        return false;
-      }
-      state.deleted.delete(id);
-      bin.load();
-      if (wasOn || back.unsaved) tellScreen(id, back);
-      const isSaid = tellDraft(id, back);
-      ctx.show(id);
-      ctx.focus(placeOf(id));
-      return !isSaid;
-    }), { key: `undo:${id}` });
+    undo.offer(`deleted:${id}`, failed ?? t('made.deleted', { name }), over ? null : async () => (await bringBack(id)) === 'back', { key: `undo:${id}` });
     if (failed) undo.say(failed);
   }
+  // The newest deletion of this one is taken back, and its page opens. false: it wasn't; 'said': it was, and something about it has been said.
+  const bringBack = during(async id => {
+    const gone = state.deleted.get(id), { rev, wasOn } = gone, back = await made.restore(id, rev);
+    if (back.refused) {                      // its row says so, and Undo can be tried again unless there is nothing to bring back
+      const over = back.refused.code === 'gone';
+      offerBack({ ...gone, failed: back.refused.text, over });
+      ctx.focus(over ? 'roster:' : `undo:${id}`);
+      return false;
+    }
+    undo.drop(`deleted:${id}`);
+    state.deleted.delete(id);
+    bin.load();
+    if (wasOn || back.unsaved) tellScreen(id, back);
+    const isSaid = tellDraft(id, back);
+    ctx.show(id);
+    ctx.focus(placeOf(id));
+    return isSaid ? 'said' : 'back';
+  });
   // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted (asked for again, only that is
   // brought back), or go on as one of its own. Gives what there was of that to say, or null.
   function tellDraft(id, { draft, beside }) {
@@ -411,25 +418,27 @@ export function createMadeMenu(ctx) {
     redraw();
   }
   // What stands under its switch: it couldn't be put there, or everyone is paused.
-  function underSwitch(me) {
+  // (Plain data: noteOf in dom.js.)
+  function aboutScreen(me) {
     const { id } = me.design;
     if (!made.isMade(id)) return null;
-    if (state.offScreen.has(id)) return note(state.offScreen.get(id).text);
-    return runtime.getOptions().alive ? null : note(t('made.paused'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:resume',
-      onclick: () => { runtime.setOptions({ alive: true }); ctx.focus('hero:onScreen'); } }, icon('play'), t('resume')));
+    if (state.offScreen.has(id)) return { text: state.offScreen.get(id).text };
+    return !(ctx.isPaused?.() ?? !runtime.getOptions().alive) ? null : { text: t('made.paused'), buttons: [{ focus: 'made:resume', sign: 'play', text: t('resume'), does: () => { runtime.setOptions({ alive: true }); ctx.focus('hero:onScreen'); } }] };
   }
 
+  const cardOf = coloring => ({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
   const offNotes = made.on(redraw);          // what its picture says is known now
   const offChanges = runtime.on('change', ({ type, id, on }) => {
     if (type === 'onScreen' && state.offScreen.get(id)?.on !== on) state.offScreen.delete(id);
     if (type === 'designs') state.answers = state.answers.filter(isHere);
   });
   return {
-    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
+    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, aboutScreen, underSwitch: me => noteOf(aboutScreen(me)), deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
     page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, openApps: ctx.openApps, pickApp, open: ctx.show, cameTo, asks,
       deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
-    card: (me, coloring) => madeCard({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther }, me),
+    card: (me, coloring) => madeCard(cardOf(coloring), me),
+    cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {
       if (state.opening) return;

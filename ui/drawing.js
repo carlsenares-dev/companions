@@ -9,7 +9,7 @@ import { newMadeId } from '../engine/made-name.js';
 import { makeCompanion } from '../engine/companion.js';
 import { asChosen } from '../engine/settings.js';
 import { t } from './strings.js';
-import { afterPaint, h, icon, note } from './dom.js';
+import { afterPaint, buttonOf, h, icon, noteOf } from './dom.js';
 import { lazyPicture } from './portrait.js';
 import { companionName } from './content.js';
 import { createVisits } from './visits.js';
@@ -20,7 +20,8 @@ const NEW = { design: { body: {} } };        // one that is no companion yet, so
 //   copy: { of(design) (maker/copy.js: copyOf), offered(id) (whether it gives something for that one) } or nothing: then none is offered,
 //   made, runtime, undo (undo.js), redraw(), focus(key, …) as in made.js, show(id) opens a companion's page,
 //   opened(el) and closed(el, hadFocus): the panel puts the editor's place over the menu and takes it away again,
-//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js) }.
+//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js),
+//   did(change): something was discarded here, as in made.js }.
 export function createDrawingMenu(ctx) {
   const { drafts, made, runtime, undo, redraw } = ctx;
   const visits = createVisits(ctx), { during, tell } = visits;
@@ -139,52 +140,77 @@ export function createDrawingMenu(ctx) {
   // ---------- discarding ----------
   const discarding = new Set();              // ids: a second press on the same one asks for nothing
   async function discard(one, byKey) {
-    const { id } = one, name = one.name ?? unnamed();
+    const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const answer = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    const answer = await takeAway(its).finally(() => discarding.delete(id));
     if (answer.refused) {
       failed.set(id, answer.refused.text);
       undo.say(answer.refused.text);
       redraw();
       return;
     }
-    failed.delete(id);
-    ctx.deletedChanged?.();
-    offerBack({ ...one, name, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
+    did(its);
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
-  function offerBack(one) {
-    const { id } = one;
-    gone.set(id, one);
-    undo.offer(`discard:${id}`, one.text, async () => {
-      const answer = await during(drafts.undoDiscard(id));
-      if (answer.refused) {
-        const over = answer.refused.code === 'gone';
-        if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
-        return false;
-      }
-      gone.delete(id);
-      failed.delete(id);
-      ctx.deletedChanged?.();
-      redraw();
-      ctx.focus(`continue:${answer.id}`);
-      return true;
-    }, { key: `undo:draft:${id}` });
+  // Takes it away, with the Undo in its place.
+  async function takeAway(one) {
+    const { id, name } = one, answer = await during(drafts.discard(id));
+    if (answer.refused) return answer;
+    failed.delete(id);
+    ctx.deletedChanged?.();
+    offerBack({ ...one, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
+    return answer;
   }
-  const goneOne = id => { const one = gone.get(id), button = one && undo.beside(`discard:${id}`); return button && !find(id) ? { ...one, button } : null; };
+  function offerBack(one) {
+    gone.set(one.id, one);
+    undo.offer(`discard:${one.id}`, one.text, () => bringBack(one), { key: `undo:draft:${one.id}` });
+  }
+  // Gives the id it's back under, or null.
+  async function bringBack(one) {
+    const { id } = one, answer = await during(drafts.undoDiscard(id));
+    if (answer.refused) {
+      const over = answer.refused.code === 'gone';
+      if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
+      return null;
+    }
+    gone.delete(id);
+    failed.delete(id);
+    ctx.deletedChanged?.();
+    redraw();
+    ctx.focus(`continue:${answer.id}`);
+    return answer.id;
+  }
+  // The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. Redo discards it only as it came back: what
+  // was colored since stays.
+  function did(one) {
+    let its = one, was = null;               // was: what it looked like when it came back
+    const looks = () => JSON.stringify(find(its.id)?.source);
+    ctx.did?.({ name: t('made.discardOne', { name: one.name }), untouched: isBack => (isBack ? !!find(its.id) && looks() === was : gone.has(its.id) && !find(its.id)),
+      async back() {
+        const id = await bringBack(its);
+        if (id === null) return false;
+        its = { ...its, ...find(id), name: its.name, id };
+        was = looks();
+        return true;
+      },
+      again: () => takeAway(its) });
+  }
+  const goneOne = id => { const one = gone.get(id), offered = one && undo.offered(`discard:${id}`); return offered && !find(id) ? { ...one, offered, button: undo.beside(`discard:${id}`) } : null; };
 
   // ---------- what the list and the pages show ----------
-  const go = (one, key, primary) => h('button', { type: 'button', class: 'btn' + (primary ? ' primary' : ''), 'data-focus': key, 'aria-label': t('made.continueWith', { name: one.name ?? unnamed() }),
-    onclick: () => open(one.id, key) }, icon('change'), t('made.continue'));
-  const drop = one => h('button', { type: 'button', class: 'btn quiet', 'data-focus': `discard:${one.id}`, 'aria-label': t('made.discardOne', { name: one.name ?? unnamed() }), onclick: e => discard(one, e.detail === 0) }, t('made.discard'));
+  // (Buttons as plain data: buttonOf in dom.js.)
+  const go = (one, key, primary) => ({ focus: key, kind: primary ? 'primary' : '', label: t('made.continueWith', { name: one.name ?? unnamed() }), sign: 'change', text: t('made.continue'), does: () => open(one.id, key) });
+  const drop = one => ({ focus: `discard:${one.id}`, kind: 'quiet', label: t('made.discardOne', { name: one.name ?? unnamed() }), text: t('made.discard'), does: byKey => discard(one, byKey) });
 
   // On a companion's page: the button that changes it, in the row beside On screen, and under that what isn't finished.
-  function editButton(me) {
+  // edit, about: the same as plain data. about gives what isn't finished, or null.
+  function edit(me) {
     const { id } = me.design, its = made.isMade(id) ? made.drawing(id) : null;
     if (!its?.source || its.locked || find(id)) return null;
-    return h('button', { type: 'button', class: 'btn edit', 'data-focus': 'made:edit', title: t('made.editTitle'), onclick: () => open(id, 'made:edit') }, icon('change'), t('made.edit'));
+    return { focus: 'made:edit', kind: 'edit', title: t('made.editTitle'), sign: 'change', text: t('made.edit'), does: () => open(id, 'made:edit') };
   }
+  const editButton = me => { const button = edit(me); return button && buttonOf(button); };
   // At the end of the page of one of ours: a copy of it to begin with.
   function copyButton(me) {
     const { id } = me.design;
@@ -192,12 +218,16 @@ export function createDrawingMenu(ctx) {
     const isBusy = copying?.id === id;
     return h('button', { type: 'button', class: 'btn copy', 'data-focus': 'made:copy', 'aria-busy': isBusy ? 'true' : null, onclick: () => { if (copying?.id !== id) openCopy(id, 'made:copy'); } }, icon('change'), isBusy ? t('made.copying', { name: companionName(me.design) }) : t('made.copyThis'));
   }
-  function unfinishedNote(me) {
+  function about(me) {
     const { id } = me.design, one = made.isMade(id) ? find(id) : null, back = goneOne(id);
-    if (back) return h('div', { class: 'note one-line' }, h('p', {}, back.text), back.button);
+    if (back) return { text: back.text, buttons: back.offered.does ? [{ focus: back.offered.key, kind: 'undo', sign: 'undo', text: t('undo'), does: back.offered.does }] : [] };
     if (!one) return null;
-    if (one.locked) return note(t('made.draft.no.locked'));
-    return note([h('b', {}, t('made.unfinishedChanges')), failed.has(id) ? ` ${failed.get(id)}` : null], go(one, `continue:${id}`, true), drop(one));
+    if (one.locked) return { text: t('made.draft.no.locked') };
+    return { bold: t('made.unfinishedChanges'), text: failed.get(id) ?? '', buttons: [go(one, `continue:${id}`, true), drop(one)] };
+  }
+  function unfinishedNote(me) {
+    const back = goneOne(me.design.id);
+    return back ? h('div', { class: 'note one-line' }, h('p', {}, back.text), back.button) : noteOf(about(me));
   }
 
   // On "Make your own": the card to begin with, and under its button the new ones that aren't finished.
@@ -215,7 +245,7 @@ export function createDrawingMenu(ctx) {
     const one = find(id), why = one.locked ? t('made.draft.no.locked') : failed.get(id);
     return h('div', { class: 'draft' }, h('span', { class: 'draft-pic' }, pictureOf(one, { w: 48, h: 44 })),
       h('div', { class: 'draft-name' }, h('b', { dir: 'auto' }, one.name ?? unnamed()), why ? h('small', {}, why) : null),
-      one.locked ? null : h('div', { class: 'draft-does' }, go(one, `continue:${id}`), drop(one)));
+      one.locked ? null : h('div', { class: 'draft-does' }, buttonOf(go(one, `continue:${id}`)), buttonOf(drop(one))));
   }
 
   // ---------- pictures ----------
@@ -238,7 +268,7 @@ export function createDrawingMenu(ctx) {
     visits,                                  // for whatever else is colored in the menu: there is one for all of it
     get isOpen() { return visits.isOpen; },
     leave: visits.leave, notices: visits.notices, focus: visits.focus, finish: visits.finish, unsaved: visits.unsaved,
-    card, editButton, copyButton, unfinishedNote, pictureOf,
+    card, edit, about, editButton, copyButton, unfinishedNote, pictureOf,
     // For the list: the new ones, and the ids of the companions with something unfinished.
     list() {
       const every = all();
@@ -250,6 +280,8 @@ export function createDrawingMenu(ctx) {
     // Files that were dropped on the menu. True when the first question is there and takes them, for a picture to begin with (DROPPED in
     // maker/editor/start.js). When that turns out to be a player skin, it calls otherwise().
     takeFiles: (files, otherwise) => !!mine.open && tellStart(mine.open, 'dropped', { files, otherwise }),
+    // Whether they would be taken for that, so that whoever holds one over the menu can be told what is asked for.
+    takesPicture: () => !!mine.open?.el.querySelector('.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture'),
     problems: () => drafts.problems().map(one => ({ ...one, isDraft: true })),
     destroy() { copying?.stop(); visits.leave(); offDrafts(); },
   };

@@ -28,6 +28,7 @@ import { pond, rise, sink, waterLine, waterOf, shakeDry } from './pond.js';
 import { splash } from './water.js';
 import { flipLeap } from './flipdown.js';
 import { chase, tease } from './catchme.js';
+import { holding } from './footing.js';
 
 const FOXES = ['fox', 'kitsune'];
 const AGAIN = 4 * 60000;           // at most once in this long (ms), at normal activity
@@ -98,6 +99,7 @@ export async function ride(gG, gF) {
     const backOf = at => () => topAt(F, dir * at) || { x: F.x, y: F.y - 7 * s };
     let seat = backOf(BACK);
     G.moving = F.moving = true;
+    holding(G, F);
     setShape(G, 'side', 'side', -dir);
     await wait(150, gG);
     await hopOnto(gG, seat);
@@ -197,7 +199,7 @@ async function hopOnto(g, where) {
 }
 
 export default {
-  label: 'Rides across on the fox',
+  label: 'Rides fox',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: FOXES,
   async idle(g) {

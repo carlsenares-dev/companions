@@ -41,7 +41,7 @@ function caseProp(me) {
 const caseOf = me => { for (const p of props) if (p.owner === me && p.kind === 'tapecase') return p; return null; };
 
 export default {
-  label: 'Sleeps in its case',
+  label: 'Case nap',
   sleep: {
     zeds: me => ({ x: me.x + 6 * me.s, y: me.y - (H + 3) * me.s }),
     async fallAsleep(g) {

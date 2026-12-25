@@ -4,8 +4,8 @@
 //
 //   guardPlays(fault)     fault(me, play, error) → whether that one rests from now on: then it is out of me.design. What it
 //                         says no to goes on being an error of the companion, as for one that somebody made themselves
-//   guardIdles(design)    the same for those for now and then, which are moves of their own names (withPlays in plays.js).
-//                         Asked again after each withPlays
+//   guardIdles(design)    the same for those that are moves of their own names (withPlays in plays.js). Asked again after each
+//                         withPlays
 //
 // What the companion does then:
 //   walking        walks the rest of the way by itself, or in the new pictures of one that was changed
@@ -13,12 +13,14 @@
 //   asleep         sleeps on as it is
 //   in the air     the rest of the way without pictures
 //   now and then   that is over, and its life goes on
+//   dancing        dances on by itself
 //
 // An error of a picture that shows only when it is drawn comes from there (draw in index.js): fault in follow-own.js.
 import { ability, registerAbilities } from '../engine/abilities.js';
 import { attackOf } from '../engine/acts.js';
 import { setShape } from '../engine/companion.js';
 import { Cancelled, isCurrent } from '../engine/core.js';
+import { isSwitched } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import '../engine/plays.js';                                   // (first: it brings what is guarded here)
 import { bringPlayer, playsFor } from '../engine/plays-here.js';
@@ -68,6 +70,8 @@ bringPlayer({
     if (mite.alive && !mite.foe) await attackOf(g.me)(g, mite);
   },
 
+  attackTime: (me, play) => safely(me, play, () => player.attackTime(me, play)),
+
   // (The nap goes on between these: sleepOn in acts.js.)
   sleepIn(play) {
     const its = player.sleepIn(play);
@@ -78,6 +82,12 @@ bringPlayer({
       wakeUp: g => inRun(g, play, () => its.wakeUp(g)),
       cutShort: its.cutShort,
     };
+  },
+
+  // (Asked for every frame of a dance: false, no picture of it is on, and the companion does a ready move.)
+  danceIn(play) {
+    const its = player.danceIn(play);
+    return { frame: (me, beat) => safely(me, play, () => its.frame(me, beat), false), cutShort: its.cutShort };
   },
 
   // The way it goes is one of ours, and an error of that is its own: only which picture shows is asked of the animation. (Drawing
@@ -100,7 +110,7 @@ bringPlayer({
 const guarded = new WeakSet();
 export function guardIdles(design) {
   for (const { as, id } of design.plays ?? []) {
-    const name = playName(design, { id }), its = as === 'idle' ? ability(name) : null;
+    const name = playName(design, { id }), its = isSwitched(as) ? ability(name) : null;
     if (!its || guarded.has(its)) continue;
     const safe = { ...its, idle: async g => {
       if (!await inRun(g, first(g.me, play => play.id === id), () => its.idle(g))) turnBack(g.me);

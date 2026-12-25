@@ -84,7 +84,7 @@ export async function remade([g, gF]) {
 function crownOn(F, s) {
   const crown = thing(F, CROWN, F.x, F.y), draw = crown.drawFront;
   // (Nobody's: what a companion owns is cleared as soon as it does something else.)
-  Object.assign(crown, { kind: 'papercrown', owner: null, wearer: F, until: clockNow() + KEEPS });
+  Object.assign(crown, { kind: 'papercrown', owner: null, me: F, wearer: F, until: clockNow() + KEEPS });
   for (const o of [...props]) if (o !== crown && o.kind === 'papercrown' && o.wearer === F) props.delete(o);     // (one at a time)
   crown.drawFront = now => {
     if (!cast.includes(F)) props.delete(crown);                                    // (off the screen: it goes along)
@@ -158,7 +158,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Makes something of it',
+  label: 'Recycles',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -20,13 +20,14 @@ import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
+import { createScene } from '../maker/scene-link.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
 import { createDrawingMenu } from '../ui/drawing.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
-import { mountSettings } from '../ui/panel.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
+import { menuHost } from './menu-host.js';
 import { createPreviewWorld } from './world.js';
 import { createWriting } from './writing.js';
 
@@ -65,14 +66,9 @@ const languages = {
     return res.ok ? res.json() : null;
   },
 };
-// A key is for the window in front, unless it goes into a field of the page's own (the chat, the menu).
-const typedIn = () => {
-  if (document.activeElement?.matches('input, textarea, select')) return null;
-  return [...scene.querySelectorAll('.window')].filter(win => !win.hidden).reduce((front, win) => (!front || (+win.style.zIndex || 0) >= (+front.style.zIndex || 0) ? win : front), null)?.id;
-};
 const starting = savedOnScreen();
 const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
-  input: createBrowserInput({ target: scene, typedIn }), storage: store, languages,
+  input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
   options: { companions: starting, size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
@@ -120,7 +116,9 @@ on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); })
 on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
-const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
+const { mountSettings } = await import('./menu-here.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
+const panel = mountSettings({ root: $('settings'), runtime, made, scene: createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
+  ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
@@ -154,9 +152,10 @@ windows.forEach(win => {
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
 // Switched on, the snow begins with a shower; while it is on, another click begins the next one. (The menu here has no card for the weather.)
-const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom;
-const offerThaw = () => { thaw.hidden = bottom.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; };
+const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom;
+const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; };
 on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });
+on(more, 'click', () => runtime.commands.moreSnow());
 on(thaw, 'click', () => runtime.setOptions({ weather: { kind: 'off' } }));
 on(bottom, 'click', () => runtime.setOptions({ weather: { bottom: !below() } }));
 runtime.on('change', offerThaw);
