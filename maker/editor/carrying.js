@@ -63,7 +63,7 @@ function untouched(source, used) {
 // was begun in that one: an animation nobody knew before, or the one the step says all pictures of were made in it.
 const baseOf = source => ({ source, since: new Map() });
 function passed(base, { source, begun }) {
-  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => id === begun || !isKnown(id));
+  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => !isKnown(id));
   return news.length ? { source: base.source, since: new Map([...base.since, ...news.map(({ id }) => [id, source])]) } : base;
 }
 
