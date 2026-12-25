@@ -766,7 +766,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       weather.step(now);
       for (const me of [...cast]) {
         try {
-          blink(me, now); morph(me, now); follow(me, now); gaze(me);
+          blink(me, now); morph(me, now); follow(me, now); keepsSize(me); gaze(me);
           acts.updateBabies(me, now);
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
@@ -1248,7 +1248,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     function resize() {
       applySize(); refreshWorld();
-      for (const me of Object.values(all)) me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
+      for (const me of Object.values(all)) { me.resized = me.gen; keepsSize(me); }
+    }
+    // Many moves put the size back on that they began with, frame by frame or as they end. After it was changed it keeps the new one, until
+    // it is at rest again or does something else.
+    function keepsSize(me) {
+      if (me.resized !== me.gen) return;
+      me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
+      if (me.idle && !me.moving && !me.sleeping && me.atIt !== me.gen) me.resized = null;
     }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;

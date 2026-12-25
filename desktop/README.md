@@ -1704,10 +1704,11 @@ picture was drawn, and how many companions slept.
 Red, whatever the computer:
 - in one of the turns the weather wasn't what the turn is about: no flake though it was switched on (the message names what
   keeps the app from it), no snow that lies, or still some after it was switched off; or "The weather ended" in the log;
-- a frame that came because of the weather while the snow lies;
+- a frame that came because of the weather while the snow lies, but for a companion's snowball in the air (awake);
 - a picture of a heap drawn while nothing changes, or more than 4 a second of one that grows. (Lying snow is drawn again for
   who walks, lands or digs in it: awake that is told and not judged, at rest nobody does.)
-- a pace over 30 frames a second asked for by the weather.
+- a pace over 30 frames a second asked for by the weather. A snowball in the air wants 60: awake, companions throw one now and
+  then, and up to 6 % of the frames at that pace are told and not judged.
 
 And, as it is measured, only when it is so every time and more than once (what is so once is told in a line):
 - awake, falling costs over a quarter more of a core than the turn without weather before it, the app or the compositor. At

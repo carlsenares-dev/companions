@@ -6,8 +6,8 @@
 //   { kind: 'ball', state: 'put', was, x, y, met }   the person set it down on lying snow, or on another one there: it is a snowman of theirs from then
 //       on (engine/weather/stacks.js), or a part of one, and no longer the snowball.
 //   { kind: 'ball', state: 'gone', was, x, y, met }   it burst or melted, or the weather was switched off: what it did and where it was then, and whom it
-//       touched on its way.
-//   { kind: 'met', id, tilt, up }   how one that it touched took that: how far it turned (radians) and rose at most within `WATCHED`.
+//       touched on its way ('snowman': one that stands there).
+//   { kind: 'met', id, tilt, up }   how a companion that it touched took that: how far it turned (radians) and rose at most within `WATCHED`.
 const MOVING = 50, WATCHED = 1000;           // ms: between two lines while it moves, and how long whoever it touched is watched
 const round = v => Math.round(v * 10) / 10;
 
@@ -20,7 +20,7 @@ export function createBallReporter({ ball, unit, send }) {
 
   function touched(now) {
     if (it.met !== met) { met = it.met; told = new Set(); }
-    for (const me of met ?? []) if (!told.has(me)) {
+    for (const me of met ?? []) if (me.design && !told.has(me)) {   // (a snowman has no design, and nothing to watch)
       told.add(me);
       watched.set(me, { until: now + WATCHED, rot: me.rot, tilt: 0, up: 0 });
     }
@@ -35,7 +35,7 @@ export function createBallReporter({ ball, unit, send }) {
     }
   }
   function gone() {
-    send({ kind: 'ball', state: it.put ? 'put' : 'gone', was: state, x: round(it.x), y: round(it.y), met: [...it.met ?? []].map(me => me.design.id) });
+    send({ kind: 'ball', state: it.put ? 'put' : 'gone', was: state, x: round(it.x), y: round(it.y), met: [...it.met ?? []].map(who => who.design?.id ?? 'snowman') });
     it = state = null;
   }
   return {

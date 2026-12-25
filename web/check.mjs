@@ -1028,7 +1028,8 @@ try {
     const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/fights-*.js'] });
     await without.waitFor('return Companions.regions().length === 2;');
     await dueNow(without);
-    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
+    // (One that is on its way somewhere has to arrive first, as above.)
+    for (let i = 0; i < 150 && !files(without); i++) await sleep(100);
     await sleep(3000);
     const automatic = files(without);
     const played = await without.eval("return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });");

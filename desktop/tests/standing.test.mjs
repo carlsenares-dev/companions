@@ -18,7 +18,7 @@ Math.random = () => { seed = (seed * 48271) % 2147483647; return seed / 21474836
 
 const { createRuntime } = await import('../../runtime/index.js');
 const { chooseSpot, sleep, spawnBabies } = await import('../../engine/acts.js');
-const { arrive, baseOf, fallDown, travelTo, walkOn } = await import('../../engine/travel.js');
+const { arrive, baseOf, fallDown, hopTo, travelTo, walkOn } = await import('../../engine/travel.js');
 const { discoverLedges, surfaceBelow, surfacesNow, visibleOn, FLOOR } = await import('../../engine/world.js');
 const { fits, highest } = await import('../../engine/companion.js');
 const { wait } = await import('../../engine/core.js');
@@ -637,6 +637,28 @@ test('one is in the middle of something on a line that gets another name twice: 
   d.show(freeFrom(500));
   assert.ok(await d.until(() => { assert.ok(Math.abs(me.x - last) < 15 && me.y === 800, `from ${last} to ${me.x}, ${me.y}`); last = me.x; return ended !== null; }, 20000));
   assert.equal(ended, 1150);
+});
+
+// (Many moves count with the size they began with, and put it back as they go: a small jump, a long way over.)
+test('the size is changed in the middle of a move: from the next picture on everybody has the new one, and keeps it', async t => {
+  for (const [id, way] of Object.entries({
+    clock: async (me, g) => { for (let k = 0; k < 8; k++) await hopTo(() => ({ x: 400 + 30 * k, y: BOTTOM }), g); await wait(3000, g); },
+    bit: async (me, g) => { for (let k = 0; k < 8; k++) await hopTo(() => ({ x: 400 + 30 * k, y: BOTTOM }), g); await wait(3000, g); },
+    unicorn: (me, g) => travelTo({ ledge: discoverLedges().find(l => l.id === 'win:0:top'), dx: 600, rest: 'stand' }, g, 'hop'),
+    clawd: async (me, g) => { await sleep(g, () => false, { bed: false }); await wait(3000, g); },
+  })) for (const size of [SIZE + 2, SIZE - 1]) {
+    const d = await desktop(t, [id], world([200, 500, 1300, 900]), { alive: false }), [me] = d.cast;
+    await d.run(500);
+    seat(me, 400);
+    d.runtime.commands.run(me, g => way(me, g));
+    assert.ok(await d.until(() => me.jump > 5 || me.y < BOTTOM - 40 || me.sleeping, 20000), `${id} is in the middle of it`);
+    d.runtime.setOptions({ size });
+    const drawn = [];
+    d.runtime.on('draw', () => drawn.push(me.s));
+    await d.run(6000);
+    assert.deepEqual([...new Set(drawn)], [size], `${id}, from ${SIZE} to ${size}`);
+    await d.runtime.destroy();
+  }
 });
 
 test('one that gets a new drawing stays on the line it was put on, also when it walks along it', async t => {
