@@ -4,13 +4,14 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (113.6 kB gzip) and
-the files of those on screen (8.1–59.6 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (68.9 kB gzip) and, opening
-them, every design, for the pictures and descriptions (248.2 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (16.0 kB gzip, including
-shared parts), the sky windows once somebody would go by them (7.9 kB gzip, including shared parts), and a visitor who
-chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
+build step on your side, no account, no cookies. A page loads only the script (116.5 kB gzip) and
+the files of those on screen (8.2–60.4 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (73.1 kB gzip) and, opening
+them, every design, for the pictures and descriptions (235.7 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (16.4 kB gzip, including
+shared parts). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
+minutes (10.4 kB gzip, including shared parts), the sky windows once somebody would go by them (8.0 kB gzip, including shared
+parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -349,8 +350,10 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads the code for them (3.4 kB gzip); a page without them loads nothing of it.
-`party(false)` while none is on does only that: call it early, and the first party doesn't wait for the file.
+The first of these calls (`place` or `party`) loads the code for them (3.6 kB gzip), and the first `party` the dancing
+(10.4 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
+that: call it early, and the first party doesn't wait for the files. While they load everybody goes on with what they do.
+When the dancing can't be had, the promise comes with an empty list. A visitor in Still or Hidden never loads it.
 
 ## Page hints
 
@@ -670,6 +673,11 @@ with a function that loads it, and the runtime asks for it when a duel or an evi
 are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
 with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
 looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
+
+What companions play together (`engine/together.js`: parties, dancing, file basketball) is a file of its own in the same way,
+`together-<hash>.js`, which the runtime asks for when a party or a game is due with somebody free for it, for a Show me of one or
+of a dance, and for the page's `party()` (`runtime/README.md`, Parties and games a host brings later). The build stops when
+anything else in the script or in a companion's file imports it. Who has a party on is in the script (`engine/party.js`).
 
 The sky windows (`engine/skywindows.js`), one of the general ways to travel, are a file of their own too, `sky-<hash>.js`. The
 script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that

@@ -15,9 +15,9 @@
 //   later      letters that a new color gets only when there is no other: a skin says something about them (freeLetter in ../source.js)
 //   on         only with the file of one of ours: its "on". It comes back as it was, until somebody begins again
 //   others     { plays, colors, follows }: the companion's other animations, just as layPlays is given them. One for the same
-//              moment is left out by itself (only for now and then there are several). They never decide whether this one can be kept,
+//              moment is left out by itself (only for now and then, and to dance, there are several). They never decide whether this one can be kept,
 //              only whether it's played beside them
-//   as         the moment a new one is for: "idle", "walk", "fly", "sleep" or "attack"
+//   as         the moment a new one is for: "idle", "dance", "walk", "fly", "sleep" or "attack"
 //   name, id   "" until it has one; for a new one (newMadeId in engine/made-name.js)
 //   floats     whether it hovers. Without it that is worked out
 //   kept(about), changed(what), release(), clipboard      as in work.js
@@ -89,7 +89,7 @@
 // The grid:
 //   picture()            { key, w, h, art, colors, before, held }. before: the rows of the picture before it, to show through, or null
 //   before(on)           whether that is to be seen (it is at the start). The first one shows the last where it goes round:
-//                        on a walk, flying and asleep
+//                        on a walk, flying, asleep and dancing
 //   elsewhere(ms)        what was colored, filled or emptied in this picture last, one stroke after the other, could be done in the
 //                        other pictures as well: { n, all }, in how many more, and whether all of them have it then. null: there is
 //                        nothing of that kind, or no other picture has that place with the same letters. (same-squares.js finds the
@@ -136,6 +136,7 @@ import { layPlays } from '../../engine/lay-plays.js';
 import { cleanName, isMadeId, newMadeId } from '../../engine/made-name.js';
 import { LARGEST, same } from '../../engine/made-source.js';
 import { cleanAnimation, cleanPlay } from '../../engine/own-file.js';
+import { isSwitched } from '../../engine/play-moments.js';
 import { roundMs as roundOfSteps } from '../../engine/play-pictures.js';
 import { lookFor, skinsFor } from '../../engine/skins.js';
 import { standingFigure } from '../../engine/standing.js';
@@ -150,7 +151,7 @@ import { areaAt, mirrorColumn } from './tools.js';
 
 export const PACES = { quick: 100, normal: 200, slow: 400 };   // ms a picture shows
 const paceOf = ms => (ms < 150 ? 'quick' : ms < 300 ? 'normal' : 'slow');
-const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
+const MOMENTS = ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
 const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
 const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
@@ -459,7 +460,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const laid = ({ design: next, left }) => { const no = left.find(one => one.id === mine); return no ? { why: no.why } : { next }; };
   const byItself = (played, colors, follows) => laid(layPlays(design, [played], { colors, follows }));
   function withOthers(played, colors, follows) {
-    const beside = (others?.plays ?? []).filter(one => one.id !== mine && (played.as === 'idle' || one.as !== played.as)), all = { ...others?.colors }, to = { ...others?.follows }, swap = {};
+    const beside = (others?.plays ?? []).filter(one => one.id !== mine && (isSwitched(played.as) || one.as !== played.as)), all = { ...others?.colors }, to = { ...others?.follows }, swap = {};
     const letters = new Set(played.pictures.flatMap(({ art }) => [...new Set(art.join(''))]).filter(ch => ch !== '.')), alike = (one, ch) => solid(all[one]) === solid(colors[ch]) && to[one] === follows[ch];
     for (const ch of letters) {
       const letter = !Object.hasOwn(all, ch) && !Object.hasOwn(to, ch) ? ch : alike(ch, ch) ? ch : Object.keys(all).find(one => alike(one, ch)) ?? [...COLOR_LETTERS].find(one => !Object.hasOwn(all, one) && !Object.hasOwn(to, one) && !letters.has(one));
@@ -792,7 +793,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   }
   // The number of the picture that shows before the one on the grid, or null.
   function beforeIt() {
-    const { as, back, pictures: { length } } = now(), round = as === 'walk' || as === 'fly' || as === 'sleep';
+    const { as, back, pictures: { length } } = now(), round = ['walk', 'fly', 'sleep', 'dance'].includes(as);
     return open > 0 ? open - 1 : !round || length < 2 ? null : back ? 1 : length - 1;
   }
   const whyNone = as => (startsOf(as).length ? null : viewsFor(as).some(view => offered(view).length) ? 'size' : 'kind');
