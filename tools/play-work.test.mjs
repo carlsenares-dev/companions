@@ -256,7 +256,8 @@ test('there is an end of colors: 32 in a file, and no letter of a source is take
 });
 
 test('a new color fits where all letters are in use for fewer colors: two with one color become one, and nothing else is seen of it', () => {
-  for (const id of ['slime', 'unread', 'almost']) for (const view of ['front', 'side']) {
+  // (Those three have all 32, Almost only from the front.)
+  for (const [id, ...views] of [['slime', 'front', 'side'], ['unread', 'front', 'side'], ['almost', 'front']]) for (const view of views) {
     const one = open({ design: load(id) }), { work } = one;
     work.look(view); work.begin('hop'); if (work.state().mirror) work.mirror();
     const before = copy(one.out()), steps = one.kept.length;

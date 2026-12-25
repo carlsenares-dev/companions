@@ -15,6 +15,7 @@ function within(me, it, name, ahead) {
 }
 
 export default {
+  label: 'Keeps its eyes in their bars',
   // Asked each time it's drawn; the first time is enough.
   swap(me) {
     if (!knows.has(me)) { knows.add(me); within(me, me.pose, 'eyes', 'center'); within(me, me, 'gaze', null); }

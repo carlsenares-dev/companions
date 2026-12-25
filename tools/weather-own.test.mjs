@@ -430,7 +430,8 @@ test('under the top of the screen the frog climbs only as high as the weather st
       else { let done = false; const g = startRun(me); forecast(g, 'sun', 'sun').then(() => { done = true; }); while (!done) { during(); await page.frame(); } }
       highest.push(up);
     }
-    assert.ok(highest[0] >= 16, `high enough otherwise: ${highest[0]}`);
+    // (All of its ladder is three rungs of four squares.)
+    assert.ok(highest[0] >= 12, `high enough otherwise: ${highest[0]}`);
     assert.ok(highest[1] < 12, `${snowy ? 'in the snow' : 'without'}: ${highest[1]}`);
   }
 });

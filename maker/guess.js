@@ -5,7 +5,7 @@
 //
 // How often they are right, on the companions of companions/ with their limbs and eyes painted in
 // (node tools/lib/painted-companions.mjs; "near": all of it within one square):
-//   eyes from one tap   of 133: 64 right, 25 near, 44 wrong. Sure 96 times, 85 of them right or near
+//   eyes from one tap   of 133: 109 right, 14 near, 10 wrong. Sure 120 times, 116 of them right or near.
 //   mouth               of 76 with two eyes: 13 right, none wrong, 63 not found. Of 50 with two eyes and no mouth 2 get
 //                       one. (It says nothing rather than something wrong: a nose and a mouth look alike.)
 //   legs                of 99: 90 right or near, 9 wrong. Always sure. (Of 46 without legs 12 have something that looks like

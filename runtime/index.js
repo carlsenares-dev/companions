@@ -5,7 +5,7 @@ import { wardrobe } from '../engine/outfits.js';
 import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
-import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
+import { initWorld, discoverLedges, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
 import * as fx from '../engine/particles.js';
@@ -606,7 +606,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         // Up in the air (engine/wander.js) its whole body must stay in open air; when a window or the
         // page's text comes under it, it moves on at once rather than hang over it until its next move.
         const air = base.kind === 'air';
-        const shows = hang ? visibleUnder(base, pt.x, pt.y, me.s) : visibleOn(base, pt.x, pt.y, me.s);
+        const shows = hang ? visibleUnder(base, pt.x, pt.y, me.s) : visibleOn(base, pt.x, pt.y, me.s, undefined, wallOf(me.anchor.ledge));
         const hidden = off || !shows || !fits(me, base) || (air && !inOpenAir(me, pt.x, pt.y));
         if (hidden && place(me, 'lost', me.anchor)) return;
         if (hidden) {

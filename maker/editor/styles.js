@@ -186,6 +186,11 @@ const rules = String.raw`
 & .ed-preview > .ed-words { padding: 8px 14px 10px; border-top: 1px solid var(--line); }
 & .ed-preview > .ed-words:has(.ed-does) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 5px 6px 6px 12px; }
 & .ed-preview > .ed-words[hidden] { display: none; }
+/* what was colored and isn't in its animations yet: the sentence and its button. (Three lines of it are no higher than the place there is, see .ed-placed.) */
+& .ed-preview > .ed-words:has(.ed-carries, .ed-carried) { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 0 6px 0 12px; }
+& .ed-carries, & .ed-carried { flex: 1; min-width: 0; line-height: 15px; }
+& .ed-carry, & .ed-see { flex: none; max-width: 100%; }
+& .ed-carry .btn { min-width: 0; } & .ed-carry .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 & .ed-words { transition: opacity .12s; }
 &.ed-drawing .ed-words { opacity: 0; transition-delay: .25s; }
 
@@ -397,7 +402,7 @@ const rules = String.raw`
 @container editor (max-width: 1099px) { & .ed-short > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-short { padding: 0 9px; } }
 @container editor (min-width: 700px) and (max-width: 1099px) { & .ed-row-line > .ed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 @container editor (min-width: 700px) and (max-width: 899px) { & .ed-add > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-add { padding: 0 9px; } }
-@container editor (max-width: 979px) { & .ed-offer .ed-full, & .ed-offer .ic { display: none; } & .ed-offer .ed-brief { display: inline; } & .ed-offer { padding: 0 10px; } }
+@container editor (max-width: 979px) { & .ed-top .ed-full, & .ed-top .ed-offer .ic { display: none; } & .ed-top .ed-brief { display: inline; } & .ed-top > .ed-offer { padding: 0 10px; } }
 @container editor (min-width: 700px) and (max-width: 759px) { & .ed-top:has(.ed-offer) { gap: 4px; } }
 @container editor (max-width: 759px) { & .ed-larger > .ic { display: none; } & .ed-larger { padding: 0 10px; } & .ed-top:has(.ed-larger) { flex-wrap: nowrap; gap: 6px; } }
 @container editor (min-height: 740px) and (min-width: 900px) { & .ed-pictures { --pic: 64px; } }
@@ -449,6 +454,9 @@ const rules = String.raw`
   & .ed-preview > * { flex: none; }
   & .ed-preview > .ed-stage-place { flex: 0 1 var(--stage-high); min-height: 70px; }
   & .ed-tabbed { min-height: 131px; }
+  /* (a companion with animations of its own always has the place for the line about them, or the tabs below it would move when it comes and goes) */
+  & .ed-preview > .ed-placed { min-height: calc(var(--ctl) + 14px); }
+  & .ed-preview > .ed-placed:empty { border-color: transparent; }
 }
 @container editor (min-width: 700px) and (min-height: 456px) { &.ed-animated .ed-tabbed { min-height: 220px; } }
 /* narrow: one under the other */
@@ -465,6 +473,11 @@ const rules = String.raw`
   & .ed-plays .btn { flex: 0 1 auto; min-width: 0; }
   & .ed-plays .btn > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .ed-preview > .ed-words { position: absolute; top: 8px; inset-inline: 8px; padding: 6px 10px; border: 0; border-radius: 9px; background: var(--popover); box-shadow: 0 0 0 1px var(--line-2); }   /* (over it, so that what is below stays where it is) */
+  & .ed-preview > .ed-placed:empty { display: none; }
+  & .ed-preview > .ed-words:has(.ed-carries, .ed-carried) { width: fit-content; max-width: calc(100% - 16px); margin-inline: auto; padding: 6px 10px; }
+  & .ed-preview > .ed-words:has(.ed-carries) { padding: 0; border-radius: 10px; box-shadow: none; }
+  & .ed-carries, & .ed-left { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* (a screen reader still says it) */
+  & .ed-carry .ed-full, & .ed-see { display: none; } & .ed-carry .ed-brief { display: inline; }
   & .ed-top { order: 2; flex-wrap: wrap; }
   & .ed-asks > .seg, & .ed-asks > .ed-count, & .ed-asks > .ed-grow, & .ed-top > .ed-label, & .ed-top > p ~ .ed-grow, & .ed-chosen ~ .ed-count { display: none; }
   & .ed-top > p { flex: 1 1 0; min-width: 0; line-height: 1.25; }   /* (beside the views, in two lines if need be) */
