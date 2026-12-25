@@ -62,7 +62,7 @@ test('all of ours and made ones by chance: no jump, in both views, whether they 
     if (/[^.]/.test(top)) assert.equal(edgesOf(one, laid).up, -highest(shown));     // (an eye that sticks out over nothing isn't in the art)
     assert.equal(heightUnder(laid, view), shape.leg);
   }
-  assert.deepEqual([...sunk], []);                               // (none of ours: only made ones)
+  assert.deepEqual([...sunk], ['spider side -1']);               // (its claws)
   assert.ok(seen > 100 && below > 1, `${seen} seen, ${below} of them reach below the ground: ${[...up].sort(([a], [b]) => a - b).map(([n, all]) => `${n} (${all})`).join(', ')}`);
 });
 

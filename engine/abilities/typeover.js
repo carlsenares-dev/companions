@@ -18,7 +18,7 @@ const NARROW = 4;                // its narrowest, deleted (the drawing's smalle
 // A few of its pixels flying off the caret.
 function specks(me, x, y, n) {
   for (let i = 0; i < n; i++) {
-    fx.emit({ kind: 'square', x, y: y - rand(2, 10) * me.s, vx: rand(-5, 5) * me.s, vy: -rand(3, 8) * me.s, life: rand(220, 380),
+    fx.emit({ kind: 'square', x, y: y - rand(2, 12) * me.s, vx: rand(-5, 5) * me.s, vy: -rand(3, 8) * me.s, life: rand(220, 380),
       size: rand(0.4, 0.7), color: i % 2 ? '#FFFFFF' : colorOf(me, 'L'), shrink: true, fade: 0.9 });
   }
 }

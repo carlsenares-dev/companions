@@ -42,7 +42,7 @@ export async function lyreForCattle(gA, gH) {
     await say(gH, 'Who, me?', 1000);
     // His peace offering: the tortoise-shell lyre, held out.
     Object.assign(H.pose, { armL: 'side', armR: 'reach', grip: 'lyre' });
-    fx.star(H.x + Math.sign(A.x - H.x) * 6 * s, H.y - 7 * s, 420);
+    fx.star(H.x + Math.sign(A.x - H.x) * 6 * s, H.y - 10 * s, 420);
     await wait(800, gH);
     H.pose.grip = null; H.pose.armR = 'side';
     // Apollo plays it, delighted.
@@ -53,7 +53,7 @@ export async function lyreForCattle(gA, gH) {
     H.pose.eyes = 'closed';
     pulse(H, 'squash'); await wait(120, gH);
     pulse(H, 'tall');
-    fx.heart((A.x + H.x) / 2, Math.min(A.y, H.y) - 17 * s, s);
+    fx.heart((A.x + H.x) / 2, Math.min(A.y, H.y) - 22 * s, s);
     await wait(600, gH);
   } finally {
     Object.assign(H.pose, { grip: null, armL: 'side', armR: 'side', eyes: 'center' });

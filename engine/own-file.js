@@ -13,9 +13,9 @@
 //                  key: a view ("front", "side", "left"), with a look ("front.shy") or a size ("side@10x6"), or what is
 //                  drawn beside the body: "arm", "leg.0", "tail.sit", "behind.flap.0", ... (ink.js names them all)
 //                  on: the drawing it was colored on, in the companion's letters.  ink: a grid over it, letters of "inks"
-//   PLAY = { "id", "name", "as": "walk" | "fly" | "sleep" | "attack" | "idle", "view": "front" | "side",
+//   PLAY = { "id", "name", "as": one of MOMENTS (play-moments.js), "view": "front" | "side",
 //            "back": true or missing,                     true: 1 2 3 2, and that is one round
-//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack: a picture's number, from 0)
+//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack: a picture's number, from 0). The others have none
 //            "pictures": [{ "art": rows, "ms", "head": { "cols": [c, c], "top": r } or missing }] }
 //   colors, on (animation) = { letter: "#rrggbb" }, the letters of the pictures, and { "view", "palette", "art" }, the
 //            companion's main drawing as it was, with the colors of its limbs by their names ("arms", "legs", …: LIMBS);
@@ -49,12 +49,13 @@ import { NUMBERED, OF_A_LOOK } from './drawings.js';
 import { LIMITS, isColor, isKey, isLetter, isSize } from './design-check.js';
 import { cleanName, inOrder, isColorName, isMadeId } from './made-name.js';
 import { LARGEST, PAINT_LETTERS, headOf, isObject, isWhole, same } from './made-source.js';
+import { LONGEST, MOMENTS } from './play-moments.js';
 
 // What has a color without a letter: limbs, eyes, and a body that is no drawing.
 export const LIMBS = ['arms', 'hands', 'armsR', 'handsR', 'legs', 'feet'];
 const PARTS = [...LIMBS, 'eye', 'white', 'iris', 'lid', 'body'];
-const VIEWS = ['front', 'side'], MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle'];
-const MOST = { drawings: 160, colors: 32, pictures: 24, idle: 20000, attack: 10000 };   // (the last two: ms, all rounds together)
+const VIEWS = ['front', 'side'];
+const MOST = { drawings: 160, colors: 32, pictures: 24 };
 
 // ---------- one skin, one animation ----------
 
@@ -243,11 +244,13 @@ function fits({ as, pictures: [{ art }] }, main) {
 const msOf = pictures => pictures.reduce((sum, { ms }) => sum + ms, 0);
 const roundMs = (pictures, back) => msOf(pictures) + (back ? msOf(pictures.slice(1, -1)) : 0);
 
-// The number a moment has besides, or null when it's missing or can't be right. round: how long one takes, in ms.
+// The number a moment has besides ({}: it has none), or null when it's missing or can't be right, or when that lasts too long. round:
+// how long one takes, in ms.
 function numberOf({ as, stride, times, hit }, pictures, round) {
   if (as === 'walk') return typeof stride === 'number' && stride >= 2 && stride <= 96 ? { stride } : null;                 // (in parts of a square too)
-  if (as === 'idle') return isWhole(times, 1, 20) && times * round <= MOST.idle ? { times } : null;
-  if (as === 'attack') return isWhole(hit, 0, pictures - 1) && round <= MOST.attack ? { hit: hit + 0 } : null;             // (+ 0: -0 is 0)
+  if (as === 'idle') return isWhole(times, 1, 20) && times * round <= LONGEST.idle ? { times } : null;
+  if (as === 'attack') return isWhole(hit, 0, pictures - 1) && round <= LONGEST.attack ? { hit: hit + 0 } : null;          // (+ 0: -0 is 0)
+  if (as === 'dance') return round <= LONGEST.dance ? {} : null;
   return {};
 }
 

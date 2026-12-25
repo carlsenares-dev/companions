@@ -10,7 +10,7 @@ import { props } from '../stage.js';
 import { dim } from './sleepmode.js';
 import { nextColor, lightUp } from './edgecolors.js';
 
-const HIGH = 5;                  // how far up it gets (its pixels), and as far along
+const HIGH = 6;                  // how far up it gets (its pixels), and as far along
 const naps = new WeakMap();
 
 export default {
@@ -23,7 +23,7 @@ export default {
       const base = me.anchor && baseOf(me.anchor), q = base?.geom();
       // Up and along, where there's room for both and to come down again on the other side.
       const high = q ? clamp(Math.min(HIGH, (q.room == null ? Infinity : (q.room - heightOf(me)) / s), (q.y - heightOf(me)) / s), 0, HIGH) * s : 0;
-      const fits = way => q && me.x + way * 2 * high >= q.x1 + 7 * s && me.x + way * 2 * high <= q.x2 - 7 * s, way = fits(1) ? 1 : fits(-1) ? -1 : 0;
+      const fits = way => q && me.x + way * 2 * high >= q.x1 + 9 * s && me.x + way * 2 * high <= q.x2 - 9 * s, way = fits(1) ? 1 : fits(-1) ? -1 : 0;
       const nap = { kind: 'stopnap', redraw: 'still', owner: me, draw() {}, way, high: way ? high : 0, dx: me.anchor?.dx ?? 0, level: 0 };
       naps.set(me, nap);
       props.add(nap);
@@ -37,7 +37,7 @@ export default {
       me.tint = c => (props.has(nap) ? dim(c, nap.level) : c);
       await animate(700, g, t => { nap.level = 0.8 * t; });
     },
-    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + me.s }),
+    zeds: me => ({ x: me.x + 7 * me.s, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + me.s }),
     async wakeUp(g) {
       const me = g.me, nap = naps.get(me);
       naps.delete(me);

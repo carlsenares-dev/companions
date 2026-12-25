@@ -75,7 +75,7 @@ export async function borrow(gR, gF) {
     }
     R.pose.eyes = 'closed';
     for (let k = 0; k < 2; k++) {
-      fx.emit({ kind: 'sprite', art: NOTES[k].map(([c, r]) => [c, r, '#8E8BA0']), x: R.x + side * 5 * s, y: R.y - 13 * s, vx: side * 2 * s, vy: -7 * s,
+      fx.emit({ kind: 'sprite', art: NOTES[k].map(([c, r]) => [c, r, '#8E8BA0']), x: R.x + side * 5 * s, y: R.y - 15 * s, vx: side * 2 * s, vy: -7 * s,
         life: 1000, scale: Math.max(1, Math.round(s * 0.5)), wobble: true });
       await wait(380, gR);
     }
@@ -107,7 +107,7 @@ export async function borrow(gR, gF) {
     R.pose[arm] = 'side';
     // All friends: a heart, and a hop together.
     F.pose.eyes = 'closed';
-    fx.heart((R.x + F.x) / 2, Math.min(R.y, F.y) - 14 * s, s);
+    fx.heart((R.x + F.x) / 2, Math.min(R.y, F.y) - 16 * s, s);
     await Promise.all([[gR, R], [gF, F]].map(([g, o]) => animate(280, g, t => { o.jump = 4 * 2 * o.s * t * (1 - t); }).then(() => { o.jump = 0; })));
     await wait(300, gR);
   } finally {

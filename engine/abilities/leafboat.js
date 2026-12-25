@@ -24,12 +24,12 @@ const RIDE = 2;                   // how far above the ground the leaf holds the
 const AWAY = 1100;                // how long the breeze takes to carry the leaf off at the end (ms)
 // The leaf seen from the side, its ends curled up; the snail's feet are at (0, 0).
 const LEAF = sprite([
-  'G..............G',
-  'GG...........GGg',
-  '.gGvGGGvGGGvGGg.',
-  '..ggGGGGGGGGgg..',
-  '....gggggggg....',
-].join('\n'), { G: '#6DBB4A', g: '#4E9A3A', v: '#A6DB7E' }, -8, -3);
+  'G..................G',
+  'GG...............GGg',
+  '.gGGvGGGGvGGGGvGGGg.',
+  '..ggGGGGGGGGGGGGgg..',
+  '....gggggggggggg....',
+].join('\n'), { G: '#6DBB4A', g: '#4E9A3A', v: '#A6DB7E' }, -10, -3);
 const BREEZE = ['#FFFFFF', '#E6F2F8'];
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
@@ -78,7 +78,7 @@ export default {
     if (!end || !q) return;
     const dir = Math.sign(end.x - me.x) || me.face || 1;
     // The leaf lands just ahead (or where it is, with no room ahead).
-    const leaf = leafProp(me, ledge, clamp(me.x + dir * 8 * s, q.x1 + 5 * s, q.x2 - 5 * s), dir);
+    const leaf = leafProp(me, ledge, clamp(me.x + dir * 9 * s, q.x1 + 6 * s, q.x2 - 6 * s), dir);
     const ground = () => ledge.geom() || q;
     let next = 0;
     const blow = () => { const now = clockNow(); if (now > next) { next = now + rand(280, 520); breeze(me, dir); } };

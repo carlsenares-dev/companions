@@ -117,18 +117,18 @@ async function bring(gC, gH, side) {
     await wait(250, gC);
     fruit.held = null;
     const from = { x: fruit.x, y: fruit.y };
-    await animate(380, gC, t => { fruit.x = lerp(from.x, H.x + side * 5 * s, t); fruit.y = lerp(from.y, H.y, t) - Math.sin(Math.PI * t) * 4 * s; });
+    await animate(380, gC, t => { fruit.x = lerp(from.x, H.x + side * 6 * s, t); fruit.y = lerp(from.y, H.y, t) - Math.sin(Math.PI * t) * 4 * s; });
     pulse(C, 'stretch');
     // He drives his bident into the ground and picks it up, pleased.
     setShape(H, 'normal', 'front');
     H.pose.eyes = 'down';
-    stuck = await plantSpear(gH, -side * 8);
+    stuck = await plantSpear(gH, -side * 10);
     const arm = side > 0 ? 'R' : 'L';
     H.pose['arm' + arm] = 'down';
     await wait(250, gH);
     H.pose['arm' + arm] = 'hold';
     await animate(300, gH, () => { const h = handPoint(H, arm); fruit.x = h.x; fruit.y = h.y - s; });
-    fx.heart(H.x, H.bbox ? H.bbox.t : H.y - 17 * s, s);
+    fx.heart(H.x, H.bbox ? H.bbox.t : H.y - 22 * s, s);
     fx.star(fruit.x, fruit.y - 4 * s, 420);
     await wait(600, gH);
     props.delete(fruit);

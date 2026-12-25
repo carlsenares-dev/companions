@@ -264,7 +264,7 @@ function byChance(seed) {
     noPart: now => setPart(now, 'front', 'hanging', { how: 'none' }), side: now => setSide(now, { from: one(['drawn', 'front']) }), flip: now => flip(now, view(now), [0, 0, 7, 5]), move: now => move(now, view(now), [0, 0, 3, 3], whole(-1, 2), 0),
     animate(now) {
       if (!build(now).design) return now;
-      const { plays = [] } = now, old = plays.length && chance(0.4) ? one(plays) : null, as = old?.as ?? one(['sleep', 'attack', 'walk', 'idle']);
+      const { plays = [] } = now, old = plays.length && chance(0.4) ? one(plays) : null, as = old?.as ?? one(['sleep', 'attack', 'walk', 'idle', 'dance']);
       if (!old && plays.length > 3) return now;
       const it = animated({ ...now, plays: plays.filter(play => play !== old) }, as, ++n, { ...(old && { id: old.id }), squares: whole(1, 3) });
       return it ? keepPlay(now, it).source : now;

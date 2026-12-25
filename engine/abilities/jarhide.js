@@ -25,30 +25,32 @@ import { tentacleProp, rootOf, reachOut, pullBack } from './tentacle.js';
 // little behind; and its gold lid (L, l), screwed on `lid.down` (0: off, 1: on), turned `lid.turn`.
 const GLASS = { G: '#BFDDEB', H: '#FFFFFF', R: '#9CC8DC' };
 const JAR = [
-  '...RRRRRRRRRR...',
-  '...R........R...',
-  '..G..........G..',
-  '.G............G.',
-  'G..............G',
-  'G.H............G',
-  'G.H............G',
-  'G.H............G',
-  'G.H............G',
-  'G..............G',
-  'G..............G',
-  'G..............G',
-  'G..............G',
-  'G..............G',
-  '.GGGGGGGGGGGGGG.',
+  '...RRRRRRRRRRRR...',
+  '...R..........R...',
+  '..G............G..',
+  '.G..............G.',
+  'G................G',
+  'G.H..............G',
+  'G.H..............G',
+  'G.H..............G',
+  'G.H..............G',
+  'G................G',
+  'G................G',
+  'G................G',
+  'G................G',
+  'G................G',
+  'G................G',
+  'G................G',
+  '.GGGGGGGGGGGGGGGG.',
 ];
 const art = (rows, colors, top) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - row.length / 2, top + r, colors[ch]]])));
 const GLASS_PX = art(JAR, GLASS, -JAR.length);
-const LID = ['...LLLLLLLLLL...', '..lLlLlLlLlLlL..'];
+const LID = ['...LLLLLLLLLLLL...', '..lLlLlLlLlLlLlL..'];
 const LID_COLORS = { L: '#F2CF62', l: '#B88C2A' };
 const LID_PX = [0, 1].map(turn => art(LID.map(row => (turn ? row.replace(/L/g, 'x').replace(/l/g, 'L').replace(/x/g, 'l') : row)), LID_COLORS, -JAR.length - 2));
 export const RIM = JAR.length;          // rows from the ground to the top of the jar's neck
 const BOTTOM = 1;                       // rows of glass under what's in it
-const WATER = { top: -10, bottom: -2, l: -7, r: 6 };   // where the water is (rows and columns)
+const WATER = { top: -12, bottom: -2, l: -8, r: 7 };   // where the water is (rows and columns)
 
 export function jarProp(me) {
   const j = { kind: 'octoJar', owner: me, alpha: 1, lid: { down: 0, turn: 0, off: 0 }, x: me.x, y: me.y };
@@ -75,7 +77,7 @@ export function jarProp(me) {
     ctx.globalAlpha = a;
     const lid = j.lid;
     if (lid.down > 0 || lid.off > 0) {
-      const up = (1 - lid.down) * 6 + lid.off * 4, aside = lid.off * 9 * (lid.side || 1);
+      const up = (1 - lid.down) * 6 + lid.off * 4, aside = lid.off * 10 * (lid.side || 1);
       ctx.globalAlpha = a * (lid.off ? 1 - lid.off : Math.min(1, lid.down * 3));
       blit(LID_PX[lid.turn % 2], j.x + Math.round(aside) * s, j.y - Math.round(up) * s, s, now, null);
       ctx.globalAlpha = a;
@@ -103,7 +105,7 @@ export async function getIn(g) {
     if (t > 0.35 && !jar) {
       jar = jarProp(me);
       jar.alpha = 0;
-      fx.puff(me.x, me.y - 7 * s, s, '#E4F3FA');
+      fx.puff(me.x, me.y - 8 * s, s, '#E4F3FA');
     }
     if (jar) jar.alpha = Math.min(1, jar.alpha + 0.12);
   });
@@ -113,8 +115,8 @@ export async function getIn(g) {
   p.eyes = 'down';
   await wait(260, g);
   await pour(g, RIM, BOTTOM);
-  fx.burst(me.x, me.y - 10 * s, s, waterOf(me).slice(0, 2), 6, 5, 30, 380);
-  bubbles(me, me.x, me.y - 8 * s, waterOf(me), 3);
+  fx.burst(me.x, me.y - 12 * s, s, waterOf(me).slice(0, 2), 6, 5, 30, 380);
+  bubbles(me, me.x, me.y - 10 * s, waterOf(me), 3);
   p.eyes = 'center';
   return jar;
 }
@@ -126,7 +128,7 @@ export async function pour(g, from, to) {
   await animate(950, g, t => {
     const u = easeInOut(t), squeeze = Math.sin(Math.PI * t);
     me.jump = lerp(from, to, u) * s;
-    shape({ bw: Math.round(n.bw - 4 * squeeze), bh: Math.round(n.bh + 3 * squeeze), leg: n.leg });
+    shape({ bw: Math.round(n.bw - 5 * squeeze), bh: Math.round(n.bh + 3 * squeeze), leg: n.leg });
   });
   shape({ ...n });
 }
@@ -144,7 +146,7 @@ export async function getOut(g, jar) {
   const from = me.jump;
   await animate(480, g, t => {
     me.jump = lerp(from, 0, t) + 4 * 5 * s * t * (1 - t);
-    if (t > 0.5 && props.has(jar)) { props.delete(jar); fx.puff(me.x, me.y - 7 * s, s, '#E4F3FA'); }
+    if (t > 0.5 && props.has(jar)) { props.delete(jar); fx.puff(me.x, me.y - 8 * s, s, '#E4F3FA'); }
   });
   props.delete(jar);
   me.jump = 0;
@@ -167,7 +169,7 @@ export default {
       jar = await getIn(g);
       await wait(500, g);
       // A bubble or two, and a tentacle curls up out of the jar and waves.
-      bubbles(me, me.x + 2 * s, me.y - 10 * s, waterOf(me), 2);
+      bubbles(me, me.x + 2 * s, me.y - 12 * s, waterOf(me), 2);
       const dir = Math.random() < 0.5 ? 1 : -1, tip = { x: jar.x + dir * 3 * s, y: jar.y - (RIM + 6) * s };
       wave = tentacleProp(me, { from: () => rootOf(me, dir), to: () => ({ x: tip.x + Math.sin(clockNow() / 160) * 2 * s, y: tip.y }), bend: -dir * 0.25 });
       await reachOut(g, wave, 380);
@@ -178,12 +180,12 @@ export default {
       wave = null;
       await wait(400, g);
       // It peeks out over the rim, eyes darting, and sinks back down with a blub.
-      const peek = RIM - 7;
+      const peek = RIM - 9;
       await animate(700, g, t => { me.jump = lerp(BOTTOM, peek, easeInOut(t)) * s; });
       for (const e of ['left', 'right', 'left', 'center']) { p.eyes = e; await wait(rand(450, 750), g); }
       p.blink = true; await wait(140, g); p.blink = false;
       await animate(450, g, t => { me.jump = lerp(peek, BOTTOM, easeInOut(t)) * s; });
-      bubbles(me, me.x, me.y - 8 * s, waterOf(me), 4);
+      bubbles(me, me.x, me.y - 10 * s, waterOf(me), 4);
       await wait(rand(1200, 2200), g);
       await getOut(g, jar);
       jar = null;

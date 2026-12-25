@@ -24,39 +24,44 @@ const NEAR = 60;                 // how far off one may stand to have to listen 
 const WOOD = { r: '#7E2F1C', R: '#D8602A', o: '#F5A35E', k: '#2E1C16', w: '#F4E4C8', h: '#5B3A22' };
 // Standing on its end, (0, 0) the middle of the bridge.
 const VIOLIN = sprite(`
-.h.h.
-..h..
-.h.h.
-..k..
-..k..
-..k..
-.oRr.
-oRkRr
-.RkR.
-oRkRr
-owwwr
-oRkRr
-.oRr.`, WOOD, -2, -10);
+..h.h..
+...h...
+..h.h..
+...k...
+...k...
+...k...
+...k...
+.oRkRr.
+oRRkRRr
+oRRkRRr
+.oRkRr.
+..RkR..
+.oRkRr.
+oRkRkRr
+oRwwwRr
+oRkRkRr
+oRRkRRr
+.oRRRr.`, WOOD, -3, -14);
 const BAD = ['#4A3A63', '#7A2F48', '#37532F', '#6B4A1E'], FINE = ['#F2B632', '#E5709A', '#5AA9E6'];
-const LEAN = 0.7;                // how far its neck leans, past his ear
+const LEAN = 0.5;                // how far its neck leans, past his ear
 
 // The violin across his knee, and its bow (that's how he plays it when he thinks): slide is how far the bow has gone over
 // the strings (-1 to 1), broken: a string hangs off it.
 function violin(me) {
   const o = { kind: 'violin', owner: me, slide: 0, broken: 0, alpha: 1 };
-  o.bridge = () => ({ x: me.x + me.s, y: me.y - me.jump + me.bob - 4 * me.s });
+  o.bridge = () => ({ x: me.x + 1.5 * me.s, y: me.y - me.jump + me.bob - 5 * me.s });
   o.drawFront = now => {
     const s = me.s, ctx = env.ctx, b = o.bridge();
     drawTurned(VIOLIN, b.x, b.y, s, LEAN, null, now);
     // The bow, from side to side over the strings.
     ctx.save();
     ctx.translate(b.x, b.y - 1.5 * s); ctx.rotate(0.16);
-    ctx.fillStyle = WOOD.w; ctx.fillRect((-6.5 + 3 * o.slide) * s, 0, 12 * s, 0.6 * s);
-    ctx.fillStyle = WOOD.h; ctx.fillRect((-7 + 3 * o.slide) * s, -1.1 * s, 13 * s, 0.7 * s);
-    ctx.fillRect((-7 + 3 * o.slide) * s, -1.1 * s, 1.4 * s, 1.9 * s); ctx.fillRect((5 + 3 * o.slide) * s, -1.1 * s, s, 1.7 * s);
+    ctx.fillStyle = WOOD.w; ctx.fillRect((-8.5 + 4 * o.slide) * s, 0, 16 * s, 0.6 * s);
+    ctx.fillStyle = WOOD.h; ctx.fillRect((-9 + 4 * o.slide) * s, -1.1 * s, 17 * s, 0.7 * s);
+    ctx.fillRect((-9 + 4 * o.slide) * s, -1.1 * s, 1.4 * s, 1.9 * s); ctx.fillRect((7 + 4 * o.slide) * s, -1.1 * s, s, 1.7 * s);
     ctx.restore();
     if (o.broken > 0) {
-      const top = { x: b.x + Math.sin(LEAN) * 9.5 * s, y: b.y - Math.cos(LEAN) * 9.5 * s };
+      const top = { x: b.x + Math.sin(LEAN) * 13 * s, y: b.y - Math.cos(LEAN) * 13 * s };
       ctx.save(); ctx.strokeStyle = WOOD.k; ctx.lineWidth = Math.max(1, s * 0.35); ctx.beginPath(); ctx.moveTo(top.x, top.y);
       for (let k = 1; k <= 18; k++) { const c = k * 0.8 + o.broken * 2, r = (1 + k * 0.09) * s; ctx.lineTo(top.x + (1.5 + k * 0.4) * s + Math.cos(c) * r, top.y + Math.sin(c) * r + k * 0.12 * s); }
       ctx.stroke(); ctx.restore();
@@ -175,7 +180,7 @@ export default {
     standHere(me);
     if (!me.anchor || !baseOf(me.anchor).geom()) return;
     const due = !me.idle || clockNow() - (me.metAt ?? -Infinity) > AGAIN * gatherings().wait;
-    const F = due && cast.filter(o => free(me, o) && sameSurface(me, o) && Math.abs(o.x - me.x) < NEAR * me.s && Math.abs(o.x - me.x) > 15 * me.s).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+    const F = due && cast.filter(o => free(me, o) && sameSurface(me, o) && Math.abs(o.x - me.x) < NEAR * me.s && Math.abs(o.x - me.x) > 17 * me.s).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
     if (F && hooks.playWith?.(me, [F], concert)) { me.metAt = clockNow(); return; }     // together from here
     await concert([g]);
   },

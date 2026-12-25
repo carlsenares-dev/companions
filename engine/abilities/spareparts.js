@@ -33,7 +33,7 @@ function noise(me, text, at, color) {
 async function prowl(g, dx) {
   const me = g.me, p = me.pose, s = me.s, base = me.anchor && baseOf(me.anchor), side = me.shapes.side, x0 = me.x;
   const q = base?.geom();
-  const lo = q ? q.x1 + 9 * s : x0, hi = q ? (base === FLOOR ? castleLeft() : q.x2) - 9 * s : x0, x1 = q && hi > lo ? clamp(x0 + dx, Math.min(lo, x0), Math.max(hi, x0)) : x0;
+  const lo = q ? q.x1 + 11 * s : x0, hi = q ? (base === FLOOR ? castleLeft() : q.x2) - 11 * s : x0, x1 = q && hi > lo ? clamp(x0 + dx, Math.min(lo, x0), Math.max(hi, x0)) : x0;
   me.target = { ...side, bh: side.bh - 1, leg: Math.max(1, side.leg - 1), view: 'side', face: me.face };
   p.legs = 'walk'; p.stride = 0;
   me.moving = true;
@@ -62,7 +62,7 @@ export default {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const q = baseOf(me.anchor).geom(), dir = q && q.x2 - me.x < 24 * s ? -1 : 1;
+    const q = baseOf(me.anchor).geom(), dir = q && q.x2 - me.x < 26 * s ? -1 : 1;
     try {
       setShape(me, 'side', 'side', dir);
       await wait(360, g);
@@ -77,7 +77,7 @@ export default {
       p.eyes = 'center';
       await wait(420, g);
       // The tiger's legs.
-      noise(me, spoken('Grrr...'), () => ({ x: me.x, y: me.y - 15 * s }), '#E07B2E');
+      noise(me, spoken('Grrr...'), () => ({ x: me.x, y: me.y - 19 * s }), '#E07B2E');
       p.eyes = 'down';
       await prowl(g, dir * 13 * s);
       p.eyes = 'wide';

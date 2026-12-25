@@ -6,128 +6,56 @@
   "body": {
     "kind": "art",
     "art": [
-      ".TTTTTTTTT.",
-      "DTTTTTTTTTT",
-      "DdWeeWWWeeW",
-      "DdWeeWWWeeW",
-      "DdWWWWWWWWW",
-      "DdWKKWWKKKW",
-      "DdWWKKWWKWW",
-      "DdWWKWKWKWW",
-      "DdWWKWWKKWW",
-      "DdWKKKWWKWW",
-      ".dWWWWWWWWW",
-      "..sssssssss"
+      ".TTTTTTTTTTT...",
+      "DDTTTTTTTTTTT..",
+      "DdWWWWWWWWWWWW.",
+      "DdWWeeWWWeeWWW.",
+      "DdWWeeWWWeeWWW.",
+      "DdWWWWWWWWWWWW.",
+      "DdWWKKKWWWKKWW.",
+      "DdWWWKKWWWKWWW.",
+      "DdWWWKKKWWKWWW.",
+      "DdWWWKWKKWKWWW.",
+      "DdWWWKWWKKKWWW.",
+      "DdWWWKWWWKKWWW.",
+      "DdWWKKWWWKKWWW.",
+      ".dWWWWWWWWWWWW.",
+      "..ssssssssssss."
     ],
-    "palette": {
-      "W": "#FAFAF7",
-      "T": "#E0E1DE",
-      "s": "#CACDCA",
-      "D": "#303131",
-      "d": "#555856",
-      "K": "#191A1A",
-      "e": "#D8E4E8"
-    },
+    "palette": { "W": "#FAFAF7", "T": "#E0E1DE", "s": "#CACDCA", "D": "#303131", "d": "#555856", "K": "#191A1A", "e": "#D8E4E8" },
     "main": "W",
     "paint": ["W", "T", "s"],
     "tones": { "W": 0, "T": -0.12, "s": -0.22 },
-    "eyes": { "style": "pupil", "at": [[3, 2], [8, 2]], "white": "@e", "color": "#262828" },
-    "arms": { "style": "block", "row": 7, "width": 1, "length": 3, "sleeve": 0, "color": "#555856", "hand": "#555856" },
-    "legs": { "style": "block", "cols": [3, 8], "width": 1, "length": 2, "color": "#555856", "foot": "#303131", "footRows": 1 },
-    "clothesRow": 10,
-    "head": { "cols": [1, 9], "top": 0 },
+    "eyes": { "style": "pupil", "at": [[4, 3], [9, 3]], "white": "@e", "color": "#262828" },
+    "arms": { "style": "block", "row": 9, "width": 1, "length": 3, "sleeve": 0, "color": "#555856", "hand": "#555856" },
+    "legs": { "style": "block", "cols": [4, 10], "width": 1, "length": 2, "color": "#555856", "foot": "#303131", "footRows": 1 },
+    "clothesRow": 13,
+    "head": { "cols": [2, 13], "top": 0 },
     "side": {
       "art": [
-        ".TTTTTTT.",
-        "DTTTTTTTT",
-        "DdWWWWeeW",
-        "DdWWWWeeW",
-        "DdWWWWWWW",
-        "DdWKWWWKW",
-        "DdWKKWWKW",
-        "DdWKWKWKW",
-        "DdWKWWKKW",
-        "DdWKWWWKW",
-        ".dWWWWWWW",
-        "..sssssss"
+        ".TTTTTT...",
+        "DDTTTTTT..",
+        "DDdWWWWWWW",
+        "DDdWWWeeWW",
+        "DDdWWWeeWW",
+        "DDdWWWWWWW",
+        "DDdWKKWWKW",
+        "DDdWKKWWKW",
+        "DDdWKKWWKW",
+        "DDdWKWKWKW",
+        "DDdWKWWKKW",
+        "DDdWKWWKKW",
+        "DDdWKWWWKW",
+        ".DdWWWWWWW",
+        "..ssssssss"
       ],
-      "eyes": [[6, 2]],
-      "legs": [3, 6],
-      "armRow": 7,
-      "armCol": 2,
-      "clothesRow": 10,
-      "head": { "cols": [1, 8], "top": 0 },
-      "back": { "col": 0, "rows": [2, 9] },
-      "sized": {
-        "10x11": {
-          "art": [
-            ".TTTTTTTT.",
-            "DTTTTTTTTT",
-            "DdWWWWWeeW",
-            "DdWWWWWeeW",
-            "DdWWKWWWKW",
-            "DdWWKKWWKW",
-            "DdWWKWKWKW",
-            "DdWWKWWKKW",
-            "DdWWKWWWKW",
-            ".dWWWWWWWW",
-            "..ssssssss"
-          ],
-          "eyes": [[7, 2]]
-        }
-      }
-    },
-    "fit": "careful",
-    "sized": {
-      "12x11": {
-        "art": [
-          ".TTTTTTTTTT.",
-          "DTTTTTTTTTTT",
-          "DdWeeWWWWeeW",
-          "DdWeeWWWWeeW",
-          "DdWWWWWWWWWW",
-          "DdWKKWWWKKKW",
-          "DdWWKKWWWKWW",
-          "DdWWKWKKWKWW",
-          "DdWWKWWWKKWW",
-          ".dWKKKWWWKWW",
-          "..ssssssssss"
-        ],
-        "eyes": [[3, 2], [9, 2]]
-      },
-      "10x13": {
-        "art": [
-          ".TTTTTTTT.",
-          "DTTTTTTTTT",
-          "DdWeeWWeeW",
-          "DdWeeWWeeW",
-          "DdWWWWWWWW",
-          "DdWKKWWKKW",
-          "DdWWKKWKWW",
-          "DdWWKWKKWW",
-          "DdWWKWWKWW",
-          "DdWKKKWKWW",
-          "DdWWWWWWWW",
-          ".dWWWWWWWW",
-          "..ssssssss"
-        ],
-        "eyes": [[3, 2], [7, 2]]
-      },
-      "12x10": {
-        "art": [
-          ".TTTTTTTTTT.",
-          "DdWeeWWWWeeW",
-          "DdWeeWWWWeeW",
-          "DdWWWWWWWWWW",
-          "DdWKKWWWKKKW",
-          "DdWWKKWWWKWW",
-          "DdWWKWKKWKWW",
-          "DdWWKWWWKKWW",
-          ".dWKKKWWWKWW",
-          "..ssssssssss"
-        ],
-        "eyes": [[3, 1], [9, 1]]
-      }
+      "eyes": [[6, 3]],
+      "legs": [4, 7],
+      "armRow": 9,
+      "armCol": 4,
+      "clothesRow": 13,
+      "head": { "cols": [3, 9], "top": 0 },
+      "back": { "col": 0, "rows": [3, 12] }
     }
   },
   "moves": {

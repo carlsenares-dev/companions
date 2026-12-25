@@ -43,7 +43,7 @@ const FACE = new Set(['@K', '@N', '@p', '@1', '@2']);
 
 // Where each bone comes to lie in the heap (its middle, from its feet, in its pixels), and how it's
 // turned: skull, bars, arms, legs.
-const HEAP = [[0.5, -7, 0], [-2, -3.5, 0.05], [-1, -2.5, -0.04], [1, -1.5, 0.03], [0, -0.8, 0], [-5, -1.2, 1.4], [5, -1.2, -1.5], [-3.5, -0.6, 1.6], [4.5, -0.6, 1.5]];
+const HEAP = [[0.5, -9, 0], [-1.5, -3.5, 0.05], [-0.5, -2.5, -0.04], [2.5, -1.5, 0.03], [1, -0.8, 0], [-6, -1.2, 1.4], [6, -1.2, -1.5], [-4, -0.6, 1.6], [5, -0.6, 1.5]];
 
 export function bonesOf(me) {
   const now = clockNow(), shape = me.shapes.normal, look = me.look;
@@ -52,7 +52,7 @@ export function bonesOf(me) {
   const limbs = rig.layers.filter(l => l.limb || l.px.length).map(l => l.px || []), whole = limbs.reduce((a, b) => (b.length > a.length ? b : a));
   const top = -(shape.leg + shape.bh), rows = (a, b) => whole.filter(([, r]) => r >= top + a && r <= top + b);
   const sides = limbs.filter(px => px !== whole && px.length);
-  const parts = [whole.filter(([, r]) => r <= top + 7), rows(8, 9), rows(10, 11), rows(12, 13), rows(14, 14),
+  const parts = [whole.filter(([, r]) => r <= top + 9), rows(10, 11), rows(12, 13), rows(14, 15), rows(16, 17),
     ...sides.sort((a, b) => Math.min(...a.map(q => q[1])) - Math.min(...b.map(q => q[1])) || a[0][0] - b[0][0]).slice(0, 4)];
   const list = parts.map((px, i) => {
     const cs = px.map(q => q[0]), rs = px.map(q => q[1]);
@@ -114,7 +114,7 @@ export async function pullTogether(g, bones, { each = 90 } = {}) {
   await animate(all, g, t => {
     for (const b of bones.list) {
       const k = clamp((t * all - order[b.i] * each) / flight, 0, 1), to = homeOf(b, me.x, me.y, s), f = from[b.i];
-      b.x = lerp(f.x, to.x, easeInOut(k)); b.y = lerp(f.y, to.y, easeInOut(k)) - Math.sin(k * Math.PI) * (b.i ? 3 : 6) * s;
+      b.x = lerp(f.x, to.x, easeInOut(k)); b.y = lerp(f.y, to.y, easeInOut(k)) - Math.sin(k * Math.PI) * (b.i ? 4 : 7) * s;
       b.rot = f.rot * (1 - easeOut(k));
       if (k >= 1 && !set.has(b.i)) {
         set.add(b.i);

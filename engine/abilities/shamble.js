@@ -6,8 +6,8 @@ import { tick, wait, rand, chance, easeOut, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 
-const STEP = 4;                  // its pixels along per step and drag
-const MS = 540;                  // ...and how long both take
+const STEP = 5;                  // its pixels along per step and drag
+const MS = 640;                  // ...and how long both take
 const STRIDE = 0.42;             // the part of it that is the step (the rest is the drag)
 const LURCH = 0.09;              // how far it leans over its good leg (radians)
 const DUST = ['#D8CFC2', '#C4B8A6'];
@@ -44,7 +44,7 @@ export default {
           p.armR = 0.5 * whole * Math.sin(2 * Math.PI * (t - 0.1));
           if (!step && k > scraped + 0.35 && chance(0.7)) {
             scraped = k;
-            fx.emit({ kind: 'square', x: me.x - dir * 2.5 * me.s, y: me.y - 0.5 * me.s, vx: -dir * rand(2, 6) * me.s, vy: -rand(1, 4) * me.s, g: 14 * me.s,
+            fx.emit({ kind: 'square', x: me.x - dir * 3 * me.s, y: me.y - 0.5 * me.s, vx: -dir * rand(2, 6) * me.s, vy: -rand(1, 4) * me.s, g: 14 * me.s,
               life: rand(260, 420), size: rand(0.5, 0.8), color: DUST[Math.floor(rand(0, 2))], fade: 1 });
           }
           if (t >= 1) break;

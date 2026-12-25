@@ -32,10 +32,10 @@ function starPx(k, now) {
 
 // The sky over it: the moon rising and the stars around it, `alpha` to fade it.
 function sky(me) {
-  const s = me.s, back = -me.face, stars = Array.from({ length: 6 }, (_, k) => ({ dx: rand(-20, 20), dy: rand(-32, -18), k }));
+  const s = me.s, back = -me.face, stars = Array.from({ length: 6 }, (_, k) => ({ dx: rand(-26, 26), dy: rand(-40, -24), k }));
   const o = { kind: 'nightsky', owner: me, alpha: 0, rise: 0 };
   o.draw = now => {
-    blit(MOON_PX, me.x + back * 11 * s, me.y - (18 + 9 * o.rise) * s, s, now, null);
+    blit(MOON_PX, me.x + back * 14 * s, me.y - (26 + 10 * o.rise) * s, s, now, null);
     for (const st of stars) blit(starPx(st.k, now), me.x + st.dx * s, me.y + st.dy * s, s, now, null);
   };
   props.add(o);

@@ -12,7 +12,7 @@ import * as fx from '../particles.js';
 
 const WATER = ['#FFFFFF', '#D9F3FD', '#9EDCF5', '#62C4EC'];
 const BANDS = ['#FF5A5A', '#FFB13D', '#FFE66B', '#6BE07A', '#5AB4FF', '#9A7BFF'];
-const R = 8;                     // the rainbow's outer edge, its pixels from its middle
+const R = 9;                     // the rainbow's outer edge, its pixels from its middle
 const AHEAD = 3;                 // how far ahead of the blowhole the rainbow's middle is, its pixels
 
 // The rainbow's cells around (0, 0): an arc standing on its middle.
@@ -65,7 +65,7 @@ function spray(me, f, n) {
 }
 
 // A breath, then the fountain: up to `height` of its pixels, for `ms`, the rainbow showing if asked.
-export async function blow(g, { height = 11, ms = 1500, rainbow = true } = {}) {
+export async function blow(g, { height = 14, ms = 1500, rainbow = true } = {}) {
   const me = g.me, s = me.s, p = me.pose, f = fountain(me);
   p.eyes = 'closed';
   await animate(380, g, t => { me.jump = -Math.sin(t * Math.PI / 2) * 0.8 * s; });   // it sinks a little, breathing in

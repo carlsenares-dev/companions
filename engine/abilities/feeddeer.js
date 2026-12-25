@@ -28,7 +28,7 @@ export default {
     deer.alpha = 0;
     try {
       // In it comes (out of a glint of moonlight if there's no room to walk).
-      if (Math.abs(from - stand) < 6 * s) { glint(me, stand, me.y - 9 * s, { arm: 3, life: 520 }); motes(me, stand, me.y - 8 * s, moonOf(me), { n: 10, spread: 7 }); }
+      if (Math.abs(from - stand) < 6 * s) { glint(me, stand, me.y - 10 * s, { arm: 3, life: 520 }); motes(me, stand, me.y - 8 * s, moonOf(me), { n: 10, spread: 7 }); }
       await animate(clamp(Math.abs(from - stand) / (14 * s), 0.6, 2.4) * 1000, g, t => {
         deer.x = lerp(from, stand, t); deer.alpha = Math.min(1, t * 4);
         if (t > 0.4) p.eyes = side > 0 ? 'right' : 'left';
@@ -37,7 +37,7 @@ export default {
       // She turns to it and holds out a handful of berries; it eats from her hand.
       setShape(me, 'side', 'side', side);
       await wait(220, g);
-      Object.assign(p, { holdArm: 'R', hold: 'berries', armR: 1.1 });
+      Object.assign(p, { holdArm: 'R', hold: 'berries', armR: 0.6 });
       await wait(420, g);
       deer.graze = true;
       await animate(1500, g, t => { deer.y = me.y + Math.round(Math.sin(t * Math.PI * 9)) * 0.4 * s; });
@@ -48,7 +48,7 @@ export default {
       // It nuzzles her.
       p.eyes = 'closed';
       await animate(380, g, t => { deer.x = lerp(stand, stand - side * 2 * s, Math.sin(Math.PI * t)); });
-      fx.heart(me.x + side * 5 * s, me.y - 15 * s, s);
+      fx.heart(me.x + side * 5 * s, me.y - 20 * s, s);
       await wait(500, g);
       p.eyes = side > 0 ? 'right' : 'left';
       // And off it bounds, fading away, while she waves.
