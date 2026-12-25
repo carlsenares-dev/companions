@@ -11,7 +11,7 @@ const SPEED = 19;                // its pixels per second while it scuttles
 const PULL = 0.05;               // how far it leans into a heave (radians)
 
 export default {
-  label: 'Carries house',
+  label: 'Scuttles along, house and all',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

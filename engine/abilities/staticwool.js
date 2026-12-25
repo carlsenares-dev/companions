@@ -36,7 +36,7 @@ function crackle(me) {
 }
 
 export default {
-  label: 'Electric wool',
+  label: 'Gets its wool charged up',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, body = me.design.body, art = body.variants.puffed.art;
     standHere(me);

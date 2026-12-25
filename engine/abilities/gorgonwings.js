@@ -65,7 +65,7 @@ function shimmer(me, n) {
 }
 
 export default {
-  label: 'Golden wings',
+  label: 'Flies on golden wings',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

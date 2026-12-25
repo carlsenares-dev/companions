@@ -26,7 +26,7 @@ async function thrown(g, mite, foe, x, y, dir) {
 }
 
 export default {
-  label: 'Pulls under',
+  label: 'Pulls pests under water',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || me.face, foe = mite.foe || null;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null;

@@ -102,7 +102,7 @@ export async function mad([g, gF]) {
 }
 
 export default {
-  label: 'All mad here',
+  label: 'Says that everybody here is mad',
   async idle(g) {
     const me = g.me;
     standHere(me);

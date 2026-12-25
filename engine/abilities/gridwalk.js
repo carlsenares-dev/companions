@@ -9,7 +9,7 @@ const SHORT = 17;                // a way shorter than that it goes as it stands
 const MS = 170;                  // a square
 
 export default {
-  label: 'Square walk',
+  label: 'Goes square by square',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose, s = me.s, geo = ledge.geom();
     if (!geo) return false;

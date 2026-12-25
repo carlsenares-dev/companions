@@ -28,7 +28,7 @@ WWW
 `, { W: '#FFFFFF', R: '#E5484D' });
 
 export default {
-  label: 'Mail away',
+  label: 'Mails it away',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm;

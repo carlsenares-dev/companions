@@ -181,6 +181,10 @@ export const attackIn = play => async (g, mite) => {
   if (!hit && !mite.foe) await pestLeaves(g, mite);
 };
 
+// For a duel, where the other answers in time: [ms until it hits, ms altogether].
+const TURNS = 160;
+const attackTime = (me, play) => [TURNS + startOf(play, play.hit), 2 * TURNS + roundMs(play)];
+
 // ---------- dancing ----------
 // Asked for every frame of the dance, since the beat waits for nobody: true while this move is on, false once it's over or the
 // animation doesn't play any more, and then no picture of it is on. beat: { n, f, ms }, its number, how far into it (0..1) and how
@@ -257,4 +261,4 @@ export function withPlays(design) {
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, danceIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });
+bringPlayer({ attackIn, attackTime, danceIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });

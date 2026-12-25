@@ -179,7 +179,7 @@ export async function company([g, ...friends]) {
 }
 
 export default {
-  label: 'Gets visitors',
+  label: 'Birds and friends visit',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

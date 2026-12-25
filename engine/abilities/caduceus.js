@@ -81,9 +81,9 @@ async function swiftTap(g, mite) {
   setShape(me, 'normal', 'front');
 }
 
-const COILS = { label: 'Snake grip', attack: coils }, TAP = { label: 'Staff hit', attack: swiftTap };
+const COILS = { label: 'Unwinds the caduceus snakes', attack: coils }, TAP = { label: 'Darts in with a staff tap', attack: swiftTap };
 export default {
-  label: 'Staff attacks', range: 'far',
+  label: 'Caduceus snakes and a swift staff tap', range: 'far',
   moves: [{ id: 'coils', move: COILS, duel: 2, reach: 64 }, { id: 'swifttap', move: TAP, duel: 2, reach: 64 }],
   showcase: [[COILS.label, coils], [TAP.label, swiftTap]],
   attack: (g, mite) => (chance(0.5) ? coils(g, mite) : swiftTap(g, mite)),

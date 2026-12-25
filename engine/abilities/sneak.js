@@ -10,7 +10,7 @@ const PAWS = 1.0;                // its hands held up in front (radians forward 
 const RISE = 1.1;                // how high it rises on its toes in every step (its pixels)
 
 export default {
-  label: 'Sneaks',
+  label: 'Tiptoes like a little bandit',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();    // already there

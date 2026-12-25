@@ -40,7 +40,7 @@ function puzzle(me) {
 const place = (k, q, s, gap) => ({ x: q.x + (L + (k % 3) * W + ((k % 3) - 1) * gap) * s, y: q.y + (T + Math.floor(k / 3) * H + (Math.floor(k / 3) - 2) * gap) * s });
 
 export default {
-  label: 'Nine tiles',
+  label: 'Goes there in nine tiles',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot), o = null;

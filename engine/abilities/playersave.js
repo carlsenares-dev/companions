@@ -8,7 +8,7 @@ import { cross } from './playerbridge.js';
 import { plunge, duckOff } from './playerplunge.js';
 
 export default {
-  label: 'Pool landing',
+  label: 'Saves itself with a splash',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

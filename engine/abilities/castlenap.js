@@ -19,7 +19,7 @@ function bubble(me) {
 }
 
 export default {
-  label: 'Castle nap',
+  label: 'Sleeps in the castle, as far as it goes',
   sleep: {
     // A bubble instead of every other z.
     zeds(me) { me.blubs = !me.blubs; if (me.blubs) { bubble(me); return false; } return { x: me.x - 3 * me.s, y: me.y - 14 * me.s }; },

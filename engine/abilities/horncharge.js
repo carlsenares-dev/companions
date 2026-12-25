@@ -48,7 +48,8 @@ async function charge(g, mite) {
     const goal = inside(mite.x - dir * (me.shape.bw / 2 + REACH) * s);
     let last = clockNow(), v = 0;
     p.legs = 'walk';
-    while (dir * (goal - me.x) > 0.5 && dir * (mite.x - front()) > REACH * s) {
+    // (In a duel it's there as soon as its horn is at the other: the two never get closer.)
+    while (dir * (goal - me.x) > 0.5 && dir * (mite.x - front()) > REACH * s && !mite.touched) {
       await tick(g);
       const now = clockNow(), dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -84,6 +85,6 @@ async function charge(g, mite) {
 }
 
 export default {
-  label: 'Horn charge',
+  label: 'A horn charge',
   attack: charge,
 };

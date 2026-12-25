@@ -28,7 +28,7 @@ function puddle(me, x, y) {
 }
 
 export default {
-  label: 'Paint splash',
+  label: 'Splashes paint',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

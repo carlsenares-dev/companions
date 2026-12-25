@@ -121,7 +121,7 @@ async function thump(g, spot) {
 }
 
 export default {
-  label: 'Vine drop',
+  label: 'Lets itself down on a vine',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);

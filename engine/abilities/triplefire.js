@@ -16,7 +16,7 @@ import { mouthOf as faceOf } from './anybody.js';
 import { smoke } from './souls.js';
 
 export default {
-  label: 'Fire breath',
+  label: 'Breathes fire',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);

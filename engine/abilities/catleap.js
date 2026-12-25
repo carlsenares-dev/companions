@@ -55,7 +55,7 @@ export async function leapTo(g, target, { s1 = g.me.s, high = 10, speed = 75, tr
 }
 
 export default {
-  label: 'Cat jump',
+  label: 'Leaps like a cat',
   // Every small jump a little cat's spring: a quick crouch and over she goes, side-on. A jump on
   // the spot (happy, clicked) is a little hop as she stands, facing you.
   async hop(target, g, toScale) {

@@ -35,7 +35,7 @@ export function foldUp(me) {
 }
 
 export default {
-  label: 'Umbrella drop',
+  label: 'Opens up and drifts down',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s = me.s;

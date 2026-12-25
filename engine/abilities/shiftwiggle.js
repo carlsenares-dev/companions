@@ -15,7 +15,7 @@ const LEAN = 0.06;               // how far it leans with a shift (radians)
 const roll = (row, dir) => (dir < 0 ? (row << 1 | row >> 3) : (row >> 1 | row << 3)) & 0xF;
 
 export default {
-  label: 'Running lights',
+  label: 'Shifts its bits left and right',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);

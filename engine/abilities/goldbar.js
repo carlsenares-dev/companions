@@ -29,7 +29,7 @@ function barProp(me) {
 const between = me => { const a = handPoint(me, 'L'), b = handPoint(me, 'R'); return { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - me.s }; };
 
 export default {
-  label: 'Gold bar',
+  label: 'A heavy gold bar',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1;

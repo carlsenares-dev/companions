@@ -19,7 +19,7 @@ const REACH = 7;                    // how far off she stands to peck, her pixel
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export default {
-  label: 'Beak attack',
+  label: 'Pecks like mad',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe;
     let dir = Math.sign(mite.x - me.x) || me.face || 1;

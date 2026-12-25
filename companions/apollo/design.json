@@ -240,7 +240,7 @@
       "colors": { "W": "#FFF8F6", "w": "#EEDCE4", "v": "#C8AEC0" }
     },
     "phoebus": {
-      "label": "Shining",
+      "label": "Phoebus",
       "colors": {
         "P": "#FFE38A",
         "p": "#F2C455",
@@ -263,7 +263,7 @@
       "fx": "sparkle"
     },
     "belvedere": {
-      "label": "Marble",
+      "label": "Belvedere",
       "colors": {
         "S": "#EFEAE2",
         "s": "#CFC8BD",
@@ -310,7 +310,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#E0701A", "lid": "@s" }
     },
     "musagetes": {
-      "label": "Musician",
+      "label": "Musagetes",
       "colors": {
         "P": "#7E52B8",
         "p": "#5C3A8E",

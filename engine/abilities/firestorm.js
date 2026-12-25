@@ -25,7 +25,7 @@ const SPREAD = [-8, 6, -4, 9, -1, 4, -6];          // where the first bolts land
 const UP = 2.9;                                    // the arm raised high (radians out from hanging, forward)
 
 export default {
-  label: 'Fire rain',
+  label: 'Fire from above',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

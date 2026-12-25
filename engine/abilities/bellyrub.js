@@ -138,7 +138,7 @@ async function calledUp(g) {
 }
 
 export default {
-  label: "Pets Cerberus",
+  label: "Scratches Cerberus's bellies",
   async idle(g) {
     const me = g.me, hound = cast.find(o => o.design.id === 'cerberus' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;

@@ -234,7 +234,7 @@
       "colors": { "S": "#ECECEC", "t": "#FFFFFF", "s": "#CFCFCF" }
     },
     "toadstool": {
-      "label": "Mushroom",
+      "label": "Toadstool",
       "colors": { "Q": "#D9383C", "q": "#A82632", "X": "#FFF6EA" },
       "extra": {
         "front": [[3, -4, ["...QQQ...", ".QQXQQQQ.", "QQQQQQXQQ", "QXQQQQQQq"]]],

@@ -28,7 +28,7 @@ function settle(me) {
 }
 
 export default {
-  label: 'Loading nap',
+  label: 'Sleeps buffering',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

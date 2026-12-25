@@ -27,7 +27,7 @@ const LEAF = [[-1, 0, '#A8743A'], [0, 0, '#C8913F'], [0, -1, '#C8913F'], [1, -1,
 const DUST = ['#EDE7DF', '#D8CFC2'];
 
 export default {
-  label: 'Gold coin',
+  label: 'A gold coin',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1;
     const coin = { kind: 'coin', owner: me, x: me.x, y: me.y, spin: 0, leaf: false, alpha: 1, drawFront(now) {

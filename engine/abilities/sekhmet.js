@@ -70,7 +70,7 @@ function blastProp(me, from, dir, reach) {
 }
 
 export default {
-  label: 'Lioness',
+  label: 'Becomes Sekhmet, the lioness',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, sun = sunOf(me);
     const lion = me.look.key === 'sekhmet' ? null : inSkin('sekhmet');

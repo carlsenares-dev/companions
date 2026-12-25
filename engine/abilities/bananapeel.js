@@ -56,7 +56,7 @@ export function lying(me, ledge, x, y) {
 }
 
 export default {
-  label: 'Banana peel',
+  label: 'A banana peel to slip on',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || me.face || 1;

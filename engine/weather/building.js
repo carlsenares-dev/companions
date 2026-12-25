@@ -27,7 +27,7 @@ import { asLongAs, footing } from '../abilities/footing.js';
 import { ting, glints } from '../abilities/gilded.js';
 import { floatHeart } from '../abilities/hearts.js';
 import { EMPTY } from '../abilities/weapons.js';
-import { depthAt, heapOn } from './field.js';
+import { heapOn } from './field.js';
 import { BEGINS } from './snowman.js';
 import { allSeen } from './hidden.js';
 import { around, ballsOf, dressFor, dressOf, partSquares, PIECES, reachOf as reachOfMan } from './manlook.js';
@@ -112,8 +112,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   // Where on an edge these can build one of that size, one place after the other, what costs them least first: { heap, ledge, x, s, size, parts, costs }. A part is what each of them does: { me, dir: to which side it pushes,
   // rolls: the balls it makes, one after the other, [{ i: which, from, to: where that begins and ends, begins, pushed: where it stands then }], begins: where it goes first, near: where it stands beside it, ends: and in the
   // end }. They stand there, and it comes between them; or they are only coming (`stays(o)`: who of the others won't have stepped aside by then), and it can be anywhere. `asked`: see plan. `enough`: how much snow there has to be on average.
-  // `at`: only with its middle just there on the page.
-  function* placesOn(ledge, builders, size, { stays = null, asked = false, enough = own.sizes[size].deep, at: wanted = null } = {}) {
+  function* placesOn(ledge, builders, size, { stays = null, asked = false, enough = own.sizes[size].deep } = {}) {
     const now = field(), heap = now && heapOn(now, ledge), edge = heap && ledge.geom();
     if (!edge || heap.goneAt != null) return;
     const big = bigOn(heap, asked);
@@ -159,7 +158,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const places = [], step = stays ? every * S : S;
     function* along({ x1, x2 }) {
       const from = x1 + clear * S, to = x2 - clear * S;
-      if (big) { for (const x of [big.x - between(big, s), big.x + between(big, s)]) if (x >= from && x <= to) yield x; } else if (wanted !== null) { if (wanted >= from && wanted <= to) yield wanted; } else for (let x = from; x <= to; x += step) yield x;
+      if (big) { for (const x of [big.x - between(big, s), big.x + between(big, s)]) if (x >= from && x <= to) yield x; } else for (let x = from; x <= to; x += step) yield x;
     }
     for (const one of free) for (const x of along(one)) {
       if (alone) for (const dir of [1, -1]) { const part = (stays || (x - left.x) * dir > 0) && !(big && (x - big.x) * dir > 0) && partOf(left, dir, x, one); if (part) places.push({ x, parts: [part], costs: part.costs }); }
@@ -184,23 +183,23 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     return -(top + tall) * s / me.s - head + 2 <= own.reaches;
   }
   // Where they can build one now from where they stand, the one asked first, of the first size that there is room for: such a place with `alone`, and `span`: from where to where all of it goes on. Or null.
-  // `asked`: see plan. `waits`: more snow is about to lie there, so they wait for that where a larger one would only need more of it. `fits(x1, x2)`: only where all of it may go on between there. `at`: see placesOn.
-  function fit(builders, { asked = false, waits = false, fits = () => true, at = null } = {}) {
+  // `asked`: see plan. `waits`: more snow is about to lie there, so they wait for that where a larger one would only need more of it. `fits(x1, x2)`: only where all of it may go on between there.
+  function fit(builders, { asked = false, waits = false, fits = () => true } = {}) {
     const alone = builders.length < 2, ledge = baseOf(builders[0].anchor);
     for (const size of sizesOn(ledge, asked, alone)) {
       const spanOfAll = ({ x, s, parts }) => { const { back } = own.sizes[size], ends = parts.flatMap(({ rolls, half }) => rolls.flatMap(({ begins }) => [begins - half, begins + half])); return [Math.min(x - back * s, ...ends), Math.max(x + back * s, ...ends)]; };
       let found = null;
-      for (const place of placesOn(ledge, builders, size, { asked, at })) { const span = spanOfAll(place); if (fits(...span)) { found = { ...place, alone, span }; break; } }
-      if (!found && waits && !placesOn(ledge, builders, size, { asked, at, enough: 0 }).next().done) return null;
+      for (const place of placesOn(ledge, builders, size, { asked })) { const span = spanOfAll(place); if (fits(...span)) { found = { ...place, alone, span }; break; } }
+      if (!found && waits && !placesOn(ledge, builders, size, { asked, enough: 0 }).next().done) return null;
       if (found) return found;
     }
     return null;
   }
 
   // Where on that edge two who come there, or one alone, could build one: [{ x, at: where each of them begins, size, after: how many sizes they'd like better, costs }]. stays(o): who of the others won't have stepped aside by then.
-  // `asked`: see plan; then all that are larger are better, and one beside a big one is the last there is. `enough`, `at`: see placesOn.
-  function placesFor(ledge, builders, stays, { asked = false, enough, at = null } = {}) {
-    return sizesOn(ledge, asked, builders.length < 2).flatMap((size, k) => Array.from(placesOn(ledge, builders, size, { stays, asked, enough, at }), ({ x, parts, costs, big }) => (
+  // `asked`: see plan; then all that are larger are better, and one beside a big one is the last there is. `enough`: see placesOn.
+  function placesFor(ledge, builders, stays, { asked = false, enough } = {}) {
+    return sizesOn(ledge, asked, builders.length < 2).flatMap((size, k) => Array.from(placesOn(ledge, builders, size, { stays, asked, enough }), ({ x, parts, costs, big }) => (
       { x, size, after: asked === true ? SIZES.indexOf(size) + !!big : k, costs, at: builders.map(me => parts.find(part => part.me === me).begins) })));
   }
 
@@ -226,7 +225,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   async function build(tokens, claimed, how) {
     const seen = allSeen(tokens), builders = tokens.map(g => g.me), runs = builders.map(me => me.gen);
     for (const me of builders) standHere(me);
-    const all = builders.every(me => me.anchor && deepUnder(me) >= playing.deep) && fit(builders, how);
+    const all = builders.every(me => me.anchor && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= playing.deep) && fit(builders, how);
     if (!all) return false;
     const { heap, ledge, x, s, size, alone, span, big } = all, look = dressFor({ ...colorsFor(builders), size, rows: rowsAt(x, size), face: big ? big.look.face : -all.parts.find(({ me }) => me === builders[0]).dir });
     const site = men.claim({ heap, x, s, look, who: builders, gs: seen, most: own.takes, span, beside: big });
@@ -234,7 +233,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     if (how.asked !== true) last = size;
     if (big) big.awaits = false;
     claimed(!!big);
-    const gs = asLongAs(seen, site.open), parts = site.parts = all.parts.map(part => ({ ...part, g: gs[builders.indexOf(part.me)] }));      // (the site's to know, for a page that moves sideways meanwhile: scene.js)
+    const gs = asLongAs(seen, site.open), parts = all.parts.map(part => ({ ...part, g: gs[builders.indexOf(part.me)] }));
     try {
       await (size === 'tiny' ? tinyOne : alone ? byOne : byTwo)({ site, ledge, s, x, size }, parts);
     } catch (e) {
@@ -250,7 +249,6 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     await staysOn(tokens, ledge);
     return true;
   }
-  const deepUnder = me => { const now = field(), heap = now && heapOn(now, baseOf(me.anchor)); return heap ? depthAt(now, heap, me.x) : 0; };
   // One is a row higher or lower than the next, by its place, and never as high as another of its size that stands there.
   function rowsAt(x, size) {
     const rows = [-1, 0, 1], others = men.now().men.filter(({ look }) => look?.size === size).map(({ look }) => look.rows), k = Math.floor(hash(Math.round(x / env.S), 3, 11) * rows.length);
@@ -467,19 +465,19 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const { me, g, dir } = part, s = me.s, lies = site.ball(i);
     if (!lies) return;
     let up = Math.min(me.shape.bh * 0.5, 8) * s;
-    const { high } = lies, holds = (u, off = 0) => site.holds(i, lies.x - dir * 1.5 * s * Math.min(1, u) + off, lies.y - up * u);
-    looksAt(part, lies.x, lies.y); arms(part, 'hold');
+    const { x, y, high } = lies, holds = (u, off = 0) => site.holds(i, x - dir * 1.5 * s * Math.min(1, u) + off, y - up * u);
+    looksAt(part, x, y); arms(part, 'hold');
     shaped(me, 'squash', own.crouches);
     await animate(own.crouches, g, t => tilt(part, dir * 0.1 * smooth(t)));
     // (With hands: till it lies on its arms.)
-    if (hasHands(me)) up = clamp(lies.y + high - handPoint(me, armOn(me, dir)).y, 2 * s, up);
+    if (hasHands(me)) up = clamp(y + high - handPoint(me, armOn(me, dir)).y, 2 * s, up);
     shaped(me, 'stretch', own.tries + own.shake * 0.6);
     await animate(own.tries, g, t => { holds(easeOut(t)); tilt(part, dir * lerp(0.1, -0.08, smooth(t))); if (t > 0.4) eyes(part, 'closed'); });
     await animate(own.shake, g, t => { holds(1 - 0.12 * t * t, Math.sin(TURN * 5 * t) * 0.35 * s); tilt(part, -dir * 0.08 + 0.02 * Math.sin(TURN * 5 * t + 1)); });
     eyes(part, 'wide');
     await animate(own.slips, g, t => { holds(lerp(0.88, 0.2, t * t)); tilt(part, dir * lerp(-0.08, 0.16, t)); });
     shaped(me, 'squash', own.breath * 0.7);
-    site.specks(lies.x, lies.y, 4);
+    site.specks(x, y, 4);
     await animate(own.breath, g, t => { holds(0.2 - 0.12 * Math.sin(Math.PI * Math.min(1, 2 * t))); tilt(part, dir * lerp(0.16, 0.06, overshoot(t))); });
     await wait(own.breath, g);
     eyes(part, 'closed');
@@ -505,7 +503,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   // And onto the others with it: up with a hop, and on the way up it pushes it over to where it belongs (or `shift` columns beside that). The ball is down first and gives;
   // then it lands itself.
   async function setsOn(part, { site }, i, load, shift = 0, landed = () => {}) {
-    const { me, g, dir } = part, s = me.s, spot = site.spot(i), to = { get x() { return spot.x + shift * site.man.s; }, get y() { return spot.y; } }, over = (to.y - load.at().y) / s;
+    const { me, g, dir } = part, s = me.s, spot = site.spot(i), to = { x: spot.x + shift * site.man.s, y: spot.y }, over = (to.y - load.at().y) / s;
     if (over > own.bows) {
       // (Its head is higher than that: it bows, and off that the ball rolls down onto its place.)
       arms(part, 'reach'); looksAt(part, to.x, to.y);
@@ -678,10 +676,10 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   }
   // One long stick for both arms: in on its side, and out it comes on the other.
   async function stick(part, all, turn = atOnce) {
-    const { site } = all, { dir } = part, s = site.man.s, near = site.placeOf(`arm${-dir}`), far = site.placeOf(`arm${dir}`);
+    const { site } = all, { dir } = part, s = site.man.s, near = site.placeOf(`arm${-dir}`), far = site.placeOf(`arm${dir}`), y = (near.y + far.y) / 2 + s;
     const at = await fetches(part, all, 'stick', { squares: STICK, digs: 1 }), done = await turn(part);
     // (Held level before the snowman, then through it, behind its snow.)
-    await puts(part, all, 'stick', at, { to: { get x() { return site.man.x; }, get y() { return (near.y + far.y) / 2 + s; } }, wears: [], firm: false, squares: STICK, behind: true, lands: () => {
+    await puts(part, all, 'stick', at, { to: { x: site.man.x, y }, wears: [], firm: false, squares: STICK, behind: true, lands: () => {
       site.wears(`arm${-dir}`); site.wears(`arm${dir}`); site.wears('arms');
       site.specks(far.x, far.y, 4); site.pat(Math.max(0, site.man.n - 2), 1);
     } });
@@ -839,15 +837,15 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const { site } = all, { me, g, dir } = part, lies = site.ball(i);
     if (!lies) return null;
     if (!hasHands(me) && !inMouth(me)) return lifts(part, all, i, 0.5);
-    const { R, high } = lies, hand = holdAt(part, dir, 2 * high), at = () => { const q = hand(); return hasHands(me) ? { x: q.x + dir * R * 0.5, y: q.y + me.s - high } : q; }, keep = () => { const q = at(); site.holds(i, q.x, q.y); looksAt(part, q.x, q.y); };
-    looksAt(part, lies.x, lies.y); digsWith(part, dir);
+    const { x, y, R, high } = lies, hand = holdAt(part, dir, 2 * high), at = () => { const q = hand(); return hasHands(me) ? { x: q.x + dir * R * 0.5, y: q.y + me.s - high } : q; }, keep = () => { const q = at(); site.holds(i, q.x, q.y); looksAt(part, q.x, q.y); };
+    looksAt(part, x, y); digsWith(part, dir);
     await animate(own.bow, g, t => { sinks(part, t); tilt(part, dir * own.bends * smooth(t)); });
-    site.specks(lies.x, lies.y + high, 2);
+    site.specks(x, y + high, 2);
     arm(part, dir, 'hold');
     await animate(own.lifts, g, t => {
       sinks(part, t, 0); tilt(part, dir * own.bends * (1 - overshoot(t)));
       const to = at(), u = smooth(t);
-      site.holds(i, lerp(lies.x, to.x, u), lerp(lies.y, to.y, u)); looksAt(part, to.x, to.y);
+      site.holds(i, lerp(x, to.x, u), lerp(y, to.y, u)); looksAt(part, to.x, to.y);
     });
     tilt(part, 0); keep();
     return { at, keep, R, high, light: true };

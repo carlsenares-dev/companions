@@ -88,7 +88,7 @@ export async function stuffIn(g, thing, dir, { onGrab = () => true, spin = 0 } =
 }
 
 export default {
-  label: 'Basket trap',
+  label: 'Stuffs it into his basket',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);

@@ -50,7 +50,7 @@ export function tailProp(me, life = TAIL, wide = WIDE) {
 }
 
 export default {
-  label: 'Shooting star',
+  label: 'Like a shooting star',
   goes: (me, spot) => tripLength(me, spot) >= FAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

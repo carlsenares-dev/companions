@@ -15,15 +15,15 @@ import { busyIn, discoverLedges, visibleOn } from '../engine/world.js';
 
 // ---------- a point of the page ----------
 // place: { on, x, rest }: `on` an element or a selector, `x` how far from its left edge, in CSS pixels. A place that can't
-// be meant is the page's mistake: it throws. (`name`: what the page calls it.)
-function wanted({ on, x, rest } = {}, name = 'place') {
+// be meant is the page's mistake: it throws.
+function wanted({ on, x, rest } = {}) {
   let el = on;
   if (typeof on === 'string') {
-    try { el = document.querySelector(on); } catch { throw new Error(`${name}.on "${on}" is not a valid selector.`); }
-    if (!el) throw new Error(`${name}.on "${on}" matches nothing.`);
+    try { el = document.querySelector(on); } catch { throw new Error(`place.on "${on}" is not a valid selector.`); }
+    if (!el) throw new Error(`place.on "${on}" matches nothing.`);
   }
-  if (!(el instanceof Element)) throw new Error(`${name}.on is an element or a selector.`);
-  if (!Number.isFinite(x)) throw new Error(`${name}.x is a number of pixels from the left edge of the element.`);
+  if (!(el instanceof Element)) throw new Error('place.on is an element or a selector.');
+  if (!Number.isFinite(x)) throw new Error('place.x is a number of pixels from the left edge of the element.');
   return { el, x, rest: rest === 'sit' ? 'sit' : 'stand' };
 }
 
@@ -63,7 +63,6 @@ export async function putAt(page, id, place, newest) {
 // There by one of its ways to travel, as a Show me. True once it has arrived.
 export async function goTo(page, id, way, { place, ...options }) {
   const { runtime } = page, there = wanted(place);
-  if (way === 'snowman') return twoBuild(page, id, there, options);
   await runtime.ready([id]);
   const me = runtime.inspect.all[id];
   if (!me) return false;
@@ -76,53 +75,6 @@ export async function goTo(page, id, way, { place, ...options }) {
     arrived = me.anchor === spot;
   } });
   return arrived;
-}
-
-// ---------- a snowman ----------
-// Two who are here build one at that very point, with the engine's own way of doing it and a little snow that comes for it (engine/weather/scene.js, a file of its own: only a page
-// that asks loads it). True once it stands there, whole; false when it doesn't come to that, or the file can't be had: nobody is taken away from the visitor's hand, a nap or a duel for it.
-const loadScene = () => import('../engine/weather/scene.js').catch(() => null), SIZES = ['big', 'small', 'tiny'];
-async function twoBuild(page, id, place, { with: friend, size = null, heap, after = null, foot }) {
-  if (size !== null && !SIZES.includes(size)) throw new Error(`size is one of ${SIZES.join(', ')}.`);
-  if (after !== null && !(Number.isFinite(after) && after >= 0)) throw new Error('after is a number of milliseconds, 0 or more.');
-  const mark = foot && wanted(foot, 'foot'), { runtime } = page, isHidden = () => page.motion === 'hidden';
-  // (They can be stopped, and others started, while something is waited for. And in Hidden no frame comes in which it could go on or sink: what isn't done, or goes already, is over at once.)
-  let isOn = true, isDone = false, scene = null;
-  const offs = [runtime.on('destroy', () => { isOn = false; scene?.ends(); }), page.on('change', () => { if (isHidden() && (!isDone || scene.leaving)) scene?.ends(); })];
-  const over = () => { for (const off of offs) off(); };
-  try {
-    const part = await loadScene(), old = part?.standing(), goesOn = () => part && isOn && !isHidden();
-    // (One that goes already is waited for. Is it only snow, and the next hill lies there from the start, it goes at once: nobody sees that.)
-    if (goesOn() && old?.leaving) { if (heap?.lies && !old.now().men.length) old.ends(); else await old.gone; }
-    if (goesOn()) scene = begins(page, part, [id, friend], place, mark, { size, heap, after });
-  } finally { if (scene) scene.gone.then(over); else over(); }
-  scene?.built.then(is => { isDone = is; });
-  return scene?.built ?? false;
-}
-function begins(page, part, ids, { el, x }, mark, options) {
-  const who = ids.map(one => cast.find(me => me.design.id === one));
-  if (who[0] === who[1] || !who.every(canCome)) return null;
-  const on = page.world.startIds(el), ledge = discoverLedges().find(one => on.includes(one.id)), q = ledge?.geom(), box = boxOf(el);
-  if (!q) return null;
-  // (Where its foot is, also out of view: as far from the element's upper left corner as now. Null once that isn't there any more, or doesn't reach so far. Once it is built, that is for `foot` alone to say, if there is one.)
-  const over = q.y - box.top, onMark = () => { const { left, top } = boxOf(mark.el); return isShown(mark.el) ? { x: left + mark.x, y: top } : null; };
-  let where = () => { const { left, top, width } = boxOf(el); return width >= x && x >= 0 && isShown(el) ? { x: left + x, y: top + over } : null; };
-  const isMoving = () => page.motion === 'moving', run = (...how) => isMoving() && page.runtime.commands.runGroup(...how);
-  const scene = part.build({ ...options, who, ledge, x: box.left + x, foot: () => where(), within: () => (where === onMark ? page.world.idsAround(mark.el) : null), still: !isMoving(),
-    stays: me => page.regions.some(r => r.id === me.design.id && r.onHold), run });
-  if (mark) scene?.built.then(is => { if (is) where = onMark; });
-  return scene;
-}
-const boxOf = el => Element.prototype.getBoundingClientRect.call(el);
-const isShown = el => el.isConnected && (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
-const canCome = me => me?.alpha > 0 && !me.held && !me.sleeping && !me.atHome && !me.riding && !me.evil && !duelOn()?.fighters.includes(me);
-// The one that stands there, or is being built, goes: true once there is none. With none there it brings what the next one needs. (One that belongs to others, started since, isn't this page's to take away.)
-export async function snowman(page) {
-  let isOn = true;
-  const off = page.runtime.on('destroy', () => { isOn = false; }), part = await loadScene(), one = isOn ? part?.standing() : null;
-  off();
-  if (page.motion === 'moving') await one?.takeAway(); else one?.ends();
-  return !!part;
 }
 
 // ---------- a party ----------

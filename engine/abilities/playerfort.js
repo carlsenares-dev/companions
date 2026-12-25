@@ -471,7 +471,7 @@ async function wakeUp(g) {
 }
 
 export default {
-  label: 'Pillow fort',
+  label: 'Sleeps in a cushion fort',
   sleep: {
     zeds: me => { const fort = forts.get(me); return fort?.big ? { x: me.x + 12 * me.s, y: me.y - 18 * me.s } : { x: me.x + 6 * me.s, y: me.y - 15 * me.s }; },
     async fallAsleep(g) {

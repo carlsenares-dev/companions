@@ -40,7 +40,7 @@ function breeze(me, dir) {
 }
 
 export default {
-  label: 'Flies as dust',
+  label: 'Dries up and drifts on the wind',
   async travel(spot, g) {
     const me = g.me, s = me.s, goal = () => spotPoint(me, spot);
     let end = goal();

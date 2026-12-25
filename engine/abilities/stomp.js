@@ -13,7 +13,7 @@ import { bounce, turn } from './bounce.js';
 import { restingX } from './anybody.js';
 
 export default {
-  label: 'Stomp',
+  label: 'Stomps',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, dir);

@@ -58,7 +58,7 @@ async function burnDown(g, fire, quick = false) {
 }
 
 export default {
-  label: 'Burns to ashes',
+  label: 'Burns to ashes and is reborn',
   sleep: {
     async fallAsleep(g) { await burnDown(g, fireOf(g.me)); },
     // The embers in the heap wink, and now and then a spark or a wisp of smoke rises.

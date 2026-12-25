@@ -32,7 +32,7 @@ function tipOf(me, arm) {
 }
 
 export default {
-  label: 'Claw pinch',
+  label: 'Pinches',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm, arms = me.design.body.arms || {};

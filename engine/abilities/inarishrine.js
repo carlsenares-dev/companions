@@ -51,7 +51,7 @@ function paint(rows, colors, x, y, s, alpha, now, mid = false) {
 }
 
 export default {
-  label: 'Little shrine',
+  label: 'Keeps a little shrine',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

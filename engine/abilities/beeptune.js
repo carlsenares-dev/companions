@@ -13,7 +13,7 @@ const TUNE = [1, 1, 2, 1, 1, 2, 1, 1, 1, 3];   // each beep's length, in beats
 const BEAT = 230;                              // ms
 
 export default {
-  label: 'Beep song',
+  label: 'Beeps a little tune',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

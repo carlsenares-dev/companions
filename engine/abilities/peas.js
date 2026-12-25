@@ -14,7 +14,7 @@ import { miteTo, killMite } from '../acts.js';
 const PEAS = 9, GREEN = ['#7CC04A', '#5FA336', '#A5DB6E'];
 
 export default {
-  label: 'Pea throw',
+  label: 'Throws peas under its feet',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;

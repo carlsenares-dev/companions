@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
@@ -1372,7 +1372,7 @@ stands on the screen; it is there again after a restart, with its name and looks
 typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
 window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
 next start; and a change made just before Quit is saved. In the
-editor every animation to pick gets its picture, and one that is picked there ("Chases tail", for
+editor every animation to pick gets its picture, and one that is picked there ("Chases its tail", for
 "Now and then") is in the companion's file after "Use it", and is what the companion on the screen plays,
 to its end, when Show me asks for it; that companion is then deleted. A skin for Bit that is colored when the window closes, in
 the same moment, is on Bit's page as unfinished afterwards; where it can't be saved the window stays open and says so, and closes
@@ -1787,10 +1787,6 @@ gh workflow run soak.yml --ref <a branch with it> -f kind=electron [-f commit=<a
 The table in the run's summary has for each part how often Electron said yes and from when on, what it told of by itself, what
 Chromium had switched on (`app.getAccessibilitySupportFeatures()`), how many places the window had and how often its page was
 read. The answer is a result, never a failure: red is only a run in which the page wasn't read, or something broke.
-Measured on 2026-12-25 with Electron 43.8.13 (Chromium 150) on macOS and on Windows: always no, with its page off, on and off
-again. With the page on, Chromium had `nativeAPIs` and `webContents` switched on, on Windows `extendedProperties` too, and kept
-them. On Windows it was the same whether the window's own controls were asked about text or not; they no longer are.
-
 `tests/live/electron.mjs` runs it and says how to do so on a computer of your own, `tests/live/electron-said.mjs` makes the
 table, and `tests/live-electron.test.mjs` tests that and the job. Electron is downloaded for the run and is in no `package.json`.
 

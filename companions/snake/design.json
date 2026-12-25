@@ -203,7 +203,7 @@
   },
   "skins": {
     "pocket": {
-      "label": "Old phone",
+      "label": "In your pocket",
       "colors": {
         "G": "#4A5638",
         "L": "#5B6946",
@@ -236,7 +236,7 @@
       }
     },
     "ruler": {
-      "label": "Ruler",
+      "label": "Set square",
       "colors": {
         "G": "#F2C84B",
         "L": "#F7DC83",

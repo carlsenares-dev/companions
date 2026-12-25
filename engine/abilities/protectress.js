@@ -28,7 +28,7 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'Cat attacks',
+  label: 'Swats, her sistrum and ankh, her kittens and Sekhmet',
   range: 'near',
   moves: MOVES,
   // Each of her moves on its own (the gallery shows them all on her moves sheet): [label, attack(g, mite)].

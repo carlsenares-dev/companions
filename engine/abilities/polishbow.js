@@ -14,7 +14,7 @@ const SHINE = ['#FFFFFF', '#FFF6C8', '#FFE58A'];
 const note = color => [[2, -4, color], [2, -3, color], [3, -3, color], [2, -2, color], [0, -1, color], [1, -1, color], [2, -1, color], [0, 0, color], [1, 0, color]];
 
 export default {
-  label: 'Shines bow',
+  label: 'Polishes his bow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

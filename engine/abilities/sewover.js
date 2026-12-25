@@ -12,7 +12,7 @@ import { drawNeedle, drawSeam, drawThread, lookOf, THREAD } from './sewparts.js'
 const HAND = 7;                  // how high over the ground the seam goes (his pixels)
 
 export default {
-  label: 'Sews together',
+  label: 'Sews two places together',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

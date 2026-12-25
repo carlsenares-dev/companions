@@ -8,7 +8,7 @@ import { clientCard } from './steamparts.js';
 
 const naps = new WeakMap();
 export default {
-  label: 'Snooze',
+  label: 'Goes Snooze',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

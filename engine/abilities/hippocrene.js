@@ -20,7 +20,7 @@ const R = 7;                     // the spring's size: its water reaches this ma
 const AHEAD = 13;                // its middle, this many of his pixels in front of him
 
 export default {
-  label: 'Finds water',
+  label: 'Strikes a spring from the ground',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -17,7 +17,7 @@ const FALLS = [-8, 6, -3, 9, 0];      // where each comes down, its pixels from 
 const GRAZE = 2;                      // the one that grazes it
 
 export default {
-  label: 'Arrow rain',
+  label: 'Looses a volley that rains down',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

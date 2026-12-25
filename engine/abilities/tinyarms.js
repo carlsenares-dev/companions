@@ -38,7 +38,7 @@ function itchProp(me) {
 }
 
 export default {
-  label: 'Tiny arms',
+  label: 'Can\'t reach its nose',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

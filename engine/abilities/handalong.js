@@ -251,7 +251,7 @@ async function backAgain(g, carrot, heads, dir, folk) {
 }
 
 export default {
-  label: 'Passes carrot',
+  label: 'Passes it along to itself',
   async idle(g) {
     const me = g.me;
     standHere(me);

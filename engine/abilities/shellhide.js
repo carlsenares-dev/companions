@@ -18,7 +18,7 @@ import { leave } from './trail.js';
 const SLICK = 11;                    // how far its slick spreads in front of its shell, its pixels
 
 export default {
-  label: 'Slime trap',
+  label: 'Hides in its shell',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || me.face || 1;
     const ledge = (me.anchor && baseOf(me.anchor)) || ledgeOf(mite);

@@ -18,7 +18,7 @@ import { waterOf, pool, column, drops, splash, bubbles } from './water.js';
 const R = 16;                     // the whirlpool's size (its pixels from the middle to the rim)
 
 export default {
-  label: 'Whirlpool',
+  label: 'Charybdis, the whirlpool',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, water = waterOf(me);

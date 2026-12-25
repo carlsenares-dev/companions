@@ -150,7 +150,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Counts mines',
+  label: 'Counts the mines next to you',
   async idle(g) {
     const me = g.me;
     standHere(me);
