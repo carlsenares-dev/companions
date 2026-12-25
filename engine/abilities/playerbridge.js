@@ -16,8 +16,7 @@
 import { clockNow } from '../clock.js';
 import { animate, wait, tick, clamp, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse, fits } from '../companion.js';
-import { baseOf } from '../travel.js';
-import { surfaceBelow } from '../world.js';
+import { baseOf, groundFor } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { LONG, stackOf, blockWork, blockInHand } from './playerblocks.js';
@@ -269,7 +268,7 @@ export async function cross(spot, g, from, { slip = null } = {}) {
   // The ground under a place on the bridge, if it's deep enough and there's room for it.
   function groundUnder(along) {
     const x = (high ? me.x + dir * (LONG / 2) * s : edge) + dir * along * s, y = high ? live().y : me.y;
-    const below = surfaceBelow(x, y + 2 * s, undefined, undefined, l => fits(me, l)), q = below.g;
+    const below = groundFor(me, x, y + 2 * s, l => fits(me, l)), q = below.g;
     if (!q || q.y - y < SAFE * s || x < q.x1 + 6 * s || x > q.x2 - 6 * s) return null;
     return { ledge: below.ledge, y: q.y };
   }

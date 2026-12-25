@@ -110,8 +110,16 @@ export default {
   },
   async attack(g, mite) {
     const me = g.me;
+    if (mite.foe) {                                   // (a duel, fights.js: it doesn't wait for an answer, and says so all the way over)
+      raiseBrows(g, 520).catch(() => {});
+      const bubble = await speak(g, AT_PEST.duel);
+      me.pose.eyes = mite.x > me.x ? 'right' : 'left';
+      await wait(600, g);
+      await Promise.all([springOnto(g, mite), wait(880, g).then(bubble.close)]);
+      return;
+    }
     await raiseBrows(g, 300);
-    const bubble = await speak(g, mite.foe ? AT_PEST.duel : AT_PEST[mite.type] ?? AT_PEST.bug);   // (mite.foe: a duel, fights.js)
+    const bubble = await speak(g, AT_PEST[mite.type] ?? AT_PEST.bug);
     me.pose.eyes = mite.x > me.x ? 'right' : 'left';
     await wait(1500, g);
     await bubble.close();

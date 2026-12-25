@@ -5,8 +5,7 @@
 //   h('button', { class: 'btn', key: 'more', onclick: () => … }, 'More')     an element: its tag, what it has, what is in it
 //   kept('editor', element)                              an element that somebody else made and draws. It's only put in its place
 //   part({ key: 'colors', me, facts: [open], build })    an element that build() makes (with ui/dom.js), made anew only when what
-//                                                        it was made from is another: the companion's design, or one of the facts.
-//                                                        Not while somebody types in it, unless its field goes on in the next one (goesOn)
+//                                                        it was made from is another: the companion's design, or one of the facts
 //
 // key: which one of its neighbors it is. Whatever can come, go or change its place among them needs one: without it an element is
 // taken for the next of its kind, and what is pressed or typed in there would go on as something else.
@@ -21,7 +20,7 @@
 const isTree = child => typeof child === 'object';
 export const h = (tag, props, ...children) => ({ tag, props: props ?? {}, children: listOf(children) });
 export const kept = (key, node) => ({ kept: node, props: { key } });
-export const part = ({ key, me = null, facts = [], goesOn = false, build }) => ({ build, goesOn, props: { key }, facts: [me?.design ?? null, ...facts] });
+export const part = ({ key, me = null, facts = [], build }) => ({ build, props: { key }, facts: [me?.design ?? null, ...facts] });
 function listOf(children) {
   const list = children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false && child !== '');
   return list.map(child => (isTree(child) ? child : String(child)));
@@ -84,7 +83,7 @@ function goOn(node, tree, now) {
   const mine = drawn.get(node), was = mine.tree;
   if (!tree.build) { mine.tree = tree; dress(node, tree, was.props, now); return node; }
   if (factsOf(tree, now).every((fact, i) => Object.is(fact, mine.facts[i]))) return node;
-  if (now.isHeld(node) || (now.isTypedIn(node) && !tree.goesOn)) { now.waiting = true; return node; }
+  if (now.isHeld(node) || now.isTypedIn(node)) { now.waiting = true; return node; }
   return build(tree, now);
 }
 

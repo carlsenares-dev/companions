@@ -2,7 +2,7 @@
 // carrot, coal buttons and twigs, as large as its balls ask for, in the fine pixels of the snow. The eyes and the carrot sit on a round head: where it looks they go round it, and away from us they get narrower.
 //
 // Everything of it is in fine pixels (`m` a unit), column 0 right of its middle, row -1 the lowest over its foot. `form` is what snowman.js asks of it.
-import { env, clamp, lerp, rand } from '../core.js';
+import { env, density, clamp, lerp, rand } from '../core.js';
 import { discsFor, acrossOf, litSquares } from './balllook.js';
 import { createShelf, pictureOf, shades } from './manlook.js';
 import { drawFeetRow } from './heaps.js';
@@ -13,7 +13,7 @@ const pops = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t -
 // `men`: snowman.js. ground(): the snow they stand in.
 export function createStackLook({ kind, men, ground, field }) {
   const { stack: own, mounds: { fine: m }, colors: { man: { coal, twig, band, carrot: [bright, dark] }} } = kind, { face: its, gives, wakes } = own, disc = discsFor(kind), shelf = createShelf(60);
-  const fineOf = () => env.S / m, snap = v => { const dpr = globalThis.devicePixelRatio || 1; return Math.round(v * dpr) / dpr; };
+  const fineOf = () => env.S / m, snap = v => { const dpr = density(); return Math.round(v * dpr) / dpr; };
 
   // ---------- its balls ----------
   // Its balls from the lowest up: { across, tall, top, bottom, dc, round, wide }: so many fine pixels wide, high, its upper row and the one after its lowest, how far its middle is beside that of the lowest; round: how

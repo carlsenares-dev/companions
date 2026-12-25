@@ -9,7 +9,8 @@
 // (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
 // its icon; an app that shows web content with its page's switch and what
 // reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
-// it is given, which a companion's offer opens the window at), start with the system, and (where
+// it is given, which a companion's offer opens the window at), "Extra sharp" (sharp-row.js, while a screen has the
+// pixels for it), start with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
 // row that shows LICENSES.txt.
 //
@@ -54,6 +55,8 @@ import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
+import { mountPictures } from './pictures.js';
+import { sharpRow } from './sharp-row.js';
 import { tracked, unnamed } from './tracked.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
@@ -85,9 +88,9 @@ const store = createStore({ values: config.store, send: (key, value) => invoke('
   pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
-  // Never shown and never drawn on: the runtime is never started.
+  // Never shown and never drawn on: the runtime is never started. (No dpr: the menu's own pictures go by the screen's.)
   canvas: document.createElement('canvas'),
-  world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+  world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
   designs,
   storage: store.storage,
   languages,
@@ -247,6 +250,18 @@ const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   report,
 });
 
+// macOS: companions stand right on the pictures on the desktop once the app may open those files (pictures.js). Of use
+// only where they go on the desktop's icons, so the row shows while the permission above is given and that switch is on.
+const picturesRoot = h('div', { class: 'access' });
+const pictures = config.desktopPictures == null ? null : mountPictures(picturesRoot, {
+  access: config.desktopPictures,
+  state: () => invoke('desktop_pictures_state'),
+  ask: open => invoke('ask_desktop_pictures', { open }),
+  text: key => t((['on', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key),
+  showing: () => picturesRoot.isConnected && !document.hidden,
+  report,
+});
+
 function places() {
   if (access && !accessGiven) return [placeRow('icons'), accessRoot];
   const inside = store.placeOn('apps'), list = store.apps();
@@ -255,6 +270,7 @@ function places() {
     hint(list.length ? t('appsHint') : t('appsNone'), 'apps-hint'),
     list.length ? h('div', { class: 'apps' + (inside ? '' : ' dim') }, list.map(a => appRow(a, inside))) : null,
     access ? accessRoot : null,
+    pictures && accessGiven && store.placeOn('icons') ? picturesRoot : null,
   ];
 }
 
@@ -296,12 +312,22 @@ async function showLicenses() {
 const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHint')),
   h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => showLicenses().catch(report) }, t('licensesShow')));
 
-const sections = [
+// How sharp everybody is drawn, while there is a screen on which that can be chosen (one can be plugged in at any time).
+let fineScreen = config.fineScreen;
+const parts = () => [
+  ...(fineScreen ? [{ key: 'sharp', icon: 'sharp', title: () => t('sharpTitle'), build: () => sharpRow({ store, changed: () => panel.refresh() }) }] : []),
   ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
   { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
   ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
+const sections = parts();
+function screensChanged(on) {
+  if (on === fineScreen) return;
+  fineScreen = on;
+  sections.splice(0, sections.length, ...parts());           // (the menu has this list)
+  panel.refresh();
+}
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
@@ -309,8 +335,8 @@ const panel = mountSettings({ root: document.getElementById('panel'), runtime, s
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, panel, made, drafts, skins: skins.calls, animations: animations.calls };
 
-// The access row draws its own texts: again when the language changes.
-runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
+// These rows draw their own texts: again when the language changes.
+runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
 
 // Whether a setting is on its way to the app. A skin or an animation somebody chose is one, too, but that is said by its name (tracked.js).
 function isSettingUnderWay() {
@@ -352,7 +378,7 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {
@@ -361,6 +387,7 @@ onEvent = event => {
     } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') say('paused', pausedNotice(event.on));
+    else if (event.type === 'fineScreen') screensChanged(event.on);
     else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
     else if (event.type === 'show') showOne(event.id);
