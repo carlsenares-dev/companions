@@ -55,8 +55,8 @@ function painted(id, every = (c, r) => (c + 2 * r) % 3 === 0) {
 // ---------- the editor and the file ----------
 
 const editor = (id, more) => createPlayWork({ design: frozen(read(id)), id: madeId(1), name: 'Mine', ...more }, { kept() {}, changed() {}, release() {}, clipboard: { piece: null } });
-test('an animation of him can be for now and then, dancing, walking, sleeping and bugs, never for flying', () => {
-  assert.deepEqual(editor('clawd').moments().filter(({ why }) => why === null).map(({ as }) => as).sort(), ['attack', 'dance', 'idle', 'sleep', 'walk']);
+test('an animation of him can be for now and then, walking, sleeping and bugs, never for flying', () => {
+  assert.deepEqual(editor('clawd').moments().filter(({ why }) => why === null).map(({ as }) => as).sort(), ['attack', 'idle', 'sleep', 'walk']);
   const design = frozen(read('clawd')), still = madeOf(design, 'still', 'idle'), left = file => layOwn(design, [file]).left;
   const { times, ...play } = still.play, letter = Object.keys(still.colors)[0], picture = { ...play.pictures[0], art: Array(4).fill(letter.repeat(12)) };
   assert.deepEqual(left(still), []);
@@ -66,7 +66,7 @@ test('an animation of him can be for now and then, dancing, walking, sleeping an
 });
 
 for (const id of WHO) test(`${id}: the editor offers a hop, breathing, waving and steps from the side, and what it gives is the same in the file, in the preview's check and laid in`, async () => {
-  const offered = { idle: ['hop', 'breathe', 'wave', 'still'], dance: ['hop', 'breathe', 'wave', 'still'], sleep: ['breathe', 'still'], walk: ['step'], attack: ['still'] }, { kind, eyes } = read(id).body;
+  const offered = { idle: ['hop', 'breathe', 'wave', 'still'], sleep: ['breathe', 'still'], walk: ['step'], attack: ['still'] }, { kind, eyes } = read(id).body;
   for (const [as, ways] of Object.entries(offered)) for (const way of ways) {
     const work = editor(id, { as }), says = `${as}, ${way}`;
     if (way === 'step') { assert.deepEqual([...work.views()].sort(), ['front', 'side'], says); work.look('side'); }
@@ -253,7 +253,7 @@ async function cutOff(id, as, { what = null, at = null, skin = 'original', files
 for (const id of WHO) for (const skin of ['original', PAINTED]) test(`${id}, ${skin === 'original' ? 'as it is' : 'painted'}: cut off in any picture of its animations it is as without any at once, and in every frame that shows none`, async () => {
   const files = markedMoments(read(id)), base = frozen(effective(frozen(read(id)), { skins: [painted(id)] }).design), wrong = [];
   let bare = 0;
-  assert.deepEqual(Object.keys(files).sort(), ['attack', 'dance', 'idle', 'sleep', 'walk']);
+  assert.deepEqual(Object.keys(files).sort(), ['attack', 'idle', 'sleep', 'walk']);
   for (const as of Object.keys(files)) {
     const whole = await cutOff(id, as, { skin, files, base, most: 900 }), shown = whole.seen.map(String), says = (what, at, { bad }) => { if (bad.length) wrong.push(`${as}, ${what ?? 'to its end'}${at === null ? '' : ` in ${shown[at]}`}: ${bad.length} frames, ${bad[0]}`); };
     says(null, null, whole);

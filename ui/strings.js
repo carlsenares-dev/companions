@@ -746,7 +746,6 @@ export const STRINGS = {
   'editor.when.sleep': 'When it sleeps',
   'editor.when.attack': 'When a bug turns up',
   'editor.when.idle': 'Now and then',
-  'editor.when.dance': 'Dances',
   'editor.when.pointer': 'With the mouse pointer',
   'editor.general': 'Jetpack, hook and more',
   'editor.jumpsAtIt': 'Jumps up at it',
@@ -787,17 +786,6 @@ export const STRINGS = {
   'editor.own.no.size': 'It looks different now, so the pictures don’t fit.',
   'editor.own.no.empty': 'There’s hardly anything to see in a picture.',
   'editor.own.no.room': 'It doesn’t fit beside the others. Take one off.',
-  // what was colored on the companion since isn't in them yet, and the button for that. all: every one it has; some: n of them. (Where there
-  // is little room the button of doAll and doSome stands there alone.)
-  'editor.carry.all': { one: 'Your animation doesn’t have your changes yet.', other: 'Your {n} animations don’t have your changes yet.' },
-  'editor.carry.some': { one: 'One of your {all} animations doesn’t have your changes yet.', other: '{n} of your {all} animations don’t have your changes yet.' },
-  'editor.carry.do': { one: 'Change it, too', other: 'Change them, too' },
-  'editor.carry.doAll': { one: 'Change your animation, too', other: 'Change your {n} animations, too' },
-  'editor.carry.doSome': { one: 'Change one of your {all} animations, too', other: 'Change {n} of your {all} animations, too' },
-  'editor.carry.didAll': { one: 'Your animation has your changes now.', other: 'Your {n} animations have your changes now.' },
-  'editor.carry.didSome': { one: 'One of your {all} animations has your changes now.', other: '{n} of your {all} animations have your changes now.' },
-  'editor.carry.left': { one: 'One picture didn’t get all of it.', other: '{n} pictures didn’t get all of it.' },
-  'editor.carry.see': 'See them',
   // while one is drawn: why the companion can't have it as it is
   'editor.own.colors': 'That’s more colors than fit. Use fewer.',
   'editor.own.file': 'There’s no room left for that. Delete a few pictures, or make them smaller.',
@@ -953,7 +941,6 @@ export const STRINGS = {
   'editor.play.begins': 'What it can do',
   'editor.play.beginHow': 'Click one. Then change what you like, picture by picture.',
   'editor.play.beginIdle': 'It does this by itself now and then. Click one, then change it picture by picture.',
-  'editor.play.beginDance': 'It does this at parties, to the beat. Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },

@@ -80,7 +80,7 @@ test('it comes to lie by the clock: a little after twenty seconds, more every mi
 
 test('as much comes down whether flakes say where or not, and what they say is where', () => {
   // Of a page that is all one edge every lot comes to lie; where it is half full, half of it.
-  const open = () => { const p = page({ a: [-INSET, 400, 1600 + INSET, 700] }), heap = p.heap('a'); grow(p.field, T0 - 1, T0); heap.cap.fill(1e6); heap.h.fill(10); for (const run of heap.runs) run.full = Infinity; return [p, heap]; };
+  const open = () => { const p = page({ a: [-INSET, 400, 1600 + INSET, 700] }), heap = p.heap('a'); heap.cap.fill(1e6); heap.h.fill(10); for (const run of heap.runs) run.full = Infinity; return [p, heap]; };
   const [silent, alone] = open(), [spoken, heap] = open(), each = lotsOf(SNOW_WEATHER, S, 1600), more = h => sum(h) - 10 * h.length;
   near(each, lots * 320, 1e-9);
   // (On its own it's up to the clouds how much of that comes down on a page, but over minutes less than all.)
