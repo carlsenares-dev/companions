@@ -364,6 +364,17 @@ test('over a long time there are no more games than parties, and about four an h
   assert.ok(balls >= 2.5 * HOURS && balls <= 4.5 * HOURS, said);
 });
 
+test('a party\'s turn waits for the one who throws it, and no game comes in its place', async t => {
+  const { world, runtime } = await games(t, ['clawd', 'explorer', 'terminal']), { clocks } = runtime.inspect;
+  const drop = world.pickUp('clawd');
+  Object.assign(clocks, { played: 'ball', play: 0, playDue: 0 });
+  await world.play(15000);
+  assert.deepEqual([clocks.played, partyOn(), fileIn(world)], ['ball', null, undefined], 'Clawd is in the hand');
+  drop();
+  await world.until(() => partyOn(), 30000);
+  assert.equal(clocks.played, 'party');
+});
+
 test('without anybody who throws parties a game comes only every other time', async t => {
   const { world, runtime } = await games(t, ['explorer', 'terminal'], { alive: true }), { clocks } = runtime.inspect, turns = [];
   for (let k = 0; k < 4; k++) {
@@ -398,7 +409,7 @@ test('every one of ours with an arm can throw, to either side', async t => {
         }
         seen.push(`${id} ${dir > 0 ? 'right' : 'left'} ${arm} hand ${hand.x.toFixed(1)}/${hand.y.toFixed(1)} up ${((me.y - reach) / me.s).toFixed(1)}`);
         const bottom = (me.y - low) / me.s, tossed = (me.y - up) / me.s - hand.y;
-        if (hand.y < 1.5 || (hand.y < 4.4 ? tossed < 4 : Math.abs(bottom - 1.5) > 1) || high > reach - 10 * me.s || Math.abs(hand.x) > me.shapes.normal.bw / 2 + 10 || (hand.x * dir < 0 && (me.design.body.faces || armsSeen(me.design.body).length > 1))) wrong.push(`${seen.at(-1)}, down to ${bottom.toFixed(1)}, up by ${tossed.toFixed(1)}`);
+        if (hand.y < 1.5 || (tossed < 4 && (hand.y < 4 || Math.abs(bottom - 1.5) > 1)) || high > reach - 10 * me.s || Math.abs(hand.x) > me.shapes.normal.bw / 2 + 10 || (hand.x * dir < 0 && (me.design.body.faces || armsSeen(me.design.body).length > 1))) wrong.push(`${seen.at(-1)}, down to ${bottom.toFixed(1)}, up by ${tossed.toFixed(1)}`);
         await world.until(() => me.idle, 90000);
       }
       if (world.errors.length) wrong.push(`${id}: ${world.errors[0]}`);

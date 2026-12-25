@@ -715,11 +715,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // throws and catches files from what it is (catalog.js).
     const PLAY_FIRST = [3, 6], PLAY_EVERY = [6, 10];             // minutes, at normal activity
     // The two take turns, a party first, so there are never more games than parties: nearly everybody can
-    // throw, and going by who is free just then a host who is busy would lose every turn. With nobody to
-    // throw a party its turns pass, so a game comes only every other time; with nobody to catch, all turns
-    // are the parties'.
+    // throw, and going by who is free just then a host who is busy would lose every turn. So a party's turn
+    // waits for a host who is asleep or at home. With nobody on screen who throws parties their turns pass,
+    // so a game comes only every other time; with nobody to catch, all turns are the parties'.
     const hosts = ok => cast.filter(me => ok(me) && can(me, 'party.host'));
-    const whoseTurn = (party, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !party)) ? 'ball' : 'party');
+    const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
     function director(now) {
       const dt = Math.min(1000, now - (clocks.last ?? now));
       clocks.last = now;
@@ -727,11 +727,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (P) { for (const me of cast) if (me !== P.host && free(me) && joinsParty(me)) joinParty(me, P); return; }
       if (fightDirector(now, dt)) return;                      // a duel, or an evil one about: no games meanwhile
       if (!alive || chatOpen) return;
-      const party = hosts(playsAlong).length > 0, ball = basketballPairs(playsAlong).length > 0;
-      if (!party && !ball) return;
+      const ball = basketballPairs(playsAlong).length > 0;
+      if (!ball && !hosts(playsAlong).length) return;
       clocks.play += dt;
       if (clocks.play < clocks.playDue * gatherings().wait) return;
-      const turn = whoseTurn(party, ball), passes = turn === 'party' && !party;
+      const host = hosts(own).length > 0, turn = whoseTurn(host, ball), passes = turn === 'party' && !host;
       const ready = passes ? [] : turn === 'party' ? hosts(me => joins(me)) : basketballPairs(me => joins(me));
       if (!ready.length && !passes) return;                    // due: it starts once players are free
       Object.assign(clocks, { play: 0, playDue: minutes(PLAY_EVERY), played: turn });
