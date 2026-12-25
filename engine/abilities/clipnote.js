@@ -23,7 +23,7 @@ import { friendNow } from './bitride.js';
 import { inkProp, scribble, fadeInk } from './doodle.js';
 
 const AGAIN = 3 * 60000;             // at most once in this long (ms), at normal activity
-const CLIP = 4;                      // how far down over its top edge Clippy clips on, its pixels
+const CLIP = 3;                      // how far down over its top edge Clippy clips on, its pixels
 
 // The meeting, with the note's run token first.
 export async function clipped(gN, gC) {
@@ -58,11 +58,11 @@ export async function clipped(gN, gC) {
     hold.catch(() => {});
     try {
       pulse(N, 'squash');
-      fx.burst(N.x, N.y - 14 * s, s, ['#FFFFFF', '#D6DCE4'], 4, 3, 0, 220);
+      fx.burst(N.x, N.y - 11 * s, s, ['#FFFFFF', '#D6DCE4'], 4, 3, 0, 220);
       await wait(300, gN);
       // A clipped note: they bounce together, hearts floating up.
       for (let k = 0; k < 3; k++) {
-        if (chance(0.7)) fx.heart(N.x + (k - 1) * 4 * s, N.y - 24 * s, s);
+        if (chance(0.7)) fx.heart(N.x + (k - 1) * 4 * s, N.y - 20 * s, s);
         await happyHop(gN, 1);
         await wait(200, gN);
       }

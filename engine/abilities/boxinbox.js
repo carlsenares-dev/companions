@@ -21,8 +21,8 @@ import { blit } from '../pixels.js';
 
 const TOP = CARGO.at(-1);
 const SKY = '#E4F4FB', GROUND = '#B9D9E6', EDGE = '#0E3E57';
-const SKY_W = 36, SKY_H = 14, LARGE = 3;          // the doors in the sky, in its squares, and how much larger the large one is
-const SMALL_W = 38, SMALL_H = 21;                 // what the small one needs for itself and its container, in its own squares
+const SKY_W = 30, SKY_H = 12, LARGE = 3;          // the doors in the sky, in its squares, and how much larger the large one is
+const SMALL_W = 30, SMALL_H = 17;                 // what the small one needs for itself and its container, in its own squares
 
 const fill = (color, x, y, w, h) => { env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 
@@ -65,14 +65,14 @@ export default {
     const from = ({ x, y }) => ({ x: x - me.x, y: y - me.y }), box = { ...from(placeOf(me, TOP)), w: 2, h: 2, open: 0 }, sky = { open: 0, near: 0 };
     // The small one in the box: it stands where it stands, turned as it's turned, and has a container, too.
     const small = q => {
-      const at = { x: dir > 0 ? q.x0 + 13 * u : q.x0 + q.w - 13 * u, y: q.y0 + q.h - u }, mid = at.y - 10 * u;
+      const at = { x: dir > 0 ? q.x0 + 9 * u : q.x0 + q.w - 9 * u, y: q.y0 + q.h - u }, mid = at.y - 8 * u;
       fill(GROUND, q.x0, at.y, q.w, u);
-      doors({ x: at.x + dir * 18 * u, y: at.y, w: 11, h: 7, s: u, open: box.open, light: TOP.light, dark: TOP.dark, look: me.look, now: 0 }, i => {
+      doors({ x: at.x + dir * 14 * u, y: at.y, w: 11, h: 7, s: u, open: box.open, light: TOP.light, dark: TOP.dark, look: me.look, now: 0 }, i => {
         // (In there is one, too, as far as one can see.)
         const left = dir > 0 ? i.x0 + u : i.x0 + i.w - 5 * u, low = i.y0 + i.h;
         fill(me.look.color('@b', 0, 0, 0), left, low - 2 * u, 4 * u, u); fill(me.look.color('@B', 0, 0, 0), left + (dir > 0 ? 0 : u), low - 3 * u, 3 * u, u);
       });
-      turnedAbout(at.x, mid, 24 * u, me.rot, (x, y) => drawCopy(me, 0, { x, y: y + at.y - mid - Math.round((me.jump / s) * u), s: u }));
+      turnedAbout(at.x, mid, 18 * u, me.rot, (x, y) => drawCopy(me, 0, { x, y: y + at.y - mid - Math.round((me.jump / s) * u), s: u }));
     };
     const scene = { kind: 'boxinbox', owner: me, draw(now) {
       if (sky.open > 0) {
@@ -81,7 +81,7 @@ export default {
         doors({ x: cx, y: top + SKY_H * s, w: SKY_W, h: SKY_H, s, open: sky.open, light: '@B', dark: '@b', look: me.look, now }, q => {
           fill(SKY, q.x0, q.y0, q.w, q.h);
           // The large one, placed by its eye: how far that is from the middle of its feet.
-          const S = LARGE * s, eye = me.design.body.eyes.at[0], ex = q.x0 + q.w / 2 + dir * ((1 - sky.near) * -30 - 5) * s, ey = q.y0 + q.h * 0.42 + Math.round(dir * me.rot * 14) * s;
+          const S = LARGE * s, eye = me.design.body.eyes.at[0], ex = q.x0 + q.w / 2 + dir * ((1 - sky.near) * -26 - 5) * s, ey = q.y0 + q.h * 0.42 + Math.round(dir * me.rot * 14) * s;
           drawCopy(me, now, { x: ex - dir * (eye[0] + 1 - me.shape.bw / 2) * S, y: ey + (me.shape.leg + me.shape.bh - eye[1] - 1) * S, s: S });
         });
       }

@@ -46,7 +46,7 @@ export default {
       blit(CLEFT.filter(([c, r]) => Math.abs(c) <= n && (r === -1 || n >= 2)), x - s / 2, me.y, s, now, null);
     } };
     props.add(cleft);
-    const face = () => ({ x: me.x + side * 2 * s, y: me.y - 12 * s });
+    const face = () => ({ x: me.x + side * 2 * s, y: me.y - 8.5 * s });
     try {
       // The cleft opens, and vapour curls up out of it.
       p.eyes = side > 0 ? 'right' : 'left';
@@ -58,8 +58,8 @@ export default {
       await animate(1100, g, () => { if (Math.random() < 0.6) wisp(me, x, me.y, face()); });
       // His eyes open wide, light glimmers round his head, and he speaks.
       p.armL = p.armR = 'side'; p.eyes = 'wide';
-      sparkle(me, me.x, me.y - 18 * s, 10, 8);
-      motes(me, me.x, me.y - 16 * s, { n: 8, spread: 7 });
+      sparkle(me, me.x, me.y - 13 * s, 10, 8);
+      motes(me, me.x, me.y - 12 * s, { n: 8, spread: 7 });
       await say(g, pick(RIDDLES), 2400);
       // The vapour thins away and the cleft closes.
       p.eyes = 'center';

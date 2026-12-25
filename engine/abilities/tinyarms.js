@@ -22,7 +22,7 @@ const MARKS = [[[0, 0], [1, -1], [1, 2]], [[1, 0], [0, -2], [0, 1]]];
 // The tip of its nose on screen, turned with it (it leans round its feet).
 function noseTip(me) {
   const { cols, top } = (me.pose.variant && me.design.body.variants?.[me.pose.variant]?.head) || me.design.body.head;
-  const s = me.s, dx = me.face * (cols[1] + 1 - me.shape.bw / 2 + 1) * s, dy = -(me.shape.bh - top - 3) * s;
+  const s = me.s, dx = me.face * (cols[1] + 1 - me.shape.bw / 2 + 1) * s, dy = -(me.shape.bh - top - 2) * s;
   const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
   return { x: me.x + dx * cos - dy * sin, y: me.y - me.jump + dx * sin + dy * cos };
 }
@@ -60,7 +60,7 @@ export default {
       p.armR = 'side'; await wait(260, g);
       await paddle(1100, t => { me.rot = me.face * 0.2 * Math.sin(Math.PI * Math.min(1, t * 1.15)); });
       me.rot = 0; p.armR = 'side'; await wait(260, g);
-      for (let k = 0; k < 2; k++) await paddle(380, t => { me.jump = 4 * 5 * s * t * (1 - t); });
+      for (let k = 0; k < 2; k++) await paddle(380, t => { me.jump = 4 * 4 * s * t * (1 - t); });
       me.jump = 0; p.armR = 'side';
       await wait(200, g);
       await say(g, 'Hmpf!', 900).catch(() => {});
@@ -75,16 +75,16 @@ export default {
         await animate(1700, g, t => {
           me.x = x0 + Math.round(Math.sin(t * 10 * Math.PI) * 1.5) * s;
           itch.alpha = 1 - easeInOut(Math.min(1, t * 1.3));
-          if (clockNow() > dust) { dust = clockNow() + 170; fx.burst(me.x + me.face * 13 * s, me.y, s, DUST, 2, 4, 0, 300); }
+          if (clockNow() > dust) { dust = clockNow() + 170; fx.burst(me.x + me.face * 9 * s, me.y, s, DUST, 2, 4, 0, 300); }
         });
         me.x = x0;
-        fx.heart(me.x + me.face * 9 * s, me.y - 11 * s, s);
+        fx.heart(me.x + me.face * 6 * s, me.y - 9 * s, s);
         await wait(700, g);
         showLook(me, 'duck'); await wait(160, g);
         showLook(me, null);
       }
       props.delete(itch); itch = null;
-      await animate(300, g, t => { me.jump = 4 * 4 * s * t * (1 - t); });
+      await animate(300, g, t => { me.jump = 4 * 3 * s * t * (1 - t); });
       me.jump = 0;
       await wait(250, g);
     } finally {

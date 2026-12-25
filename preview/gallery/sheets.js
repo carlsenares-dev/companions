@@ -14,7 +14,7 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
@@ -313,6 +313,7 @@ function drawStill(design, S, o, x, y) {
   if (o.parachute) c.parachute = { ...c.parachute, ...o.parachute };
   c.think = !!o.think;
   c.x = x + (o.dx || 0) * S; c.y = y + (o.dy || 0) * S;
+  if (design.moves?.always) rigOf(c, STILL_AT);   // (what it does all the time has seen it before, as on the screen)
   drawCompanion(c, STILL_AT);
 }
 
@@ -1937,7 +1938,7 @@ const STRIPS = [
   // own way leads into the corner, or just past it.
   { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, frames: 12, cast: ['corner', 'clawd', 'bit'],
     about: 'Corner drifts off in straight diagonals and takes on a new color at every edge it touches. Friends stop to watch. When its own corner meets the corner of the screen exactly, there\'s confetti, that corner of it turns gold and everyone cheers. Two pixels off is only "So close."',
-    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 16 }, { design: ds.corner, label: 'A near\nmiss', start: 18 }].map(row => ({ ...row,
+    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 14 }, { design: ds.corner, label: 'A near\nmiss', start: 16 }].map(row => ({ ...row,
       setup: me => { me.driftFrom = row.start; }, with: [{ design: ds.clawd, start: ['floor', 46] }, { design: ds.bit, start: ['floor', 66] }] })),
     run: async (g, w, friends) => {
       const me = g.me, at = { ledge: FLOOR, dx: me.driftFrom * w.S, rest: 'stand' };

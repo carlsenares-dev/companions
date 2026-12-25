@@ -59,11 +59,11 @@ const scraps = (x, y, s, n = 4) => fx.burst(x, y, s, BITS, n, 6, 40, 340);
 function places(me, F, most) {
   const ledge = baseOf(F.anchor), q = ledge.geom(), s = me.s, out = [];
   if (!q || q.at) return out;
-  const lo = q.x1 + 10 * s, hi = (ledge === FLOOR ? castleLeft() : q.x2) - 10 * s, half = F.shape.bw / 2 * F.s, taken = [me.x];
-  for (const off of [14, 26, 38, 50]) for (const side of [Math.sign(F.x - me.x) || 1, Math.sign(me.x - F.x) || -1]) {
+  const lo = q.x1 + 8 * s, hi = (ledge === FLOOR ? castleLeft() : q.x2) - 8 * s, half = F.shape.bw / 2 * F.s, taken = [me.x];
+  for (const off of [11, 21, 31, 41]) for (const side of [Math.sign(F.x - me.x) || 1, Math.sign(me.x - F.x) || -1]) {
     const x = F.x + side * (half + off * s);
-    if (out.length >= most || x < lo || x > hi || taken.some(t => Math.abs(t - x) < 15 * s) || !visibleOn(ledge, x, q.y, s)) continue;
-    if (cast.some(o => o !== me && o !== F && o.alpha > 0 && Math.abs(o.y - q.y) < 6 * s && Math.abs(o.x - x) < 14 * s)) continue;
+    if (out.length >= most || x < lo || x > hi || taken.some(t => Math.abs(t - x) < 12 * s) || !visibleOn(ledge, x, q.y, s)) continue;
+    if (cast.some(o => o !== me && o !== F && o.alpha > 0 && Math.abs(o.y - q.y) < 6 * s && Math.abs(o.x - x) < 11 * s)) continue;
     taken.push(x);
     out.push({ dx: x - q.x1, face: -side, coat: COATS[(out.length + 1) % COATS.length], in: null, step: 0, out: null, pecks: false, seed: out.length });
   }
@@ -136,7 +136,7 @@ export async function breadLine([g, gF]) {
     toward(F, me.x);
     await wait(300, gF);
     // One crumb. What harm can it do?
-    const at = { x: me.x + dir * 8 * s, y: me.y }, c = crumb(me, roll.x, roll.y);
+    const at = { x: me.x + dir * 6 * s, y: me.y }, c = crumb(me, roll.x, roll.y);
     bits.add(c);
     await arc(gF, c, { x: roll.x, y: roll.y }, at, 340, 5);
     await peckAt(g, { onHit: () => { props.delete(c); bits.delete(c); scraps(at.x, at.y - s, s, 3); } });
@@ -179,10 +179,10 @@ export async function breadLine([g, gF]) {
     const now = clockNow();
     for (const b of birds) b.out = now + 60 + b.seed * 35;
     const q = F.anchor && baseOf(F.anchor).geom();
-    if (q) for (const b of birds) for (let i = 0; i < 2; i++) feather(me, q.x1 + b.dx + rand(-5, 5) * s, q.y - rand(5, 12) * s);
+    if (q) for (const b of birds) for (let i = 0; i < 2; i++) feather(me, q.x1 + b.dx + rand(-4, 4) * s, q.y - rand(4, 9) * s);
     F.pose.eyes = 'closed';
     pulse(F, 'squash');
-    await startle(g, 22);
+    await startle(g, 18);
     F.pose.eyes = 'wide';
     await hover(g, 420, F.x < me.x ? 'left' : 'right');
     if (F.bbox) feather(me, F.x, F.bbox.t - 6 * F.s, s);
@@ -225,7 +225,7 @@ async function stareAtYou(g) {
     await say(g, 'Coo?', 800);
     await wait(500, g);
     // A crumb falls. It always does.
-    const dir = chance(0.5) ? 1 : -1, x = me.x + dir * 13 * s, top = me.y - Math.min(44 * s, me.y - 4 * s);
+    const dir = chance(0.5) ? 1 : -1, x = me.x + dir * 10 * s, top = me.y - Math.min(44 * s, me.y - 4 * s);
     p.eyes = 'up';
     c = crumb(me, x, top);
     await animate(520, g, t => { c.y = lerp(top, me.y, t * t); if (t > 0.6) p.eyes = 'wide'; });
@@ -237,7 +237,7 @@ async function stareAtYou(g) {
     p.variant = 'lead';
     await wait(260, g);
     p.variant = null;
-    await peckAt(g, { onHit: () => { const q = pointOf(me, [19, 14]); props.delete(c); c = null; scraps(q.x, me.y - s, s); } });
+    await peckAt(g, { onHit: () => { const q = pointOf(me, [14, 11]); props.delete(c); c = null; scraps(q.x, me.y - s, s); } });
     await wait(260, g);
     setShape(me, 'normal', 'front');
     p.eyes = 'closed';

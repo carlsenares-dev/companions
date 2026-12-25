@@ -19,7 +19,7 @@ import { itsTurn } from './nowandthen.js';
 import { folkOf, POP } from './gopherfolk.js';
 import { sideFor } from './roomalong.js';
 
-const AWAY = 17;                 // from its middle to the pile's (its pixels)
+const AWAY = 15;                 // from its middle to the pile's (its pixels)
 const K = { g: '#6FBF5A', G: '#3F8A3B', t: '#8F8B62', T: '#6E6A4A', y: '#FFD34D', r: '#F26D6D', R: '#D64550', b: '#A98B78', o: '#C9693B', O: '#A34F2A',
   w: '#F6F8FC', W: '#CFD6E2', m: '#8A6B3E', M: '#A98654', e: '#FFF6DF', E: '#D9CBA8', c: '#C99A62', C: '#A87C48', d: '#B08B5A', i: '#4C4458', p: '#E2374A', P: '#FF7C8A' };
 const art = (rows, w) => sprite(rows, K, -(w >> 1), -(rows.trim().split('\n').length - 1));
@@ -124,7 +124,7 @@ export async function later(g) {
       if (!side) it.x = 0;
       pile.list.push(it);
       p.eyes = 'up';
-      const head = side ? 19 : heightTo(i) + 1;
+      const head = side ? 13 : heightTo(i) + 1;
       await animate(330 * quick, g, t => { it.up = lerp(46, head, t * t); it.size = Math.min(1, 0.2 + t * 3); it.turn = 0.3 * Math.sin(t * 7); });
       pulse(me, 'squash');
       it.up = head;

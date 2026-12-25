@@ -75,7 +75,8 @@ export default {
       // Back down into the ground; a few petals settle.
       p.armL = p.armR = 'side';
       await animate(380, g, t => { for (const b of briars) b.up = 1 - t; });
-      petals(me, me.x, me.y - 14 * s, { n: 6, vy: -4, spread: 6, fall: 10, life: 1000 });
+      const { bh, leg } = me.shapes.normal;
+      petals(me, me.x, me.y - (bh + leg) * 0.75 * s, { n: 6, vy: -4, spread: 6, fall: 10, life: 1000 });
     } finally {
       props.delete(thorns);
       Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });

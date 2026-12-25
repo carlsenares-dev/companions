@@ -58,7 +58,7 @@ export default {
       me.rot = 0;
       trail.stop();
       // That way! The dots go on from there.
-      const from = { x: me.x + dir * 11 * s, y: me.y - me.jump - 9 * s }, to = { x: place.x, y: me.y - 11 * s };
+      const from = { x: me.x + dir * 9 * s, y: me.y - me.jump - 8 * s }, to = { x: place.x, y: me.y - 11 * s };
       const way = trailProp(me, { life: 2400, at: () => way.head });
       way.head = { ...from };
       await animate(600, g, t => { way.head = { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t * t) - 5 * s * Math.sin(t * Math.PI) }; });
@@ -85,7 +85,7 @@ export default {
       for (let k = 0; k < 3; k++) {
         const b = blossomOf(flower);
         fx.burst(b.x, b.y, s, ['#FFD23F', '#FFE98A'], 5, 8, 25, 480);
-        if (k === 1) fx.heart(me.x, me.y - me.jump - 19 * s, s);
+        if (k === 1) fx.heart(me.x, me.y - me.jump - 17 * s, s);
         await animate(360, g, t => { me.rotAround = 'feet'; me.rot = 0.07 * Math.sin(t * Math.PI * 4); });
       }
       me.rot = 0;
