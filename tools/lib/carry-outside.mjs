@@ -9,7 +9,6 @@
 //   changesOf(book, before, after, source, by)     what is different in the pictures of `source` from those of `after`, each square with what is wrong
 //                                                  about it (null: nothing), and what is on the companion now, could be seen there and isn't
 //   taken(book, changes, by)                       the book after that, about the companion as it is then
-//   ELSEWHERE, isByHand(picture)                   what it says of a stroke that is on another square of the companion than it should be, and whether somebody did something in a picture
 //   skinsIn(book, before, after, source, changes, by)      whether each of its squares looks right in each skin
 //   ask(carry, after, ms, begun)                   the answer in the end, asked as often as it takes
 //   person(name), PEOPLE                           a companion somebody drew: one of each kind
@@ -131,14 +130,11 @@ function limbsMoved(before, after, view, by) {
   if (had.length === has.length) had.forEach((limb, i) => { for (const q of limb) out.set(at(q.c, q.r), first(has[i]) - first(limb) - by[0]); });
   return out;
 }
-// What is painted now where nothing was painted: the squares it has when it stands, counted as before -> their colors. (Also where a ready arm was, and
-// what is painted otherwise under one: it isn't seen on the companion, and is in a picture in which that arm stays where it was.)
+// What is painted now where nothing was painted: the squares it has when it stands, counted as before -> their colors. (Also where a ready arm was.)
 function paintedNew(before, after, view) {
   if (!viewOf(before, view) || !viewOf(after, view)) return new Map([...strokeColors(before, after)].filter(Boolean).map((color, i) => [`nowhere ${i}`, color]));
   const [one, other] = [before, after].map(source => inArt(source, viewOf(source, view).art)), grew = artShift(before, after, view), to = standsAt(before, view);
-  const [under, over] = [before, after].map(source => new Set(ready(source, view).flat().map(q => at(q.c, q.r)))), now = standsAt(after, view).map((v, i) => v + grew[i]);
-  const isHidden = spot => under.has(further(spot, to)) || over.has(further(spot, now));
-  return new Map([...shifted(other, grew.map(v => -v))].filter(([spot, color]) => !one.has(spot) || (one.get(spot) !== color && isHidden(spot))).map(([spot, color]) => [further(spot, to), color]));
+  return new Map([...shifted(other, grew.map(v => -v))].filter(([spot]) => !one.has(spot)).map(([spot, color]) => [further(spot, to), color]));
 }
 
 // ---------- an animation, and whose each square is ----------
@@ -266,9 +262,6 @@ function handIn(work, pictures) {
 }
 
 // ---------- what carrying did ----------
-export const ELSEWHERE = 'that square of the companion has another color now';
-// Whether somebody did something in a picture of a book.
-export const isByHand = ({ squares, gone, cuts = [] }) => cuts.length > 0 || gone.size > 0 || [...squares.values()].some(({ from }) => !from);
 // Every square that is seen otherwise in `source` than in `after`: { i, spot, was, now, why }, why: null, or what is wrong about it. And missing: what is
 // on the companion now and could be seen in a picture but isn't: { i, spot, from, was, wanted }. The book is about `before`. by: how much further all of
 // the companion stands (restShift).
@@ -284,9 +277,8 @@ export function changesOf(book, before, after, source, by = restShift(before, af
   const raw = picturesOf(source, id), usual = goesBy(before, after, view, by);
   const to = isMade ? bestShift(all(middle), all(raw), around(usual, 3), usual).by : usual;
   // (Its feet stay as high as they were in each picture. So what somebody drew anew stays on the ground, and where ready legs go down with what is colored
-  // under the body the rest of a picture goes up as far as the companion, or less far. Also where a side has got the front's legs since, as its own don't
-  // come out under the body any more. On a made side nobody can say it from the front.)
-  const legs = (viewOf(after, view) ?? after.front).legs?.how === 'added' || (view === 'side' && answerOf(after).notes.includes('side-legs')), far = isMade ? [usual[1] - 3, usual[1] + 3] : [Math.min(0, to[1]), Math.max(0, to[1])], isAnew = i => ![...book.pictures[i].squares.values()].some(({ from }) => from?.length);
+  // under the body the rest of a picture goes up as far as the companion, or less far. On a made side nobody can say it from the front.)
+  const legs = (viewOf(after, view) ?? after.front).legs?.how === 'added', far = isMade ? [usual[1] - 3, usual[1] + 3] : [Math.min(0, to[1]), Math.max(0, to[1])], isAnew = i => ![...book.pictures[i].squares.values()].some(({ from }) => from?.length);
   const tos = middle.map((squares, i) => (isMade || legs || isAnew(i) ? leastOther(squares, raw[i], range(...far).map(r => [to[0], r]), to) : to));
   const next = raw.map((squares, i) => shifted(squares, tos[i].map(v => -v)));
   const changed = [], missing = [], is = from => stands.get(further(from, by)) ?? null, strokes = isMade ? strokeColors(before, after) : null;
@@ -318,7 +310,7 @@ export function changesOf(book, before, after, source, by = restShift(before, af
         else if (isLimb(its) && outward.length) why = null;
         else if (!likely.length) why = 'it had another color than the companion there';
         else if (isWhole && (isPart(spot) || (outward.length && tints.has(now) && likely.some(from => is(from) === now)))) why = null;   // (an arm that goes further out in front of the body)
-        else if (isMade ? !strokes.has(now) : ![...likely, ...likely.flatMap(from => [...beside.map(by => further(from, by)), ...besideGone(from)]).filter(from => stood.get(from) === had[i].get(spot))].some(from => is(from) === now)) why = ELSEWHERE;
+        else if (isMade ? !strokes.has(now) : ![...likely, ...likely.flatMap(from => [...beside.map(by => further(from, by)), ...besideGone(from)]).filter(from => stood.get(from) === had[i].get(spot))].some(from => is(from) === now)) why = 'that square of the companion has another color now';
       } else if (!comes(spot) && !(isMade && isWhole && tints.has(now))) why = gone.has(spot) ? 'somebody took that away' : 'nothing new of the companion is there';
       changed.push({ i, spot, was, now, why });
     }

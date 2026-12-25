@@ -75,16 +75,16 @@
       "sized": {
         "16x10": {
           "art": [
-            "..W.......w.....",
-            "..WW.....wcGw...",
-            "..wWW...GwAGWW..",
-            "..WwWW.GGAWWWWw.",
-            "..vWwWWGAWWWWWW.",
-            "..vwWWWAWWWWWWWw",
-            "...vwWWAWWWWWMMM",
-            "..wwvWAWWWWWcMkM",
-            "wwWWGAWWWWWWwMMw",
-            "..vwwwwwwwwwv..."
+            ".W........w.....",
+            ".WW......wcGw...",
+            ".wWW...GGwAGWW..",
+            ".WwWW.GGGAWWWWw.",
+            ".vWwWWGAAWWWWWW.",
+            ".vwWWWAWWWWWWWWw",
+            "..vwWWAWWWWWWMMM",
+            ".wwvWAWWWWWWcMkM",
+            "wWWGAWWWWWWWwMMw",
+            ".vwwwwwwwwwwv..."
           ],
           "eyes": [[11, 3]]
         }
@@ -154,35 +154,35 @@
     "sized": {
       "10x12": {
         "art": [
-          "..w.....w.",
-          ".Gwc.G.cWw",
-          "GAWWGAGWWw",
-          "GAWGAAGWWW",
-          "AGWWGWWWWW",
-          "AWWWWWWWWW",
-          "GWWWWWWWWW",
-          "AWcWWWWWcW",
-          "AWcWWWWWcW",
-          "DwWWMMMWWw",
-          ".wWMkMkMWw",
-          "..vWMMMWv."
+          "..w....w..",
+          ".GwcGGcWw.",
+          "GAWWAAWWw.",
+          "GAWGAAWWWw",
+          "AGWWGWWWWw",
+          "AWWWWWWWWw",
+          "GWWWWWWWWw",
+          "AWcWWWWcWw",
+          "AWcWWWWcWw",
+          "DwWWMMWWw.",
+          ".wWMkkMWw.",
+          "..vWMMWv.."
         ],
-        "eyes": [[2, 4], [7, 4]]
+        "eyes": [[2, 4], [6, 4]]
       },
       "12x10": {
         "art": [
-          "...w.....w..",
-          "..Gwc.G.cWw.",
-          "GGAWWGAGWWw.",
-          "GGAWGAAGWWWw",
-          "AAGWWGWWWWWw",
-          "AAWWWWWWWWWw",
-          "GGWWWWWWWWWw",
-          "DDwWWMMMWWw.",
-          "..wWMkMkMWw.",
-          "...vWMMMWv.."
+          "..w......w..",
+          ".Gwc.GG.cWw.",
+          "GAWWGAAGWWw.",
+          "GAWGAAAGWWWw",
+          "AGWWGWWWWWWw",
+          "AWWWWWWWWWWw",
+          "GWWWWWWWWWWw",
+          "DwWWMMMMWWw.",
+          ".wWMkMMkMWw.",
+          "..vWMMMMWv.."
         ],
-        "eyes": [[3, 4], [8, 4]]
+        "eyes": [[2, 4], [8, 4]]
       }
     }
   },

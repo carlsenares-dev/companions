@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A desk for two that fight</title>
+<style>
+  /* The preview's desk at 2x: every size of it twice, so that a pixel of the page is a pixel of the film. */
+  :root { --win: #f7f4ef; --win-ink: #2b2622; --win-bar: #e8e2d9; --win-line: #d8d0c5; --accent: #d77757; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow: hidden; background: #14110f; }
+  body { font: 28px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #scene { position: relative; width: 1920px; height: 1080px; overflow: hidden; user-select: none; background: linear-gradient(165deg, #2c3548 0%, #1f2433 55%, #2b211a 100%); }
+  #scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: rgba(0,0,0,.28); }
+  .window { position: absolute; background: var(--win); color: var(--win-ink); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,.38); overflow: hidden; display: flex; flex-direction: column; }
+  .titlebar { height: 60px; flex: none; background: var(--win-bar); display: flex; align-items: center; gap: 12px; padding: 0 20px; font-size: 24px; color: #6d645b; border-bottom: 2px solid var(--win-line); }
+  .titlebar .dot { width: 20px; height: 20px; border-radius: 50%; background: #d3c9bc; }
+  .titlebar span { margin-left: 12px; }
+  #browser { left: 3%; top: 270px; width: 50%; height: 620px; z-index: 1; }
+  #browser .toolbar { padding: 20px 24px; border-bottom: 2px solid var(--win-line); flex: none; }
+  .addr { height: 64px; border-radius: 32px; background: #ece6dd; display: flex; align-items: center; padding: 0 28px; color: #81766b; font-size: 26px; }
+  #browser .page { padding: 32px 40px; overflow: hidden; }
+  #browser .page h2 { margin: 0 0 16px; font-size: 38px; line-height: 1.4; }
+  #browser .page p { margin: 0 0 20px; font-size: 28px; line-height: 1.6; color: #4a423b; }
+  #browser .page .img { height: 140px; border-radius: 12px; background: linear-gradient(120deg, #e9ded0, #e3d6c6); margin: 8px 0 24px; }
+  #writer { left: 55%; top: 390px; width: 42%; height: 540px; z-index: 2; }
+  .wtools { flex: none; display: flex; gap: 12px; align-items: center; padding: 14px 20px; border-bottom: 2px solid var(--win-line); background: #f1ece5; }
+  .tbtn { min-width: 48px; height: 48px; border-radius: 10px; display: grid; place-items: center; font-size: 26px; color: #5a5149; background: #e7e0d6; }
+  .font { padding: 0 20px; height: 48px; border-radius: 10px; display: flex; align-items: center; font-size: 24px; color: #5a5149; background: #e7e0d6; }
+  .paperwrap { flex: 1; background: #ddd6cc; padding: 28px 36px 0; overflow: hidden; }
+  .paper { background: #fffdf9; height: 100%; padding: 36px 44px; box-shadow: 0 2px 8px rgba(0,0,0,.12); font: 28px/1.6 Georgia, "Times New Roman", serif; color: #2b2622; }
+  .paper p { margin: 0 0 20px; }
+  #stage { position: absolute; inset: 0; pointer-events: none; z-index: 1000; }
+</style>
+</head>
+<body>
+<div id="scene">
+  <div class="window" id="browser">
+    <div class="titlebar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Browser</span></div>
+    <div class="toolbar" role="toolbar"><div class="addr" role="searchbox">Search or type a web address</div></div>
+    <div class="page" role="document">
+      <h2>Garden shed ideas</h2>
+      <p>A workbench by the window, a shelf for the seed boxes, and a quiet corner for notes.</p>
+      <div class="img"></div>
+      <p>Every tool gets a hook of its own, and the door gets a proper lock.</p>
+    </div>
+  </div>
+  <div class="window" id="writer">
+    <div class="titlebar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Document — Writer</span></div>
+    <div class="wtools" role="toolbar"><span class="tbtn"><b>B</b></span><span class="tbtn"><i>I</i></span><span class="tbtn"><u>U</u></span><span class="font">Georgia</span><span class="tbtn">≡</span></div>
+    <div class="paperwrap"><div class="paper" role="document">
+      <p>Packing list for the trip:</p>
+      <p>Charger, the blue notebook and the good headphones. Maybe the small speaker too.</p>
+    </div></div>
+  </div>
+  <canvas id="stage"></canvas>
+</div>
+<script type="module" src="./desk.js"></script>
+</body>
+</html>
