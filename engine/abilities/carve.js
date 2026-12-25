@@ -86,7 +86,7 @@ export default {
       candle.level = 'full';
       // Showing it off: a twinkle, and a happy hop (a spooky face: a giggle at itself).
       const [hot] = lightColors(me);
-      for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(5, 12) * s, vy: -rand(4, 9) * s, life: 600, size: 0.6, color: hot, fade: 0.9 });
+      for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: me.x + rand(-8, 8) * s, y: me.y - rand(6, 14) * s, vy: -rand(4, 9) * s, life: 600, size: 0.6, color: hot, fade: 0.9 });
       if (p.form === 'spooky') await giggle(g, 900);
       else await happyHop(g, p.form === 'heart' ? 2 : 1);
     } finally {

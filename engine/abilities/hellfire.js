@@ -33,7 +33,7 @@ export default {
       const a0 = carryAngle(me);
       me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
       p.legs = 'spread';
-      burning(me, me.x, me.y, fire, { wide: 3, tall: 3, life: 1500 });
+      burning(me, me.x, me.y, fire, { wide: 4, tall: 3, life: 1500 });
       await animate(760, g, t => {
         const k = easeInOut(Math.min(1, t * 1.4));
         holdAt(me, lerp(0, -0.45, k), lerp(a0, BACK, k));
@@ -49,13 +49,13 @@ export default {
         }
       });
       p.eyes = dir > 0 ? 'right' : 'left';
-      fx.star(me.x + dir * 4 * s, me.y - 10 * s, 300);
+      fx.star(me.x + dir * 4 * s, me.y - 13 * s, 300);
       // The sweep: forward along the ground, and the wave rolls out.
       setShape(me, 'side', 'side', dir);
       pulse(me, 'stretch');
       // (forward and low: under it, through pointing down)
       animate(220, g, t => { const k = easeOut(t); holdAt(me, lerp(-0.45, 1.5, k), lerp(BACK + 2 * Math.PI, Math.PI / 2 + 0.25, k)); me.rot = dir * lerp(-0.07, 0.08, k); }).catch(() => {});
-      const x0 = me.x + dir * 5 * s, end = () => Math.abs(mite.x - x0) + PAST * s;
+      const x0 = me.x + dir * 6 * s, end = () => Math.abs(mite.x - x0) + PAST * s;
       let next = 0, struck = false, hit = null;
       const t0 = clockNow();
       await animate(clamp((Math.abs(mite.x - x0) / s + PAST) / SPEED, 0.25, 1.6) * 1000, g, () => {

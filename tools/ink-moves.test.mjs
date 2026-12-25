@@ -60,13 +60,13 @@ async function played(d, worn, move, seed, see = () => {}) {
 // middle), in which moves: the first three in all of theirs, the others where a move draws squares itself or lays
 // another look over them. WHO=all, or their ids: all moves of those.
 const ALL = d => ['walk', ...(d.moves?.idle || []).filter(key => ability(key)?.idle && !ability(key).partners), ...(d.moves?.travel || []).filter(key => ability(key)?.travel), 'sleep'];
-const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie', 'windup', [11, 3]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
-  ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 7, 'front.empty'], ['househunt']],
+const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
+  ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 9, 'front.empty'], ['househunt']],
   ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [6, 7], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
   ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']],
-  // Arms, legs and tails: where a move draws them itself, and where the rig does. (The dog's legs have a drawing each, the jackal's all one.)
+  // Arms, legs and tails: where a move draws them itself, and where the rig does.
   ['zombie', 'original', [0, 1, 'armR']], ['zombie', 'original', [1, 3, 'arm'], ['walk', 'loosearm']], ['kratt', 'original', [1, 4, 'armR']], ['kratt', 'original', [0, 5, 'arm']], ['kratt', 'original', [0, 2, 'leg']], ['kratt', 'original', [6, 13], ['fallapart']],
-  ['spider', 'original', [0, 1, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide.0'], ['walk', 'zoomies']], ['blue-jackal', 'original', [0, 1, 'legSide'], ['walk']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']]];
+  ['spider', 'original', [0, 4, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide'], ['walk', 'zoomies']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),
@@ -135,9 +135,9 @@ test('a painted square leaves the depth behind the cube alone; a face painted fo
   const { art } = load('voxel').body, depth = own => wearing('voxel', own, me => { log.list = []; drawDepth(me, 0); return log.list.map(q => q.split(' ')[0].toLowerCase()); });
   const ours = depth({});
   assert.ok(ours.length);
-  assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 5 && r === 1) }), ours);
-  assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 8 && r === 6) }), ours);
-  assert.ok(depth({ ink: inkOn(art, (ch, c, r) => ch === 'T' && !(c === 5 && r === 1)) }).includes(PAINT));
+  assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 8 && r === 1) }), ours);
+  assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 13 && r === 9) }), ours);
+  assert.ok(depth({ ink: inkOn(art, (ch, c, r) => ch === 'T' && !(c === 8 && r === 1)) }).includes(PAINT));
 });
 test('a home on its own is drawn also when an outfit takes the looks away', () => {
   const plain = wearing('hermit-crab', {}, me => homePx(me, homeOf(me)));
@@ -154,16 +154,16 @@ test('her season still turns when somebody colored a square, and the square stay
   assert.equal(wearing('persephone', { season: 'spring', ink: inkOn(art, () => false) }, canTurn), false);
 });
 test('an arm that is drawn by itself is the one its skin has, with the paint on it', () => {
-  const { arms } = load('zombie').body, drawings = { armR: ['a.', '..', '..', '.a'] }, ink = { colors: { a: PAINT }, plain: {}, drawings }, cellsIn = own => wearing('zombie', own, armCells);
+  const { arms } = load('zombie').body, drawings = { armR: ['a.', '..', '..', '..', '.a'] }, ink = { colors: { a: PAINT }, plain: {}, drawings }, cellsIn = own => wearing('zombie', own, armCells);
   const plain = cellsIn({}), painted = cellsIn({ ink });
   assert.deepEqual(painted.map(q => q.slice(0, 3)), plain);
-  assert.deepEqual(painted.map(([j, k, tag, ink]) => [j + 1, k + 2, tag, ink]), arms.artR.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, '@' + ch, drawings.armR[r][c]]]))));
+  assert.deepEqual(painted.map(([j, k, tag, ink]) => [j + 1, k + 2.5, tag, ink]), arms.artR.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, '@' + ch, drawings.armR[r][c]]]))));
   // Without a right one of its own it is the left one, and a skin's own over ours.
   assert.deepEqual([...new Set(cellsIn({ body: { arms: { artR: null } }, ink: { ...ink, drawings: { arm: arms.art.map(() => 'aa') } } }).map(q => q[3]))], ['a']);
   assert.deepEqual([...new Set(cellsIn({ body: { arms: { artR: arms.artR.map(() => 'QQ') } } }).map(q => q[2]))], ['@Q']);
 });
 test('the hand that comes up out of the ground has the paint of its fingers', async () => {
-  const d = load('zombie'), ink = { colors: { a: PAINT }, plain: {}, drawings: { armR: ['..', '..', '..', 'aa'] } };
+  const d = load('zombie'), ink = { colors: { a: PAINT }, plain: {}, drawings: { armR: ['..', '..', '..', '..', 'aa'] } };
   await loadAbilities({ zombie: d });
   // (Folded over its chest its arms are gone: then only the hand of the grave can show it.)
   let hand = 0;

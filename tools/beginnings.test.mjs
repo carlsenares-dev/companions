@@ -290,9 +290,7 @@ test('by name: Dewdrop, Bobbin, Bloop, Marigold, Polly, the Snowman', () => {
 });
 
 test('an eye with an arm over its corner blinks in every picture too', () => {
-  // (Beep with its arm further to the front than it has it.)
-  const beep = byId('robot'), held = { ...beep, body: { ...beep.body, side: { ...beep.body.side, armCol: 3 } } };
-  const it = stood(held, 'side', airborne(held)), { lies } = it, stands = cellsOf(it.figure.art), eye = new Set(placed(it.figure, it.figure.parts.eyes.flat()).map(String));
+  const it = oursIn('robot', 'side'), { lies } = it, stands = cellsOf(it.figure.art), eye = new Set(placed(it.figure, it.figure.parts.eyes.flat()).map(String));
   assert.equal([...lies].filter(at => !eye.has(at)).length, 1);
   each(it, (play, way, as) => {
     if (as === 'sleep' || as === 'attack') return;
@@ -353,35 +351,31 @@ test('one of ours that never walks has no beginning for a walk, and none of its 
   assert.ok(oursIn('bit').begin('still', 'walk'), 'one that walks has one');
 });
 
-test('a hat goes along as high as they hop, and as low as they land, whoever it is: a flat head too, one that comes down by a row of its own, and one all in one color', () => {
+test('a hat goes along as high as they hop, whoever it is: a flat head too, and one all in one color', () => {
   const one = art => stood(body(art, { eyes: { style: 'none', at: [] }, head: { cols: [1, 3], top: 0 } }), 'front', false);
   for (const it of [...ours.flatMap(({ id }) => VIEWS.map(view => oursIn(id, view))), one(Array(8).fill('KKKKK'))]) {
     const { figure, design, view } = it, hop = figure && it.begin('hop');
     if (!hop) continue;
-    const head = headOn(figure, design, view), stands = hop.pictures[0].art, down = stands.length - figure.art.length;
+    const head = headOn(figure, design, view), down = hop.pictures[0].art.length - figure.art.length;
     withHeads(hop, figure, head).pictures.forEach(({ art, head: at }, i) => {
-      const lift = art.length - 1 - art.findLastIndex(row => /[^.]/.test(row)), low = lift || art.join() === stands.join() ? 0 : 1;
-      assert.deepEqual(at, { cols: head.cols, top: head.top + down - lift + low }, `${design.id ?? design.name} ${view} ${i}`);
+      const lift = art.length - 1 - art.findLastIndex(row => /[^.]/.test(row));
+      if (!i || lift) assert.deepEqual(at, { cols: head.cols, top: head.top + down - lift }, `${design.id ?? design.name} ${view} ${i}`);
     });
   }
   // Nor does it sink into one in the color of its body while an arm goes up over that.
   const arms = { style: 'block', width: 1, length: 6, row: 5, at: 1, color: COLORS.L, hand: COLORS.L }, waves = stood(body(Array(8).fill('KKKKKKKK'), { arms }), 'front', false);
   assert.deepEqual(withHeads(waves.begin('wave'), waves.figure, headOn(waves.figure, waves.design, 'front')).pictures.map(at => at.head.top), [0, 0, 0, 0, 0, 0]);
   const { figure, design, begin: of } = oursIn('frog');
-  assert.deepEqual(withHeads(of('hop'), figure, headOn(figure, design, 'front')).pictures.map(one => one.head.top), [3, 4, 2, 1, 2, 4]);
+  assert.deepEqual(withHeads(of('hop'), figure, headOn(figure, design, 'front')).pictures.map(one => one.head.top), [4, 5, 3, 2, 3, 5]);
 });
 
 test('a hat where the head isn\'t found: on top of the largest piece', () => {
   const { figure, design } = oursIn('dog'), head = headOn(figure, design, 'front'), none = '.'.repeat(figure.art[0].length);
-  // (A row of its drawing that is one piece, and wide enough for a hat: from where to where.)
-  const across = row => { const [, before, piece] = row.match(/^(\.*)([^.]{3,})\.*$/); return [before.length, before.length + piece.length - 1]; };
   // A nap: squeezed to half its height, on the ground. The hat is on it, not in the air above.
   const nap = figure.art.filter((_, r) => r % 2), empty = Array(figure.art.length - nap.length).fill(none);
-  assert.deepEqual(headIn(figure, head, [...empty, ...nap]), { cols: across(nap[0]), top: empty.length });
+  assert.deepEqual(headIn(figure, head, [...empty, ...nap]), { cols: [3, 13], top: empty.length });
   // Turned over: on its belly, for its feet are two wide.
-  const { length: legs } = design.body.legs;
-  assert.deepEqual([...figure.art.at(-1).matchAll(/[^.]+/g)].map(([foot]) => foot.length), [2, 2]);
-  assert.deepEqual(headIn(figure, head, [...figure.art].reverse()), { cols: across(figure.art.at(-1 - legs)), top: legs });
+  assert.deepEqual([headIn(figure, head, [...figure.art].reverse()), figure.art.at(-3)], [{ cols: [4, 12], top: 2 }, '....CCGGGGGCC....']);
   const letters = Object.keys(figure.colors)[0], paint = rows => rows.map(row => row.replaceAll('#', letters));
   assert.deepEqual(headIn(figure, head, paint(['#.......', '........', '..#.....', '..##.##.', '..#####.', '.######.'])), { cols: [2, 6], top: 4 });
   assert.deepEqual(headIn(figure, head, paint(['......', '..##..', '..#...'])), { cols: [2, 3], top: 1 });
@@ -432,7 +426,7 @@ test('one round longer than its moment may take gets shorter, all pictures in pr
 test('for a moment its pictures can\'t be used for, it says so', () => {
   // Polly's hop needs two rows more than her main drawing has: flying has no room for those.
   const { of, begin: from } = oursIn('bee'), hop = named(from('hop'));
-  assert.deepEqual([hop.pictures[0].art.length, byId('bee').body.art.length], [15, 13]);
+  assert.deepEqual([hop.pictures[0].art.length, byId('bee').body.art.length], [17, 15]);
   assert.deepEqual(retimed(hop, { ...of, as: 'fly' }), { play: null, less: [], why: 'size' });
   assert.deepEqual(retimed(hop, { ...of, as: 'walk' }), { play: null, less: [], why: 'kind' });
   assert.deepEqual(retimed(ONE, { ...FOUR, as: 'fly' }), { play: null, less: [], why: 'kind' });

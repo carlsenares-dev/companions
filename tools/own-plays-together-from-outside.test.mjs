@@ -197,8 +197,8 @@ test('in the hand it stays there with no picture on, follows the pointer and fal
   for (const id of ['bit', 'bee', 'snowman', 'clawd']) for (const as of [null, ...Object.keys(markedMoments(read(id)))]) await stand([id], async (live, me) => {
     const storm = changes(live, id, seed), says = `${what}, ${id}, ${as}`;
     if (as) { live.begin(id, as, { name: storm.files().idle.play.id, by: 300 }); assert.ok(await live.until(() => live.seen().length, 1500), says); await live.step(seed); }
-    // Picked up in the middle of a picture, as high up as it is by now.
-    const at = { x: me.x, y: me.y - me.jump - 5 * me.s, pointerId: 3, pointerType: 'mouse' };
+    // Picked up in the middle of a picture.
+    const at = { x: me.x, y: me.y - 5 * me.s, pointerId: 3, pointerType: 'mouse' };
     live.input({ ...at, type: 'move', pressed: false }); live.input({ ...at, type: 'down' });
     for (let i = 1; i <= 6; i++) { live.input({ ...at, type: 'move', x: at.x + 5 * i, y: at.y - 40 * i, pressed: true }); await live.step(); }
     assert.ok(await live.until(() => me.held, 60), `${says}: it is picked up`);

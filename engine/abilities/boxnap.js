@@ -28,7 +28,7 @@ const FRONT = [
 ];
 const LOW = FRONT.filter((_, r) => r !== 3 && r !== 6);   // the front of a lower one
 // Its tail hanging out over the front, from the rim down (its look's ring colors).
-const TAIL = sprite(['TTT', 'ttt', 'TTT', 'ttt', '.T.'].join('\n'), { t: '@t', T: '@T' }, -1, -6);
+const TAIL = sprite(['tTt', 'TtT', 'tTt', 'TtT', '.T.'].join('\n'), { t: '@t', T: '@T' }, -1, -6);
 // (Only on one whose palette has those letters for its tail.)
 const hasTail = me => knowsLetters(me.design) && !!me.design.body.palette?.t;
 const CURLED = 0.2;              // how far down into the box it sinks, curled up (of its height)
@@ -37,7 +37,7 @@ const naps = new WeakMap();
 // The box for `me`, as pixels: a good half as tall as it, its walls at its sides (closer when it has a look for in
 // there). One too small for a box that low lies that much higher in it (lift, its pixels).
 function sizedFor(me) {
-  const { bw, bh } = me.shapes.normal, wide = bw + (me.design.body.variants?.snug ? 4 : 6), w = wide + 1 - (wide % 2), half = Math.round(bh * 0.57), h = Math.max(4, half);
+  const { bw, bh } = me.shapes.normal, wide = bw + (me.design.body.variants?.snug ? 2 : 6), w = wide + 1 - (wide % 2), half = Math.round(bh * 0.57), h = Math.max(4, half);
   const front = h < FRONT.length ? LOW : FRONT, at = [CARD, -(w >> 1), -h], art = (rows, tall, how) => sprite(fitArt(rows, w, tall, how).join('\n'), ...at);
   return { h, lift: h - half, front: art(front, h, { row: front === LOW ? 2 : 6 }), back: art(BACK, 2) };
 }

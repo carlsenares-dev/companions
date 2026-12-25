@@ -144,7 +144,7 @@ const roll = {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, ledge = baseOf(me.anchor);
     try {
       const ball = await tuckIn(g, dir);
-      const x0 = me.x, to = mite.x - dir * 5 * s;
+      const x0 = me.x, to = mite.x - dir * 6 * s;
       await rollAlong(g, ball, ledge, to, { ms: clamp(Math.abs(to - x0) / (70 * s), 0.3, 1.4) * 1000, ease: t => t * t });
       // Bump!
       mite.hit = 1;

@@ -25,8 +25,8 @@ export default {
       const me = g.me, p = me.pose, s = me.s, base = me.anchor && baseOf(me.anchor);
       if (!base?.geom()) return;
       // The chicks are there first, so the straw and she cover them.
-      const chicks = [-1, 1].map(side => chickProp(me, { x: me.x + side * 7.5 * s, y: me.y - 2 * s, face: side, rows: 0, shell: chance(0.3) }));
-      const nest = nestProp(me, STRAW, { ledge: base, x: me.x, w: 22, h: 4, s });
+      const chicks = [-1, 1].map(side => chickProp(me, { x: me.x + side * 9 * s, y: me.y - 2 * s, face: side, rows: 0, shell: chance(0.3) }));
+      const nest = nestProp(me, STRAW, { ledge: base, x: me.x, w: 27, h: 4, s });
       naps.set(me, { nest, chicks, next: clockNow() + 1800, out: -1, since: 0 });
       flurry(nest, STRAW, 6);
       await animate(650, g, t => { nest.grown = easeOut(t); });

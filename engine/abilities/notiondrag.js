@@ -17,14 +17,14 @@ export default {
     const drag = { kind: 'notionDrag', owner: me, alpha: 0, draw() {
       const ctx = env.ctx, at = spotPoint(me, spot) || end;
       ctx.save(); ctx.globalAlpha *= drag.alpha * 0.4;
-      box(ctx, me.x - 6 * me.s, me.y - 14 * me.s, 13 * me.s, 14 * me.s, '#C6DFF2');
+      box(ctx, me.x - 8 * me.s, me.y - 17 * me.s, 16 * me.s, 17 * me.s, '#C6DFF2');
       ctx.globalAlpha *= 2;
-      box(ctx, at.x - 7 * s, at.y - s, 15 * s, s, BLUE);
+      box(ctx, at.x - 9 * s, at.y - s, 18 * s, s, BLUE);
       ctx.restore();
     }, drawFront() {
       const ctx = env.ctx;
       ctx.save(); ctx.globalAlpha *= drag.alpha;
-      handle(ctx, me.x - 9 * me.s, me.y - 10 * me.s, Math.max(1, Math.round(me.s * 0.7)), BLUE);
+      handle(ctx, me.x - 11 * me.s, me.y - 12 * me.s, Math.max(1, Math.round(me.s * 0.7)), BLUE);
       ctx.restore();
     } };
     props.add(drag);

@@ -15,7 +15,7 @@ import * as fx from '../particles.js';
 import { arcHeight } from './bounce.js';
 import { turnTo } from './jump.js';
 
-const STEP = 6;                      // its pixels per hop
+const STEP = 7;                      // its pixels per hop
 const AIR = 230, GROUND = 130;       // ms in the air and on the ground, per hop
 const HEIGHT = 3;                    // how high a hop goes, its pixels
 const STRAIGHT = Math.PI / 2;        // its arms, straight out

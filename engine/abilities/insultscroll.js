@@ -51,8 +51,8 @@ export function asDrawn(me, dir = 0) {
   turnTo(me, dir);
 }
 
-const PAWS = [8.5, 7];               // where his paws hold the paper, on his hind legs
-const W = 7;                         // how wide his paper is
+const PAWS = [11.5, 8];              // where his paws hold the paper, on his hind legs
+const W = 8;                         // how wide his paper is
 const WORDS = ['kk.kkk', 'kkkk.k', 'k.kkkk', 'kkk.k.'];   // what's on it: a scrawl, every other row
 
 // His paper, held out in front of him: `rows` of it are unrolled, the first `ink` (0..1) of what

@@ -13,11 +13,11 @@ import { headPoint } from './headglow.js';
 const C = { G: '#F2B84B', g: '#C98A2E', I: '#FFC2D6', W: '#FFFFFF', b: '#8FCBFF', m: '#9EEA9A' };
 // The cookie lying on the ground, whole and nibbled down from its front point (its bottom middle at (0, 0)).
 const STAGES = [
-  ['..G..', 'GGIGG', '.IWI.', '.GbG.', 'Gg.gG'],
-  ['..G..', 'GGIG.', '.IW..', '.Gb..', 'Gg...'],
-  ['..G..', 'GGI..', '.I...', '.G...', 'Gg...'],
-  ['.....', 'GG...', '.....', '.....', '.....'],
-].map(rows => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - rows.length, C[ch]]]))));
+  ['...G...', '..GIG..', 'GGIWIGG', '.GIbIG.', '.GImIG.', 'Gg...gG'],
+  ['...G...', '..GIG..', 'GGIWIG.', '.GIbI..', '.GImI..', 'Gg.....'],
+  ['...G...', '..GI...', 'GGIW...', '.GI....', '.GI....', 'Gg.....'],
+  ['.......', '.......', 'GG.....', '.G.....', '.......', '.......'],
+].map(rows => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 3, r - rows.length, C[ch]]]))));
 const BITS = [C.G, C.g, C.I, C.b, C.m];
 
 // The cookie lying at (x, y), its bitten side toward whoever eats it (who faces `dir`).
@@ -52,7 +52,7 @@ async function nibble(g, cookie, dir) {
   p.eyes = 'closed';
   for (let k = 0; k < 3; k++) await animate(180, g, t => { me.bob = -Math.round(Math.sin(Math.PI * t) * 0.6 * s); });
   me.bob = 0;
-  fx.heart(me.x + dir * 4 * s, me.y - 17 * s, s);
+  fx.heart(me.x + dir * 6 * s, me.y - 20 * s, s);
   await wait(400, g);
 }
 
@@ -68,7 +68,7 @@ export default {
       p.eyes = dir > 0 ? 'right' : 'left';
       await wait(250, g);
       // One turns up before it, with a twinkle.
-      const x = me.x + dir * 9 * s;
+      const x = me.x + dir * 11 * s;
       cookie = cookieProp(me, x, me.y, dir);
       fx.star(x, me.y - 5 * s, 420);
       fx.burst(x, me.y - 3 * s, s, ['#FFFFFF', '#FFF3B0', pick(BITS)], 6, 5, 0, 260);

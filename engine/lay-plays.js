@@ -180,14 +180,8 @@ function eyelidsOf(base, view, { squares, lies, parts }, eyes) {
   if (style === 'pupil') return [];
   const lid = hex(tag), colors = [iris ?? (style === 'block' ? '#1A1A1A' : 'E'), ...(style === 'notch' ? [] : [white])].map(hex), shade = tag === 'C' || tag[1] === '~';
   return lies.map(own => {
-    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes);
-    const lying = q => squares.get(squareOf(q.c, q.r)), main = most(near, lying)?.color, isFace = color => !!color && (shade || isSkin(lid, color, colors));
-    // On a small one, hair, brows and a beard can take up more of what is around an eye than its face does. Its face is then
-    // what the lid is a darker shade of. (A brow or a line in the lid's very color is no face, nor is a mouth or hair that is
-    // darker than a lid in a color of its own.)
-    const lit = color => isFace(color) && lightness(lid) < lightness(color);
-    const skin = isFace(main) ? near : near.filter(q => lit(lying(q)?.color)), face = most(skin, lying)?.color;
-    return face ? { near: skin, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
+    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes), face = most(near, q => squares.get(squareOf(q.c, q.r)))?.color;
+    return face && (shade || isSkin(lid, face, colors)) ? { near, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
   });
 }
 // The squares around these, also at a corner, without those of any eye: { c, r }.
@@ -266,9 +260,8 @@ const cornerOf = (art, { as }, { lowest, rig }) => [-Math.floor(art[0].length / 
 // ---------- where its body is in a picture ----------
 // The squares of its body at rest, without its limbs and what hangs from it: those go their own way in a picture. In parts:
 // { all, head: what lies above the row its clothes begin on, body: the rest of it, crown: the row of its head a hat sits on },
-// each { n: how many, squares, runs: the same as runsOf gives them, box: their first and last column and row }. over: the places
-// above its crown where nothing is at rest, { squares }. Its eyes go their own way too, but stay on it: they are EYE and no
-// color, and a color only they have (eyes) says nothing where they went.
+// each { n: how many, squares, runs: the same as runsOf gives them, box: their first and last column and row }. Its eyes go
+// their own way too, but stay on it: they are EYE and no color, and a color only they have (eyes) says nothing where they went.
 function trunkOf({ squares, parts: { eyes, ...limbs }, rig }, main) {
   const its = new Set(Object.values(limbs).flat(2)), seen = new Set(eyes.flat()), all = [...squares.values()].filter(q => !its.has(q)), others = new Set(all.filter(q => !seen.has(q)).map(q => q.color));
   const part = is => {
@@ -277,9 +270,8 @@ function trunkOf({ squares, parts: { eyes, ...limbs }, rig }, main) {
     for (const q of list) rows[q.r - top][q.c - left] = seen.has(q) ? EYE : q.color;
     return { n: list.length, squares: list, runs: runsOf(rows, [left, top], color => color), box };
   };
-  const { cols: [first, last], top = 0 } = headOf(main), crown = part(q => q.r === rig.top + top && q.c >= rig.L0 + first && q.c <= rig.L0 + last);
-  const over = { squares: crown.squares.flatMap(({ c, r }) => Array.from({ length: NECK }, (_, i) => ({ c, r: r - 1 - i }))).filter(q => !squares.has(squareOf(q.c, q.r))) };
-  return { all: part(() => true), head: part(q => q.r < rig.ar), body: part(q => q.r >= rig.ar), crown, over, eyes: new Set([...seen].map(q => q.color).filter(color => !others.has(color))) };
+  const { cols: [first, last], top = 0 } = headOf(main);
+  return { all: part(() => true), head: part(q => q.r < rig.ar), body: part(q => q.r >= rig.ar), crown: part(q => q.r === rig.top + top && q.c >= rig.L0 + first && q.c <= rig.L0 + last), eyes: new Set([...seen].map(q => q.color).filter(color => !others.has(color))) };
 }
 
 // How far its body and its head lie in a picture from where they are at rest: { body, head }, each [columns, rows]. In a hop
@@ -291,19 +283,17 @@ function movedIn(art, { as, view }, own) {
   if (!looked.has(its)) looked.set(its, trunk?.all.n ? partsIn(pictureOf(art, cornerOf(art, { as }, figure), own, trunk.eyes), trunk) : null);
   return looked.get(its);
 }
-function partsIn(picture, { all, head, body, crown, over }) {
+function partsIn(picture, { all, head, body, crown }) {
   const whole = placeOf(all, picture);
   if (whole.fit < all.n * ENOUGH) return null;
   // (Its head is never far from what is under it. It takes more than an arm in front of its body, or a few squares in another
   // color, to say that they went apart.)
   const alone = part => { const { by, fit, here } = placeOf(part, picture, whole.by, NECK); return fit - here > part.n * APART ? by : whole.by; }, went = { body: alone(body), head: alone(head) };
-  // (In a low heap half of it can be found, with its head above that, where there is nothing a hat could sit on, or inside it,
-  // where a hat would sink in. All of it in its own colors, with something on its head, is no heap.)
-  const half = crown.n / 2, inside = whole.fit < all.n * SURE && drawnAt(over, picture, went.head) >= Math.max(1, half);
-  return inside || drawnAt(crown, picture, went.head) < half ? null : went;
+  // (In a low heap half of it can be found, with its head above that, where there is nothing a hat could sit on.)
+  return drawnAt(crown, picture, went.head) < crown.n / 2 ? null : went;
 }
-// (For ENOUGH, SURE and APART, all of it in other colors is 1, as it is 2.)
-const ENOUGH = 0.75, SURE = 1.5, NECK = 4, APART = 0.15;
+// (For ENOUGH and APART, all of it in other colors is 1, as it is 2.)
+const ENOUGH = 0.75, NECK = 4, APART = 0.15;
 
 // A picture where it stands: { runs, box } as above, with EYE for the squares of its eyes, and has: whether there is a square.
 function pictureOf(art, [left, top], { colorOf }, eyes) {

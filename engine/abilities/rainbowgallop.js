@@ -20,7 +20,7 @@ const GLINT = ['#FFFFFF', '#FFF6C8'];
 // Sparkles off its hooves at (x, y) (or the rainbow's leading end).
 function hooves(me, dir, n = 1, x = me.x, y = me.y) {
   const s = me.s;
-  for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-5, 5) * s, y: y - rand(0, 1) * s, vx: -dir * rand(4, 10) * s, vy: rand(-2, 3) * s,
+  for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-7, 7) * s, y: y - rand(0, 1) * s, vx: -dir * rand(4, 10) * s, vy: rand(-2, 3) * s,
     life: rand(300, 520), size: rand(0.35, 0.65), color: pick([...GLINT, ...maneOf(me)]), shrink: true, fade: 0.9 });
 }
 

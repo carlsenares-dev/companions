@@ -79,12 +79,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   };
   // Sends a companion to `to` (a window's key, or 'floor') and waits until it rests there. (It picks
   // its way by chance, and the longest take over 20 s on a busy computer.)
-  // (`enough`: what else ends the wait. One that is there may be off again at once for something of its own.)
-  async function go(id, to, { ms = 60000, enough = () => false } = {}) {
+  async function go(id, to, ms = 60000) {
     const what = `${id} was sent to ${to}`;
     const { entry } = await ask(what, { do: 'go', id, to }, from => app.log.find(e => e.kind === 'go' && e.id === id && e.to === to, from), 5000);
     if (!entry.found) throw new Error(`${what} but finds no place there that shows and has room`);
-    await until(what, () => (enough() ? null : notResting(here(id), where()) || (to === 'floor' ? (here(id).on === 'floor' ? null : `it is on ${here(id).on}`) : notOn(here(id), to))), ms);
+    await until(what, () => notResting(here(id), where()) || (to === 'floor' ? (here(id).on === 'floor' ? null : `it is on ${here(id).on}`) : notOn(here(id), to)), ms);
   }
   const home = async id => { const c = here(id); if (!settled(c) || c.on !== 'floor') await go(id, 'floor'); };
   // Asks for a Show me and waits until the app says it's over and the companion rests again. The app
@@ -1315,13 +1314,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
     }
     // Where there is snow to make a ball of: on the upper edge of the test's window. (That catches nearly all of it, so the floor in front of it stays as bare as it was.)
-    // (`enough`: what else will do. On its way there it may see the pointer and go straight to that with a ball.)
-    const inSnow = async (id, enough) => { const c = here(id); if (!settled(c) || notOn(c, behind.key)) await go(id, behind.key, { enough }); };
+    const inSnow = async id => { const c = here(id); if (!settled(c) || notOn(c, behind.key)) await go(id, behind.key); };
     // One that can be taken, or null after `ms`. While there is none the pointer rests beside TWO, now and then coming anew.
     async function ballWithin(ms) {
       for (const end = now() + ms; !ready() && now() < end;) {
-        await inSnow(TWO, ready);
-        if (ready()) break;
+        await inSnow(TWO);
         const { x, y, size, body } = here(TWO), to = inward(x), beside = { x: (to > 0 ? body.r : body.l) + to * 18 * size, y: y - 8 * size };
         await point(onDesktop({ x: beside.x + to * 60, y: y - 150 }));
         await sleep(100);                  // (or the app, which looks now and then, never knew it was away)
@@ -1330,30 +1327,10 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
       return ready();
     }
-    // The boxes of the hills of snow that take a press, in the page: one list for each hill.
-    const hills = ({ bounds, unit } = page()) => Object.entries(app.log.last('regions', e => e.overlay === label())?.by_id ?? {}).filter(([id, parts]) => id.startsWith('snow-') && parts.length)
-      .map(([, parts]) => parts.map(p => ({ l: (p.left - bounds.left) / unit, r: (p.right - bounds.left) / unit, t: (p.top - bounds.top) / unit, b: (p.bottom - bounds.top) / unit })));
-    // One's own: rubbed to and fro through the snow on the upper edge of the test's window with no button down, a ball rolls together there and lies beside the pointer (engine/weather/rub.js). Where a hill
-    // takes a press rubbing changes nothing, and too little may lie at a place: then the next one. Null when it came at none.
-    async function rubbed() {
-      for (const part of [0.12, 0.88, 0.2, 0.8, 0.28, 0.72, 0.36, 0.64]) {
-        const mine = inWorld(behind.key);
-        if (!mine) return null;
-        const S = here(TWO).size, x = mine.l + (mine.r - mine.l) * part, y = mine.t - 1.5 * S, half = 8 * S, l = x - 2 * half, r = x + 2 * half;
-        if (hills().flat().some(p => p.l < r && p.r > l) || PLAYERS.some(id => Math.abs(here(id).x - x) < 110) || world().occluders.some(w => w.z > mine.z && w.l < r && w.r > l && w.t < y && w.b > y)) continue;
-        const at = k => onDesktop({ x: x + half * k, y });
-        await point(onDesktop({ x: x - half, y: y - 60 }));
-        await sleep(1100);                 // (it doesn't count right after a press)
-        for (const to of [1, -1, 1, -1]) for (let start = now(), k = 0; k < 1;) { k = Math.min(1, (now() - start) / 200); await windows.point(at(to * (2 * k - 1))); await sleep(8); }
-        for (const end = now() + 1500; !ready() && now() < end;) await sleep(50);
-        if (ready()) return ready();
-      }
-      return null;
-    }
     // (Once there was none for so long, a check doesn't wait as long again.)
     let patience = 60000;
     async function aBall() {
-      const ms = patience, b = ready() ?? await rubbed() ?? await ballWithin(ms);
+      const ms = patience, b = await ballWithin(ms);
       patience = b ? 60000 : 5000;
       if (!b) throw new NotTested(`nobody made another ball within ${ms / 1000} s${last() ? `; the last one is ${last().state}` : ''}`);
       return b;
@@ -1591,11 +1568,13 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       // Whoever presses into a hill of lying snow and drags has a ball in the hand (engine/weather/press.js). A hill on the test's window takes its first press after a good minute of snow, so
       // this comes late in this part. The title bar it lies on stays the window's: that is where a person takes hold of it. (Not near its ends: there are its buttons.)
       await checkBall("a ball is pulled out of a hill of snow, and the title bar right under that hill stays the window's", async () => {
+        const inPage = ({ bounds, unit } = page()) => Object.entries(app.log.last('regions', e => e.overlay === label())?.by_id ?? {}).filter(([id, parts]) => id.startsWith('snow-') && parts.length)
+          .map(([, parts]) => parts.map(p => ({ l: (p.left - bounds.left) / unit, r: (p.right - bounds.left) / unit, t: (p.top - bounds.top) / unit, b: (p.bottom - bounds.top) / unit })));
         // A place in the widest part of one, away from everybody, as near to its middle as there is one: { x, y }, or null.
         const onHill = () => {
           const mine = inWorld(behind.key), wide = p => p.r - p.l, free = x => x > mine.l + 120 && x < mine.r - 170 && PLAYERS.every(id => Math.abs(here(id).x - x) > 110);
           if (!mine) return null;
-          for (const { l, t, r, b } of hills().map(parts => parts.reduce((a, b) => (wide(b) > wide(a) ? b : a))).filter(p => p.t < mine.t && p.b > mine.t - 20))
+          for (const { l, t, r, b } of inPage().map(parts => parts.reduce((a, b) => (wide(b) > wide(a) ? b : a))).filter(p => p.t < mine.t && p.b > mine.t - 20))
             for (let off = 0; off <= (r - l) / 2 - 6; off += 4) for (const x of [(l + r) / 2 - off, (l + r) / 2 + off]) if (free(x)) return { x, y: (t + b) / 2, edge: mine.t };
           return null;
         };

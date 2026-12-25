@@ -13,7 +13,7 @@ import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
 import { beside, sameSurface } from './company.js';
 import { raiseBrows } from './brows.js';
-import { pageProp, openPage, closePage, typePage, ALL } from './wordpage.js';
+import { pageProp, openPage, closePage, typePage } from './wordpage.js';
 
 const AGAIN = 3 * 60000;
 export async function writeWithClippy(gW, gC) {
@@ -25,7 +25,7 @@ export async function writeWithClippy(gW, gC) {
   setShape(W, 'normal', 'front'); setShape(C, 'normal', 'front');
   const side = Math.sign(C.x - W.x) || 1;
   W.pose.eyes = side > 0 ? 'right' : 'left'; C.pose.eyes = side > 0 ? 'left' : 'right';
-  const page = pageProp(W, { at: () => ({ x: W.x - side * 4 * W.s, y: W.y - 13 * W.s }) });
+  const page = pageProp(W, { at: () => ({ x: W.x - side * 5 * W.s, y: W.y - 20 * W.s }) });
   try {
     await openPage(gW, page);
     await typePage(gW, page, 0, 12, 650);
@@ -35,7 +35,7 @@ export async function writeWithClippy(gW, gC) {
     C.pose.eyes = W.pose.eyes = 'up';
     // Clippy watches the next line. Word carries on typing.
     await raiseBrows(gC, 450);
-    await typePage(gW, page, 12, ALL, 1800);
+    await typePage(gW, page, 12, 52, 1800);
     fx.heart((W.x + C.x) / 2, page.point().y - 2 * W.s, W.s);
     await Promise.all([happyHop(gW, 1), happyHop(gC, 1)]);
     await wait(750, gW);

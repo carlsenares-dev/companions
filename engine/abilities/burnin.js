@@ -63,7 +63,7 @@ export default {
         wiping.catch(() => {});
         await over(k % 2 ? x0 : aside);
         await wiping;
-        for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: x0 + (i - 1.5) * 3 * s, y: me.y - (3 + (i % 2) * 3) * s, vy: -4 * s, life: 380, size: 0.45, color: '#FFFFFF', fade: 0.8 });
+        for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: x0 + (i - 1.5) * 4 * s, y: me.y - (3 + (i % 2) * 4) * s, vy: -4 * s, life: 380, size: 0.45, color: '#FFFFFF', fade: 0.8 });
         await wait(160, g);
       }
     } finally {

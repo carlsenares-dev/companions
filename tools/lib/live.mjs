@@ -11,19 +11,12 @@
 //
 // A surface is what a host reports (runtime/README.md): { id, kind: 'edge', x1, x2, y }. Change
 // `world.screen` while it runs to close a window or resize the screen. What goes wrong inside a run
-// (the runtime logs it and lives on) is collected in `world.errors`. So is any change to what somebody was
-// drawn with (`me.rig`): it is kept for the next frame, so here it's frozen.
+// (the runtime logs it and lives on) is collected in `world.errors`.
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
 const FRAME = 16;                          // ms
-// Whatever can't be changed any more, down to every square, once.
-function freeze(what) {
-  if (typeof what !== 'object' || what === null || Object.isFrozen(what)) return;
-  Object.freeze(what);
-  for (const key in what) freeze(what[key]);
-}
 const COLOR = /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(rgb|hsl)a?\([\d\s.,%/-]+\)|[a-z]+)$/i;
 
 // A canvas that paints nothing. Whatever it's told to paint with has to be a color.
@@ -137,7 +130,6 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
     for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now) { timers.delete(id); t.fn(); }
     const due = frames; frames = new Map();
     for (const fn of due.values()) fn(now);
-    for (const me of runtime?.inspect.cast ?? []) { freeze(me.rig); for (const { c } of me.babies) freeze(c.rig); }
     await setImmediate();                  // everything that was waiting for this frame has its turn
   }
   try {

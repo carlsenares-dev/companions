@@ -8,7 +8,7 @@ import { snowballDesk } from './lib/snowball-desk.mjs';
 import { leftOn } from './lib/left-on.mjs';
 import { designs, ids } from './lib/live.mjs';
 import { clockNow } from '../engine/clock.js';
-import { handPoint, hoverBob } from '../engine/companion.js';
+import { handPoint } from '../engine/companion.js';
 import { hooks } from '../engine/hooks.js';
 import { buildCompanion } from '../engine/rig.js';
 import { floats } from '../engine/abilities/anybody.js';
@@ -48,14 +48,14 @@ async function build(who, { at = [800, 1000], sizes = {} } = {}, each = () => {}
     return { man, all };
   } finally { const said = desk.errors.map(String); await desk.close(); assert.deepEqual(said, []); }
 }
-// The middles of its pixels as they are on screen (one that hovers goes up and down there): its body with what hangs on that, without its arms and what it wears.
+// The middles of its pixels as they are on screen: its body with what hangs on that, without its arms and what it wears.
 const none = { body: 'none', head: 'none' };
 function drawn(me) {
   const rig = buildCompanion(me.design, { ...me.pose, ...me.shape, view: me.view, face: me.face, armL: 'none', armR: 'none', outfit: none }, clockNow());
   return placed(me, [rig.px, ...rig.layers.filter(one => one.px && !one.of && !one.limb).map(one => one.px)].flat());
 }
 function placed(me, px) {
-  const { s } = me, X = Math.round(me.x), Y = me.y - me.jump + me.bob + hoverBob(me, clockNow()), cos = Math.cos(me.rot), sin = Math.sin(me.rot);
+  const { s } = me, X = Math.round(me.x), Y = me.y - me.jump + me.bob, cos = Math.cos(me.rot), sin = Math.sin(me.rot);
   return px.map(([c, r]) => { const x = (c + 0.5) * s, y = (r + 0.5) * s; return { x: X + x * cos - y * sin, y: Y + x * sin + y * cos }; });
 }
 // How far something round is from them, in pixels of its own: less than none where it is in it.
@@ -68,7 +68,6 @@ const eyesOf = me => (me.design.body.eyes?.at ?? []).map(cell => bodyPoint(me, c
 const seen = new Map();
 before(async () => {
   for (const id of which) {
-    // (up: how high it hovers, from the middle of its going up and down.)
     const it = { rests: -9, ahead: 0, up: 0, sunk: 0, gap: 0, blind: 0, dug: 0, off: 0, hides: 0, covers: 0, front: 0, things: 0 };
     let last = {};
     await build([id], {}, (me, man, over) => {
@@ -78,7 +77,7 @@ before(async () => {
       const cells = () => (kept ??= drawn(me)), low = (all = cells()) => (Math.max(...all.map(q => q.y)) + s / 2 - me.y) / s;
       if (stands && it.rests < 0 && !it.floats) it.rests = Math.max(0, low());
       for (const one of site.rolling) {
-        if (one.front && one.across > 5 && one.tall === one.across) { it.ahead = Math.max(it.ahead, between(me, cells(), one, man.s)); it.sunk = Math.max(it.sunk, low()); it.up = Math.max(it.up, hoverBob(me, clockNow()) / s - low()); }
+        if (one.front && one.across > 5 && one.tall === one.across) { it.ahead = Math.max(it.ahead, between(me, cells(), one, man.s)); it.sunk = Math.max(it.sunk, low()); it.up = Math.max(it.up, -low()); }
         if (!one.held) continue;
         now[one.i] = { x: one.x, y: one.y };
         // (On its head, and not on the way there.)

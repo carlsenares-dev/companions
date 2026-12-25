@@ -9,8 +9,8 @@ import { strike, onFeet } from './catposes.js';
 import { snowUnder } from './insnow.js';
 import { settleDown, snowBurst } from './snowdive.js';
 
-const PAW = 5, HIND = -10.5;     // how far before its middle its front paw comes down, and a hind paw is shaken behind it, its pixels
-const STEP = 5, HIGH = 8;        // a step, and how high it jumps
+const PAW = 5, HIND = -12;      // how far before its middle its front paw comes down, and a hind paw is shaken behind it, its pixels
+const STEP = 5, HIGH = 9;        // a step, and how high it jumps
 const DROPS = ['#FFFFFF', '#E6EFFA', '#BFE6FA'];
 
 export default {
@@ -19,7 +19,7 @@ export default {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1;
     const dir = snow && [face, -face].find(d => snow.room(d, STEP * s) >= STEP * s);
     if (!dir) return false;
-    const heap = snow.heap(me.x + dir * (PAW + 6) * s), at = far => me.x + dir * far * s;
+    const heap = snow.heap(me.x + dir * (PAW + 7) * s), at = far => me.x + dir * far * s;
     // `looks` in turn, `n` times: snow and drops fly off that paw.
     async function shakes(looks, far, high, n, units) {
       for (let k = 0; k < n; k++) {
@@ -40,12 +40,12 @@ export default {
       strike(me, 'paw', dir);
       rears(1);
       await wait(look, g);
-      await shakes(['paw2', 'paw'], PAW + 2.5, 4, 8, units);
+      await shakes(['paw2', 'paw'], PAW + 3, 5, 8, units);
     }
     try {
       setShape(me, 'normal', 'front');
       p.eyes = dir > 0 ? 'right' : 'left';
-      if (heap) await animate(380, g, t => { heap.w = 14 * easeOut(t); }); else await wait(380, g);
+      if (heap) await animate(380, g, t => { heap.w = 17 * easeOut(t); }); else await wait(380, g);
       onFeet(me, dir);
       p.eyes = 'center';
       await wait(260, g);
@@ -67,7 +67,7 @@ export default {
       // Up, and down on as little of it as it can.
       onFeet(me, dir);
       p.legs = 'spread';
-      if (heap) animate(260, g, t => { heap.w = 14 * (1 - t); }).catch(() => {});
+      if (heap) animate(260, g, t => { heap.w = 17 * (1 - t); }).catch(() => {});
       await animate(330, g, t => { me.jump = 4 * HIGH * s * t * (1 - t); if (t > 0.45 && me.view === 'side') sits(me); });
       me.jump = 0;
       sits(me);

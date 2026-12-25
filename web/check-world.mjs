@@ -506,7 +506,7 @@ async function timing(cdp, base) {
 const GLYPH_SPOTS = [
   ['ferris', '#g-accents', ':h', 0.5, 'sit', { size: 2 }],   // wide, its splayed legs reach below its feet; Huge
   ['bit', '#g-serif', ':h', 0.3, 'sit'],
-  ['cursor', '#g-demo', ':h', 0.2, 'stand'],                  // tall
+  ['anubis', '#g-demo', ':h', 0.2, 'stand'],                  // tall, long legs
   ['capybara', '#g-demo', ':t0', 0, 'sit'],
   ['ghost', '#g-title', ':h', 0.5, 'stand'],                  // tall, floating
   ['baby-dragon', '#g-loose', ':h', 0.5, 'sit'],
@@ -519,8 +519,8 @@ const GLYPH_SPOTS = [
   ['tux', '#g-nav', ':h', 0.5, 'stand'],
   ['cerberus', '#g-wide1', ':t0', 0, 'sit'],                 // wide bodies at line ends
   ['docker', '#g-wide2', ':t0', 0, 'sit'],
-  ['axolotl', '#g-wide3', ':t0', 0, 'sit'],
-  ['byte', '#g-wide4', ':t0', 0, 'sit'],                     // as wide, and low
+  ['almost', '#g-wide3', ':t0', 0, 'sit'],
+  ['nessie', '#g-wide4', ':t0', 0, 'sit'],                   // the widest
 ];
 async function glyphs(cdp, base, size) {
   const ids = [...new Set(GLYPH_SPOTS.map(s => s[0]))].join(',');

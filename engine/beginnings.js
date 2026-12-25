@@ -417,29 +417,22 @@ const inside = ({ cols, top }, art) => ({ cols: cols.map(c => clamp(c, 0, art[0]
 // first where they are, then further and further away, in every direction up to half of how wide or high they are, whichever
 // is more: a flat head (a frog's is two rows from there to its eyes) hops as high as any other. With them goes what is right
 // above them, mostly nothing: else a head in the color of the body would be found inside that. Where most is found, and at
-// least 60 in 100 of its squares, is the head. One that is nowhere whole can have lost a row, as in a body that comes down a
-// row (squeezed): where all the rest of it is, the rows above that one and those below it, is the head. Else a hat sits on top
-// of the largest piece there is, where that is at least three wide.
+// least 60 in 100 of its squares, is the head. Else a hat sits on top of the largest piece there is, where that is at least
+// three wide.
 export function headIn({ art: stands, parts }, head, art) {
   const eyes = parts.eyes.flat().map(([, r]) => r).filter(r => r >= head.top), legs = new Set(parts.legs.flat().map(String));
   const body = stands.length - 1 - [...stands].reverse().findIndex((row, i) => [...row].some((ch, c) => ch !== '.' && !legs.has(String([c, stands.length - 1 - i]))));
   const last = eyes.length ? Math.max(...eyes) : head.top + Math.ceil((body - head.top + 1) / 3) - 1, [from, to] = head.cols, wide = to - from + 1;
   const row = r => Array.from({ length: wide }, (_, i) => [from + i, r, stands[r]?.[from + i] ?? '.']), above = row(head.top - 1);
-  const rows = Array.from({ length: last - head.top + 1 }, (_, i) => row(head.top + i).filter(([, , ch]) => ch !== '.')), squares = rows.flat(), enough = Math.max(1, squares.length * 0.6);
+  const squares = Array.from({ length: last - head.top + 1 }, (_, i) => row(head.top + i)).flat().filter(([, , ch]) => ch !== '.');
   // (Both stand on their lowest row, with their middles over each other.)
   const right = Math.floor(art[0].length / 2) - Math.floor(stands[0].length / 2), down = art.length - stands.length;
   const found = (list, [dc, dr]) => list.filter(([c, r, ch]) => (art[r + down + dr]?.[c + right + dc] ?? '.') === ch).length;
   const far = Math.max(3, Math.floor(Math.max(last - head.top + 1, wide) / 2)), reach = Array.from({ length: 2 * far + 1 }, (_, i) => i - far);
   const steps = reach.flatMap(dr => reach.map(dc => [dc, dr])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-  const sits = ([dc, dr]) => inside({ cols: head.cols.map(c => c + right + dc), top: head.top + down + dr }, art);
   const [best, count] = steps.reduce((best, step) => { const n = found(squares, step) + found(above, step); return n > best[1] ? [step, n] : best; }, [[0, 0], 0]);
-  if (count < squares.length + above.length) {
-    const whole = (list, step) => found(list, step) === list.length;
-    const without = gone => ([dc, dr]) => squares.length - rows[gone].length >= enough && rows.every((one, i) => i === gone || whole(one, [dc, i < gone ? dr : dr - 1]));
-    const step = steps.find(step => whole(above, step) && rows.some((_, gone) => without(gone)(step)));
-    if (step) return sits(step);
-  }
-  return count - found(above, best) >= enough ? sits(best) : topOf(art);
+  if (count - found(above, best) >= Math.max(1, squares.length * 0.6)) return inside({ cols: head.cols.map(c => c + right + best[0]), top: head.top + down + best[1] }, art);
+  return topOf(art);
 }
 function topOf(art) {
   const cells = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[squareOf(c, r), { c, r }]]))));

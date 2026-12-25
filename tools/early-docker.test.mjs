@@ -149,7 +149,7 @@ test('a friend that is put somewhere else on the trip stays there, and the sea g
   await inWorld(['docker', 'clawd'], { surfaces: [WINDOW, HIGH], seed: 'ashore' }, async world => {
     const me = world.me('docker'), F = world.me('clawd');
     for (const after of [200, 1200, 5000]) {
-      world.place('docker', 'window', 600); world.place('clawd', 'window', 700);       // (near enough to hop on)
+      world.place('docker', 'window', 600); world.place('clawd', 'window', 720);       // (near enough to hop on)
       world.runtime.commands.run(me, g => ability('landahoy').idle(g));
       await world.until(() => F.moving && !F.anchor, 9000);
       await world.play(after);

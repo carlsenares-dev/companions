@@ -20,9 +20,9 @@ import { designOf, drawTurned } from './weapons.js';
 
 export const PIECES = ['tail', 'body', 'head', 'ears', 'eyes', 'grin'];
 const OF = { T: 'tail', U: 'tail', B: 'body', b: 'body', C: 'body', q: 'body', E: 'ears', p: 'ears', Y: 'eyes', W: 'grin', t: 'grin', G: 'grin' };
-const LEFT = -6, H = 14;                   // its drawing's first column from its middle, and its height with its legs
-const EYES = { rows: [2, 7], cols: [[0, 4], [6, 10]] };      // where its pupils can be
-export const GRIN = { x: -0.5, y: -6, w: 11, h: 4 };         // the middle of its grin from its feet, and its size (its pixels)
+const W = 16, H = 15;                      // its drawing's width, and its height with its legs
+const EYES = { rows: [3, 8], cols: [[1, 5], [7, 11]] };      // where its pupils can be
+export const GRIN = { x: -1.5, y: -6, w: 13, h: 4 };         // the middle of its grin from its feet, and its size (its pixels)
 
 const pieceOf = (c, r, tag) => {
   if (tag[0] === '@') return OF[tag[1]] || (r >= H - 2 ? 'body' : 'head');
@@ -30,16 +30,16 @@ const pieceOf = (c, r, tag) => {
 };
 // How late a square of a piece goes, 0 (last) to 1 (first): the tail from its end, the body from the side of the tail, the head from outside in.
 const lateness = {
-  tail: (c, r) => (11 - r) / 10, body: c => c / 11, head: (c, r) => Math.hypot(c - 5, (r - 7) * 1.3) / 9,
-  ears: (c, r) => (3 - r) / 4, eyes: (c, r) => (r - 2) / 5, grin: c => Math.abs(c - 5) / 6,
+  tail: (c, r) => (12 - r) / 11, body: c => c / 13, head: (c, r) => Math.hypot(c - 6, (r - 8) * 1.3) / 10,
+  ears: (c, r) => (3 - r) / 4, eyes: (c, r) => (r - 3) / 5, grin: c => Math.abs(c - 6) / 7,
 };
 const SHADES = [1, 0.66, 0.33];            // a square goes in steps
 
 // Its grin's squares round its own middle, its jaws `open` rows apart, dark inside.
 export function grinPx(open = 0) {
-  const up = ['GW.......WG', 'GWtWtWtWtWG'], low = ['.GWtWtWtWG.', '..GGGGGGG..'], n = Math.round(open);
-  const gap = Array.from({ length: n }, (_, k) => (k >= n - 2 && n > 2 ? 'GGGnnnnnGGG' : 'GGGGGGGGGGG')), rows = [...up, ...gap, ...low], top = -2 - Math.floor(n / 2);
-  return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 5, r + top, '@' + ch]])));
+  const up = ['GW.........WG', 'GWtWWtWtWWtWG'], low = ['.GWtWWtWWtWG.', '..GGGGGGGGG..'], n = Math.round(open);
+  const gap = Array.from({ length: n }, (_, k) => (k >= n - 2 && n > 2 ? 'GGGGnnnnnGGGG' : 'GGGGGGGGGGGGG')), rows = [...up, ...gap, ...low], top = -2 - Math.floor(n / 2);
+  return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 6, r + top, '@' + ch]])));
 }
 
 export function inPieces(me, n = 1) {
@@ -60,7 +60,7 @@ export function inPieces(me, n = 1) {
         outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: 'front', face: 1, ...me.shapes.normal }, now);
       const s = it.s ?? me.s, { x, y } = it.at?.() ?? { x: me.x, y: me.y - me.jump }, shades = new Map();
       for (const q of rig.px) {
-        const c = q[0] - LEFT, r = q[1] + H, piece = pieceOf(c, r, q[2]), left = it.show[piece];
+        const c = q[0] + W / 2, r = q[1] + H, piece = pieceOf(c, r, q[2]), left = it.show[piece];
         if (piece === 'grin' || left <= 0) continue;
         const late = 0.72 * clamp(lateness[piece](c, r), 0, 1) + 0.18 * hash(c, r, 5), a = left >= 1 ? 1 : (left - late) / 0.12;
         if (a <= 0) continue;
@@ -71,7 +71,7 @@ export function inPieces(me, n = 1) {
       const put = (px, piece, alpha) => {
         const { x: dx, y: dy, rot } = it.off[piece];
         ctx.globalAlpha = alpha * it.alpha * me.alpha;
-        if (rot) drawTurned(px.map(([c, r, tag, ink]) => [c + 1, r + 9, tag, ink]), x + (dx + GRIN.x) * s, y + (dy - 8.5) * s, s, rot, look, now);
+        if (rot) drawTurned(px.map(([c, r, tag, ink]) => [c + 2, r + 9, tag, ink]), x + (dx - 1.5) * s, y + (dy - 8.5) * s, s, rot, look, now);
         else blit(px, x + dx * s, y + dy * s, s, now, look, light);
       };
       for (const { piece, shade, px } of shades.values()) put(px, piece, shade);

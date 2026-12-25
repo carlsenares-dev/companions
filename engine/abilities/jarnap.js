@@ -30,7 +30,7 @@ export default {
   sleep: {
     zeds(me) {
       const jar = jars.get(me);
-      return jar ? { x: jar.x + 4 * me.s, y: jar.y - (RIM + 4) * me.s } : null;
+      return jar ? { x: jar.x + 5 * me.s, y: jar.y - (RIM + 4) * me.s } : null;
     },
     async fallAsleep(g) {
       const me = g.me, s = me.s, p = me.pose;
@@ -43,8 +43,8 @@ export default {
       p.eyes = 'up';
       await animate(360, g, t => { jar.lid.down = t; });
       await twist(g, jar, 4);
-      fx.star(jar.x - 5 * s, jar.y - (RIM + 3) * s, 380);
-      bubbles(me, me.x, me.y - 7 * s, waterOf(me), 2);
+      fx.star(jar.x - 6 * s, jar.y - (RIM + 3) * s, 380);
+      bubbles(me, me.x, me.y - 8 * s, waterOf(me), 2);
     },
     // It stays on the jar's bottom; a bubble or two rises now and then.
     sleeping(me, now) {
@@ -53,7 +53,7 @@ export default {
       me.jump = BOTTOM * me.s;
       if (now > (jar.bubbleAt || 0)) {
         jar.bubbleAt = now + rand(1800, 3600);
-        bubbles(me, me.x + rand(-3, 3) * me.s, me.y - 6 * me.s, waterOf(me), 1, 9);
+        bubbles(me, me.x + rand(-3, 3) * me.s, me.y - 7 * me.s, waterOf(me), 1, 9);
       }
     },
     async wakeUp(g) {

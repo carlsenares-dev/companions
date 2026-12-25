@@ -112,7 +112,7 @@ const fullStop = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    const dot = dotProp(me, 5);
+    const dot = dotProp(me, 6);
     try {
       // It presses down, as on a key...
       squish(me, 2);

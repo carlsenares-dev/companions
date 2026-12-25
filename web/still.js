@@ -17,7 +17,7 @@
 import { tick, animate } from '../engine/core.js';
 import { chooseSpot, placeAside, restless } from '../engine/acts.js';
 import { arrive, baseOf } from '../engine/travel.js';
-import { FLOOR, visibleOn, wallOf } from '../engine/world.js';
+import { FLOOR, visibleOn } from '../engine/world.js';
 import { cast, fits, spotPoint } from '../engine/companion.js';
 
 const SETTLE = 350;           // ms without scrolling before companions that lost their spot come back
@@ -42,7 +42,7 @@ export function createStill({ on, ride = false }) {
     const a = me.anchor;
     if (!a || me.moving || me.held || me.atHome) return false;
     const base = baseOf(a), pt = spotPoint(me, a);
-    return !['chair', 'bed', 'caret', 'air'].includes(base.kind) && !!pt && fits(me, base) && visibleOn(base, pt.x, pt.y, me.s, undefined, wallOf(a.ledge)) && !restless(me);
+    return !['chair', 'bed', 'caret', 'air'].includes(base.kind) && !!pt && fits(me, base) && visibleOn(base, pt.x, pt.y, me.s) && !restless(me);
   }
 
   // Out of sight until a spot is free (a run of its own that keeps it hidden, so nothing else starts).
