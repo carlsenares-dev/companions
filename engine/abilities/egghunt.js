@@ -72,7 +72,7 @@ export async function hide(g, n = chance(0.5) ? 2 : MOST) {
   const home = { ledge: baseOf(me.anchor), x: me.x };
   let basket = null;
   try {
-    basket = basketProp(me, { w: 9, h: 3, handle: 3, lift: 2, eggs: looks.slice(0, 2), held: true });
+    basket = basketProp(me, { w: 9, h: 3, handle: 3, lift: 3, eggs: looks.slice(0, 2), held: true });
     const p = pawsOf(me);
     fx.puff(p.x, p.y + 3 * s, s);
     await wait(450, g);
@@ -127,13 +127,13 @@ async function setDown(g, look) {
   if (!q) return;
   const eggs = eggsLying().filter(e => e.ledge === base);
   const ok = x => x > q.x1 + 4 * s && x < q.x2 - 4 * s && !eggs.some(e => Math.abs(e.x - x) < 10 * s);
-  const sides = [1, -1].filter(d => ok(me.x + d * 10 * s));
+  const sides = [1, -1].filter(d => ok(me.x + d * 8 * s));
   const side = sides.length ? sides[sides.length > 1 && chance(0.5) ? 1 : 0] : chance(0.5) ? 1 : -1;
   hopPose(me, side, 'side');
   await wait(220, g);
   hopPose(me, side, 'crouch');
   await wait(160, g);
-  const egg = lyingEgg(base, clamp(me.x + side * 10 * s, q.x1 + 3 * s, q.x2 - 3 * s), look, s, { by: me, hidden: true, hatches: 0.35 });
+  const egg = lyingEgg(base, clamp(me.x + side * 8 * s, q.x1 + 3 * s, q.x2 - 3 * s), look, s, { by: me, hidden: true, hatches: 0.35 });
   egg.grass = 0;
   fx.burst(egg.x, egg.y - s, s, GRASS, 5, 6, 30, 300);
   await animate(380, g, t => { egg.grass = easeOut(t); });
@@ -157,7 +157,7 @@ export async function hunt([gB, ...gs]) {
   standHere(B);
   hopPose(B, 0, 'normal');
   // The hunt is on!
-  fx.burst(B.x, (B.bbox ? B.bbox.t : B.y - 18 * s) - 2 * s, s, CONFETTI, 12, 11, 40, 700);
+  fx.burst(B.x, (B.bbox ? B.bbox.t : B.y - 14 * s) - 2 * s, s, CONFETTI, 12, 11, 40, 700);
   await hop(gB, () => ({ x: B.x, y: B.y }), { over: 5, ms: 380 });
   const seekers = gs.map(g => seek(g, state).finally(() => { state.left--; }));
   seekers.forEach(p => p.catch(() => {}));
@@ -172,7 +172,7 @@ async function cheer(g, hunters, state) {
     if (state.cheered < state.found) {
       state.cheered++;
       B.pose.eyes = 'closed';
-      fx.heart(B.x, (B.bbox ? B.bbox.t : B.y - 18 * s) - s, s);
+      fx.heart(B.x, (B.bbox ? B.bbox.t : B.y - 14 * s) - s, s);
       await hop(g, () => ({ x: B.x, y: B.y }), { over: 3, ms: 300, crouch: 90, land: 80 });
       B.pose.eyes = 'center';
       continue;

@@ -154,16 +154,16 @@ test('her season still turns when somebody colored a square, and the square stay
   assert.equal(wearing('persephone', { season: 'spring', ink: inkOn(art, () => false) }, canTurn), false);
 });
 test('an arm that is drawn by itself is the one its skin has, with the paint on it', () => {
-  const { arms } = load('zombie').body, drawings = { armR: ['a.', '..', '..', '..', '.a'] }, ink = { colors: { a: PAINT }, plain: {}, drawings }, cellsIn = own => wearing('zombie', own, armCells);
+  const { arms } = load('zombie').body, drawings = { armR: ['a.', '..', '..', '.a'] }, ink = { colors: { a: PAINT }, plain: {}, drawings }, cellsIn = own => wearing('zombie', own, armCells);
   const plain = cellsIn({}), painted = cellsIn({ ink });
   assert.deepEqual(painted.map(q => q.slice(0, 3)), plain);
-  assert.deepEqual(painted.map(([j, k, tag, ink]) => [j + 1, k + 2.5, tag, ink]), arms.artR.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, '@' + ch, drawings.armR[r][c]]]))));
+  assert.deepEqual(painted.map(([j, k, tag, ink]) => [j + 1, k + 2, tag, ink]), arms.artR.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, '@' + ch, drawings.armR[r][c]]]))));
   // Without a right one of its own it is the left one, and a skin's own over ours.
   assert.deepEqual([...new Set(cellsIn({ body: { arms: { artR: null } }, ink: { ...ink, drawings: { arm: arms.art.map(() => 'aa') } } }).map(q => q[3]))], ['a']);
   assert.deepEqual([...new Set(cellsIn({ body: { arms: { artR: arms.artR.map(() => 'QQ') } } }).map(q => q[2]))], ['@Q']);
 });
 test('the hand that comes up out of the ground has the paint of its fingers', async () => {
-  const d = load('zombie'), ink = { colors: { a: PAINT }, plain: {}, drawings: { armR: ['..', '..', '..', '..', 'aa'] } };
+  const d = load('zombie'), ink = { colors: { a: PAINT }, plain: {}, drawings: { armR: ['..', '..', '..', 'aa'] } };
   await loadAbilities({ zombie: d });
   // (Folded over its chest its arms are gone: then only the hand of the grave can show it.)
   let hand = 0;

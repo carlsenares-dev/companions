@@ -561,11 +561,10 @@ test('ours in each skin of their own: as a picture they have the colors they hav
       if (n) odd.set(`${design.id} ${view}`, Math.max(n, odd.get(`${design.id} ${view}`) || 0));
     }
   }
-  // "almost" has more letters than a figure at rest gets, two have what goes on over every picture, "robot" keeps its painted
+  // Two have what goes on over every picture, "robot" keeps its painted
   // eyes from the side, and a thin arm behind the body is a shade darker, which only a color of its own can be.
-  const { 'almost front': a, 'almost side': b, ...others } = Object.fromEntries(odd);
-  assert.ok(a && b && seen > 800);
-  assert.deepEqual(others, { 'robot side': 9, 'ghost side': 1, 'mantis-shrimp front': 8, 'mantis-shrimp side': 8, 'cassette side': 1, 'clock front': 6, 'mail side': 1, 'steam side': 1 });
+  assert.ok(seen > 800);
+  assert.deepEqual(Object.fromEntries(odd), { 'robot side': 9, 'ghost side': 1, 'mantis-shrimp front': 8, 'mantis-shrimp side': 8, 'cassette side': 1, 'clock front': 6, 'mail side': 1, 'steam side': 1 });
 });
 
 // ---------- looks ----------

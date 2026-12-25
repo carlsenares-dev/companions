@@ -58,7 +58,7 @@ const WHEEL = { c: [-2, 1], r: 4 };       // the wheel's middle (from the rider'
 const POLE = [[5, 1], [17, -6]];          // from under the box's front up to the horses' chests
 const LEAD = [14, -15];                   // the near horse's top-left, from the rider's feet
 const FAR = [4, -2];                      // the far horse, further on and a little higher
-const REINS = [[4, -9], [18, -9]];        // from the rider's hands (a smaller one's are lower: chariotProp's `hands`) to the near horse's mouth
+const REINS = [[4, -6], [18, -9]];        // from the rider's hands (chariotProp's `hands`, if it holds them elsewhere) to the near horse's mouth
 const LEATHER = '#3A2414';
 const SPAN = { l: -12, r: 46, t: -24, b: 10 };   // what's drawn lies within these, its pixels around the rider's feet
 

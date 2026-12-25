@@ -154,7 +154,7 @@ async function bySons(g, spot, end, from) {
     } });
     // Down, and they let go and circle off.
     me.rot = 0;
-    off = { t0: clockNow(), x: me.x, y: me.y - 12 * s };
+    off = { t0: clockNow(), x: me.x, y: me.y - 8 * s };
     pulse(me, 'squash');
     Object.assign(p, { armL: 'side', armR: 'side', eyes: 'up' });
     fx.burst(me.x, me.y, s, DUST, 6, 5, 0, 300);
