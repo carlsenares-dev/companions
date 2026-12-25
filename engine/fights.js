@@ -690,11 +690,9 @@ async function guard(D, g, ms) {
 // ---------- an attack ----------
 // What an attack does and how long it takes (fight-times.js): its first blow after `first` ms and all of it after `all`, at its
 // own pace; whether it goes over to the other by itself (goes), comes along the ground (low) or is several shots one after the
-// other (more). One that somebody drew takes as long as its pictures do, and keeps its own pace (drawn).
+// other (more).
 function timesOf(me, m, gap = 0) {
   if (m?.blow) { const first = typeof m.blow.first === 'function' ? m.blow.first(gap) : m.blow.first; return { first, all: first + 500, goes: true }; }
-  const own = (!m || m.own) && !movesOf(me) ? playsFor(me.design) : null, play = own?.playNow(me, 'attack'), time = play && own.attackTime(me, play);
-  if (time) return { first: time[0], all: time[1], drawn: true };
   const move = m && !m.own ? m.id : null, style = attackStyle(me.design), [first, all, how = ''] = TIMES[move ? `${style}.${move}` : style] ?? [900, 2000];
   return { first, all, goes: how.includes('g'), low: how.includes('l'), more: how.includes('s') };
 }
@@ -746,7 +744,7 @@ async function strike(D, g, m, S, how = null) {
   if (S.fate === 'out' && !(S.way = wayOut(D, foe, S))) S.fate = 'hit';
   S.baits = !!blow?.baits && S.fate === 'hit' && !o.flies;
   // Its pace: the first blow comes about so soon, and the quick ones sooner.
-  const tempo = D.began || blow || T.drawn ? 1 : clamp((how === 'quick' ? 480 : how === 'big' ? 1100 : 760) / T.first, 0.45, f.tempo < 1 ? f.tempo : 1);
+  const tempo = D.began || blow ? 1 : clamp((how === 'quick' ? 480 : how === 'big' ? 1100 : 760) / T.first, 0.45, f.tempo < 1 ? f.tempo : 1);
   const over = near && !T.goes && !D.began && gap > (STRIKE_GAP + 1) * S0 && !(m.reach && gap <= m.reach * 0.8 * S0);
   const gathers = how === 'big' ? 620 : S.final ? 340 : 0, winds = blow ? blow.wind * (how === 'quick' ? 0.5 : clamp(1 / f.quick, 0.85, 1.3)) : 0;
   const ready = blow ? gathers + winds : gathers || (how === 'quick' ? 110 : rand(230, 330)), dash = over ? clamp(gap / S0 * 8, 90, 230) : 0;

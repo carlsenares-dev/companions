@@ -110,8 +110,6 @@ export function keeper(A, B, { weigh = () => 1, room = () => Infinity, free = ()
         let dA = push * a, dB = push - dA;
         const roomA = room(A, -side), roomB = room(B, side);
         if (dA > roomA) { dB += dA - roomA; dA = roomA; } else if (dB > roomB) { dA += dB - roomB; dB = roomB; }
-        // (No room for either: rather a bit over each other than one of them off the edge.)
-        dA = Math.min(dA, Math.max(0, roomA)); dB = Math.min(dB, Math.max(0, roomB));
         shift(A, -side * dA); shift(B, side * dB);
         at.get(A).held = dA > 0; at.get(B).held = dB > 0;
       }
