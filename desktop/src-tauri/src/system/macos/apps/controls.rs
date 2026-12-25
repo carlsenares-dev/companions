@@ -533,8 +533,9 @@ mod tests {
         assert_eq!((of("AXWebArea", "AXSplitter", thin), of("AXWindow", "AXSplitter", thin).1), ((Role::Line, false), true));
         assert_eq!((of("AXWebArea", "AXGroup", thin).1, of("AXWindow", "AXGroup", thin).1), (false, true));
         // A chat's box: the line of words alone, and one with room around it.
-        let low = Rect::new(200, 300, 600, 324);
-        assert_eq!([("AXWebArea", low), ("AXWebArea", row), ("AXWindow", low)].map(|(outer, r)| of(outer, "AXTextArea", r).0), [Role::Label, Role::Field, Role::Field]);
+        let high = |h: i32| Rect::new(200, 300, 600, 300 + h);
+        assert_eq!([24, 31, 32, 40].map(|h| of("AXWebArea", "AXTextArea", high(h)).0), [Role::Label, Role::Label, Role::Field, Role::Field]);
+        assert_eq!(of("AXWindow", "AXTextArea", high(24)).0, Role::Field);
     }
 
     #[test]

@@ -201,7 +201,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
   };
   // moment: one of the four that have one each. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
   // on: false when something else was chosen while this was being saved. evenGone: it was picked before, and is picked again as it was, also when it
-  // was deleted meanwhile (missing, below).
+  // was deleted meanwhile (missing, below), or only its unfinished changes came back.
   const pick = answering(async (id, moment, animation, { evenGone = false } = {}) => {
     if (canHave(id) === false || (animation === null && !PICKED.includes(moment))) return refuse('gone');
     const number = choices.press(id);
@@ -209,7 +209,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
     await place.prepare(id);
     if (!all[id]) return refuse('gone');
     const no = animation === null ? null : cannot(id, animation, ({ play }) => play.as === moment && PICKED.includes(moment));
-    if (no && !(evenGone && no.refused.code === 'gone')) return no;
+    if (no && !(evenGone && ['gone', 'unfinished'].includes(no.refused.code))) return no;
     const was = stateOf(id), how = await choices.choose(id, number, [[moment, animation]]);
     if (how?.[moment] === 'refused') return refuse('not-saved');
     return { id: animation, ...(animation === null ? { on: choices.valueOf(id, moment) === null, why: null, pushed: [] } : nowOn(id, animation, was)) };

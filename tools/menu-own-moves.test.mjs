@@ -136,6 +136,34 @@ onBoth(FILE, 'a choice of another window is never written over by Undo or by Red
   assert.deepEqual([await page.again(), chosen('walk')], [null, null]);
 });
 
+onBoth(FILE, 'a step of Undo that can’t be done any more never stands before the others', async its => {
+  // Strut was picked before Limp, and is one for sleeping by now.
+  const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Hop']]);
+  await page.choose(C, 'Delete');
+  await page.click(`does:${A}`); await page.click(`does:${B}`);
+  await page.choose(A, 'Change');
+  page.editor.draws(drawn(9, { id: A, as: 'sleep' }), 'Strut'); await settle();
+  await its.finish(page.editor.use()); await its.tick(12000);
+  assert.deepEqual([chosen('walk'), chosen('sleep')], [B, A]);
+  for (let i = 0; i < 4; i++) { await page.back(); await its.tick(); }
+  assert.deepEqual(page.theirs('free'), ['(Hop)'], 'the one that was deleted before all that is back');
+  assert.equal(chosen('walk'), B, 'and nothing else was picked for walking');
+  assert.ok(!page.said.some(text => text.includes('didn’t work')), page.said.join(' / '));
+});
+
+onBoth(FILE, 'what was picked and came back only with its unfinished changes is picked again by Undo, and the steps before that follow', async its => {
+  const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp']]);
+  await page.click(`does:${A}`);
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
+  await page.choose(A, 'Delete');
+  its.w.refuse.add('made.restore'); await page.back(); await its.tick(); its.w.refuse.clear();
+  await page.click(`does:${B}`); await its.tick(12000);
+  await page.back(); await its.tick();
+  assert.equal(chosen('walk'), A, 'as it was, though it can’t play yet');
+  for (let i = 0; i < 3; i++) { await page.back(); await its.tick(); }
+  assert.deepEqual([chosen('walk'), its.w.made().has(A)], [null, true], 'it’s back whole, and the first choice is undone, too');
+});
+
 onBoth(FILE, 'a choice that can’t be saved is taken back, and its group says so', async its => {
   const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'idle', 'Hop']]);
   its.w.refuse.add('settings.save');
@@ -282,6 +310,35 @@ onBoth(FILE, 'unfinished changes that were discarded before all of it was delete
   assert.deepEqual([kept(its.w), begun(its.w)], [[], []]);
   assert.deepEqual([await page.back(), kept(its.w), begun(its.w)], ['Delete Strut', ['Strut walk 1'], []]);
   assert.deepEqual([await page.back(), kept(its.w), begun(its.w)], ['Discard Strut', ['Strut walk 1'], ['- 7']]);
+});
+
+onBoth(FILE, 'brought back from “Recently deleted”: on to its companion’s Moves, or only the words when somebody is elsewhere by then', async its => {
+  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]), back = async isHere => {
+    const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A);
+    assert.deepEqual([page.own.canShow(row), page.own.canShow({ ...row, for: 'nobody' }), !!page.own.pictureOf(row, { w: 80, h: 54 })], [true, false, true]);
+    const answer = await its.finish(window.drafts.restoreDeleted(row));
+    page.did(); page.own.isBack(row, answer, isHere); await settle();
+  };
+  await page.choose(A, 'Delete', { byKey: true });             // (the focus is on what goes when it's back)
+  await back(true);
+  assert.deepEqual([page.did(), page.theirs('walk'), page.heard(), page.focus(), page.words()], [['moves of bit'], ['Strut'], 'Strut is back', `own:${A}`, []]);
+  assert.equal(page.find(`own:undo:${A}`), null, 'its Undo is over');
+  await page.choose(A, 'Delete');
+  await back(false);
+  assert.deepEqual([page.did(), page.theirs('walk'), page.words()], [[], ['Strut'], ['Strut is back']]);
+});
+
+onBoth(FILE, 'back from “Recently deleted” without its unfinished changes, those can be tried again on its page', async its => {
+  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]);
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
+  await page.choose(A, 'Delete');
+  its.w.refuse.add('drafts.restore'); its.w.refuse.add('drafts.save');
+  const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A), answer = await its.finish(window.drafts.restoreDeleted(row));
+  page.own.isBack(row, answer); await its.tick();
+  assert.deepEqual(page.lines(), [{ text: 'Strut Its unfinished changes couldn’t be brought back.', buttons: ['Try again'] }]);
+  its.w.refuse.clear();
+  await page.click(`own:again:${A}`); await its.tick();
+  assert.deepEqual([page.lines(), begun(its.w)], [[], ['- 7']]);
 });
 
 onBoth(FILE, 'when only its unfinished changes come back, the rest still can', async its => {

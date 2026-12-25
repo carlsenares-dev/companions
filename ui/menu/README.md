@@ -129,8 +129,8 @@ here again, at the same height, with the focus on what was pressed (from a small
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
 `does.openMake()`. `does.reveal(element)` brings what has just opened into view.
 
-A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. Each step is a
-page of its own, and so is the same step with something else in it. The step `apps` is fixed: only `does.openApps()` leads there, its page is
+A page inside Make your own is `does.into('make', { step: { name: 'who', … } })`; `place.step` is `null` on the first one. Each step is a
+page of its own, and so is the same step with something else in it. (There are `new`, `who` with a `kind`, `yours` and `bin`.) The step `apps` is fixed: only `does.openApps()` leads there, its page is
 `page(place, does, { title, body: does.appsPlace })`, and the frame fills that element.
 
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
@@ -152,6 +152,15 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
   over them, and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
+
+**All of it in one list** ("Yours"): `around.mine.theirs(maker)` gives `{ rows, lines }`, and `ownSkins.theirs()` and `ownMoves.theirs()` a list of
+those, one for each companion. A row is the same for all three kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
+done with one isn't in its `does`. `begins(id)` of those two is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
+no room, or `null` for one that can have none. `around.mine.files(maker)` is what there is to say and to ask about files, and
+`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
+
+What both skins and animations need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
+back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
 frame's; pass the key (`data-focus`) of the button that opened it. Never put it in a page. It brings its own styles, and no rule of the
@@ -202,7 +211,8 @@ and the same whenever the same is set, or Undo takes it for a newer choice.
   `ui/strings.js` or another page has already is used from there. `tools/menu-css.test.mjs` holds all of that and the styles.
 - **Checks:** what can be tried without a browser gets a test in `tools/` (`menu-side.test.mjs` reads trees as plain objects,
   `menu-changes.test.mjs` has the real runtime). The rest goes into `tools/webkit/new-<page>.js`; its first line has the number of checks.
-  `node tools/check-menu.mjs new-looks` runs one, `node tools/check-menu.mjs made --menu new` one of today's on this menu. In a window
+  `node tools/check-menu.mjs new-looks` runs one, `node tools/check-menu.mjs made --menu new` one of today's on this menu (`made`, `drawing`,
+  `skins` and `apps` go through all that can become of what somebody made: run them on both menus after a change to it). In a window
   (`openFresh`) `me.click(key)` clicks where the button is seen.
 
 **On every page:** what was pressed is the same element afterwards; focus, caret and height stay. Everything works with the keyboard, a row

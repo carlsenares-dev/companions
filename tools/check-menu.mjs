@@ -40,7 +40,8 @@ const root = values.root ? resolve(values.root) : here;
 // `checks`: how many each one makes. Fewer mean that a loop found nothing to look at or a part ended
 // early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says; the preview in
 // English, whatever this computer speaks. `long`: it keeps a processor busy for minutes, so it comes after the
-// others, which would wait too long for theirs, and may take this many ms.
+// others, which would wait too long for theirs, and may take this many ms. `onNew`: how many it makes on the new menu, which
+// has no search in its list, no filters over those that aren't finished, and doesn't pause anybody.
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', checks: 27 },
   nav: { file: '/tools/webkit/menu-nav.js', checks: 82 },
@@ -48,8 +49,8 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   work: { file: '/tools/webkit/menu-work.js', checks: 18 },
   colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
   lost: { file: '/tools/webkit/menu-lost.js', checks: 6, page: `${PREVIEW}?lang=en` },
-  made: { file: '/tools/webkit/menu-made.js', checks: 74, page: `${PREVIEW}?lang=en` },
-  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 81, page: `${PREVIEW}?lang=en` },
+  made: { file: '/tools/webkit/menu-made.js', checks: 74, onNew: 71, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 81, onNew: 75, page: `${PREVIEW}?lang=en` },
   skins: { file: '/tools/webkit/menu-skins.js', checks: 25, page: `${PREVIEW}?lang=en` },
   apps: { file: '/tools/webkit/menu-apps.js', checks: 48, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
@@ -65,6 +66,7 @@ if (unknown.length) { console.error(`No check called ${unknown.join(', ')}: ${Ob
 if (values.menu === 'new') {
   // (The app's window has its own way in, which is today's menu.)
   for (const name of chosen) if (SCRIPTS[name].page === SETTINGS) { console.error(`${name} runs in the app's settings window, which has today's menu.`); process.exit(2); }
+  for (const one of Object.values(SCRIPTS)) one.checks = one.onNew ?? one.checks;
   for (const one of Object.values(SCRIPTS)) if (!one.page?.includes('menu=new')) one.page = `${one.page ?? PAGE}${one.page?.includes('?') ? '&' : '?'}menu=new`;
 }
 const CHROME = browserHere();

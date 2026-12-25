@@ -1,5 +1,90 @@
-// Make your own: companions, skins and animations of one's own. place.step says which page inside it is open.
+// Make your own: companions, skins and animations of one's own. place.step says which page inside it is open: none for the first one, "new" (what a new
+// companion begins with), "who" (which one is copied, or for whom a skin or an animation is: kind), "apps" (does.openApps: ../../app-icons.js), "yours" and
+// "bin" (make-yours.js). A page leads only to what this host has (does.has).
+//
+// What came of files that were chosen or dropped is said on the first page, over everything else: whoever drops one anywhere on the menu is led here
+// (../../made.js). There is one key for what does the same on today's page: "made:choose", "made:color", "made:app", "made:bin" and "made:where".
+import { companionName } from '../../content.js';
+import { isIn, search as find } from '../../search.js';
 import { t } from '../../strings.js';
 import { page } from '../page.js';
+import { btn, fold, icon, link, search } from '../parts.js';
+import { EVEN, pic } from '../pics.js';
+import { h } from '../tree.js';
+import { SIGNS, figure, flat } from './make-signs.js';
+import { CALLED, bin, theirsOf, yours } from './make-yours.js';
 
-export const make = (place, does) => page(place, does, { title: t('made.entry') });
+const STEPS = { new: begins, who, apps: (place, does) => page(place, does, { title: t('apps.which'), body: does.appsPlace }), yours, bin };
+export const make = (place, does) => (STEPS[place.step?.name] ?? first)(place, does);
+
+const step = (does, name, more = {}) => does.into('make', { step: { name, ...more } });
+const tile = ({ focus, sign, text, press, cls = '' }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: `tile whole ${cls}`.trim(), onclick: press }, h('span', { class: 'sign', key: 'sign' }, sign), h('span', { class: 'name', key: 'name' }, text));
+
+function first(place, does) {
+  const { has, around: { mine, maker } } = does, files = mine.files(maker), { rows } = theirsOf(place, does), kept = rows.filter(one => !one.gone), unfinished = kept.find(one => one.isUnfinished && !one.locked), gone = mine.deleted(maker, EVEN.made)?.count ?? 0;
+  const big = (kind, press) => tile({ focus: `make:${kind}`, sign: SIGNS[kind](does), text: t(CALLED[kind]), press, cls: 'big' });
+  return page(place, does, { title: t('made.entry'), kind: 'making' },
+    ...said(files),
+    h('button', { type: 'button', key: 'star', 'data-focus': 'made:choose', class: 'tile star', onclick: files.choose }, h('span', { class: 'becomes', 'aria-hidden': 'true' }, flat(), icon('open'), figure({ w: 104, h: 112, most: 8 })),
+      h('span', { class: 'words' }, h('b', {}, t('make.star')), h('span', { class: files.answers.some(one => one.asked) ? 'btn' : 'btn primary' }, t('make.choose')))),
+    h('div', { class: 'tiles three', key: 'three' }, big('companion', () => step(does, 'new')), has.skins ? big('skin', () => step(does, 'who', { kind: 'skin' })) : null, has.animations ? big('animation', () => step(does, 'who', { kind: 'animation' })) : null),
+    h('div', { class: 'small-ones', key: 'small' },
+      kept.length ? btn([t('looks.yours'), h('small', {}, String(kept.length))], () => step(does, 'yours'), { focus: 'make:yours' }) : null,
+      gone ? btn([t('make.bin'), h('small', {}, String(gone))], () => step(does, 'bin'), { focus: 'made:bin' }) : null,
+      unfinished ? link([h('span', { dir: 'auto' }, t('make.goOn', { name: unfinished.name })), icon('open')], () => unfinished.does.open(unfinished.focus), { focus: unfinished.focus, kind: 'go-on' }) : null),
+    h('div', { class: 'of-files', key: 'of-files' }, h('p', {}, t('made.worksWith'), ' ', t('made.stays')), fold(does, { focus: 'made:where', title: t('made.where'), kind: 'fold' }),
+      place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null));
+}
+// What there is to say of files, as `files` in made.js gives it.
+function said({ isOpening, tooMany, answers, problems }) {
+  const answer = ({ key, file, asked, text, isBusy, buttons }) => h('div', { key, class: 'note answer', role: asked ? 'group' : null, 'aria-label': asked, tabindex: '-1', 'data-focus': key, 'aria-busy': isBusy ? 'true' : null },
+    h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file), h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? ' ' : null, text),
+    buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => btn(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }))) : null);
+  return [
+    ...answers.map(answer),
+    tooMany ? h('div', { class: 'note answer', key: 'too many' }, h('p', {}, tooMany)) : null,
+    isOpening ? h('div', { class: 'note', key: 'opening', role: 'status' }, h('p', {}, t('made.opening'))) : null,
+    problems.length ? h('section', { key: 'problems', 'data-section': 'problems', 'aria-label': t('made.problems') }, h('h2', {}, t('made.problems')),
+      problems.map(({ file, text }, i) => h('div', { class: 'note answer', key: String(i) }, file ? h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file) : null, h('p', { key: 'text' }, text)))) : null,
+  ];
+}
+
+// What a new companion begins with.
+function begins(place, does) {
+  const { has, around: { mine, maker } } = does, files = mine.files(maker), from = (kind, focus, press) => tile({ focus, sign: SIGNS[kind](does), text: t(`make.${kind}`), press });
+  const ways = [
+    has.editor ? from('scratch', 'made:color', maker.draw) : null,
+    from('player', 'made:choose', files.choose),
+    has.editor ? from('picture', 'made:picture', () => maker.openPicture(null, 'made:picture')) : null,
+    has.apps ? from('app', 'made:app', () => does.openApps()) : null,
+    has.copy ? from('copy', 'make:copy', () => step(does, 'who', { kind: 'copy' })) : null,
+    from('file', 'make:file', files.choose)].filter(Boolean);
+  // (All in one row, or in two that are full.)
+  return page(place, does, { title: t('make.new'), kind: 'making' }, ...said({ ...files, answers: [], tooMany: null, problems: [] }), h('div', { class: `tiles ${ways.length > 5 ? 'three' : 'five'}`, key: 'from' }, ways));
+}
+
+// Which one is copied, or for whom it is: those on the screen first, as it was when the page was opened. A click goes straight into the editor.
+const WHO = {
+  copy: { title: 'make.copyWhich', way: (does, id) => (does.around.maker.canCopy(id) ? { full: null, make: key => does.around.maker.openCopy(id, key), isBusy: does.around.maker.copying === id } : null) },
+  skin: { title: 'make.skinFor', way: (does, id) => does.around.ownSkins.begins(id) },
+  animation: { title: 'make.animationFor', way: (does, id) => does.around.ownMoves.begins(id) },
+};
+function who(place, does) {
+  const { all } = does.runtime.inspect, { title, way } = WHO[place.step.kind], query = place.query.trim();
+  const then = place.still('who', () => { const on = does.onScreen(); return { on, others: Object.keys(all).filter(id => !on.includes(id)) }; });
+  const some = ids => ids.filter(id => Object.hasOwn(all, id)).map(id => ({ id, its: way(does, id) })).filter(({ its }) => its);
+  let parts = [[t('onScreen'), then.on], [t('make.others'), [...then.others, ...Object.keys(all).filter(id => !then.on.includes(id) && !then.others.includes(id))]]];
+  if (query) {
+    const { named, described } = find(Object.values(all), query), isCalled = ({ design }) => isIn(companionName(design), query) || isIn(design.name, query);
+    parts = [[t('frame.search'), [...named.filter(isCalled), ...named.filter(me => !isCalled(me)), ...described].map(me => me.design.id)]];
+  }
+  const one = ({ id, its: { full, make: begin, isBusy = false } }, i) => {
+    const focus = `who:${id}`, name = companionName(all[id].design);
+    return h('button', { type: 'button', key: id, 'data-focus': focus, class: `tile whole${full ? ' locked' : ''}`, title: full, 'aria-disabled': full ? 'true' : null, 'aria-busy': isBusy ? 'true' : null, tabindex: i ? '-1' : null, onclick: () => { if (!full) begin(focus); } },
+      h('span', { class: 'sign', key: 'sign' }, pic(all[id], EVEN.small)), h('span', { class: 'name', key: 'name' }, isBusy ? t('made.copying', { name }) : name));
+  };
+  const shown = parts.map(([heading, ids]) => [heading, some(ids)]).filter(([, those]) => those.length);
+  return page(place, does, { title: t(title), kind: 'making', right: search(does, { value: place.query, find: text => does.turn({ query: text }) }) },
+    shown.length ? shown.map(([heading, those]) => h('section', { key: heading, 'aria-label': heading }, h('h2', {}, heading), h('div', { class: 'tiles five', onkeydown: does.along }, those.map(one))))
+      : h('p', { key: 'nobody', role: 'status' }, t('add.none')));
+}

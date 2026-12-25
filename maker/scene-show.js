@@ -17,7 +17,6 @@ import { settingsOf } from '../engine/settings.js';
 import { ownLook } from '../engine/look-over.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, parachuteTo } from '../engine/travel.js';
-import { props } from '../engine/stage.js';
 import { FLOOR, discoverLedges } from '../engine/world.js';
 import { bodyOf, finest, hangsAt, lineUp } from '../ui/menu/line-up.js';
 import { placeOutside } from '../runtime/edges.js';
@@ -42,7 +41,7 @@ const OVER = 11, WAVE = 3;                                     // how far above 
 // canvas; view(): the picture now, { width, height, dpr, unit, floorHigh } in canvas pixels; scenery(boxes, floor): draws the scene's
 // boxes and the floor; pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the menu;
 // check(design): the design that may run in here, or it throws; bring(ids): our own companions' designs; clock: the runtime's (tests).
-export function createSceneShow({ canvas, view, scenery, pretend = () => {}, darkens = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
+export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
   const world = createSceneWorld();
   let runtime = null, beginning = null;
   let wanted = null;                                           // what the menu wants to see: { scene, cast: [{ id, settings }], front, size, hidden }
@@ -272,7 +271,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     if (mine !== turn || gone) return no('replaced');
     if (resting) return no('paused');
     if (!runtime || !now || !cast().length) return no('empty');
-    playing = true; hold();
+    playing = true; hold(); isThere();
     let answer;
     try { answer = await (now.scene === 'line' ? among(key, mine) : alone(id, key, how, mine)); } catch (e) { console.error(e); answer = no('failed'); }
     if (mine === turn) { playing = false; tidy(); }
@@ -365,7 +364,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     // (Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.)
     if (one(id).idle) return;
     runtime.commands.run(one(id), async () => {});
-    await frames(() => one(id)?.idle || mine !== turn);
+    await frames(() => one(id)?.idle || !cast().includes(one(id)) || mine !== turn);
   }
 
   // What all of them do now and then, among those who stand here, each time by another one: 'parties', 'fights', 'bugs' or 'evil'.
@@ -395,6 +394,9 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   // and then. Beside each other whoever it is on is named.
   let hear = null, theirs = null, ours = null, leading = false, began = 0, boxes = [], over = NONE;
   const input = { subscribe(listener) { hear = listener; return () => { hear = null; }; } };
+  // Whoever has asked for a move is there, however long ago the pointer was last over the picture. Else those who take part in it fall
+  // asleep, as they do on the screen when nobody has been at the computer for a while, and it never begins.
+  const isThere = () => hear?.({ type: 'idle', ms: 0 });
   function lead(on) { leading = on; ours = null; began = clockNow(); follow(); }
   function letGo() {
     if (!leading) return;
@@ -424,12 +426,10 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     tell('over', { id: box?.id ?? null, box: inPage(box) });
   }
 
-  let isDark = false;
   function drawn() {
     if (!now) return;
-    const storms = [...props].some(({ kind }) => kind === 'storm');
-    if (storms !== isDark) darkens(isDark = storms);
     if (now.front || now.hidden) color();
+    if (playing) isThere();
     if (leading) follow();
     if (theirs || over !== NONE) tellOver();
   }
