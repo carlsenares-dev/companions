@@ -2,6 +2,7 @@
  "id": "pinocchio",
  "name": "Pinocchio",
  "group": "Classics",
+ "kind": "wooden puppet",
  "about": "The puppet from the old Italian book, carved from a talking log: a coat of flowered paper, shoes of bark and a cap of bread crumbs. He can't tell a fib without everybody seeing it, and he can't stop telling them. Birds find his nose very practical.",
  "body": {
   "kind": "art",

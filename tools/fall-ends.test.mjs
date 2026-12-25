@@ -239,6 +239,75 @@ for (const [id, way] of [['bit', 'drip'], ['clawd', 'parachute'], ['dino', 'fall
   }));
 }
 
+// The same bar with an icon on it, a little below its top, that a host tells of as long as it is on the screen.
+const ICON = 7, withIcon = (t, x1 = 555) => { const { surfaces, occluders } = bar(t); return { occluders, surfaces: t && t + ICON < 800 ? [...surfaces, { id: 'dock:icon:top', ownerId: 'dock', kind: 'edge', x1, x2: x1 + 90, y: t + ICON, weight: 0 }] : surfaces }; };
+async function onIt(on, run) {
+  const live = await startLive({ designs: { bit: falling('bit', 'drip') }, options: { gatherings: 'never', alive: false, companions: ['bit'] } });
+  const me = live.all.bit, { screen, step, runtime, until } = live, floor = { x1: 0, x2: 1200, y: FLOOR_Y, z: 10, weight: 0.4 };
+  const put = world => Object.assign(screen, world, { floor });
+  try {
+    put(on === 'floor' ? withIcon(null) : withIcon(740)); await step(3);
+    const ledge = on === 'floor' ? FLOOR : discoverLedges().find(l => l.id === on);
+    runtime.commands.run(me, g => travelTo({ ledge, dx: 600 - ledge.geom().x1, rest: on === 'dock:icon:top' ? 'sit' : 'stand' }, g));
+    assert.ok(await until(() => me.anchor?.ledge === ledge && !me.moving && Math.abs(me.x - 600) < 1, 900), 'it gets there');
+    await step(5);
+    const { gen } = me;
+    // What it is told, a world every so many frames; how high its feet were in each picture, and nothing else began for it meanwhile.
+    const show = async (worlds, frames = 3, after = 20) => {
+      const at = [me.y];
+      for (const [k, world] of worlds.entries()) { put(world); for (let n = 0; n < frames + (k === worlds.length - 1 ? after : 0); n++) { await step(); at.push(seen(me)); } }
+      assert.equal(me.gen, gen, 'nothing else began for it');
+      assert.ok(at.slice(1).every((y, k) => Math.abs(y - at[k]) < 15), `no jump: ${at.map(Math.round)}`);
+      return at;
+    };
+    await run({ ...live, me, put, show });
+    assert.deepEqual(live.errors, []);
+  } finally { await live.stop(); }
+}
+
+test('who sits on an icon of a bar that hides itself goes down with it, all the way to the floor', () => onIt('dock:icon:top', async ({ me, show }) => {
+  const at = await show(DOWN.map(t => withIcon(t)));
+  assert.ok(at.slice(1).every((y, k) => y >= at[k]), 'only down');
+  assert.deepEqual([me.x, me.y, me.anchor.ledge === FLOOR], [600, FLOOR_Y, true]);
+}));
+
+test('an icon that goes while its bar stays (an app was closed): who sat on it is on the bar then', () => onIt('dock:icon:top', async ({ me, show }) => {
+  await show([bar(740)]);
+  assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, 740, 'dock:top']);
+}));
+
+for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
+  // A frame here is 16 ms, and the bar is told of every 50.
+  test(`a bar that changes its mind halfway, seen from ${on}: along with it both ways, without a jump`, () => onIt(on, async ({ me, show }) => {
+    const [first, back] = on === 'floor' ? [[785, 770, 755], [770, 785, null]] : [[752, 768, 784, null], [784, 768, 752, 740]];
+    await show([...first, ...back].map(t => withIcon(t)));
+    const [ledge, y] = on === 'floor' ? ['floor', FLOOR_Y] : ['dock:top', 740];
+    assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, y, ledge]);
+    if (on === 'floor') return;
+    // Not all the way: it never left what it is on, or is on the bar.
+    await show([752, 762, 762, 752, 740].map(t => withIcon(t)));
+    assert.equal(me.y, 740);
+  }));
+}
+
+test('an icon that never goes away in between keeps who sits on it', () => onIt('dock:icon:top', async ({ me, show }) => {
+  await show([752, 762, 762, 752, 740].map(t => withIcon(t)));
+  assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, 740 + ICON, 'dock:icon:top']);
+}));
+
+test('a bar that gets wider and narrower under the pointer: who stands on it stays where it is, and who sits on an icon goes with that', async () => {
+  const wide = (by, off) => { const w = withIcon(740, 555 + off); return { ...w, surfaces: w.surfaces.map(g => (g.kind === 'bar' ? { ...g, x1: g.x1 - by, x2: g.x2 + by } : g)) }; };
+  await onIt('dock:top', async ({ me, show }) => {
+    for (const [by, off] of [[20, -5], [60, -12], [30, 4], [0, 0]]) { await show([wide(by, off)], 1, 0); assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, 740, 'dock:top']); }
+    // Narrower than where it stands: at the end that is left.
+    await show([{ ...bar(740), surfaces: [{ ...bar(740).surfaces[0], x1: 650, x2: 900 }] }], 3);
+    assert.deepEqual([me.x, me.anchor.ledge.id], [650, 'dock:top']);
+  });
+  await onIt('dock:icon:top', async ({ me, show }) => {
+    for (const [by, off] of [[20, -5], [60, -12], [30, 4], [0, 0]]) { await show([wide(by, off)], 1, 0); assert.deepEqual([me.x, me.anchor.ledge.id], [600 + off, 'dock:icon:top']); }
+  });
+});
+
 test('every way down of its own that is tried here is one', () => {
   for (const [id, [way]] of Object.entries(FALLS)) if (!['fall', 'parachute'].includes(way)) assert.ok(ownTravel(design(id)).includes(way) && (ability(way)?.down || ability(way)?.travel), way);
 });

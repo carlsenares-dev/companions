@@ -9,14 +9,14 @@ import { fresh } from './pages/add.js';
 import { icon, sw } from './parts.js';
 import { signsOf, strip } from './page.js';
 import { EVEN, pic } from './pics.js';
-import { h, part } from './tree.js';
+import { attempt, h, part } from './tree.js';
 
 // From this many on the rows are lower, so that about sixteen can be seen at once. (They always are in a compact list.)
 const MANY = 9;
 
 export function side(place, does) {
   const { all } = does.runtime.inspect, { around } = does, isHidden = does.isHidden(), gone = new Map((around.mine?.deletedRows() ?? []).map(one => [one.id, one]));
-  const listed = place.list(does.onScreen(), [...gone.keys()]), news = fresh(place, does).length, isMany = listed.length >= MANY || does.look.density === 'compact';
+  const listed = place.list(does.onScreen(), [...gone.keys()], id => !!around.mine?.removes(id)).filter(id => all[id] || gone.has(id)), news = attempt(() => fresh(place, does).length, () => 0), isMany = listed.length >= MANY || does.look.density === 'compact';
   // What is open: a page, or whose page. In a narrow window nothing is lit as long as the side bar is all there is to see.
   const isAlone = does.isNarrow() && place.isList, open = place.page === 'one' ? place.id : place.page === 'clicks' ? 'settings' : place.page, lit = isAlone ? null : open;
   const looked = place.page === 'one' && all[place.id] && !listed.includes(place.id) ? place.id : null, stop = key => (key === open ? '0' : '-1');
@@ -39,7 +39,7 @@ export function side(place, does) {
     item('everyone', 'everyone', t('everyone'), 'everyone'),
     item('add', 'add', t('frame.add'), 'plus', news),
     h('h2', { key: 'title' }, t(isHidden ? 'motionHidden' : 'onScreen')),
-    h('div', { class: 'them', key: 'them' }, listed.length ? listed.map(row) : h('p', { key: 'nobody' }, t('frame.nobody'))),
+    h('div', { class: 'them', key: 'them' }, listed.length ? listed.map(id => attempt(() => row(id))) : h('p', { key: 'nobody' }, t('frame.nobody'))),
     looked ? h('h2', { key: 'looked-title', class: 'looked' }, t('notOnScreen')) : null,
     looked ? h('div', { key: 'looked', class: 'looked' }, row(looked)) : null,
     h('hr', { key: 'line' }),

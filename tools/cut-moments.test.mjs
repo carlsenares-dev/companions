@@ -12,6 +12,13 @@ await E.loadAbilities(E.designs);
 const CASES = [
   ['elf', 'far', 'window', [730, 1480], 2, 'its window closes under the pogo stick', ['santa', 'clawd', 'duck']],
   ['chicken', 'fight.duel', 'friendwin', [6540, 6650], 1, 'it is stopped while the other flies'],
+  ['ares', 'fight.ultra', 'picked', [700, 2500, 5200, 7000, 9500], 1, 'he is picked up as he bows, up in his storm and as he helps the other up'],
+  ['ares', 'fight.ultra', 'window', [700, 3500, 5600, 8000, 9500], 1, 'the window goes under both of them'],
+  ['ares', 'fight.ultra', 'clicked', [1500, 4500, 8300, 10500], 1, 'he is called away from it'],
+  ['ares', 'fight.ultra', 'removed', [2500, 5600, 9500], 1, 'he is taken off while the other is in awe, or down'],
+  ['ares', 'fight.ultra', 'partner', [2500, 5600, 9500], 1, 'the other is taken off as it is struck, and before it is helped up'],
+  ['ares', 'fight.ultra', 'friend', [2500, 5600, 7000, 10500], 1, 'the other is picked up, also while it sits there'],
+  ['ares', 'fight.ultra', 'friendclicked', [3500, 6500, 8800], 1, 'the other is called away, also while it sits there'],
   ['robot', 'bitride', 'window', [1060], 5, 'Bit loses its place as the robot comes over', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'clicked', [840, 3950, 4000, 4050], 1, 'it is called away before Bit is there, and as Bit looks at it', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'friendwin', [4910, 7870], 5, 'the window goes while it stands on Bit', ['bit', 'clawd', 'duck']],

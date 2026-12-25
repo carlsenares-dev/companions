@@ -82,6 +82,7 @@ export default `
 & .part > h2 { margin-bottom: var(--space-1); }
 & .line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--line-high); }
 & .line + .line, & .line + .grouprow, & .grouprow + .line { border-top: 1px solid var(--rule); }
+& .line + .grouprow { border-start-start-radius: 0; border-start-end-radius: 0; }       /* (or that line bends at its ends) */
 & .line > .name { min-width: 0; padding: var(--space-1) 0; line-height: 1.25; }
 & .line.inner { margin-inline-start: var(--indent); min-height: var(--line-low); }
 & .way { width: 100%; padding: var(--space-2) 0; text-align: start; }
@@ -92,6 +93,7 @@ export default `
 & .way:hover small { text-decoration: none; display: inline-block; }
 & .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-6); align-items: start; }
 & .columns .part + .part { margin-top: var(--space-5); }
+@container menu (width < 700px) { & .columns { grid-template-columns: minmax(0, 1fr); } & .columns > * + * { margin-top: var(--space-5); } }
 
 /* (a name that plays what it's called) */
 & .play { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 34px; padding-block: var(--space-0); padding-inline: var(--space-2) var(--space-3); margin-inline-start: calc(-1 * var(--space-2)); border-radius: var(--corner); text-align: start; line-height: 1.25; }
@@ -112,6 +114,8 @@ export default `
 & .search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); }
 & .search input:focus-visible { outline: none; }
 & .search input::placeholder { color: var(--ink-3); opacity: 1; }
+& .search .wipe { flex: none; display: grid; place-items: center; width: var(--control-low); height: var(--control-low); margin-inline-end: calc(-1 * var(--space-1)); border-radius: var(--corner); }
+& .search .wipe:hover { color: var(--ink); }
 & .pictures { padding-top: 2px; }
 & .pictures section + section { margin-top: var(--space-5); }
 & .pictures h2 { margin-bottom: var(--space-2); }
@@ -126,5 +130,10 @@ export default `
   & .search { width: 190px; }
   & .slider:not(.marked) { gap: var(--space-2); }
   & .line .track { min-width: 90px; }
+}
+/* (where the page’s name leaves it no room it has a row of its own, and all of that) */
+@container menu (width < 700px) {
+  & .head .right:has(> .search) { flex: 1 1 190px; }
+  & .head .right > .search { width: 100%; }
 }
 `;

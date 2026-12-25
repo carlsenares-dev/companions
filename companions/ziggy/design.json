@@ -2,6 +2,7 @@
   "id": "ziggy",
   "name": "Ziggy",
   "group": "Mascots",
+  "kind": "iguana",
   "about": "Ziggy the Ziguana is the mascot of the Zig programming language: an orange iguana with a crest of black spines and a red throat. It scrambles up the sides of windows and leaps off again. Startle it, and its spines stand up twice as tall. Before a nap it finds a sunbeam and does a few push-ups, as lizards do.",
   "body": {
     "kind": "art",

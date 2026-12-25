@@ -20,6 +20,7 @@ import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
+import { createScene } from '../maker/scene-link.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
 import { createDrawingMenu } from '../ui/drawing.js';
@@ -116,7 +117,7 @@ on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
 const { mountSettings } = await import('./menu-here.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
-const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
+const panel = mountSettings({ root: $('settings'), runtime, made, scene: createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
   ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();

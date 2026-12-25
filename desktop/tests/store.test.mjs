@@ -284,6 +284,18 @@ test('what another page switched for everyone reaches the runtime whole, and is 
   assert.deepEqual(sent, []);
 });
 
+test('how often they get together, chosen on another page, reaches the runtime under its own name, and is never sent back', async () => {
+  const { s, sent } = store(), told = [];
+  // (The runtime saves what it is given, as in runtime/index.js.)
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('together', next.gatherings); } });
+  s.apply('together', 'rarely');
+  s.apply('together', 'rarely');
+  s.apply('gatherings', 'often');                              // (of an old version)
+  assert.deepEqual(told, [{ gatherings: 'rarely' }]);
+  await settle();
+  assert.deepEqual(sent, []);
+});
+
 test('saved values win over the default, and a change from another page applies at once', async () => {
   const { s, sent } = store({ [CLICK_OPENS + 'clawd']: 'false', [CLICK_OPENS + 'zeus']: 'true' });
   assert.equal(s.opensSettings('clawd'), false);
@@ -309,6 +321,20 @@ test('"Show over full-screen apps" follows the system\'s default until switched,
   assert.equal(s.overFullScreen(), false);
   await settle();
   assert.deepEqual(sent, [[KEYS.overFullScreen, 'true']]);
+});
+
+test('"Extra sharp" is off until somebody switches it on, whatever else is in the file', async () => {
+  for (const values of [{}, { [KEYS.extraSharp]: 'false' }, { [KEYS.extraSharp]: 'yes' }, { [KEYS.extraSharp]: '1' }, { [KEYS.extraSharp]: '' }, { [KEYS.extraSharp]: 'True' }]) {
+    assert.equal(store(values).s.extraSharp(), false, JSON.stringify(values));
+  }
+  const { s, sent } = store({ [KEYS.extraSharp]: 'true' });
+  assert.equal(s.extraSharp(), true, 'the saved value wins');
+  s.apply(KEYS.extraSharp, 'false');
+  assert.equal(s.extraSharp(), false, 'switched on another page');
+  s.setExtraSharp(true);
+  assert.equal(s.extraSharp(), true);
+  await settle();
+  assert.deepEqual(sent, [['desktop.extraSharp', 'true']], 'only what was switched here is sent');
 });
 
 test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {

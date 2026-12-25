@@ -3,6 +3,8 @@ export const frame = {
   'frame.add': 'Add companions',
   'frame.new': '{n} new',
   'frame.nobody': 'Nobody',
+  'frame.search': 'Search',
+  'frame.clear': 'Clear',                       // empties the search
   'frame.settings': 'Settings',
   'frame.hide': 'Hide everyone',
   'frame.show': 'Show everyone',

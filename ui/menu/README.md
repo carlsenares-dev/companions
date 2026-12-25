@@ -41,8 +41,11 @@ h('button', { type: 'button', key: 'gold', 'data-focus': 'skin:gold', class: 'ti
 - `part({ key, me, facts, build })`: an element that `build()` makes, for what `ui/` has already (`ui/recolor.js`, `ui/made-card.js`,
   most of it made with `ui/dom.js`). It's made anew when `me`'s design or one of the `facts` is another, **and only then**: whatever it
   shows has to be in `facts`. (The language and lost pictures are in there by themselves.) It waits while the pointer is down in it or
-  somebody writes in one of its fields; not with `goesOn: true`, for one whose field is the same element in the next one.
+  somebody writes in one of its fields.
 - `kept(key, element)`: an element that somebody else fills and draws. It's only put in its place.
+
+What throws takes nothing else with it: a part or a picture is missing until the next drawing, and in the place of a page stands "That didn't
+work", with another try. The console says why.
 
 The older parts take what they need from around them in one object, `ctx`. Most of it is here: `rerender: does.redraw`, `say: does.say`,
 `hold: does.hold` (something is being dragged), `focus: does.lost` (the control in use goes, who has the focus then), `goTo: does.goTo`,
@@ -50,7 +53,7 @@ The older parts take what they need from around them in one object, `ctx`. Most 
 more: `() => null`. What they remember while the page is open (`{ open, at }`) is an object from `place.still('recolor', () => ({ … }))`.
 
 `parts.js` has the parts: `icon`, `sw` (switch), `check`, `btn`, `link`, `value` (a button with its menu), `more` (three dots), `group`,
-`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `note`, `sign`, `done`. `pics.js` has
+`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `note`, `sign`, `done`. `pics.js` has
 `pic(me, {…})`, a small picture; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
 `moves(canvas, me)` lets one hop about while the pointer is on it, `stop(canvas)` ends that.
 
@@ -73,8 +76,9 @@ Ask when you draw, and keep nothing:
 - A switch of a companion shows `can(asChosen(me), id)` (`engine/catalog.js`, `engine/settings.js`) and stillness
   `keepsStill(asChosen(me))`: what was chosen, not what a page wants of it for a moment.
 - `place`: `page`, `id`, `tab`, `step`, `kind`, `query` (`place.js`). `place.isOpen(key)`: whether that fold is open.
-- `place.still(key, make)`: `make()` once, and the same until the page is left. **Every order that something on the page can change needs
+- `place.still(key, make)`: `make()` once, and the same until the page is left (Back brings it again with the page). **Every order that something on the page can change needs
   it** (those on the screen first, new ones first): whoever is switched on stays under the pointer.
+- `does.known`: `isNew(id)`, `isUsed(id)` (was ever on the screen), from `known.js`, which keeps both lists.
 - `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `density`, `moves`, `dots`).
 - `does.has`: what this host has, see below.
 
@@ -93,8 +97,8 @@ Ask when you draw, and keep nothing:
 The last argument of `set`, `setAll` and `change` can have `pull: 'size'`: until the slider is let go of, all of it is one Undo. Undo puts
 back what this change set and nothing beside it, never goes over a newer choice, and leaves out a skin that was deleted meanwhile; for
 anything else that can be gone by then (an animation) say so with `canBe: value => …`. Don't call `runtime.setCompanion` or `setOptions`
-yourself: that would have no Undo. Deleting one of a person's own, their skins and what they draw have their Undo already
-(`around.mine`, `around.maker`).
+yourself: that would have no Undo. Deleting one of a person's own and discarding what they haven't finished coloring have their Undo
+already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.did`).
 
 `does.say('…')` shows a few words for a moment, and a screen reader says them.
 
@@ -109,20 +113,22 @@ page leaves it a place and asks nothing of it.
   a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null)` when it leaves (`onpointerleave`, `onfocusout`). Nothing is saved, and the
   short waits are in there.
 - **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
-  `{ played, reason }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or can't show
-  that one, it plays on the screen. The moves of one that isn't on the screen can still be on their way: `runtime.ready([id])` brings them.
-- `does.snow(on)`: snow in it, to look at.
+  `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
+  can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
+  way: `runtime.ready([id])` brings them.
+- `does.lives`: whether a move can be shown in it now. `does.snow(on)`: snow in it, to look at.
 
 ## Going somewhere
 
 `does.go(page, more)`: a page from its start, as from the side bar. `does.into(page, more)`: a page that belongs to this one; Back leads
-here again, at the same height, with the focus on what was pressed. `more` is `{ id, tab, step, kind, query }`. `does.companion(id)`,
+here again, at the same height, with the focus on what was pressed (from a small menu: on its button).
+`more` is `{ id, tab, step, kind, query }`. `does.companion(id)`,
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
-`does.openMake()`.
+`does.openMake()`. `does.reveal(element)` brings what has just opened into view.
 
-A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. The step
-`apps` is fixed: `page(place, does, { title, body: does.appsPlace })`, with `does.around.icons.page()` put into `does.appsPlace`
-(`replaceChildren`) while it's open. `ui/app-list.js` has to know that element from the start.
+A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. Each step is a
+page of its own, and so is the same step with something else in it. The step `apps` is fixed: only `does.openApps()` leads there, its page is
+`page(place, does, { title, body: does.appsPlace })`, and the frame fills that element.
 
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
 `does.lay(tree)` with the class `pop` and `data-opener`, the key of its button, while `place.pop` is that key; `does.pop(key)` opens it.
@@ -135,10 +141,7 @@ Say why whenever something can't be done; leave out only what this host doesn't 
 `does.around` has it (`ui/around.js`), each `null` where the host has none:
 - `around.maker` (`ui/drawing.js`): `edit(me)`, `about(me)`, `list()`, `draw()`, `openCopy(id, focus)`, `openPicture(file, focus)`. `edit(me)` is
   plain data, `{ focus, title, text, does }`, or `null` when that one can't be changed; its `does()` opens it.
-- `around.mine` (`ui/made.js`): files, deleting, what was deleted; `card(me, maker)` is what only one of theirs has on its page, and
-  `cardFacts(me, maker)` everything it shows, for `part`.
-- `around.ownSkins` (`ui/skins-menu.js`): skins of one's own. `about(me)` is plain data: the skins, the lines under them with their buttons,
-  and the way to a new one; `null` for a companion that can have none.
+- `around.mine` (`ui/made.js`): files, deleting, what was deleted. `around.ownSkins` (`ui/skins-menu.js`): skins of one's own.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
@@ -159,9 +162,11 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 | `snow` | yes | if it brings the weather | once it has snowed | yes |
 
 Without `make` there are no companions of one's own either: no "Yours", no unfinished ones, no files.
+A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says.
 
-What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, each a list of plain data, asked at
-every drawing (`preview/menu-host.js` has some of each). They are `does.host.settings`.
+What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, and under Size on Everyone:
+`settings.size()`. Each gives a list of plain data, asked at every drawing (`preview/menu-host.js` has some of each).
+`hostRows(does, does.host.settings.walk)` (`host-rows.js`) draws them, and gives nothing where a host has none.
 
 | Row | |
 |---|---|

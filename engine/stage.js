@@ -3,7 +3,7 @@
 // They are only drawn, never part of the apps underneath. Each has an `owner`.
 
 import { clockNow } from './clock.js';
-import { env } from './core.js';
+import { env, density } from './core.js';
 import { blit, bounds, linePx } from './pixels.js';
 import { mixHex } from './color.js';
 import { chairPixels, castlePixels, bedBackPixels, blanketPixels, FILE,
@@ -203,7 +203,7 @@ function drawRope(m, r, sag, s) {
 // edges stay straight lines (like a block limb's).
 const spare = document.createElement('canvas'), spareCtx = spare.getContext('2d');
 function blitTurned(px, x, y, s, angle, now) {
-  const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = window.devicePixelRatio || 1;
+  const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
   spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   spareCtx.clearRect(0, 0, w, h);

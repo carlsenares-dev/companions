@@ -53,6 +53,20 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
+Known limits of a duel:
+
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
+  seconds it's a draw.
+- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
+- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
+  below, and the duel is over.
+- A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
+  for a moment. On a website where companions ride along with the page the duel can end there.
+- Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
+  sometimes late, and the blow lands.
+- Poseidon's kraken and his sharks take the other under water, out of sight for 0.7 to 0.9 seconds. When the kraken or the
+  whirlpool is cut short (Poseidon is picked up, say), the other comes down on the floor, not on its window.
+
 **Parties and games a host brings later.** The same goes for what companions play together (`engine/together.js`: parties, all
 their dancing, file basketball), with the option `together` and `runtime/together-source.js`, `runtime/together.js` and
 `engine/party.js` (`partyOn`). The runtime asks for it when a party or a game is due and somebody is free for it, for a
@@ -108,8 +122,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   without a behavior level of its own (`setCompanion`). Parties and games are decided on one clock
   for the whole screen (about every 6 to 10 minutes at normal), then a host or players are picked
   among those whose switches allow it. `gatherings` (`often`, `normal`, `sometimes`, `rarely`,
-  `never`) is the host's own choice, never saved and not in the panel: it makes that clock and the
-  abilities' get-togethers that much rarer or more frequent (`never`: none on their own).
+  `never`) makes that clock and the abilities' get-togethers that much rarer or more frequent (`never`: none on
+  their own). A host that gives it when it creates the runtime keeps it: what is chosen later holds until the end and isn't
+  saved. Otherwise it's saved, as `together`.
   `events` is what is switched for everyone at once: `{ parties, fights, bugs, evil }` (`EVENTS` in `engine/catalog.js` has the
   actions each one is), each `true` or `false`, and only those somebody switched. It's saved like `activity`, as JSON, and
   is replaced as a whole: `{}` is nobody switched any. Anything else in it is dropped. For one companion this counts (`can`):
@@ -177,7 +192,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   is and changes nothing.
   Each attack of one that has several is a switch in `does`, too, `attack.<style>.<move>` (`attack.hoplite.thrust`), on unless it's
   `false`: `attackMoves(design)` in `engine/catalog.js` lists them, with their names, once the companion's moves are here. Off, it's never
-  taken for a bug. With all of them off all count. One that was switched off is also kept while the moves aren't here yet. An
+  taken for a bug, nor in a duel (the plain blows everybody has stay). With all of them off all count. One that was switched off is also kept while the moves aren't here yet. An
   animation somebody made for bugs is played instead of any of them.
   An own `false` for what can be switched for everyone (`events`, above) is kept even where it is off anyway. `turn(design, does, id, on)`
   (`engine/catalog.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
@@ -598,8 +613,8 @@ runtime there on a pretend clock; its canvas only remembers which colors were pa
 
 Settings load before `start()` whether a panel is mounted or not. Existing keys are retained:
 `companion.<id>` (its `activity` is new: settings saved without it are like everyone), `onScreen`,
-`activity` and `language` (the choice, `'auto'` or a code). A `gatherings` key and the menu's `panel.tab`, saved by older versions, are no
-longer read. Old
+`activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
+key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
 old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
@@ -615,7 +630,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
 
 ```js
 {
-  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr is optional
+  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr: optional, how many pixels the canvas has for each of these (below)
   surfaces: [
     { id: 'app:top', ownerId: 'app', kind: 'edge', x1: 80, x2: 600, y: 200, weight: 2 },
     { id: 'app:text:0', ownerId: 'app', kind: 'text', x1: 350, x2: 580, y: 280, scale: 3 },
@@ -633,6 +648,15 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
 ```
+
+`dpr` is the screen's own (`devicePixelRatio`) where a host doesn't say. One that says less saves memory: the canvas is
+as much smaller, the browser enlarges it (`image-rendering: pixelated` on the canvas keeps its squares sharp), and all that
+is drawn goes by the canvas's pixels (`density()` in `engine/core.js`; nothing in the engine asks the browser for the
+screen's). It can change at any time: the next frame draws on a canvas of the new size, and nobody moves or stops for that.
+Sizes and places are the same at any `dpr`, but for a size between two whole ones (2.5), which is drawn at the next whole
+one where its squares have no whole pixels.
+For new moves: a square drawn half a square off (`c * s - s / 2`) ends between two pixels at sizes 3 and 5 when `dpr` is 1, with soft
+edges. Where it isn't rounded anyway, `onPixel(v)` (`engine/core.js`) puts it on a whole one.
 
 Use stable surface and owner IDs. Omit removed surfaces from the next snapshot. Shared ledge
 handles retain `geom()` lookups and return `null` when removed, so occupants fall and actions
@@ -654,9 +678,14 @@ starting at `x1`), lands there when it falls onto it, and doesn't stroll along i
 `byHand: true` on a surface says that a companion covers something there (a bar of an app with text right above
 it). Nobody goes there on its own, walks over it, lands on it in a fall or gets snow on it: `discoverLedges()`
 leaves it out. Only a person puts somebody there, by letting go of it above or across it, and then it stays until
-it goes somewhere else by itself or the surface goes away (`me.put` in `engine/companion.js`). With `byHand: true`
+it goes somewhere else by itself or the surface goes away (`me.put` in `engine/companion.js`). A surface can become one
+and stop being one at any time: whoever is on it stays, and whoever is on the way there goes on (`ledgesFor`). With `byHand: true`
 on the snapshot itself the same goes for every surface that has too little `room` for whoever is let go there;
 without it that one falls past, as in any other fall.
+
+`near: 8` beside `byHand: true` says that the host isn't sure that anything is drawn there (a box of a web page that may
+only hold others). It takes only whoever is let go with their feet that many pixels from it at most; everybody else falls
+past.
 
 A host can tell an edge in pieces, and only as far as it is on the screen (the desktop does: around a camera
 notch, and at the screen's left side). Then `from` is where the whole edge begins, on every piece where that
@@ -673,7 +702,8 @@ A host can tell a window that moves where it will be when the next picture is on
 
 A surface of `kind: 'bar'` is the top of a bar that hides itself (a Dock, a taskbar), over the floor, for as long
 as it shows. Whoever stands on the floor where it comes up goes up with it, and back to the floor when it goes,
-gliding from one height the host tells to the next. With `weight: 0` nobody picks it on their own.
+gliding from one height the host tells to the next. With `weight: 0` nobody picks it on their own. What a host offers on it with the same
+`ownerId` (`kind: 'edge'`, a Dock's icons) goes along with it: when one of those is gone, whoever was on it is on the bar's top, or goes to the floor with the bar.
 
 A fall ends on what is there when it gets there (`fallOn` in `engine/travel.js`): the highest surface below its feet
 that it can land on, looked for in every frame, so a window that comes in under it catches it, also one that rises
@@ -692,6 +722,8 @@ is on is then in front of the companion, too (`engine/cover.js`):
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
   minutes in one go it comes in again over the nearer side of the screen, if there is a place where it can be seen; an evil one does at
   once, and a Show me brings it out first (`runtime/sight.js`). Half covered it lives as always.
+- **Nobody gets there.** Where the windows in front would hide half of its body or more, at the size it has there, a surface takes nobody (`hiddenOn` in
+  `engine/cover.js`): not in a fall, not from a person's hand (`byHand` or not), not on a trip of its own. The one it is on, or was on just before without a person taking it up, still does.
 - `inspect.behind()` says whether anybody is cut off by a window in the world as it is now, for a host that draws fewer frames while everybody rests.
 
 An occluder with `cuts: false` is one that is larger than what a person sees of it (a Dock's strip): whoever it hides goes somewhere else,
@@ -1000,9 +1032,11 @@ they still decide themselves.
   (`'party.host'`, `'party.join'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
-  where the world has a home `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, whoever is
+  made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
+  other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
-  duel's foe, one that catches what it throws, one that throws to it, a host for the party it joins.
+  duel's foe, the one a last resort strikes, one that catches what it throws, one that throws to it, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
   for the actions that depend on them, its abilities: a host that brings companions later readies
   its moves first, as for its switches).

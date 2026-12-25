@@ -4,9 +4,10 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still, stoppable, isCurrent } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
+import { hiddenOn } from './cover.js';
 import { props, clearProps, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
 import * as fx from './particles.js';
@@ -304,8 +305,11 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 // body, between its head and its feet, if that is nearer than the next one below. Then it gets up onto it.
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
 export async function fallDown(g, { dropped = false, byHand = false } = {}) {
-  const me = g.me, s = me.s, ledges = discoverLedges({ byHand });
-  const lands = l => (byHand ? goesByHand : landsOn)(me, l) && (showsUnder(l, me.x) || Math.abs(l.geom().y - me.y) <= 3);
+  const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
+  // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
+  // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
+  const aimedAt = l => l.near === undefined || Math.abs(l.geom().y - me.y) <= l.near;
+  const lands = l => aimedAt(l) && (byHand ? goesByHand : landsOn)(me, l) && (takes(me, l, me.x) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
   me.put = null;
   let to = surfaceBelow(me.x, me.y + 1, ledges, undefined, lands);
   const across = dropped && surfaceAcross(me.x, me.y - (me.shape.bh + me.shape.leg) * s, me.y, ledges, undefined, lands);
@@ -363,16 +367,20 @@ async function comeDown(way, goal, g, from, last) {
   else { if (fall.cut) await touchDown(g); arrive(me, me.dest); }
   return null;
 }
-// (With the one a person puts it on, where it covers something; no other of that kind catches it.)
-const edgesNow = me => new Map(discoverLedges({ again: false, byHand: !!me.put }).filter(l => !l.byHand || l.id === me.put?.id).map(l => [l, l.geom()]));
+// (With the one a person puts it on, or that it was going to; no other that is by hand only catches it.)
+const edgesNow = me => new Map(ledgesFor(me, { again: false }).map(l => [l, l.geom()]));
 
 // Whether its place on a surface is gone: the surface, or the part it is on. (A wall to lean on can be gone for a moment while a window is
 // resized: the surface below it counts then.) And whether a surface is so high up that its whole body wouldn't show there any more.
 export const placeGone = (me, spot) => !(spot.rest === 'lean' ? baseOf(spot).geom() : spotPoint(me, spot));
 export const tooHighUp = (me, ledge) => ledge.kind !== 'air' && !clearsTop(me, ledge);
-// Whether the surface shows there: a place that a window covers catches nobody, also where somebody rests in it (surfaceBelow counts that one, for
-// whoever is on it already).
-const showsUnder = (ledge, x) => showsAt(ledge, x, ledge.geom().y + 1);
+// Whether the surface takes somebody there, whoever or whatever brings it down on it: a place that a window covers catches nobody, also where somebody
+// rests in it (surfaceBelow counts that one, for whoever is on it already), and none does where most of its body would be behind windows (cover.js),
+// there or, near an end, where it moves in to from there (spotUnder).
+const takes = (me, ledge, x) => { const g = ledge.geom(); return showsAt(ledge, x, g.y + 1) && ![x, g.x1 + spotUnder(me, { ledge, g }, 'stand', x).dx].some(at => hiddenOn(me, ledge, at)); };
+export const catches = (me, ledge, x) => landsOn(me, ledge) && takes(me, ledge, x);
+// The surface under a point that a move of its own lets it down on (surfaceBelow), by the same rule. `ok(ledge)`: what else it has to be.
+export const groundFor = (me, x, y, ok = () => true) => surfaceBelow(x, y, undefined, undefined, l => ok(l) && !hiddenOn(me, l, x));
 
 // Every frame of a fall, before anything moves or is drawn (follow in the runtime). It ends on the highest surface it can land on that is below its
 // feet, or was at the last look: one that comes up from below faster than it falls catches it. On a trip only what has moved since it set out
@@ -392,7 +400,7 @@ export function fallOn(me, now, trips = true) {
   const trip = fall.from !== undefined, target = baseOf(me.dest), moved = (a, b) => !b || a.x1 !== b.x1 || a.y !== b.y;
   const to = surfaceBelow(trip ? me.x : fall.x, 0, [...seen.keys()], windowList(), l => {
     const g = seen.get(l);
-    return (g.y >= feet - 1 || was.get(l)?.y >= fall.feet - 1) && (!trip || (l.ownerId !== fall.from?.ownerId && l !== target && moved(g, first.get(l)))) && landsOn(me, l) && showsUnder(l, trip ? me.x : fall.x);
+    return (g.y >= feet - 1 || was.get(l)?.y >= fall.feet - 1) && (!trip || (l.ownerId !== fall.from?.ownerId && l !== target && moved(g, first.get(l)))) && catches(me, l, trip ? me.x : fall.x);
   });
   const { y } = to.g, meets = shows && y <= feet;
   Object.assign(fall, { seen, last: now, feet: shows ? feet : Infinity, side: shows ? me.x : NaN });   // (while it is out of sight it goes through things)

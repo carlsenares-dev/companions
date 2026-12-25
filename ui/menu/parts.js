@@ -54,9 +54,9 @@ export const line = (name, control, { key = typeof name === 'string' ? name : un
 // A row that leads to a page of its own, and says in a few words how things stand there.
 export const way = (name, says, onclick, { focus }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: 'line way', onclick }, h('span', { class: 'name' }, name, h('small', {}, says)), icon('open'));
 // The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed.
-export const fold = (does, { focus, title, says = null, kind = 'grouprow' }) => {
+export const fold = (does, { focus, title, says = null, kind = 'grouprow', onclick = () => does.fold(focus) }) => {
   const open = does.place.isOpen(focus);
-  return h('button', { type: 'button', key: focus, 'data-focus': focus, class: kind, 'aria-expanded': String(open), onclick: () => does.fold(focus) }, icon('open', open ? 'down' : ''),
+  return h('button', { type: 'button', key: focus, 'data-focus': focus, class: kind, 'aria-expanded': String(open), onclick }, icon('open', open ? 'down' : ''),
     kind === 'fold' ? [h('b', {}, title), says && !open ? h('small', {}, says) : null] : [h('span', { class: 'name' }, title), h('span', { class: 'what' }, open ? '' : says)]);
 };
 
@@ -69,6 +69,13 @@ export const slider = ({ focus, label, steps, value: now, says = String, pick, m
       h('input', { type: 'range', 'data-focus': focus, min: '0', max: String(steps.length - 1), step: '1', value: String(at(now)), 'aria-label': label, 'aria-valuetext': says(now), oninput: event => pick(steps[Number(event.currentTarget.value)]) }),
       mark ? h('button', { type: 'button', class: cls('at', at(now) === at(mark.at) && 'here'), style: { '--mark': part(mark.at) }, 'aria-pressed': String(at(now) === at(mark.at)), onclick: () => mark.pick() }, mark.text) : null), h('i', { class: 'large-one' }));
 };
+
+// A search: whatever is typed goes to find(text), and the cross or Escape empties it. On a page that has one in its head, letters go into
+// it wherever the keyboard's focus is (menu.js).
+export const search = (does, { value: text, find }) => h('label', { class: 'search', key: 'search' }, icon('search'),
+  h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
+    onkeydown: event => { if (event.key !== 'Escape' || event.isComposing || !text) return; event.preventDefault(); event.stopPropagation(); find(''); } }),
+  text ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: () => { does.goTo('find'); find(''); } }, icon('away')) : null);
 
 // Choices beside each other, one stop for the Tab key: the chosen one, else the first. The arrow keys, Home and End move along it
 // (does.along), Enter or Space picks. choices: trees of buttons; isOn: the place of the chosen one, or -1.

@@ -74,6 +74,15 @@ test('a skin somebody has deleted since is not put back', async t => {
   assert.deepEqual([of('bit').skin, said.at(-1)], ['gold', 'Nothing to undo']);
 });
 
+test('a press that comes when its companion is gone changes nothing, and nothing breaks', async t => {
+  const { does, said, on } = await begin(t);
+  does.set('my-000000000001', { skin: 'gold' }, 'Gold');
+  await does.put('my-000000000001', true);
+  assert.deepEqual(on(), ['bit', 'clawd']);
+  await does.undo();
+  assert.equal(said.at(-1), 'Nothing to undo');
+});
+
 test('a slider that is pulled is one step, however many it passes', async t => {
   const { does, runtime } = await begin(t), size = () => runtime.getOptions().size;
   for (const step of [5, 6, 7]) does.setAll({ size: step }, 'Size', { pull: 'size' });

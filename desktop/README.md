@@ -53,12 +53,13 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
-once: On macOS, The offer), per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
+once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:
+On macOS, Pictures on the desktop), per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
 once the switch is used), and where companions go: `desktop.places.icons`,
 `desktop.places.taskbar`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off), `desktop.apps.off` (the
 apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
@@ -185,7 +186,8 @@ Known limits of what is kept:
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
   own parts: on each companion's page the switch "Clicking it opens the settings" (below), and an
-  App settings page with Where companions go (What companions stand on, below; on macOS with the
+  App settings page with Sharpness (the switch "Extra sharp", only while a screen has two or more pixels to a point
+  and only on macOS: Points, below; all of it is `app/sharp-row.js`), Where companions go (What companions stand on, below; on macOS with the
   row for the Accessibility permission), Starting and full screen ("Start with Windows" or "Open
   at login", and on macOS "Show over full-screen apps") and Licenses (a row whose button shows
   `LICENSES.txt` in the window), then the menu's own Appearance and
@@ -460,7 +462,8 @@ Known limits of what is kept:
   `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
   the runtime's sizes become whole device pixels (`pixelScale`). So every art pixel has the same
   size on every monitor: size 5 is 5 device pixels at 100 % and 6 at 125 % (it was 6 and 7 in
-  turn).
+  turn). The canvas has all of the monitor's pixels, at 200 % too: places are whole device pixels, every other one odd, so
+  with half as many some squares would come out wider than others.
 - **Staying on top.** A window that was just activated in front of an overlay is covered again
   without activating the overlay, at most once a second and six times a minute, and never
   because a window raised itself (so an app that insists on the top wins, no loop). That is an
@@ -501,7 +504,8 @@ Known limits of what is kept:
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
   without it and never asks at start; saying no changes nothing. Until it is given, Where
   companions go (App settings in the settings window) is only a row "Icons and text": "macOS asks you to allow
-  this once. Companions only look at where things are on screen, never at what they say." Its
+  this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they
+  ask you first." Its
   Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
   doesn't show it (on macOS 26 it comes once per run of the app), System Settings opens at the
   Accessibility list instead, where Companions is listed. After a press the row
@@ -516,6 +520,25 @@ Known limits of what is kept:
   there already, take it off the list with − and add it again with +." The app can't tell an entry that is switched off from
   one that doesn't count (that would take reading macOS's own files), so the text holds for both. In that state the
   first press still asks macOS, which shows its dialog and lists Companions again where the entry is gone.
+- **Pictures on the desktop** (`macos/desktop_pictures.rs`, `app/pictures.js`; what is read: What companions stand on, below).
+  Finder doesn't say where in an icon's square a picture is drawn. To know, the app opens the picture files on the desktop, and for
+  that macOS asks the person ("“Companions” would like to access files in your Desktop folder.", with the reason from
+  `NSDesktopFolderUsageDescription` in `Info.plist`). It asks at the first call into that folder, whatever made the app do it, and has no
+  public call that says whether it would. So the app touches nothing in there before somebody pressed "Allow…" in the row
+  "Pictures on the desktop", in Where companions go under the row above. The row shows only while the Accessibility permission is
+  given and the switch for icons and widgets is on. The press opens the folder and one picture in it, on a thread of its own, since
+  macOS answers when the person does; meanwhile the row says that macOS is asking. Allowed, it says On, with a link to change it.
+  Refused, its button opens System Settings (Privacy & Security > Files & Folders): macOS asks once and keeps the answer. What is
+  changed there is followed while the app runs: within a second or two while the row shows, else at the next look at the desktop.
+  Kept is only that macOS allowed it, with the app's designated requirement (`desktop.picturesAllowed`): by that macOS tells one app
+  from another, so a copy signed otherwise would make it ask again at its first look. For such a copy (every version signed ad hoc is
+  one) nothing is touched, and the row says "Allow…" again. A refusal isn't kept: after the next start the row says "Allow…", and a
+  press opens System Settings, as macOS has its answer. Known limit: where macOS's own list was emptied (`tccutil reset`) after the
+  app had kept that it is allowed, or where the settings are taken to another Mac and its answers aren't, macOS asks at the next look
+  at the desktop, without a press.
+  The sentence in `Info.plist` is English. For another language it goes into `Contents/Resources/<language>.lproj/InfoPlist.strings`,
+  as `"NSDesktopFolderUsageDescription" = "…";`. Tauri puts such files there with `bundle.macOS.files` in `tauri.macos.conf.json`, and
+  macOS picks the language as it does for the app's menu.
 - **The offer.** Once, after the companions have been on screen three minutes (so the first-start
   hint is long over), when someone is at the computer and while the permission isn't given, a
   companion on the primary monitor says "I can sit on your icons and text. Click me!". A click on
@@ -533,6 +556,14 @@ Known limits of what is kept:
 - **Points.** Desktop units are points (the main display's top-left, y down); the pages are in
   points too and WKWebView draws them at the screen's backing scale, so an art pixel is whole
   device pixels on Retina screens.
+- **The canvas's pixels** (`app/sharp.js`). On a screen with two pixels to a point the overlay's canvas has one for each
+  point, a quarter as many as the screen, and is enlarged without smoothing (`app/overlay.css`). Places and sizes are whole
+  points, so whatever stands straight looks the same, square for square (a few small things that are drawn half a square off have soft edges, as on
+  an ordinary screen). What is turned has edges in steps twice as large, and
+  snowflakes go by whole points, not by half ones. "Extra sharp" (App settings, off at first) gives the canvas all of the
+  screen's pixels: every overlay changes in one of its next frames, and nobody's move or the snow starts anew. A size between two
+  whole ones (2.5, 3.5) has them anyway, since its squares end between two points. Each screen goes by itself: one with one pixel
+  to a point has all of its own either way. Boxes for clicks and the cursor are in points and stay the same.
 - **What it sees** (`system/macos/`): without any permission, displays, app windows and the desktop's widgets
   from the window list (no titles, no screen recording), the Dock as the taskbar (a Dock that hides itself
   is no floor; the screen's bottom is, and with the Accessibility permission the Dock's top while it shows), full screen, idle time, power, lock and sleep: companions
@@ -571,6 +602,19 @@ with `ps -axo pid,ppid,rss,comm` five seconds after `started`, in decimal MB. Th
 the overlay's WebContent process; the total sums the native app, WebContent, GPU and networking
 processes (shared resident pages can be counted more than once). These are resident process
 measurements, not JavaScript heap or source-file sizes. All test processes were quit afterwards.
+
+**One pixel of the canvas for a point, or all of the screen's** (Extra sharp; Points, above). A MacBook with a Retina screen,
+macOS 26: the runtime on a page of 1512 × 982 points in a hidden WebKit view with the overlay's `image-rendering`, not the app
+itself, companions of size 5, five of them awake. The memory (`footprint`) of the page, of the process that draws and of the
+view's program together, in MB, the average and the range:
+
+| On screen | One for a point | All of them | Runs of each |
+|---|---|---|---|
+| Five | 259 (252 to 269) | 307 (285 to 326) | 8 |
+| Five, and snow for a minute | 294 (283 to 311) | 350 (321 to 371) | 5 |
+
+WebKit enlarges the canvas into a picture of the page in the screen's own pixels, about 50 MB either way; only one that is
+smoothed goes to the screen without that.
 
 Measured on a 13th-generation Core i5 laptop (one Full HD screen,
 release build): CPU in % of one core for the app and all its WebView2 processes together, the
@@ -635,6 +679,16 @@ Besides window tops and the taskbar, companions find places inside apps:
   with Stage Manager on and its "Show Items: On Desktop" off (Desktop & Dock), there are none until somebody
   clicks the wallpaper: then they are places a moment later, and whoever is on one falls when they are hidden again.
   All of them count, up to 200 (`MAX_DESKTOP_ICONS`), so a companion let go above any icon lands on it.
+  On a Mac Finder tells an icon's square and nothing of the picture drawn in it, so the top of an icon is taken to be a tenth of
+  the square down. A picture that is wider than high begins lower than that, and they would sit a little above it (about 8 points with
+  one of 3 to 2 at the usual size). So once the person allows it (On macOS, Pictures on the desktop, above), they stand on the picture:
+  for PNG and JPEG files right on the desktop, by their proportions (`drawn` in `macos/apps/icons.rs`: Finder draws a file's picture in
+  the middle of the square, with 4 points free around it in one of 64 and 7 in one of 128). Everything else keeps the place it has: other kinds of files (HEIC, PDF,
+  videos), folders, disks, stacks, links and aliases, files that are only in iCloud, and all of them while Finder's "Show icon preview"
+  is off. Known limits: a file that was given an icon of its own can't be told from one that shows its picture, so there they stand
+  where the picture would begin, up to a third of the square too low; and a place is at least as wide as a companion needs, so a small
+  companion can stand a little beside a narrow upright picture. `live_pictures_as_drawn` puts made-up files on the desktop and compares
+  the rule with a picture of the screen; like `live_dock_as_drawn` (below) it runs on a Mac of GitHub's only.
 - **The desktop's widgets** (macOS): the top of each card, without its round corners, is a place like a window's
   top, behind every window and in front of the icons. A widget that is moved takes them along, and when it is taken
   away they fall. With widgets in rows, one right under another has no room on top; where only a part of its top is
@@ -646,7 +700,13 @@ Besides window tops and the taskbar, companions find places inside apps:
   small enough to fit.
 - **The Dock's icons** (macOS): they stand on top of an app, a folder, a document or the Bin,
   up to 16 of them spread along the Dock, while it shows. A Dock that hides itself has them once
-  it has slid in and holds still, and takes them away as it hides.
+  it has slid in and holds still. Whoever is on one goes down with the Dock and comes up with it again when it turns round
+  on its way; when the icon goes and the Dock stays, they are on the Dock then. macOS tells that a Dock along the bottom is about 6 points higher up
+  than it is drawn (measured on macOS 26 with one that hides itself and one that stays up), and that is put right for its top and its icons from macOS 26 on (`drawn` in
+  `macos/apps/dock.rs`). Hidden, it lies beyond the edge of its screen; a second screen there doesn't show it (`screens_of`). Known limit: for a Dock at a side of the screen this isn't measured, and it counts as
+  drawn where macOS says. `live_dock_as_drawn` lays both kinds along the bottom over a picture of the screen. It changes the Dock's settings
+  and takes pictures, so it runs on a Mac of GitHub's only:
+  `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_dock_as_drawn -f commit=<40 digits>`.
 - **Boxes inside apps**: the top of search and address boxes and text fields, such as Chrome's
   address bar, Explorer's address bar and search box, the search box of Settings or Word, on a
   Mac Safari's and Chrome's address field and search fields in toolbars, only where nothing
@@ -679,16 +739,11 @@ Besides window tops and the taskbar, companions find places inside apps:
   free at that moment leaves once something comes to be right above it.
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
-  in a browser's pages, the same boxes and free edges, read only while that app's window is the
-  one in front: a chat's message box, a search box on the page, pictures, cards and buttons with
-  room above them. Its spots go when its window goes behind another, and while it scrolls; they
+  in a browser's pages, the lines a person sees in the page (What is a place in a page, below), read only while that
+  app's window is the one in front. Its spots go when its window goes behind another, and while it scrolls; they
   come back once it holds still (a chat showing a new message at its bottom only jumps: its
-  spots stay and follow a moment later). A page reports what it shows differently from an app
-  in a few ways, all left to the same rules: the box a page draws around a field is often not
-  reported (a chat's message box: the field's own top is the edge, about 11 pixels inside the
-  drawn box), a list reports its whole length (only what shows is read), what the read leaves
-  out (it takes in at most 300 elements) is kept free, and nobody reaches above the page's top
-  (what an app shows above its page, its own menu bar, isn't read). Gaps between a chat's
+  spots stay and follow a moment later). A list reports its whole length (only what shows is read), and nobody reaches
+  above the page's top (what an app shows above its page, its own menu bar, isn't read). Gaps between a chat's
   messages, a call's avatars (80 pixels wide) and a header full of text are too small at
   size 5; in the test chat the message box had just the room a
   companion of size 5 needs (35 pixels at 100 %), so whether it is a spot depends on how the last
@@ -704,6 +759,71 @@ the same read of a window as its boxes, so they cost no extra calls; they are lo
 with the boxes (every 6 s for the window in front, 20 s for those behind, and when a window
 changes size). So when a list scrolls in an ordinary window, whoever stands in it stays where it was for up
 to 6 or 20 s (a known limit). A web page is read on its own schedule (Pages, app by app, below).
+
+**What is a place in a page.** A page tells what its parts are and where, never whether anything is drawn around them:
+most of its boxes and rows only hold others. So a page's part (`Part::page`, marked by `join_page`) has places only where
+its kind and its frame tell that a line is drawn there (`Tree::draws` in `system/spots.rs`), its bottom as well as its top:
+
+- a picture at least 40 pixels high (one just long enough for a companion to its very ends: a small cover in a list), a text
+  field (its box, where the page tells of one around it), the track of a slider, a separator (its middle, where it is thicker
+  than a line) and an empty box as thin as one;
+- a box with a line around it: what it holds fills it but for a pixel or two;
+- a card, a panel, a chip: what it holds keeps a distance to it on all sides, about as much above as below, and it keeps
+  one to the next of its kind. Alone it needs more around what it holds. What reaches a side of the page is a column or a
+  band and counts as nothing;
+- a button by its frame alone, since most pages tell nothing of what is in one: as high as buttons are, with others like it
+  beside or below it that don't touch it;
+- the rows of a table with cells side by side that keep a distance to its lines. A list's rows have none, the pictures in them do;
+- the bar along the page's bottom its top, the one along its top its bottom, once something of the page lies under it.
+
+Everything else in a page has none that companions go to. But of its other edges some are drawn after all (in the bench one in five on public pages, half of them on the made-up ones), and a person sees which:
+the tops and bottoms of its other boxes, rows, buttons, links and pictures at least 24 pixels high are lines for whoever is
+let go right at one, with their feet at most 8 pixels away (`SpotKind::Guess`, `NEAR_BY` in `system/spots.rs`). Nobody goes there on their own,
+and whoever is let go further away falls past. At most 80 in a window, none closer than 6 points to another place. What is no page (a browser's toolbar, an ordinary window) goes by the rules above.
+
+**What lies over a page** (`system/covered.rs`): a page doesn't tell that one of its parts hides another, and may not tell
+of the panel that does. So the page is asked what is at a point, just inside the lines of the places it has: a line's
+middle and its ends, one point where what covers it tells that it reaches from end to end, and some ten at most where something
+covers a part of it, until it is known where a stretch long enough for the smallest companion shows. A browser answers at once with a guess, from the frames of its
+parts or with what it found last, and looks meanwhile; what it finds only the next question gets, and only the one it was
+asked last. So one point is asked at a time, again with every pass (50 ms apart meanwhile), until its answer has stayed the
+same for as long as the browser needs at most; nothing waits in between. How long that is shows where an answer changes while
+it is asked: a line's turn in the round (below) begins beside the line, where something else is. Until that is known it is
+0.16 seconds. No answer, or one that is no part of the page (our own overlay on Windows), changes nothing. What is known is
+kept. Of a line that shows only in part, each part long enough is a place: a button over the middle of a picture leaves both
+sides of it.
+
+What is at a point isn't always what is seen there: a picture that takes no clicks answers with what holds it, and a card
+under one clear link with the link. That is told from a panel the page doesn't tell of like this. A link or button over the
+whole of a part, smaller than half the page and with nothing in it, and a card that holds the part and little else, cover
+nothing. Where a larger holder answers for a part that was never there itself, up to two things beside it that people read or
+click are asked for, in two directions: when they are there, no panel lies over them and the part takes no clicks; when they
+aren't, or there is none within 80 points, it counts as covered (a place on nothing is worse than a line without one).
+
+A line that is only a guess is asked for once somebody is on it.
+
+Nothing tells of a panel that opens or closes, so half a
+second after the last question one line is asked for again, each in its turn and never one beside the last; is the answer
+another than before, all the others are asked for at once, those that say the same as before twice, and the page is read
+again. That takes seconds with many lines. Until a line was asked for its places are by hand only (`Known::doubt`): nobody chooses
+one, but whoever is there, or on the way there, isn't sent away. On a page where something comes and goes all the time that happens
+six times one after the other and then once in half a minute (`DOUBTS`). Is only a part of a line said to be covered, the older answer
+beside it is asked for again first: something may have come or gone since. When that was in vain (only that one line had changed) it isn't done again for five seconds. The line somebody is on
+is asked for again every half a second, and at once when they arrive, so nobody stays on one that was covered while
+nobody looked. With more than five of them it is ten such questions a second for all of them together, and after three in a row
+another line has its turn, so the rest of the page is followed as well. A page that changes by itself all the time (a counter, a
+video's time) is read again and asked about its other lines only so often: six reads and 300 questions at once, then a read every
+five seconds and 1.5 questions a second (`Allowance`), so it costs at most about twice what a still one does. One that is
+scrolled or jumps is always read again. On battery all of this goes at half the pace. Something over it for less than two seconds (a menu) leaves them where
+they are, and so does a read that misses it; nobody new goes there meanwhile.
+
+Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the
+page, a button without a box among others and a card in the page's own color look like others too. The other way round, some
+lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
+one inside a picture. A chat's message box often tells only of its line of words (one lower than 28 points counts as
+that) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
+that covers one end of the lines and closes can take 20 seconds to be noticed, and one that opens again while the lines are
+still asked for is followed line by line.
 
 **Which size counts.** Places are measured for the smallest companion on screen, never smaller than size 3
 (`AppsControl::set_size`), and each says how much room it has: a larger one goes on its own only where all of it
@@ -731,7 +851,9 @@ the list of apps under Where companions go. The overlays themselves never count.
 body, it gets up onto the edge, unless the floor or the next place below is nearer. With all of it
 below the edge, in front of the window, it falls past the window to the next place below. An edge
 too short to stand on (under 18 of its pixels, so 54 at size 3: a window that hangs almost wholly
-over the screen's side) doesn't catch it.
+over the screen's side) doesn't catch it. Nor does a place where windows in front would hide half of its body or more, at its
+real size (`hiddenOn` in `engine/cover.js`): it goes on to the next one where it can be seen, or to the floor. The same holds for whoever falls
+by themselves, and nobody goes to such a place on their own. Whoever is somewhere already and gets covered there stays.
 
 **Always in sight.** A companion only stands where its whole body, hat included, shows: below the
 menu bar, or below a taskbar at the top, or else the screen's first row (`World::ceiling`). That is
@@ -748,11 +870,12 @@ whoever is on a window may go up and come down again.) One with room for its bod
 sleeps there without the cap.
 
 **While it falls** a window can catch it: one dragged in under it, one that comes up from below, or the next one down
-when the one it was falling to is closed or moved (`fallOn` in `engine/travel.js`).
+when the one it was falling to is closed or moved (`fallOn` in `engine/travel.js`), as long as it would be seen there (Dropped by hand, above).
 
 **A Dock or taskbar that hides itself** is a place to stand while it shows, as wide as it is drawn: it catches who falls
 onto it, takes up who stands at the screen's bottom edge there, and brings them down again as it goes (surfaces of the kind
-`bar` in `system/mod.rs`). On a Mac this needs the Accessibility permission, without which macOS doesn't say where such a Dock is.
+`bar` in `system/mod.rs`), also when it turns round halfway. While a Dock gets wider and narrower under the pointer (it magnifies its icons), whoever
+stands on it stays where they are. On a Mac this needs the Accessibility permission, without which macOS doesn't say where such a Dock is.
 Known limit on Windows: with another display right below or beside it (on the side the taskbar hides to), a hidden taskbar
 counts as that display's, since most of it lies there: companions there are hidden behind a strip as high as the taskbar that nobody sees.
 
@@ -872,21 +995,50 @@ another or the switch is off. Companions' own app pays about 0.2 to 0.5 % of a c
 quiet page and about 1 % with a message every 2 s. A real app's page is bigger than the test
 chat: a read is cut short at 300 elements, and the app's cost may be larger.
 
+**A page with a very long list** (Windows). "Which of its rows are on screen" is one call in which the browser looks at every row,
+and nobody can cut it short: with 20,000 rows it took a fifth of a second alone, and up to 0.8 seconds with what the rows hold.
+So what is more than 100 pixels high is first asked for its ends and, when they lie more than ten views apart, for a few of its first
+(`system/long.rs`): how far those go says about how many there are. From a thousand on only the row at a point is asked for, and
+from there one after the other to both sides, some thirty short calls however long the list is. It takes them to be in order:
+where they aren't, it finds less, never something wrong, and what it couldn't look into is kept free. What a page's parts hold is
+remembered from one read to the next, so the first one asks more: some 190 calls for a busy page and 130 later, where it was 115
+(counted on 46 recorded pages, the one in the middle; not measured). A read that its time cuts short is followed by another soon,
+twice in a row at most (`Cut`).
+Links and buttons alone are read with their words. Whatever is shorter than 100 pixels and
+holds a great many all the same costs one long call, once; after a second Windows gives up on it. A read waits for the call it is
+in: where the windows are is followed meanwhile (another thread), the taskbar and the desktop's icons are looked at after it.
+
 **On a Mac** the same comes through the Accessibility API (`system/macos/apps/`), which needs
 the Accessibility permission (System Settings > Privacy & Security > Accessibility). Without it
 nothing is read; granted while the app runs, the reading starts within a second, and revoked, it
 stops and everything found is forgotten. It reads roles, subroles, frames, character ranges and
 where lines are drawn: never values, titles, names, descriptions, selected text, the text
-itself, URLs or file names, and nothing of password fields. Only windows that are on screen are
+itself or addresses, and nothing of password fields. There is one exception, which the person allows apart from this:
+which files the icons on the desktop stand for (The pictures on the desktop, below). Only windows that are on screen are
 read (the window list decides: Accessibility also lists windows in Stage Manager's other stages
 and other Spaces), the foreground one first. A window in front, or one behind it that shows at least a third, is read
 whole: at most 1,500 elements, 30 ms at a time, 150 ms in all; until a read is done the last one counts. Of the others only
 the fields are looked for. A window whose frame Accessibility tells differently from the window list (it moves, or it is
 a thumbnail of Stage Manager's) has no places until both agree.
 
+- **The pictures on the desktop** (`pictures.rs`, `address.rs`, `head.rs`, `desktop_folder.rs`), once the person allowed the app the files there, and
+  only while Finder shows previews. With each look at the desktop (every 10 s at most) Finder is asked for the address of the file that
+  an icon stands for, of up to 200 icons on a screen. It has the numbers of the disk and of the file in it and no name (seen on macOS
+  26); a stack has none. Folders and disks are told by the address alone and passed over, and so is every file on another disk than the
+  desktop folder's: no other disk is asked for anything. Of the rest that one disk says the path, and only a PNG or JPEG right in the
+  desktop folder is looked at. Address and path serve for this look and are forgotten then: they are never kept, written to a log or the
+  settings, or given to a page. Of the pictures the app looks at the kind of file, its number and
+  its times. A link isn't followed, and a file whose bytes are only in iCloud stays there: it isn't opened, and the thread has macOS
+  refuse whatever would fetch one (`setiopolicy_np`). A file that is new or has changed is opened once, and its head is read: 16 KB, or
+  up to 256 KB where the size comes later. From that the app takes width, height and which way up, with a small reader of its own
+  (`head.rs`) and not with macOS's: anybody can have made a file that lies on a desktop, and here nobody clicked on it. Kept in
+  memory are the proportions, and the file's number and times. The picture itself is neither decoded nor shown, and nothing leaves the
+  Mac. All of it is on a thread that nobody waits for: until it knows something, or when a disk doesn't answer, an icon has the place
+  it always had.
 - **Web pages** (`page.rs`). The walk through a window never steps into a web area (a page). WebKit's pages are read
   apart from it, for the window in front: one call finds the elements on screen, one more for each tells what it is, where
-  it is and what holds it, at most 300 elements or 200 ms, at most once a second. A page that told nothing yet is asked
+  it is and what holds it, at most 900 elements or 200 ms, at most once a second. Of a page with more on screen the first 840 and
+  the last 60 are read: a bar along the bottom often comes last. A page that told nothing yet is asked
   again after 1, 2 and 4 seconds. WebKit doesn't say when a page scrolls, so three of its elements, from its beginning,
   middle and end, are looked at every quarter of a second while a companion is on the page or the page moves, else once
   a second; the places go while it moves, and after a single jump it is read again as soon as it holds still. When it
@@ -929,9 +1081,12 @@ a thumbnail of Stage Manager's) has no places until both agree.
   while nobody is on screen or everything is paused, and an app that doesn't answer within a
   quarter of a second is left alone for a while. Apps whose text is read say when it changes
   (typing, scrolling), and it is read again within 100 ms; otherwise the foreground window's text
-  gets a glance (two calls) every quarter of a second. The Dock's frame is looked at once a
-  second while it hides itself (at once when it says it shows or hides, every 50 ms while it
-  slides). Whether the desktop's icons show, the window list tells on each display with every look at the windows:
+  gets a glance (two calls) every quarter of a second. The frame of a Dock that hides itself is looked at every 50 ms while the
+  pointer is near its side of a screen (as deep as the Dock, and 40 points more) and until it is away again, also on battery, and first
+  in each pass; else once a second, for what brings it out without the pointer (at once when it says it shows or hides). The pointer's place
+  is asked by the watcher, which looks at the input 20 times a second anyway, and only while there is such a Dock. In the 0.7 s after the pointer
+  came closer or went away, and while the Dock slides, what takes long waits: pages, windows and the desktop's icons (`Pace` in `dock.rs`), and then not again for as long.
+  Whether the desktop's icons show, the window list tells on each display with every look at the windows:
   Finder's window for them is there, and not Stage Manager's over it (seen on macOS 26; on a macOS where that window
   never shows up, icons that Stage Manager's setting hides count as hidden all the time). The settings are read
   every two seconds, while the list has icons that may show. The icons themselves are read the moment they come into view
@@ -941,8 +1096,9 @@ a thumbnail of Stage Manager's) has no places until both agree.
   the reading, 4.2 % without: within the noise; the overlays' drawing is the rest), no memory that
   shows, and no calls at all while nobody is on screen. 110 to 140 calls in 10 s with that document in front
   (20 to 30 ms of waiting on apps), 15 to 25 with only a full-screen terminal (the Dock's frame
-  once a second, the window now and then); a window's first look takes 15 to 50 ms while the
-  connection to its app is made. The apps read pay little: TextEdit 0.2 to 0.4 % of a core (0
+  once a second with the pointer away from it, the window now and then); a window's first look takes 15 to 50 ms while the
+  connection to its app is made. Asking for the pointer takes about 10 µs and a look at the Dock's frame 35, 20 times a second at
+  most. The apps read pay little: TextEdit 0.2 to 0.4 % of a core (0
   without), Safari, and Chrome with its pages off, nothing that shows (their memory stays the same too), the Dock and
   Finder nothing that shows. A scrolled or typed text's seats come within about a tenth of a
   second.
@@ -1343,7 +1499,7 @@ Environment variables, all off by default:
   focus taken, and the pages of the apps in use never read). With `COMPANIONS_DEBUG=log` the
   `apps` lines also say per window what it shows of the web (`web`) and what its page cost
   (`page`: reads, calls, elements, whether cut short, spots), and in all (`page_reads`,
-  `page_calls`, `page_ms`).
+  `page_calls`, `page_ms`, and on Windows `page_longest_ms`, the longest single call).
   `COMPANIONS_DEBUG_APPS_ICONS=always` reads the desktop's icons even where windows cover them
   (tests on a desktop in use; on a Mac also while a setting hides them).
 - `COMPANIONS_DEBUG_AX_OFFER=<seconds>` (macOS): a companion offers the Accessibility permission
@@ -1794,6 +1950,40 @@ them. On Windows it was the same whether the window's own controls were asked ab
 `tests/live/electron.mjs` runs it and says how to do so on a computer of your own, `tests/live/electron-said.mjs` makes the
 table, and `tests/live-electron.test.mjs` tests that and the job. Electron is downloaded for the run and is in no `package.json`.
 
+## The bench for places in pages
+
+How many of the places in a web page are on a line that a person sees (`tests/lines/`, on a Mac, with the hidden test browser and the
+app's own rules):
+
+```sh
+node desktop/tests/lines/bench.mjs --out <folder>            # the made-up pages in tests/lines/pages/
+node desktop/tests/lines/bench.mjs --out <folder> <url>...   # any page that needs no signing in
+```
+
+Each page is opened in a hidden browser of 1400 by 900. Its elements are handed to the rules as macOS would tell them
+(`tree.mjs`: made from the browser's own accessibility tree, compared with what the reader got from the same browser through
+macOS), with the same first and last elements as the app reads and the same choice at the end. What lies at a point is answered as Chromium
+does it, first with a guess. A picture says what is drawn (`lines.mjs`): a line is where a row of pixels differs from the one
+above it along at least 24 pixels, in the same way; #ddd on white counts, a photo's noise and letters don't. A place is
+**on a line** when at least 70 % of it has one within 2 pixels. These numbers for each page and size (3 and 5):
+
+- the places companions go to on their own that are on a line, those by hand, and those that are only a guess;
+- the lines long enough for a companion, with room above, that have a place, and how often one stays that is let go right at such
+  a line (a few pixels above or below it, at three points along it);
+- over a grid of points, the companions let go there (the engine's own choice) that come down on a line; those that find no
+  place and fall to the screen's bottom are counted apart, and how far the others fell.
+
+`--out` writes a picture of each page with its places on it: green on a line, red on none, dotted a guess, a line without a place blue.
+`--kept <folder>` keeps the recorded pages, to try other rules on the very same ones.
+
+`tests/lines/check.mjs` is the test: it runs the made-up pages after the app's own tests on macOS and is red when one of them has
+a place where nothing is drawn, or fewer lines have one, or take who is let go at them, than before. `tests/lines.test.mjs` tests what counts as a line.
+`tests/lines/live.mjs` tries the real thing, on a Mac nobody works on: the made-up player in Chrome and in Safari, its queue opened over
+the page and closed again while the finder reads it. Three seconds after it opened nobody may choose a place it hides, and 12 seconds after it
+closed (Safari: 20) all are back; how long the browser took for a question is printed. `tests/lines/costs.mjs` measures there what
+companions sitting in a page cost: the calls a second with 1, 4 and 8 of them, on mains and on battery, in a page of 25 pictures that
+is still and in one that keeps changing, which may cost twice as much at most.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
@@ -1821,7 +2011,8 @@ table, and `tests/live-electron.test.mjs` tests that and the job. Electron is do
   `tests/offer.test.mjs`).
 - `app/settings.html`, `settings.js`, `settings.css`: the settings window's page.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
-  which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`).
+  which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
+  `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
 - `app/store.js`: every page's view of the settings store.
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
@@ -1853,8 +2044,8 @@ table, and `tests/live-electron.test.mjs` tests that and the job. Electron is do
   output, Applications, a read-only volume, translocation), moving it into Applications
   (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
   to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
-  for it, the offer). `src-tauri/Info.plist` (no
-  Dock icon, the app's languages) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
+  for it, the offer) and the one for the pictures on the desktop (`desktop_pictures.rs`). `src-tauri/Info.plist` (no
+  Dock icon, the app's languages, why it asks for the files on the desktop) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
 - `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one
   module per system behind the same functions (`mod.rs` documents them; `windows.rs` and
@@ -1869,7 +2060,8 @@ table, and `tests/live-electron.test.mjs` tests that and the job. Electron is do
   window counts as in front is shared (`spots::page_step`, `spots::Scroll`, `spots::join_page`,
   `Snapshot::web`). `macos/apps/`: the same through the Accessibility
   API (`ax.rs` the calls, `observe.rs` apps' notifications, `controls.rs` the walk and what each element is, `page.rs` web pages,
-  `text.rs` lines, `icons.rs` desktop icons, `dock.rs` the Dock's icons).
+  `text.rs` lines, `icons.rs` desktop icons, `pictures.rs`, `address.rs` and `head.rs` the proportions of the pictures among them, `dock.rs` the Dock's icons).
+  `macos/desktop_folder.rs`: whether the app may open the files on the desktop.
 - `src-tauri/src/cast.rs`: who is on screen and on which monitor, saving it, neighbours and
   wandering (pure, tested).
 - `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the pages switched
