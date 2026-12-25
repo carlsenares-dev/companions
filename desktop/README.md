@@ -1771,6 +1771,25 @@ to do so on a computer of your own, `tests/live/presses.mjs` says what is done, 
 `tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
 `tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
 
+### What an app made with Electron says about a screen reader
+
+Editors made with Electron ask it whether a screen reader is there (`app.accessibilitySupportEnabled`, and the event
+`accessibility-support-changed`) and work another way then. A measurement of what it answers while places are looked for in
+such an app's window: a small page of our own (`tests/live/electron/`) in the Electron that the newest VS Code has, which
+writes the answer down every second. For ten seconds nobody looks, then the app's own code does (the test
+`live_pages_off_on_and_off_again` in `src-tauri/src/system/tests.rs`), a minute with the page switched off, one with it on and
+one off again, and for ten more seconds nobody. By hand only:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=electron [-f commit=<all 40 digits>] [-f system=windows]
+```
+
+The table in the run's summary has for each part how often Electron said yes and from when on, what it told of by itself, what
+Chromium had switched on (`app.getAccessibilitySupportFeatures()`), how many places the window had and how often its page was
+read. The answer is a result, never a failure: red is only a run in which the page wasn't read, or something broke.
+`tests/live/electron.mjs` runs it and says how to do so on a computer of your own, `tests/live/electron-said.mjs` makes the
+table, and `tests/live-electron.test.mjs` tests that and the job. Electron is downloaded for the run and is in no `package.json`.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
