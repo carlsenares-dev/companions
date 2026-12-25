@@ -141,7 +141,7 @@ export default `
   & .columns > * + * { margin-top: var(--space-5); }
   & .line { flex-wrap: wrap; }
 }
-@media (pointer: coarse) { &.tree { --row-high: 48px; --row-low: 40px; --item-high: 48px; --control-low: 36px; --control-high: 40px; } & input[type="text"] { font-size: 16px; } }   /* (16: an iPhone zooms in at a field with smaller letters) */
+@media (pointer: coarse) { &.tree { --row-high: 48px; --row-low: 40px; --item-high: 48px; --control-low: 36px; --control-high: 40px; } & input:is([type="text"], [type="search"]) { font-size: 16px; } }   /* (16: an iPhone zooms in at a field with smaller letters) */
 @media (prefers-reduced-motion: reduce) { & * { transition: none !important; } }
 @media (forced-colors: active) {
   & .sw.on, & .kinds .on, & .item.lit, & .row.lit { forced-color-adjust: none; }

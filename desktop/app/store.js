@@ -7,7 +7,7 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // The runtime doesn't store the size or Alive; this does, under the desktop's own keys.
 
-export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen' };
+export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -186,6 +186,12 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.overFullScreen, String(Boolean(on)));
   }
 
+  // Whether the overlays draw in all of their screen's pixels (sharp.js). Off until somebody switches it on.
+  const extraSharp = () => cache.get(KEYS.extraSharp) === 'true';
+  function setExtraSharp(on) {
+    storage.set(KEYS.extraSharp, String(Boolean(on)));
+  }
+
   // Where companions go: `which` is 'icons', 'taskbar', 'apps' or 'byHand'; on until switched off.
   function placeOn(which) {
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
@@ -251,6 +257,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   return {
     storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
-    overFullScreen, setOverFullScreen, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

@@ -49,9 +49,10 @@
 //     and what was carried in part stays as it is. A color changed as a whole goes along in the pictures by itself (changeColor), and says nothing here.
 //
 // Which square is which: engine/play-paint.js knows it for each colored square of a picture, laid by itself into the companion as it was, picked
-// or not. What is new beside it (a horn, a tail) goes where the squares went that it touches, those of the same part first, if they all went the same
-// way, and nowhere when it wouldn't touch there what it touches on the companion. In a picture somebody turned over, or drew anew as something else,
-// nobody can say it, so it stays as it is ("unsure").
+// or not. A picture that is nearly a ready one says by that what somebody colored in it, also in a color of the companion: that is never changed.
+// And a row of its body of which most isn't in a picture is gone there. What is new beside it (a horn, a tail) goes where the squares went that it
+// touches, those of the same part first, if they all went the same way, and nowhere when it wouldn't touch there what it touches on the companion.
+// In a picture somebody turned over, or drew anew as something else, nobody can say it, so it stays as it is ("unsure").
 //
 // Ready arms and legs stand at the edge of its drawing, so a tail or a wider body moves them further out by itself, and what is colored under the body
 // moves the legs down. They go there in the pictures too, with whatever has moved them, unless something is in their way or they lie over the body: then
@@ -438,9 +439,9 @@ function colorsNow(was, is) {
 }
 
 // Where the squares of the companion as it was are in a picture of an animation, and whether that was worked out now: { its, isNew }.
-// its: null when nobody can say, else { left, top: the picture's first square, shows: its squares -> the color each had, ways: [{ goes: a square of the
-// companion -> the one in the picture, of: those of the picture that are some square of the companion -> that one }] }, more than one way where
-// nobody can say which of some rows is gone.
+// its: null when nobody can say, else { left, top: the picture's first square, shows: its squares -> the color each had, theirs: those of them that
+// somebody colored, as far as that can be told (coloredIn), ways: [{ goes: a square of the companion -> the one in the picture, of: those of the
+// picture that are some square of the companion -> that one }] }, more than one way where nobody can say which of some rows is gone.
 const LAID = 'my-000000000000';
 function pictureOf(was, { as, view }, art, shown) {
   const { found } = was, isFlying = as === 'fly' && was.source.kind === 'floats', letters = new Map();
@@ -515,14 +516,17 @@ function laidIn(was, isFlying, view, seen, colors) {
   if (!figure) return null;
   // (One that rests is laid in all the same: for another moment, and as wide in odd or even as it takes.)
   const { left, top, fits } = placeOfPicture(isFlying, seen, figure), art = seen[0].length % 2 === figure.wide % 2 ? seen : seen.map(row => row + EMPTY);
-  const one = { art, ms: 100 }, moment = fits ? { as: 'fly', pictures: [one, one] } : { as: 'idle', times: 1, pictures: [one] };
   if (!isStillIt(figure, { left, top }, art, colors)) return null;
-  const { design, left: refused } = layPlays(was.design(), [{ id: LAID, name: 'One', view, ...moment }], { colors });
-  if (refused.length) return null;
-  const [{ corner, w, ways }] = whichSquares(design, () => was.ready(view)), lowest = corner[1] - top;
-  const numberOf = ({ c, r }) => at(c, r - lowest), inPicture = i => at(left + i % w, top + Math.floor(i / w));
+  const layIn = rows => {
+    const one = { art: rows, ms: 100 }, moment = fits ? { as: 'fly', pictures: [one, one] } : { as: 'idle', times: 1, pictures: [one] };
+    const { design, left: refused } = layPlays(was.design(), [{ id: LAID, name: 'One', view, ...moment }], { colors });
+    return refused.length ? null : whichSquares(design, () => was.ready(view))[0];
+  };
+  const laid = layIn(art);
+  if (!laid) return null;
+  const { corner, w } = laid, lowest = corner[1] - top, numberOf = ({ c, r }) => at(c, r - lowest), inPicture = i => at(left + i % w, top + Math.floor(i / w));
   const shows = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[inPicture(r * w + c), colors[ch]]]))));
-  return { left, top, shows, ways: ways.map(from => {
+  const waysOf = ({ ways }) => ways.map(from => {
     const goes = new Map(), of = new Map(), far = (n, m) => Math.hypot(colOf(n) - colOf(m), rowOf(n) - rowOf(m));
     from.forEach((all, i) => {
       if (!all?.length) return;
@@ -532,8 +536,60 @@ function laidIn(was, isFlying, view, seen, colors) {
       if (its !== undefined) goes.set(its, n);
     });
     return { goes, of };
-  }) };
+  });
+  const ways = waysOf(laid), theirs = coloredIn(figure, shows, ways, was.ready(view), numberOf);
+  // (Without those that looked like one of its squares it's plain which is which.)
+  const again = ways.some(({ of }) => [...theirs].some(n => of.has(n))) && layIn(art.map((row, r) => [...row].map((ch, c) => (theirs.has(inPicture(r * w + c)) ? EMPTY : ch)).join('')));
+  return { left, top, shows, theirs, ways: (again ? waysOf(again) : ways).map(way => withoutGone(figure, way)) };
 }
+// What somebody colored by hand in a picture that is nearly a ready one: all that has another color there, also one of the companion's. (A pixel in the
+// color of a row that is missing in that picture looks like one of that row.) But not a row of the body or a limb that they moved: most of that is somewhere else.
+const ALIKE = 0.85;                                            // (as much of a ready picture has to be there: as in play-paint.js)
+function coloredIn({ squares, rows }, shows, ways, ready, numberOf) {
+  // (Nobody did where all of it is the companion's, each row of the body whole or not there. Another row than in a ready one of now can be
+  // missing: which one that is goes by what was colored on the companion since.)
+  const isAsBegun = ({ of }) => {
+    const there = new Map();
+    for (const m of of.values()) if (squares.get(m).part === 'body') there.set(rowOf(m), (there.get(rowOf(m)) ?? 0) + 1);
+    // (A shoe somebody colored like the trousers looks like the leg a row further down: then the lowest row of that leg is nowhere.)
+    const legs = new Map(), isThere = new Set(of.values());
+    for (const [m, { part, which }] of squares) if (part === 'legs') legs.set(which, [...(legs.get(which) ?? []), m]);
+    const hasFeet = [...legs.values()].every(leg => {
+      const foot = Math.max(...leg.map(rowOf));
+      return !leg.some(m => isThere.has(m)) || leg.every(m => rowOf(m) !== foot || isThere.has(m));
+    });
+    return of.size === shows.size && hasFeet && [...there].every(([r, many]) => many === ofBody({ squares, rows }, r).length);
+  };
+  if (ways.some(isAsBegun)) return new Set();
+  let its = null, least = Infinity;
+  for (const one of ready) {
+    const there = new Map([...one.squares.values()].map(q => [numberOf(q), one.colors[q.ch]])), gone = [...there].filter(([n, color]) => shows.get(n) !== color).length, others = gone + [...shows.keys()].filter(n => !there.has(n)).length;
+    if (others < least && others <= there.size * (1 - ALIKE)) [its, least] = [there, others];
+    if (!least) break;
+  }
+  if (!its || !least) return new Set();
+  const out = new Set([...shows.keys()].filter(n => shows.get(n) !== its.get(n))), sizeOf = ({ part, which }, r) => (part === 'body' ? ofBody({ squares, rows }, r).length : [...squares.values()].filter(q => q.part === part && q.which === which).length);
+  for (const { of } of ways) {
+    const pieces = new Map();                                  // a row of the body or a limb, and how far it went -> those squares of it, and one of the companion's
+    for (const n of out) {
+      if (!of.has(n)) continue;
+      const m = of.get(n), { part, which } = squares.get(m), key = `${part} ${part === 'body' ? rowOf(m) : which} ${n - m}`;
+      if (!pieces.has(key)) pieces.set(key, { m, all: [] });
+      pieces.get(key).all.push(n);
+    }
+    for (const { m, all } of pieces.values()) if (all.length > sizeOf(squares.get(m), rowOf(m)) * HALF) for (const n of all) out.delete(n);
+  }
+  return out;
+}
+// A row of the body of which most isn't in a picture is gone there: what looks like a square of it is one of another row, or somebody's own.
+function withoutGone(figure, { goes, of }) {
+  const isBody = m => figure.squares.get(m).part === 'body', there = new Map();
+  for (const m of of.values()) if (isBody(m)) there.set(rowOf(m), (there.get(rowOf(m)) ?? 0) + 1);
+  const gone = new Set([...there].filter(([r, many]) => many < ofBody(figure, r).length * HALF).map(([r]) => r));
+  for (const [n, m] of of) if (isBody(m) && gone.has(rowOf(m))) { of.delete(n); if (goes.get(m) === n) goes.delete(m); }
+  return { goes, of };
+}
+const ofBody = ({ squares, rows }, r) => rows.get(r).filter(m => squares.get(m).part === 'body');
 
 // ---------- what goes into an animation ----------
 // things: what was done, as seen from its view. looks: what is said of them in each picture (lookedAt), or null.
@@ -619,7 +675,7 @@ function limbsIn({ left, top, shows }, art, now, { limbs, way: on }, figure, { g
 }
 // thing -> { states: a square of it -> "has", "done", "goes", "theirs", "unsure" or "hidden", places: the one in the picture, near: whether it's
 // somewhere near, isGone: of what is gone, whether there is nothing where it was }
-function statesIn({ shows }, now, { things, way, ...change }, figure, where, limbs) {
+function statesIn({ shows, theirs }, now, { things, way, ...change }, figure, where, limbs) {
   const out = new Map(), taken = new Set(), went = wayOfBody(where.of, figure) - way;
   for (const thing of things) {
     // (What moves a limb goes where that was, and it lies over what is under it in its new place.)
@@ -628,7 +684,7 @@ function statesIn({ shows }, now, { things, way, ...change }, figure, where, lim
     for (const [n, { from, to, along, isOver }] of thing.squares) {
       const there = places.get(n), old = from?.color, wants = to?.color, [then, is] = [shows, now].map(colors => colors.get(there));
       const isAsItWas = () => (then === old && (is === old || is === along)) || ((isOver || isLeft(there)) && then === is && then === figure.squares.get(where.of.get(there))?.color);
-      const state = there === undefined ? 'unsure' : there === HIDDEN ? 'hidden' : is === wants ? (then === wants ? 'has' : 'done') : isAsItWas() ? 'goes' : 'theirs';
+      const state = there === undefined ? 'unsure' : there === HIDDEN ? 'hidden' : is === wants ? (then === wants ? 'has' : 'done') : isAsItWas() && !theirs.has(there) ? 'goes' : 'theirs';
       if (state === 'has') taken.add(there);
       states.set(n, state);
     }

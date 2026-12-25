@@ -1,4 +1,4 @@
-// new-frame: 73 checks, on the preview
+// new-frame: 101 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -39,6 +39,11 @@ await part('a slider that is pulled', async () => {
   me.press(input, 'pointerup'); await pause(60);
   check('let go of, it stands where the size is', `${input.value}, ${me.size()}`, input.value === '5' && me.size() === 8);
   await until(() => me.on('size').value === '5', 'the slider');
+  input.focus(); me.press(input, 'pointerdown'); me.pull(4); await pause(30);
+  me.runtime.setOptions({ size: 8 }); await pause(40);
+  const inHand = input.value;
+  me.press(input, 'pointerup'); await pause(60);
+  check('set elsewhere while it was held, it goes there once it’s let go of', `${inHand}, then ${input.value}`, inHand === '4' && input.value === '5' && me.focus() === 'size');
   me.on('level').focus();
   me.undo(); await until(() => me.told(), 'what was undone');
   check('one pull is one Undo, whatever it passed', `${me.size()}; ${me.told()}`, me.told() === words('frame.undone', { what: 'Size' }) && me.size() === start);
@@ -96,6 +101,20 @@ await part('a list that changes under the pointer', async () => {
   const order = others();
   await me.click(order.at(-1)); await pause(60);
   check('on a page too: whoever is switched on there doesn’t jump to the top', others(), others().join() === order.join());
+  // Where the browser opens a menu of its own, nobody hears of the button of the mouse coming up again.
+  me.panel.choose('clawd'); await pause(60);
+  me.press(me.on('roster:clawd'), 'pointerdown', { button: 2 });
+  me.runtime.setOptions({ companions: ['bit', 'ghost', 'clawd'] }); await pause(80);
+  const other = me.rows();
+  me.press(me.on('roster:clawd'), 'pointerdown'); me.press(me.on('roster:clawd'), 'contextmenu');
+  me.runtime.setOptions({ companions: ['bit', 'ghost', 'clawd', 'tux'] }); await pause(80);
+  check('a click for the browser’s own menu holds nothing up', `${other}; ${me.rows()}`, other.includes('ghost') && me.rows().includes('tux'));
+  me.press(me.on('roster:clawd'), 'pointerup');
+  // The page changes while something on it is held down (the host shows another companion's).
+  const gold = me.on('skin:gold');
+  me.press(gold, 'pointerdown'); me.panel.choose('bit'); await pause(40);
+  check('what is held down on one page is let go of on no other one’s', me.head(), me.head() === 'Bit' && !!me.on('skin:gold') && me.on('skin:gold') !== gold && !gold.isConnected);
+  me.press(me.on('skin:gold'), 'pointerup');
   me.runtime.setOptions({ companions: ['bit'] }); await pause(40);
 });
 
@@ -112,6 +131,18 @@ await part('writing in a field', async () => {
   const key = me.undo({}, field);
   await pause(40);
   check('⌘Z in it is the field’s own', `${key.defaultPrevented}, ${me.skin()}`, !key.defaultPrevented && me.skin() === 'blue');
+  const wrong = [];
+  for (const type of ['search', 'email', 'number', 'password']) { field.type = type; field.focus(); if (me.undo({}, field).defaultPrevented) wrong.push(type); await pause(30); }
+  check('whatever kind of field it is', wrong, !wrong.length && me.skin() === 'blue');
+  field.type = 'text';
+  // (The browser tells of the field that is left before the next one has the focus.)
+  const size = me.on('size').value;
+  field.dispatchEvent(new me.w.FocusEvent('focusout', { bubbles: true }));
+  me.runtime.setOptions({ size: 8 });
+  for (let i = 0; i < 5; i++) await null;
+  const meanwhile = me.on('size').value;
+  await pause(60);
+  check('while the focus is on its way to the next one nothing is drawn, and right after that it is', [size, meanwhile, me.on('size').value], meanwhile === size && me.on('size').value === '5');
   me.runtime.setOptions({ size: 5 });
 });
 
@@ -217,6 +248,11 @@ await part('files held over the menu', async () => {
   check('taken away again, nothing is left of it', me.head(), !me.one('.drop-here') && me.head() === 'Bit');
   drag('dragenter'); drag('drop'); await until(() => me.head() === STRINGS['made.entry'], 'Make your own');
   check('what is dropped comes to Make your own', me.head(), me.lit().join() === 'make' && !me.one('.drop-here'));
+  me.panel.openMake({ draw: true }); await until(() => me.on('start:from:picture') ?? me.one('.ed-start'), 'the editor’s first question');
+  drag('dragenter'); drag('dragover'); await pause(60);
+  check('over the editor’s first question it is a picture to begin with', me.one('.drop-here')?.textContent, me.one('.drop-here')?.textContent.includes(STRINGS['editor.picture.kinds']));
+  drag('dragleave'); await pause(40);
+  await me.click(me.one('.ed-back')); await me.gone();
 });
 
 await part('lost pictures', async () => {
@@ -246,7 +282,125 @@ await part('the lock, and where the host goes', async () => {
   me.panel.hide(); const hidden = !me.seen(me.one('.list')); me.panel.show(); await pause(40);
   check('and hide the menu and show it again', String(hidden), hidden && me.seen(me.one('.list')));
 });
+
+await part('a page that fails', async () => {
+  const { PAGES } = await me.load('/ui/menu/menu.js'), right = PAGES.one, { console: its } = me.w, { error } = its, told = [];
+  its.error = (...all) => told.push(all.map(String).join(' '));
+  try {
+    me.runtime.setOptions({ companions: ['bit', 'clawd'] });
+    PAGES.one = () => { throw new Error('made up'); };
+    me.panel.choose('bit'); await pause(60);
+    check('says so in its place, with another try, and the console says why', `${me.head()} ${told[0]}`, me.head() === STRINGS['made.no.failed'] && me.lit().join() === 'bit' && !!me.on('tryAgain') && !!told[0]?.includes('made up'));
+    await me.click('onscreen:clawd'); await pause(40);
+    const off = me.on('onscreen:clawd').getAttribute('aria-checked');
+    await me.click('everyone');
+    check('the side bar, its switches and the other pages go on', `${off}, ${me.head()}`, off === 'false' && me.head() === STRINGS.everyone && me.lit().join() === 'everyone' && !!me.one('.stage'));
+    me.panel.choose('bit'); await pause(40);
+    PAGES.one = right;
+    me.runtime.setOptions({ size: 6 }); await pause(60);
+    check('and with the next news it is there again', me.head(), me.head() === 'Bit' && !me.on('tryAgain'));
+    const { getOptions } = me.runtime;
+    let does = null;
+    PAGES.one = (place, its) => { does = its; return right(place, its); };
+    me.panel.refresh(); await pause(40);
+    me.runtime.setOptions({ companions: ['bit', 'my-000000000009'] }); await pause(40);
+    check('one the host lists before its design is here is no companion yet', `${getOptions().companions}; ${does.onScreen()}`, does.onScreen().join() === 'bit' && me.rows().join() === 'bit');
+  } finally { its.error = error; PAGES.one = right; me.runtime.setOptions({ size: 5, companions: ['bit'] }); }
+});
 me.close();
+
+// Its page with its card, where today's menu has Delete, too.
+async function withCards(me) {
+  const { PAGES } = await me.load('/ui/menu/menu.js'), { page } = await me.load('/ui/menu/page.js'), { part } = await me.load('/ui/menu/tree.js'), was = PAGES.one;
+  PAGES.one = (place, does) => {
+    const its = does.runtime.inspect.all[place.id], { mine, maker } = does.around;
+    return mine.isMade(place.id) ? page(place, does, { title: its.design.name, picture: { scene: 'close', cast: [place.id] } }, part({ key: 'card', me: its, facts: [], build: () => mine.card(its, maker) })) : was(place, does);
+  };
+}
+await part('one of one’s own that is deleted', async () => {
+  for (const [width, height] of [[1040, 752], [360, 640]]) {
+    me = await open([width, height]);
+    await withCards(me);
+    const isNarrow = width < 700, before = Object.keys(me.runtime.inspect.all), { setTimeout: later } = me.w;
+    me.panel.openMake({ draw: true }); await pause(80);
+    await me.click('start:noLegs'); await me.click('start:empty'); await me.body(); await me.canUse(); await me.click('use'); await me.gone();
+    const id = Object.keys(me.runtime.inspect.all).find(id => !before.includes(id));
+    // (An Undo stays for ten seconds. Here they pass sooner.)
+    me.w.setTimeout = (does, ms, ...all) => later.call(me.w, does, ms === 10000 ? 700 : ms, ...all);
+    me.runtime.setOptions({ companions: ['bit', id, 'clawd'] });
+    me.panel.choose(id); await pause(60);
+    const at = me.all('.them .row').findIndex(row => row.contains(me.on(`roster:${id}`)));
+    // (In the wide window with the mouse, in the narrow one with the keyboard.)
+    if (isNarrow) { me.on('made:delete').focus(); me.on('made:delete').click(); } else await me.click('made:delete');
+    await until(() => me.on(`undo:${id}`), 'its Undo'); await pause(60);
+    check(`at ${width}: its Undo is seen, ${isNarrow ? 'in the side bar' : 'in its place'}`, `${me.frame.dataset.pane}, ${me.all('.them .row').findIndex(row => row.classList.contains('gone'))}`,
+      me.seen(me.on(`undo:${id}`)) && me.all('.them .row').findIndex(row => row.classList.contains('gone')) === at && (isNarrow ? me.frame.dataset.pane === 'list' : me.head() === STRINGS.everyone));
+    // (It stays while the keyboard is on it.)
+    if (isNarrow) { check(`at ${width}: deleted with the keyboard, that is on its Undo`, me.focus(), me.focus() === `undo:${id}`); await pause(800); me.on('everyone').focus(); }
+    await until(() => !me.on(`undo:${id}`), 'the end of its Undo');
+    await me.click('onscreen:clawd'); await pause(40);
+    check(`at ${width}: once that is over, nothing is left of it, and the menu goes on`, `${me.rows()}; ${me.on('onscreen:clawd')?.getAttribute('aria-checked')}`, me.rows().join() === 'bit,clawd' && !me.one('.row.gone') && me.on('onscreen:clawd').getAttribute('aria-checked') === 'false');
+    me.undo(); await until(() => me.on('onscreen:clawd').getAttribute('aria-checked') === 'true', 'Clawd is back');
+    // Deleted somewhere else, while its page is open here.
+    await me.runtime.addDesign({ ...me.runtime.inspect.all.bit.design, id: 'my-000000000009', name: 'Moss' });
+    me.runtime.setOptions({ companions: ['bit', 'my-000000000009', 'clawd'] });
+    me.panel.choose('my-000000000009'); await pause(60);
+    const was = me.head();
+    me.runtime.removeDesign('my-000000000009'); await pause(80);
+    check(`at ${width}: one that goes elsewhere takes its page and its row with it`, `${was}, then ${me.head()}, ${me.rows()}`, was === 'Moss' && me.rows().join() === 'bit,clawd' && (isNarrow ? me.frame.dataset.pane === 'list' : me.head() === STRINGS.everyone) && me.frame.contains(me.d.activeElement));
+    me.panel.choose('bit'); await pause(60);
+    const others = () => me.all('[data-focus^="put:"]').map(node => node.dataset.focus.slice(4)), listed = others(), other = listed.findLast(id => id !== 'bit' && id !== 'clawd');
+    me.runtime.removeDesign(other); await pause(60);
+    check(`at ${width}: a page that had it in a list goes on without it`, `${other}; ${me.head()}, ${others()}`, me.head() === 'Bit' && others().join() === listed.filter(id => id !== other).join());
+    me.close();
+  }
+});
+
+await part('the page with the apps', async () => {
+  me = await open([1040, 752], { example: false });
+  const { mountSettings, PAGES } = await me.load('/ui/menu/menu.js'), { page } = await me.load('/ui/menu/page.js'), { btn, more } = await me.load('/ui/menu/parts.js');
+  const [{ createIconsMenu }, { readIcon }, { createDrawingMenu }, { createEditor }, { checkDesign }, { build }, { APPS, hasIcon, iconOf }] = await Promise.all(['/ui/app-icons.js', '/maker/app-icon/reader.js', '/ui/drawing.js', '/maker/editor/editor.js', '/maker/stage-check.js', '/maker/plans/free.js', '/tools/webkit/made-up-apps.js'].map(me.load));
+  PAGES.make = (place, does) => (place.step?.name === 'apps' ? page(place, does, { title: 'From an app', body: does.appsPlace }) : page(place, does, { title: place.step ? 'A step' : 'Make' },
+    btn('From an app', () => does.openApps(), { focus: 'made:app' }), more(does, { focus: 'dots', label: 'More', items: [['A step', () => does.into('make', { step: { name: 'copy' } })]] })));
+  me.panel.destroy(); await pause(40);
+  const root = me.d.querySelector('#settings'), { runtime, made, drafts } = me, apps = { list: async () => APPS, named: async file => APPS.find(({ files }) => files.includes(file)) ?? null,
+    async picture(id, size) { if (!hasIcon(id)) throw new Error('it has none'); return { width: size, height: size, data: iconOf(id, size) }; } };
+  const panel = mountSettings({ root, runtime, made, apps, appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build } });
+  const its = root.querySelector('.companions-menu'), one = selector => its.querySelector(selector), on = key => one(`[data-focus="${CSS.escape(key)}"]`), press = async key => { on(key).focus(); on(key).click(); await pause(60); };
+  const title = () => one('.page h1').textContent, focus = () => me.d.activeElement.dataset?.focus ?? '', body = () => one('.page > .body'), picked = name => until(() => one('.app-head h1')?.textContent === name && one('.app-way canvas'), `what ${name} becomes`);
+  await press('makeentry'); await press('dots');
+  one('.pop button').click(); await pause(60);
+  const step = title();
+  await press('back');
+  check('from a page that three dots led to, Back leads to them', `${step}, then ${title()} at ${focus()}`, step === 'A step' && title() === 'Make' && focus() === 'dots');
+  await press('made:app'); await until(() => one('.app-list .tile'), 'the apps');
+  check('its button leads there, and the keyboard is in the search', `${title()}, ${focus()}`, title() === 'From an app' && focus() === 'apps:find');
+  const find = on('apps:find');
+  runtime.setCompanion('bit', { skin: 'gold' });
+  find.value = 'mail'; find.dispatchEvent(new me.w.Event('input', { bubbles: true })); find.setSelectionRange(2, 2);
+  runtime.setOptions({ size: 6 }); await pause(60);
+  check('news leaves what is typed there, and the caret', [find.value, find.selectionStart], on('apps:find') === find && me.d.activeElement === find && find.value === 'mail' && find.selectionStart === 2);
+  check('⌘Z there is the field’s own', find.type, !me.undo({}, find).defaultPrevented);
+  find.value = ''; find.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(80);
+  body().scrollTop = 900; await pause(80);
+  const top = body().scrollTop, view = body().getBoundingClientRect(), tile = [...its.querySelectorAll('.app-list .tile')].find(node => { const at = node.getBoundingClientRect(); return at.top > view.top + 40 && at.bottom < view.bottom; });
+  (tile.matches('button') ? tile : tile.querySelector('button')).click(); await until(() => on('apps:other'), 'the one that was picked'); await pause(500);
+  on('apps:other').click(); await pause(80);
+  check('back from an app the list is where it was', [top, body().scrollTop], top > 0 && Math.abs(body().scrollTop - top) < 2);
+  await press('back');
+  check('and Back leads to its button', `${title()}, ${focus()}`, title() === 'Make' && focus() === 'made:app');
+  const drop = name => panel.takeFiles([new me.w.File(['x'], `${name}.app`)]), width = () => Math.round(one('.app-way').getBoundingClientRect().width);
+  await press('everyone'); drop('Copper Lantern'); await picked('Copper Lantern');
+  check('one that is dropped is there at once, as large as there is room', `${title()}, ${width()} px`, title() === 'From an app' && width() > 140);
+  await press('makeentry');
+  panel.openMake({ draw: true }); await until(() => one('.ed-start'), 'the editor');
+  drop('Hazel Drum'); await picked('Hazel Drum');
+  check('also when an editor was open', `${title()}, ${width()} px`, !one('.companion-maker') && title() === 'From an app' && width() > 140);
+  panel.hide(); panel.show(); await pause(40);
+  check('hidden and shown again, the menu is at what leads there', title(), title() === 'Make');
+  panel.destroy();
+  me.close();
+});
 
 await part('every size', async () => {
   for (const [width, height] of [[1040, 752], [760, 532], [699, 700], [360, 640]]) {
