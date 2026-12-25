@@ -34,6 +34,17 @@ export function armsKind({ kind, arms }) {
   if (kind !== 'art') return 'stick';                  // a plain block of a body (Clawd) has stick arms
   return !arms || arms.style === 'none' ? 'none' : arms.style === 'block' ? 'block' : 'stick';
 }
+// Which of its arms there are to see from the front, by the names a pose has for them: ['L', 'R'], one of them or neither. (One
+// can be drawn with nothing: the Lisp alien's left.)
+export function armsSeen(body) {
+  const kind = armsKind(body), { arms = {} } = body;
+  if (kind === 'none') return [];
+  return ['L', 'R'].filter(which => {
+    if (kind === 'stick') return !arms.only || arms.only[0].toUpperCase() === which;
+    const { missing, rows } = armOf(arms, which);
+    return !missing && (!rows || rows.some(row => /[^. ]/.test(row)));
+  });
+}
 // Whether anything is said about one arm alone.
 export const differ = arms => !!(arms && (arms.right || arms.only || arms.side));
 

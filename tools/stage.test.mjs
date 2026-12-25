@@ -218,6 +218,17 @@ test('its own thing with a friend brings that one along, who leaves again; witho
   });
 });
 
+test('file basketball brings one along that can take the other part', async t => {
+  for (const [id, key, friend] of [['terminal', 'basketball.throw', 'recycle-bin'], ['kasa-obake', 'basketball.catch', 'clawd']]) await t.test(id, async t => {
+    const { show, put, shown, until, last } = await open(t), came = new Set();
+    show.tour(false);
+    assert.ok(await shown(put(design(id))));
+    show.play(key, 99);
+    assert.ok(await until(() => { for (const c of show.runtime().inspect.cast) came.add(c.design.id); return last('played')?.call === 99; }, 3000));
+    assert.deepEqual([last('played').played, [...came]], [true, ['stage', friend]]);
+  });
+});
+
 test('a friend who comes late does not interrupt what was asked for since', async t => {
   let come;
   const slow = new Promise(done => { come = done; }), { show, put, shown, step, until, told } = await open(t, SIZES[0], { slow });
