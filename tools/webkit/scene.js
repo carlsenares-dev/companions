@@ -119,6 +119,12 @@ const PARTS = {
       const xs = view.them().map(me => Math.round(me.x));
       check('... and they stand in their places again', back && xs.toSorted((a, b) => a - b).join() === xs.join() && Math.abs(view.me('fox').x - x) < 20, { xs: xs.join(), x });
     }
+    const evil = () => view.them().filter(me => me.evil).map(me => me.design.id).join(), hunts = view.picture.play(null, 'evil');
+    const turned = await until(evil, 12000), who = evil(); await pause(800);
+    view.picture.halt();
+    const { reason } = await hunts;
+    let again = ''; for (let i = 0; i < 6; i++) { await pause(400); again ||= evil(); }
+    check('one turns evil, and is itself again as soon as that is ended', turned && reason === 'replaced' && !again, { who, reason, again });
     view.close();
   },
 
@@ -152,6 +158,12 @@ const PARTS = {
     const long = view.picture.play('bat', 'nap'); await pause(1500);
     view.picture.halt();
     check('ended from outside, it says that, and it stands', (await long).reason === 'replaced' && await until(() => view.me('bat')?.anchor && !view.me('bat').sleeping, 3000));
+    // Straight from a move that was ended to the parachutes, without another scene between.
+    const walk = view.picture.play('bat', 'near'); await pause(700);
+    view.picture.halt(); await walk;
+    const hangs = await view.shows(wants('chute', ['bat'])); await pause(500);
+    check('ended, and its parachutes at once: it hangs under one', hangs && view.me('bat').chute === 1 && view.me('bat').y < view.size()[1] - 18, { chute: view.me('bat').chute, y: view.me('bat').y });
+    await view.shows(wants('wide', ['bat']));
     const other = view.picture.play('bat', 'near'); await pause(500);
     const came = await view.shows(wants('close', ['fox']));
     check('another page in the middle of one', came && !(await other).played && view.them().length === 1, { said: said(view) });

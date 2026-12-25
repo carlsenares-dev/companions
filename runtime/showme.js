@@ -126,7 +126,7 @@ export function createShowMe(rt, source) {
   const partFor = (key, me) => (FIGHTS.has(key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : null);
 
-  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step } = {}) {
+  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended } = {}) {
     const turn = ++turns, before = new Map(rt.cast.map(m => [m, { held: m.held, member: !rt.visiting(m) }]));
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
@@ -155,7 +155,7 @@ export function createShowMe(rt, source) {
     if (!rt.started()) return no('paused');
     if (!here) return no('failed');                            // what plays it, a fight, a game or the sky windows, and they can't be had
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit });
-    return player.play({ me, partner, key, what, turn, before, puff, step });
+    return player.play({ me, partner, key, what, turn, before, puff, step, ended });
   }
 
   return {

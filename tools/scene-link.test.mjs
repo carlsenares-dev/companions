@@ -116,6 +116,25 @@ test('one that the frame refuses, or that fails there, is named too', async t =>
   assert.equal(states.at(-1), 'shown');
 });
 
+test('one that the check here refused is back as soon as its design is the one again that the frame has', async t => {
+  const { scene, begin, last, got, states, shown, pass } = open(t), bad = { ...FOX, refuse: true };
+  await begin(line(BIT, FOX));
+  scene.show(line(BIT, bad)); await shown();
+  assert.deepEqual([last('show').cast.map(({ id }) => id), states.at(-1)], [['bit'], 'shown without fox']);
+  const sent = got('design').length;
+  scene.show(line(BIT, FOX)); await shown();
+  assert.deepEqual([last('show').cast.map(({ id }) => id), states.at(-1), got('design').length - sent], [['bit', 'fox'], 'shown', 0]);
+});
+
+test('one that the frame refused stays missing, and what the others put on goes on without a new scene', async t => {
+  const { scene, begin, last, got, pass, say } = open(t);
+  await begin(line(BIT, FOX));
+  await say('refused', { id: 'fox', n: 1, text: 'no' });
+  const scenes = got('show').length;
+  scene.show({ ...line(BIT, FOX), cast: [one(BIT, { skin: 'gold' }), one(FOX)] }); await pass(200);
+  assert.deepEqual([got('show').length - scenes, last('wear').settings], [0, { skin: 'gold' }]);
+});
+
 test('a changed design goes out once more, the same one never', async t => {
   const { scene, begin, got, pass } = open(t);
   await begin(close(BIT));
@@ -168,6 +187,31 @@ test('a second move takes the place of the first; the first hears that', async t
   assert.deepEqual(answers, [['nap', 'replaced'], ['hook', null]]);
 });
 
+test('a move that is ended while it waits for its scene is never asked for', async t => {
+  const { scene, begin, got, shown, pass } = open(t);
+  await begin(close(BIT));
+  scene.show(close(FOX));
+  const answer = scene.play('fox', 'nap'); await pass(40);
+  scene.halt(); await shown(); await pass(100);
+  assert.equal(got('play').length, 0);
+  assert.deepEqual(await answer, { played: false, reason: 'replaced' });
+  const next = scene.play('fox', 'nap'); await pass(40);
+  assert.equal(got('play').length, 1, 'the one after that is');
+  scene.destroy(); await next;
+});
+
+test('... and the one that still plays in the frame, whose place it was to take, ends with it', async t => {
+  const { scene, begin, got, last, say, shown, pass } = open(t), wide = settings => ({ scene: 'wide', cast: [one(BIT, settings)], size: 5 });
+  await begin(wide());
+  const first = scene.play('bit', 'nap'); await pass(40);
+  scene.show({ ...wide(), size: 6 });                          // (it waits until the nap is over, or another move takes its place)
+  const second = scene.play('bit', 'hook'); await pass(20);
+  scene.halt(); await shown(); await pass(100);
+  assert.deepEqual([got('halt').length, got('play').length, (await second).reason], [1, 1, 'replaced']);
+  await say('played', { call: last('play').call, played: false, reason: 'replaced', moved: false });
+  assert.equal((await first).reason, 'replaced');
+});
+
 test('a move that can\'t be seen here says so and never goes out; without a frame that answers there is none', async t => {
   const { scene, begin, got, lost } = open(t);
   assert.equal((await scene.play('bit', 'nap')).reason, 'paused', 'nothing is there yet');
@@ -217,6 +261,39 @@ test('nobody sees it: it rests, and of all that was wanted meanwhile the newest 
   assert.deepEqual([got('show').length, last('show').scene], [3, 'line']);
   seen(false); await pass(40);
   assert.equal(last('rest').on, true, 'scrolled out of sight');
+});
+
+test('one that the frame refused is asked for once more with another scene, and not before', async t => {
+  const { scene, begin, got, last, say, shown, pass, states } = open(t), them = () => got('design').map(({ id }) => id), refuse = () => say('refused', { id: 'fox', n: last('design').n, text: 'its moves did not come' });
+  await begin(line(BIT)); scene.show(line(BIT, FOX)); await pass(120);
+  await refuse(); await shown({ missing: ['fox'] });
+  assert.deepEqual([them(), states.at(-1)], [['bit', 'fox'], 'shown without fox']);
+  scene.show({ ...line(BIT, FOX), size: 6 }); await shown({ missing: ['fox'] });
+  assert.deepEqual(them(), ['bit', 'fox'], 'another size is no reason to ask again');
+  scene.show(close(BIT)); await shown(); scene.show(close(FOX)); await shown();
+  assert.deepEqual([them(), states.at(-1)], [['bit', 'fox', 'fox'], 'shown']);
+  scene.show(close(BIT)); await shown(); scene.show(close(FOX)); await shown();
+  assert.equal(them().length, 3, 'it has it now');
+});
+
+test('another scene doesn\'t wait for one whose companions take long to come', async t => {
+  const { scene, begin, got, last, say, shown, pass, states } = open(t), scenes = () => got('show').map(({ cast }) => cast.map(({ id }) => id).join());
+  await begin(close(BIT));
+  scene.show(close(OWL)); await pass(200);
+  const late = last('show').call;
+  scene.show(close(OWL, { skin: 'gold' })); await pass(400);
+  assert.deepEqual(scenes(), ['bit', 'owl'], 'a skin does: it is the same scene');
+  scene.show(close(FOX)); await pass(200);
+  assert.deepEqual([scenes(), states.at(-1)], [['bit', 'owl', 'fox'], 'changing']);
+  await say('shown', { call: late, missing: [] });
+  assert.equal(states.at(-1), 'changing', 'the one nobody waits for any more');
+  await shown();
+  assert.equal(states.at(-1), 'shown');
+  scene.show(close(OWL)); await pass(40); scene.show(close(BIT)); await pass(300);
+  assert.deepEqual(scenes().slice(3), ['bit'], 'one that is gone before it went out isn\'t asked for');
+  for (const design of [OWL, FOX, OWL, FOX]) { scene.show(close(design)); await pass(20); }
+  await pass(300); await shown();
+  assert.deepEqual([scenes().at(-1), states.at(-1)], ['fox', 'shown'], 'one after the other quickly: the last one');
 });
 
 test('who is there is asked of the frame, and where the pointer is goes there', async t => {

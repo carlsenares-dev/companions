@@ -1061,7 +1061,8 @@ they still decide themselves.
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
   never brought here; `puff: true`: visitors go in a puff instead of walking off (the website in
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
-  its place with the companion's run token (the website's trip to a point its page chose).
+  its place with the companion's run token (the website's trip to a point its page chose); and `ended: () => boolean`: whether the host
+  has called it off while something still loaded for it, then it doesn't begin (`replaced`).
   For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
   else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:

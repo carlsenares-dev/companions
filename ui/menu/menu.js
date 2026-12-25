@@ -17,7 +17,6 @@ import { createChanges } from './changes.js';
 import { css } from './css/index.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
-import { inView } from './host-rows.js';
 import { createKnown } from './known.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
@@ -235,15 +234,11 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     does.go('one', { id });
     return true;
   }
-  // Settings, at one of its groups or at one of the host's rows, by its key: it's in view, open if it opens, and the focus is on it. Gives
-  // its element.
+  // Settings, at one of its parts: gives that part's element, in view.
   function openApp(section) {
-    if (section) place.fold(section, true);
     does.go('settings');
-    const part = section ? tree.querySelector(`[data-section="${CSS.escape(section)}"]`) : null, control = 'button, input, a[href]';
-    if (!part) return null;
-    inView(part, reveal);
-    (part.matches(control) ? part : part.querySelector(control))?.focus({ preventScroll: true });
+    const part = section ? tree.querySelector(`[data-section="${CSS.escape(section)}"]`) : null;
+    if (part) reveal(part);
     return part;
   }
   function openMake() { does.go('make'); around.mine.loadDeleted(); }

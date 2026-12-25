@@ -9,7 +9,6 @@ export default `
 & .btn.new { padding-inline-start: var(--space-2); color: var(--ink-2); }
 & .btn.undo { min-height: var(--control-low); padding-inline-start: var(--space-2); font-weight: var(--bold); }
 & .btn small { color: var(--ink-3); }
-& .btn.locked, & .btn.locked:hover { background: none; box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink-3); cursor: default; }
 & .link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-low); border-radius: var(--corner); font-weight: var(--bold); }
 & .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 & .done { display: inline-flex; align-items: center; gap: var(--space-2); }

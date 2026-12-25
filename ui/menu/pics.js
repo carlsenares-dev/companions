@@ -24,7 +24,6 @@ export const EVEN = {
   tile: { w: 104, h: 64, even: 3.5, above: 20 },
   small: { w: 84, h: 64, even: 3, above: 6 },
   made: { w: 80, h: 54, even: 2.5 },
-  who: { w: 48, h: 43, even: 2 },
 };
 // (A browser can be zoomed to a broken number of pixels a point: then they are a little larger or smaller, but sharp.)
 export const dots = () => Math.max(1, Math.round(globalThis.devicePixelRatio || 1));
