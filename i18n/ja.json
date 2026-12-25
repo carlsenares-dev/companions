@@ -380,6 +380,8 @@
   "action.bed": "ベッドで眠る",
   "action.party.host": "パーティーを開く",
   "action.party.join": "パーティーに参加する",
+  "action.basketball.throw": "ファイルバスケでシュート",
+  "action.basketball.catch": "ファイルバスケでキャッチ",
   "action.fight.duel": "ほかのなかまとバトル",
   "action.fight.evil": "悪者になることがある",
   "action.dance.bounce": "はずむ",

@@ -32,7 +32,7 @@
 // companions in it take part in nothing else (index.js: joins).
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { actionsFor, possible, can, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
@@ -76,6 +76,7 @@ export function createShowMe(rt) {
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
+      if (ownDance(me.design).includes(a.id)) continue;        // (it has only its switch: there is no step that shows it)
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
     if (home()) { add('home', null); add('out', null); }
