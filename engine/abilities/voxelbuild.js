@@ -25,7 +25,7 @@ const BUILDS = [
 ];
 
 export default {
-  label: 'Builds things',
+  label: 'Builds with little cubes',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);

@@ -16,7 +16,7 @@ import { tipsOf } from './kitsunebi.js';
 const GLINT = ['#FFFFFF', '#FFF3C4', '#FFD54A'];
 
 export default {
-  label: 'Nine tails',
+  label: 'Shows off its nine tails',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

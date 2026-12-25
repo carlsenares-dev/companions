@@ -13,7 +13,7 @@ const LEAN = 0.1;                // how far it leans into the way it rolls (radi
 const START = 300;               // ms to get up to speed
 
 export default {
-  label: 'On one wheel',
+  label: 'Rolls along on its wheel',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

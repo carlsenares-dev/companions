@@ -25,7 +25,7 @@ function readMark(me, x, y) {
 }
 
 export default {
-  label: 'Mark as read',
+  label: 'Marks it as read',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');

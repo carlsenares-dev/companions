@@ -35,7 +35,7 @@ export async function spinTo(g, face) {
 }
 
 export default {
-  label: 'Shows faces',
+  label: 'Turns round to show its other faces',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);

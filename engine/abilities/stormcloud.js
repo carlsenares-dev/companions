@@ -23,7 +23,7 @@ const HIGH = 34;                       // how high over the pest's surface the s
 const NEAR = [-7, 9];                  // where the first strikes land beside it, its pixels
 
 export default {
-  label: 'Storm cloud',
+  label: 'Calls down a storm',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), tempo = g.tempo ?? 1, a0 = carryAngle(me), dir = Math.sign(mite.x - me.x) || 1;

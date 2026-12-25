@@ -148,7 +148,7 @@ async function ketchup(g) {
 }
 
 export default {
-  label: 'Gets pushed',
+  label: 'Gets a push from a friend',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -198,7 +198,7 @@ async function shrug(g) {
 }
 
 export default {
-  label: 'Paints friends',
+  label: 'Paints a friend',
   async idle(g) {
     const me = g.me, p = me.pose, now = clockNow();
     if (me.idle && now < (me.paintAgain || 0)) return;    // it painted not long ago (asked to, a Show me, it paints again)

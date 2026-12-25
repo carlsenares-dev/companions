@@ -11,7 +11,7 @@ const SPEED = 15;                // its pixels a second
 const PULL = 46, DRAG = 4.2;     // how the wax swings: back to the middle, and to rest
 
 export default {
-  label: 'Wavy walk',
+  label: 'Walks, its wax slopping',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;
     let geo = ledge.geom();

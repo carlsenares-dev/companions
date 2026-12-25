@@ -35,7 +35,7 @@ function wisp(me, x, y, to = null) {
 }
 
 export default {
-  label: 'Tells future',
+  label: 'Speaks the oracle of Delphi',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

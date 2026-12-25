@@ -159,7 +159,7 @@ export async function everywhere([g, ...others]) {
 }
 
 export default {
-  label: 'All together',
+  label: 'Does it everywhere at once',
   async idle(g) {
     const me = g.me;
     standHere(me);

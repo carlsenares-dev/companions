@@ -10,7 +10,7 @@ import { drawIcon } from './badge.js';
 // Concise localized warnings need up to 31 font pixels, plus the cell's inset.
 const NARROW = 33, WIDE = 37;
 export default {
-  label: 'Fixes errors',
+  label: 'Fixes spreadsheet errors',
   async idle(g) {
     const me=g.me,p=me.pose;
     standHere(me); setShape(me,'normal','front');

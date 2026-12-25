@@ -206,7 +206,7 @@ export async function post(g, room) {
 }
 
 export default {
-  label: 'World tree',
+  label: 'Runs the post on the world tree',
   async idle(g) {
     const me = g.me;
     standHere(me);

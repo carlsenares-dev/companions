@@ -13,7 +13,7 @@ import { takeBow, putAway, swing, aimAt, drawBow, loose, fly, arrowTip, markOf, 
 import { moonOf, glint, flare } from './moonlight.js';
 
 export default {
-  label: 'Perfect shot',
+  label: 'A single perfect shot',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, dir = Math.sign(mite.x - me.x) || 1, light = moonOf(me);

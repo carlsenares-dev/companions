@@ -11,7 +11,7 @@ import { placeOn, settingOff, onSpot } from './footing.js';
 const LEFT = 3;                  // how much of it is still out when he gets there (his pixels)
 
 export default {
-  label: "Nose ride",
+  label: "Isn't going anywhere",
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

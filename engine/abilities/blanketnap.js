@@ -37,7 +37,7 @@ function blanketProp(me) {
 }
 
 export default {
-  label: 'Blanket nap',
+  label: 'Naps under its own knitted blanket',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {

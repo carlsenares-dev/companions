@@ -61,7 +61,7 @@ export async function pocket(g, statue, dir) {
 }
 
 export default {
-  label: 'Golden touch',
+  label: 'His golden touch',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, foe = mite.foe;
     let dir = Math.sign(mite.x - me.x) || me.face || 1;

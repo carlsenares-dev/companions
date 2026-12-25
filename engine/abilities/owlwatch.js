@@ -24,7 +24,7 @@ const tipOf = (me, stuck) => {
 };
 
 export default {
-  label: 'Owl on guard',
+  label: 'Naps while her owl keeps watch',
   sleep: {
     // Her z's rise from her helmet, on the side away from the owl.
     zeds: me => ({ x: me.x - 4 * me.s, y: me.y - (me.shape.bh + me.shape.leg - 3) * me.s }),

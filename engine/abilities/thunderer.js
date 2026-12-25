@@ -26,17 +26,19 @@ export const MOVES = [
   { id: 'thunderclap', move: thunderclap, near: 3, far: 1.2, duel: 2, reach: AFAR },
   { id: 'aegis', move: aegis, near: 2, far: 1.5, duel: 2, reach: AFAR },
   { id: 'stormcloud', move: stormcloud, near: 1, far: 1.4, duel: 2.5, reach: AFAR },
-  { id: 'eagle', move: eagle, label: 'Eagle strike', near: 0.9, far: 1.2, duel: 2.5, reach: AFAR },
+  { id: 'eagle', move: eagle, near: 0.9, far: 1.2, duel: 2.5, reach: AFAR },
   { id: 'pegasus', move: pegasus, near: 0.8, far: 1, duel: 2.5, reach: AFAR },
 ];
 const FAR = 30;
+// The summons' labels on its moves sheet.
+const SUMMONED = { eagle: 'Summons: his eagle', pegasus: 'Summons: Pegasus' };
 
 export default {
-  label: 'Thunder attacks',
+  label: 'Thunderbolts, storms and the aegis',
   range: 'far',
   moves: MOVES,
   // Each of its moves on its own (the gallery shows them all on its moves sheet): [label, attack(g, mite)].
-  showcase: MOVES.map(m => [m.label ?? m.move.label, m.move.attack]),
+  showcase: MOVES.map(m => [SUMMONED[m.id] || m.move.label, m.move.attack]),
   async attack(g, mite) {
     const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s;
     const m = weighted(MOVES, ({ id, near, far: off }) => (id === me.lastMove ? 0 : far ? off : near));

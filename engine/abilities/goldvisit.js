@@ -144,7 +144,7 @@ async function daydream(g) {
 }
 
 export default {
-  label: 'Wants more gold',
+  label: 'The leprechaun\'s gold',
   // Who it does this with (Show me brings him on screen when he isn't: runtime/showme.js).
   partners: ['leprechaun'],
   async idle(g) {

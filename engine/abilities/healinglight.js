@@ -74,7 +74,7 @@ async function bask(g) {
 }
 
 export default {
-  label: 'Heals friends',
+  label: 'Heals a friend with sunlight',
   async idle(g) {
     const me = g.me;
     standHere(me);

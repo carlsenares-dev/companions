@@ -79,7 +79,7 @@ const MOODS = {
 };
 
 export default {
-  label: 'Shows mood',
+  label: 'Shows its mood in letters',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

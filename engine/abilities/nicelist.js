@@ -58,7 +58,7 @@ function listProp(me, top, ground, out, room) {
   return L;
 }
 export default {
-  label: 'Checks list',
+  label: 'Checks his list',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

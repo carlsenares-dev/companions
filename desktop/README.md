@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
@@ -1372,7 +1372,7 @@ stands on the screen; it is there again after a restart, with its name and looks
 typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
 window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
 next start; and a change made just before Quit is saved. In the
-editor every animation to pick gets its picture, and one that is picked there ("Chases tail", for
+editor every animation to pick gets its picture, and one that is picked there ("Chases its tail", for
 "Now and then") is in the companion's file after "Use it", and is what the companion on the screen plays,
 to its end, when Show me asks for it; that companion is then deleted. A skin for Bit that is colored when the window closes, in
 the same moment, is on Bit's page as unfinished afterwards; where it can't be saved the window stays open and says so, and closes

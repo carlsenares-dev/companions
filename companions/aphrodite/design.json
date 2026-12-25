@@ -526,7 +526,7 @@
       }
     },
     "urania": {
-      "label": "Night sky",
+      "label": "Urania",
       "colors": {
         "j": "#FFFDF2",
         "H": "#EFE4BC",
@@ -673,7 +673,7 @@
       }
     },
     "areia": {
-      "label": "Warrior",
+      "label": "Areia",
       "colors": {
         "R": "#E0303C",
         "r": "#931A22",
@@ -802,7 +802,7 @@
       }
     },
     "turan": {
-      "label": "Purple",
+      "label": "Turan",
       "colors": {
         "j": "#EDB878",
         "H": "#C47E40",

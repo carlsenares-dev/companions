@@ -33,7 +33,7 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'Sea attacks',
+  label: 'Trident, waves and the creatures of the sea',
   range: 'far',
   moves: MOVES,
   // Each of its moves on its own, and the creatures once each (the gallery shows them all on its

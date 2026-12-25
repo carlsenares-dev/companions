@@ -50,7 +50,7 @@ export async function riseFromShrine(g) {
 const last = new WeakMap();       // when the gold last glinted, per sleeper
 
 export default {
-  label: 'Shrine nap',
+  label: 'Sleeps on his shrine',
   sleep: {
     zeds: me => (me.pose.variant === LOOK ? shrineAt(me, [14, 0]) : { x: me.x + me.face * 4 * me.s, y: me.y - 14 * me.s }),
     async fallAsleep(g) {

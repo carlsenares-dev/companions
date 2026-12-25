@@ -27,7 +27,7 @@ const THINGS = {
 const LILY = thing(['...P...', '.P.W.P.', 'PWPYPWP', '.PWWWP.', 'gGGGGGg'], { P: '#F7A6C8', W: '#FFF3F8', Y: '#F7D354', G: '#5FA84A', g: '#3F7E38' });
 
 export default {
-  label: 'Goes fishing',
+  label: 'His tail pulls things out of the water',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

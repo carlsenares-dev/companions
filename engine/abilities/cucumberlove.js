@@ -29,7 +29,7 @@ export async function eatSlices(g, slices) {
 }
 
 export default {
-  label: 'Eats cucumber',
+  label: 'Eats a cucumber, all but two slices',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

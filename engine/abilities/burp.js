@@ -28,7 +28,7 @@ export function paperBall(me, x, y, art = CRUMPLE) {
 export const mouthOf = me => ({ x: me.x, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s });
 
 export default {
-  label: 'Burps paper',
+  label: 'Burps up paper',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const geo = me.anchor && baseOf(me.anchor).geom();

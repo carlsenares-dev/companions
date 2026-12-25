@@ -51,7 +51,7 @@ function wheelOf(me, ledge, x) {
 }
 
 export default {
-  label: 'Hamster wheel',
+  label: 'Runs in its wheel',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, a = me.anchor, base = a && baseOf(a), q = base?.geom();
     if (!q) return;

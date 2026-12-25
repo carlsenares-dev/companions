@@ -270,6 +270,9 @@ function stillFree(E, me, spot) {
 // who took part, whether it tested anything (see above), and what to say about it, mostly why it didn't.
 const spotId = me => (me.dest || me.anchor) && (me.dest || me.anchor).ledge?.id;
 // `at`: where on its window it starts, 0 to 1.
+import { duelOn as duelNow } from '../../engine/duel.js';
+const before2 = new Map();
+const placeOf = p => p && `${p.ledge?.id ?? p.ledge?.kind}${p.ledge?.goesOnAs ? ' goes on as ' + p.ledge.goesOnAs.ledge.id : ''} dx ${Math.round(p.dx)} ${p.rest}${p.back ? ' back' : ''}, now ${JSON.stringify(p.ledge?.geom?.() && [Math.round(p.ledge.geom().x1), Math.round(p.ledge.geom().x2), p.ledge.geom().y])}`;
 export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5 }) {
   const errors = [], say = console.error, warn = console.warn;
   console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n').slice(0, 3).join(' | ') || String(x)).join(' '));
@@ -280,7 +283,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
   const walks = [];                      // from when to when it was under way, ms into the move
   const leaps = {};                      // how far each went sideways in one frame, at most, while it showed
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed') console.log(`LOST ${o.design.id} at ${Math.round(pretend.t)}: before ${before2.get(o)} || spot ${placeOf(spot)} || lines ${S.rt.inspect ? S.windows().map(w => [w.id, w.l, w.r, w.t].join(' ')).join(', ') : ''}`); if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };
@@ -295,6 +298,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     let under = false;
     const was = new Map();
     const busy = () => {
+      for (const o of cast) before2.set(o, `x ${Math.round(o.x)} y ${Math.round(o.y)} jump ${Math.round(o.jump)} moving ${o.moving} fall ${!!o.fall} dest [${placeOf(o.dest)}] anchor [${placeOf(o.anchor)}] along [${o.along?.id ?? o.along?.kind}${o.along?.goesOnAs ? ' goes on as ' + o.along.goesOnAs.ledge.id : ''}, there ${!!o.along?.geom?.()}] put [${o.put?.id}] doing ${duelNow()?.f.get(o)?.doing}`);
       for (const o of cast) {
         const { x } = o, shows = o.alpha > 0 && o.sink < 1 && !o.atHome, from = was.get(o);
         if (shows && from !== undefined) leaps[o.design.id] = Math.max(leaps[o.design.id] ?? 0, Math.abs(x - from));
@@ -340,7 +344,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
         case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else alone(); break; }
         case 'friend': { const o = friend(); if (o) await grab(o); else alone(); break; }
         case 'friendwin': { const o = friend(); if (o) lose(o); else alone(); break; }
-        case 'renamed': S.rename(when * 1000 % 2 < 1 ? 90 : -90); await run(LONGEST, () => { busy(); return over; }); break;
+        case 'renamed': console.log(`RENAMED at ${Math.round(pretend.t)}: ${cast.map(o => `${o.design.id} ${before2.get(o)}`).join(' // ')}`); S.rename(when * 1000 % 2 < 1 ? 90 : -90); await run(LONGEST, () => { busy(); return over; }); break;
         case 'clicked': rt.commands.run(me, async () => {}); break;
         case 'friendclicked': { const o = friend(); if (o) rt.commands.run(o, async () => {}); else alone(); break; }
         default: throw new Error('Unknown kind: ' + kind);

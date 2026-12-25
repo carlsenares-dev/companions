@@ -29,7 +29,7 @@ function appleProp(me) {
 }
 
 export default {
-  label: 'Golden apple',
+  label: 'An apple turns to gold',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;

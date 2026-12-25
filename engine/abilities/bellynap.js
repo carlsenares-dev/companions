@@ -7,7 +7,7 @@ import { setShape } from '../companion.js';
 import { flop, getUp } from './slide.js';
 
 export default {
-  label: 'Belly nap',
+  label: 'Naps on its belly',
   sleep: {
     // Its z's rise from its head, at the front.
     zeds: me => ({ x: me.x + me.face * (me.shape.bw / 2 - 2) * me.s, y: me.y - (me.shape.bh + 1) * me.s }),

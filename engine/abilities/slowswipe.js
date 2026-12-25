@@ -17,7 +17,7 @@ const NEAR = 9;                      // where the pest is when the claw comes do
 const STREAK = ['#FFFFFF', '#F3EDE2'];
 
 const swipe = {
-  label: 'Slow swipe',
+  label: 'A slow-motion swipe',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     const slow = duel ? 0.45 : 1, arm = dir > 0 ? 'armR' : 'armL', hand = () => handPoint(me, dir > 0 ? 'R' : 'L');
@@ -56,7 +56,7 @@ const swipe = {
 };
 
 const yawnAway = {
-  label: 'Big yawn',
+  label: 'A yawn that blows it away',
   async attack(g, mite) {
     const me = g.me, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     // It lets it come right up, not bothered in the least...
@@ -84,7 +84,7 @@ const yawnAway = {
 };
 
 export default {
-  label: 'Slow attacks',
+  label: 'A slow-motion swipe, or a yawn',
   range: 'near',
   moves: [
     { id: 'swipe', move: swipe, duel: 2 },

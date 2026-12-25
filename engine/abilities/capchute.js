@@ -22,7 +22,7 @@ const ABOVE = 22;                // how far above its feet the cap rides, its pi
 const backEnd = me => ({ x: me.x, y: me.y - 3 * me.s });
 
 export default {
-  label: 'Cap parachute',
+  label: 'Floats down under its cap',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s = me.s;

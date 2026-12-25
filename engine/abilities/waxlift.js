@@ -20,7 +20,7 @@ const heaped = k => (b, i) => {
 };
 
 export default {
-  label: 'Floats up',
+  label: 'Rises as its wax does',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

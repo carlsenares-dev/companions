@@ -23,7 +23,7 @@ export async function ruffle(g) {
 }
 
 export default {
-  label: 'On one leg',
+  label: 'Sleeps on one leg',
   sleep: {
     // Its z's rise from where its head is tucked in.
     zeds: me => { const at = pointOf(me, [4, (me.design.body.side.variants.tucked.head?.top ?? 2) + 1]); return { x: at.x + me.face * me.s, y: at.y - 2 * me.s }; },

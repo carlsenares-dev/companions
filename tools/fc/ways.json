@@ -1,0 +1,42 @@
+{
+ "cut": [
+  "fights.js",
+  " && clockNow() > (f.attack.stopAt ??= clockNow() + RUNS_OUT)) act.cut = true;",
+  ") act.cut = true;"
+ ],
+ "never": [
+  "fights.js",
+  " && clockNow() > (f.attack.stopAt ??= clockNow() + RUNS_OUT)) act.cut = true;",
+  " && false) act.cut = true;"
+ ],
+ "first": [
+  "fights.js",
+  "return { first: time[0], all: time[1], drawn: true };",
+  "return { first: 900, all: time[1], drawn: true };"
+ ],
+ "times": [
+  "fights.js",
+  "  if (time) return { first: time[0], all: time[1], drawn: true };\n",
+  ""
+ ],
+ "back": [
+  "fights.js",
+  "  await wait(rand(150, 350), g);\n  popBack",
+  "  await wait(rand(350, 650), g);\n  popBack"
+ ],
+ "pace": [
+  "fights.js",
+  "D.began || blow || T.drawn ? 1",
+  "D.began || blow ? 1"
+ ],
+ "half": [
+  "bodies.js",
+  "        dA = Math.min(dA, Math.max(0, roomA)); dB = Math.min(dB, Math.max(0, roomB));\n",
+  "        dA = Math.min(dA, Math.max(0, roomA));\n"
+ ],
+ "bodies": [
+  "bodies.js",
+  "        dA = Math.min(dA, Math.max(0, roomA)); dB = Math.min(dB, Math.max(0, roomB));\n",
+  ""
+ ]
+}

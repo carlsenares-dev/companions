@@ -20,7 +20,7 @@ function under(me, look) {
 function out(me) { me.pose.variant = null; setShape(me, 'normal', 'front'); snapShape(me); }
 
 export default {
-  label: 'Lightning nap',
+  label: 'Wakes up by lightning',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 14 * me.s }),
     async fallAsleep(g) {

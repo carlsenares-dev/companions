@@ -96,7 +96,7 @@ export async function weepOver(gP, gF) {
 }
 
 export default {
-  label: 'Healing tears',
+  label: 'Its tears heal a friend',
   async idle(g) {
     const me = g.me, s = me.s;
     const near = cast.filter(o => o !== me && o.alpha > 0 && o.anchor && !o.sleeping && !o.held && !o.atHome && !o.evil

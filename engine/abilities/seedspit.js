@@ -22,28 +22,32 @@ import { light, flare, faceOf } from './candlelight.js';
 
 // A pumpkin seed: a little cream oval, its (0, 0) at its middle.
 export const SEED = [[-1, 0, '#FBF1D6'], [0, 0, '#FBF1D6'], [1, 0, '#E6D3A2'], [0, 1, '#E6D3A2']];
+// In a duel, from as far off as the other is, a little one can't be seen: a fat one.
+const FAT = [[-1, -1, '#FFFBEA'], [0, -1, '#FFFBEA'], [1, -1, '#FBF1D6'], [-2, 0, '#FFFBEA'], [-1, 0, '#FFFBEA'], [0, 0, '#FBF1D6'], [1, 0, '#FBF1D6'], [2, 0, '#E6D3A2'],
+  [-2, 1, '#FBF1D6'], [-1, 1, '#FBF1D6'], [0, 1, '#FBF1D6'], [1, 1, '#E6D3A2'], [2, 1, '#E6D3A2'], [-1, 2, '#E6D3A2'], [0, 2, '#E6D3A2'], [1, 2, '#C9B27A']];
+const seedFor = mite => (mite.foe ? FAT : SEED);
 const BITS = ['#F5891F', '#FBF1D6', '#FFC22E'];
 
 // Where a seed goes: at the pest (just above the ground), or the other in a duel.
 const target = (mite, s) => (mite.foe ? { x: mite.x, y: mite.y } : { x: mite.x, y: groundOf(mite) - 1.5 * s });
 
 // A seed flying (a prop in front of everyone).
-function seedProp(me, at) {
-  const o = { kind: 'seed', owner: me, x: at.x, y: at.y, alpha: 1, drawFront(now) { blit(SEED, o.x - me.s / 2, o.y - me.s, me.s, now, null); } };
+function seedProp(me, at, art) {
+  const o = { kind: 'seed', owner: me, x: at.x, y: at.y, alpha: 1, drawFront(now) { blit(art, o.x - me.s / 2, o.y - me.s, me.s, now, null); } };
   props.add(o);
   return o;
 }
 
 // A seed bounces off what it hit and falls away.
-function bounceOff(me, x, y, dir) {
+function bounceOff(me, x, y, dir, art) {
   const s = me.s;
-  fx.emit({ kind: 'sprite', art: SEED, x, y, vx: -dir * rand(8, 16) * s, vy: -rand(14, 22) * s, g: 90 * s, life: 650, scale: s });
+  fx.emit({ kind: 'sprite', art, x, y, vx: -dir * rand(8, 16) * s, vy: -rand(14, 22) * s, g: 90 * s, life: 650, scale: s });
   fx.burst(x, y, s, BITS, 3, 5, 0, 200);
 }
 
 // Ptoo: three seeds, one after another, each with a puff of its cheeks first.
 const spit = {
-  label: 'Seed spit',
+  label: 'Spits pumpkin seeds',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     let seed = null;
@@ -60,12 +64,13 @@ const spit = {
         me.rot = dir * 0.05;
         const from = faceOf(me), to = target(mite, s), far = Math.abs(to.x - from.x) / s;
         fx.burst(from.x + dir * s, from.y, s, BITS, 2, 4, 0, 160);
-        seed = seedProp(me, from);
+        seed = seedProp(me, from, seedFor(mite));
         await arc(g, seed, from, () => target(mite, s), clamp(far * 9, 200, 460), clamp(far * 0.12, 2, 7));
         props.delete(seed); seed = null;
         mite.hit = 1;
-        bounceOff(me, to.x, to.y, dir);
+        bounceOff(me, to.x, to.y, dir, seedFor(mite));
         me.rot = 0;
+        if (mite.missed || mite.connected) break;          // (in a duel: it struck or it didn't, and none after it does nothing)
         if (k < 2) { await wait(110, g); mite.hit = 0; }
       }
       killMite(mite);
@@ -80,11 +85,11 @@ const spit = {
 // A deep breath, its candle flaring white-hot, and a rattling spray of seven seeds in a fan.
 const SPRAY = 7, GAP = 85, FLIGHT = 230;
 const spray = {
-  label: 'Seed spray',
+  label: 'Sprays a fan of seeds',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     const candle = light(me, 'full');
-    const seeds = { kind: 'seeds', owner: me, list: [], drawFront(now) { for (const q of seeds.list) if (q.on) blit(SEED, q.x - s / 2, q.y - s, s, now, null); } };
+    const seeds = { kind: 'seeds', owner: me, list: [], drawFront(now) { for (const q of seeds.list) if (q.on) blit(seedFor(mite), q.x - s / 2, q.y - s, s, now, null); } };
     props.add(seeds);
     me.rotAround = 'feet';
     try {
@@ -105,12 +110,17 @@ const spray = {
         for (const q of seeds.list) {
           const t = (now - q.k * GAP) / FLIGHT;
           if (t < 0 || q.done) continue;
+          if (mite.missed) {                         // (the other got out of the way of the first: the rest fall short)
+            q.done = true;
+            if (q.on) { q.on = false; bounceOff(me, q.x, q.y, dir, seedFor(mite)); }
+            continue;
+          }
           if (!q.on) { q.on = true; fx.burst(from.x + dir * s, from.y, s, BITS, 1, 3, 0, 120); }
           if (t >= 1) {
             q.done = true; q.on = false;
             hits++;
             mite.hit = hits % 2;                       // each seed a blow of its own
-            bounceOff(me, to.x, to.y + q.spread * s, dir);
+            bounceOff(me, to.x, to.y + q.spread * s, dir, seedFor(mite));
             continue;
           }
           q.x = lerp(from.x, to.x, t); q.y = lerp(from.y, to.y + q.spread * s, t) - 4 * 2 * s * t * (1 - t);
@@ -138,7 +148,7 @@ function sameSurface(me, mite) {
 // Rolling right into it: tucked in, it rolls over, bowls it over with a bump, rolls on a little and
 // rocks to a stop.
 const roll = {
-  label: 'Pumpkin roll',
+  label: 'Bowls it over',
   async attack(g, mite) {
     if (!sameSurface(g.me, mite)) return spit.attack(g, mite);
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, ledge = baseOf(me.anchor);
@@ -165,7 +175,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Seed attacks',
+  label: 'Pumpkin seeds',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

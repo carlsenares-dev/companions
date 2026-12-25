@@ -101,7 +101,7 @@ const PLAYS = {
 };
 
 export default {
-  label: 'Shape games',
+  label: 'Plays at being what it is folded into',
   async idle(g) {
     const me = g.me;
     standHere(me);

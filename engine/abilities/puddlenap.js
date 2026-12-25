@@ -17,7 +17,7 @@ const sizeAt = (nap, now) => 0.8 + 2.4 * Math.max(0, Math.sin(((now - nap.t0) % 
 const highAt = (nap, now) => (Math.sin((now - nap.t0) / 1000 * 2.1) > 0 ? 4 : 3);
 
 export default {
-  label: 'Puddle nap',
+  label: 'Asleep as a puddle',
   sleep: {
     zeds: me => ({ x: me.x + 7 * me.s, y: me.y - 8 * me.s }),
     async fallAsleep(g) {

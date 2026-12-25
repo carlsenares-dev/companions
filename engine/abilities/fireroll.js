@@ -65,7 +65,7 @@ function trail(me, dx, dy, smoke = false) {
 }
 
 export default {
-  label: 'Fire roll',
+  label: 'Rolls in a blaze',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

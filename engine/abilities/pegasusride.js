@@ -111,7 +111,7 @@ export async function ride(gP, gR) {
 }
 
 export default {
-  label: 'Carries friend',
+  label: 'Gives a friend a ride through the air',
   partners: PARTNERS,
   async idle(g) {
     const me = g.me;

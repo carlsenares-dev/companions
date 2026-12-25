@@ -24,7 +24,7 @@ function follow(me, b) {
 }
 
 export default {
-  label: 'Watches bee',
+  label: 'Watches a bee go by',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

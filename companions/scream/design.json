@@ -330,7 +330,7 @@
       }
     },
     "print": {
-      "label": "Old print",
+      "label": "Black and white print",
       "colors": {
         "Y": "#F4F1E8",
         "y": "#FFFFFF",
@@ -346,7 +346,7 @@
       }
     },
     "candle": {
-      "label": "Night",
+      "label": "Night on the fjord",
       "colors": {
         "Y": "#A9C3E8",
         "y": "#D3E4FA",

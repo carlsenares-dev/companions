@@ -192,7 +192,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Catch me!',
+  label: 'Can\'t catch me!',
   async idle(g) {
     // With a friend standing about, now and then (less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), whenever one is free.

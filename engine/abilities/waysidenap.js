@@ -9,7 +9,7 @@ import { EMPTY, itemProp, onSurface } from './weapons.js';
 const naps = new WeakMap();
 const CLOAK = ['.PPPPp.', 'PPpPPPp', 'PpPPpPd', '.ppddp.'];
 export default {
-  label: 'Cloak nap',
+  label: 'Naps wrapped in his traveller\'s cloak',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 13 * me.s }),
     async fallAsleep(g) {

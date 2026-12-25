@@ -42,7 +42,7 @@ const DIRT = ['#8C7B6B', '#6E5F51', '#A89584'];
 const DEEP = ['#0B0910', '#1A1020'], GLOW = ['#E0304A', '#8A1428', '#FF7A4A'];
 
 export default {
-  label: 'Magic flower',
+  label: 'The narcissus',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = bloomOf(me);

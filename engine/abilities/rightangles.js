@@ -25,7 +25,7 @@ function turnAt(me, from, spot, end) {
 }
 
 export default {
-  label: 'Right angles',
+  label: 'Goes round corners in right angles',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

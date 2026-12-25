@@ -55,7 +55,7 @@ const turn = (g, from, to, ms) => animate(ms, g, t => {
 });
 
 export default {
-  label: 'Paper nap',
+  label: 'Naps under a sheet of paper',
   sleep: {
     // Its z's rise from its head, sticking out of the blanket.
     zeds: me => ({ x: me.x + (naps.get(me)?.dir ?? 1) * 8 * me.s, y: me.y - 10 * me.s }),

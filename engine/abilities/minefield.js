@@ -207,7 +207,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Hide-and-seek',
+  label: 'Plays hide and seek',
   async idle(g) {
     const me = g.me;
     standHere(me);

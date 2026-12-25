@@ -17,7 +17,7 @@ import { jingle } from './jingle.js';
 const SWAG = 8, SWAGS = 3;       // how wide each swag is (its pixels), and how many
 
 export default {
-  label: 'Hangs lights',
+  label: 'Strings up Christmas lights',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

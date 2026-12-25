@@ -11,7 +11,7 @@ import { setShape, pulse } from '../companion.js';
 import { formOf, smoke } from './shapeshift.js';
 
 export default {
-  label: 'Hides in wings',
+  label: 'Hides in its wings',
   async idle(g) {
     const me = g.me, p = me.pose, vampire = formOf(me) === 'vampire';
     setShape(me, 'normal', 'front');

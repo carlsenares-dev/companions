@@ -244,7 +244,7 @@ export async function meetFriend(g, gF) {
 }
 
 export default {
-  label: 'Stands tall',
+  label: 'Stands up tall to look dangerous',
   partners: ['panda'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.scaredAt ?? -Infinity) > AGAIN * gatherings().wait;
