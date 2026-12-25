@@ -5,7 +5,6 @@
 // `front`, `low` and `print` as measure() works them out; `fine` is `tall` on the edge itself. bare: there is none; at and wall: when it was drawn (by the runtime's clock and by the wall's), since: after how many losses.
 import { env, hash } from '../core.js';
 import { keeps } from '../lost.js';
-import { cut } from '../cover.js';
 
 // A half of a unit isn't always a whole pixel of the page: a box from (x1, y1) to (x2, y2) on the screen's own pixels.
 export function box(ctx, x1, y1, x2, y2) {
@@ -178,16 +177,11 @@ export function drawFeetRow(field, cast, deep = () => 1) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) if (heap.strip && !heap.strip.bare) for (const me of cast) {
-    if (me.behind?.length) cutFeet(ctx, field, heap, me, deep); else allFeet(ctx, field, heap, me, deep);
+    feet(ctx, field, heap, me, deep(me));
+    for (const baby of me.babies ?? []) feet(ctx, field, heap, baby.c, 1);
   }
   ctx.restore();
 }
-function allFeet(ctx, field, heap, me, deep) {
-  feet(ctx, field, heap, me, deep(me));
-  for (const baby of me.babies ?? []) feet(ctx, field, heap, baby.c, 1);
-}
-// The windows it is behind are in front of that row, too. (Apart from the rest: where nothing is cut, nothing is made for it in a frame.)
-const cutFeet = (ctx, field, heap, me, deep) => cut(me.behind, () => allFeet(ctx, field, heap, me, deep));
 function feet(ctx, field, heap, { y, rot, bbox }, rows) {
   const { S } = field;
   if (!bbox || Math.abs(y - heap.y) >= 1) return;

@@ -1,23 +1,13 @@
 // What the website's script has in the place of engine/skywindows.js (web/build.mjs puts it there): many visits end before
 // anybody goes by sky windows. The first who would sends for them and goes another way that once (engine/travel.js);
-// a Show me of them waits (runtime/showme.js). Where they can't be had, everybody goes by the other ways.
-import { clockNow } from '../engine/clock.js';
-import { bringer } from '../runtime/later.js';
+// a Show me of them waits (runtime/showme.js). Where they can't be had, everybody goes by the other ways, and a trip asks
+// again ten minutes later at the earliest.
+import { comesLater } from '../runtime/later.js';
 import { loadPart } from './designs.js';
 
-const AGAIN = 10 * 60000;                   // ms until a trip asks again after they couldn't be had
-let sky = null, failedAt = null;
-const load = bringer(async () => (sky ??= await loadPart('sky')), 'no sky windows');
-export async function bringSky() {
-  const here = !!sky || await load();
-  failedAt = here ? null : clockNow();
-  return here;
-}
-export function skyReady() {
-  if (!sky && (failedAt === null || clockNow() - failedAt >= AGAIN)) bringSky();
-  return !!sky;
-}
+const sky = comesLater(() => loadPart('sky'), 'no sky windows');
+export const bringSky = sky.bring, skyReady = sky.ready;
 // (Without them nobody is on such a trip. One that has no other way, or was told to go by them, hops there.)
-export const skyBusy = me => !!sky && sky.skyBusy(me);
-export const skyWindowsFit = (me, spot) => !!sky && sky.skyWindowsFit(me, spot);
-export const skyWindowsTo = async (...trip) => skyReady() && sky.skyWindowsTo(...trip);
+export const skyBusy = me => !!sky.code && sky.code.skyBusy(me);
+export const skyWindowsFit = (me, spot) => !!sky.code && sky.code.skyWindowsFit(me, spot);
+export const skyWindowsTo = async (...trip) => skyReady() && sky.code.skyWindowsTo(...trip);

@@ -34,18 +34,11 @@ export function footing(me) {
   } };
 }
 
-// Somebody a move has just taken off its feet (`moving`: carried, up on something, inside something), and who has it now, `by`.
-// The function this gives says whether the move still has it: until it's set down, or the host has put it in another place.
-export function holding(F, by) {
-  const { anchor, dest } = F, has = () => F.moving && F.anchor === anchor && F.dest === dest;
-  carries(by, F, has);
-  return has;
-}
-// `by` moves F along by hand, as long as has() says so and nothing else begins for either of them, whatever cuts this short:
-// as long F is behind the same windows as `by` (engine/cover.js).
-export function carries(by, F, has) {
-  const { gen } = F, its = by.gen;
-  F.carrier = { by, has: () => F.gen === gen && by.gen === its && has() };
+// Somebody a move has just taken off its feet (`moving`: carried, up on something, inside something). The function this
+// gives says whether the move still has it: until it's set down, or the host has put it in another place.
+export function holding(F) {
+  const { anchor, dest } = F;
+  return () => F.moving && F.anchor === anchor && F.dest === dest;
 }
 
 // Whether a surface is still where it was when this was called: ends a move that can't go along (asLongAs).

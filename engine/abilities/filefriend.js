@@ -59,7 +59,7 @@ export async function filed(gs) {
     const back = placeOn(baseOf(F.anchor), F.x, F.y);              // (where they stood)
     F.moving = true;
     // (It's over for both when somebody else puts them somewhere. As long as they're down in it, they go where it goes.)
-    const held = holding(F, me);
+    const held = holding(F);
     [g, gF] = asLongAs([g, gF], () => { if (held() && F.sink > 0) inside(); return out || held(); });
     pulse(F, 'squash');
     await wait(140, gF);

@@ -12,7 +12,6 @@ import { SEEN, meetsRound } from '../clickable.js';
 import { itemAt } from '../props.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { cut, drawnIn } from '../cover.js';
 
 const WIDE = 2 * FARTHEST, NONE = 1000;                                   // (columns from FARTHEST left of its middle; the top of one with nothing in it)
 // Things of its own with which somebody gets none: snow that settles on the ones asleep in it (snowdrift.js, snowcurl.js), and what has a lid.
@@ -69,11 +68,9 @@ export function createCaps({ kind: { caps: kind, colors } }) {
       if ((cap.px !== me.rig.px && !same(cap, me)) || (cap.lies && Math.abs(wall - cap.looked) >= kind.looks)) { look(me, cap); cap.looked = wall; }
       cap.px = me.rig.px;
       if (snows) { cap.dry = 0; if (!inside(me)) { cap.got += went; settle(me, cap); } } else { cap.dry += went; thaw(cap); }
-      if (cap.lies) { if (me.behind?.length) paintCut(me, cap, cast); else paint(me, cap, cast); }
+      if (cap.lies) paint(me, cap, cast);
     }
   }
-  // (Apart from the rest: where nothing is cut, nothing is made for it in a frame.)
-  const paintCut = (me, cap, cast) => cut(me.behind, () => paint(me, cap, cast), drawnIn(me));
 
   // ---------- its drawing, from above ----------
   // (Whatever changes about it, it gets new squares, also when they are the same ones again.)

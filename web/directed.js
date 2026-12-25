@@ -79,26 +79,28 @@ export async function goTo(page, id, way, { place, ...options }) {
 
 // ---------- a party ----------
 // Everybody dances from the first beat, without somebody setting up a speaker and lamps first, until the page ends it or its
-// time is up. The dancing is the engine's (engine/together.js).
+// time is up. The dancing is the engine's (engine/together.js), another part of the script, which the runtime brings. Until it's
+// here the party is on, but nobody is taken away from what they do; where it can't be had, it ends without anybody having danced.
 const BEAT = 500, SLOWEST = 2000, FASTEST = 300;      // ms from one beat to the next: usual, at most, at least
 const LASTS = 24000;                                  // ms of a party when the page doesn't say
 const NOBODY = 5000;                                  // ms without a single dancer after which it is over
 let current = null;                                   // the one that is on: { runtime, over, end }
 
 // party(page, { ms, beat }): resolves once the last one has stopped, to the ids of all who danced. One that is on goes on, and
-// this waits for its end. party(page, false) ends it.
+// this waits for its end. party(page, false) ends it; with none on, it brings what the next one needs (not in Still or Hidden,
+// where there is none).
 export function party(page, options) {
   const on = current?.runtime === page.runtime ? current : null;
-  if (options === false) on?.end();
+  if (options === false) { if (on) on.end(); else if (page.runtime.getOptions().alive) page.runtime.commands.bringTogether(); }
   else if (!on?.live()) return begin(page, options || {});
   return on ? on.over : Promise.resolve([]);
 }
 
-function begin({ runtime, dance, emit }, { ms, beat }) {
+function begin({ runtime, emit }, { ms, beat }) {
   const beatMs = Number.isFinite(beat) ? clamp(beat, FASTEST, SLOWEST) : BEAT, lasts = ms > 0 ? ms : LASTS;
   const dancing = new Set(), danced = new Set();
   const moving = () => runtime.getOptions().alive;           // (not in Still, which is also how less motion is wished for, nor in Hidden)
-  let live = true, first = null, seen = clockNow(), told;
+  let live = true, first = null, seen = clockNow(), told, dance = null;
   const over = new Promise(resolve => { told = resolve; });
   // What the dance needs to know of its party. (Nobody is its host: that one would play a speaker.)
   const music = { host: null, beatMs, live: () => live, beat: now => { const at = Math.max(0, now - first) / beatMs; return { n: Math.floor(at), f: at % 1 }; } };
@@ -127,9 +129,9 @@ function begin({ runtime, dance, emit }, { ms, beat }) {
   function frame() {
     if (!live) return;
     const now = clockNow(), guests = cast.filter(invited);
-    if (dancing.size) seen = now;
+    if (dancing.size || !dance) seen = now;
     if (!guests.length || now - seen > NOBODY || (first !== null && now - first >= lasts)) { end(); return; }
-    guests.filter(comes).forEach(join);
+    if (dance) guests.filter(comes).forEach(join);
   }
   function end() { live = false; finish(); }
   function finish() {
@@ -145,6 +147,6 @@ function begin({ runtime, dance, emit }, { ms, beat }) {
   const cut = () => { dancing.clear(); end(); };
   const offs = [runtime.on('frame', frame), runtime.on('destroy', cut), runtime.on('change', () => { if (!moving()) cut(); })];
   current = mine;
-  if (!moving()) cut();
+  if (moving()) runtime.commands.bringTogether().then(code => { dance = code?.dance ?? null; if (!dance) end(); }); else cut();
   return over;
 }

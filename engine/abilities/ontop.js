@@ -25,7 +25,7 @@ export function topAt(host, at) {
 // put (not carried, travelling or gone), so one sitting on it falls off when the host moves away.
 export function topLedge(host, at) {
   const base = host.anchor?.base || host.anchor?.ledge;
-  return { id: `top:${host.design.id}:${at}`, kind: 'top', host, ownerId: base?.ownerId ?? null, weight: 0,
+  return { id: `top:${host.design.id}:${at}`, kind: 'top', ownerId: base?.ownerId ?? null, weight: 0,
     geom: () => {
       if (!cast.includes(host) || host.held || host.moving || !host.anchor) return null;
       const q = topAt(host, at);

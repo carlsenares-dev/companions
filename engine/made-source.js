@@ -15,7 +15,8 @@
 //     "skins": [SKIN], or missing: those somebody made for it, in the order they came in,
 //     "plays": [PLAY], or missing: the animations somebody drew for it, in the order they came in,
 //     "follows": { letter: letter or limb }, or missing: for the pictures of all plays together,
-//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "travel", "idle", "no": [names] } }   only what a person chose
+//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "fly": id, "travel", "idle", "no": [names], "dance": [ids] } }
+//            only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
 //            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
 //              or missing (nothing is known of it), "head": { "cols": [c, c], "top": r } or missing }
@@ -38,13 +39,13 @@
 //            The letters that only a design has (the build step gives some to painted eyes) are never in it: another
 //            drawing has others
 //   "picks": beside a move's name, "walk", "sleep" and "attack" can have the id of a play, "fly" has nothing else, and "idle" can have
-//            both. One waits there, and nothing is wrong with the file: when no play has that id, when it's for another
-//            moment, and when it can't be laid in
+//            both. "dance" has only the ids of plays, those that are on: the ready dances are no picks. One waits there, and nothing is
+//            wrong with the file: when no play has that id, when it's for another moment, and when it can't be laid in
 //
-// How much there can be, and what becomes of the rest: MOST.skins skins, MOST.plays plays, MOST.idle names or ids in "idle". A play
-// comes whole or not at all, and of two with one id it's the first. What is too many, isn't right or isn't known is left out
-// alone, and as something is missing then, made-file.js locks the file: no version writes over what it can't read. So
-// what this one lets in has to open for good.
+// How much there can be, and what becomes of the rest: MOST.skins skins, MOST.plays plays, MOST.idle names or ids in "idle", and as many
+// ids in "dance". A play comes whole or not at all, and of two with one id it's the first. What is too many, isn't right or isn't
+// known is left out alone, and as something is missing then, made-file.js locks the file: no version writes over what it can't
+// read. So what this one lets in has to open for good.
 //
 // The drawing is as it was painted, with its limbs and eyes in it; "." is nothing.
 //
@@ -59,6 +60,7 @@ import { MADE_MOVES } from './made-moves.js';
 import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
 import { isMadeId } from './made-name.js';
 import { LIMBS, cleanOwnSkin, cleanPlay, followsOf, namesOf } from './own-file.js';
+import { MOMENTS, PICKED, SWITCHED } from './play-moments.js';
 
 export const FREE_BY = 1;
 export const KINDS = ['legs', 'noLegs', 'floats'];
@@ -203,9 +205,11 @@ function addedOf(part, json, art, colors) {
   return got && there[part](got) ? { how: 'added', ...got } : null;
 }
 
-// The places in "moves" that have one move, and those that have several. And those that can have an animation of its own:
-// "fly" has nothing else, since how one that floats goes by itself has no name.
-export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'], PLAYED = ['walk', 'fly', 'sleep', 'attack', 'idle'];
+// The places in "moves" that have one move, and those that have several. And those that can have an animation of its own, one
+// (PICKED) or several (SWITCHED): "fly" and "dance" have nothing else and are no places in "moves", since how one that floats goes
+// by itself has no name, and which of the ready dances it does is no pick.
+export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'], PLAYED = MOMENTS;
+const WITH_ONE = [...new Set([...ONE, ...PICKED])], WITH_SOME = [...new Set([...SOME, ...SWITCHED])];
 // Whether that place can have a move of this name.
 export const mayPick = (as, name) => (as === 'no' ? NAMES.actions.includes(name) : typeof name === 'string' && Object.hasOwn(MADE_MOVES, name) && MADE_MOVES[name].as.includes(as));
 // The id of an animation stays in any place that can have one, whether there is one with that id or not.
@@ -213,7 +217,7 @@ const mayStay = (as, name) => mayPick(as, name) || (PLAYED.includes(as) && isMad
 export function picksOf(json) {
   const picks = {};
   if (!isObject(json)) return picks;
-  for (const as of [...ONE, 'fly']) if (Object.hasOwn(json, as) && mayStay(as, json[as])) picks[as] = json[as];
-  for (const as of [...SOME, 'no']) if (Array.isArray(json[as])) picks[as] = [...new Set(listOf(json[as], 64))].filter(name => mayStay(as, name)).slice(0, as === 'no' ? 64 : MOST.idle);
+  for (const as of WITH_ONE) if (Object.hasOwn(json, as) && mayStay(as, json[as])) picks[as] = json[as];
+  for (const as of [...WITH_SOME, 'no']) if (Array.isArray(json[as])) picks[as] = [...new Set(listOf(json[as], 64))].filter(name => mayStay(as, name)).slice(0, as === 'no' ? 64 : MOST.idle);
   return picks;
 }

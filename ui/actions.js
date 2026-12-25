@@ -1,6 +1,5 @@
 // A companion's actions on its page: every action it can do as a switch (does it on its own or
-// not) with its Show me buttons, in six groups. Its attacks are with the pests and fights; parties
-// and games are actions like the rest. Show me's buttons come from the runtime (runtime.showMe:
+// not) with its Show me buttons, in six groups. Its attacks are with the pests and fights. Show me's buttons come from the runtime (runtime.showMe:
 // which keys a companion has, for which action, and who could be its partner); the menu has their
 // labels, and plays one through the host's showMe hook.
 import { actionsFor, can, ownIdle, ownTravel } from '../engine/catalog.js';
@@ -30,7 +29,7 @@ function showLabel(key) {
 }
 
 // The menu's model of a companion's actions: six groups of rows. A row is an action with its
-// switch, or something it always does (walking and hopping, going home) with only Show me, or a
+// switch, or something it always does (walking and hopping, file basketball, going home) with only Show me, or a
 // host's own row (extra: [{ group, label, sub, buttons: [{ label, title, run() }] }], the preview's
 // chat with Clawd). Its own ways and things come first; `only` marks those nobody else in
 // `everyone` can do.
@@ -38,7 +37,7 @@ export function menuOf(me, keys, extra = [], everyone = []) {
   const design = me.design, groups = Object.fromEntries(MENU_GROUPS.map(g => [g, []]));
   const keysOf = action => keys.filter(k => (k.action ?? null) === action);
   const loose = keysOf(null);
-  const walk = loose.filter(k => k.key === 'near' || k.key === 'far'), home = loose.filter(k => k.key === 'home' || k.key === 'out');
+  const walk = loose.filter(k => k.key === 'near' || k.key === 'far'), home = loose.filter(k => k.key === 'home' || k.key === 'out'), ball = loose.filter(k => k.key.startsWith('basketball.'));
   groups.travel.push({ id: 'walk', always: true, label: t('walksHops'), sub: [walkName(design), hopName(design)].filter(Boolean).join(' · '), keys: walk });
   const list = actionsFor(design);
   const others = new Set(everyone.filter(o => o !== me).flatMap(o => [...ownTravel(o.design), ...ownIdle(o.design)]));
@@ -50,6 +49,7 @@ export function menuOf(me, keys, extra = [], everyone = []) {
     const group = a.id === 'pests' || a.id.startsWith('fight.') ? 'fight' : a.group === 'together' ? 'games' : a.group;
     groups[group].push(row);
   }
+  if (ball.length) groups.games.push({ id: 'basketball', always: true, label: t('playsBasketball'), sub: '', keys: ball });
   if (home.length) groups.travel.push({ id: 'home', always: true, label: t('homeOut'), sub: '', keys: home });
   extra.forEach((x, i) => groups[MENU_GROUPS.includes(x.group) ? x.group : 'idle'].push({ id: `host:${i}`, always: true, label: x.label, sub: x.sub || '', keys: [], buttons: x.buttons || [] }));
   return MENU_GROUPS.map(key => ({ key, title: t('group.' + key), rows: groups[key] })).filter(g => g.rows.length);

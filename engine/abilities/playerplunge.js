@@ -62,7 +62,7 @@ export async function duckOff(g, duck) {
     if (friend) {
       const head = onHead(friend);
       await animate(430, g, t => { const to = head(); q.x = lerp(x, to.x, t); q.y = lerp(y, to.y, t); duck.hop = 4 * 11 * t * (1 - t); duck.rot = side * t * Math.PI * 2; });
-      Object.assign(duck, { owner: null, me: friend, at: head, hop: 0, rot: 0, on: friend, until: clockNow() + STAYS });
+      Object.assign(duck, { owner: null, at: head, hop: 0, rot: 0, on: friend, until: clockNow() + STAYS });
       delight(friend, -side);
       await animate(CHEERS + 250, g, () => {});
       return;
