@@ -21,14 +21,14 @@ import { free, sameSurface } from './company.js';
 const AGAIN = 4 * 60000;         // Domino gets a stalk at most once in this long (ms), at normal activity
 const NEAR = 170;                // how far it can throw one (its pixels)
 const GREEN = { stalk: '#8FC75F', joint: '#4C8F45', leaf: '#62AE52', light: '#9BD46C' };
-const TALL = 11;                 // the stalk, its pixels
+const TALL = 13;                 // the stalk, its pixels
 // Its leaves, from the top: where each sits on the stalk, and to which side.
-const LEAVES = [[10, 1], [9, -1], [7, 1], [6, -1], [4, 1]];
+const LEAVES = [[12, 1], [11, -1], [8, 1], [7, -1], [4, 1]];
 
-// The sprig, its lower end at (0, 0), with its first `gone` leaves off it and `eaten` of its stalk from the top.
-function sprig(gone, eaten) {
+// The sprig, its lower end at (0, 0), with its first `n` leaves gone.
+function sprig(gone) {
   const px = [];
-  for (let k = 0; k < TALL - eaten; k++) px.push([0, -k, k % 4 === 3 ? GREEN.joint : GREEN.stalk]);
+  for (let k = 0; k < TALL; k++) px.push([0, -k, k % 4 === 3 ? GREEN.joint : GREEN.stalk]);
   LEAVES.slice(gone).forEach(([k, side]) => {
     for (const [c, r, t] of [[1, 0, 'leaf'], [2, 0, 'leaf'], [2, -1, 'light'], [3, 0, 'leaf'], [3, -1, 'light'], [4, 1, 'leaf'], [4, 0, 'leaf']]) px.push([side * c, -k + r, GREEN[t]]);
   });
@@ -37,11 +37,11 @@ function sprig(gone, eaten) {
 
 // The sprig as a prop: held at at(), a point read as it's drawn, turned by `turn`.
 function sprigProp(me, at) {
-  const o = { kind: 'sprig', owner: me, gone: 0, eaten: 0, at, turn: 0, up: 0, alpha: 1, drawFront(now) {
+  const o = { kind: 'sprig', owner: me, gone: 0, at, turn: 0, up: 0, alpha: 1, drawFront(now) {
     const q = o.at(), ctx = env.ctx;
     ctx.save();
     ctx.translate(Math.round(q.x), Math.round(q.y + (1 - o.up) * 8 * me.s)); ctx.rotate(o.turn);
-    blit(sprig(o.gone, o.eaten), -me.s / 2, 0, me.s, now, null);
+    blit(sprig(o.gone), -me.s / 2, 0, me.s, now, null);
     ctx.restore();
   } };
   props.add(o);
@@ -70,11 +70,11 @@ async function nibble(g) {
   sitDown(me);
   await wait(320, g);
   const mouth = () => pointOf(me, me.design.body.mouths[0]);
-  const o = sprigProp(me, () => ({ x: me.x + 8 * s, y: me.y - 2 * s }));
+  const o = sprigProp(me, () => ({ x: me.x + 9 * s, y: me.y - 2 * s }));
   o.turn = 0.15;
   Object.assign(p, { armR: 0.5, armsFront: true, eyes: 'right' });
   await animate(280, g, t => { o.up = easeOut(t); });
-  fx.star(me.x + 7 * s, mouth().y - 8 * s, 380);
+  fx.star(me.x + 7 * s, mouth().y - 9 * s, 380);
   await wait(420, g);
   while (o.gone < LEAVES.length) {
     // The next leaf comes up to its mouth, the sprig held across like a flute...
@@ -95,7 +95,7 @@ async function nibble(g) {
   }
   // Nothing left but the stalk. It turns it round. Still nothing.
   const b = o.at(), t1 = o.turn;
-  await animate(260, g, t => { o.at = () => ({ x: lerp(b.x, me.x + 8 * s, easeOut(t)), y: lerp(b.y, me.y - 3 * s, easeOut(t)) }); o.turn = lerp(t1, 0.1, t); });
+  await animate(260, g, t => { o.at = () => ({ x: lerp(b.x, me.x + 9 * s, easeOut(t)), y: lerp(b.y, me.y - 3 * s, easeOut(t)) }); o.turn = lerp(t1, 0.1, t); });
   await wait(380, g);
   return o;
 }
@@ -111,7 +111,7 @@ async function toss(g, o, to, ms, high, spins) {
 async function alone(g) {
   const me = g.me, p = me.pose, s = me.s, o = await nibble(g);
   p.eyes = 'closed';
-  const x = me.x - 20 * s, y = me.y;
+  const x = me.x - 24 * s, y = me.y;
   await toss(g, o, () => ({ x, y }), 620, 13, -1.25);
   fx.burst(x, y, s, ['#E9E2D8', '#D8CFC2'], 4, 4, 0, 260);
   if (me.bbox) fx.heart(me.x, me.bbox.t - 2 * s, s);
@@ -131,10 +131,9 @@ export async function sharing(g, gF) {
     await wait(300, g);
     Object.assign(q, { armL: 'up', armR: 'up', eyes: 'up' });
     const mouth = () => pointOf(F, F.design.body.mouths?.[0] || [F.shapes.normal.bw / 2, F.shapes.normal.bh / 2]);
-    const held = () => ({ x: mouth().x, y: Math.min(F.y - F.s, mouth().y + (TALL - 1 - o.eaten) * F.s) });   // upright before it, its top at its mouth once it's short
-    await toss(g, o, held, 760, 16, 1);
+    await toss(g, o, () => ({ x: mouth().x, y: mouth().y + 9 * F.s }), 760, 16, 1);
     o.turn = 0;
-    o.at = held;
+    o.at = () => ({ x: mouth().x, y: mouth().y + 9 * F.s });
     // Domino sits down with it and crunches it up (any other friend just holds on to it, and thanks her).
     if (looks.sit && looks.chew) {
       Object.assign(q, { variant: 'sit', legs: 'none' });
@@ -151,7 +150,7 @@ export async function sharing(g, gF) {
         await wait(130, gF);
         if (looks.sit) q.variant = 'sit';
         q.eyes = 'closed';
-        o.eaten = Math.min(TALL, Math.round(TALL * (clockNow() - t0) / 2000));       // eaten from the top
+        o.up = 1 - 1.5 * (clockNow() - t0) / 2200;               // it goes down as it's eaten from the top
         await wait(210, gF);
       }
     })();

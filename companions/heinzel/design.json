@@ -6,66 +6,63 @@
   "body": {
     "kind": "art",
     "art": [
-      "......RR...",
-      "....LRRr...",
-      "....LRRRr..",
-      "...LRQQRr..",
-      "..LRRQQRRr.",
-      ".DDDDDDDDD.",
-      ".HSSSSSSSH.",
-      ".HSSSNSSSH.",
-      ".HPSNnNSPH.",
-      ".HHHHHHHHH.",
-      ".BIHHHHHIB.",
-      ".BBhHHHhBB.",
-      ".BAAhHhAAB.",
-      ".bAAAhAAAb."
+      "......RR....",
+      ".....LRRr...",
+      "....LRRRr...",
+      "....LRRRRr..",
+      "...LRRQQRr..",
+      "..LRRRQQRRr.",
+      ".DDDDDDDDDD.",
+      ".HSSSSSSSSH.",
+      ".HSSSNNSSSH.",
+      ".HPSSnnSSPH.",
+      ".HHHHHHHHHH.",
+      ".IHHHHHHHHI.",
+      ".BIHHHHHHIB.",
+      ".BBhHHHHhBB.",
+      ".BAAhHHhAAB.",
+      ".BAAAhhAAAB.",
+      ".bAAAAAAAAb."
     ],
     "palette": {
-      "R": "#D9382F",
-      "r": "#A62428",
-      "L": "#F2695A",
-      "D": "#8C1D24",
-      "Q": "#E9A13B",
-      "S": "#F6C9A2",
-      "s": "#E3AC84",
-      "N": "#F09A7C",
-      "n": "#D97C62",
-      "P": "#F2A48E",
-      "H": "#D5D8DE",
-      "h": "#A9AFBA",
-      "I": "#BEC3CC",
-      "m": "#7A3B34",
-      "B": "#3F6E9A",
-      "b": "#2C5278",
-      "A": "#A8703D",
-      "a": "#855429",
-      "W": "#E3B467",
-      "w": "#BC8A42",
-      "T": "#5B4A3E",
-      "X": "#A9B0BA",
-      "x": "#6F7787",
-      "K": "#9C6B3E"
+      "R": "#D9382F", "r": "#A62428", "L": "#F2695A", "D": "#8C1D24", "Q": "#E9A13B", "S": "#F6C9A2", "s": "#E3AC84", "N": "#F09A7C",
+      "n": "#D97C62", "P": "#F2A48E", "H": "#D5D8DE", "h": "#A9AFBA", "I": "#BEC3CC", "m": "#7A3B34", "B": "#3F6E9A", "b": "#2C5278",
+      "A": "#A8703D", "a": "#855429", "W": "#E3B467", "w": "#BC8A42", "T": "#5B4A3E", "X": "#A9B0BA", "x": "#6F7787", "K": "#9C6B3E"
     },
     "main": "R",
-    "paint": ["R", "r", "L", "D"],
-    "eyes": { "style": "bead", "at": [[3, 6], [7, 6]], "w": 1, "h": 2, "iris": "#2A1A16" },
+    "paint": [
+      "R",
+      "r",
+      "L",
+      "D"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [3, 7],
+        [8, 7]
+      ],
+      "w": 1,
+      "h": 2,
+      "iris": "#2A1A16"
+    },
     "arms": {
       "style": "block",
-      "row": 10,
+      "row": 11,
       "at": 1,
       "width": 2,
-      "length": 3,
-      "sleeve": 2,
+      "length": 4,
+      "sleeve": 3,
       "art": [
         "BB",
+        "Bb",
         "Bb",
         "SS"
       ]
     },
     "legs": {
       "style": "block",
-      "cols": [2, 6],
+      "cols": [2, 7],
       "width": 3,
       "length": 2,
       "footRows": 1,
@@ -78,199 +75,261 @@
         "WWw"
       ]
     },
-    "head": { "cols": [1, 9], "top": 0 },
-    "clothesRow": 10,
-    "hat": {
-      "letters": ["R", "r", "L", "D", "Q"],
-      "head": { "cols": [1, 9], "top": 6 }
+    "head": {
+      "cols": [1, 10],
+      "top": 0
     },
-    "mouths": [[5, 9]],
+    "clothesRow": 11,
+    "hat": {
+      "letters": [
+        "R",
+        "r",
+        "L",
+        "D",
+        "Q"
+      ],
+      "head": {
+        "cols": [1, 10],
+        "top": 7
+      }
+    },
+    "mouths": [
+      [6, 10]
+    ],
     "variants": {
       "oh": {
         "art": [
-          "......RR...",
-          "....LRRr...",
-          "....LRRRr..",
-          "...LRQQRr..",
-          "..LRRQQRRr.",
-          ".DDDDDDDDD.",
-          ".HSSSSSSSH.",
-          ".HSSSNSSSH.",
-          ".HPSNnNSPH.",
-          ".HHHHmHHHH.",
-          ".BIHHHHHIB.",
-          ".BBhHHHhBB.",
-          ".BAAhHhAAB.",
-          ".bAAAhAAAb."
+          "......RR....",
+          ".....LRRr...",
+          "....LRRRr...",
+          "....LRRRRr..",
+          "...LRRQQRr..",
+          "..LRRRQQRRr.",
+          ".DDDDDDDDDD.",
+          ".HSSSSSSSSH.",
+          ".HSSSNNSSSH.",
+          ".HPSSnnSSPH.",
+          ".HHHHmmHHHH.",
+          ".IHHHHHHHHI.",
+          ".BIHHHHHHIB.",
+          ".BBhHHHHhBB.",
+          ".BAAhHHhAAB.",
+          ".BAAAhhAAAB.",
+          ".bAAAAAAAAb."
         ]
       },
       "smile": {
         "art": [
-          "......RR...",
-          "....LRRr...",
-          "....LRRRr..",
-          "...LRQQRr..",
-          "..LRRQQRRr.",
-          ".DDDDDDDDD.",
-          ".HSSSSSSSH.",
-          ".HSSSNSSSH.",
-          ".HPSNnNSPH.",
-          ".HHHmmmHHH.",
-          ".BIHHHHHIB.",
-          ".BBhHHHhBB.",
-          ".BAAhHhAAB.",
-          ".bAAAhAAAb."
+          "......RR....",
+          ".....LRRr...",
+          "....LRRRr...",
+          "....LRRRRr..",
+          "...LRRQQRr..",
+          "..LRRRQQRRr.",
+          ".DDDDDDDDDD.",
+          ".HSSSSSSSSH.",
+          ".HSSSNNSSSH.",
+          ".HPSSnnSSPH.",
+          ".HHHmmmmHHH.",
+          ".IHHHHHHHHI.",
+          ".BIHHHHHHIB.",
+          ".BBhHHHHhBB.",
+          ".BAAhHHhAAB.",
+          ".BAAAhhAAAB.",
+          ".bAAAAAAAAb."
         ]
       },
       "capdown": {
         "art": [
-          "...........",
-          "...........",
-          "......RR...",
-          "....LRRr...",
-          "....LRRRr..",
-          "...LRQQRr..",
-          "..LRRQQRRr.",
-          ".DDDDDDDDD.",
-          ".HPSNnNSPH.",
-          ".HHHHHHHHH.",
-          ".BIHHHHHIB.",
-          ".BBhHHHhBB.",
-          ".BAAhHhAAB.",
-          ".bAAAhAAAb."
+          "............",
+          "............",
+          "......RR....",
+          ".....LRRr...",
+          "....LRRRr...",
+          "....LRRRRr..",
+          "...LRRQQRr..",
+          "..LRRRQQRRr.",
+          ".DDDDDDDDDD.",
+          ".HPSSnnSSPH.",
+          ".HHHHHHHHHH.",
+          ".IHHHHHHHHI.",
+          ".BIHHHHHHIB.",
+          ".BBhHHHHhBB.",
+          ".BAAhHHhAAB.",
+          ".BAAAhhAAAB.",
+          ".bAAAAAAAAb."
         ],
         "eyes": []
       },
       "bare": {
         "art": [
-          "...........",
-          "...........",
-          "...........",
-          "...........",
-          "...sSSSs...",
-          "..SSSSSSS..",
-          ".HSSSSSSSH.",
-          ".HSSSNSSSH.",
-          ".HPSNnNSPH.",
-          ".HHHHHHHHH.",
-          ".BIHHHHHIB.",
-          ".BBhHHHhBB.",
-          ".BAAhHhAAB.",
-          ".bAAAhAAAb."
+          "............",
+          "............",
+          "............",
+          "............",
+          "............",
+          "...sSSSSs...",
+          "..SSSSSSSS..",
+          ".HSSSSSSSSH.",
+          ".HSSSNNSSSH.",
+          ".HPSSnnSSPH.",
+          ".HHHHHHHHHH.",
+          ".IHHHHHHHHI.",
+          ".BIHHHHHHIB.",
+          ".BBhHHHHhBB.",
+          ".BAAhHHhAAB.",
+          ".BAAAhhAAAB.",
+          ".bAAAAAAAAb."
         ]
       }
     },
     "side": {
       "art": [
-        "..RR.......",
-        "..RRRr.....",
-        "...LRRr....",
-        "..LRQQRr...",
-        "..LRQQRRr..",
-        ".DDDDDDDDD.",
-        ".HHSSSSSS..",
-        ".HHSSSSSNN.",
-        ".HHSSPSSnN.",
-        ".HHHHHHHHH.",
-        ".BBIHHHHHH.",
-        ".BBBIHHHHh.",
-        ".BBBBhHHhA.",
-        ".bbbAAhhAA."
+        "..RR........",
+        "..RRRr......",
+        "...LRRRr....",
+        "...LRRRRr...",
+        "..LRQQRRRr..",
+        "..LRQQRRRRr.",
+        ".DDDDDDDDDD.",
+        ".HHSSSSSSS..",
+        ".HHSSSSSSNN.",
+        ".HHSSPSSSnN.",
+        ".HHHHHHHHHH.",
+        "..BIHHHHHHH.",
+        ".BBBIHHHHHH.",
+        ".BBBBhHHHHh.",
+        ".BBBBBhHHhA.",
+        ".BBBBAAhhAA.",
+        ".bbbAAAAAAA."
       ],
-      "eyes": [[6, 6]],
+      "eyes": [
+        [7, 7]
+      ],
       "legs": [2, 6],
       "armCol": 4,
-      "back": { "col": 1, "rows": [9, 12] },
-      "head": { "cols": [1, 9], "top": 0 },
-      "hat": {
-        "head": { "cols": [1, 9], "top": 6 }
+      "back": {
+        "col": 1,
+        "rows": [11, 15]
       },
-      "mouths": [[8, 9]],
+      "head": {
+        "cols": [1, 10],
+        "top": 0
+      },
+      "hat": {
+        "head": {
+          "cols": [1, 10],
+          "top": 7
+        }
+      },
+      "mouths": [
+        [9, 10]
+      ],
       "variants": {
         "oh": {
           "art": [
-            "..RR.......",
-            "..RRRr.....",
-            "...LRRr....",
-            "..LRQQRr...",
-            "..LRQQRRr..",
-            ".DDDDDDDDD.",
-            ".HHSSSSSS..",
-            ".HHSSSSSNN.",
-            ".HHSSPSSnN.",
-            ".HHHHHHHmm.",
-            ".BBIHHHHHH.",
-            ".BBBIHHHHh.",
-            ".BBBBhHHhA.",
-            ".bbbAAhhAA."
+            "..RR........",
+            "..RRRr......",
+            "...LRRRr....",
+            "...LRRRRr...",
+            "..LRQQRRRr..",
+            "..LRQQRRRRr.",
+            ".DDDDDDDDDD.",
+            ".HHSSSSSSS..",
+            ".HHSSSSSSNN.",
+            ".HHSSPSSSnN.",
+            ".HHHHHHHHmm.",
+            "..BIHHHHHHH.",
+            ".BBBIHHHHHH.",
+            ".BBBBhHHHHh.",
+            ".BBBBBhHHhA.",
+            ".BBBBAAhhAA.",
+            ".bbbAAAAAAA."
           ]
         },
         "smile": {
           "art": [
-            "..RR.......",
-            "..RRRr.....",
-            "...LRRr....",
-            "..LRQQRr...",
-            "..LRQQRRr..",
-            ".DDDDDDDDD.",
-            ".HHSSSSSS..",
-            ".HHSSSSSNN.",
-            ".HHSSPSSnN.",
-            ".HHHHHHmmm.",
-            ".BBIHHHHHH.",
-            ".BBBIHHHHh.",
-            ".BBBBhHHhA.",
-            ".bbbAAhhAA."
+            "..RR........",
+            "..RRRr......",
+            "...LRRRr....",
+            "...LRRRRr...",
+            "..LRQQRRRr..",
+            "..LRQQRRRRr.",
+            ".DDDDDDDDDD.",
+            ".HHSSSSSSS..",
+            ".HHSSSSSSNN.",
+            ".HHSSPSSSnN.",
+            ".HHHHHHmmmm.",
+            "..BIHHHHHHH.",
+            ".BBBIHHHHHH.",
+            ".BBBBhHHHHh.",
+            ".BBBBBhHHhA.",
+            ".BBBBAAhhAA.",
+            ".bbbAAAAAAA."
           ]
         },
         "capdown": {
           "art": [
-            "...........",
-            "...........",
-            "..RR.......",
-            "..RRRr.....",
-            "...LRRr....",
-            "..LRQQRr...",
-            "..LRQQRRr..",
-            ".DDDDDDDDD.",
-            ".HHSSPSSnN.",
-            ".HHHHHHHHH.",
-            ".BBIHHHHHH.",
-            ".BBBIHHHHh.",
-            ".BBBBhHHhA.",
-            ".bbbAAhhAA."
+            "............",
+            "............",
+            "..RR........",
+            "..RRRr......",
+            "...LRRRr....",
+            "...LRRRRr...",
+            "..LRQQRRRr..",
+            "..LRQQRRRRr.",
+            ".DDDDDDDDDD.",
+            ".HHSSPSSSnN.",
+            ".HHHHHHHHHH.",
+            "..BIHHHHHHH.",
+            ".BBBIHHHHHH.",
+            ".BBBBhHHHHh.",
+            ".BBBBBhHHhA.",
+            ".BBBBAAhhAA.",
+            ".bbbAAAAAAA."
           ],
           "eyes": []
         },
         "bare": {
           "art": [
-            "...........",
-            "...........",
-            "...........",
-            "...........",
-            "...sSSSs...",
-            "..SSSSSSS..",
-            ".HHSSSSSS..",
-            ".HHSSSSSNN.",
-            ".HHSSPSSnN.",
-            ".HHHHHHHHH.",
-            ".BBIHHHHHH.",
-            ".BBBIHHHHh.",
-            ".BBBBhHHhA.",
-            ".bbbAAhhAA."
+            "............",
+            "............",
+            "............",
+            "............",
+            "............",
+            "...sSSSSs...",
+            "..SSSSSSSS..",
+            ".HHSSSSSSS..",
+            ".HHSSSSSSNN.",
+            ".HHSSPSSSnN.",
+            ".HHHHHHHHHH.",
+            "..BIHHHHHHH.",
+            ".BBBIHHHHHH.",
+            ".BBBBhHHHHh.",
+            ".BBBBBhHHhA.",
+            ".BBBBAAhhAA.",
+            ".bbbAAAAAAA."
           ]
         }
       }
     }
   },
-  "outfits": ["head"],
+  "outfits": [
+    "head"
+  ],
   "moves": {
     "walk": "onthesly",
-    "travel": ["capdive"],
+    "travel": [
+      "capdive"
+    ],
     "attack": "peas",
     "sleep": "nightshift",
     "pointer": "capleft",
-    "idle": ["unseenwork", "halfasleep", "daynap"]
+    "idle": [
+      "unseenwork",
+      "halfasleep",
+      "daynap"
+    ]
   },
   "items": {
     "hammer": {
@@ -279,100 +338,45 @@
         "xXX",
         ".K.",
         ".K.",
+        ".K.",
         ".K."
       ],
-      "grip": [1, 4]
+      "grip": [1, 5]
     }
   },
   "skins": {
     "garden": {
       "label": "Garden gnome",
       "colors": {
-        "R": "#E8483C",
-        "r": "#C02A2A",
-        "L": "#FF9C8C",
-        "D": "#C02A2A",
-        "Q": "#FFFFFF",
-        "H": "#FFFFFF",
-        "h": "#CFD6E2",
-        "I": "#E6EAF1",
-        "B": "#2F9E58",
-        "b": "#1F7A41",
-        "A": "#3A63C8",
-        "a": "#2A4A9C",
-        "W": "#6B4A33",
-        "w": "#4E3423",
-        "S": "#FFD3B0",
-        "N": "#FF9F8A",
-        "n": "#E8806C",
-        "T": "#E8C23F"
+        "R": "#E8483C", "r": "#C02A2A", "L": "#FF9C8C", "D": "#C02A2A", "Q": "#FFFFFF", "H": "#FFFFFF", "h": "#CFD6E2", "I": "#E6EAF1",
+        "B": "#2F9E58", "b": "#1F7A41", "A": "#3A63C8", "a": "#2A4A9C", "W": "#6B4A33", "w": "#4E3423", "S": "#FFD3B0", "N": "#FF9F8A",
+        "n": "#E8806C", "T": "#E8C23F"
       }
     },
     "baker": {
       "label": "Baker",
       "colors": {
-        "R": "#F4ECDB",
-        "r": "#CDBF9F",
-        "L": "#FFFFFF",
-        "D": "#B59F78",
-        "Q": "#DDCDAC",
-        "B": "#8FB4D9",
-        "b": "#6D93BA",
-        "A": "#FBF7EE",
-        "a": "#D9CFBC",
-        "H": "#C9A27A",
-        "h": "#A57F59",
-        "I": "#B79068",
-        "W": "#E3B467",
-        "w": "#BC8A42",
-        "T": "#6D7F96"
+        "R": "#F4ECDB", "r": "#CDBF9F", "L": "#FFFFFF", "D": "#B59F78", "Q": "#DDCDAC", "B": "#8FB4D9", "b": "#6D93BA", "A": "#FBF7EE",
+        "a": "#D9CFBC", "H": "#C9A27A", "h": "#A57F59", "I": "#B79068", "W": "#E3B467", "w": "#BC8A42", "T": "#6D7F96"
       }
     },
     "carnival": {
       "label": "Cologne carnival",
       "colors": {
-        "R": "#E1242F",
-        "r": "#FFFFFF",
-        "L": "#FFFFFF",
-        "D": "#2B8A4B",
-        "Q": "#FFD23F",
-        "B": "#E1242F",
-        "b": "#B5161F",
-        "A": "#FFFFFF",
-        "a": "#DADDE6",
-        "W": "#24242C",
-        "w": "#15151B",
-        "T": "#FFFFFF",
-        "N": "#FF5A4F",
-        "n": "#D63A36"
+        "R": "#E1242F", "r": "#FFFFFF", "L": "#FFFFFF", "D": "#2B8A4B", "Q": "#FFD23F", "B": "#E1242F", "b": "#B5161F", "A": "#FFFFFF",
+        "a": "#DADDE6", "W": "#24242C", "w": "#15151B", "T": "#FFFFFF", "N": "#FF5A4F", "n": "#D63A36"
       }
     },
     "moonlight": {
       "label": "By moonlight",
       "colors": {
-        "R": "#4B58B8",
-        "r": "#343E8C",
-        "L": "#8794EE",
-        "D": "#2A3172",
-        "Q": "#FFE58A",
-        "S": "#B9BEE6",
-        "s": "#979DCB",
-        "N": "#A3A0DC",
-        "n": "#8480BE",
-        "P": "#A7A0DC",
-        "H": "#E9ECFF",
-        "h": "#AEB6E2",
-        "I": "#CDD3F4",
-        "m": "#3B3F78",
-        "B": "#2F3A7A",
-        "b": "#232C60",
-        "A": "#5A5E9C",
-        "a": "#454980",
-        "W": "#8D90C4",
-        "w": "#6D70A2",
-        "T": "#262C58"
+        "R": "#4B58B8", "r": "#343E8C", "L": "#8794EE", "D": "#2A3172", "Q": "#FFE58A", "S": "#B9BEE6", "s": "#979DCB", "N": "#A3A0DC",
+        "n": "#8480BE", "P": "#A7A0DC", "H": "#E9ECFF", "h": "#AEB6E2", "I": "#CDD3F4", "m": "#3B3F78", "B": "#2F3A7A", "b": "#232C60",
+        "A": "#5A5E9C", "a": "#454980", "W": "#8D90C4", "w": "#6D70A2", "T": "#262C58"
       },
-      "eyes": { "iris": "#20244C" }
+      "eyes": {
+        "iris": "#20244C"
+      }
     }
   }
 }

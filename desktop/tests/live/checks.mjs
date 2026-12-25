@@ -79,11 +79,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   };
   // Sends a companion to `to` (a window's key, or 'floor') and waits until it rests there. (It picks
   // its way by chance, and the longest take over 20 s on a busy computer.)
-  async function go(id, to, ms = 60000) {
+  // (`enough`: what else ends the wait. One that is there may be off again at once for something of its own.)
+  async function go(id, to, { ms = 60000, enough = () => false } = {}) {
     const what = `${id} was sent to ${to}`;
     const { entry } = await ask(what, { do: 'go', id, to }, from => app.log.find(e => e.kind === 'go' && e.id === id && e.to === to, from), 5000);
     if (!entry.found) throw new Error(`${what} but finds no place there that shows and has room`);
-    await until(what, () => notResting(here(id), where()) || (to === 'floor' ? (here(id).on === 'floor' ? null : `it is on ${here(id).on}`) : notOn(here(id), to)), ms);
+    await until(what, () => (enough() ? null : notResting(here(id), where()) || (to === 'floor' ? (here(id).on === 'floor' ? null : `it is on ${here(id).on}`) : notOn(here(id), to))), ms);
   }
   const home = async id => { const c = here(id); if (!settled(c) || c.on !== 'floor') await go(id, 'floor'); };
   // Asks for a Show me and waits until the app says it's over and the companion rests again. The app
@@ -1314,11 +1315,13 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
     }
     // Where there is snow to make a ball of: on the upper edge of the test's window. (That catches nearly all of it, so the floor in front of it stays as bare as it was.)
-    const inSnow = async id => { const c = here(id); if (!settled(c) || notOn(c, behind.key)) await go(id, behind.key); };
+    // (`enough`: what else will do. On its way there it may see the pointer and go straight to that with a ball.)
+    const inSnow = async (id, enough) => { const c = here(id); if (!settled(c) || notOn(c, behind.key)) await go(id, behind.key, { enough }); };
     // One that can be taken, or null after `ms`. While there is none the pointer rests beside TWO, now and then coming anew.
     async function ballWithin(ms) {
       for (const end = now() + ms; !ready() && now() < end;) {
-        await inSnow(TWO);
+        await inSnow(TWO, ready);
+        if (ready()) break;
         const { x, y, size, body } = here(TWO), to = inward(x), beside = { x: (to > 0 ? body.r : body.l) + to * 18 * size, y: y - 8 * size };
         await point(onDesktop({ x: beside.x + to * 60, y: y - 150 }));
         await sleep(100);                  // (or the app, which looks now and then, never knew it was away)
@@ -1428,6 +1431,10 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
 
     try {
       if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
+        // (For the last check. Behind the test's window from the start: a window opened later has no snow on it yet, and nobody stands in any to make a ball.)
+        await openSettings();
+        await byHand({ do: 'press', on: 'appentry' });
+        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
         await apart();
         await openBehind(PLAYERS);
         const from = now(), b = await ballWithin(90000);
@@ -1599,12 +1606,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       });
       // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is behind the test's.
       await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
-        await openSettings();
-        await byHand({ do: 'press', on: 'appentry' });
-        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
-        await home(TWO);
-        await openBehind(PLAYERS);
-        patience = 90000;                    // (no snow lies on that one yet)
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);
         const from = app.log.read();

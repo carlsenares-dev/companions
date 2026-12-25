@@ -25,8 +25,8 @@ import { jump, turnTo } from './jump.js';
 import { stiffJump, quiver, tok, dip } from './stiffhop.js';
 
 const AGAIN = 2.5 * 60000;           // with Memo at most once in this long (ms), at normal activity
-const SLIP = ['YYY', 'YqY', 'YYY', 'Yqy'].flatMap((row, r) => [...row].map((ch, c) => [c - 1, r, '@' + ch]));
-const BROW = [5, 4];                 // where its top is stuck on: the cell under the hat
+const SLIP = ['YYY', 'YqY', 'YYY', 'YqY', 'Yqy'].flatMap((row, r) => [...row].map((ch, c) => [c - 1, r, '@' + ch]));
+const BROW = [7, 4];                 // where its top is stuck on: the cell under the hat
 
 // The slip on its own, in front of everyone: its top middle at (x, y), turned by rot.
 export function slipProp(me) {
@@ -77,7 +77,7 @@ async function zoom(g, n) {
   for (let k = 0; k < n; k++) {
     const q = base.geom();
     if (!q) return false;
-    const side = k % 2 ? -1 : 1, lo = q.x1 + 8 * s, hi = Math.max(lo, q.x2 - 8 * s);
+    const side = k % 2 ? -1 : 1, lo = q.x1 + 9 * s, hi = Math.max(lo, q.x2 - 9 * s);
     const x = k === n - 1 ? clamp(home, lo, hi) : clamp(home + side * rand(8, 12) * s, lo, hi);
     turnTo(me, Math.sign(x - me.x) || side);
     await stiffJump(g, { x, y: q.y }, { over: 4 + (k % 3) * 2, ms: 250, look: t => dip(me, 0.7 * Math.sin(t * Math.PI * 4)) });
@@ -94,7 +94,7 @@ async function topple(g, dir) {
   me.rotAround = 'feet';
   try {
     await animate(520, g, t => lean(QUARTER * t * t * t));
-    fx.burst(me.x + dir * 8 * me.s, me.y - me.s, me.s, ['#E9E2D8', '#D8CFC2'], 8, 6, 0, 320);
+    fx.burst(me.x + dir * 9 * me.s, me.y - me.s, me.s, ['#E9E2D8', '#D8CFC2'], 8, 6, 0, 320);
     await animate(170, g, t => lean(QUARTER - 0.16 * Math.sin(Math.PI * t)));
     me.pose.eyes = 'center';
     await wait(420, g);
@@ -208,9 +208,9 @@ export async function calm([gJ, gM]) {
     p.variant = null;
     const q = base.geom();
     if (!q) return;
-    await jump(gM, { x: clamp(J.x + side * 15 * s, q.x1 + 9 * s, q.x2 - 9 * s), y: q.y }, { over: 5, fist: false });
+    await jump(gM, { x: clamp(J.x + side * 17 * s, q.x1 + 9 * s, q.x2 - 9 * s), y: q.y }, { over: 5, fist: false });
     M.moving = false; stay(M, base);
-    fx.heart((J.x + M.x) / 2, J.y - 19 * s, s);
+    fx.heart((J.x + M.x) / 2, J.y - 22 * s, s);
     await wait(500, gJ);
   } finally {
     floating = false;

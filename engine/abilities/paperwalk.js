@@ -10,9 +10,9 @@ import { shapeOf, bits } from './folding.js';
 import { drops } from './water.js';
 import { SEA, wavesProp, riding } from './paperwaves.js';
 
-const SPEED = { crane: 10, fox: 14, boat: 12, frog: 8 };   // its pixels a second (the frog: a spring)
-const STEP = 3.4;                  // a step of the crane's, its pixels
-const STRIDE = 3;              // ...and of the fox's
+const SPEED = { crane: 11, fox: 16, boat: 13, frog: 9 };   // its pixels a second (the frog: a spring)
+const STEP = 4;                  // a step of the crane's, its pixels
+const STRIDE = 3.4;              // ...and of the fox's
 
 // How each looks after `gone` of its pixels along.
 const GAITS = {
@@ -65,7 +65,7 @@ export default {
           p.variant = 'press';
           await wait(110 / quick, g);
           p.variant = 'leap';
-          if (!await along(to, 260 / quick, t => { me.jump = 4 * 4 * me.s * t * (1 - t); })) return false;
+          if (!await along(to, 260 / quick, t => { me.jump = 4 * 4.5 * me.s * t * (1 - t); })) return false;
           me.jump = 0;
           p.variant = 'press';
           await wait(60 / quick, g);

@@ -38,7 +38,7 @@ export async function nodOff(g, ms = 2600) {
   try {
     await animate(ms, g, t => {
       me.rot = 0.07 * easeInOut(Math.min(1, t * 1.6));
-      if (t > zeds[0]) { zeds.shift(); fx.zed(me.x + 4 * s, me.y - 13 * s, s); }
+      if (t > zeds[0]) { zeds.shift(); fx.zed(me.x + 5 * s, me.y - 16 * s, s); }
     });
   } finally { me.rot = 0; }
   p.eyes = 'wide';

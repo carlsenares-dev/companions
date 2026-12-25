@@ -26,11 +26,11 @@ import { roomFor, sideFor } from './roomalong.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const MOST = 4;                  // Gophers in the row, at most
-const FIRST = 15, NEXT = 14;     // from its middle to the first one's, and from one to the next (its pixels)
-const LONG = 9;                  // a whole carrot without its green (its pixels)
+const FIRST = 17, NEXT = 16;     // from its middle to the first one's, and from one to the next (its pixels)
+const LONG = 12;                 // a whole carrot without its green (its pixels)
 const OUT = 0.3;                 // how far down they stay in their holes (their teeth and hands are out)
 const SLOPE = 0.75;              // how it holds the carrot, over the heads of the others (radians from upright)
-const BODY = ['.ooo.', 'oolLo', 'ooooo', 'OOooo', 'oooOO', '.olo.', '.OOo.', '.ooo.', '..o..'];
+const BODY = ['.ooo.', 'oolLo', 'ooooo', 'OOooo', 'ooooo', 'oooOO', 'ooloo', '.ooo.', '.OOo.', '.ooo.', '..o..', '..o..'];
 const GREEN = ['g.G.g', 'Gg.gG', '.gGg.', '..g..'];
 const INK = { o: '#F08A32', O: '#D26C1C', l: '#FFB066', L: '#FFB066', g: '#5DAE4B', G: '#3F8A3B' };
 const BITS = ['#F08A32', '#FFB066', '#D26C1C'];
@@ -57,7 +57,7 @@ function carrotProp(me) {
 
 // How many stand between it and a friend `apart` (its pixels) away, and where: from its middle.
 function rowTo(me, F, apart) {
-  const last = apart - reachOf(F) * F.s / me.s - 8, n = clamp(Math.floor((last - FIRST) / NEXT) + 1, 0, MOST);
+  const last = apart - reachOf(F) * F.s / me.s - 9, n = clamp(Math.floor((last - FIRST) / NEXT) + 1, 0, MOST);
   return Array.from({ length: n }, (_, i) => (n > 1 ? lerp(FIRST, last, i / (n - 1)) : (FIRST + last) / 2));
 }
 // Where it goes for that: null when it's fine where it is, false when there's no place for a row.
@@ -66,7 +66,7 @@ function rowSpot(me, F) {
   if (sameSurface(me, F) && apart < 100 && rowTo(me, F, apart).length > 1 && roomFor(me, -own, apart, F)) return null;
   const base = F.anchor && baseOf(F.anchor), q = base?.geom();
   for (let n = MOST; q && n > 0; n--) {
-    const far = FIRST + (n - 1) * NEXT + 8 + reachOf(F) * F.s / s;
+    const far = FIRST + (n - 1) * NEXT + 9 + reachOf(F) * F.s / s;
     for (const side of [own, -own]) if (roomFor(F, side, (far + 10) * s / F.s, me)) return { ledge: base, dx: F.x + side * far * s - q.x1, rest: 'stand' };
   }
   return false;
@@ -76,7 +76,7 @@ function rowSpot(me, F) {
 async function pullUp(g, carrot, dir) {
   const me = g.me, s = me.s, p = me.pose;
   let out = -LONG;                                                 // how far it's out (its pixels)
-  const grow = () => { carrot.x = me.x + dir * 9 * s; carrot.y = me.y - s - out * s; };
+  const grow = () => { carrot.x = me.x + dir * 10 * s; carrot.y = me.y - s - out * s; };
   carrot.ground = () => me.y;
   grow();
   crumbs(carrot.x, me.y, s, 5, 0.6);
@@ -97,14 +97,14 @@ async function pullUp(g, carrot, dir) {
   await animate(560, g, t => {
     const q = to();
     me.rot = -dir * 0.3 * Math.sin(Math.PI * t);
-    carrot.x = lerp(from.x, q.x, t); carrot.y = lerp(from.y, q.y, t) - 24 * s * 4 * t * (1 - t) * 0.8; carrot.angle = dir * (SLOPE + 2 * Math.PI) * t;
+    carrot.x = lerp(from.x, q.x, t); carrot.y = lerp(from.y, q.y, t) - 26 * s * 4 * t * (1 - t) * 0.8; carrot.angle = dir * (SLOPE + 2 * Math.PI) * t;
   });
   me.rot = 0;
   p.armR = 'hold';
   for (let i = 0; i < 3; i++) fx.star(carrot.x + dir * (4 + i * 4) * s, carrot.y - (6 + i * 4) * s, 420 + i * 120);
 }
 // Where the carrot's end is while one of them has it: at its teeth, sticking out toward the next one. `c`: it, or one in a hole.
-const mouthAt = (c, dir) => ({ x: c.x + dir * 1.5 * c.s, y: c.y - c.jump + (c.sink || 0) * (c.shape.bh + c.shape.leg) * c.s - 5.5 * c.s });
+const mouthAt = (c, dir) => ({ x: c.x + dir * 1.5 * c.s, y: c.y - c.jump + (c.sink || 0) * (c.shape.bh + c.shape.leg) * c.s - 9.5 * c.s });
 
 async function toss(g, carrot, to, dir, { high = 9, ms = 300, end = SLOPE, turns = 1 } = {}) {
   const from = { x: carrot.x, y: carrot.y }, s = carrot.s, a0 = carrot.angle % (2 * Math.PI), a1 = dir * (end + turns * 2 * Math.PI);
@@ -146,7 +146,7 @@ export async function along([g, gF]) {
     carrot = carrotProp(me);
     await pullUp(g, carrot, dir);
     const hold = () => Object.assign(carrot, mouthAt(me, dir));
-    if (F) { p.eyes = 'center'; await animate(260, g, hold); fx.heart(me.x, me.y - 14 * s, s); }
+    if (F) { p.eyes = 'center'; await animate(260, g, hold); fx.heart(me.x, me.y - 20 * s, s); }
     await animate(320, g, hold);
     // Heads, all the way over there.
     folk = folkOf(g);
@@ -212,7 +212,7 @@ async function delighted(g, gF, carrot, heads, chewing, dir) {
   await happyHop(gF, 2);
   heads.forEach((f, i) => { f.c.pose.eyes = away(i); });
   p.eyes = 'closed';
-  fx.heart(me.x, me.y - 14 * me.s, me.s);
+  fx.heart(me.x, me.y - 20 * me.s, me.s);
   await wait(900, g);
   there = false;
   await sits;

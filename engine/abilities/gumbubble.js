@@ -63,7 +63,7 @@ export default {
       const h = me.jump;
       await animate(210, g, t => { me.jump = h * (1 - t * t); });
       me.jump = 0;
-      if (!gum) { drops(me, me.x - 5 * s, me.y - s, 4, { spread: 10 }); drops(me, me.x + 5 * s, me.y - s, 4, { spread: 10 }); }
+      if (!gum) { drops(me, me.x - 6 * s, me.y - s, 4, { spread: 10 }); drops(me, me.x + 6 * s, me.y - s, 4, { spread: 10 }); }
       // Splat. (Somebody painted keeps its eyes shut meanwhile: open ones may be higher than it is now.)
       if (gum) p.eyes = 'closed';
       await melt(g, 110);

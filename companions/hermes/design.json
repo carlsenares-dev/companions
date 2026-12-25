@@ -6,19 +6,24 @@
   "body": {
     "kind": "art",
     "art": [
-      "F...BBB...F",
-      "fF.BbbbB.Ff",
-      ".fDbbbbbDf.",
-      "..hHHhHHh..",
-      ".hHhSSShHh.",
-      ".hSSSSSSSh.",
-      ".hSSSSSSSh.",
-      ".hSSSsSSSh.",
-      "..cSSkkSc..",
-      "..PPGMMMM..",
-      "..PpMMmMM..",
-      "..PGGGgGG..",
-      "..mMmMmMm.."
+      ".F.........F.",
+      ".Ff..BBB..fF.",
+      "..FfBbbbBfF..",
+      ".DbbbbbbbbbD.",
+      "..hHHHHHHHh..",
+      ".hHhHHSHHhHh.",
+      ".hHSSSSSSSHh.",
+      ".hSSSSSSSSSh.",
+      ".hSSSSsSSSSh.",
+      ".hScSSsSScSh.",
+      "..SSSkkSSSS..",
+      "...sSSSSSs...",
+      "...PSsssSS...",
+      "..PPGMMMMSs..",
+      "..PpMMmMMSS..",
+      "..pPGGGGGGp..",
+      "...MmmMmM....",
+      "...mMmMmM...."
     ],
     "palette": {
       "Y": "#FFF0A2",
@@ -58,7 +63,14 @@
       "f": "#DDE8EE"
     },
     "main": "P",
-    "paint": ["P", "p", "d", "M", "m", "n"],
+    "paint": [
+      "P",
+      "p",
+      "d",
+      "M",
+      "m",
+      "n"
+    ],
     "tones": {
       "P": 0,
       "p": -0.13,
@@ -68,29 +80,38 @@
       "n": 0.1
     },
     "eyes": {
-      "style": "bead",
-      "at": [[2, 5], [7, 5]],
-      "w": 2,
-      "h": 3,
+      "style": "block",
+      "at": [
+        [
+          3,
+          7
+        ],
+        [
+          8,
+          7
+        ]
+      ],
       "white": "#FFFFFF",
-      "iris": "#2C7F84",
+      "iris": "#367F83",
       "lid": "@s"
     },
     "arms": {
       "style": "block",
-      "row": 9,
+      "row": 13,
       "at": 2,
       "width": 2,
-      "length": 3,
+      "length": 4,
       "sleeve": 1,
       "color": "#FAF4E1",
       "hand": "#F7D2B4",
       "art": [
-        "Pp",
+        "Mm",
+        "SS",
         "gG",
         "SS"
       ],
       "artR": [
+        "SS",
         "SS",
         "gG",
         "SS"
@@ -98,68 +119,132 @@
       "grip": "caduceus",
       "wrist": -1.5708,
       "upright": true,
-      "wristSide": -0.3
+      "wristSide": -0.8
     },
     "legs": {
       "style": "block",
-      "cols": [2, 5],
+      "cols": [
+        2,
+        7
+      ],
       "width": 4,
-      "length": 2,
+      "length": 4,
       "art": [
-        "WSS.",
-        "wGg."
+        ".SSs",
+        "WSSs",
+        "wGgG",
+        ".NNl"
       ],
       "sideArt": [
-        "WSS.",
-        "wGgG"
+        ".SSs",
+        "WSSs",
+        "wGgG",
+        ".NNl"
       ]
     },
-    "head": { "cols": [1, 9], "top": 0 },
+    "head": {
+      "cols": [
+        1,
+        11
+      ],
+      "top": 1
+    },
     "hat": {
-      "letters": ["B", "b", "D", "F", "f"],
-      "head": { "cols": [2, 8], "top": 3 }
+      "letters": [
+        "B",
+        "b",
+        "D",
+        "F",
+        "f"
+      ],
+      "head": {
+        "cols": [
+          2,
+          10
+        ],
+        "top": 4
+      }
     },
     "behind": [
       [
-        0,
-        9,
+        1,
+        12,
         [
-          "pPPP.......",
-          "pPPPp......",
-          "pPPPd......",
-          "pPPpd......",
+          "pPPPPp.....",
+          "pPPPPp.....",
+          "pPPPPd.....",
+          "pPPppd.....",
           ".pddp......"
         ]
       ]
     ],
     "side": {
       "art": [
-        ".F..BBBBB...",
-        ".fFBbbbbbB..",
-        "..fFbbbbbbDD",
-        "..hHHHhHHh..",
-        ".hHhHHhHSS..",
-        ".hHHhHSSSS..",
-        ".hHhHHSSSSS.",
-        "..hHHSSSSSSS",
-        "...hHSSScSk.",
-        "..pPPGMMS...",
-        "..pPPMMmS...",
-        "..pPGGGGg...",
-        "...mMmMmM..."
+        "..F..........",
+        "..FfF.BBB....",
+        "....FfbbbB...",
+        "..DbbbbbbbbD.",
+        "...hHHHHHHh..",
+        "..hHhHHhHSS..",
+        "..hHHHHSSSSS.",
+        "..hHhHSSSSSS.",
+        "...hHHSSSSSSs",
+        "....hHSSScSS.",
+        ".....sSSSSkS.",
+        "......sSSSS..",
+        "...pPGSSs....",
+        "...pPPMMSS...",
+        "...pPdMmSS...",
+        "...ppGGGGg...",
+        "....MMmMm....",
+        "....mMmMm...."
       ],
-      "eyes": [[9, 5]],
-      "eye": { "w": 1 },
-      "legs": [4, 4],
-      "armCol": 6,
-      "back": { "col": 3, "rows": [9, 12] },
-      "head": { "cols": [3, 10], "top": 0 },
-      "hat": {
-        "head": { "cols": [2, 9], "top": 3 }
+      "eyes": [
+        [
+          10,
+          7
+        ]
+      ],
+      "eye": {
+        "w": 1
       },
-      "nose": [11, 7],
+      "legs": [
+        5,
+        5
+      ],
+      "armCol": 7,
+      "back": {
+        "col": 3,
+        "rows": [
+          12,
+          17
+        ]
+      },
+      "head": {
+        "cols": [
+          3,
+          11
+        ],
+        "top": 1
+      },
+      "hat": {
+        "head": {
+          "cols": [
+            3,
+            10
+          ],
+          "top": 4
+        }
+      },
+      "nose": [
+        12,
+        8
+      ],
       "tail": {
-        "at": [3, 9],
+        "at": [
+          3,
+          12
+        ],
         "angle": 18,
         "art": [
           "Pp",
@@ -168,7 +253,10 @@
         ],
         "tip": {
           "angle": 12,
-          "art": ["pd"]
+          "art": [
+            "pd",
+            "pd"
+          ]
         }
       }
     }
@@ -176,55 +264,86 @@
   "items": {
     "caduceus": {
       "art": [
-        "W.Y.W",
-        "wWGWw",
-        ".gGg.",
-        "C.G.C",
-        ".gGg.",
-        "g.G.g",
-        ".gGg.",
-        "..G..",
-        ".gGg.",
-        "..G.."
+        "W...Y...W",
+        "wW..G..Ww",
+        ".wWgGgWw.",
+        "..g.G.g..",
+        "..CgGgC..",
+        "..G.G.G..",
+        "...gGg...",
+        "..g.G.g..",
+        "..G.G.G..",
+        "...gGg...",
+        "....G....",
+        "....G....",
+        "....g....",
+        "....G....",
+        "....G....",
+        "....g...."
       ],
-      "grip": [0, 8],
+      "grip": [
+        3,
+        12
+      ],
       "front": true
     },
     "lyre": {
       "art": [
-        "G...G",
-        "gGGGg",
-        ".GMG.",
-        ".tMt.",
-        "tTHTt",
-        "tTTTt",
-        ".ttt."
+        "G.....G",
+        "gG...Gg",
+        ".GMGMG.",
+        ".GtMtG.",
+        ".GtMtG.",
+        ".tTtTt.",
+        "tTHTTTt",
+        ".tTTTt.",
+        "..ttt.."
       ],
-      "grip": [2, 5],
+      "grip": [
+        3,
+        7
+      ],
       "front": true
     },
     "bag": {
       "art": [
-        ".ttt.",
-        "t...t",
-        "tTYTt",
-        "tTGTt",
-        "ttttt"
+        "..ttt..",
+        ".t...t.",
+        "tTTTTTt",
+        "tTYGTTt",
+        "tTTGTTt",
+        ".ttttt."
       ],
-      "grip": [2, 4]
+      "grip": [
+        3,
+        5
+      ]
     }
   },
   "moves": {
     "walk": "talaria",
     "pace": 1.65,
-    "travel": ["talaria", "crossroads"],
+    "travel": [
+      "talaria",
+      "crossroads"
+    ],
     "attack": "caduceus",
     "sleep": "waysidenap",
-    "idle": ["heraldletter", "tortoiselyre", "cattletrick", "soulguide"]
+    "idle": [
+      "heraldletter",
+      "tortoiselyre",
+      "cattletrick",
+      "soulguide"
+    ]
   },
-  "fight": { "tempo": 0.7 },
+  "fight": {
+    "tempo": 0.7
+  },
   "evil": {
-    "eyes": { "white": "#FFF0CB", "iris": "#F03A28" },
+    "eyes": {
+      "white": "#FF543D",
+      "iris": "#FFF0CB"
+    },
     "colors": {
       "P": "#633354",
       "p": "#452139",
@@ -234,7 +353,9 @@
       "Z": "#8A294B"
     }
   },
-  "outfits": ["head"],
+  "outfits": [
+    "head"
+  ],
   "skins": {
     "gold": {
       "colors": {
@@ -288,35 +409,45 @@
       },
       "body": {
         "art": [
-          "F...BBB...F",
-          "fF.BbbbB.Ff",
-          "..fbbbbbf..",
-          "..hHHhHHh..",
-          ".hHhSSShHh.",
-          ".hSSSSSSSh.",
-          ".hSSSSSSSh.",
-          ".hSSSsSSSh.",
-          "..cSSkkSc..",
-          "..PPGSSSS..",
-          "..PpSSsSS..",
-          "..PGGGgGG..",
-          "..mMmMmMm.."
+          ".F.........F.",
+          ".Ff..BBB..fF.",
+          "..FfBbbbBfF..",
+          "..DbbbbbbbD..",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGSSSSSs..",
+          "..PpSSsSSSS..",
+          "..pPGGGGGGp..",
+          "...MmmMmM....",
+          "...mMmMmM...."
         ],
         "side": {
           "art": [
-            ".F..BBBBB...",
-            ".fFBbbbbbB..",
-            "..fFbbbbbb..",
-            "..hHHHhHHh..",
-            ".hHhHHhHSS..",
-            ".hHHhHSSSS..",
-            ".hHhHHSSSSS.",
-            "..hHHSSSSSSS",
-            "...hHSSScSk.",
-            "..pPPGSSS...",
-            "..pPPSSsS...",
-            "..pPGGGGg...",
-            "...mMmMmM..."
+            "..F..........",
+            "..FfF.BBB....",
+            "....FfbbbB...",
+            "...DbbbbbbD..",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPPSSSS...",
+            "...pPdSsSS...",
+            "...ppGGGGg...",
+            "....MMmMm....",
+            "....mMmMm...."
           ]
         }
       }
@@ -340,61 +471,68 @@
       },
       "body": {
         "art": [
-          "F...BBB...F",
-          "fF.BbbbB.Ff",
-          ".fDbBbBbDf.",
-          "..hHHhHHh..",
-          ".hHhSSShHh.",
-          ".hSSSSSSSh.",
-          ".hSSSSSSSh.",
-          ".hSSSsSSSh.",
-          "..cSSkkSc..",
-          "..PPGMMMM..",
-          "..PYMMmMM..",
-          "..PGGGgGG..",
-          "..mYmMmMm.."
+          ".F.........F.",
+          ".Ff..BBB..fF.",
+          "..FfBbbbBfF..",
+          ".DbbbBbBbbbD.",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGMMMMSs..",
+          "..PYMMmMMSS..",
+          "..pPGGGGGGp..",
+          "...MYmMmM....",
+          "...mMmMmM...."
         ],
         "behind": [
           [
-            0,
-            9,
+            1,
+            12,
             [
-              "pPPP.......",
-              "pYPPp......",
-              "pPPPd......",
-              "pPYpd......",
+              "pPPPPp.....",
+              "pPYPPp.....",
+              "pPPPPd.....",
+              "pPPYpd.....",
               ".pddp......"
             ]
           ]
         ],
         "side": {
           "art": [
-            ".F..BBBBB...",
-            ".fFBbbbbbB..",
-            "..fFbBbBbBDD",
-            "..hHHHhHHh..",
-            ".hHhHHhHSS..",
-            ".hHHhHSSSS..",
-            ".hHhHHSSSSS.",
-            "..hHHSSSSSSS",
-            "...hHSSScSk.",
-            "..pPPGMMS...",
-            "..pYPMMmS...",
-            "..pPGGGGg...",
-            "...mYmMmM..."
+            "..F..........",
+            "..FfF.BBB....",
+            "....FfbbbB...",
+            "..DbbbBbBbbD.",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPYMMSS...",
+            "...pPdMmSS...",
+            "...ppGGGGg...",
+            "....MYmMm....",
+            "....mMmMm...."
           ],
           "tail": {
-            "at": [3, 9],
+            "at": [3, 12],
             "angle": 18,
             "art": [
               "Pp",
               "Yp",
               "Pd"
             ],
-            "tip": {
-              "angle": 12,
-              "art": ["pd"]
-            }
+            "tip": { "angle": 12, "art": ["pd", "pd"] }
           }
         }
       },
@@ -419,53 +557,72 @@
       },
       "body": {
         "art": [
-          "F.........F",
-          "fF.BBBBB.Ff",
-          "DbbbbbbbbbD",
-          "..hHHhHHh..",
-          ".hHhSSShHh.",
-          ".hSSSSSSSh.",
-          ".hSSSSSSSh.",
-          ".hSSSsSSSh.",
-          "..cSSkkSc..",
-          "..PPGMMMM..",
-          "..PpMMmMM..",
-          "..Ptttttt..",
-          "..mMmMmMm.."
+          ".F.........F.",
+          ".Ff.......fF.",
+          "..FfBBBBBfF..",
+          "DbbbbbbbbbbbD",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGMMMMSs..",
+          "..PpMMmMMSS..",
+          "..pPtttttPp..",
+          "...MmmMmM....",
+          "...mMmMmM...."
         ],
         "side": {
           "art": [
-            ".F..........",
-            ".fF.BBBBB...",
-            "DbbbbbbbbbbD",
-            "..hHHHhHHh..",
-            ".hHhHHhHSS..",
-            ".hHHhHSSSS..",
-            ".hHhHHSSSSS.",
-            "..hHHSSSSSSS",
-            "...hHSSScSk.",
-            "..pPPGMMS...",
-            "..pPPMMmS...",
-            "..pPttttt...",
-            "...mMmMmM..."
+            "..F..........",
+            "..FfF........",
+            "....FfBBBB...",
+            ".DbbbbbbbbbbD",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPPMMSS...",
+            "...pPdMmSS...",
+            "...ppttttt...",
+            "....MMmMm....",
+            "....mMmMm...."
           ]
         }
       },
       "items": {
         "caduceus": {
           "art": [
-            "W.Y.W",
-            "wWTWw",
-            ".tTt.",
-            "C.T.C",
-            ".tTt.",
-            "t.T.t",
-            ".tTt.",
-            "..T..",
-            ".tTt.",
-            "..T.."
+            "W...Y...W",
+            "wW..T..Ww",
+            ".wWtTtWw.",
+            "..t.T.t..",
+            "..CtTtC..",
+            "..T.T.T..",
+            "...tTt...",
+            "..t.T.t..",
+            "..T.T.T..",
+            "...tTt...",
+            "....T....",
+            "....T....",
+            "....t....",
+            "....T....",
+            "....T....",
+            "....t...."
           ],
-          "grip": [0, 8],
+          "grip": [
+            3,
+            12
+          ],
           "front": true
         }
       }
@@ -492,35 +649,45 @@
       },
       "body": {
         "art": [
-          "F...BBB...F",
-          "fF.BbbbB.Ff",
-          ".fDbbbbbDf.",
-          "..hHHhHHh..",
-          ".hHhSSShHh.",
-          ".hSSSSSSSh.",
-          ".hSSSSSSSh.",
-          ".hSSSsSSSh.",
-          "..cSSkkSc..",
-          "..PPGPPPP..",
-          "..PpPPpPP..",
-          "..PGGGgGG..",
-          "..pPpPpPp.."
+          ".F.........F.",
+          ".Ff..BBB..fF.",
+          "..FfBbbbBfF..",
+          ".DbbbbbbbbbD.",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGPPPPSs..",
+          "..PpPPpPPSS..",
+          "..pPGGGGGGp..",
+          "...PppPpP....",
+          "...pPpPpP...."
         ],
         "side": {
           "art": [
-            ".F..BBBBB...",
-            ".fFBbbbbbB..",
-            "..fFbbbbbbDD",
-            "..hHHHhHHh..",
-            ".hHhHHhHSS..",
-            ".hHHhHSSSS..",
-            ".hHhHHSSSSS.",
-            "..hHHSSSSSSS",
-            "...hHSSScSk.",
-            "..pPPGPPS...",
-            "..pPPPPpS...",
-            "..pPGGGGg...",
-            "...pPpPpP..."
+            "..F..........",
+            "..FfF.BBB....",
+            "....FfbbbB...",
+            "..DbbbbbbbbD.",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPPPPSS...",
+            "...pPdPpSS...",
+            "...ppGGGGg...",
+            "....PPpPp....",
+            "....pPpPp...."
           ]
         }
       }

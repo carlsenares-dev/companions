@@ -28,26 +28,26 @@ export default {
     if (!end) return;
     setShape(me, 'normal', 'front');
     const prop = foxfireProp(me);
-    const mid = () => ({ x: me.x, y: me.y - 6 * me.s });
+    const mid = () => ({ x: me.x, y: me.y - 8 * me.s });
     try {
       // The foxfires light round it, one by one.
       for (let i = 0; i < N; i++) {
         const t = (i * Math.PI * 2) / N, c = mid();
-        await light(g, prop, c.x + Math.cos(t) * 9 * me.s, c.y + Math.sin(t) * 3.2 * me.s, 110);
+        await light(g, prop, c.x + Math.cos(t) * 11 * me.s, c.y + Math.sin(t) * 3.8 * me.s, 110);
       }
       // They circle it, faster and faster, and it fades away among them.
       p.eyes = 'closed';
       let a = 0;
       await animate(900, g, t => {
         a += 0.05 + 0.25 * t;
-        ring(prop, mid(), a, 9 - 2.5 * t, me.s);
+        ring(prop, mid(), a, 11 - 3 * t, me.s);
         me.alpha = t < 0.55 ? 1 : 1 - easeInOut((t - 0.55) / 0.45);
       });
       me.alpha = 0;
       flare(me, mid().x, mid().y, 14, 10);
       // Off they float in a line, bobbing, one behind the other.
       const there = spotPoint(me, spot) || end, s1 = spotScale(me, spot);
-      const from = mid(), to = { x: there.x, y: there.y - 6 * s1 };
+      const from = mid(), to = { x: there.x, y: there.y - 8 * s1 };
       const dist = Math.hypot(to.x - from.x, to.y - from.y), ms = clamp(dist / (110 * me.s) * 1000, 700, 1900);
       const rise = Math.min(36 * me.s, dist * 0.3), starts = prop.flames.map(f => ({ x: f.x, y: f.y }));
       await animate(ms + (N - 1) * GAP, g, t => {
@@ -63,7 +63,7 @@ export default {
       a = 0;
       await animate(700, g, t => {
         a += 0.28 - 0.2 * t;
-        ring(prop, mid(), a, 6.5 + 2.5 * t, me.s);
+        ring(prop, mid(), a, 8 + 3 * t, me.s);
         me.alpha = t < 0.35 ? 0 : easeInOut((t - 0.35) / 0.65);
       });
       me.alpha = 1;

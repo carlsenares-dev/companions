@@ -31,9 +31,9 @@ const SPARK = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
 function along(me, way) {
   const base = baseOf(me.anchor), q = base.geom(), s = me.s;
   if (!q || q.at) return null;
-  const lo = q.x1 + 10 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 10 * s, dir = hi - me.x > me.x - lo ? 1 : -1;
+  const lo = q.x1 + 12 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 12 * s, dir = hi - me.x > me.x - lo ? 1 : -1;
   const x = clamp(me.x + dir * way * s, lo, hi);
-  if (Math.abs(x - me.x) < 20 * s || !visibleOn(base, x, q.y, s)) return null;
+  if (Math.abs(x - me.x) < 24 * s || !visibleOn(base, x, q.y, s)) return null;
   return { ledge: base, dx: x - q.x1, rest: 'stand' };
 }
 
@@ -41,7 +41,7 @@ function along(me, way) {
 function inside(B, P, s0, k) {
   const top = headTop(P);
   B.s = Math.max(1, Math.round(lerp(s0, 1, k)));
-  B.x = top.x; B.y = top.y + k * 5 * P.s;
+  B.x = top.x; B.y = top.y + k * 6 * P.s;
   B.alpha = k < 1 ? 1 : 0;
 }
 
@@ -97,7 +97,7 @@ export async function carry(gP, gB) {
     B.pose.eyes = 'center';
     // Delivered: a check, a heart, and they both bounce.
     ack(P);
-    fx.heart((P.x + B.x) / 2, Math.min(P.y, B.y) - 16 * P.s, P.s);
+    fx.heart((P.x + B.x) / 2, Math.min(P.y, B.y) - 18 * P.s, P.s);
     await Promise.all([[gP, P], [gB, B]].map(([g, o]) => animate(300, g, t => { o.jump = 4 * 2.5 * o.s * t * (1 - t); }).then(() => { o.jump = 0; })));
     await wait(500, gP);
   } finally {

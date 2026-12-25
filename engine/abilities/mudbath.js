@@ -14,13 +14,13 @@ import * as fx from '../particles.js';
 import { fitted, ownLookOf } from './anybody.js';
 
 const MUD = ['#7A5036', '#8C6043', '#A5775A'];
-const WIDE = 32;                 // the puddle, its pixels, for a body 15 to 18 wide
+const WIDE = 32;                 // the puddle, its pixels, for a body 13 to 18 wide
 
 // The puddle: a flat pool, its back edge behind the pig and its front over its feet, with a bubble
 // now and then. `grown` 0..1.
 function puddleProp(me, base) {
   const q = base.geom(), m = { kind: 'mud', owner: me, ledge: base, dx: me.x - q.x1, x: me.x, y: q.y, grown: 0, bubbles: [] };
-  const wide = Math.round(fitted(WIDE, me.shapes.normal.bw, 15, 18)), at = c => Math.round(c * wide / WIDE);
+  const wide = Math.round(fitted(WIDE, me.shapes.normal.bw, 13, 18)), at = c => Math.round(c * wide / WIDE);
   // A row of it, no further than its surface goes.
   const row = (r, w, color) => {
     const s = me.s, half = Math.round(w * m.grown / 2) * s, g = base.geom(), x = Math.round(m.x);
@@ -69,7 +69,7 @@ function spotsProp(me) {
 
 // Mud flying, n bits of it.
 function splat(me, n, power, x = me.x) {
-  const s = me.s, half = fitted(8, me.shapes.normal.bw, 15, 18);
+  const s = me.s, half = fitted(8, me.shapes.normal.bw, 13, 18);
   for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: x + rand(-half, half) * s, y: me.y - rand(1, 6) * s, vx: rand(-1, 1) * power * s, vy: -rand(0.4, 1.1) * power * s,
     g: 60 * s, life: rand(380, 680), size: rand(0.6, 1.1), color: pick(MUD), fade: 1 });
 }

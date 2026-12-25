@@ -26,8 +26,8 @@ export function loseFeather(me, x, y) {
 // A cloud of feathers at once (she's startled, or has come down in a heap).
 export function featherPuff(me, n = 5) {
   const s = me.s, colors = colorsOf(me);
-  fx.burst(me.x, me.y - me.jump - 6 * s, s, colors, n + 3, 12, 30, 420);
-  for (let i = 0; i < n; i++) loseFeather(me, me.x + rand(-7, 7) * s, me.y - me.jump - rand(6, 12) * s);
+  fx.burst(me.x, me.y - me.jump - 7 * s, s, colors, n + 3, 12, 30, 420);
+  for (let i = 0; i < n; i++) loseFeather(me, me.x + rand(-9, 9) * s, me.y - me.jump - rand(8, 15) * s);
 }
 
 // Her wings now: up and out by turns.
@@ -50,7 +50,7 @@ async function flapTo(read, g, { over, ms, toScale, wild }) {
     me.rot = wild * 0.13 * Math.sin(now / 95) * Math.min(1, (1 - t) * 5);
     me.s = Math.round(lerp(s0, toScale, clamp((t - 0.35) / 0.3, 0, 1)));
     me.pose.variant = beat(now);
-    if (wild && now > feather) { feather = now + rand(130, 260); loseFeather(me, me.x + rand(-6, 6) * me.s, me.y - me.jump - rand(3, 8) * me.s); }
+    if (wild && now > feather) { feather = now + rand(130, 260); loseFeather(me, me.x + rand(-7, 7) * me.s, me.y - me.jump - rand(4, 9) * me.s); }
   });
   Object.assign(me, { x: end.x, y: end.y, jump: 0, rot: 0, rotAround: 'feet' });
 }
@@ -88,7 +88,7 @@ export default {
         await animate(280, g, t => { p.variant = beat(clockNow(), 90); me.jump = high * s * Math.sin(Math.PI * t); });
         p.variant = null; me.jump = 0;
         fx.burst(me.x, me.y - s, s, DUST, 5, 9, 10, 320);
-        loseFeather(me, me.x + rand(-5, 5) * s, me.y - rand(4, 8) * s);
+        loseFeather(me, me.x + rand(-6, 6) * s, me.y - rand(5, 9) * s);
       }
       // ...and up after all.
       p.eyes = 'wide';

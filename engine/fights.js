@@ -508,7 +508,6 @@ async function strike(D, g, move = null) {
     pulse(me, 'squash');
     fx.star(me.x + toward * half(me), me.y - height(me) * 0.6, 300);
     await wait(rand(120, 220), g);
-    D.began?.({ S, at: clockNow(), tempo: f.tempo });
     await (m ? m.move.attack(g, S) : attack(g, S));
   } finally {
     S.done = true;
@@ -842,10 +841,9 @@ async function dizzy(g) {
 // One attack of A's on B as in a duel, outside one (the gallery shows every attack this way): B
 // just stands there and takes it. It's over once B is there again and on its feet (thrown about,
 // swallowed). move: which of A's moves it is (the id in its attack's "moves"), however far apart
-// they are; without one, or when A has no such move, it's as A would choose. began: told of the attack as it begins
-// (tools/fights/times.mjs). Returns how many blows landed.
-export async function attackOnce(gA, gB, { move = null, area = null, ledges = null, began = null } = {}) {
-  const D = Object.assign(newDuel(gA, gB, { hits: [9, 9], area, ledges }), { began }), [A, B] = D.fighters, f = fighterOf(D, B);
+// they are; without one, or when A has no such move, it's as A would choose. Returns how many blows landed.
+export async function attackOnce(gA, gB, { move = null, area = null, ledges = null } = {}) {
+  const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters, f = fighterOf(D, B);
   Object.assign(f, { calm: true, dodgy: 0 });
   const away = () => f.heldBy || f.back || !B.anchor || B.alpha < 0.5;
   const blow = async () => {

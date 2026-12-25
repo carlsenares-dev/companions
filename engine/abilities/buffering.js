@@ -44,7 +44,7 @@ export default {
       nap.ring.pace = now % 4300 < 700 ? 0 : SLOW;           // it hangs, and goes on
       if (now < nap.next) return;
       nap.next = now + BATCH;
-      for (let i = 0; i < 3; i++) later(() => { if (me.sleeping) fx.zed(me.x + (7 + 2 * i) * me.s, me.y - (10 + 2 * i) * me.s, me.s); }, i * 170);
+      for (let i = 0; i < 3; i++) later(() => { if (me.sleeping) fx.zed(me.x + (9 + 2 * i) * me.s, me.y - (12 + 2 * i) * me.s, me.s); }, i * 170);
     },
     zeds: () => false,
     async wakeUp(g) {

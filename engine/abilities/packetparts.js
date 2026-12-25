@@ -14,7 +14,7 @@ const ACK = '#2FBF71';           // the check's pill, green as an all-clear
 
 // Just over anyone's head (`up` of its pixels over the top of its drawing as last drawn), whatever
 // it looks like.
-export const overHead = (o, up = 1) => ({ x: o.x, y: (o.bbox ? o.bbox.t : o.y - 11 * o.s) - up * o.s });
+export const overHead = (o, up = 1) => ({ x: o.x, y: (o.bbox ? o.bbox.t : o.y - 14 * o.s) - up * o.s });
 
 // Its ACK: a check on a green pill pops up over its head, stays `hold` ms and pops away. It goes on
 // by itself (or with its run, if that's cut short).

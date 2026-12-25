@@ -109,7 +109,7 @@ export async function saved([g, gF]) {
     F.pose.eyes = 'closed';
     await snapShut(g);
     p.eyes = 'closed';
-    fx.heart(me.x, me.y - 13 * me.s, me.s);
+    fx.heart(me.x, me.y - 18 * me.s, me.s);
     await wait(700, g);
   } finally {
     marks?.done();
@@ -124,7 +124,7 @@ async function spinJump(g, n, turn, high, ms) {
   const me = g.me, x0 = me.x, s = me.s;
   me.moving = true; me.rotAround = 'center';
   await animate(ms, g, t => { me.x = x0 + n * s * t; me.jump = 4 * high * s * t * (1 - t); me.rot = turn * Math.PI * 2 * t; });
-  me.jump = turn % 1 ? Math.max(0, (me.shape.bw - me.shape.bh) / 2) * s : 0;      // (on its side it's as high as it's wide)
+  me.jump = 0;
 }
 
 async function tryOut(g) {
@@ -144,22 +144,22 @@ async function tryOut(g) {
     await animate(260, g, t => { me.jump = -Math.round(Math.sin(t * Math.PI)) * s; });
     p.eyes = 'wide';
     // Three quarters of a turn aren't enough.
-    await spinJump(g, side * 14, (side || 1) * 0.75, 12, 620);
+    await spinJump(g, side * 14, (side || 1) * 0.75, 14, 620);
     p.eyes = 'closed';
     fx.puff(me.x, me.y, s);
-    for (const d of [-1, 0, 1]) fx.star(me.x + d * 5 * s, me.y - (15 - Math.abs(d) * 2) * s, 700);
+    for (const d of [-1, 0, 1]) fx.star(me.x + d * 6 * s, me.y - (19 - Math.abs(d) * 2) * s, 700);
     await wait(900, g);
     p.eyes = 'center'; await wait(420, g);
     shutter(me, 1); await wait(120, g);
     if (!await load(g, me, slot.spot, { ms: 620 })) return;
-    me.rot = 0; me.jump = 0; me.rotAround = 'feet';
+    me.rot = 0; me.rotAround = 'feet';
     shutter(me, 0);
     await wait(420, g);
     // Once more. It knows now where it went wrong.
     p.eyes = to; await wait(300, g);
     await animate(200, g, t => { me.jump = -Math.round(Math.sin(t * Math.PI)) * s; });
     p.eyes = 'closed';
-    await spinJump(g, side * 14, side || 1, 14, 640);
+    await spinJump(g, side * 14, side || 1, 17, 640);
     me.rot = 0; me.rotAround = 'feet';
     const there = stepTo(me, 0, 0);
     if (there) arrive(me, there);

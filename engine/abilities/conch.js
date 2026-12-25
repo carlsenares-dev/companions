@@ -17,7 +17,7 @@ import { startle } from './warcry.js';
 import { waterOf } from './water.js';
 
 const RAISED = 2.3;               // the arm raised to its lips (radians out from hanging, forward)
-const LENGTH = 5;                 // from its grip to the shell's mouth, its pixels
+const LENGTH = 7;                 // from its grip to the shell's mouth, its pixels
 const AIM = Math.PI / 2 - 0.45;   // the shell pointing ahead, a little up (from pointing up, as if it faced right)
 
 // Rings rolling out from the shell's mouth at() toward dir: arcs of light water, one after another,
@@ -52,7 +52,7 @@ export default {
     if (!designOf(me).items?.conch) return;
     setShape(me, 'normal', 'front');
     await wait(150, g);
-    const stuck = await plantSpear(g, 8);
+    const stuck = await plantSpear(g, 9);
     let bubble = null;
     try {
       // Side-on, the conch to its lips.

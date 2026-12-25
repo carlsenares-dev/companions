@@ -18,7 +18,7 @@ import { turnTo } from './jump.js';
 import { PETALS } from './beebloom.js';
 
 const STALK = 3;                                  // the stalk under the blossom (her pixels)
-const OVER = 17;                                  // how high she hovers over it first, at least
+const OVER = 20;                                  // how high she hovers over it first, at least
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 const beds = new WeakMap();
 

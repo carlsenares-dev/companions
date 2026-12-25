@@ -15,23 +15,27 @@ const REACH = 26;                // how far the claw reaches out of the door, it
 const SNAP = ['#FFFFFF', '#FFE38A'];
 
 // The claw, its wrist at (0, 0), reaching right: open and shut.
-const cells = art => art.trim().split('\n').flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - 3, '@' + ch]])));
+const cells = art => art.trim().split('\n').flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - 4, '@' + ch]])));
 const OPEN = cells(`
-..VVVV.
-.VVVVVV
-vVlV...
-vVV....
-vVVV...
-.vVVVVV
-..vvvv.
+...VVVV.
+.VVVVVVV
+.VlVV...
+vVlV....
+vVVV....
+vVVV....
+.vVVV...
+.vvVVVVV
+...vvvv.
 `), SHUT = cells(`
-.......
-.VVVV..
-VVllVVV
-vVlVVVV
-vVVvvvv
-.vVVVVV
-..vvvv.
+........
+..VVVV..
+.VlllVVV
+vVlVVVVV
+vVVVvvvv
+vVVVVVVV
+.vVVVVVV
+..vvvv..
+........
 `);
 
 // The claw on its arm, out of the door toward `dir`, `out` pixels long.
@@ -54,18 +58,18 @@ const CLAW = {
     let claw = null;
     try {
       await goIn(g, { quick: true });
-      const door = me.x + dir * 5 * s;
+      const door = me.x + dir * 6 * s;
       if (!mite.foe) {
         // On it comes, up to the door, and listens.
-        await miteTo(g, mite, door + dir * 13 * s, 480);
+        await miteTo(g, mite, door + dir * 15 * s, 480);
         await wait(320, g);
-        await miteTo(g, mite, door + dir * 9 * s, 420);
+        await miteTo(g, mite, door + dir * 10 * s, 420);
         await wait(420, g);
       } else await wait(260, g);
       // Snap!
       showHome(me, 'empty');
       claw = clawProp(me, dir);
-      const far = clamp(Math.abs(mite.x - me.x) / s - 4, 5, REACH);
+      const far = clamp(Math.abs(mite.x - me.x) / s - 5, 5, REACH);
       await animate(110, g, t => { claw.out = far * t; });
       claw.open = false;
       mite.hit = 1;

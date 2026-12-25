@@ -54,13 +54,13 @@ export default {
       Object.assign(p, { variant: 'puffed', eyes: 'wide' });
       me.target = { bw: art[0].length, bh: art.length, leg: 2, view: 'front', face: 1 };
       sparks.power = 1;
-      wisps(me, 5, { rise: 8, spread: 9 });
+      wisps(me, 5, { rise: 8, spread: 12 });
       await animate(900, g, t => { me.rot = 0.02 * Math.sin(t * 70); });
       me.rot = 0;
       // It holds very still, looking at its nose, where a spark sits...
       p.eyes = 'down';
       sparks.power = 0.5;
-      const nose = () => { const q = pointOf(me, [8, 8]); return { x: q.x, y: q.y }; };
+      const nose = () => { const q = pointOf(me, [11, 11]); return { x: q.x, y: q.y }; };
       const t0 = clockNow();
       while (clockNow() - t0 < 750) { const q = nose(); fx.emit({ kind: 'square', x: q.x + rand(-1, 1) * s, y: q.y + rand(-1, 1) * s, life: 90, size: 0.8, color: pick(SPARK) }); await wait(60, g); }
       // ...zap!
@@ -70,7 +70,7 @@ export default {
       p.variant = null; p.eyes = 'closed';
       setShape(me, 'normal', 'front');
       pulse(me, 'squash');
-      wisps(me, 8, { rise: 6, spread: 9 });
+      wisps(me, 8, { rise: 6, spread: 12 });
       const up = animate(320, g, t => { me.jump = 4 * 6 * s * t * (1 - t); });
       await up;
       me.jump = 0;
