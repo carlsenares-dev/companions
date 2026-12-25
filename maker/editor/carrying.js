@@ -95,7 +95,7 @@ export function createCarrying({ first, used = null, build, later, ms = PIECE, i
   function ask(base, source, limit) {
     if (base.source === source) return { none: 'same' };
     if (!carries.has(base.source)) carries.set(base.source, openCarry(base.source, { build }));
-    try { return carries.get(base.source).look(source, limit, id => base.since.get(id)); }
+    try { return carries.get(base.source).look(source, limit); }
     catch (error) { console.error(error); carries.delete(base.source); return { none: 'nowhere' }; }   // (nobody is kept from coloring by that)
   }
   const only = bases => { for (const source of [...carries.keys()]) if (!bases.some(base => base.source === source)) carries.delete(source); };
