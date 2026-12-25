@@ -53,6 +53,20 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
+Known limits of a duel:
+
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
+  seconds it's a draw.
+- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
+- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
+  below, and the duel is over.
+- A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
+  for a moment. On a website where companions ride along with the page the duel can end there.
+- Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
+  sometimes late, and the blow lands.
+- Poseidon's kraken and his sharks take the other under water, out of sight for 0.7 to 0.9 seconds. When the kraken or the
+  whirlpool is cut short (Poseidon is picked up, say), the other comes down on the floor, not on its window.
+
 **Parties and games a host brings later.** The same goes for what companions play together (`engine/together.js`: parties, all
 their dancing, file basketball), with the option `together` and `runtime/together-source.js`, `runtime/together.js` and
 `engine/party.js` (`partyOn`). The runtime asks for it when a party or a game is due and somebody is free for it, for a

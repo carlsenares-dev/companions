@@ -3,7 +3,8 @@
 // full of glints and mist. Charon's boat comes gliding down it, its lantern burning, the hooded
 // ferryman poling it along, and scoops the pest up as it reaches the bottom. A coin for the
 // ferryman (a gold obol spins up into his bony hand), and back up the river the boat goes, into
-// the rift; the river drains away after it and the rift closes.
+// the rift; the river drains away after it and the rift closes. In a duel he takes the coin, and on the way
+// up his passenger, who isn't dead, goes over board.
 //
 // The river, the boat and the rift are for other moves too (Hades's ride on the Styx: styx.js).
 // They glow with the companion's fire (fire.js); the Styx itself is always the Styx.
@@ -14,6 +15,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { groundOf, pinned } from './weapons.js';
 import { fireOf, flame } from './fire.js';
+import { grab, has, homeOf, put, sizeOf, throwOut } from './caught.js';
 
 // The Styx: deep, dark, light, glint and foam, and the mist off it.
 export const STYX = ['#0B1A1F', '#12303A', '#1D4B57', '#5FA7A6', '#C6EDE8'];
@@ -189,7 +191,7 @@ export default {
   label: 'Charon\'s boat',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);
+    const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me), duel = !!mite.foe;
     const ground = () => groundOf(mite);
     // The rift: up beyond the pest; the river from it in a long, easy curve down to where the pest
     // is (pinned to its surface: once it's in the boat, the river stays where it was).
@@ -198,51 +200,66 @@ export default {
     const end = () => { const q = spot(); return { x: q.x + dir * 5 * s, y: q.y - 1.5 * s }; };
     const curve = () => { const a = riftAt(), d = end(); return [a, { x: a.x - dir * 16 * s, y: a.y + 2 * s }, { x: d.x + dir * 22 * s, y: d.y - 3 * s }, d]; };
     const rift = riftProp(me, riftAt().x, riftAt().y), river = riverProp(me, s, curve);
-    let boat = null;
+    let boat = null, home = null, falls = null;
+    // Whoever it is rides along. (In a duel its legs are in the boat, however tall it is, and a low one looks out over the side.)
+    const ride = () => { const q = boat.seat(); if (has(mite)) put(mite, { x: q.x, y: q.y + (sizeOf(mite.foe).h < 10 ? -2 : 1) * s }); else { mite.x = q.x; mite.y = q.y; } };
     try {
       // The sky tears open...
-      await animate(520, g, t => { rift.open = easeOut(t); Object.assign(rift, riftAt()); });
-      // ...and the Styx pours out of it, down to the pest, with a splash.
-      await animate(700, g, t => { river.to = easeInOut(t); Object.assign(rift, riftAt()); });
-      splash(s, end().x, spot().y);
+      await animate(duel ? 180 : 520, g, t => { rift.open = easeOut(t); Object.assign(rift, riftAt()); });
+      // ...and the Styx pours out of it, down to the pest, with a splash. (In a duel the boat is on it right behind its first water.)
+      const pours = animate(duel ? 420 : 700, g, t => { river.to = easeInOut(t); Object.assign(rift, riftAt()); }).then(() => splash(s, end().x, spot().y));
+      pours.catch(() => {});
+      await (duel ? wait(170, g) : pours);
       // Down comes Charon's boat, poling along, and scoops it up.
       boat = boatProp(me, riftAt().x, riftAt().y, -dir);
       let caught = false;
-      await animate(1400, g, t => {
+      await animate(duel ? 820 : 1400, g, t => {
         const k = easeInOut(t), cv = curve();
         onRiver(boat, cv, lerp(0.02, 0.97, k), s);
         boat.alpha = Math.min(1, t * 5);
-        if (!caught && t > 0.86) { caught = true; mite.hit = 1; splash(s, mite.x, spot().y, 8); }
-        if (caught) { if (!mite.foe) mite.ledge = null; const q = boat.seat(); mite.x = q.x; mite.y = q.y; }
+        if (!caught && t > 0.86) { caught = true; if (duel) { home = homeOf(mite); grab(mite); } else mite.hit = 1; splash(s, mite.x, spot().y, 8); }
+        if (caught) { if (!duel) mite.ledge = null; ride(); }
       });
       boat.poling = false;
-      // A coin for the ferryman.
-      const from = { x: mite.x, y: mite.y - 2 * s }, hand = () => boat.at(BOAT_LEFT + STERN[0] + 7, BOAT_TOP + STERN[1] + 7);
-      const coin = { kind: 'obol', owner: me, alpha: 1, x: from.x, y: from.y, drawFront(now) {
-        const k = Math.max(1, Math.round(s * 0.7)), w = Math.abs(Math.cos(now / 70));
-        blit(w > 0.5 ? [[0, 0, GOLD[1]], [1, 0, GOLD[0]], [0, 1, GOLD[2]], [1, 1, GOLD[1]]] : [[0, 0, GOLD[0]], [0, 1, GOLD[2]]], coin.x - k, coin.y - k, k, now, null);
-      } };
-      props.add(coin);
-      try {
-        await animate(520, g, t => { const h = hand(); coin.x = lerp(from.x, h.x, t); coin.y = lerp(from.y, h.y, t) - Math.sin(Math.PI * t) * 10 * s; const q = boat.seat(); mite.x = q.x; mite.y = q.y; });
-        fx.burst(coin.x, coin.y, s, GOLD.concat(['#FFFFFF']), 8, 6, 0, 360);
-        fx.star(coin.x, coin.y - s, 420);
-      } finally { props.delete(coin); }
-      await wait(300, g);
+      // A coin for the ferryman. (In a duel only from somebody who is on board.)
+      if (!duel || has(mite)) {
+        const from = { x: mite.x, y: mite.y - 2 * s }, hand = () => boat.at(BOAT_LEFT + STERN[0] + 7, BOAT_TOP + STERN[1] + 7);
+        const coin = { kind: 'obol', owner: me, alpha: 1, x: from.x, y: from.y, drawFront(now) {
+          const k = Math.max(1, Math.round(s * 0.7)), w = Math.abs(Math.cos(now / 70));
+          blit(w > 0.5 ? [[0, 0, GOLD[1]], [1, 0, GOLD[0]], [0, 1, GOLD[2]], [1, 1, GOLD[1]]] : [[0, 0, GOLD[0]], [0, 1, GOLD[2]]], coin.x - k, coin.y - k, k, now, null);
+        } };
+        props.add(coin);
+        try {
+          await animate(duel ? 300 : 520, g, t => { const h = hand(); coin.x = lerp(from.x, h.x, t); coin.y = lerp(from.y, h.y, t) - Math.sin(Math.PI * t) * 10 * s; ride(); });
+          fx.burst(coin.x, coin.y, s, GOLD.concat(['#FFFFFF']), 8, 6, 0, 360);
+          fx.star(coin.x, coin.y - s, 420);
+        } finally { props.delete(coin); }
+      }
+      if (!duel) await wait(300, g);
       // Back up the river into the rift, its passenger with it.
       boat.poling = true;
-      await animate(1300, g, t => {
+      await animate(duel ? 640 : 1300, g, t => {
         const k = easeInOut(t), cv = curve();
         onRiver(boat, cv, lerp(0.97, 0.02, k), s);
-        const q = boat.seat(); mite.x = q.x; mite.y = q.y;
-        if (t > 0.75) { boat.alpha = (1 - t) / 0.25; mite.alpha = boat.alpha; }
+        if (duel) river.to = Math.min(1, lerp(1.25, 0.1, k));   // (the river drains away right behind it)
+        if (duel && t > 0.42 && !falls && has(mite)) {          // (over board)
+          splash(s, mite.x, mite.y, 14);
+          falls = throwOut(g, mite, home, { ms: 460, high: 8 });
+          falls.catch(() => {});
+          mite.down();                                         // (it's done: Hades cheers already)
+        }
+        if (falls) boat.angle += -boat.dir * 0.4 * Math.sin(Math.PI * clamp((t - 0.42) / 0.35, 0, 1));
+        else ride();
+        if (t > 0.75) { boat.alpha = (1 - t) / 0.25; if (!falls) mite.alpha = boat.alpha; }
       });
-      mite.alive = false;
-      props.delete(mite);
+      if (!falls) { mite.alive = false; props.delete(mite); }
       props.delete(boat); boat = null;
       // The river drains away after it, and the rift closes.
-      await animate(600, g, t => { river.to = 1 - easeInOut(t); });
-      await animate(320, g, t => { rift.open = 1 - t; });
+      if (duel) { await animate(180, g, t => { river.to = 0.1 * (1 - t); rift.open = 1 - t; }); await falls; }
+      else {
+        await animate(600, g, t => { river.to = 1 - easeInOut(t); });
+        await animate(320, g, t => { rift.open = 1 - t; });
+      }
     } finally {
       for (const prop of [rift, river, boat]) if (prop) props.delete(prop);
     }
