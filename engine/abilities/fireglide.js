@@ -13,7 +13,7 @@ import firewings, { embers, takeOff, touchDown } from './firewings.js';
 const SPEED = 30;               // how fast it glides along its slant, its pixels per second
 
 export default {
-  label: 'Glides down on burning wings',
+  label: 'Fire glide',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, fire = fireOf(me);

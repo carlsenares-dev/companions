@@ -153,7 +153,7 @@ function between(me, o) {
 }
 
 export default {
-  label: 'Screams into a jar',
+  label: 'Screams in jar',
   async idle(g) {
     const me = g.me;
     standHere(me);

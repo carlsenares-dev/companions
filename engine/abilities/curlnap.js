@@ -21,7 +21,7 @@ const tailAt = k => (k < 0.3 ? null : k < 0.5 ? 'tailhalf' : k < 0.88 ? 'tailout
 const quivers = k => k >= 0.93 || k < 0.06;
 
 export default {
-  label: 'Naps in the straw, its tail uncurling',
+  label: 'Straw nap',
   sleep: {
     zeds: me => { const q = bodyPoint(me, [11, 0]); return { x: q.x, y: q.y - me.s }; },
     async fallAsleep(g) {

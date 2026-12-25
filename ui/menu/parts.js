@@ -1,0 +1,85 @@
+// What the pages are made of: icons, switches, check marks, buttons, a value with its menu, a quiet group with its rows, a slider.
+// Each gives a tree (tree.js). `focus` is a control's key: the keyboard's focus finds it again by that, and tests do, too; it is its
+// key among its neighbors as well.
+import { h } from './tree.js';
+import { ICONS } from './icons.js';
+import { t } from '../strings.js';
+
+const cls = (...names) => names.filter(Boolean).join(' ');
+export const icon = (which, more = '') => h('span', { class: cls('ic', more), 'aria-hidden': 'true', svg: `<svg viewBox="0 0 16 16" focusable="false">${ICONS[which]}</svg>` });
+
+// Locked: it can't be changed here, and why (a click says that, too: menu.js).
+const lock = (locked, title = null) => ({ title: locked ?? title, 'aria-disabled': locked ? 'true' : null });
+// on: true, false, or 'some' (some of them do). A click on some switches all of them on.
+export const sw = ({ focus, key = focus, on, label, toggle, locked = null, title = null, tabindex = null }) => h('button', { key, 'data-focus': focus, type: 'button', role: 'switch', 'aria-checked': on === 'some' ? 'mixed' : String(!!on), 'aria-label': label,
+  ...lock(locked, title), tabindex, class: cls('sw', on === 'some' ? 'some' : on && 'on', locked && 'locked'), onclick: event => { event.stopPropagation(); if (!locked) toggle(on !== true); } }, h('span'));
+// One of several that can be on at the same time (a check mark), or the one of a few that counts (`one`: a round one). For lists of the
+// same kind of thing; a switch is for the few that matter.
+export const check = ({ focus, key = focus, on, label, toggle, one = false, locked = null }) => h('button', { key, 'data-focus': focus, type: 'button', role: one ? 'radio' : 'checkbox', 'aria-checked': String(!!on), 'aria-label': label,
+  ...lock(locked), class: cls('check', one && 'round', on && 'on', locked && 'locked'), onclick: event => { event.stopPropagation(); if (!locked && !(one && on)) toggle(!on); } }, h('span', {}, on && !one ? icon('check') : null));
+
+// text: a text or a list of an icon and a text. kind: 'primary', 'small', 'new', 'quiet'.
+export const btn = (text, onclick, { focus, key = focus, kind = '', locked = null, ...more } = {}) => h('button', { type: 'button', key, 'data-focus': focus, ...lock(locked), ...more, class: cls('btn', kind, locked && 'locked'), onclick: locked ? null : onclick }, text);
+export const link = (text, onclick, { focus, key = focus, kind = '', ...more } = {}) => h('button', { type: 'button', key, 'data-focus': focus, ...more, class: cls('link', kind), onclick }, text);
+
+// ---------- small menus ----------
+// One is open at a time. It lies over everything, beside its button (menu.js), so it's handed to `does.lay` and isn't drawn here.
+const opener = (does, key) => {
+  const open = does.place.pop === key;
+  return { open, props: { type: 'button', key, 'data-focus': key, 'aria-haspopup': 'menu', 'aria-expanded': String(open), onclick: () => does.pop(open ? null : key),
+    onkeydown: event => { if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) { event.preventDefault(); does.pop(key); } } } };
+};
+const pop = (does, key, label, words, items) => does.lay(h('div', { class: cls('pop', words && 'words'), key: `pop ${key}`, role: 'menu', 'aria-label': label, 'data-opener': key }, items));
+
+// A value: the button says what is set, its menu in a few words what each choice means.
+// options: [value, its name, a few words], and null for a line between them.
+export function value(does, { focus, label, options, now, pick }) {
+  const mine = options.find(option => option && option[0] === now), { open, props } = opener(does, focus);
+  if (open) pop(does, focus, label, options.some(option => option?.[2]), options.map((option, i) => (option === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: String(option[0]), role: 'menuitemradio',
+    'aria-checked': String(option === mine), tabindex: '-1', class: option === mine ? 'on' : null, onclick: () => { does.pop(null); if (option !== mine) pick(option[0]); } },
+  option === mine ? icon('check') : h('i'), h('b', {}, option[1]), option[2] ? h('span', {}, option[2]) : null))));
+  return h('button', { ...props, class: 'value', 'aria-label': `${label}: ${mine?.[1] ?? ''}` }, h('span', {}, mine?.[1] ?? ''), icon('choose'));
+}
+// Three dots with what else can be done with one thing. items: [its name, what it does], null for a line.
+export function more(does, { focus, label, items }) {
+  const { open, props } = opener(does, focus);
+  if (open) pop(does, focus, label, false, items.map((item, i) => (item === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: item[0], role: 'menuitem', tabindex: '-1', onclick: () => { does.pop(null); item[1](); } }, h('i'), h('b', {}, item[0])))));
+  return h('button', { ...props, class: 'dots', 'aria-label': label }, icon('more'));
+}
+
+// ---------- a quiet group ----------
+// A small heading, and under it a box with a row for each thing: its name at the left, what is set at the right.
+export const group = (title, ...rows) => h('section', { key: title, class: 'part', 'data-part': title }, h('h2', {}, title), h('div', { class: 'box' }, rows));
+export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '' } = {}) => h('div', { class: cls('line', kind), key, 'data-line': key }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
+// A row that leads to a page of its own, and says in a few words how things stand there.
+export const way = (name, says, onclick, { focus }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: 'line way', onclick }, h('span', { class: 'name' }, name, h('small', {}, says)), icon('open'));
+// The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed.
+export const fold = (does, { focus, title, says = null, kind = 'grouprow' }) => {
+  const open = does.place.isOpen(focus);
+  return h('button', { type: 'button', key: focus, 'data-focus': focus, class: kind, 'aria-expanded': String(open), onclick: () => does.fold(focus) }, icon('open', open ? 'down' : ''),
+    kind === 'fold' ? [h('b', {}, title), says && !open ? h('small', {}, says) : null] : [h('span', { class: 'name' }, title), h('span', { class: 'what' }, open ? '' : says)]);
+};
+
+// How large: a slider between a small square and a large one, through these steps. pick(step) comes for every step it passes; say so to
+// does.set and does.change with `pull`, and one pull is one Undo. mark: { at, text, pick }, a step with a name: a click on it goes there.
+export const slider = ({ focus, label, steps, value: now, says = String, pick, mark = null }) => {
+  const at = step => steps.reduce((best, one, i) => (Math.abs(one - step) < Math.abs(steps[best] - step) ? i : best), 0), part = step => at(step) / (steps.length - 1);
+  return h('div', { class: cls('slider', mark && 'marked'), key: focus, 'data-size': '' }, h('i', { class: 'little-one' }),
+    h('span', { class: 'track', style: { '--at': part(now) } }, h('span', { class: 'ticks' }, steps.map((step, i) => h('i', { key: String(i), class: mark && at(mark.at) === i ? 'at-mark' : null }))),
+      h('input', { type: 'range', 'data-focus': focus, min: '0', max: String(steps.length - 1), step: '1', value: String(at(now)), 'aria-label': label, 'aria-valuetext': says(now), oninput: event => pick(steps[Number(event.currentTarget.value)]) }),
+      mark ? h('button', { type: 'button', class: cls('at', at(now) === at(mark.at) && 'here'), style: { '--mark': part(mark.at) }, 'aria-pressed': String(at(now) === at(mark.at)), onclick: () => mark.pick() }, mark.text) : null), h('i', { class: 'large-one' }));
+};
+
+// Choices beside each other, one stop for the Tab key: the chosen one, else the first. The arrow keys, Home and End move along it
+// (does.along), Enter or Space picks. choices: trees of buttons; isOn: the place of the chosen one, or -1.
+export const beside = (does, props, choices, isOn = -1) => h('div', { ...props, onkeydown: does.along }, choices.map((choice, i) => ({ ...choice, props: { ...choice.props, tabindex: i === Math.max(0, isOn) ? '0' : '-1' } })));
+
+// A line that says what is the matter, with the buttons that help: { text, bold, buttons: [{ focus, text, label, sign, kind, does(byKey) }] }
+// (ui/dom.js makes the same of it for today's menu).
+export const note = ({ key = 'note', text, bold = null, buttons = [] }) => h('div', { class: 'note', key }, h('p', {}, bold ? h('b', {}, bold) : null, bold && text ? ` ${text}` : text),
+  buttons.length ? h('div', { class: 'note-does' }, buttons.map(({ focus, text: says, label = null, sign = null, kind = '', does }) => btn([sign ? icon(sign) : null, says], event => does(event.detail === 0), { focus, kind, 'aria-label': label }))) : null);
+
+// Small signs beside a name, each with its words.
+export const sign = (which, says) => h('span', { key: which, class: `sign-${which}`, role: 'img', 'aria-label': says, title: says }, icon(which));
+export const done = (text, focus) => h('span', { class: 'done', key: focus, 'data-focus': focus, tabindex: '-1' }, icon('check'), text);
+export const back = does => h('button', { type: 'button', key: 'back', class: 'back', 'data-focus': 'back', onclick: does.back }, icon('back'), t('editor.back'));

@@ -49,7 +49,7 @@ function globeProp(me) {
 }
 
 export default {
-  label: 'Gives the world a spin',
+  label: 'Spins globe',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -17,7 +17,7 @@ const REACH = 15, SHORT = 9;     // how far from its bucket its broom gets, and 
 const DUST = ['#D8CFC2', '#BFB4A4', '#E6BE55'], TIME = 2600;
 
 export default {
-  label: 'Dusts the pointer',
+  label: 'Cleans pointer',
   pointer: {
     again: [40, 120],
     async play(g, { shown }) {

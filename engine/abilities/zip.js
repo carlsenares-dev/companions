@@ -21,7 +21,7 @@ function bit(me, dir) {
 }
 
 export default {
-  label: 'Zips along',
+  label: 'Races along',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

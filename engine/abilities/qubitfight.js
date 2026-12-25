@@ -43,7 +43,7 @@ function twinOf(me, mite, off) {
 
 // From afar: there and not there, until it's not there.
 const superpose = {
-  label: 'Puts it in superposition',
+  label: 'Double vision',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -89,7 +89,7 @@ const superpose = {
 
 // Up close: it shoots at the pest and tunnels right through it.
 const tunnelThrough = {
-  label: 'Tunnels right through it',
+  label: 'Tunnel attack',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -145,7 +145,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Superposition, tunneling through',
+  label: 'Quantum attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

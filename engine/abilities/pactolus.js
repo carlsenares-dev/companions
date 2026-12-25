@@ -25,7 +25,7 @@ const CLEAR = LOOKS.pond.water;
 const turning = (pool, k) => { pool.water = CLEAR.map((c, i) => blendHex(c, GOLDEN[i], k)); };
 
 export default {
-  label: 'Washes in the river Pactolus',
+  label: 'Washes hands',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

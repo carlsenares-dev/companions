@@ -132,7 +132,7 @@ export async function tryingOn([g, ...friends]) {
 }
 
 export default {
-  label: 'Looks for an owner',
+  label: 'Looks for owner',
   async idle(g) {
     const me = g.me;
     standHere(me);

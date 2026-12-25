@@ -69,7 +69,7 @@ function leafProp(me, ledge, x, dir) {
 }
 
 export default {
-  label: 'Rides a leaf on the breeze',
+  label: 'Leaf ride',
   async travel(spot, g, from) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

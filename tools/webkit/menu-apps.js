@@ -3,7 +3,7 @@
 // drops one, with the mouse and with the keyboard alone, in windows of every size and from right to left. What the page does
 // when an answer is late or never comes is in tools/app-icons-menu.test.mjs.
 // Returns a JSON list of { what, saw, ok }.
-const { STRINGS } = await import('/ui/strings.js'), { mountSettings } = await import('/ui/panel.js'), { createIconsMenu } = await import('/ui/app-icons.js'), { readIcon } = await import('/maker/app-icon/reader.js');
+const { STRINGS } = await import('/ui/strings.js'), { mountSettings } = await import('/preview/menu-here.js'), { createIconsMenu } = await import('/ui/app-icons.js'), { readIcon } = await import('/maker/app-icon/reader.js');
 const { createDrawingMenu } = await import('/ui/drawing.js'), { createEditor } = await import('/maker/editor/editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { build } = await import('/maker/plans/free.js');
 const { encodePng } = await import('/maker/skin/index.js'), { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js');
 const results = [], errors = [];

@@ -15,7 +15,7 @@ const SPEED = 140;               // how fast the streak races, its pixels per se
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 
 export default {
-  label: 'Dashes in a streak of fire',
+  label: 'Fire dash',
   async travel(spot, g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     let end = spotPoint(me, spot);

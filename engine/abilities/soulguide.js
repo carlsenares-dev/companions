@@ -10,7 +10,7 @@ import { roomFor } from './hermesparts.js';
 import { sparkle } from './starlight.js';
 
 export default {
-  label: 'Guides the little souls',
+  label: 'Guides souls',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

@@ -97,7 +97,7 @@ export async function watching([g, ...friends]) {
 }
 
 export default {
-  label: 'Everyone looks into it and gets sleepy',
+  label: 'Makes sleepy',
   async idle(g) {
     const me = g.me;
     standHere(me);

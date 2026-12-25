@@ -81,7 +81,7 @@ function lookAs(me, name) {
 }
 
 export default {
-  label: 'Melts a little in the sun',
+  label: 'Melts',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, rest = designOf(me).body.arms?.rest ?? 0;
     if (!designOf(me).body.variants?.melt2) return;

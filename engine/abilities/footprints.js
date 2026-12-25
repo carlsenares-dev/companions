@@ -187,7 +187,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Follows footprints',
+  label: 'Follows tracks',
   async idle(g) {
     const me = g.me;
     standHere(me);

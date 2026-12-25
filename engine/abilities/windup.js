@@ -24,7 +24,7 @@ const ROUND = keyArt(['...LG.', '..L..D', '...GD.', 'DDDG..', '...LG.', '..G..D'
 const KEY = [ROUND, FLAT, EDGE, FLAT];
 
 export default {
-  label: 'Winds itself up',
+  label: 'Winds up',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.idle && clockNow() - (me.woundAt ?? -Infinity) < AGAIN) return;

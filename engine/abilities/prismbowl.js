@@ -51,7 +51,7 @@ function light(me, dir) {
 }
 
 export default {
-  label: 'Discovers a rainbow',
+  label: 'Finds rainbow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

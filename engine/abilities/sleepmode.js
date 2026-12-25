@@ -33,7 +33,7 @@ const zeds = me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * 
 const naps = new WeakMap();
 
 export default {
-  label: 'Dims to sleep',
+  label: 'Sleep mode',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

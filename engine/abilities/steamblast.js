@@ -8,7 +8,7 @@ import * as fx from '../particles.js';
 import { crank, exhaust, cloudAt, VAPOR } from './steamparts.js';
 
 export default {
-  label: 'Lets off steam',
+  label: 'Steam blast',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

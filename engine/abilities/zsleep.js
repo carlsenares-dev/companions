@@ -9,7 +9,7 @@ import { turn } from './bounce.js';
 import { flipTo, setLetter } from './glyphlooks.js';
 
 export default {
-  label: 'Turns into a z',
+  label: 'Letter Z',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

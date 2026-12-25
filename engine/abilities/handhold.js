@@ -161,7 +161,7 @@ export async function nap(gO, gC) {
 }
 
 export default {
-  label: 'Holds hands with the capybara',
+  label: 'Holds hands',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['capybara'],
   async idle(g) {

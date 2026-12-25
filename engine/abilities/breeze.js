@@ -20,7 +20,7 @@ function gust(me, from) {
 }
 
 export default {
-  label: 'A breeze lifts its corner',
+  label: 'Strong wind',
   async idle(g) {
     const me = g.me, p = me.pose, from = chance(0.5) ? 1 : -1;
     standHere(me);

@@ -44,7 +44,7 @@ function stairProp(me) {
 }
 
 export default {
-  label: 'Builds a stair of little voxels',
+  label: 'Cube stairs',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -29,7 +29,7 @@ function smallProp(me, x, y, k) {
 }
 
 export default {
-  label: 'Hides among the words',
+  label: 'Hides in text',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

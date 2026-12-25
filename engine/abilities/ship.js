@@ -135,7 +135,7 @@ async function liftOff(g) {
 const canShip = me => !!me.design.body.cargo && !!me.design.body.variants?.shipped;
 
 export default {
-  label: 'Ships a container',
+  label: 'Sends container',
   range: 'far',
   async idle(g) {
     const me = g.me, p = me.pose;

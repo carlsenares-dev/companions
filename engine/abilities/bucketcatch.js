@@ -13,7 +13,7 @@ import { piecesOf, clatter, HOME } from './toolpieces.js';
 const REACH = 11;                // from its middle to the middle of the bucket it drums on
 
 export default {
-  label: 'Throws its bucket over it',
+  label: 'Bucket trap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;

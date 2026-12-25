@@ -9,7 +9,7 @@ import { placeOn } from './footing.js';
 import { inPieces, goneBy, chatter, PIECES } from './vanishing.js';
 
 export default {
-  label: 'Goes piece by piece, the grin last',
+  label: 'Piece by piece',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

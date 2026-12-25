@@ -5,7 +5,7 @@ import { bobWalk } from './patter.js';
 import { crank, exhaust } from './steamparts.js';
 
 export default {
-  label: 'Chuffs along',
+  label: 'Train walk',
   async walk(ledge, toX, g, opts) {
     if (Math.abs(toX - g.me.x) < 0.5) return !!ledge.geom();
     const me = g.me;

@@ -57,7 +57,7 @@ export async function tossCoal(g, at, { arm = 'R', height = null, lie = true } =
 }
 
 export default {
-  label: 'A lump of coal',
+  label: 'Coal throw',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm;
     setShape(me, 'normal', 'front');

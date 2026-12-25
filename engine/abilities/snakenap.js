@@ -16,7 +16,7 @@ const looks = (me, name) => Object.keys(me.design.body.variants || {}).filter(k 
   .sort((a, b) => Number(a.slice(name.length)) - Number(b.slice(name.length)));
 
 export default {
-  label: 'Naps as her snakes nod off one by one',
+  label: 'Snake nap',
   sleep: {
     // Her z's rise from over her head.
     zeds: me => ({ x: me.x + 3 * me.s, y: (me.bbox ? me.bbox.t : me.y - 15 * me.s) + 3 * me.s }),

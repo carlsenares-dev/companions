@@ -13,8 +13,8 @@
 //
 // ROW: { as, several, on: [id], waits: [{ id, needs }], own: [id], tiles: [TILE], opens }
 //   as        its place in "moves": walk, hop, travel, sleep, attack, idle or pointer, or "fly": how one that floats looks on its
-//             way, or "dance". Only an animation somebody made can be picked in those two (which of the ready dances it does is in
-//             the companion's settings, so "dance" has no tiles)         several: more than one can be on
+//             way, or "dance". Only an animation somebody made can be picked in those two (the ready dances are everybody's, so
+//             "dance" has no tiles)         several: more than one can be on
 //   on        what it does now       waits: what was picked and doesn't fit       opens: one that is on, or waits, is behind "More"
 //   own       the animations somebody made that are picked there (own-moves.js has all there is about them). While one plays, none of
 //             the tiles is on where only one can be

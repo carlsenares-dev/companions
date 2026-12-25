@@ -190,6 +190,6 @@ function fadeOut(route) {
 }
 
 export default {
-  label: 'Hops across the network',
+  label: 'Network hops',
   travel: (spot, g, from) => hopAcross(spot, g, from),
 };

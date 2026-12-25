@@ -149,7 +149,7 @@ export function startle(me, range = 160) {
 }
 
 export default {
-  label: 'War cry',
+  label: 'Shouts',
   range: 'far',
   // The pest is blown off its feet when the wave reaches it, and gone.
   async attack(g, mite) {

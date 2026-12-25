@@ -21,7 +21,7 @@ const cradle = me => { const q = headTop(me); return { x: q.x + me.face * me.s, 
 const rises = now => Math.sin(now / 900) * 0.6;
 
 export default {
-  label: 'Naps under a night light moon',
+  label: 'Moonlight nap',
   sleep: {
     zeds: me => { const q = headTop(me); return { x: q.x + me.face * 6 * me.s, y: q.y }; },
     async fallAsleep(g) {

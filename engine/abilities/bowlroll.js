@@ -122,7 +122,7 @@ export function fishProp(me, more = {}) {
 }
 
 export default {
-  label: 'Rolls along in the bowl',
+  label: 'Rolls in bowl',
   // The glass as it is turned just now, whatever turns it. (Not over a picture somebody drew for her.)
   patch(me) {
     if (Math.abs(me.rot) < 0.001) return null;

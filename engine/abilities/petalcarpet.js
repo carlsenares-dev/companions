@@ -40,7 +40,7 @@ function carpetProp(me) {
 }
 
 export default {
-  label: 'A carpet of flowers carries her',
+  label: 'Flower carpet',
   async travel(spot, g0) {
     const g = hurried(g0), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

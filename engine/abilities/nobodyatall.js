@@ -147,7 +147,7 @@ async function alone(g, set) {
 }
 
 export default {
-  label: 'Is nobody at all',
+  label: 'Incognito',
   async idle(g) {
     const me = g.me;
     standHere(me);
