@@ -112,10 +112,15 @@ function coveredAt(x, y, z, wins) {
   if (x < 0 || x > env.W || y < (ceiling() ?? 0) || y > env.H) return true;
   return wins.some(w => w.z > z && x >= w.l && x < w.r && y >= w.t && y < w.b);
 }
-export function visibleOn(ledge, x, y, s, wins = windowList()) {
+// The wall that whoever has this ledge for an anchor or a spot stands at, { side: 'L' or 'R', x }, or null: whether they lean on it or have stood up there.
+export function wallOf(ledge) { const x = ledge?.wallSide && ledge.geom()?.wallX; return typeof x === 'number' ? { side: ledge.wallSide, x } : null; }
+// Whether somebody there would show. `wall`: what they stand at there (wallOf): on that side it is looked at as far as the wall and not into it, or a
+// small one, who stands close to it, never would.
+export function visibleOn(ledge, x, y, s, wins = windowList(), wall = null) {
   const z = zOfLedge(ledge), half = 8 * s, h = 7 * s;
   const pts = [[x, y + 1], [x - half, y - 2], [x + half, y - 2], [x, y - h], [x - half * 0.6, y - h * 0.7], [x + half * 0.6, y - h * 0.7]];
-  return pts.every(([px, py]) => !coveredAt(px, py, z, wins));
+  const within = px => (!wall ? px : wall.side === 'R' ? Math.min(px, wall.x - 1) : Math.max(px, wall.x));
+  return pts.every(([px, py]) => !coveredAt(within(px), py, z, wins));
 }
 // Whether the point (x, y) of a surface, or of the window it belongs to, shows: on screen, with no
 // window in front of it (a climber's wall: abilities/climb.js).

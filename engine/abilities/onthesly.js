@@ -6,7 +6,7 @@ import { tick, wait, rand, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
 
 const SPEED = 34;                // his pixels a second
-const DASH = [15, 26];           // how far he dashes, his pixels
+const DASH = [13, 22];           // how far he dashes, his pixels
 const STILL = [260, 520];        // ms he stands there
 
 export default {
@@ -31,14 +31,14 @@ export default {
       await wait(120, g);
       while (len - d > 0.5) {
         // (Not a last dash of a step or two.)
-        const next = me.hurry ? len : d + rand(...DASH) * s, to = len - next < 9 * s ? len : next;
+        const next = me.hurry ? len : d + rand(...DASH) * s, to = len - next < 8 * s ? len : next;
         p.legs = 'walk'; p.eyes = 'center';
         for (let last = clockNow(); to - d > 0.5;) {
           await tick(g);
           const now = clockNow(), step = Math.min(to - d, SPEED * s * quick * Math.min(0.1, (now - last) / 1000));
           last = now; d += step;
           if (!place()) return false;
-          p.stride += step / (1.7 * s);
+          p.stride += step / (1.5 * s);
           me.bob = -Math.round(Math.abs(Math.sin(p.stride)) * s);
         }
         d = to;

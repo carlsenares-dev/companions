@@ -20,7 +20,7 @@ const TUNE = ['#F2B441', '#E5383B', '#3F6B5F'];
 
 function note(me, k) {
   const s = me.s;
-  fx.emit({ kind: 'sprite', art: NOTES[k % 2].map(([c, r]) => [c, r, TUNE[k % 3]]), x: me.x - me.face * rand(6, 10) * s, y: me.y - rand(12, 15) * s,
+  fx.emit({ kind: 'sprite', art: NOTES[k % 2].map(([c, r]) => [c, r, TUNE[k % 3]]), x: me.x - me.face * rand(5, 8) * s, y: me.y - rand(10, 13) * s,
     vx: -me.face * rand(1, 4) * s, vy: -7 * s, life: 1100, scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
 }
 
@@ -57,7 +57,7 @@ export default {
     plainLook(me);
     p.eyes = 'closed';
     pulse(me, 'stretch');
-    fx.star(me.x + 6 * s, me.y - 18 * s, 450);
+    fx.star(me.x + 5 * s, me.y - 15 * s, 450);
     await wait(600, g);
     p.eyes = 'center';
   },

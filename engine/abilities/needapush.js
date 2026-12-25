@@ -40,7 +40,7 @@ function behind(me, F) {
 
 // The number comes loose: 98 %.
 async function oops(g, q) {
-  const tag = tagProp(g.me, '-1%', { from: 5 });
+  const tag = tagProp(g.me, '-1%', { from: 2 });
   q.pct = 98;
   try {
     await animate(160, g, t => { tag.k = t; });
@@ -88,7 +88,7 @@ export async function helped([g, gF]) {
       await animate(150 + k * 25, gF, t => { F.x = f0 - dir * run * s * (1 - t * t); f.stride = t * run * 2; });
       F.x = f0; f.legs = 'walkB';
       pulse(F, 'sideSquash'); pulse(me, 'sideSquash');
-      fx.burst(me.x - dir * me.shape.bw / 2 * s, me.y - 6 * s, s, ['#FFFFFF', ...DUST], 4 + 4 * k, 6 + 3 * k, 10, 320);
+      fx.burst(me.x - dir * me.shape.bw / 2 * s, me.y - 4 * s, s, ['#FFFFFF', ...DUST], 4 + 4 * k, 6 + 3 * k, 10, 320);
       p.eyes = k ? 'wide' : 'closed';
       const slide = (0.5 + k) * s;
       await animate(240, gF, t => { me.x = x0 + dir * slide * Math.sin(t * Math.PI); });

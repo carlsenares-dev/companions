@@ -8,9 +8,9 @@ import { upInstead } from '../travel.js';
 import { props } from '../stage.js';
 import { melt, rise, puddle, furOf } from './meltdown.js';
 
-const WIDE = 5;                  // the stream's width, its pixels
+const WIDE = 4;                  // the stream's width, its pixels
 const FALL = 85;                 // how fast its head falls, its pixels a second (within reason)
-const HEAP = [0, 0, 2, 6];       // a heap of fur, from the ground up: how much narrower each row is
+const HEAP = [0, 0, 2, 5];       // a heap of fur, from the ground up: how much narrower each row is
 
 // The stream between two points: st = { from, to (points), head, tail (0..1, how far its ends are
 // along), top, bottom (0..1, how much of it lies up there and down there) }.
@@ -25,7 +25,7 @@ function streamProp(me, st) {
         ctx.fillStyle = r ? fur : shade;
         ctx.fillRect(Math.round(at.x - ww * s / 2), Math.round(at.y - (r + 1) * s), ww * s, s);
       }
-      if (ears && k > 0.6) for (const c of [-5, 4]) { ctx.fillStyle = fur; ctx.fillRect(Math.round(at.x + c * s), Math.round(at.y - (rows + 1) * s), s, s); }
+      if (ears && k > 0.6) for (const c of [-4, 3]) { ctx.fillStyle = fur; ctx.fillRect(Math.round(at.x + c * s), Math.round(at.y - (rows + 1) * s), s, s); }
     };
     heap(st.from, st.top, false);
     heap(st.to, st.bottom, true);

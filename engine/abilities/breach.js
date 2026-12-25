@@ -17,9 +17,10 @@ import { splash } from './water.js';
 import { CARGO, DUST, SEA, boxesProp, placeOf, seaProp, spray } from './whaleparts.js';
 import { keptAt, placeOn, settingOff } from './footing.js';
 
-const DEEP = 27;                 // how far down it is when nothing of it shows, its squares
-const HIGH = 15;                 // how high it leaps, as far as there's room
-const HALF = 14;                 // how far the water reaches to either side of it
+const DEEP = 20;                 // how far down it is when nothing of it shows, its squares
+const HIGH = 13;                 // how high it leaps, as far as there's room
+const HALF = 11;                 // how far the water reaches to either side of it
+const FLOATS = [0, 3, 1, 4, 2, 5];   // the containers side by side in the water, as they come up by chance
 const ABOVE = 0.0001;            // (me.sink above 0: it's cut off where the surface is)
 
 export default {
@@ -36,7 +37,7 @@ export default {
     const boxes = CARGO.map(box => ({ ...box, hidden: true }));
     let sea = null, cargo = null;
     // Where the i-th container floats: side by side, as far as the surface goes.
-    const float = (q, i, s) => { const lo = Math.max(q.lo + 2 * s, q.x - 13 * s), hi = Math.min(q.hi - 2 * s, q.x + 13 * s); return lerp(lo, Math.max(lo, hi), ((i * 4) % 9) / 8); };
+    const float = (q, i, s) => { const lo = Math.max(q.lo + 2 * s, q.x - 10 * s), hi = Math.min(q.hi - 2 * s, q.x + 10 * s); return lerp(lo, Math.max(lo, hi), FLOATS[i] / (FLOATS.length - 1)); };
     try {
       const fall = (i, q, now) => ({ x: float(q, i, s0), y: q.y + (0.6 + 0.5 * Math.sin(now / 240 + i * 1.7)) * s0 });
       await settingOff(g, start, from, async g => {
@@ -55,7 +56,7 @@ export default {
         let slapped = false;
         await animate(1150, g, t => {
           const k = clamp(t / 0.62, 0, 1), q = from(), sea0 = here(), now = clockNow();
-          me.x = q.x + dir * 7 * s0 * k;
+          me.x = q.x + dir * 5 * s0 * k;
           me.jump = lerp(5, -DEEP, k * k) * s0;
           me.rot = dir * lerp(-0.22, 1.1, easeOut(Math.min(1, k * 1.6)));
           if (k > 0.35 && k < 1 && Math.random() < 0.6) spray(me, me.x, q.y, 2, 18);
@@ -88,31 +89,31 @@ export default {
       me.s = s1;
       sea = seaProp(me, there);
       cargo = boxesProp(me, boxes, { front: true });
-      const up = clamp(goal().y / s1 - 22, 3, HIGH);
+      const up = clamp(goal().y / s1 - 18, 3, HIGH);
       me.x = end.x; me.y = end.y;
       for (const t1 = clockNow(); clockNow() - t1 < 620;) {
         await tick(g);
         if (!goalOrShow(me, spot)) continue;
         me.x = goal().x; me.y = end.y;
         sea.w = HALF * easeOut(clamp((clockNow() - t1) / 500, 0, 1));
-        if (Math.random() < 0.3) bubble(end.x + rand(-6, 6) * s1, end.y - s1, s1, Math.random() < 0.4);
+        if (Math.random() < 0.3) bubble(end.x + rand(-5, 5) * s1, end.y - s1, s1, Math.random() < 0.4);
       }
       // Out it comes, all of it.
       Object.assign(me, { alpha: 1, jump: -DEEP * s1, rot: -dir * 1.15 });
       p.eyes = 'closed';
-      splash(me, end.x - dir * 4 * s1, end.y, SEA, 2.4); spray(me, end.x - dir * 4 * s1, end.y, 18, 36, 0.7);
+      splash(me, end.x - dir * 3 * s1, end.y, SEA, 2.4); spray(me, end.x - dir * 3 * s1, end.y, 18, 36, 0.7);
       let down = false;
       await animate(1500, g, t => {
         goal();
         const a = clamp(t / 0.34, 0, 1), b = clamp((t - 0.24) / 0.36, 0, 1), c = clamp((t - 0.58) / 0.27, 0, 1), d = clamp((t - 0.85) / 0.15, 0, 1);
-        me.x = end.x - dir * lerp(8, 0, easeInOut(clamp(t / 0.85, 0, 1))) * s1; me.y = end.y;
+        me.x = end.x - dir * lerp(6, 0, easeInOut(clamp(t / 0.85, 0, 1))) * s1; me.y = end.y;
         me.jump = (c < 1 ? lerp(lerp(-DEEP, up, easeOut(a)), -4, c * c) : -4 * (1 - d) * Math.cos(d * Math.PI * 1.5)) * s1;
         me.rot = -dir * (1.15 * (1 - easeInOut(b)) - 0.1 * Math.sin(Math.PI * c));
         if (t > 0.3) p.eyes = c < 1 ? 'wide' : 'closed';
-        if (t < 0.7 && Math.random() < 0.7) fx.emit({ kind: 'square', x: me.x + rand(-9, 9) * s1, y: end.y - me.jump - rand(2, 14) * s1, vy: 4 * s1, g: 70 * s1, life: 520, size: rand(0.4, 0.8), color: SEA[Math.floor(rand(0, 4))], fade: 0.9 });
+        if (t < 0.7 && Math.random() < 0.7) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s1, y: end.y - me.jump - rand(2, 11) * s1, vy: 4 * s1, g: 70 * s1, life: 520, size: rand(0.4, 0.8), color: SEA[Math.floor(rand(0, 4))], fade: 0.9 });
         if (c >= 1 && !down) {
           down = true;
-          for (const side of [-1, 1]) { splash(me, end.x + side * 8 * s1, end.y, SEA, 2.2); spray(me, end.x + side * 9 * s1, end.y, 16, 34, 0.8); }
+          for (const side of [-1, 1]) { splash(me, end.x + side * 6 * s1, end.y, SEA, 2.2); spray(me, end.x + side * 7 * s1, end.y, 16, 34, 0.8); }
           sea.swell = 2.4;
         }
         sea.swell = down ? lerp(2.4, 0.8, d) : 0.6;

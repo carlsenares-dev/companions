@@ -21,8 +21,8 @@ import { arcHeight } from './bounce.js';
 import { turnTo } from './jump.js';
 import { DUST } from './runnergame.js';
 
-const SPEED = 16;                // its pixels per second: a jog, calm for a companion
-const STEP = 2.4;                // its pixels per frame of its legs
+const SPEED = 14;                // its pixels per second: a jog, calm for a companion
+const STEP = 1.8;                // its pixels per frame of its legs
 
 // Its legs' frame after running `stride` frames' worth.
 export const runLook = stride => (Math.floor(stride) % 2 ? 'run2' : 'run1');

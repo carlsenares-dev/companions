@@ -14,10 +14,10 @@ const HIGH = 6;                  // how high he sits (his pixels)
 const BREATH = 3400;             // ms from one breath to the next
 // Each cushion: its middle and bottom (his pixels, from the middle of the heap), how wide, its colors.
 const HEAP = [
-  [-6, 0, 12, ['#B8485A', '#93344A', '#E9A24A']], [6.5, 0, 12, ['#4F7FA8', '#3A6187', '#F0D9A0']], [0.5, -3, 15, ['#E0A93F', '#B9822A', '#B8485A']],
+  [-5, 0, 10, ['#B8485A', '#93344A', '#E9A24A']], [5.5, 0, 10, ['#4F7FA8', '#3A6187', '#F0D9A0']], [0.5, -3, 13, ['#E0A93F', '#B9822A', '#B8485A']],
 ];
 // The crossed legs, as wide as he is.
-const LEGS = ['..WWWWWWW..', 'BBWWWWWWWBB', 'BB.......BB'];
+const LEGS = ['..WWWWW..', 'BBWWWWWBB', 'BB.....BB'];
 
 function heap(me) {
   const o = { kind: 'cushions', owner: me, down: HEAP.map(() => -1), sat: 0, legs: false, alpha: 1 };
@@ -35,7 +35,7 @@ function heap(me) {
   o.drawFront = now => {
     if (!o.legs) return;
     const s = me.s, ctx = env.ctx, y = me.y - me.jump + me.bob;
-    LEGS.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') { ctx.fillStyle = me.look.color('@' + ch, 0, 0, now); ctx.fillRect(Math.round(me.x) + (c - 5) * s - Math.floor(s / 2), Math.round(y) + (r - 1) * s, s, s); } }));
+    LEGS.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') { ctx.fillStyle = me.look.color('@' + ch, 0, 0, now); ctx.fillRect(Math.round(me.x) + (c - 4) * s - Math.floor(s / 2), Math.round(y) + (r - 1) * s, s, s); } }));
   };
   props.add(o);
   return o;
@@ -44,7 +44,7 @@ function heap(me) {
 export default {
   label: 'Thinks on a heap of cushions',
   sleep: {
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - me.jump - me.shape.bh * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - me.shape.bh * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
       if (me.anchor && me.anchor.rest !== 'stand') { me.anchor.rest = 'stand'; p.sit = false; }

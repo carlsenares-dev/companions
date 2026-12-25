@@ -7,20 +7,16 @@
     "kind": "art",
     "hot": true,
     "art": [
-      "...RRRRRRRR...",
-      ".RRkkKKKKkkRR.",
-      "RRkKKccKKKcKRR",
-      "WRRkKKKKKkkRRw",
-      "WWRRRRRRRRRRww",
-      "WWWWWWWWWWWWww",
-      "WDDDWWWWWWDDDw",
-      "WWWWWWWWWWWWww",
-      "WWWWWWWWWWWWww",
-      "WBBWWMWWMWWBBw",
-      "WWWWWWMMWWWWww",
-      "GgGGGgGGGgGGgq",
-      ".GGGGGGGGGGgq.",
-      "..gGGGGGGgqq.."
+      "..RRRRRRR..",
+      "RRkKcKKcKRR",
+      "WRRkKKKkRRw",
+      "WDDDWWWDDDw",
+      "WWWWWWWWWWw",
+      "WWWWWWWWWWw",
+      "WBWWMWMWWBw",
+      "GgGGGMGGgGq",
+      ".GGGGGGGGq.",
+      "..gGGGGqq.."
     ],
     "palette": {
       "W": "#EDD8B2",
@@ -42,94 +38,83 @@
     },
     "main": "W",
     "paint": ["W", "R", "w", "D", "H", "h", "G", "g", "q"],
-    "opacity": { "s": 0.75, "t": 0.5 },
-    "eyes": { "style": "bead", "at": [[2, 7], [10, 7]], "w": 2, "h": 2, "color": "#3B2015" },
-    "arms": { "style": "none", "row": 9 },
-    "legs": { "style": "none", "length": 0 },
-    "head": { "cols": [1, 13], "top": 1 },
+    "opacity": {"s": 0.75, "t": 0.5},
+    "eyes": {"style": "bead", "at": [[2, 4], [7, 4]], "w": 2, "h": 2, "color": "#3B2015"},
+    "arms": {"style": "none", "row": 6},
+    "legs": {"style": "none", "length": 0},
+    "head": {"cols": [1, 9], "top": 1},
     "behind": [
-      [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+      [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
       [
         2,
-        -6,
+        -4,
         [
-          ".....t.....",
-          ".....t.t...",
-          "..t.s...t..",
-          "..t.s...s..",
-          ".s...s.s...",
-          ".s...s.s..."
+          ".....t.",
+          ".t...t.",
+          "..s.s..",
+          "..s.s.."
         ]
       ]
     ],
     "variants": {
       "steam1": {
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -6,
+            -4,
             [
-              ".....t.....",
-              "....t...t..",
-              "..t.s...t..",
-              ".t...s.s...",
-              ".s...s.s...",
-              "..s.s...s.."
+              ".t.....",
+              "..t.t..",
+              "..s.s..",
+              ".s...s."
             ]
           ]
         ]
       },
       "steam2": {
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -6,
+            -4,
             [
-              "....t......",
-              "....t...t..",
-              ".t...s.t...",
-              ".t...s.s...",
-              "..s.s...s..",
-              "..s.s...s.."
+              "....t..",
+              "..t.t..",
+              ".s...s.",
+              ".s...s."
             ]
           ]
         ]
       },
       "steam3": {
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -6,
+            -4,
             [
-              "....t......",
-              ".....t.t...",
-              ".t...s.t...",
-              "..t.s...s..",
-              "..s.s...s..",
-              ".s...s.s..."
+              "..t....",
+              ".t...t.",
+              ".s...s.",
+              "..s.s.."
             ]
           ]
         ]
       },
       "much0": {
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -9,
+            -6,
             [
-              ".....t.....",
-              "...t..t....",
-              "...t..s.t..",
-              "t...ss...t.",
-              "t...ss...s.",
-              ".s.s..s.s..",
-              ".s.s..s.s..",
-              "s...ss...s.",
-              "s...ss...s."
+              "t.....t",
+              "t.....t",
+              ".s..ss.",
+              ".s.s.s.",
+              "s..s..s",
+              "s...s.s"
             ]
           ]
         ]
@@ -137,20 +122,17 @@
       "much1": {
         "piece": true,
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -9,
+            -6,
             [
-              "......t....",
-              "...t..t....",
-              "....ts...t.",
-              "t...ss...t.",
-              ".t.s..s.s..",
-              ".s.s..s.s..",
-              "s...ss...s.",
-              "s...ss...s.",
-              ".s.s..s.s.."
+              ".......",
+              ".t..tt.",
+              ".s.s.s.",
+              "s..s..s",
+              "s...s.s",
+              ".s..ss."
             ]
           ]
         ]
@@ -158,20 +140,17 @@
       "much2": {
         "piece": true,
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -9,
+            -6,
             [
-              "......t....",
-              "....tt.....",
-              "....ts...t.",
-              ".t.s..s.t..",
-              ".t.s..s.s..",
-              "s...ss...s.",
-              "s...ss...s.",
-              ".s.s..s.s..",
-              ".s.s..s.s.."
+              ".t...t.",
+              ".t...t.",
+              "s..s..s",
+              "s...s.s",
+              ".s..ss.",
+              ".s.s.s."
             ]
           ]
         ]
@@ -179,165 +158,143 @@
       "much3": {
         "piece": true,
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -9,
+            -6,
             [
-              ".....t.....",
-              "....tt.....",
-              "...t..s.t..",
-              ".t.s..s.t..",
-              "t...ss...s.",
-              "s...ss...s.",
-              ".s.s..s.s..",
-              ".s.s..s.s..",
-              "s...ss...s."
+              ".......",
+              "t..t..t",
+              "s...s.s",
+              ".s..ss.",
+              ".s.s.s.",
+              "s..s..s"
             ]
           ]
         ]
       },
       "thin": {
         "behind": [
-          [13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]],
+          [11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]],
           [
             2,
-            -4,
+            -3,
             [
-              ".....t.....",
-              ".....t.....",
-              "....s......",
-              "....s......"
+              "...t...",
+              "...s...",
+              "..s...."
             ]
           ]
         ]
       },
-      "still": { "behind": [[13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]]] },
+      "still": {"behind": [[11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]]]},
       "cold": {
         "art": [
-          "...RRRRRRRR...",
-          ".RRkkKKKKkkRR.",
-          "RRkKKKKKKKKKRR",
-          "WRRkKKKKKkkRRw",
-          "WWRRRRRRRRRRww",
-          "WMMWWWWWWWWMMw",
-          "WWWMMWWWWMMWww",
-          "WWWWWWWWWWWWww",
-          "WWWWWWWWWWWWww",
-          "WWWWWWMMWWWWww",
-          "WWWWWMWWMWWWww",
-          "GgGGGgGGGgGGgq",
-          ".GGGGGGGGGGgq.",
-          "..gGGGGGGgqq.."
+          "..RRRRRRR..",
+          "RRkKKKKKKRR",
+          "WRRkKKKkRRw",
+          "WMMWWWWWMMw",
+          "WWWMWWWMWWw",
+          "WWWWWWWWWWw",
+          "WWWWWMWWWWw",
+          "GgGGMGMGgGq",
+          ".GGGGGGGGq.",
+          "..gGGGGqq.."
         ],
-        "behind": [[13, 5, ["HHH.", ".hHH", "..hH", "..hH", ".hHh", "Hhh."]]]
+        "behind": [[11, 3, ["HH.", ".hH", "..H", ".hH", "Hh."]]],
+        "eyes": [[2, 5], [7, 5]]
       }
     },
-    "cycle": { "variants": ["", "steam1", "steam2", "steam3"], "every": 260 },
+    "cycle": {"variants": ["", "steam1", "steam2", "steam3"], "every": 260},
     "side": {
       "art": [
-        "...RRRRRRRR...",
-        ".RRkkKKKKkkRR.",
-        "RRkKKccKKKcKRR",
-        "WRRkKKKKKkkRRw",
-        "WWRRRRRRRRRRww",
-        "WWWWWWWWWWWWWw",
-        "WWWWWWWWWDDDWw",
-        "WWWWWWWWWWWWWw",
-        "WWWWWWWWWWWWWw",
-        "WWWWWWWBBWWWWM",
-        "WWWWWWWWWWWMMw",
-        "GgGGGgGGGgGGgq",
-        ".GGGGGGGGGGgq.",
-        "..gGGGGGGgqq.."
+        "..RRRRRRR..",
+        "RRkKcKKcKRR",
+        "WRRkKKKkRRw",
+        "WWWWWWDDDWw",
+        "WWWWWWWWWWw",
+        "WWWWWWWWWWw",
+        "WWWWWBWWWWM",
+        "GgGGgGGGMMq",
+        ".GGGGGGGGq.",
+        "..gGGGGqq.."
       ],
-      "eyes": [[10, 7]],
-      "head": { "cols": [1, 13], "top": 1 },
-      "back": { "col": 0, "rows": [6, 12] },
-      "mouths": [[13, 9]],
+      "eyes": [[7, 4]],
+      "head": {"cols": [1, 9], "top": 1},
+      "back": {"col": 0, "rows": [4, 8]},
+      "mouths": [[10, 6]],
       "behind": [
-        [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+        [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
         [
           2,
-          -6,
+          -4,
           [
-            ".....t.....",
-            ".....t.t...",
-            "..t.s...t..",
-            "..t.s...s..",
-            ".s...s.s...",
-            ".s...s.s..."
+            ".....t.",
+            ".t...t.",
+            "..s.s..",
+            "..s.s.."
           ]
         ]
       ],
       "variants": {
         "steam1": {
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -6,
+              -4,
               [
-                ".....t.....",
-                "....t...t..",
-                "..t.s...t..",
-                ".t...s.s...",
-                ".s...s.s...",
-                "..s.s...s.."
+                ".t.....",
+                "..t.t..",
+                "..s.s..",
+                ".s...s."
               ]
             ]
           ]
         },
         "steam2": {
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -6,
+              -4,
               [
-                "....t......",
-                "....t...t..",
-                ".t...s.t...",
-                ".t...s.s...",
-                "..s.s...s..",
-                "..s.s...s.."
+                "....t..",
+                "..t.t..",
+                ".s...s.",
+                ".s...s."
               ]
             ]
           ]
         },
         "steam3": {
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -6,
+              -4,
               [
-                "....t......",
-                ".....t.t...",
-                ".t...s.t...",
-                "..t.s...s..",
-                "..s.s...s..",
-                ".s...s.s..."
+                "..t....",
+                ".t...t.",
+                ".s...s.",
+                "..s.s.."
               ]
             ]
           ]
         },
         "much0": {
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -9,
+              -6,
               [
-                ".....t.....",
-                "...t..t....",
-                "...t..s.t..",
-                "t...ss...t.",
-                "t...ss...s.",
-                ".s.s..s.s..",
-                ".s.s..s.s..",
-                "s...ss...s.",
-                "s...ss...s."
+                "t.....t",
+                "t.....t",
+                ".s..ss.",
+                ".s.s.s.",
+                "s..s..s",
+                "s...s.s"
               ]
             ]
           ]
@@ -345,20 +302,17 @@
         "much1": {
           "piece": true,
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -9,
+              -6,
               [
-                "......t....",
-                "...t..t....",
-                "....ts...t.",
-                "t...ss...t.",
-                ".t.s..s.s..",
-                ".s.s..s.s..",
-                "s...ss...s.",
-                "s...ss...s.",
-                ".s.s..s.s.."
+                ".......",
+                ".t..tt.",
+                ".s.s.s.",
+                "s..s..s",
+                "s...s.s",
+                ".s..ss."
               ]
             ]
           ]
@@ -366,20 +320,17 @@
         "much2": {
           "piece": true,
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -9,
+              -6,
               [
-                "......t....",
-                "....tt.....",
-                "....ts...t.",
-                ".t.s..s.t..",
-                ".t.s..s.s..",
-                "s...ss...s.",
-                "s...ss...s.",
-                ".s.s..s.s..",
-                ".s.s..s.s.."
+                ".t...t.",
+                ".t...t.",
+                "s..s..s",
+                "s...s.s",
+                ".s..ss.",
+                ".s.s.s."
               ]
             ]
           ]
@@ -387,58 +338,51 @@
         "much3": {
           "piece": true,
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -9,
+              -6,
               [
-                ".....t.....",
-                "....tt.....",
-                "...t..s.t..",
-                ".t.s..s.t..",
-                "t...ss...s.",
-                "s...ss...s.",
-                ".s.s..s.s..",
-                ".s.s..s.s..",
-                "s...ss...s."
+                ".......",
+                "t..t..t",
+                "s...s.s",
+                ".s..ss.",
+                ".s.s.s.",
+                "s..s..s"
               ]
             ]
           ]
         },
         "thin": {
           "behind": [
-            [-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]],
+            [-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]],
             [
               2,
-              -4,
+              -3,
               [
-                ".....t.....",
-                ".....t.....",
-                "....s......",
-                "....s......"
+                "...t...",
+                "...s...",
+                "..s...."
               ]
             ]
           ]
         },
-        "still": { "behind": [[-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]]] },
+        "still": {"behind": [[-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]]]},
         "cold": {
           "art": [
-            "...RRRRRRRR...",
-            ".RRkkKKKKkkRR.",
-            "RRkKKKKKKKKKRR",
-            "WRRkKKKKKkkRRw",
-            "WWRRRRRRRRRRww",
-            "WWWWWWWWWMMWWw",
-            "WWWWWWWWWWWMMw",
-            "WWWWWWWWWWWWWw",
-            "WWWWWWWWWWWWWw",
-            "WWWWWWWWWWWMMw",
-            "WWWWWWWWWWMWWM",
-            "GgGGGgGGGgGGgq",
-            ".GGGGGGGGGGgq.",
-            "..gGGGGGGgqq.."
+            "..RRRRRRR..",
+            "RRkKKKKKKRR",
+            "WRRkKKKkRRw",
+            "WWWWWWMMWWw",
+            "WWWWWWWWMMw",
+            "WWWWWWWWWWw",
+            "WWWWWWWWWMM",
+            "GgGGgGGGMGq",
+            ".GGGGGGGGq.",
+            "..gGGGGqq.."
           ],
-          "behind": [[-3, 5, [".HHH", "HHh.", "Hh..", "Hh..", "hHh.", ".hhH"]]]
+          "behind": [[-3, 3, [".HH", "Hh.", "H..", "Hh.", ".hH"]]],
+          "eyes": [[7, 5]]
         }
       }
     }
@@ -454,7 +398,7 @@
     "weather": ["snowmelt"]
   },
   "skins": {
-    "black": { "eyes": {"white": "#2A2A30"} },
+    "black": {"eyes": {"white": "#2A2A30"}},
     "matcha": {
       "label": "Matcha latte",
       "colors": {
@@ -473,7 +417,7 @@
         "M": "#3A4A34",
         "B": "#EFB0A0"
       },
-      "eyes": { "iris": "#2F3D2B" }
+      "eyes": {"iris": "#2F3D2B"}
     },
     "cocoa": {
       "label": "Hot chocolate",
@@ -495,11 +439,8 @@
         "m": "#FFFDF8",
         "n": "#EBDDD3"
       },
-      "eyes": { "iris": "#2E0E12" },
-      "extra": {
-        "front": [[4, 1, ["mm", "mn"]], [8, 1, ["mm", "nm"]], [6, 2, ["mm", "mn"]]],
-        "side": [[4, 1, ["mm", "mn"]], [8, 1, ["mm", "nm"]], [6, 2, ["mm", "mn"]]]
-      }
+      "eyes": {"iris": "#2E0E12"},
+      "extra": {"front": [[3, 1, ["mm", "mn"]], [6, 1, ["mm", "nm"]]], "side": [[3, 1, ["mm", "mn"]], [6, 1, ["mm", "nm"]]]}
     },
     "kintsugi": {
       "label": "Kintsugi",
@@ -518,19 +459,20 @@
         "Z": "#FFD24F",
         "z": "#D9A22B"
       },
-      "eyes": { "iris": "#1B2A35" },
+      "eyes": {"iris": "#1B2A35"},
       "extra": {
-        "front": [
-          [6, 5, ["Z.", "Zz", ".Z", ".z"]],
-          [4, 11, ["..Z", ".Z.", "z.."]],
-          [7, 11, ["Z.", ".z", ".Z"]],
-          [12, 9, [".Z", "z.", "Z."]],
-          [0, 10, ["Z..", ".z.", "..Z"]]
-        ],
+        "front": [[4, 3, ["Z.", "zZ"]], [4, 7, ["Z..", ".z.", "..Z"]], [9, 5, [".Z", "z.", "Z."]], [0, 6, ["Z.", ".z", ".Z"]]],
         "side": [
-          [4, 5, ["Z.", "Zz", ".Z", ".z", ".Z", "Z.", "z.", ".Z", ".z"]],
-          [6, 9, ["Z..", ".zZ", "..."]],
-          [1, 10, [".Z", "Z.", "z."]]
+          [
+            3,
+            3,
+            ["Z.", "Zz", ".Z", ".z", "Z.", "z.", ".Z"]
+          ],
+          [
+            1,
+            6,
+            ["Z.", ".z", "Z."]
+          ]
         ]
       }
     },
@@ -550,28 +492,50 @@
         "B": "#86B9D4",
         "i": "#F1F7FA"
       },
-      "eyes": { "iris": "#0E2230" },
+      "eyes": {"iris": "#0E2230"},
       "extra": {
-        "front": [
-          [1, 5, ["i"]],
-          [7, 5, ["i"]],
-          [6, 8, ["i"]],
-          [12, 6, ["i"]],
-          [3, 11, ["i"]],
-          [10, 11, ["i"]],
-          [6, 12, ["i"]],
-          [2, 12, ["i"]],
-          [9, 13, ["i"]]
-        ],
+        "front": [[5, 4, ["i"]], [9, 4, ["i"]], [0, 5, ["i"]], [3, 7, ["i"]], [8, 7, ["i"]], [5, 8, ["i"]], [2, 8, ["i"]], [6, 9, ["i"]]],
         "side": [
-          [1, 6, ["i"]],
-          [4, 5, ["i"]],
-          [6, 8, ["i"]],
-          [2, 9, ["i"]],
-          [5, 11, ["i"]],
-          [9, 12, ["i"]],
-          [2, 12, ["i"]],
-          [6, 13, ["i"]]
+          [
+            2,
+            3,
+            ["i"]
+          ],
+          [
+            5,
+            4,
+            ["i"]
+          ],
+          [
+            1,
+            5,
+            ["i"]
+          ],
+          [
+            3,
+            6,
+            ["i"]
+          ],
+          [
+            7,
+            7,
+            ["i"]
+          ],
+          [
+            1,
+            8,
+            ["i"]
+          ],
+          [
+            5,
+            8,
+            ["i"]
+          ],
+          [
+            6,
+            9,
+            ["i"]
+          ]
         ]
       }
     }

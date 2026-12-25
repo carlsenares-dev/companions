@@ -2,6 +2,9 @@
 // (field.js), and then it settles: what stands up steeply slides down at once, and what lies there moves on slowly, as the wind packs it, until each column has its share of
 // the hills of this edge. Whatever is there stays there: settling only moves snow from one column to another, so that nothing is lost and nothing is won.
 //
+// Where it goes is decided only while it snows (shape): a stretch that comes under the sky then fills up as the others did. Once a window has changed under a dry sky (hold) each edge keeps the line its
+// snow had (heap.line), until it snows again: what was covered is bare when it is uncovered, and only what stands up steeply beside it slides down there.
+//
 // Each stretch of an edge that snow falls on (a `run`) has its own hills, by chance: how many, where, how wide, how steep on either side, which is the tallest. The numbers
 // come from the heap's `seed`, which is another one in every snowfall. A run is { from, to, n, at, over, most, full, units, hills, layer, goal, high, open }:
 //   from, to   its columns, `to` is the one after the last; n: how many; at: the number of the first in the heap's pattern
@@ -40,7 +43,7 @@ export function hillAt(hills, c) {
   return 1 - none;
 }
 
-// Works out the runs of a heap anew, when what shows of it, how much of it is under the sky or how high it may get has changed. `sky(c)`: whether snow comes down on that column.
+// Works out the runs of a heap anew, when what shows of it, how much of it is under the sky or how high it may get has changed: but only while it snows (else: hold). `sky(c)`: whether snow comes down on that column.
 export function shape(field, heap, sky) {
   const { kind } = field, { hills: own } = kind, { n, show, limit, seed, owner } = heap, ground = owner === FLOOR, runs = [];
   const there = c => c >= 0 && c < n && show[c] && limit[c] > 0;
@@ -60,6 +63,7 @@ export function shape(field, heap, sky) {
     a = b;
   }
   const old = heap.runs, place = heap.first;
+  heap.held = false;
   heap.runs = runs.map(({ from, to }) => {
     const run = { from, to, n: to - from, seed, at: place + from, over: [endsAt(from - 1), endsAt(to)], ends: kind.hills.ends, mark: 0 };
     for (let c = from; c < to; c++) run.mark = hash(run.mark * 4294967296, limit[c], sky(c) ? 1 : 0);
@@ -142,24 +146,25 @@ export const runAt = ({ runs }, c) => { for (const run of runs) if (c >= run.fro
 
 // It settles from `since` to `until`. `move(c, units, trod, calm)` writes down how high a column is now; `thaws(got)`: whether snow as old as that melts already: such a stretch stays as it is, and only gets lower everywhere. Gives whether
 // anything of it is still on its way that one could see. (`calm`, for move: nothing slides down just now.)
-export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fades, fills, still, evens } } }, heap, since, until, move, thaws) {
-  const { h, trod, feet, runs, n, show, got, limit } = heap, ms = until - since;
-  let busy = false, quickly = false;
+export function slump({ kind: { hills: own } }, heap, since, until, move, thaws) {
+  const { settles, quick, slides, fades, fills, still, evens } = own, { h, trod, feet, runs, n, got, limit, cap, line, held } = heap, ms = until - since;
+  const lays = (from, to) => { if (held) for (let c = from; c < to; c++) line[c] = lies[c]; };      // (it stays as it is there)
+  let busy = false, quickly = false, next = 0;
   if (lies.length < n) { lies = new Float64Array(n + 64); off = new Float64Array(n + 64); under = new Uint8Array(n + 64); }
-  under.fill(1, 0, n);
+  under.fill(held ? 0 : 1, 0, n);
   for (let c = 0; c < n; c++) lies[c] = h[c] + trod[c];
   // Toward the hills.
   for (const run of runs) {
-    const { from, to, goal } = run;
-    under.fill(0, from, to);
+    const { from, to } = run;
     let units = 0, last = 0;
+    lays(next, from); next = to; under.fill(0, from, to);
     for (let c = from; c < to; c++) { units += lies[c]; if (h[c]) last = Math.max(last, got[c]); }
     run.units = units;
-    if (!(units > 0) || thaws(last)) continue;
+    if (!(units > 0) || thaws(last) || !lines(heap, run, units)) { lays(from, to); continue; }
     // (The first of it is blown there sooner: it is light.)
-    const scale = units / aim(run, heap, units), part = 1 - Math.exp(-ms / settles / clamp(units / (to - from), quick, 1));
+    const part = 1 - Math.exp(-ms / settles / clamp(units / (to - from), quick, 1));
     for (let c = from; c < to; c++) {
-      off[c] = lies[c] - goal[c - from] * scale;
+      off[c] = lies[c] - line[c];
       if (Math.abs(off[c]) > still) busy = true;
       if (!h[c]) got[c] = last;                              // (as old as what lies beside it)
     }
@@ -169,25 +174,14 @@ export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fa
       for (let c = from; c < to; c++) { const now = off[c], next = c + 1 < to ? evens * (now - off[c + 1]) : 0; off[c] = now - next + more; more = next; }
     }
     let sum = 0;
-    for (let c = from; c < to; c++) sum += lies[c] = Math.max(0, goal[c - from] * scale + (1 - part) * off[c]);
+    for (let c = from; c < to; c++) sum += lies[c] = Math.max(0, line[c] + (1 - part) * off[c]);
     // (A deep hollow gets wider than there is snow beside it: that is then missing from all of it.)
     if (sum > units) for (let c = from; c < to; c++) lies[c] *= units / sum;
   }
-  // Down from what is too steep, a little further with every turn.
-  for (let turn = Math.min(slides.most, Math.ceil(ms / slides.each)); turn > 0; turn--) {
-    let steeper = false;
-    for (let c = 1; c < n; c++) {
-      if (!show[c] || !show[c - 1] || !limit[c] || !limit[c - 1]) continue;
-      const over = lies[c - 1] - lies[c], more = Math.abs(over) - (under[c] ? soft : steep), to = over > 0 ? c : c - 1;
-      if (more <= 0.01 || lies[to] >= limit[to]) continue;
-      const go = Math.sign(over) * Math.min(more / 3, limit[to] - lies[to]);
-      lies[c - 1] -= go; lies[c] += go; steeper = true;
-      if (!h[c]) got[c] = got[c - 1]; else if (!h[c - 1]) got[c - 1] = got[c];
-    }
-    if (!steeper) break;
-    if (turn === 1) busy = quickly = true;
-  }
-  for (const run of runs) fits(run, limit);
+  lays(next, n);
+  if (goesOn(heap, lies, ms, own)) busy = quickly = true;
+  if (held) goesOn(heap, line, ms, own);
+  for (const run of runs) fits(lies, run, held ? cap : limit);
   // The prints fill up in steps, all of them on a heap at once, for each step is a new picture of it; none does while somebody stands in it.
   const steps = at => Math.floor((at + heap.seed % fills.each) / fills.each), stays = Math.exp((steps(since) - steps(until)) * fills.each / fades);
   for (let c = 0; c < n; c++) {
@@ -198,12 +192,51 @@ export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fa
   }
   return busy;
 }
+// Down from what is too steep, in a row of heights, a little further with every turn. Whether some of it still is.
+function goesOn({ h, got, n, show, limit }, row, ms, { steep, soft, slides: { each, most } }) {
+  for (let turn = Math.min(most, Math.ceil(ms / each)); turn > 0; turn--) {
+    let steeper = false;
+    for (let c = 1; c < n; c++) {
+      if (!show[c] || !show[c - 1] || !limit[c] || !limit[c - 1]) continue;
+      const over = row[c - 1] - row[c], more = Math.abs(over) - (under[c] ? soft : steep), to = over > 0 ? c : c - 1, from = over > 0 ? c - 1 : c;
+      if (more <= 0.01 || row[to] >= limit[to]) continue;
+      const go = Math.sign(over) * Math.min(more / 3, limit[to] - row[to]);
+      row[c - 1] -= go; row[c] += go; steeper = true;
+      if (!h[to] && row === lies) got[to] = got[from];       // (as old as what it comes from)
+    }
+    if (!steeper) return false;
+  }
+  return true;
+}
 // What would be higher somewhere than there is room for goes to where there is still some.
-function fits({ from, to }, limit) {
+function fits(row, { from, to }, limit) {
   let over = 0, room = 0;
-  for (let c = from; c < to; c++) if (lies[c] > limit[c]) over += lies[c] - limit[c]; else room += limit[c] - lies[c];
+  for (let c = from; c < to; c++) if (row[c] > limit[c]) over += row[c] - limit[c]; else room += limit[c] - row[c];
   if (!(over > 1e-9) || !(room > 0)) return;
   const goes = Math.min(1, room / over), comes = Math.min(1, over / room);
-  for (let c = from; c < to; c++) lies[c] += (limit[c] - lies[c]) * (lies[c] > limit[c] ? goes : comes);
+  for (let c = from; c < to; c++) row[c] += (limit[c] - row[c]) * (row[c] > limit[c] ? goes : comes);
+}
+// Fills `line` for a run with so many units: how high each column gets there. As its hills say; or, as long as the windows have changed since it last snowed (`held`), as it was then, with as much more or less of
+// it everywhere as there is now. Whether there is anything to go by.
+function lines(heap, run, units) {
+  const { held, line, cap } = heap, { from, to, goal } = run;
+  let all = 0;
+  if (held) for (let c = from; c < to; c++) all += line[c]; else all = aim(run, heap, units);
+  if (!(all > 0)) return false;
+  const scale = units / all;
+  for (let c = from; c < to; c++) line[c] = (held ? line[c] : goal[c - from]) * scale;
+  if (held) fits(line, run, cap);
+  return true;
+}
+// The windows change, and it doesn't snow: from now on, until it does, its hills stay what they are, whatever is in front of them, over them or no longer there. What was covered when it last snowed, or
+// wasn't there, belongs to no run: nothing goes there but what slides down beside it. What lies there lies there for good. Only a run
+// that was settling yet when the windows changed (some column of it is about a unit or more from its place) goes on to where it was going.
+export function hold(field, heap) {
+  if (heap.held) return;
+  const { hills: { settles }, steps: { falling: ms } } = field.kind, { n, h, trod, line, limit, runs } = heap, moving = new Set();
+  slump(field, heap, 0, ms, (c, units, pressed) => { if (Math.abs(units + pressed - h[c] - trod[c]) > ms / settles) moving.add(runAt(heap, c)); }, () => false);
+  for (let c = 0; c < n; c++) if (!moving.has(runAt(heap, c))) line[c] = h[c] + trod[c];
+  for (const run of runs) if (moving.has(run)) fits(line, run, limit);
+  heap.held = true;
 }
 let lies = new Float64Array(0), off = new Float64Array(0), under = new Uint8Array(0);

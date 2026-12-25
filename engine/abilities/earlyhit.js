@@ -26,7 +26,7 @@ export default {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);
     await wait(200, g);
-    await miteTo(g, mite, me.x + dir * 17 * s, 650);
+    await miteTo(g, mite, me.x + dir * 14 * s, 650);
     let ring = null, copy = null;
     try {
       // Its copy leaps in, on time.
@@ -50,7 +50,7 @@ export default {
       await wait(140, g);
       p.eyes = 'center';
       // And now the swing, at nothing. (Only as far as there's something to stand on.)
-      const geo = me.anchor && baseOf(me.anchor).geom(), room = geo ? Math.max(0, dir > 0 ? geo.x2 - x0 - 5 * s : x0 - geo.x1 - 5 * s) : 0;
+      const geo = me.anchor && baseOf(me.anchor).geom(), room = geo ? Math.max(0, dir > 0 ? geo.x2 - x0 - 4 * s : x0 - geo.x1 - 4 * s) : 0;
       const far = Math.min(REACH * s, room);
       pulse(me, 'sideSquash');
       me.moving = true;
@@ -61,7 +61,7 @@ export default {
         p.legs = t < 0.7 ? 'walkB' : 'stand';
       });
       me.x = x0;
-      fx.burst(x0 + dir * 8 * s, me.y - s, s, DUST, 5, 5, 0, 300);
+      fx.burst(x0 + dir * 6 * s, me.y - s, s, DUST, 5, 5, 0, 300);
     } finally {
       if (copy) props.delete(copy);
       if (ring) props.delete(ring);
