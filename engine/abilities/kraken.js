@@ -34,7 +34,7 @@ export default {
   label: 'The kraken',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, water = waterOf(me), away = Math.sign(mite.x - me.x) || 1;
+    const me = g.me, s = me.s, water = waterOf(me), away = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
     const ground = () => groundOf(mite);
     // Where it comes up: beyond the pest on its surface (and there it stays).
     const hole = pinned(mite, onSurfaceOf(mite, farSide(mite, away) + away * 13 * s, RIM * s));
@@ -87,52 +87,67 @@ export default {
     } };
     props.add(beast);
     try {
-      // The ground turns to deep water, bubbling.
-      await animate(600, g, t => { depth.r = RIM * easeOut(t); Object.assign(depth, hole()); if (Math.random() < 0.3) bubbles(me, hole().x + rand(-8, 8) * s, hole().y, water, 1, 8); });
-      // Its head rises, and the eye opens and fixes on the pest.
-      await animate(800, g, t => { k.rise = 7 * easeOut(t); Object.assign(depth, hole()); });
-      await animate(300, g, t => { k.eye = t; });
-      await animate(300, g, t => { k.look = clamp((mite.x - hole().x) / s / 6, -2, 2) * t; });
-      await wait(250, g);
       // Its arms burst up out of the water, swaying.
-      for (const [i, a] of k.arms.entries()) {
-        splash(me, hole().x + a.base * s, hole().y, water, 0.8);
-        animate(500, g, t => { a.up = easeOut(t); }).catch(() => {});
-        await wait(160, g);
+      const armsUp = async () => {
+        for (const [i, a] of k.arms.entries()) {
+          splash(me, hole().x + a.base * s, hole().y, water, 0.8);
+          animate(duel ? 260 : 500, g, t => { a.up = easeOut(t); }).catch(() => {});
+          await wait(duel ? 90 : 160, g);
+        }
+      };
+      if (duel) {
+        // All at once: the ground turns to deep water, and up it comes, its eye already on the other.
+        k.look = clamp((mite.x - hole().x) / s / 6, -2, 2);
+        const arms = wait(200, g).then(armsUp);
+        arms.catch(() => {});
+        await animate(560, g, t => { depth.r = RIM * easeOut(Math.min(1, t * 2)); Object.assign(depth, hole()); k.rise = 7 * easeOut(clamp((t - 0.15) / 0.6, 0, 1)); k.eye = clamp((t - 0.45) / 0.3, 0, 1); });
+        await arms;
+        await wait(120, g);
+      } else {
+        // The ground turns to deep water, bubbling.
+        await animate(600, g, t => { depth.r = RIM * easeOut(t); Object.assign(depth, hole()); if (Math.random() < 0.3) bubbles(me, hole().x + rand(-8, 8) * s, hole().y, water, 1, 8); });
+        // Its head rises, and the eye opens and fixes on the pest.
+        await animate(800, g, t => { k.rise = 7 * easeOut(t); Object.assign(depth, hole()); });
+        await animate(300, g, t => { k.eye = t; });
+        await animate(300, g, t => { k.look = clamp((mite.x - hole().x) / s / 6, -2, 2) * t; });
+        await wait(250, g);
+        await armsUp();
+        await wait(500, g);
       }
-      await wait(500, g);
       // One lashes over and coils round the pest...
       const grab = k.arms[2], at = () => ({ x: (mite.x - hole().x) / s, y: (mite.y - 1.5 * s - hole().y) / s });
       const reach = { ...grab.tip };
-      await animate(380, g, t => { const q = at(), e = easeInOut(t); grab.tip = { x: lerp(reach.x, q.x, e), y: lerp(reach.y, q.y, e) - Math.sin(Math.PI * e) * 8 }; });
+      await animate(duel ? 260 : 380, g, t => { const q = at(), e = easeInOut(t); grab.tip = { x: lerp(reach.x, q.x, e), y: lerp(reach.y, q.y, e) - Math.sin(Math.PI * e) * 8 }; });
       grab.hold = at;
       mite.hit = 1;
       fx.burst(mite.x, mite.y - s, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 6, 8, 0, 280);
-      await wait(380, g);
-      // ...and drags it down into the deep.
-      mite.ledge = null;
-      const mx = mite.x, my = mite.y, s0 = mite.s;
-      grab.hold = () => ({ x: (mite.x - hole().x) / s, y: (mite.y - 1.5 * s - hole().y) / s });
-      await animate(700, g, t => {
-        const e = easeInOut(t);
-        mite.x = lerp(mx, hole().x - away * 2 * s, e);
-        mite.y = lerp(my, hole().y + 3 * s, e) - Math.sin(Math.PI * e) * 6 * s;
-        mite.face = Math.floor(t * 10) % 2 ? 1 : -1;
-        mite.alpha = t > 0.75 ? (1 - t) / 0.25 : 1;
-        mite.s = Math.max(1, Math.round(lerp(s0, s0 * 0.7, e)));
-      });
-      splash(me, hole().x, hole().y, water, 1.3);
-      killMite(mite);
-      grab.hold = null; grab.tip = { x: -4, y: -4 }; grab.up = 0.3;
+      await wait(duel ? 140 : 380, g);
+      if (mite.missed) Object.assign(grab, { hold: null, tip: at() });   // (in a duel: nobody there any more, and back it goes with nothing)
+      else {
+        // ...and drags it down into the deep.
+        mite.ledge = null;
+        const mx = mite.x, my = mite.y, s0 = mite.s;
+        await animate(duel ? 560 : 700, g, t => {
+          const e = easeInOut(t);
+          mite.x = lerp(mx, hole().x - away * 2 * s, e);
+          mite.y = lerp(my, hole().y + 3 * s, e) - Math.sin(Math.PI * e) * 6 * s;
+          mite.face = Math.floor(t * 10) % 2 ? 1 : -1;
+          mite.alpha = t > 0.75 ? (1 - t) / 0.25 : 1;
+          mite.s = Math.max(1, Math.round(lerp(s0, s0 * 0.7, e)));
+        });
+        splash(me, hole().x, hole().y, water, 1.3);
+        killMite(mite);
+        grab.hold = null; grab.tip = { x: -4, y: -4 }; grab.up = 0.3;
+      }
       // The eye closes, head and arms sink, and the water closes over them.
-      await animate(260, g, t => { k.eye = 1 - t; });
-      await animate(700, g, t => { k.rise = 7 * (1 - t); for (const a of k.arms) a.up = Math.min(a.up, 1 - t); });
+      if (!duel) await animate(260, g, t => { k.eye = 1 - t; });
+      await animate(duel ? 420 : 700, g, t => { k.rise = 7 * (1 - t); for (const a of k.arms) a.up = Math.min(a.up, 1 - t); if (duel) k.eye = Math.max(0, 1 - 2 * t); });
       bubbles(me, hole().x, hole().y, water, 5);
-      await animate(500, g, t => { depth.r = RIM * (1 - easeInOut(t)); });
+      await animate(duel ? 220 : 500, g, t => { depth.r = RIM * (1 - easeInOut(t)); });
     } finally {
       props.delete(beast);
       props.delete(depth);
     }
-    if (mite.alive) killMite(mite);
+    if (mite.alive && !mite.missed) killMite(mite);
   },
 };

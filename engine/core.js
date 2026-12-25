@@ -61,6 +61,8 @@ export async function tick(g) {
 // but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
 // catches that and goes on with g (chase in pointer.js does: it stops where it is).
 export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+// ...and one for a part that goes quicker than the rest: `pace` of its time (0.5: twice as quick; a function is read live).
+export const paced = (g, pace) => Object.create(g, { tempo: { get: () => (g.tempo ?? 1) * (typeof pace === 'function' ? pace() : pace) } });
 
 // Whose fault an error is, where several do something together (the runtime takes that one off the
 // screen: runtime/index.js). theirs(fn) is fn for one companion of several, noting on whatever it
