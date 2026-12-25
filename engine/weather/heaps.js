@@ -3,13 +3,13 @@
 // is a moment ago, or a little longer when snow only lands, settles or melts there (`calm`). Into the frame it goes as it is. It is kept in the heap's `strip`: { canvas, ctx, m, lips, rows, tall, white, front, low, print, fine, bare, at, wall, since }. m is how many fine
 // pixels a unit has (`fine` in snow.js), lips how many columns of them it goes on beside the edge at either end, rows how many it can be high, with those over the corner. For each fine column: `tall`, `white`,
 // `front`, `low` and `print` as measure() works them out; `fine` is `tall` on the edge itself. bare: there is none; at and wall: when it was drawn (by the runtime's clock and by the wall's), since: after how many losses.
-import { env, density, hash } from '../core.js';
+import { env, hash } from '../core.js';
 import { keeps } from '../lost.js';
 import { cut } from '../cover.js';
 
 // A half of a unit isn't always a whole pixel of the page: a box from (x1, y1) to (x2, y2) on the screen's own pixels.
 export function box(ctx, x1, y1, x2, y2) {
-  const dpr = density(), on = v => Math.round(v * dpr) / dpr, left = on(x1), top = on(y1);
+  const dpr = globalThis.devicePixelRatio || 1, on = v => Math.round(v * dpr) / dpr, left = on(x1), top = on(y1);
   ctx.fillRect(left, top, on(x2) - left, on(y2) - top);
 }
 

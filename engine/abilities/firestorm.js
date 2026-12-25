@@ -21,14 +21,14 @@ import { slam } from './warleap.js';
 
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 const HIGH = 26;                                   // how high it leaps, its pixels (less under the top of the screen)
-const SPREAD = [-8, 6, -4, 9, -1, 4, -6];          // where the first bolts land around the pest, its pixels; the last hits it (in a duel only the last few of them come before it)
+const SPREAD = [-8, 6, -4, 9, -1, 4, -6];          // where the first bolts land around the pest, its pixels; the last hits it
 const UP = 2.9;                                    // the arm raised high (radians out from hanging, forward)
 
 export default {
   label: 'Fire rain',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon)), fire = fireOf(me);
     const hold = (out, angle) => holdAt(me, out, angle);
     const tip = () => along(me, fist(me), gripAngle(me), reach + 1);
@@ -37,7 +37,7 @@ export default {
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y - 1.5 * s) });
     const nearby = off => ({ x: onSurfaceOf(mite, mite.x + off, s), y: ground() });
     setShape(me, 'side', 'side', dir);
-    await wait(duel ? 80 : 180, g);
+    await wait(180, g);
     let ball = null, r = 0;
     try {
       // Down into a crouch, the spear raised high, and flames creep up the shaft to its tip.
@@ -45,7 +45,7 @@ export default {
       const a0 = carryAngle(me);
       me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
       p.legs = 'spread';
-      await animate(duel ? 300 : 720, g, t => {
+      await animate(720, g, t => {
         const k = easeInOut(Math.min(1, t * 1.6));
         hold(lerp(0, UP, k), lerp(a0, 0, k));
         me.rot = -dir * 0.05 * k;
@@ -71,7 +71,7 @@ export default {
       Object.assign(p, { legs: 'walk', stride: 1.2 });
       fx.burst(me.x, me.y, s, DUST, 12, 10, 20, 460);
       me.moving = true;
-      await animate(duel ? 360 : 520, g, t => {
+      await animate(520, g, t => {
         me.jump = high * easeOut(t);
         p.tail = 0.4 + 0.8 * t;
         me.rot = dir * 0.06 * t;
@@ -85,7 +85,7 @@ export default {
         return { out: clamp(Math.PI - a, 0.3, 1.9), a };
       };
       let aimed = aim();
-      await animate(duel ? 340 : 620, g, t => {
+      await animate(620, g, t => {
         float();
         aimed = aim();
         const k = easeInOut(Math.min(1, t * 1.5));
@@ -99,10 +99,10 @@ export default {
       });
       // The rain of fire: bolt after bolt from the tip, bursting around the pest and setting the
       // ground alight, and the last and biggest on it.
-      const flights = [], spread = duel ? SPREAD.slice(-4) : SPREAD;
-      for (let i = 0; i <= spread.length; i++) {
-        const last = i === spread.length, from = tip();
-        const goal = last ? target : (off => () => nearby(off))(spread[i] * s * dir);
+      const flights = [];
+      for (let i = 0; i <= SPREAD.length; i++) {
+        const last = i === SPREAD.length, from = tip();
+        const goal = last ? target : (off => () => nearby(off))(SPREAD[i] * s * dir);
         const bolt = { kind: 'bolt', owner: me, alpha: 1, x: from.x, y: from.y, angle: Math.atan2(goal().x - from.x, -(goal().y - from.y)) };
         bolt.drawFront = now => drawTurned(last ? boltPx(fire, now, 11, 5) : boltPx(fire, now, 7, 3), bolt.x, bolt.y, s, bolt.angle, me.look, now);
         props.add(bolt);
@@ -118,21 +118,21 @@ export default {
           if (!last) {                                     // a burst, a flare, and the ground burns
             fx.burst(q.x, q.y - s, s, fire.slice(0, 4), 9, 9, 10, 360);
             pillar(me, q.x, base, fire, { w: 1, h: 6, ms: 340 });
-            burning(me, q.x, base, fire, { wide: 2, tall: 3, life: rand(1100, 1500) * (duel ? 0.5 : 1) });
+            burning(me, q.x, base, fire, { wide: 2, tall: 3, life: rand(1100, 1500) });
             return;
           }
           // The last one strikes it: a pillar of fire, and it burns up.
           fx.burst(q.x, q.y, s, fire.slice(0, 4), 18, 15, 10, 520);
           fx.star(q.x, q.y - 3 * s, 460);
           pillar(me, mite.x, base, fire, { w: 2, h: 17, ms: 760 });
-          burning(me, mite.x, base, fire, { wide: 5, tall: 4, life: duel ? 900 : 1700 });
+          burning(me, mite.x, base, fire, { wide: 5, tall: 4, life: 1700 });
           mite.hit = 1;
           await wait(110, g);
           killMite(mite);
         });
         flight.catch(() => {});                            // (cut short, they stop with the rest)
         flights.push(flight);
-        await animate(last ? 280 : duel ? 80 : 125, g, t => {   // the kick of each shot
+        await animate(last ? 280 : 125, g, t => {          // the kick of each shot
           float();
           aimed = aim();
           hold(aimed.out + 0.22 * (1 - t) * (last ? 1.7 : 1), aimed.a - 0.08 * (1 - t));
@@ -140,11 +140,11 @@ export default {
         });
       }
       await Promise.all(flights);
-      if (!duel) await animate(380, g, () => float());
+      await animate(380, g, () => float());
       props.delete(ball); ball = null;
       // Down it comes, hard.
       const from = me.jump;
-      await animate(duel ? 260 : 330, g, t => {
+      await animate(330, g, t => {
         me.jump = from * (1 - t * t);
         hold(lerp(aimed.out, 0.6, t), lerp(aimed.a, Math.PI / 2, t));
         me.rot = dir * lerp(0.06, 0.12, t);
@@ -155,18 +155,18 @@ export default {
       me.shape = { ...me.shapes.sideSquash };
       Object.assign(p, { legs: 'spread', stride: 0 });
       slam(me, me.x, me.y, 0.9, true);
-      await wait(duel ? 200 : 420, g);
+      await wait(420, g);
       if (mite.alive) killMite(mite);                      // (it got away from the fire)
       // Up, the spear back as it carries it.
       p.legs = 'stand';
       setShape(me, 'side', 'side', dir);
-      await animate(duel ? 180 : 260, g, t => hold(lerp(0.6, 0, t), lerp(Math.PI / 2, a0, easeOut(t))));
+      await animate(260, g, t => hold(lerp(0.6, 0, t), lerp(Math.PI / 2, a0, easeOut(t))));
     } finally {
       if (ball) props.delete(ball);
       Object.assign(p, { grip: null, wrist: 0, armR: 'side', legs: 'stand', stride: 0, tail: 0 });
       me.rot = 0; me.jump = 0; me.moving = false;
     }
     setShape(me, 'normal', 'front');
-    await wait(duel ? 80 : 180, g);
+    await wait(180, g);
   },
 };

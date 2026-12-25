@@ -73,8 +73,8 @@ export class BoundsContext {
   paint(box, style = this.fillStyle) {
     if (!(this.globalAlpha > 0) || /^(#[\da-f]{6}00|transparent)$/i.test(style)) return;
     if (this.filter !== 'none') throw new Error(`Unmeasured canvas filter: ${this.filter}`);
-    // Painting `source-in` only recolors what is there already (and takes away the rest), `source-atop` colors over it: they add nothing.
-    if (['source-in', 'source-atop'].includes(this.globalCompositeOperation)) return;
+    // Painting `source-in` only recolors what is there already (and takes away the rest): it adds nothing.
+    if (this.globalCompositeOperation === 'source-in') return;
     if (this.globalCompositeOperation !== 'source-over') throw new Error(`Unmeasured way of painting: ${this.globalCompositeOperation}`);
     const clipped = intersect(box, this.clipBox);
     if (valid(clipped)) this.include(clipped);

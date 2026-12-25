@@ -138,14 +138,6 @@ export function showsWholeAt(me, spot) {
   const body = bodyAt(me, pt.x, pt.y, spotScale(me, spot), spot.rest);
   return !holes([...inFrontOf(baseOf(spot)), ...me.behind ?? NONE]).some(h => meet(h, body));
 }
-// Whether at least half of its body, as large as it is on this surface at x, would be behind the windows in front of that: no place to come down
-// on, to be put down on or to go to. Not so for the surface it is on, or has just left: who gets covered where it is stays there.
-export function hiddenOn(me, ledge, x) {
-  const g = layered() && ledge !== FLOOR && ledge.geom(), { on, from } = ways.get(me) ?? START;
-  if (!g || ledge.id === (on ?? from)?.id) return false;
-  const body = onScreen(bodyAt(me, x, g.y, spotScale(me, { ledge }))), area = q => (q.r - q.l) * (q.b - q.t);
-  return area(body) > 0 && 2 * without(body, holes(inFrontOf(ledge))).reduce((sum, q) => sum + area(q), 0) <= area(body);
-}
 // The windows that somebody behind them isn't cut off at: whoever these hide would lie over them, and moves on (visibleOn in
 // world.js, for the runtime's follow). Where the windows don't cover anybody that's all of them.
 export const hiding = () => (layered() ? windowList().filter(w => w.cuts === false) : windowList());

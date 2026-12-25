@@ -68,8 +68,7 @@ test('the list is complete: every ability that says it has somebody', () => {
 
 // Plays the meeting, and looks at whom it takes along in every frame in which it does. The window over all of the screen is opened once that
 // one is off the ground, which the other one is still on. `sparks`: some fly in it, and these aren't cut.
-// `down`: it is set down while no edge but the floor's shows, and so on the floor.
-const taken = ([who, whom, meeting, { covered = false, sparks = false, down = false } = {}]) => scene([who, whom], covered ? [OWN, FAR, OVER] : [OWN, FAR], async (live, by, me) => {
+const taken = ([who, whom, meeting, { covered = false, sparks = false } = {}]) => scene([who, whom], covered ? [OWN, FAR, OVER] : [OWN, FAR], async (live, by, me) => {
   let over = false, up = 0, after = covered ? 0 : null, empty = 0;
   live.runtime.commands.runPair(by, me, async (g, o) => { try { await meeting(g, o); } finally { over = true; } });
   for (let i = 0; i < 2500 && !over; i++) {
@@ -94,7 +93,7 @@ const taken = ([who, whom, meeting, { covered = false, sparks = false, down = fa
   show(live, OWN, FAR); await live.step(2);
   assert.ok(await live.until(() => me.idle && me.anchor && !me.moving, 400));
   await live.step(2);
-  if (!down) assert.deepEqual([me.anchor.ledge.ownerId, me.behind], ['own', ['far']]);
+  assert.deepEqual([me.anchor.ledge.ownerId, me.behind], ['own', ['far']]);
 });
 
 for (const [id, meeting] of Object.entries(MEETINGS)) test(`${id}: behind the same windows as whoever has it`, async () => {
@@ -102,7 +101,7 @@ for (const [id, meeting] of Object.entries(MEETINGS)) test(`${id}: behind the sa
   await taken([who, whom, (g, o) => play(module, g, o), more]);
 });
 
-test('a duel: whoever the other has hold of', () => taken(['krampus', 'bit', (g, o) => attackOnce(g, o, { move: 'basketgrab', ledges: () => [own()] }), { sparks: true, down: true }]));
+test('a duel: whoever the other has hold of', () => taken(['krampus', 'bit', (g, o) => attackOnce(g, o, { move: 'basketgrab', ledges: () => [own()] }), { sparks: true }]));
 
 test('a duel from one window to another: whoever is wrapped up from afar stays behind the windows of its own', () => scene(['anansi', 'bit'], [OWN, FAR], async (live, by, me) => {
   // (Anansi's window is behind a second one, which is behind the one that Bit is on.)

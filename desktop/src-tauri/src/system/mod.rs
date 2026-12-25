@@ -150,15 +150,11 @@ pub use self::macos::{
     app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
     watch, watch_session, SessionWatcher, Watcher,
 };
-/// For the overlays' own pointer, which knows the buttons too.
-#[cfg(target_os = "macos")]
-pub use self::macos::pointer_at;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
-pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_one_picture, Access};
+pub use self::macos::trusted;
 
-mod covered;
 pub mod installed;
 mod picture;
 pub mod spots;
@@ -396,9 +392,6 @@ pub enum SpotKind {
     /// `x1..x2` at `y`, the part where nothing would be covered; `room` the free height above;
     /// `stand_only` when legs hanging over the edge would cover what is right under it.
     Edge,
-    /// An edge nobody can say is drawn (a page's box that may only hold others): as `Edge`, and always `by_hand`, but only
-    /// for who is let go right at it.
-    Guess,
     /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
     /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
     #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
@@ -516,9 +509,6 @@ pub struct Surface {
     /// Only for who is put there (`Spot::by_hand`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub by_hand: bool,
-    /// Of those only for who is let go so close to it, in the engine's pixels (`SpotKind::Guess`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub near: Option<f64>,
     /// The program it belongs to (`Spot::app`), for the log and per-app switches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
@@ -552,7 +542,6 @@ impl Surface {
             pill: None,
             wall_side: None,
             by_hand: false,
-            near: None,
             app: None,
         }
     }
@@ -722,12 +711,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         }
         let id = format!("{owner}:{}", spot.id);
         let mut s = match spot.kind {
-            SpotKind::Edge | SpotKind::Guess => {
+            SpotKind::Edge => {
                 let ends = [x(spot.x1), x(spot.x2)];
                 let Some(mut s) = Surface::edge(format!("{id}:top"), owner, ends, width, y(spot.y), spot.weight) else { continue };
                 s.sit = spot.stand_only.then_some(false);
                 s.by_hand = spot.by_hand;
-                s.near = (spot.kind == SpotKind::Guess).then_some(spots::NEAR_BY);
                 s
             }
             SpotKind::Bar => {
@@ -771,16 +759,14 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
 }
 
 /// Whether a bar that hides itself is on this monitor only because it went out over the side of its own that this one
-/// is beside: nothing of it is seen here. (It may lie a little beyond that side, or be on its way out or back: by no more than
-/// its own thickness. On a monitor of its own it is at the other end.)
+/// is beside: nothing of it is seen here.
 fn hides_into(t: &Taskbar, m: &Rect) -> bool {
-    let b = &t.bounds;
     t.auto_hide
         && match t.edge {
-            Edge::Bottom => b.top <= m.top + b.height(),
-            Edge::Top => b.bottom >= m.bottom - b.height(),
-            Edge::Left => b.right >= m.right - b.width(),
-            Edge::Right => b.left <= m.left + b.width(),
+            Edge::Bottom => t.bounds.top <= m.top,
+            Edge::Top => t.bounds.bottom >= m.bottom,
+            Edge::Left => t.bounds.right >= m.right,
+            Edge::Right => t.bounds.left <= m.left,
         }
 }
 
