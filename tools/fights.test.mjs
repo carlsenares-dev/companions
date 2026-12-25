@@ -263,12 +263,13 @@ test('on a window, whoever is set down after an attack stands on it again and do
       assert.equal(baseOf(b.me.anchor).id, 'win', `${id} ${move ?? ''}`);
     });
   }
-  // The last blow of a duel as well, once the attack that struck it has let go of it.
+  // The last blow of a duel as well: it goes down where it stood.
   for (const id of ['hamster', 'kasa-obake']) {
-    let last = null, D = null;
+    let at = null, last = null, D = null;
     await onWindow(id, ([a, b], win) => fights.duel(a, b, { hits: [99, 1], ledges: () => [win] }), (t, [, me]) => {
       D ??= duelOn();
-      if (D?.over && me.alpha >= 0.5) last = me.y / env.S;                 // (where it is seen in the end)
+      if (D?.over && at !== 'gone') at = me.alpha >= 0.5 ? me.y / env.S : at === null ? null : 'gone';
+      if (typeof at === 'number') last = at;
     });
     assert.ok(Math.abs(last - 50) < 1, `${id}: beaten at ${last}, the window's edge is at 50`);
   }

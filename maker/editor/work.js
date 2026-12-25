@@ -6,12 +6,14 @@
 // drawing, a mark (marks.js) that is being moved or made larger. Every action is one of DOES, those of the hand among them,
 // and goes through its act(). Only what goes on with the open thing itself is beside them: nudge, confirm, reach ...
 //
-//   const work = createWork({ source, name }, { kept, changed, release, clipboard, built })
-//   kept(about)      a step was kept: { source, name }, the same object for as long as it's in the history
+//   const work = createWork({ source, name }, { kept, changed, release, clipboard, built, carry })
+//   kept(about)      a step was kept: { source, name }, the same object for as long as it's in the history. Where all the pictures of an animation were
+//                    made in that step there is also begun, its id
 //   changed(what)    something else is to be shown: 'picture' (only the grid), 'color' (that and the colors) or everything
 //   release()        the pointer that is held is to be left alone until it's pressed again; true when there was one
 //   clipboard        { piece }: what was copied last (pieceOf in selection.js), the same object for every drawing it's to hold for
 //   built(about)     what the build step made of { source, name }, from a host that keeps it (else it's built here)
+//   carry(keep)      calls keep(source) with what was colored in the animations they drew, too, if there is something to carry (carrying.js)
 //   work.close()     for good: what is open is kept, as the last step there is. Whatever asked for that step goes no
 //                    further when somebody closes it while being told of the step: an Undo in the middle of a stroke
 //                    then keeps the stroke and undoes nothing. After it nothing is kept or changed any more.
@@ -39,7 +41,7 @@ import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, l
 const MOST = 64;                                               // colors a drawing can have
 const isFar = by => by.some(v => v !== 0);
 
-export function createWork({ source, name = '' }, { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null }, built = about => build(about.source, { name: about.name }) } = {}) {
+export function createWork({ source, name = '' }, { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null }, built = about => build(about.source, { name: about.name }), carry = () => {} } = {}) {
   const history = createHistory({ source, name }), now = () => history.now();
   let view = 'front';
   // Whether both sides are done at once. (Seen from the side nothing has two halves alike.) One state: the button, its key and the
@@ -57,11 +59,11 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
 
   // (False when the files have no room for it.)
-  function keep(what, called = now().name) {
+  function keep(what, called = now().name, begun = null) {
     const next = what === now().source ? what : settled(what);
     if (next === now().source && called === now().name) return true;
     if (!hasRoom(next, called, now().source)) { say({ at: 'top', key: 'fileFull' }); return false; }
-    history.push({ source: next, name: called });
+    history.push({ source: next, name: called, ...(begun && { begun }) });
     kept(now());
     return true;
   }
@@ -390,14 +392,19 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     },
     removeOwn(id) { keep(removePlay(now().source, id)); },
     // Back from drawing one, which is a screen of its own (play-visit.js). All of that is this one step, and none when nothing is
-    // different. used: it's to be played now; says: why it isn't picked although it was to be (play-draft.js).
-    visited({ source, id, used = false, says = null }) {
-      if (!keep(source)) return;
+    // different. used: it's to be played now; says: why it isn't picked although it was to be (play-draft.js). begun: whether all of
+    // its pictures were made there.
+    visited({ source, id, used = false, says = null, begun = false }) {
+      if (!keep(source, now().name, begun ? id : null)) return;
       const play = source.plays?.find(one => one.id === id);
       if (!play || !placesOf(source.kind).includes(play.as)) return;
       moment = play.as;
       if (says) say({ at: 'moves', key: says }); else if (used) plays = { key: keyOf(play.as, id), about: now(), id };
     },
+    // What was colored goes into them, too. (Asked only here, once what was open is a step: that has to go in as well.)
+    carry() { carry(source => keep(source)); },
+    // To one of them, in its row. (One for a moment it hasn't any more stands under the rows.)
+    see(id) { const play = now().source.plays?.find(one => one.id === id); if (!play) return; DOES.tab('moves'); if (placesOf(now().source.kind).includes(play.as)) moment = play.as; },
     // To where somebody adds what a move needs: in front, because that is what counts (arms only at the side don't move).
     needs(part) { selection = aim = mark = null; view = 'front'; tab = 'body'; about = part; },
   };

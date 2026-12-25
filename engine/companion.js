@@ -3,7 +3,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp } from './core.js';
-import { FARTHEST, isNear, buildCompanion, shapesOf, squareAt } from './rig.js';
+import { FARTHEST, answersAsBefore, isNear, buildCompanion, buildToKeep, shapesOf, squareAt } from './rig.js';
 import { colorOf, blit, bounds } from './pixels.js';
 import { canSee, clickable } from './clickable.js';
 import { keeps } from './lost.js';
@@ -124,6 +124,12 @@ function maySit(me, spot) {
   return !busyIn({ l: Math.min(g.x1, legs.l), r: Math.max(g.x2, legs.r), t: Math.floor(g.y), b: legs.b });
 }
 
+// Whoever is about to sleep standing on an edge sits down on it. On the floor they stay as they are, also at its end, where the ledge they have is the wall. Whether they do.
+export function sitsToSleep(me) {
+  if (me.anchor?.rest !== 'stand' || baseOf(me.anchor) === FLOOR) return false;
+  me.anchor.rest = 'sit'; applyRest(me, me.anchor);
+  return true;
+}
 export function applyRest(me, spot) {
   if (sits(spot.rest) && !maySit(me, spot)) spot.rest = 'stand';
   if (spot.ledge.kind === 'air') spot.rest = 'air';         // up in the air it only hovers (wander.js)
@@ -423,11 +429,48 @@ function drawnPose(me, look, outfit) {
 
 // ---------- drawing ----------
 const lookNow = me => (me.evil ? evilLook(me.design, me.look) : me.look);   // evil: glowing eyes (fights.js)
-// Its pixels as it is now.
-export function rigOf(me, now) {
-  // What it has on: its own outfit, and its skin's hat when no other hat is on.
-  const look = lookNow(me), outfit = wornNow(me, look.wear, now);
-  return buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
+// Its pixels as it is now. Nobody changes anything in a rig that comes from here: it's the one of the frame before for as long as it can be.
+export const rigOf = (me, now) => drawingOf(me, now).rig;
+// Mostly a companion stands, sits or sleeps, and making the same squares anew for every frame would take the most memory of all it does.
+// So of each the last drawing is kept, until something it was made of is another, and gone with the companion:
+//   design, pose, answers   what it was made of. (The pose is a copy, with its outfit, its swapped letters and any other list in it: moves change
+//                           those in place, too.)
+//   rig, layers             what is drawn, the item in its hand as the last layer
+//   box                     the box around the rig's squares, and at its feet if there are none
+//   whole                   the one around all of the layers, or null
+const drawings = new WeakMap();
+function drawingOf(me, now) {
+  // What it has on: its own outfit, and its skin's hat when no other hat is on. (Clothes that draw themselves go by whatever they like: with
+  // those on, it's drawn anew each time.)
+  const look = lookNow(me), pose = drawnPose(me, look, wornNow(me, look.wear, now)), design = look.design || me.design;   // (a skin with drawings of its own: an outfit)
+  const at = idleHeld ? 0 : now, last = drawings.get(me);
+  // What a move gives as a function (pose.swap) counts by what it says now. (pose.fly is asked by the time, where it's drawn: flown in rig.js.)
+  for (const key in pose) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
+  if (last && last.design === design && !pose.outfit?.own && isSame(last.pose, pose, DEEP) && answersAsBefore(last.answers, at)) return last;
+  const { rig, answers } = buildToKeep(design, pose, at), layers = [...(rig.layers || [{ px: rig.px }])], { px } = rig;
+  let all = px;
+  if (pose.hold) {
+    const arm = rig.holder || pose.holdArm || 'R', held = itemAt(pose.hold, rig.hand[arm], pose.view === 'side' ? pose.face : arm === 'L' ? -1 : 1);
+    layers.push({ px: held });
+    all = [...px, ...held];
+  }
+  const made = { design, pose: copyOf(pose, DEEP), answers, rig, layers, box: px.length ? boxOf(px) : { c0: 0, c1: -1, r0: 0, r1: -1 }, whole: all.length ? boxOf(all) : null };
+  drawings.set(me, made);
+  return made;
+}
+// A pose, the lists in it and the lists in those: what is in them is compared, and what lies deeper has to be the very same.
+const DEEP = 3, isList = v => typeof v === 'object' && v !== null;
+function isSame(a, b, deep) {
+  if (a === b || !deep || !isList(a) || !isList(b)) return a === b;
+  for (const key in b) if (!(key in a)) return false;
+  for (const key in a) if (!isSame(a[key], b[key], deep - 1)) return false;
+  return true;
+}
+function copyOf(v, deep) {
+  if (!deep || !isList(v)) return v;
+  const copy = { ...v };
+  for (const key in copy) copy[key] = copyOf(copy[key], deep - 1);
+  return copy;
 }
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 
@@ -435,7 +478,7 @@ export function drawCompanion(me, now) {
   const before = me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
-  const ctx = env.ctx, s = me.s, look = lookNow(me), rig = rigOf(me, now);
+  const ctx = env.ctx, s = me.s, look = lookNow(me), drawing = drawingOf(me, now), { rig, box: b } = drawing;
   // Dug into the ground it's drawn lower and cut off at the surface.
   const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0;
   const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;
@@ -448,19 +491,11 @@ export function drawCompanion(me, now) {
     blit(ch.strings, X, Y, s, now, null);
     blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
-  // Everything that turns with the body: its layers and the item in its hand, in front.
-  const layers = [...(rig.layers || [{ px: rig.px }])];
-  if (me.pose.hold) {
-    const arm = rig.holder || me.pose.holdArm || 'R';
-    const facing = me.view === 'side' ? me.face : arm === 'L' ? -1 : 1;
-    layers.push({ px: itemAt(me.pose.hold, rig.hand[arm], facing) });
-  }
-  if (turned) drawTurned(layers, at, s, now, look, me, rig);
-  else paintLayers(ctx, layers, X, Y, s, now, look, me.tint);
+  if (turned) drawTurned(drawing, at, s, now, look, me);
+  else paintLayers(ctx, drawing.layers, X, Y, s, now, look, me.tint);
   if (me.think) blit(thinkPixels(now, rig.hatTop), X, Y, s, now, look);
   ctx.globalAlpha = 1;
   if (sunk) ctx.restore();
-  const b = rig.px.length ? boxOf(rig.px) : { c0: 0, c1: -1, r0: 0, r1: -1 };   // (nothing to see, everything erased in an editor: an empty box at its feet)
   me.bbox = { l: X + b.c0 * s, r: X + (b.c1 + 1) * s, t: Y + b.r0 * s, b: Y + (b.r1 + 1) * s };
   if (Math.cos(me.rot) < 0) me.bbox = turnedBox(me.bbox, me.rot, at);
   // (A floater's bob doesn't count as moving: its squares are counted from where it hovers.)
@@ -502,14 +537,20 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
 // again for every frame. A canvas that gets new contents costs far more than one that is only placed, above all in
 // WebKit, where another process does the drawing. Not those whose colors change all the time (a moving skin, a tint):
 // they would push out all the others.
-const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas');
+// (`named`: what a limb's squares are called there, { s, dpr, color, key }, so one that comes again needs no new name.)
+const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas'), named = new WeakMap();
 keeps(() => limbs.clear());
 function limbPicture(limb, s, now, look, tint) {
   const dpr = window.devicePixelRatio || 1, moves = tint || look.fx;
   let key = '', canvas = spareLimb;
   if (!moves) {
-    key = `${s} ${dpr} ${limb.w} ${limb.n}`;
-    for (const [c, r, tag, ink] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look, ink)}`;
+    const name = named.get(limb.px), { color } = look;
+    if (name && name.s === s && name.dpr === dpr && name.color === color && look.steady === color) key = name.key;
+    else {
+      key = `${s} ${dpr} ${limb.w} ${limb.n}`;
+      for (const q of limb.px) key += ` ${q[0]} ${q[1]} ${colorOf(q[2], q[0], q[1], now, look, q[3])}`;
+      named.set(limb.px, { s, dpr, color, key });
+    }
     canvas = limbs.get(key);
     if (canvas) { limbs.delete(key); limbs.set(key, canvas); return canvas; }     // (the last one used is the last to go)
     if (limbs.size < LIMBS_KEPT) canvas = document.createElement('canvas');
@@ -535,10 +576,9 @@ function drawLimb(ctx, limb, x, y, s, now, look, tint) {
 
 // Draw the pixels upright into a spare canvas, then place that turned: the body's edges stay
 // straight lines instead of breaking into steps.
-function drawTurned(layers, at, s, now, look, me, rig) {
-  const px = layers.flatMap(l => l.px || []).concat(rig.px);
-  if (!px.length) return;                                                      // (nothing to turn)
-  const b = boxOf(px), pad = 1, dpr = window.devicePixelRatio || 1;
+function drawTurned({ layers, whole: b }, at, s, now, look, me) {
+  if (!b) return;                                                              // (nothing to turn)
+  const pad = 1, dpr = window.devicePixelRatio || 1;
   const w = (b.c1 - b.c0 + 1 + 2 * pad) * s, h = (b.r1 - b.r0 + 1 + 2 * pad) * s;
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
