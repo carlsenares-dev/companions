@@ -163,6 +163,8 @@ async function aDay(seed, { finish, tick, w }) {
   const momentsFor = companion => [companion === JELLY ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance', 'dance'];
   const isOn = (id, { companion, as }) => (isSwitched(as) ? !offs.has(id) : plays[companion][as] === id), kept = () => [...book].filter(([, { file }]) => file);
   const putOn = (id, companion, as) => { for (const [at, it] of Object.entries(plays[companion])) if (it === id && at !== as) delete plays[companion][at]; if (isSwitched(as)) offs.delete(id); else plays[companion][as] = id; };
+  // (Used, and then something was refused: what was unfinished can still be on the disk, and is what the file has. That is nothing unfinished.)
+  const isSame = ({ file, draft }) => !!file && !!draft && file.number === draft.number && file.as === draft.as;
   // What there is, as the disk, the settings and the list say it.
   function check(about) {
     for (const [id, { companion, file, draft }] of book) {
@@ -170,12 +172,12 @@ async function aDay(seed, { finish, tick, w }) {
       assert.deepEqual(its && { number: its.number, as: its.as, name: its.name, for: its.for }, file && { ...file, for: companion }, `${about}: the file ${id}`);
       if (has) assert.ok(!readKept(has).problem && !readKept(has).locked, `${about}: ${id} is a good file`);
       const drafts = [...w.drafts().values()].map(text => readDraft(text)).filter(({ source }) => source?.id === id && source.for === companion);
-      assert.deepEqual(drafts.map(({ source }) => [numberOf(source), source.play.as]), draft ? [[draft.number, draft.as]] : [], `${about}: what is unfinished of ${id}`);
+      if (!isSame({ file, draft }) || drafts.length) assert.deepEqual(drafts.map(({ source }) => [numberOf(source), source.play.as]), draft ? [[draft.number, draft.as]] : [], `${about}: what is unfinished of ${id}`);
     }
     assert.equal(w.made().size, kept().length, `${about}: as many files`);
     for (const companion of [BIT, JELLY, CLAWD]) {
       const { animations, drafts } = listOf(window, companion), its = kept().filter(([, one]) => one.companion === companion);
-      assert.deepEqual(animations.map(row => [row.id, row.name, row.as, row.on, row.draft]), its.map(([id, { file, draft }]) => [id, draft?.name ?? file.name, file.as, isOn(id, { companion, as: file.as }), !!draft]).sort(([a], [b]) => (a < b ? -1 : 1)), `${about}: the list of ${companion}`);
+      assert.deepEqual(animations.map(row => [row.id, row.name, row.as, row.on, row.draft && !isSame(book.get(row.id) ?? {})]), its.map(([id, { file, draft }]) => [id, draft?.name ?? file.name, file.as, isOn(id, { companion, as: file.as }), !!draft && !isSame({ file, draft })]).sort(([a], [b]) => (a < b ? -1 : 1)), `${about}: the list of ${companion}`);
       assert.deepEqual(drafts.map(row => row.id).sort(), [...book].filter(([, it]) => it.companion === companion && !it.file && it.draft).map(([id]) => id).sort(), `${about}: those of ${companion} that were never used`);
       for (const as of ['idle', 'dance']) {
         const on = its.filter(([id, { file }]) => file.as === as && isOn(id, { companion, as })).map(([id]) => id).sort(), waits = animations.filter(row => restsOf(row)).map(({ id }) => id);

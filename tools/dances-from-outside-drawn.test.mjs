@@ -275,8 +275,10 @@ test('What is colored on the companion later goes into a dance just as into the 
 const NAMES = ['Sway', 'Bounce', 'dance.bounce', 'Été', '__proto__', 'Hop hop', '東京'];
 function anyOrder(seed) {
   const by = byChance(`dances ${seed}`), { whole, one, chance, color } = by, [who, start] = people[seed % people.length], floats = who === 'jellyfish', trail = [who];
-  const history = createHistory(start), past = [], ahead = [], did = {};
   let now = { source: start, book: new Map(), picks: picksOf(start) }, ids = 100;
+  // (Every fourth one has 9 to 15 dances when it begins: near to where no more are on, and no more are kept.)
+  for (let n = seed % 4 === 3 ? 9 + (seed >> 2) % 7 : 0; n > 0; n--) { const out = made(now.source, 'dance', { id: idFor(ids++) }); now = { source: keep(now.source, out), book: new Map(now.book).set(out.play.id, noted(out)), picks: { ...now.picks, dance: [...now.picks.dance, ...(now.picks.dance.length < 12 ? [out.play.id] : [])] } }; }
+  const history = createHistory(now.source), past = [], ahead = [], did = {};
   const usual = answerOf(start).design.moves.idle.length;
   const isFull = ({ source, picks }, as) => (as === 'dance' ? picks.dance.length >= 12 : as === 'idle' && (source.picks.idle?.length ?? usual) >= MOST.idle);
   const without = (picks, id) => Object.fromEntries(Object.entries(picks).map(([as, its]) => [as, Array.isArray(its) ? its.filter(other => other !== id) : its === id ? null : its]));
@@ -335,6 +337,7 @@ function anyOrder(seed) {
     },
     recolor() {
       const letters = Object.keys(now.source.colors), from = one(letters), into = chance(0.3) ? one(letters) : null, to = (into ? now.source.colors[into] : color()).toLowerCase(), follows = now.source.follows ?? {}, its = new Set([from, ...Object.keys(follows).filter(ch => follows[ch] === from)]);
+      trail.push(`(${from} is ${now.source.colors[from]} and gets ${into ? `the color of ${into}, ` : ''}${to}; ${JSON.stringify(follows)} follow)`);
       const source = into ? mergeColors(now.source, from, into) : changeColor(now.source, from, to), book = new Map([...now.book].map(([id, page]) => [id, { ...page, grids: now.source.plays.find(play => play.id === id).pictures.map(({ art }, i) => painted(art, now.source.colors).map((row, r) => row.map((was, c) => (its.has(art[r][c]) ? to : page.grids[i][r][c])))) }]));
       return { source, book, picks: now.picks, isStroke: true };
     },
@@ -374,6 +377,7 @@ function anyOrder(seed) {
     opens(now.source, 'in the end');
   } catch (error) { throw new Error(`order ${seed} (node tools/dances-from-outside-drawn.test.mjs 1 ${seed}): ${trail.join(', ')}: ${error.message}`, { cause: error }); }
   did.most = now.picks.dance.length >= 12 ? 1 : 0;
+  did.over = now.book.size >= MOST.plays ? 1 : 0;
   did.waits = answerOf(now.source).plays?.some(({ id }) => now.book.get(id).as === 'dance') ? 1 : 0;
   return did;
 }

@@ -231,7 +231,7 @@ test('Hop, breathe, wave and still begin a dance for each companion that can beg
   assert.ok(seen.still > 100 && seen.breathe > 50 && seen.hop > 50 && seen.wave > 10, JSON.stringify(seen));
 });
 
-test('Made a dance, any animation keeps all its pictures in their order; a round over 8 s gets shorter, one that is short enough stays as it is.', () => {
+test('Made a dance, any animation keeps all its pictures in their order; a round over 8 s gets shorter, one that is short enough stays as it is.', t => {
   const wrong = [], seen = { long: 0, short: 0 }, ours = ['bit', 'cat', 'jellyfish', 'clawd'].flatMap(id => { const design = frozen(read(id)); return ['front', 'side'].flatMap(view => { const figure = standingFigure(design, view); return figure ? [{ id, design, view, figure, floats: airborne(design) }] : []; }); });
   for (let n = 0; n < MANY * 3; n++) {
     const { whole, one, chance } = byChance(`retimed ${n}`), as = one(['idle', 'idle', 'walk', 'fly', 'sleep', 'attack']), count = whole(['walk', 'fly'].includes(as) ? 2 : 1, 24), back = chance(0.5), top = one([200, 800, 5000]), { id, design, view, figure, floats } = one(ours), COLORS = figure.colors;
@@ -239,7 +239,9 @@ test('Made a dance, any animation keeps all its pictures in their order; a round
     const ms = Array.from({ length: count }, () => whole(80, top)), pictures = ms.map((time, i) => { const [c, r] = cells[(i * 5) % cells.length]; return { ...its, art: art.with(r, art[r].slice(0, c) + letters[i % letters.length] + art[r].slice(c + 1)), ms: time }; });
     const { times, ...rest } = begun, play = { id: idFor(1), name: 'Mine', ...rest, as, ...(as === 'idle' && { times: whole(1, 4) }), ...(as === 'walk' && { stride: whole(2, 40) }), ...(as === 'attack' && { hit: whole(0, count - 1) }), ...(back && { back: true }), pictures };
     if (cleanPlay(play, COLORS)?.left !== false) continue;     // (too long for its own moment)
-    const before = copy(play), got = retimed(play, { design, view, floats, as: 'dance' }), clean = cleanPlay(copy(got), COLORS), now = got.pictures.map(picture => picture.ms), round = roundOf(ms, back), says = `${n}: ${id}, ${as}, ${count} pictures, ${round} ms${back ? ' there and back' : ''}`;
+    const before = copy(play), answer = retimed(play, { design, view, floats, as: 'dance' }), got = answer.play ?? { ...play, ...answer, ...(!answer.pictures && { pictures: play.pictures.map((picture, i) => ({ ...picture, ms: answer.ms?.[i] ?? picture.ms })) }) };
+    if (n === 0) t.diagnostic(`it answers ${JSON.stringify(answer, (name, value) => (name === 'art' ? '…' : value)).slice(0, 300)}`);
+    const clean = cleanPlay(copy(got), COLORS), now = got.pictures.map(picture => picture.ms), round = roundOf(ms, back), says = `${n}: ${id}, ${as}, ${count} pictures, ${round} ms${back ? ' there and back' : ''}`;
     if (!isDeepStrictEqual(play, before)) wrong.push(`${says}: what was given is another one now`);
     if (!clean || clean.left) wrong.push(`${says}: isn't a clean dance`);
     if (!isDeepStrictEqual([got.id, got.name, got.view, got.back, got.pictures.map(({ art }) => art)], [play.id, play.name, play.view, play.back, play.pictures.map(({ art }) => art)])) wrong.push(`${says}: lost something`);

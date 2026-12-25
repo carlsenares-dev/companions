@@ -165,7 +165,7 @@ test('In a design a dance of 8001 ms goes, one of 8000 stays, and what isn\'t it
 
 test('In a design a field that isn\'t the dance\'s own is dropped, with a word about it, and the dance stays.', t => {
   const wrong = [];
-  for (const as of ['idle', 'dance']) for (const [field, value] of [['times', 1], ['stride', 8], ['hit', 0], ['times', '1'], ['beats', 4], ['path', './knife.js'], ['notIn', ['gold']]]) {
+  for (const as of ['idle', 'dance']) for (const [field, value] of [['times', 1], ['stride', 8], ['hit', 0], ['times', '1'], ['stride', '8'], ['hit', '0'], ['beats', 4], ['path', './knife.js'], ['notIn', ['gold']]]) {
     if (as === 'idle' && field === 'times') continue;
     const design = paper(), other = withPlay(design, 'sleep', 1), play = withPlay(design, as, 2), whole = copy(play);
     play[field] = value;
