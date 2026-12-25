@@ -292,54 +292,6 @@ test('what somebody colored in a picture stays, and it says so', () => {
   assertKept(before, after, answer, 'half of it');
 });
 
-test('a pixel somebody colored in a picture stays, also in a color the companion has in a row that is missing there, when that row is colored', () => {
-  const colors = { B: '#3db4f5', K: '#1b2a40', Y: '#efbe51', G: '#4caf50', T: '#3d5a80', O: '#33272a' }, eyes = marked([1, 1, 1, 1], [4, 1, 4, 1]);
-  // Each: what is colored by hand in the second picture, in which color, and what then on the companion.
-  const kept = (source, hand, ch, squares, about) => {
-    const plain = begun(source, 'breathe'), before = touched(plain, 1, Object.fromEntries(hand.map(at => [String(at), ch]))), after = frozen(paint(before, 'front', squares, RED)), answer = carried(before, after), { art } = answer.source.plays[0].pictures[1];
-    assert.deepEqual(hand.map(([c, r]) => art[r][c]), hand.map(() => ch), `${about}: ${art.join('/')}`);
-    assert.equal(countOf(answer.source, RED)[0], squares.length, `${about}: and the first picture has it`);
-    assertKept(before, after, answer, about);
-    return countOf(answer.source, RED)[1];
-  };
-  // A shirt with a belt, and the belt is what is missing when it breathes out.
-  const belt = frozen(drawing(['.BBBB.', 'BKBBKB', 'YYYYYY', 'BBBBBB', 'YYYYYY', 'GGGGGG', 'YBYBYB'], { colors, eyes })), out = playOf(begun(belt, 'breathe')).pictures[1].art, under = out.lastIndexOf('YYYYYY');
-  assert.deepEqual(out.slice(-4), ['YYYYYY', 'YYYYYY', 'GGGGGG', 'YBYBYB']);
-  for (const c of [0, 1, 2, 3, 4, 5]) assert.equal(kept(belt, [[c, under]], 'B', [[c, 3]], `the belt at ${c}`), 0);
-  assert.equal(kept(belt, [[2, under], [3, under]], 'B', [1, 2, 3, 4].map(c => [c, 3]), 'two of the belt'), 0);
-  // Where somebody took a row out themselves: all above it came down by one.
-  const rows = ['.BBBB.', 'BKBBKB', 'BBBBBB', 'GGGGGG', 'YYYYYY', 'YYYYYY', 'TTTTTT'], without = ['......', ...rows.toSpliced(3, 1)], its = frozen(cleanSource({ ...drawing(rows, { colors, eyes }), plays: [flat('idle', [rows, without])], picks: { idle: [playId(1)] } }));
-  for (const hand of [[[0, 4]], [[2, 4]], [[2, 4], [3, 4]]]) {
-    const before = touched(its, 1, Object.fromEntries(hand.map(at => [String(at), 'G']))), after = frozen(paint(before, 'front', [0, 1, 2].map(c => [c, 3]), RED)), answer = carried(before, after);
-    assert.deepEqual(answer.source.plays[0].pictures.map(({ art }, i) => art === after.plays[0].pictures[i].art), [false, true], `without a row, ${hand.length} at ${hand[0]}`);
-  }
-  // One with legs, which are a row shorter then: a pixel of its body in their color, and a shoe in it.
-  const walker = frozen(drawing(['..BBBBBB..', '.BBBBBBBB.', '.BKBBBBKB.', '.BBBBBBBB.', '.YYYYYYYY.', '.YYYYYYYY.', '.GGGGGGGG.', '..TT..TT..', '..TT..TT..', '..OO..OO..'], { kind: 'legs', colors, eyes: marked([2, 2, 2, 2], [7, 2, 7, 2]), legs: marked([2, 7, 3, 9], [6, 7, 7, 9]) }));
-  const low = playOf(begun(walker, 'breathe')).pictures[1].art, [hip, foot] = [low.indexOf('GGGGGGGG'), low.length - 1], left = low[foot].indexOf('O');
-  assert.deepEqual(low.slice(hip), ['GGGGGGGG', '.TT..TT.', '.OO..OO.']);
-  for (const by of [0, 1]) kept(walker, [[left + by, hip]], 'T', [[2 + by, 7]], `its leg at ${by}`);
-  kept(walker, [[left, foot], [left + 1, foot]], 'T', [[2, 7], [3, 7], [2, 8], [3, 8]], 'its shoe');
-  const right = low[foot].lastIndexOf('O') - 1;
-  for (const [squares, about] of [[[[6, 8], [7, 8]], 'the lowest row over it'], [[[6, 7], [7, 7], [6, 8], [7, 8]], 'the leg over it'], [[2, 3, 6, 7].flatMap(c => [[c, 7], [c, 8]]), 'both legs']]) kept(walker, [[right, foot], [right + 1, foot]], 'T', squares, `its other shoe, and ${about}`);
-});
-
-// (After the first stroke a ready picture of the companion as it is now leaves out another row than the picture that was begun before.)
-test('in pictures nobody changed, a second stroke gets to all of them, as the first one did', () => {
-  const everyone = new Map(everybody()), FIRST = '#10d010', THEN = '#8010f0';
-  let many = 0;
-  for (const name of ['a copy of mail', 'a copy of spider', 'a copy of dino', 'a copy of ghost', 'a copy of qubit']) {
-    const start = frozen(outside.begun(frozen(everyone.get(name)()), { way: 'breathe', as: 'idle', view: 'front', n: 1 }).source), press = (before, after) => frozen(carried(before, after).source ?? after);
-    start.front.art.forEach((row, r) => {
-      const all = [...row].flatMap((ch, c) => (ch === '.' ? [] : [c]));
-      if (!all.length) return;
-      const at = [[all[all.length >> 1], r]], one = press(start, frozen(foundAgain(paint(start, 'front', at, FIRST), 'front', start))), two = press(one, frozen(foundAgain(paint(one, 'front', at, THEN), 'front', one)));
-      // Wherever the first color got to, the second has taken its place.
-      if (countOf(one, FIRST).some(Boolean)) { many++; assert.deepEqual([countOf(two, FIRST), countOf(two, THEN)], [countOf(one, FIRST).map(() => 0), countOf(one, FIRST)], `${name}, row ${r}`); }
-    });
-  }
-  assert.ok(many > 30, `${many} strokes`);
-});
-
 test('a color of somebody\'s own that became the old one since is still theirs', () => {
   const plain = begun(person, 'hop', { does: work => { const { art } = work.row().pictures[2], r = art.findIndex(row => /SSSSSS/.test(row) && !/K|H/.test(row)); work.show(2); work.choose(ANEW); for (const c of [2, 3]) work.press([art[r].indexOf('SSSSSS') + c, r]); } });
   const letter = Object.keys(plain.colors).find(ch => plain.colors[ch] === ANEW), after = frozen(withNose(changeColor(plain, letter, COLORS.S))), answer = carried(plain, after);

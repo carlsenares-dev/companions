@@ -129,6 +129,21 @@ test('a part is never made anew under a hand, but as soon as it has let go', () 
   assert.equal(find('div div'), null, 'and one with nothing to show is nothing');
 });
 
+test('a part whose field goes on in the next one is made anew also while somebody types in it, and the field stays theirs; not while it’s held', () => {
+  const { put, find } = begin(), field = document.createElement('input');
+  field.setAttribute('type', 'text');
+  const page = (fact, goesOn = true) => part({ key: 'card', facts: [fact], goesOn, build: () => { const node = document.createElement('div'); node.append(field, fact); return node; } });
+  put(page('one'));
+  field.focus(); type(field, 'Pippa');
+  assert.equal(put(page('two', false)), true, 'without that it waits');
+  assert.equal(find('div div').textContent, 'one');
+  assert.equal(put(page('two')), false);
+  assert.deepEqual([find('div div').textContent, find('input') === field, field.value], ['two', true, 'Pippa']);
+  down = field;
+  assert.equal(put(page('three')), true, 'held, it waits all the same');
+  assert.equal(find('div div').textContent, 'two');
+});
+
 test('a picture is painted anew only when it shows something else', () => {
   const { put } = begin(), painted = [];
   const page = (mark, w) => h('canvas', { mark, width: w, paint: node => painted.push([mark, node.getAttribute('width')]) });

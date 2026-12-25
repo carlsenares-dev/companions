@@ -311,20 +311,6 @@ test('"Show over full-screen apps" follows the system\'s default until switched,
   assert.deepEqual(sent, [[KEYS.overFullScreen, 'true']]);
 });
 
-test('"Extra sharp" is off until somebody switches it on, whatever else is in the file', async () => {
-  for (const values of [{}, { [KEYS.extraSharp]: 'false' }, { [KEYS.extraSharp]: 'yes' }, { [KEYS.extraSharp]: '1' }, { [KEYS.extraSharp]: '' }, { [KEYS.extraSharp]: 'True' }]) {
-    assert.equal(store(values).s.extraSharp(), false, JSON.stringify(values));
-  }
-  const { s, sent } = store({ [KEYS.extraSharp]: 'true' });
-  assert.equal(s.extraSharp(), true, 'the saved value wins');
-  s.apply(KEYS.extraSharp, 'false');
-  assert.equal(s.extraSharp(), false, 'switched on another page');
-  s.setExtraSharp(true);
-  assert.equal(s.extraSharp(), true);
-  await settle();
-  assert.deepEqual(sent, [['desktop.extraSharp', 'true']], 'only what was switched here is sent');
-});
-
 test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {
   const { s, sent } = store({ [PLACES.taskbar]: 'false', [PLACES.apps]: 'yes' });
   assert.equal(s.placeOn('icons'), true);

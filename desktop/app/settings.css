@@ -185,11 +185,6 @@ html.companions-theme {
   100% { box-shadow: 0 0 0 1px var(--acc-line); }
 }
 
-/* Extra sharp: what it costs, under the switch's text. */
-.companion-settings .place > .cost {
-  margin: 4px 0 0 44px;
-}
-
 /* Licenses: what is in there and the button on the right, and the dialog it opens. */
 .companion-settings .licenses-row {
   display: flex;

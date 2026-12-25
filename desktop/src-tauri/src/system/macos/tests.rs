@@ -397,22 +397,6 @@ fn settings_that_hide_the_desktops_icons() {
 }
 
 #[test]
-fn finder_draws_pictures_in_the_icons_until_that_is_switched_off() {
-    use super::display::previews_by;
-    use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFString, CFType};
-    let text = CFString::from_static_str;
-    let settings = |shows: &CFType| {
-        let icons = CFDictionary::<CFString, CFType>::from_slices(&[&*text("showIconPreview")], &[shows]);
-        CFDictionary::<CFString, CFType>::from_slices(&[&*text("IconViewSettings")], &[icons.as_opaque() as &CFType])
-    };
-    let number = |n: isize| CFNumber::new_isize(n);
-    assert!(previews_by(Some(&settings(CFBoolean::new(true)))) && previews_by(Some(&settings(&number(1)))));
-    assert!(!previews_by(Some(&settings(CFBoolean::new(false)))) && !previews_by(Some(&settings(&number(0)))));
-    // Never set, or something else there.
-    assert!(previews_by(None) && previews_by(Some(&text("words"))) && previews_by(Some(&settings(&text("words")))));
-}
-
-#[test]
 fn stage_managers_window_over_the_icons_says_where_they_are_hidden() {
     let side = Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 25, 1920, 1055), scale: 1.0, notch: None };
     let monitors = [built_in(BELOW_MENU_BAR), side];

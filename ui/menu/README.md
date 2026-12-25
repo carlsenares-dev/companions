@@ -41,7 +41,7 @@ h('button', { type: 'button', key: 'gold', 'data-focus': 'skin:gold', class: 'ti
 - `part({ key, me, facts, build })`: an element that `build()` makes, for what `ui/` has already (`ui/recolor.js`, `ui/made-card.js`,
   most of it made with `ui/dom.js`). It's made anew when `me`'s design or one of the `facts` is another, **and only then**: whatever it
   shows has to be in `facts`. (The language and lost pictures are in there by themselves.) It waits while the pointer is down in it or
-  somebody writes in one of its fields.
+  somebody writes in one of its fields; not with `goesOn: true`, for one whose field is the same element in the next one.
 - `kept(key, element)`: an element that somebody else fills and draws. It's only put in its place.
 
 The older parts take what they need from around them in one object, `ctx`. Most of it is here: `rerender: does.redraw`, `say: does.say`,
@@ -109,9 +109,8 @@ page leaves it a place and asks nothing of it.
   a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null)` when it leaves (`onpointerleave`, `onfocusout`). Nothing is saved, and the
   short waits are in there.
 - **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
-  `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
-  can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
-  way: `runtime.ready([id])` brings them.
+  `{ played, reason }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or can't show
+  that one, it plays on the screen. The moves of one that isn't on the screen can still be on their way: `runtime.ready([id])` brings them.
 - `does.snow(on)`: snow in it, to look at.
 
 ## Going somewhere
@@ -119,7 +118,7 @@ page leaves it a place and asks nothing of it.
 `does.go(page, more)`: a page from its start, as from the side bar. `does.into(page, more)`: a page that belongs to this one; Back leads
 here again, at the same height, with the focus on what was pressed. `more` is `{ id, tab, step, kind, query }`. `does.companion(id)`,
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
-`does.openMake()`. `does.reveal(element)` brings what has just opened into view.
+`does.openMake()`.
 
 A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. The step
 `apps` is fixed: `page(place, does, { title, body: does.appsPlace })`, with `does.around.icons.page()` put into `does.appsPlace`
@@ -136,7 +135,10 @@ Say why whenever something can't be done; leave out only what this host doesn't 
 `does.around` has it (`ui/around.js`), each `null` where the host has none:
 - `around.maker` (`ui/drawing.js`): `edit(me)`, `about(me)`, `list()`, `draw()`, `openCopy(id, focus)`, `openPicture(file, focus)`. `edit(me)` is
   plain data, `{ focus, title, text, does }`, or `null` when that one can't be changed; its `does()` opens it.
-- `around.mine` (`ui/made.js`): files, deleting, what was deleted. `around.ownSkins` (`ui/skins-menu.js`): skins of one's own.
+- `around.mine` (`ui/made.js`): files, deleting, what was deleted; `card(me, maker)` is what only one of theirs has on its page, and
+  `cardFacts(me, maker)` everything it shows, for `part`.
+- `around.ownSkins` (`ui/skins-menu.js`): skins of one's own. `about(me)` is plain data: the skins, the lines under them with their buttons,
+  and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the

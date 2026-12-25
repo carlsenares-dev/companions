@@ -7,7 +7,7 @@
 // Its design draws the side looks "puff" (ears back, cheeks full) and "ptoo" (its lips a round O),
 // and "mouth" in its side view is where the spit comes from.
 
-import { env, wait, animate, lerp, rand, pick, clamp, easeOut, onPixel } from '../core.js';
+import { env, wait, animate, lerp, rand, pick, clamp, easeOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { killMite, standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -38,7 +38,7 @@ function gooOn(me, mite) {
     const s = mite.s ?? me.s, x = Math.round(mite.x), y = Math.round(mite.y - 5 * s), run = Math.min(4, (now - goo.t0) / 220), ctx = env.ctx;
     for (const [c, long, color] of [[-2, 0.4, SPIT[2]], [-1, 0.8, SPIT[1]], [0, 0.5, SPIT[1]], [1, 1, SPIT[2]], [2, 0.3, SPIT[3]]]) {
       ctx.fillStyle = color;
-      ctx.fillRect(onPixel(x + (c - 0.5) * s), y, s, Math.round((1 + run * long) * s));
+      ctx.fillRect(x + (c - 0.5) * s, y, s, Math.round((1 + run * long) * s));
     }
   } };
   props.add(goo);

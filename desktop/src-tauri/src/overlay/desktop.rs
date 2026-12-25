@@ -11,7 +11,7 @@ use serde_json::json;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{any_fine, apply, page_gone, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State, HALVES_CANVAS};
+use super::{apply, page_gone, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
 use crate::system::{self, Monitor, Snapshot, World};
@@ -80,10 +80,7 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
     shared.log(json!({ "kind": "apps", "on": options.apps }));
     let windows = system::watch(options, move |snapshot| {
         #[cfg(target_os = "macos")]
-        {
-            crate::macos::accessibility::notice(&on_change);
-            crate::macos::desktop_pictures::notice(&on_change);
-        }
+        crate::macos::accessibility::notice(&on_change);
         on_change.state::<crate::places::Places>().saw(&on_change, snapshot);
         on_change.state::<Overlays>().snapshot(&on_change, snapshot.clone());
     });
@@ -148,7 +145,7 @@ fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
 /// gone or moved or changed scale are closed, new ones open, and companions whose monitor is gone
 /// appear on the primary. Runs on the main thread (window creation and the Win32 subclass need it).
 fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
-    let (close, open, shows, fine) = {
+    let (close, open, shows) = {
         let mut st = shared.lock();
         st.rebuild = false;
         let Some(snapshot) = st.snapshot.clone() else { return Ok(()) };
@@ -207,7 +204,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         let shows = shared.sync_pause(&mut st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
         shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
-        (closing, open, shows, any_fine(HALVES_CANVAS, &st.monitors))
+        (closing, open, shows)
     };
     for (label, held) in close {
         let Some(window) = app.get_webview_window(&label) else { continue };
@@ -229,7 +226,6 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         crate::take_down::take_down(window);
     }
     show(shows);
-    app.state::<crate::panel::Panel>().fine_screen(fine);
     for (label, area, scale) in open {
         let window = build_window(app, &label, area, scale)?;
         // Before its page loads (pages are served from this thread, which is busy here).

@@ -114,8 +114,8 @@ export function applySettings(me, s = {}) {
     if (typeof on !== 'boolean') return false;
     if (!hasSwitch(id)) return true;
     if (actions.has(id)) return on !== canByDefault(design, id) || (!on && !!eventOf(id));
-    if (id.startsWith('attack.')) return possible(design, id) && on !== canByDefault(design, id);
-    return !on && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0;
+    if (on) return false;
+    return (id.startsWith('attack.') && possible(design, id)) || (id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0);
   };
   me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(isKept).reverse());
   goBy(me);
