@@ -79,8 +79,6 @@ What [`STAGE.md`](STAGE.md) says about the editors' preview holds here too: a co
 
 The frame can't be clicked (`pointer-events: none`): a file dropped on it, a turn of the wheel or the keyboard after a click would be gone from the menu. The menu's element over it takes the pointer, and says to the frame where it is.
 
-Where each companion's moves are a file of their own, as on a website, one can take long to come, or not come at all. The scene it is in waits for it, and another one doesn't. One the frame refused is sent again with the next scene that wants it: its file may be there by then.
-
 A frame that says nothing while the page around it goes on is loaded again, as in [`STAGE.md`](STAGE.md). All that is wanted is kept at the menu's end and told to the new one. What was playing has ended.
 
 Known limits: three moves can't be shown (`scene-keys.js`), and speech bubbles are in English in here.

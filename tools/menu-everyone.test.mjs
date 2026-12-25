@@ -297,13 +297,13 @@ test('a host’s row stands under the size, is switched with an Undo, and nothin
 test('a host’s rows of every kind', async t => {
   const element = { nodeType: 1 }, asked = [], rows = () => [{ key: 'locked', label: 'Locked', on: false, off: 'Not on this computer', set() { asked.push('locked'); } }, { key: 'version', label: 'Version 1', text: 'Check for updates', go: async () => 'Up to date' },
     { key: 'apps', label: 'Choose apps', says: 'All', rows: () => [{ key: 'mail', label: 'Mail', on: true, set() {} }] }, { key: 'own', element }];
-  const { tree, on, press, at, place } = await begin(t, { settings: { size: rows } });
+  const { tree, on, press, place } = await begin(t, { settings: { size: rows } });
   assert.deepEqual([on('locked').title, on('locked')['aria-disabled']], ['Not on this computer', 'true']);
   press('locked');
   assert.deepEqual(asked, []);
   press('version');
   await new Promise(done => setImmediate(done));
-  assert.equal(at.said.at(-1), 'Up to date');
+  assert.ok(every(tree(), (props, node) => props.role === 'status' && node.children.includes('Up to date')).length, 'the answer stands in its row');
   assert.equal(on('mail'), undefined);
   press('apps');
   assert.ok(place.isOpen('apps') && on('mail'));

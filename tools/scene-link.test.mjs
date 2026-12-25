@@ -219,39 +219,6 @@ test('nobody sees it: it rests, and of all that was wanted meanwhile the newest 
   assert.equal(last('rest').on, true, 'scrolled out of sight');
 });
 
-test('one that the frame refused is asked for once more with another scene, and not before', async t => {
-  const { scene, begin, got, last, say, shown, pass, states } = open(t), them = () => got('design').map(({ id }) => id), refuse = () => say('refused', { id: 'fox', n: last('design').n, text: 'its moves did not come' });
-  await begin(line(BIT)); scene.show(line(BIT, FOX)); await pass(120);
-  await refuse(); await shown({ missing: ['fox'] });
-  assert.deepEqual([them(), states.at(-1)], [['bit', 'fox'], 'shown without fox']);
-  scene.show({ ...line(BIT, FOX), size: 6 }); await shown({ missing: ['fox'] });
-  assert.deepEqual(them(), ['bit', 'fox'], 'another size is no reason to ask again');
-  scene.show(close(BIT)); await shown(); scene.show(close(FOX)); await shown();
-  assert.deepEqual([them(), states.at(-1)], [['bit', 'fox', 'fox'], 'shown']);
-  scene.show(close(BIT)); await shown(); scene.show(close(FOX)); await shown();
-  assert.equal(them().length, 3, 'it has it now');
-});
-
-test('another scene doesn\'t wait for one whose companions take long to come', async t => {
-  const { scene, begin, got, last, say, shown, pass, states } = open(t), scenes = () => got('show').map(({ cast }) => cast.map(({ id }) => id).join());
-  await begin(close(BIT));
-  scene.show(close(OWL)); await pass(200);
-  const late = last('show').call;
-  scene.show(close(OWL, { skin: 'gold' })); await pass(400);
-  assert.deepEqual(scenes(), ['bit', 'owl'], 'a skin does: it is the same scene');
-  scene.show(close(FOX)); await pass(200);
-  assert.deepEqual([scenes(), states.at(-1)], [['bit', 'owl', 'fox'], 'changing']);
-  await say('shown', { call: late, missing: [] });
-  assert.equal(states.at(-1), 'changing', 'the one nobody waits for any more');
-  await shown();
-  assert.equal(states.at(-1), 'shown');
-  scene.show(close(OWL)); await pass(40); scene.show(close(BIT)); await pass(300);
-  assert.deepEqual(scenes().slice(3), ['bit'], 'one that is gone before it went out isn\'t asked for');
-  for (const design of [OWL, FOX, OWL, FOX]) { scene.show(close(design)); await pass(20); }
-  await pass(300); await shown();
-  assert.deepEqual([scenes().at(-1), states.at(-1)], ['fox', 'shown'], 'one after the other quickly: the last one');
-});
-
 test('who is there is asked of the frame, and where the pointer is goes there', async t => {
   const { scene, begin, got, last, say, overs, pass, settle } = open(t), box = { x: 1, y: 2, width: 3, height: 4 };
   await begin(line(BIT, FOX));

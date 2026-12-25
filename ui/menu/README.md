@@ -174,14 +174,18 @@ What only a host can set are rows in Settings: `settings.computer()`, `.walk()`,
 | Row | |
 |---|---|
 | `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on |
-| `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, is said (`does.say`) |
-| `{ key, label, says, rows() }` | a line that says how things stand, and opens |
+| `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, stands under the name until the page is left; until it's there the button does nothing more, and under the name stands `meanwhile`, if there is one |
+| `{ key, label, says, rows() }` | a line that says how things stand, and opens. The switches in it are check marks |
 | `{ key, element }` | an element the host made and draws (`kept`) |
 
-Each can have `hint` (a few words under it), `off` (locked, and why) and `icon`. Every row gets `data-section: key`: `openApp(key)` finds
-it by that. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
-`opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, with Undo
-`does.change('…', { read: opens.saved, write: opens.restore }, () => opens.set(id, on))`.
+Each but the last can have `hint` (a few words under it), `off` (locked, and why) and `icon` (the name of one in `icons.js`, or an element
+the host made: an app's own picture). `versionRow({ version, look })` gives the row with the version and "Check for updates"; `look()`
+resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anything else (it couldn't find out). Where the code is
+("Source code") stands at the end of About by itself, for every host; `openSource()` is for one whose page can't open another.
+Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
+opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
+`opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
+and the same whenever the same is set, or Undo takes it for a newer choice.
 
 ## Styles, texts, checks
 
