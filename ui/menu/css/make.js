@@ -27,8 +27,6 @@ export default `
 & .sheet .ic svg { width: 46px; height: 46px; }
 & .sheet .l { stroke-width: 1; }
 & .more { position: absolute; inset-inline-end: 4px; top: 4px; }
-& .dots { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--corner); color: var(--plate-ink); }
-& .dots:hover, & .dots[aria-expanded="true"] { background: var(--hover); }
 & .naming { width: 100%; margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--corner); background: var(--field); text-align: center; }
 & .gone { align-items: stretch; gap: var(--space-1); text-align: center; }
 & .gone > .btn { align-self: center; }

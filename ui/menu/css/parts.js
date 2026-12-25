@@ -9,7 +9,6 @@ export default `
 & .btn.new { padding-inline-start: var(--space-2); color: var(--ink-2); }
 & .btn.undo { min-height: var(--control-low); padding-inline-start: var(--space-2); font-weight: var(--bold); }
 & .btn small { color: var(--ink-3); }
-& .btn.locked, & .btn.locked:hover { background: none; box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink-3); cursor: default; }
 & .link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-low); border-radius: var(--corner); font-weight: var(--bold); }
 & .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 & .done { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -49,6 +48,9 @@ export default `
 & .pop .on b { font-weight: var(--heavy); }
 & .pop button > span:last-child { color: var(--ink-3); font-size: var(--text-mid); }
 & .pop hr { height: 1px; margin: var(--space-1) var(--space-2); background: var(--rule); border: 0; }
+& .pop button[aria-disabled="true"] b { color: var(--ink-3); }
+& .dots { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--corner); color: var(--plate-ink); }
+& .dots:hover, & .dots[aria-expanded="true"] { background: var(--hover); }
 & .popover { z-index: 5; inset-inline-end: 0; top: 30px; min-width: 140px; }
 & .popover button { display: block; width: 100%; min-height: var(--control-high); padding: 0 var(--space-3); border-radius: var(--corner); text-align: start; }
 & :is(.pop, .popover) button:is(:hover, :focus) { background: var(--hover); outline: none; }

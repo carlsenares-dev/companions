@@ -112,7 +112,8 @@ page leaves it a place and asks nothing of it.
 - **Trying on:** `does.tryOn({ id, skin })`, `{ id, outfit: { head } }`, `{ id, parachute: { color } }` while the pointer or the focus is on
   a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null)` when it leaves (`onpointerleave`, `onfocusout`). Nothing is saved, and the
   short waits are in there.
-- **Playing:** `does.play(id, key, { with })` with a key of `runtime.showMe.list(id)`; a second time ends it. It resolves to
+- **Playing:** `does.play(id, key, { with }, design)` with a key of `runtime.showMe.list(id)`; a second time ends it. `design`: another one that
+  companion has in the picture for as long as it plays (one of a person's own animations, whether it's chosen or not). It resolves to
   `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
   can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
   way: `runtime.ready([id])` brings them.
@@ -133,7 +134,7 @@ page of its own, and so is the same step with something else in it. The step `ap
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
 `does.lay(tree)` with the class `pop` and `data-opener`, the key of its button, while `place.pop` is that key; `does.pop(key)` opens it.
 
-**Locked:** `sw`, `check` and `btn` take `locked: 'Nobody on screen can'`. It's pale and says why, with the pointer on it and when it's clicked.
+**Locked:** `sw`, `check` and `btn` take `locked: 'Nobody on screen can'`, and an item of `more` has it as its third. It's pale and says why, with the pointer on it and when it's clicked.
 Say why whenever something can't be done; leave out only what this host doesn't have.
 
 ## An editor, and what is a person's own
@@ -145,6 +146,9 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   `cardFacts(me, maker)` everything it shows, for `part`.
 - `around.ownSkins` (`ui/skins-menu.js`): skins of one's own. `about(me)` is plain data: the skins, the lines under them with their buttons,
   and the way to a new one; `null` for a companion that can have none.
+- `around.ownMoves` (`ui/menu/own-moves.js`): animations of one's own, with `drawing.animations`. `about(me)` is plain data: what there is to say
+  about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
+  over them, and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
@@ -174,18 +178,14 @@ What only a host can set are rows in Settings: `settings.computer()`, `.walk()`,
 | Row | |
 |---|---|
 | `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on |
-| `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, stands under the name until the page is left; until it's there the button does nothing more, and under the name stands `meanwhile`, if there is one |
-| `{ key, label, says, rows() }` | a line that says how things stand, and opens. The switches in it are check marks |
+| `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, is said (`does.say`) |
+| `{ key, label, says, rows() }` | a line that says how things stand, and opens |
 | `{ key, element }` | an element the host made and draws (`kept`) |
 
-Each but the last can have `hint` (a few words under it), `off` (locked, and why) and `icon` (the name of one in `icons.js`, or an element
-the host made: an app's own picture). `versionRow({ version, look })` gives the row with the version and "Check for updates"; `look()`
-resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anything else (it couldn't find out). Where the code is
-("Source code") stands at the end of About by itself, for every host; `openSource()` is for one whose page can't open another.
-Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
-opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
-`opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
-and the same whenever the same is set, or Undo takes it for a newer choice.
+Each can have `hint` (a few words under it), `off` (locked, and why) and `icon`. Every row gets `data-section: key`: `openApp(key)` finds
+it by that. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
+`opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, with Undo
+`does.change('…', { read: opens.saved, write: opens.restore }, () => opens.set(id, on))`.
 
 ## Styles, texts, checks
 
