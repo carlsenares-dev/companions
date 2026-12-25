@@ -52,8 +52,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   let gone = false, covered = false;
   let wanted = null, next = null, there = null;                // the newest wants; those the frame hasn't heard of; and those it shows
   let passing = false, moving = null, missing = [];            // a scene is on its way; the call of the move that plays; who can't be shown
-  let refused = [];                                            // ... and which of them the check here didn't let into the scene that is there
-  let calls = 0, halts = 0;
+  let calls = 0;
   const sent = new Map(), numbers = new Map();                 // id -> the text of the design the frame has; id -> how many went out
   const kept = new Map(), waiting = new Map();                 // type -> what holds until it's changed; call -> who waits for its answer
   const texts = new WeakMap();                                 // a design -> what the check made of it, as text, or null. A promise
@@ -75,7 +74,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
 
   // ---------- the frame ----------
   function load() {
-    moving = null; there = null; missing = []; refused = [];
+    moving = null; there = null; missing = [];
     sent.clear();
     link.load();
     for (const { answer, none } of [...waiting.values()]) answer(none);
@@ -159,11 +158,10 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       link.put('design', { id, n: numbers.get(id), text: all[i] });
     });
     there = wants;
-    if (!isOther && !isBack && rest(before) === rest(wants) && String(wrong) === String(refused)) {
+    if (!isOther && !isBack && rest(before) === rest(wants) && String(wrong) === String(missing.filter(id => wrong.includes(id)))) {
       wants.cast.forEach(({ id, settings }, i) => { if (JSON.stringify(settings) !== JSON.stringify(before.cast[i].settings)) link.put('wear', { id, settings }); });
       return;
     }
-    refused = wrong;
     const cast = wants.cast.filter(({ id }) => !wrong.includes(id)).map(({ id, settings }) => ({ id, settings }));
     const shown = await ask('show', { ...wants, cast }, null);
     if (!shown) { if (there === wants) there = null; next ??= wanted; return; }   // (that frame is lost, or a rest came between)
@@ -178,20 +176,14 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     const no = reason => ({ played: false, reason });
     if (gone || !open()) return no('paused');
     if (!showsHere(id, key)) return no('elsewhere');
-    const at = link.number, until = performance.now() + PATIENCE, before = halts;
+    const at = link.number, until = performance.now() + PATIENCE;
     if (moving !== null && next) { moving = null; pass(); }    // (this move takes the other's place, so what waited for that one goes ahead)
-    while (passing) {
-      await pause(16);
-      if (before !== halts) return no('replaced');             // (ended before it began)
-      if (gone || at !== link.number || !open() || performance.now() > until) return no('paused');
-    }
+    while (passing) { await pause(16); if (gone || at !== link.number || !open() || performance.now() > until) return no('paused'); }
     if (!there) return no('empty');
     return ask('play', { id, key, how }, no('paused'));
   }
-  // (Said to the frame each time: one that plays there may not count here any more, because another one was to take its place.)
   function halt() {
-    halts++;
-    if (!link.ready) return;
+    if (moving === null || !link.ready) return;
     moving = null;
     link.put('halt');
   }

@@ -284,8 +284,8 @@ export function createPlayer(rt) {
   // Whether one that was named for the snow plays along: who plays in it and joins in with others, wherever it is.
   const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
   // One that is asked for, once everything it needs is here (showme.js): { me, partner (its id, or null), key, what (the
-  // snow's), turn, before, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
-  async function play({ me, partner: partnerId, key, what = null, turn, before, puff = false, step = null, ended = () => false }) {
+  // snow's), turn, before, puff, step }. Answers as play() there does, or with a bare false when one of them isn't there any more.
+  async function play({ me, partner: partnerId, key, what = null, turn, before, puff = false, step = null }) {
     const { id } = me.design;
     if (key === 'weather') {
       snow ??= await rt.weather();
@@ -296,7 +296,7 @@ export function createPlayer(rt) {
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
     const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
-    if (ended() || [me, partner].some(m => m && newer(m))) return no('replaced');
+    if ([me, partner].some(m => m && newer(m))) return no('replaced');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)

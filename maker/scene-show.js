@@ -14,7 +14,6 @@ import { clamp, env, tick } from '../engine/core.js';
 import { loadDesigns } from '../engine/designs.js';
 import { withPlays } from '../engine/plays.js';
 import { settingsOf } from '../engine/settings.js';
-import { ownLook } from '../engine/look-over.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, parachuteTo } from '../engine/travel.js';
 import { FLOOR, discoverLedges } from '../engine/world.js';
@@ -45,8 +44,8 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   const world = createSceneWorld();
   let runtime = null, beginning = null;
   let wanted = null;                                           // what the menu wants to see: { scene, cast: [{ id, settings }], front, size, hidden }
-  let up = null, now = null;                                   // which of those was put up last, and what is there: the same, and beam
-  let turn = 0;                                                // counts whatever ends a move
+  let now = null;                                              // what is there: the same, and beam
+  let turn = 0;                                                // counts whatever ends a move or a scene that is being put up
   let resting = false, calm = false, playing = false, gone = false;
   let round = 0;                                               // whose turn it is in a line
   let shade = '#A9B4C2';
@@ -81,19 +80,10 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     })();
     coming.set(id, mine);
   }
-  function putIn(given) {
+  async function putIn(given) {
     const it = withPlays(given);
-    return inTurn(it.id, async () => {
-      if (!runtime) { beginning ??= begin(it); await beginning; if (one(it.id)) return; }
-      if (runtime.getCompanions().includes(it.id)) await runtime.replaceDesign(it.id, it); else await runtime.addDesign(it);
-    });
-  }
-  // The menu's design for a companion and ours, for a move that needs it, or the same one for two moves: each waits for the one before.
-  const turns = new Map();                                     // id -> the last of them, a promise
-  function inTurn(id, does) {
-    const its = (turns.get(id) ?? Promise.resolve()).catch(() => {}).then(does);
-    turns.set(id, its);
-    return its;
+    if (!runtime) { beginning ??= begin(it); await beginning; if (one(it.id)) return; }
+    if (runtime.getCompanions().includes(it.id)) await runtime.replaceDesign(it.id, it); else await runtime.addDesign(it);
   }
   async function begin(it) {
     put(layOut('close', space(), 5));
@@ -124,21 +114,15 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   const space = () => { const { width, height, unit, dpr, floorHigh } = view(); return { width: Math.max(1, width), floor: Math.max(1, height - floorHigh), unit, dpr }; };
   function put({ world: parts, boxes: all }) { const { width, height, dpr } = view(); world.set({ width: Math.max(1, width), height: Math.max(1, height), dpr }, parts); scenery(all, parts.floor.y); }
 
-  // What the menu wants to see from now on. The newest is always put up and answered, also when a move is ended or asked for meanwhile.
-  let arriving = Promise.resolve();                            // until it is there
-  function show({ scene, cast: list, front = null, size = 5, hidden = false, call }) {
-    ends(); hold();
-    const mine = wanted = { scene: SCENES.includes(scene) ? scene : 'close', cast: list.map(({ id, settings }) => ({ id, settings })), front, size: Number(size) || 5, hidden: !!hidden };
-    arriving = (async () => {
-      await Promise.all(ids(list).map(id => coming.get(id)?.done));
-      if (mine !== wanted || gone) return;
-      if (runtime) {
-        try { putUp({ ...wanted }); } catch (e) { console.error(e); }
-        up = wanted;
-        await seen();
-      }
-      if (mine === wanted && !gone) tell('shown', { call, missing: missing() });
-    })();
+  // What the menu wants to see from now on.
+  async function show({ scene, cast: list, front = null, size = 5, hidden = false, call }) {
+    const mine = ++turn;
+    playing = false; tidy(); hold();
+    wanted = { scene: SCENES.includes(scene) ? scene : 'close', cast: list.map(({ id, settings }) => ({ id, settings })), front, size: Number(size) || 5, hidden: !!hidden };
+    await Promise.all(ids(list).map(id => coming.get(id)?.done));
+    if (mine !== turn || gone) return;
+    if (runtime) { putUp({ ...wanted }); await seen(); }
+    if (mine === turn && !gone) tell('shown', { call, missing: missing() });
   }
   function putUp(next) {
     const before = now, here = cast().map(idOf), them = ids(next.cast).filter(id => one(id) && !wrong.has(id));
@@ -149,11 +133,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     fit();
     // (On the same floor nobody is moved: what they do goes on. In a line whoever isn't in its place goes there.)
     const anew = next.anew || !before || before.scene !== now.scene || (now.scene !== 'line' && String(here) !== String(them));
-    for (const id of them) {
-      if (!here.includes(id)) { runtime.setOnScreen(id, true); continue; }
-      plain(one(id));
-      if (anew || (now.scene === 'line' && !isInPlace(one(id), 1))) settleDown(one(id));
-    }
+    for (const id of them) if (!here.includes(id)) runtime.setOnScreen(id, true); else if (anew || (now.scene === 'line' && !isInPlace(one(id), 1))) settleDown(one(id));
     color();
     if (now.scene === 'chute' && them.length) hang(one(them[0]));
   }
@@ -197,7 +177,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   // Where one comes to stand that is new here.
   function place(me, why) {
     if (why !== 'new') return false;
-    plain(me); stand(me);
+    stand(me);
     return true;
   }
   const floor = part => { const { x1, x2 } = FLOOR.geom(); return { ledge: FLOOR, dx: Math.round((x2 - x1) * part), rest: 'stand' }; };
@@ -222,12 +202,9 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     }
   }
   // Under its open parachute, swinging a little, for as long as somebody looks at parachutes.
-  // (In the air at once: as long as it counts as standing, a floor that is another one in this scene would put it down there again.)
   function hang(me) {
-    const lets = () => Object.assign(me, { anchor: null, dest: null, along: null, moving: true });
-    lets();
     runtime.commands.run(me, async g => {
-      lets(); me.chute = 1;
+      Object.assign(me, { anchor: null, dest: null, moving: true, chute: 1 });
       Object.assign(me.pose, { armL: 'up', armR: 'up' });
       try {
         for (;;) {
@@ -255,30 +232,26 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   // ---------- a move, on request ----------
   const no = reason => ({ played: false, reason });
   // `call` is the number the menu knows the answer by. moved: the scene that was wanted isn't what is there any more.
-  // Whoever asked for one that is ended hears it at once, whatever is still under way in here: at rest nothing goes on.
-  let tellsEnd = () => {};                                     // the one that plays: it is ended
   async function play(id, key, how = {}, call) {
-    const mine = ends(), ended = new Promise(done => { tellsEnd = () => done(no('replaced')); });
-    const answer = await Promise.race([ended, plays(id, key, how, mine)]);
+    const mine = ++turn;
+    tidy();
+    if (wanted) await Promise.all(ids(wanted.cast).map(its => coming.get(its)?.done));
+    let answer;
+    if (mine !== turn || gone) answer = no('replaced');
+    else if (resting) answer = no('paused');
+    else if (!runtime || !now || !cast().length) answer = no('empty');
+    else {
+      playing = true; hold();
+      try { answer = await (now.scene === 'line' ? among(key, mine) : alone(id, key, how, mine)); } catch (e) { console.error(e); answer = no('failed'); }
+      if (mine === turn) { playing = false; tidy(); }
+    }
     if (gone) return;
     const over = mine === turn;
     if (over) hold();
     tell('played', { call, ...(over || !answer.played ? answer : no('replaced')), moved: over && hasMoved() });
   }
-  async function plays(id, key, how, mine) {
-    await arriving;
-    if (wanted) await Promise.all(ids(wanted.cast).map(its => coming.get(its)?.done));
-    if (mine !== turn || gone) return no('replaced');
-    if (resting) return no('paused');
-    if (!runtime || !now || !cast().length) return no('empty');
-    playing = true; hold();
-    let answer;
-    try { answer = await (now.scene === 'line' ? among(key, mine) : alone(id, key, how, mine)); } catch (e) { console.error(e); answer = no('failed'); }
-    if (mine === turn) { playing = false; tidy(); }
-    return answer;
-  }
   function hasMoved() {
-    if (!now || wanted !== up) return false;                   // (nothing yet, or a scene is on its way: that puts everybody in their places)
+    if (!now || !wanted) return false;
     if (now.scene !== wanted.scene) return true;
     const them = ids(wanted.cast).filter(id => !wrong.has(id)), here = cast().map(idOf);
     return them.some(id => !here.includes(id)) || here.some(id => !them.includes(id)) || (now.scene === 'line' && cast().some(me => !isInPlace(me)));
@@ -291,27 +264,6 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     for (const { id, settings } of now.cast) if (one(id) && one(id).activity !== STILL) runtime.setCompanion(id, settingsHere(settings));
     if (now.beam) { now.beam = false; fit(); }
   }
-  // Whatever is on ends here, and nothing of it stays on anybody. As it stops, a frame later, it may put something back that was there
-  // before it (stuffcheeks.js), so that goes once more then.
-  function ends() {
-    const was = playing;
-    turn++; playing = false;
-    tellsEnd(); tidy();
-    if (was) for (const me of [...cast()]) {
-      plain(me);
-      me.running?.then(() => plain(me));
-      runtime.commands.run(me, async () => {});
-    }
-    return turn;
-  }
-  // What a move can leave on one for longer than it lasts: it is evil, in another form, has paint or clothes of its own on, or little ones.
-  function plain(me) {
-    me.evil = me.over = me.pose.form = null;
-    me.look = ownLook(me);
-    me.babies.length = 0;
-  }
-  // The runtime's Show me. One that is ended while something still loads for it doesn't begin.
-  const showMe = (id, key, mine, options) => runtime.showMe.play(id, key, { ...options, ended: () => mine !== turn });
   // One of a companion's moves, with room to move.
   async function alone(id, key, how, mine) {
     const me = one(id);
@@ -327,14 +279,14 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     if (mine !== turn) return no('replaced');
     if (me.anchor?.ledge.kind === 'text' || !me.anchor) stand(me);   // (between two lines of text it's small)
     if (key === 'parachute') return comeDown(me, mine);
-    if (guest) { await beside(guest, me, mine); if (mine !== turn) return no('replaced'); }
+    if (guest) { await beside(guest, me); if (mine !== turn) return no('replaced'); }
     const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(guest && !guest.joins && { with: guest.id }) };
     if (play.pointer) lead(true);
-    const once = more => showMe(id, play.key, mine, { ...options, ...more }), comesToNothing = answer => !answer.played && ['room', 'nothing'].includes(answer.reason) && mine === turn;
+    const once = more => runtime.showMe.play(id, play.key, { ...options, ...more }), comesToNothing = answer => !answer.played && ['room', 'nothing'].includes(answer.reason) && mine === turn;
     let answer = await once();
     // Up on a window there isn't room for all of them: once more from the middle of the floor. And some do it only with a friend.
     if (comesToNothing(answer)) { settleDown(me); answer = await once({ step: play.key === 'pests:bug' ? play.step : undefined }); }   // (an attack that was asked for stays that one)
-    if (comesToNothing(answer) && !guest && !visitor) { await beside(company(id), me, mine); if (mine === turn) answer = await once({ step: undefined }); }
+    if (comesToNothing(answer) && !guest && !visitor) { await beside(company(id), me); if (mine === turn) answer = await once({ step: undefined }); }
     return answer;
   }
   // From above the picture under its parachute, also one that has a way down of its own or doesn't use one on the screen.
@@ -351,11 +303,10 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
   // Somebody of ours who isn't on the page, for a move that needs two.
   async function know(id) {
     await coming.get(id)?.done;
-    await inTurn(id, async () => { if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]); });
+    if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]).catch(e => { if (!runtime.getCompanions().includes(id)) throw e; });
   }
-  async function beside({ id, at, from, joins }, me, mine) {
+  async function beside({ id, at, from, joins }, me) {
     await know(id);
-    if (mine !== turn) return;                                 // (ended meanwhile: nobody comes any more)
     slots.set(id, { at, row: 0 });
     runtime.setCompanion(id, { activity: joins ? JOINS : STILL, size: 0 });
     if (!cast().includes(one(id))) runtime.setOnScreen(id, true);
@@ -378,10 +329,12 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
       if (!near) { await know(foe); if (mine !== turn) return no('replaced'); slots.set(foe, { at: 0.75, row: 0 }); runtime.setCompanion(foe, { activity: STILL, size: 0 }); runtime.setOnScreen(foe, true); }
     }
     if (key === 'parties' || key === 'evil') for (const me of [...cast()]) runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
-    return showMe(idOf(who), key === 'bugs' ? 'pests:bug' : habit, mine, key === 'fights' ? { with: foe } : {});
+    return runtime.showMe.play(idOf(who), key === 'bugs' ? 'pests:bug' : habit, key === 'fights' ? { with: foe } : {});
   }
   function halt() {
-    ends(); hold();
+    turn++; playing = false; tidy();
+    for (const me of cast()) runtime.commands.run(me, async () => {});
+    hold();
     tell('halted', { moved: hasMoved() });
   }
 
@@ -434,18 +387,17 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
 
   return {
     design, show, wear, play, halt,
-    // The picture has another size. (While a move plays nobody is put back in place: that would end it.)
+    // The picture has another size. (Where a move plays nobody is put back in place: that would end it.)
     refit() {
       if (!runtime || !now?.cast.length) return;
       fit();
-      if (!playing && ['close', 'line'].includes(now.scene)) for (const me of cast()) settleDown(me);
+      if (['close', 'line'].includes(now.scene)) for (const me of cast()) settleDown(me);
     },
     dress({ behind, gray: other }) { if (behind) world.behind(behind); if (other) shade = other; },
     snow(on) { snowing = on ? { kind: 'snow', started: Date.now() } : { kind: 'off' }; runtime?.setOptions({ weather: snowing }); },
     pointer(at) { theirs = at; if (!at) tellOver(); },         // where the person's own is over the picture, null when it isn't
     who: at => { const box = who(at); return { id: box?.id ?? null, box: inPage(box) }; },
-    // (Out of sight nothing stays of a move that is over, either: the next page may show the same scene, which isn't put up anew.)
-    rest(on) { resting = !!on; if (resting && !playing) cast().forEach(plain); run(); },
+    rest(on) { resting = !!on; run(); },
     reducedMotion(on) { calm = !!on; hold(); },
     runtime: () => runtime,                                    // (for tests)
     async destroy() { gone = true; turn++; await runtime?.destroy(); },
