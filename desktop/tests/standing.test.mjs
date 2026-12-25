@@ -68,7 +68,7 @@ async function desktop(t, companions, first) {
 }
 const standsOn = me => (me.anchor && !me.moving ? baseOf(me.anchor).id : null);
 const rows = me => me.shapes.normal.bh + me.shapes.normal.leg;
-const STEAMING = 16;             // how high the steam over the cup of coffee goes, its pixels
+const STEAMING = 20;             // how high the steam over the cup of coffee goes, its pixels
 /// Puts them on the front window's top at x, as if they had just come there.
 const seat = (me, x, rest = 'stand') => {
   const ledge = discoverLedges().find(l => l.id === 'win:0:top');

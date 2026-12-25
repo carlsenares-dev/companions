@@ -12,7 +12,7 @@ import { lumpPx, snowOn, snowUnder } from './insnow.js';
 import { settleDown, shake, snowBurst } from './snowdive.js';
 
 const FAR = 34, NEAR = 14;       // how far it goes, and the least that is worth it, its pixels
-const NOSE = 8.5;                // how far before its middle its nose is, down in front
+const NOSE = 10;                 // how far before its middle its nose is, down in front
 const PUSHES = 4;                // so often it pushes with its hind legs
 const MOST = 14;                 // how wide what it pushes along gets; its middle is so much of that before its nose
 const BEFORE = 0.3;
@@ -21,8 +21,8 @@ const BEARD = 9;                 // units of snow that stay on its face
 const art = (rows, colors, c0, r0) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c + c0, r + r0, colors[ch]]])));
 const WHITE = { W: '#FFFFFF', w: '#E6EFFA', b: '#C6D8EE' };
 // Around the tip of its nose at (0, 0): from the front a moustache, a beard down to its chest and two brows; side-on what of it shows.
-const FRONT = art(['..WW...WW..', '...........', '...........', '...........', '..WW...WW..', '.WWWW.WWWW.', '.WWWWWWWWW.', '.wWWWWWWWw.', '..wWWWWWw..', '...bwWwb...'], WHITE, -5, -4);
-const SIDE = art(['..WW', '....', '....', 'WWWW', 'WWWW', '.wWW', '..bw'], WHITE, -3, -1);
+const FRONT = art(['.WW.....WW.', '...........', '...........', '...........', '...........', '.WWW...WWW.', 'WWWWW.WWWWW', 'wWWWWWWWWWw', '.WWWWWWWWW.', '.wWWWWWWWw.', '..wWWWWWw..', '...bwWwb...'], WHITE, -5, -5);
+const SIDE = art(['...WW', '.....', '.....', 'WWWWW', 'WWWWW', 'wWWWW', '.wWW.', '..bw.'], WHITE, -3, -1);
 
 function beard(me) {
   const body = (me.look.design || me.design).body, side = me.view === 'side', { x, y } = cellPoint(me, (side ? body.side : body).nose);

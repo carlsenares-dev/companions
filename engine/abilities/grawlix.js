@@ -82,11 +82,11 @@ export default {
       lookAs(me, 'up', dir);
       scroll = openScroll(me);
       p.eyes = 'down';
-      await animate(420, g, t => { scroll.rows = 6 * t; });
+      await animate(420, g, t => { scroll.rows = 8 * t; });
       await wait(120, g);
       // A deep breath...
       p.eyes = 'center';
-      await animate(260, g, t => { me.shape.bh = 13 + Math.round(t); scroll.lift = Math.round(t); });
+      await animate(260, g, t => { me.shape.bh = 16 + Math.round(t); scroll.lift = Math.round(t); });
       // ...and out it comes.
       lookAs(me, 'upshout', dir);
       scroll.lift = 0;
@@ -97,7 +97,7 @@ export default {
       props.add(shots);
       const first = some(SHOTS);
       for (let i = 0; i < SHOTS; i++) {
-        const last = i === SHOTS - 1, from = cellPoint(me, [9, 8]), to = mite.foe ? aim : mark(mite);
+        const last = i === SHOTS - 1, from = cellPoint(me, [12, 8]), to = mite.foe ? aim : mark(mite);
         const f = { k: first[i], x: from.x, y: from.y, u: Math.max(1, Math.round(s * (last ? 0.9 : 0.5))) };
         const ms = clamp((Math.abs(to.x - from.x) / s) * 9, 180, 620), arc = (last ? 7 : 2 + (i % 3) * 2) * s;
         flying.add(f);
@@ -119,7 +119,7 @@ export default {
       lookAs(me, 'up', dir);
       await wait(450, g);
       await told;
-      await animate(260, g, t => { scroll.rows = 6 * (1 - t); });
+      await animate(260, g, t => { scroll.rows = 8 * (1 - t); });
       await bubble?.close();
     } finally {
       flying.clear();

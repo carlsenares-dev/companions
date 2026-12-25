@@ -17,7 +17,7 @@ import { fireOf } from './fire.js';
 import { soulsProp, soulBurst } from './souls.js';
 
 const N = 8;                     // how many souls
-const ORBIT = [11, 3];           // their circle around it, its pixels across and up and down
+const ORBIT = [13, 4];           // their circle around it, its pixels across and up and down
 const VORTEX = [5, 2.5];         // ... and around the pest
 
 export default {
@@ -26,7 +26,7 @@ export default {
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);
     const ground = () => groundOf(mite);
-    const middle = () => ({ x: me.x, y: me.y - 8 * s });
+    const middle = () => ({ x: me.x, y: me.y - 11 * s });
     setShape(me, 'normal', 'front');
     await wait(150, g);
     const swarm = soulsProp(me, N), souls = swarm.souls;
@@ -36,7 +36,7 @@ export default {
       // Up goes the bident, and the souls rise out of the ground around it one by one.
       p.armR = 'up'; p.eyes = 'up';
       setShape(me, 'stretch');
-      const from = souls.map((_, i) => ({ x: me.x + (i % 2 ? 1 : -1) * rand(5, 12) * s, y: me.y }));
+      const from = souls.map((_, i) => ({ x: me.x + (i % 2 ? 1 : -1) * rand(6, 14) * s, y: me.y }));
       await animate(1300, g, t => souls.forEach((soul, i) => {
         const k = clamp((t - i * 0.07) / 0.45, 0, 1), o = orbitAt(i);
         if (k > 0 && soul.alpha === 0) fx.burst(from[i].x, from[i].y, s, ['#120E1C', '#231D33', fire[2]], 5, 6, 10, 300);

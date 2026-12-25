@@ -6,23 +6,28 @@
   "body": {
     "kind": "art",
     "art": [
-      "ee.BBBBB.ee",
-      "eEBLLBBBBEe",
-      "BBWWBBBWWBB",
-      "BWWWWBWWWWB",
-      "BWWWWBWWWWB",
-      "BBWWNNNWWBB",
-      "BBBMMMMMBBB",
-      "BBBBTkTBBBB",
-      "BBBBBBBBBBB",
-      "BBBBBBBBBBB",
-      "BBBBBBBBBBB",
-      ".bbBBBBBbb."
+      "ee..BBBBB..ee",
+      "eEBBBBBBBBBEe",
+      ".BBBBBBBBBBB.",
+      "BBWWWBBBWWWBB",
+      "BWWWWWBWWWWWB",
+      "BWWWWWBWWWWWB",
+      "BWWWWWBWWWWWB",
+      "BBWWWNNNWWWBB",
+      "BBBBMMMMMBBBB",
+      "BBBBBTkTBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      ".bBBBBBBBBBb.",
+      "..bbBBBBBbb.."
     ],
     "palette": {
       "B": "#6CD1EF",
       "e": "#6CD1EF",
-      "L": "#A4E6F8",
       "b": "#57BEDE",
       "E": "#3E9FC0",
       "W": "#FFFFFF",
@@ -32,71 +37,93 @@
       "k": "#B5A194"
     },
     "main": "B",
-    "paint": ["B", "L", "b", "e", "E"],
-    "eyes": { "style": "pupil", "at": [[7, 2], [2, 2]], "color": "#141414", "closed": { "W": "B" } },
-    "arms": { "style": "block", "row": 7, "width": 2, "length": 2, "at": 1, "color": "#DCC8BB", "hand": "#DCC8BB" },
-    "legs": { "style": "block", "cols": [1, 7], "width": 3, "length": 1, "color": "#DCC8BB", "foot": "#DCC8BB" },
-    "head": { "cols": [3, 7], "top": 0 },
-    "clothesRow": 8,
-    "fit": "careful",
+    "paint": [
+      "B",
+      "b",
+      "e",
+      "E"
+    ],
+    "eyes": { "style": "pupil", "at": [[9, 4], [2, 4]], "color": "#141414", "closed": { "W": "B" } },
+    "arms": { "style": "block", "row": 10, "width": 2, "length": 2, "at": 1, "color": "#DCC8BB", "hand": "#DCC8BB" },
+    "legs": { "style": "block", "cols": [1, 9], "width": 3, "length": 1, "color": "#DCC8BB", "foot": "#DCC8BB" },
+    "head": { "cols": [3, 9], "top": 0 },
+    "clothesRow": 10,
     "sized": {
-      "12x11": {
+      "14x17": {
+        "art": [
+          "ee..BBBBBB..ee",
+          "eEBBBBBBBBBBEe",
+          ".BBBBBBBBBBBB.",
+          "BBWWWBBBBWWWBB",
+          "BWWWWWBBWWWWWB",
+          "BWWWWWBBWWWWWB",
+          "BWWWWWBBWWWWWB",
+          "BBWWWNNNNWWWBB",
+          "BBBBMMMMMMBBBB",
+          "BBBBBTkkTBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          ".bBBBBBBBBBBb.",
+          "..bbBBBBBBbb.."
+        ],
+        "eyes": [[10, 4], [2, 4]]
+      },
+      "12x19": {
         "art": [
           "ee..BBBB..ee",
-          "eEBLLBBBBBEe",
+          "eEBBBBBBBBEe",
+          ".BBBBBBBBBB.",
           "BBWWBBBBWWBB",
           "BWWWWBBWWWWB",
           "BWWWWBBWWWWB",
-          "BBWWNNNNWWBB",
-          "BBBMMMMMMBBB",
-          "BBBBTkkTBBBB",
+          "BWWWWBBWWWWB",
+          "BWWWWBBWWWWB",
+          "BBWWBNNBWWBB",
+          "BBBBMMMMBBBB",
+          "BBBBBTTBBBBB",
           "BBBBBBBBBBBB",
           "BBBBBBBBBBBB",
-          ".bbBBBBBBbb."
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          ".bBBBBBBBBb.",
+          "..bbBBBBbb.."
         ],
-        "eyes": [[8, 2], [2, 2]]
-      },
-      "10x13": {
-        "art": [
-          "ee.BBBB.ee",
-          "eEBLBBBBEe",
-          "BBWWBBWWBB",
-          "BWWWBBWWWB",
-          "BWWWBBWWWB",
-          "BWWWBBWWWB",
-          "BBWWNNWWBB",
-          "BBBMMMMBBB",
-          "BBBBTTBBBB",
-          "BBBBBBBBBB",
-          "BBBBBBBBBB",
-          "BBBBBBBBBB",
-          ".bbBBBBbb."
-        ],
-        "eyes": [[6, 3], [2, 3]]
+        "eyes": [[8, 5], [2, 5]]
       }
     },
     "side": {
       "art": [
-        "ee.BBBB...",
-        "eEBLLBBB..",
-        "BBBBBWWBB.",
-        "BBBBWWWWB.",
-        "BBBBWWWWB.",
-        "BBBBBWWBNN",
-        "BBBBBBBMMM",
-        "BBBBBBBBT.",
-        "BBBBBBBBB.",
-        "BBBBBBBBB.",
-        "BBBBBBBBB.",
-        ".bbBBBbb.."
+        "ee..BBBB....",
+        "eEBBBBBBB...",
+        ".BBBBBBBBB..",
+        "BBBBBBWWWB..",
+        "BBBBBWWWWWB.",
+        "BBBBBWWWWWB.",
+        "BBBBBWWWWWB.",
+        "BBBBBBWWWBNN",
+        "BBBBBBBBBMMM",
+        "BBBBBBBBBBT.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        ".bBBBBBBBBb.",
+        "..bbBBBBbb.."
       ],
-      "eyes": [[6, 2]],
-      "legs": [1, 5],
-      "armCol": 6,
-      "armRow": 8,
-      "head": { "cols": [3, 6], "top": 0 },
-      "back": { "col": 0, "rows": [3, 10] },
-      "mouths": [[9, 6]]
+      "eyes": [[7, 4]],
+      "legs": [3, 7],
+      "armCol": 8,
+      "armRow": 10,
+      "head": { "cols": [3, 8], "top": 0 },
+      "back": { "col": 0, "rows": [3, 16] },
+      "mouths": [[11, 8]]
     }
   },
   "outfits": ["head", "body"],
@@ -114,7 +141,6 @@
       "colors": {
         "B": "#D0B698",
         "e": "#D0B698",
-        "L": "#E2CFB8",
         "b": "#BDA181",
         "E": "#9C8466",
         "M": "#A68C70",
@@ -124,9 +150,9 @@
         "feet": "#F2ECE4"
       }
     },
-    "mint": { "label": "Mint", "colors": { "B": "#78E6D0", "e": "#78E6D0", "L": "#B2F5E8", "b": "#60D0BA", "E": "#42AE98" } },
-    "pink": { "label": "Pink", "colors": { "B": "#F8AADD", "e": "#F8AADD", "L": "#FFD0EE", "b": "#E893CA", "E": "#C870A8" } },
-    "violet": { "label": "Violet", "colors": { "B": "#D6BAEB", "e": "#D6BAEB", "L": "#EBDAF8", "b": "#C2A3DA", "E": "#9E7DB9" } },
-    "peach": { "label": "Peach", "colors": { "B": "#FFCFD8", "e": "#FFCFD8", "L": "#FFE6EB", "b": "#F0B6C1", "E": "#D08E9B" } }
+    "mint": { "label": "Mint", "colors": { "B": "#78E6D0", "e": "#78E6D0", "b": "#60D0BA", "E": "#42AE98" } },
+    "pink": { "label": "Pink", "colors": { "B": "#F8AADD", "e": "#F8AADD", "b": "#E893CA", "E": "#C870A8" } },
+    "violet": { "label": "Violet", "colors": { "B": "#D6BAEB", "e": "#D6BAEB", "b": "#C2A3DA", "E": "#9E7DB9" } },
+    "peach": { "label": "Peach", "colors": { "B": "#FFCFD8", "e": "#FFCFD8", "b": "#F0B6C1", "E": "#D08E9B" } }
   }
 }

@@ -35,13 +35,13 @@ const LOVED = [saying('Aww!'), saying('Hi!')];
 // ---------- up on its hind legs ----------
 // Its arms as they reach up, claws and all, longer than they look when it's down on all fours: drawn from
 // the shoulder up, in its own colors.
-const ARM = ['c.c', 'kPk', 'KKK', 'KKK', 'KKK', 'KKK', 'KKK']
+const ARM = ['c.c', 'kkk', 'kPk', 'KKK', 'KKK', 'KKK', 'KKK', 'KKK', 'KKK']
   .flatMap((row, r, all) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - all.length + 1, '@' + ch]])));
 
 function armsProp(me) {
   const arms = { kind: 'armsUp', owner: me, l: 1.2, r: 1.2, drawFront(now) {
     if (me.alpha <= 0) return;
-    const s = me.s, half = me.shape.bw / 2, up = me.shape.leg + me.shape.bh - Math.round(11 * me.shape.bh / me.design.body.variants.tall.art.length);
+    const s = me.s, half = me.shape.bw / 2, up = me.shape.leg + me.shape.bh - Math.round(13 * me.shape.bh / me.design.body.variants.tall.art.length);
     const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
     for (const [side, a] of [[-1, arms.l], [1, arms.r]]) {
       const x = side * (half - 2) * s, y = -up * s;                       // the shoulder, turned with it around its feet
@@ -59,7 +59,7 @@ export async function upTall(g, { fright = true } = {}) {
   p.eyes = 'wide';
   setShape(me, 'normal', 'front');
   if (fright) {
-    fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: (me.bbox ? me.bbox.t : me.y - 15 * s) - 3 * s, vy: -3 * s, life: 650, scale: Math.max(1, Math.round(s * 0.8)) });
+    fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: (me.bbox ? me.bbox.t : me.y - 18 * s) - 3 * s, vy: -3 * s, life: 650, scale: Math.max(1, Math.round(s * 0.8)) });
     pulse(me, 'stretch');
     await animate(240, g, t => { me.jump = 4 * 3 * s * t * (1 - t); });
     me.jump = 0;
@@ -131,7 +131,7 @@ function leafProp(me, to, ms) {
 }
 
 async function aLeaf(g) {
-  const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1, x = me.x + dir * 13 * s, y = me.y;
+  const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1, x = me.x + dir * 15 * s, y = me.y;
   const leaf = leafProp(me, () => ({ x, y }), 1500);
   p.eyes = 'up';
   await wait(700, g);
@@ -144,7 +144,7 @@ async function aLeaf(g) {
     say(g, pick(FAN), 1300).catch(() => {});
     await hold(g, arms, 1700);
     // The leaf lies there. And another one comes down, right onto its head.
-    const head = () => { const b = me.bbox || { t: me.y - 16 * s }; return { x: me.x + s, y: b.t + 3 * s }; };
+    const head = () => { const b = me.bbox || { t: me.y - 20 * s }; return { x: me.x + s, y: b.t + 4 * s }; };
     const second = leafProp(me, head, 1300);
     second.turn = 0.12;
     await hold(g, arms, 1300, 0.03);
@@ -212,7 +212,7 @@ export async function meetFriend(g, gF) {
       await downAgain(g, arms, 500);
       arms = null;
       say(g, 'It worked!', 1500).catch(() => {});
-      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-7, 7) * me.s, me.y - rand(12, 19) * me.s, 480), k * 200);
+      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-8, 8) * me.s, me.y - rand(14, 22) * me.s, 480), k * 200);
       await happyHop(g, 3);
       await falls;
     } else {

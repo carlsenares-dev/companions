@@ -7,7 +7,7 @@ import { props } from '../stage.js';
 import { bobWalk } from './patter.js';
 
 const DRY = 4200;                // ms until a print has faded
-const APART = 3.6;               // from one print to the next (his pixels)
+const APART = 4.4;               // from one print to the next (his pixels)
 
 const trails = new WeakMap();
 // The prints on one surface; the prop goes by itself once the last one has dried (`until` says when).
@@ -46,7 +46,7 @@ export default {
       if (q && me.pose.legs === 'walk' && Math.abs(me.x - last) > APART * s) {
         last = me.x;
         const trail = trailOn(me, ledge), now = clockNow();
-        trail.prints.push({ dx: me.x - q.x1 - me.face * rand(3, 5) * s, at: now, s, face: me.face, color: me.look.color('@I', 0, 0, now) });
+        trail.prints.push({ dx: me.x - q.x1 - me.face * rand(4, 6) * s, at: now, s, face: me.face, color: me.look.color('@I', 0, 0, now) });
         trail.until = now + DRY;
       }
       return me.hurry ? 1.6 : 0.7;

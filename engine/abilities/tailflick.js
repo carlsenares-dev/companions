@@ -22,19 +22,19 @@ export default {
       const near = (k, h = 0) => () => ({ x: mite.x - dir * k * s, y: mite.y - tall() - h * s });
       if (!duel) {
         await wait(300, g);
-        await goes(g, hand, near(0, 12), 520, { rot: Math.PI, look: 'point', arc: 12 });
+        await goes(g, hand, near(0, 13), 520, { rot: Math.PI, look: 'point', arc: 12 });
         // Tap, tap. Hello?
-        for (let k = 0; k < 2; k++) { await goes(g, hand, near(0, 6), 90); mite.hit = 0.4; await goes(g, hand, near(0, 9), 120); mite.hit = 0; }
+        for (let k = 0; k < 2; k++) { await goes(g, hand, near(0, 7), 90); mite.hit = 0.4; await goes(g, hand, near(0, 10), 120); mite.hit = 0; }
         await wait(260, g);
         p.eyes = 'closed';
       }
-      await goes(g, hand, near(6, 4), duel ? 230 : 300, { rot: dir * 2.9, look: 'fist', arc: duel ? 10 : 2 });
+      await goes(g, hand, near(7, 4), duel ? 230 : 300, { rot: dir * 2.9, look: 'fist', arc: duel ? 10 : 2 });
       await wait(duel ? 60 : 320, g);
       hand.look = 'point';
-      await goes(g, hand, near(5, 1), 70, { rot: dir * 1.45 });
+      await goes(g, hand, near(6, 1), 70, { rot: dir * 1.45 });
       const flight = knockFlying(g, mite, dir, { far: duel ? 16 : 30, high: duel ? 9 : 16, ms: duel ? 420 : 720 });
       await wait(duel ? 90 : 420, g);
-      if (!duel) { p.eyes = 'up'; fx.star(hand.x, hand.y - 7 * s, 380); }
+      if (!duel) { p.eyes = 'up'; fx.star(hand.x, hand.y - 8 * s, 380); }
       hand.front = false;
       const home = goesHome(g, hand, duel ? 260 : 520);
       home.catch(() => {});

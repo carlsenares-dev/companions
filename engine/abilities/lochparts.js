@@ -23,13 +23,13 @@ import { waterOf, splash, drops, bubbles } from './water.js';
 
 export const DEEP = 4;            // how many rows of water there are, the crest included
 const EVERY = 260, FRAMES = 4;    // the water moves in step with the design's "cycle"
-export const HALF = 7;            // how far the water reaches to either side of her middle
-const HEAD_ROWS = 9;              // of her head and neck, the rows that show when only her eyes look out
+const HALF = 10;                  // how far the water reaches to either side of her middle
+const HEAD_ROWS = 10;             // of her head and neck, the rows that show when only her eyes look out
 
 const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 
 // The two humps she's drawn with.
-export const HUMPS = () => [{ item: 'humplet', at: -6, up: 1 }, { item: 'hump', at: -2, up: 1 }];
+export const HUMPS = () => [{ item: 'humplet', at: -9, up: 1 }, { item: 'hump', at: -4, up: 1 }];
 
 // The strip of water from column l to r, `rows` deep, in frame f: a crest of foam that wanders
 // along, light water under it, deep water at the edge.
@@ -169,14 +169,14 @@ export async function under(g, loch, { ms = 420, power = 0.5 } = {}) {
   const humps = thingsTo(g, loch, 0, { ms: 280, gap: 110 });
   humps.catch(() => {});
   await headTo(g, GONE, ms);
-  plop(me, 3, power, loch);
+  plop(me, 4, power, loch);
   await humps;
 }
 
 // Up she comes: her eyes first, looking about, then all of her, then the humps, plop, plop.
 export async function upAgain(g, loch, { peek = 600, look = true } = {}) {
   const me = g.me, p = me.pose;
-  bubble(me, 2, 4, loch);
+  bubble(me, 3, 4, loch);
   if (peek) {
     p.eyes = 'center';
     await headTo(g, PEEK, 380);
@@ -185,7 +185,7 @@ export async function upAgain(g, loch, { peek = 600, look = true } = {}) {
       p.eyes = 'center';
     }
   }
-  plop(me, 3);
+  plop(me, 4);
   const humps = animate(160, g, () => {}).then(() => thingsTo(g, loch, 1, { ms: 340, gap: 190 }));
   humps.catch(() => {});
   p.eyes = 'center';

@@ -7,7 +7,7 @@ import { props } from '../stage.js';
 import { hooks } from '../hooks.js';
 import { bobWalk } from './patter.js';
 
-const EVERY = 3.5;                // its pixels from one print to the next
+const EVERY = 4;                 // its pixels from one print to the next
 const LAST = 2600;               // ms a print stays
 const INK = '#8F8377';
 

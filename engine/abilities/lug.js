@@ -6,7 +6,7 @@ import { tick, wait, animate, easeOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { dust } from './homes.js';
 
-const STRETCH = 11;              // how far it gets between two heaves, its pixels
+const STRETCH = 13;              // how far it gets between two heaves, its pixels
 const SPEED = 19;                // its pixels per second while it scuttles
 const PULL = 0.05;               // how far it leans into a heave (radians)
 
@@ -42,7 +42,7 @@ export default {
         // Heave!
         const from = dx;
         await animate(150 / quick, g, t => { me.rot = -dir * PULL * t; });
-        dust(me, me.x - dir * 7 * me.s, me.y, 3);
+        dust(me, me.x - dir * 8 * me.s, me.y, 3);
         for (const t0 = clockNow(); ;) {
           await tick(g);
           const t = Math.min(1, (clockNow() - t0) * quick / 210);

@@ -24,9 +24,9 @@ import { standHere } from '../acts.js';
 import { fitted, ownLookOf, ownPart } from './anybody.js';
 import { flakeFalls, lumpPx, snowOn, snowUnder } from './insnow.js';
 
-const R = 15;                    // the spring's size: how far its water reaches either side (its pixels), for a body 15 to 18 wide
+const R = 15;                    // the spring's size: how far its water reaches either side (its pixels), for a body 13 to 18 wide
 const SOAK = [7000, 10000];      // how long it soaks (ms)
-const PILE = [[5, 2, 0, 0], [8, 3, 0, 0], [11, 4, 0, 0], [8, 3, 1, 3], [5, 3, 0, 5]];   // what lies on its head, a lump more with each flake: [how wide, how high, how far to the side, how far up]
+const PILE = [[5, 2, 0, 0], [9, 3, 0, 0], [13, 4, 0, 0], [9, 3, 1, 3], [5, 3, 0, 5]];   // what lies on its head, a lump more with each flake: [how wide, how high, how far to the side, how far up]
 const FLAKE = [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]].map(([c, r]) => [c, r, '#FFFFFF']);
 
 // A yuzu, 5 wide, its feet on row 0: a round yellow fruit with a darker side and a leaf on top.
@@ -73,20 +73,14 @@ async function rollOff(g, yuzu, prop) {
   ripple(me, yuzu.falling.x, line, waterOf(prop), 6);
 }
 
-// How much of it is under water when it sits in there up to its chin: all below its nose.
-function toChin({ design: { body }, shapes: { normal: { bh } } }, prop) {
-  const nose = ownPart(body, 'nose');
-  return Math.min(lineRows(prop), nose ? bh - 1 - nose[1] : Math.round(fitted(4, bh, 8, 19)));
-}
-
 // Into the spring: a little hop in with a splash, and it settles down to its chin, eyes shut.
-export async function soakIn(g, prop) {
+export async function soakIn(g, prop, under = 4) {
   const me = g.me, p = me.pose, s = me.s;
   setShape(me, 'normal', 'front');
   await animate(320, g, t => { me.jump = Math.sin(Math.PI * t) * 4 * s; });
   Object.assign(p, { legs: 'none', variant: 'bliss' });
   splash(me, me.x, waterLine(prop), waterOf(prop), 0.8);
-  const h = inWater(me, prop, toChin(me, prop));
+  const h = inWater(me, prop, under);
   await animate(700, g, t => { me.jump = lerp(3 * s, h, easeOut(t)); });
   me.jump = h;
   return h;
@@ -122,7 +116,7 @@ export default {
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);                                            // up off an edge it sat on: it stands in the spring
-    const r = Math.round(fitted(R, me.shapes.normal.bw, 15, 18));
+    const { bw, bh } = me.shapes.normal, r = Math.round(fitted(R, bw, 13, 18));
     const room = pondRoom(me, r);
     if (!room) return;
     // Over to where the spring fits, facing you.
@@ -135,7 +129,7 @@ export default {
       const water = waterOf(prop);
       await rise(g, prop);
       await wait(300, g);
-      const h = await soakIn(g, prop);
+      const h = await soakIn(g, prop, Math.min(lineRows(prop), Math.round(fitted(4, bh, 8, 19))));
       if (!ownLookOf(me, 'bliss')) p.eyes = 'closed';
       springSign(me, me.x, me.bbox ? me.bbox.t - 4 * s : me.y - 16 * s);
       await wait(900, g);
@@ -164,7 +158,7 @@ export default {
     }
   },
   async snow(g) {
-    const { me } = g, { s, pose: p } = me, snow = snowUnder(g), { bw, bh } = me.shapes.normal, r = Math.round(fitted(R, bw, 15, 18)), room = snow && pondRoom(me, r);
+    const { me } = g, { s, pose: p } = me, snow = snowUnder(g), { bw, bh } = me.shapes.normal, r = Math.round(fitted(R, bw, 13, 18)), room = snow && pondRoom(me, r);
     if (!room || Math.abs(room.x - me.x) > 1) return false;
     setShape(me, 'normal', 'front');
     snapShape(me);
@@ -178,7 +172,7 @@ export default {
       comes.catch(() => {});
       await animate(900, g, t => { snow.dig(me.x - wide * t, me.x + wide * t, { to: 1.2 }); });
       await comes;
-      const h = await soakIn(g, prop);
+      const h = await soakIn(g, prop, Math.min(lineRows(prop), Math.round(fitted(4, bh, 8, 19))));
       if (!ownLookOf(me, 'bliss')) p.eyes = 'closed';
       on = snowOn(me, () => {
         const { x, y } = headTop(me), n = nose();

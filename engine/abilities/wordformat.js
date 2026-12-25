@@ -4,7 +4,7 @@ import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { drawPill, unitOf } from './badge.js';
-import { pageProp, openPage, closePage, ALL, BLUE } from './wordpage.js';
+import { pageProp, openPage, closePage, BLUE } from './wordpage.js';
 
 export default {
   label: 'Tries bold, italic and underline',
@@ -12,7 +12,7 @@ export default {
     const me = g.me, s = me.s;
     standHere(me); setShape(me, 'normal', 'front');
     if (!me.anchor) return;
-    const page = pageProp(me, { greet: false }); page.typed = ALL; page.format = 'A';
+    const page = pageProp(me, { greet: false }); page.typed = 52; page.format = 'A';
     const bar = { kind: 'wordFormat', owner: me, on: -1, alpha: 0, drawFront() {
       const ctx = env.ctx, q = page.point(), u = unitOf(s);
       ctx.save(); ctx.globalAlpha *= bar.alpha;

@@ -30,7 +30,7 @@ export default {
     const arm = ([out, lean], ms) => { const a0 = typeof p[near] === 'number' ? p[near] : 0.4, r0 = me.rot; return animate(ms, g, t => { p[near] = lerp(a0, out, t); me.rot = lerp(r0, dir * lean, t); }); };
     try {
       if (!quick) {
-        await goAlong(g, base, restingX(me, base, mite.x - dir * 8.5 * s));
+        await goAlong(g, base, restingX(me, base, mite.x - dir * 11.5 * s));
         setShape(me, 'normal', 'front', dir);
         p.eyes = to;
         await wait(420, g);

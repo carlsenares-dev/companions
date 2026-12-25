@@ -10,12 +10,14 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 
 const FRONT = [
-  'LLLLLLLLLLLLLLLLLL',
-  'LkkkkkkkkkkkkkkkkD',
-  'LCCCCCCCCCCCCCCCCD',
-  'LCDDDDDCCCCCgCbbbD',
-  'LCCCCCCCCCCCCCbbbD',
-  'DDDDDDDDDDDDDDDDDD',
+  'LLLLLLLLLLLLLLLLLLLLL',
+  'LkkkkkkkkkkkkkkkkkkkD',
+  'LCCCCCCCCCCCCCCCCCCCD',
+  'LCCCCCCCCCCCCCCCCCCCD',
+  'LCDDDDDDCCCCCCCgCbbbD',
+  'LCCCCCCCCCCCCCCCCbbbD',
+  'LCDDDDDDCCCCCCCCCCCCD',
+  'DDDDDDDDDDDDDDDDDDDDD',
 ];
 const COLORS = { L: '#F3EDDD', C: '#DDD3BD', D: '#B3A78C', k: '#26262C', b: '#C6BA9E' };
 const HIGH = FRONT.length;
@@ -27,7 +29,7 @@ function driveAt(me, at) {
     drawFront(now) {
       const q = at(), ctx = env.ctx, s = me.s, rows = Math.round(HIGH * prop.up);
       if (!q || rows <= 0) return;
-      const X = Math.round(q.x) - Math.floor(FRONT[0].length / 2) * s + Math.round(Math.sin(now / 13) * prop.shake) * Math.max(1, Math.round(s / 3)), Y = Math.round(q.y) - rows * s;
+      const X = Math.round(q.x + s / 2 - FRONT[0].length * s / 2) + Math.round(Math.sin(now / 13) * prop.shake) * Math.max(1, Math.round(s / 3)), Y = Math.round(q.y) - rows * s;
       const lit = prop.busy && Math.floor(now / 70 + Math.sin(now / 90)) % 2;
       FRONT.slice(0, rows).forEach((row, r) => [...row].forEach((ch, c) => {
         ctx.fillStyle = ch === 'g' ? (lit ? '#7CFF6B' : '#4F6B4A') : ch === 'b' && prop.pressed ? '#9F9377' : COLORS[ch];

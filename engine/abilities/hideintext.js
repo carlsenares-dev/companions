@@ -48,7 +48,7 @@ export default {
       p.eyes = 'left';
       await wait(400, g);
       // In it ducks: a puff, and it's a little letter.
-      fx.puff(me.x, me.y - 5 * s, s);
+      fx.puff(me.x, me.y - 6 * s, s);
       await animate(160, g, t => { me.alpha = 1 - t; small.alpha = t; });
       me.alpha = 0;
       // Keeping (nearly) still a while.
@@ -68,7 +68,7 @@ export default {
       pulse(me, 'stretch');
       await animate(280, g, t => { me.jump = 4 * 3 * s * t * (1 - t); });
       me.jump = 0;
-      fx.star(me.x + 4 * s, me.y - 13 * s, 420);
+      fx.star(me.x + 5 * s, me.y - 16 * s, 420);
       await wait(500, g);
       await flipTo(g, 'A');
     } finally {

@@ -1,4 +1,4 @@
-// Parts for Moby Dock's moves: its six containers one by one (they're part of its drawing, so a move that takes
+// Parts for Moby Dock's moves: its nine containers one by one (they're part of its drawing, so a move that takes
 // them off its back shows it in its look "bare" and draws them itself, exactly where they were), a container of any
 // size, and the gull that lives on whatever has just been built. Not an ability itself.
 
@@ -15,7 +15,7 @@ export const SEA = ['#FFFFFF', '#D9F3FD', '#9EDCF5', '#62C4EC', '#2B9FD6'];
 
 // Its cargo as it's stacked, the lowest row first: the letter of each container (its shade is the small letter) and
 // its top left square in the drawing. Each is two squares wide and two high.
-export const CARGO = [['Q', 3, 3], ['R', 6, 3], ['S', 9, 3], ['U', 12, 3], ['X', 6, 0], ['O', 9, 0]]
+export const CARGO = [['Q', 5, 6], ['R', 8, 6], ['S', 11, 6], ['U', 14, 6], ['V', 17, 6], ['X', 7, 3], ['Y', 10, 3], ['Z', 13, 3], ['O', 7, 0]]
   .map(([k, c, r]) => ({ light: '@' + k, dark: '@' + k.toLowerCase(), at: [c, r] }));
 
 // Where a container has its place on its back: the middle of its lower edge on screen (while it floats level).

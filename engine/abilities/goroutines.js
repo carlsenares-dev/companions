@@ -21,7 +21,7 @@ const POP = ['#FFFFFF', '#E9F8FD', '#BDE9F7'];
 // Each little one's day out: legs of [start ms, end ms, from x, to x] (running), stops between
 // (looking around), from its place beside the others back to the same place.
 function plan(me, i, lo, hi, little) {
-  const s = me.s, home = clamp(me.x + (i - (N - 1) / 2) * 11 * little, lo, hi), legs = [];   // side by side
+  const s = me.s, home = clamp(me.x + (i - (N - 1) / 2) * 13 * little, lo, hi), legs = [];   // side by side
   let t = 120 + i * 90, x = home;
   const run = to => {
     to = clamp(to, lo, hi);
@@ -75,8 +75,8 @@ export default {
     p.eyes = 'closed';
     await animate(220, g, t => { me.jump = -0.8 * s * Math.sin(t * Math.PI / 2); });
     me.jump = 0;
-    fx.burst(me.x, me.y - 6 * s, s, POP, 14, 9, 0, 420);
-    fx.star(me.x, me.y - 10 * s, 500);
+    fx.burst(me.x, me.y - 8 * s, s, POP, 14, 9, 0, 420);
+    fx.star(me.x, me.y - 14 * s, 500);
     const t0 = clockNow(), gone = new Set();
     const crowd = { kind: 'goroutines', owner: me, draw: now => {
       const t = now - t0, at0 = base.geom() || q;
@@ -102,9 +102,9 @@ export default {
       me.alpha = 1;
     }
     // Whole again, and pleased with itself.
-    fx.burst(me.x, me.y - 6 * s, s, POP, 10, 8, 0, 360);
-    fx.star(me.x - 5 * s, me.y - 12 * s, 500);
-    fx.star(me.x + 5 * s, me.y - 10 * s, 600);
+    fx.burst(me.x, me.y - 8 * s, s, POP, 10, 8, 0, 360);
+    fx.star(me.x - 5 * s, me.y - 15 * s, 500);
+    fx.star(me.x + 5 * s, me.y - 13 * s, 600);
     await animate(260, g, t => { me.jump = 3 * s * Math.sin(t * Math.PI); });
     me.jump = 0;
     await wait(400, g);

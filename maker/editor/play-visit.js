@@ -14,7 +14,7 @@
 //   built(about)     what the build step makes of it
 //   tell(about)      tells the host of a draft, and gives its answer. No step of the companion's
 //   hide(on)         it can't be seen from now on, or can be again: whatever moves there rests
-//   back({ source, id, used, says, isTold, from })      somebody is through with it. source: the companion with it, the very one from the
+//   back({ source, id, used, says, begun, isTold, from })      somebody is through with it. source: the companion with it, the very one from the
 //                    beginning when nothing is different. The rest is for visited in work.js; isTold: the host was told of drafts meanwhile
 //
 // What the host is told, and what stays on every way out, is in play-draft.js. Back and "Use it" stay here for as long as the
@@ -55,13 +55,13 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     element.hidden = true; hide(true);
     try {
       mine.editor = createPlayEditor(place, { ...given, as: play?.as ?? as ?? undefined, name, id: which, check, atHand: others, clipboard, tr, nonce,
-        onChange: (out, _, why) => (isOpen() ? answerOf(mine, out, why) : null), onDone: () => { if (isOpen()) use(mine); }, onBack: () => { if (isOpen()) goBack(mine); } });
+        onChange: (out, _, why, begun) => (isOpen() ? answerOf(mine, out, why, begun) : null), onDone: () => { if (isOpen()) use(mine); }, onBack: () => { if (isOpen()) goBack(mine); } });
     } catch (error) { shut(mine); throw error; }
   }
 
   // What the bar says of a step, as onChange in editor.js: a host that gives no promise has nothing said about it.
-  async function answerOf(mine, out, why) {
-    try { const answer = mine.draft.take(out, why); return typeof answer?.then === 'function' ? await answer : null; }
+  async function answerOf(mine, out, why, begun) {
+    try { const answer = mine.draft.take(out, why, begun); return typeof answer?.then === 'function' ? await answer : null; }
     catch (error) { throw error.problem ? new Error(t(WORDS[error.problem] ?? 'play.fault')) : error; }
   }
 
@@ -74,10 +74,10 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     for (const [el, left, top] of scrolled) { el.scrollLeft = left; el.scrollTop = top; }
     hide(false);
   }
-  function through(mine, { source, used = false, says = null }) {
+  function through(mine, { source, used = false, says = null, begun = false }) {
     const { id, from, draft } = mine;
     shut(mine);
-    back({ source, id, used, says, isTold: draft.isTold(), from });
+    back({ source, id, used, says, begun, isTold: draft.isTold(), from });
   }
   // (While "Use it" is under way it goes back by itself in a moment, and with everything there is.)
   function goBack(mine) {
@@ -87,8 +87,8 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     if (!mine.draft.problem()) through(mine, mine.draft.back());
   }
   function use(mine) {
-    const { out } = mine.editor.now(), { source, says, problem } = mine.draft.used(out);   // (what was colored since it was pressed is part of it, as far as it can be shown)
-    if (!problem && visit === mine) through(mine, { source, used: true, says });
+    const { out } = mine.editor.now(), { source, says, problem, begun } = mine.draft.used(out);   // (what was colored since it was pressed is part of it, as far as it can be shown)
+    if (!problem && visit === mine) through(mine, { source, used: true, says, begun });
   }
 
   return {

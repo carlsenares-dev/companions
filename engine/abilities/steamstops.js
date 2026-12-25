@@ -30,13 +30,13 @@ export default {
       lastBreath.set(me, n);
       puffs(me, 1, { spread: 1, rise: 5 });
     },
-    zeds: me => ({ x: me.x + 3 * me.s, y: brim(me).y - 4 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: brim(me).y - 4 * me.s }),
     async wakeUp(g) {
       const me = g.me, p = me.pose;
       p.variant = 'thin';
       await wait(350, g);
       p.variant = null;
-      puffs(me, 5, { spread: 4 });
+      puffs(me, 5, { spread: 5 });
       await animate(700, g, () => billow(me));
       p.variant = null;
     },

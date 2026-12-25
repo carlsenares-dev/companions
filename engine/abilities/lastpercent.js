@@ -9,9 +9,9 @@ import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { miteTo, killMite } from '../acts.js';
-import { filled, asDrawn, COLS } from './percent.js';
+import { filled, asDrawn } from './percent.js';
 
-const ROWS = [[-7, 5, 'l'], [-6, 3, 'e'], [-5, 1, 'w']];         // the beam's bands, as high as its fill: from which row, how many, how bright
+const ROWS = [[-9, 7, 'l'], [-8, 5, 'e'], [-7, 3, 'w']];         // the beam's bands: from which row (its middle -5.5), how many, how bright
 
 export default {
   label: 'Is stuck at 99 %, until it isn\'t',
@@ -23,7 +23,7 @@ export default {
       setShape(me, 'side', 'side', dir);
       filled(g, () => q);
       p.legs = 'spread'; p.eyes = 'closed';
-      await animate(mite.foe ? 620 : 900, g, t => { q.pct = 99 * easeOut(t); q.glint = Math.floor(clockNow() / 50) % (COLS + 4); });
+      await animate(mite.foe ? 620 : 900, g, t => { q.pct = 99 * easeOut(t); q.glint = Math.floor(clockNow() / 22) % 34; });
       q.pct = 99; q.glint = 0;
       // Stuck, now of all times.
       p.eyes = 'wide'; p.variant = 'oh';
@@ -40,7 +40,7 @@ export default {
         const d = mite.dx;
         await animate(170, g, t => { if (mite.alive) mite.dx = d - dir * 3 * s * Math.sin(t * Math.PI); });
         mite.dx = d;
-        fx.star(me.x + dir * (me.shape.bw / 2 + 1) * s, me.y - 5 * s, 300);
+        fx.star(me.x + dir * (me.shape.bw / 2 + 1) * s, me.y - 6 * s, 300);
       }
       // 100 %.
       q.pct = 100; p.eyes = 'center'; p.variant = 'grin';
@@ -51,7 +51,7 @@ export default {
       beam = { kind: 'beam', owner: me, k: 1, drawFront(now) {
         const ctx = env.ctx, x = Math.round(from()), n = Math.round(far * clamp((now - t0) / 110, 0, 1) / s);
         for (const [r, rows, c] of ROWS) {
-          const h = Math.round(rows * beam.k), top = r + Math.round((rows - h) / 2), len = Math.max(0, n - (c === 'l' ? 2 : c === 'e' ? 1 : 0));
+          const h = Math.round(rows * beam.k), top = r + Math.round((rows - h) / 2), len = Math.max(0, n - (c === 'l' ? 4 : c === 'e' ? 2 : 0));
           if (h < 1) continue;
           ctx.fillStyle = tone[c][0] === '@' ? me.look.color(tone[c], 0, 0, now) : tone[c];
           ctx.fillRect(dir > 0 ? x : x - len * s, Math.round(me.y) + top * s, len * s, h * s);

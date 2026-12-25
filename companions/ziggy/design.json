@@ -6,19 +6,22 @@
   "body": {
     "kind": "art",
     "art": [
-      ".....c.....",
-      "...b.c.d...",
-      ".a.bbcdd.e.",
-      ".aOOOOOOOe.",
-      "WWWOOOOOWWW",
-      "WWWOOOOOWWW",
-      "WWWhhhhhWWW",
-      "OOhkhhhkhOO",
-      "OOmhhhhhmOO",
-      ".OOmmmmmOO.",
-      "..LRRRRRL..",
-      "..LBRrRBL..",
-      "..lBRRRBl.."
+      "......c......",
+      "....b.c.d....",
+      "..a.bbcdd.e..",
+      "..aOOOOOOOe..",
+      ".aOOOOOOOOOe.",
+      "OWWWOOOOOWWWO",
+      "OWWWOOOOOWWWO",
+      "OWWWhhhhhWWWO",
+      "OOOhhhhhhhOOO",
+      "ODOhkhhhkhODO",
+      "OOOmhhhhhmOOO",
+      ".OOOmmmmmOOO.",
+      "..oNRRRRRNo..",
+      ".LLBRRrRRBLL.",
+      ".LLBBRRRBBLL.",
+      ".LlBRRrRRBlL."
     ],
     "palette": {
       "1": "#231F20",
@@ -51,396 +54,332 @@
       "e": "#231F20"
     },
     "main": "O",
-    "paint": ["O", "o", "h", "B", "s", "N", "L", "l", "R", "r", "k", "legs", "feet"],
+    "paint": ["O","o","h","B","s","N","L","l","R","r","k","legs","feet"],
     "gap": 0.03,
-    "opacity": { "g": 0.35, "G": 0.8 },
-    "tones": { "o": -0.07, "h": 0.09, "L": -0.08, "l": -0.15, "R": -0.17, "r": -0.25, "k": -0.3 },
-    "behind": [
-      [
-        9,
-        5,
-        [
-          "...OO.",
-          "....OO",
-          "....oO",
-          "....OO",
-          "...OOo",
-          "..OOo.",
-          "OOOO..",
-          "OOo..."
-        ]
-      ]
-    ],
+    "opacity": {"g":0.35,"G":0.8},
+    "tones": {"o":-0.07,"h":0.09,"L":-0.08,"l":-0.15,"R":-0.17,"r":-0.25,"k":-0.3},
+    "behind": [[12,6,["...OO.","....OO","....OO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]]],
     "eyes": {
       "style": "bead",
-      "at": [[1, 5], [8, 5]],
+      "at": [[2,6],[9,6]],
       "w": 2,
       "h": 2,
       "white": "#FFFFFF",
       "iris": "#231F20",
       "color": "#231F20",
-      "closed": { "W": "O" },
+      "closed": {"W":"O"},
       "wide": "bristle"
     },
-    "arms": { "style": "none", "row": 10 },
-    "legs": { "style": "block", "cols": [2, 7], "width": 2, "length": 2, "color": "#F98A31", "foot": "#E56C2C" },
-    "head": { "cols": [1, 9], "top": 3 },
-    "hat": {
-      "letters": ["a", "b", "c", "d", "e", "5", "6", "7"],
-      "head": { "cols": [1, 9], "top": 3 }
-    },
-    "mouths": [[5, 9]],
-    "cycle": { "variants": ["", "", "", "", "", "", "", "", "swish", "swish", "swish2", "swish2", "swish", "swish"], "every": 170 },
+    "arms": {"style":"none","row":12},
+    "legs": {"style":"block","cols":[2,9],"width":2,"length":2,"color":"#F98A31","foot":"#E56C2C"},
+    "head": {"cols":[2,10],"top":3},
+    "hat": {"letters":["a","b","c","d","e","5","6","7"],"head":{"cols":[2,10],"top":3}},
+    "mouths": [[6,11]],
+    "cycle": {"variants":["","","","","","","","","swish","swish","swish2","swish2","swish","swish"],"every":170},
     "variants": {
-      "swish": {
-        "behind": [
-          [
-            9,
-            5,
-            [
-              "......",
-              "...OOO",
-              "....oO",
-              "....OO",
-              "...OOo",
-              "..OOo.",
-              "OOOO..",
-              "OOo..."
-            ]
-          ]
-        ]
-      },
-      "swish2": {
-        "behind": [
-          [
-            9,
-            5,
-            [
-              "....OO",
-              ".....O",
-              "....oO",
-              "....OO",
-              "...OOo",
-              "..OOo.",
-              "OOOO..",
-              "OOo..."
-            ]
-          ]
-        ]
-      },
+      "swish": {"behind":[[12,6,["......","...OO.","...OOO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]]]},
+      "swish2": {"behind":[[12,6,["....OO","....OO",".....O","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]]]},
       "bristle": {
         "art": [
-          "a..b.c.d..e",
-          "aa.bbcdd.ee",
-          ".aabbcddee.",
-          ".aOOOOOOOe.",
-          "WWWOOOOOWWW",
-          "WWWOOOOOWWW",
-          "WWWhhhhhWWW",
-          "OOhkhhhkhOO",
-          "OOmhhhhhmOO",
-          ".OOmmmmmOO.",
-          ".RRRRRRRRR.",
-          ".LRRRrRRRL.",
-          "..lBRRRBl.."
+          ".a..b.c.d..e.",
+          ".aa.bbcdd.ee.",
+          "..aabbcddee..",
+          "..aOOOOOOOe..",
+          ".aOOOOOOOOOe.",
+          "OWWWOOOOOWWWO",
+          "OWWWOOOOOWWWO",
+          "OWWWhhhhhWWWO",
+          "OOOhhhhhhhOOO",
+          "ODOhkhhhkhODO",
+          "OOOmhhhhhmOOO",
+          ".OOOmmmmmOOO.",
+          ".RRNRRRRRNRR.",
+          ".LRRRRrRRRRL.",
+          ".LLBBRRRBBLL.",
+          ".LlBRRrRRBlL."
         ],
         "behind": [
-          [
-            9,
-            5,
-            [
-              "...OO.",
-              "....OO",
-              "....oO",
-              "....OO",
-              "...OOo",
-              "..OOo.",
-              "OOOO..",
-              "OOo..."
-            ]
-          ],
-          [
-            2,
-            -3,
-            [
-              "...c...",
-              "b..c..d",
-              "b..c..d"
-            ]
-          ]
+          [12,6,["...OO.","....OO","....OO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
+          [3,-3,["...c...","b..c..d","b..c..d"]]
         ]
       },
       "munch": {
         "art": [
-          ".....c.....",
-          "...b.c.d...",
-          ".a.bbcdd.e.",
-          ".aOOOOOOOe.",
-          "WWWOOOOOWWW",
-          "WWWOOOOOWWW",
-          "WWWhhhhhWWW",
-          "OOhkhhhkhOO",
-          "OOmmmmmmmOO",
-          ".OmMTTTMmO.",
-          "..LmmmmmL..",
-          "..LBRrRBL..",
-          "..lBRRRBl.."
+          "......c......",
+          "....b.c.d....",
+          "..a.bbcdd.e..",
+          "..aOOOOOOOe..",
+          ".aOOOOOOOOOe.",
+          "OWWWOOOOOWWWO",
+          "OWWWOOOOOWWWO",
+          "OWWWhhhhhWWWO",
+          "OOOhhhhhhhOOO",
+          "ODOhkhhhkhODO",
+          "OOOmmmmmmmOOO",
+          ".OOmMTTTMmOO.",
+          "..oNmmmmmNo..",
+          ".LLBRRrRRBLL.",
+          ".LLBBRRRBBLL.",
+          ".LlBRRrRRBlL."
         ]
       },
       "bliss": {
         "art": [
-          ".....c.....",
-          "...b.c.d...",
-          ".a.bbcdd.e.",
-          ".aOOOOOOOe.",
-          "OOmOOOOOmOO",
-          "OmOmOOOmOmO",
-          "OOOhhhhhOOO",
-          "OOhkhhhkhOO",
-          "OOmhhhhhmOO",
-          ".OOmmmmmOO.",
-          "..LRRRRRL..",
-          "..LBRrRBL..",
-          "..lBRRRBl.."
+          "......c......",
+          "....b.c.d....",
+          "..a.bbcdd.e..",
+          "..aOOOOOOOe..",
+          ".aOOOOOOOOOe.",
+          "OOmOOOOOOOmOO",
+          "OmOmOOOOOmOmO",
+          "OOOOhhhhhOOOO",
+          "OOOhhhhhhhOOO",
+          "ODOhkhhhkhODO",
+          "OOOmhhhhhmOOO",
+          ".OOOmmmmmOOO.",
+          "..oNRRRRRNo..",
+          ".LLBRRrRRBLL.",
+          ".LLBBRRRBBLL.",
+          ".LlBRRrRRBlL."
         ],
         "eyes": []
       }
     },
     "side": {
       "art": [
-        ".............6.....",
-        "...........5.6.7...",
-        "..........455OOOO..",
-        "...OO.....4OOWWWOO.",
-        "..OOo...3.4OOWWWOO.",
-        ".OO.....3.OOOWWWOOO",
-        "OOo....2.3OOOOOOOOO",
-        "OO.....2OoOODOmOOOO",
-        "OOo..1.2NoOOOOmmmm.",
-        ".OOO.1BBBNoOOOORr..",
-        ".oOOsBsBBLNOOORR...",
-        "..oOLBsBBLLNORr....",
-        "...LLLLrRRLLLRr...."
+        ".................6......",
+        "...............5.6......",
+        "...............5.6.7....",
+        ".............4.55OOOO...",
+        "...OO........4.OOOOOOO..",
+        "..OOO........44OOWWWOO..",
+        ".OOo.......3..OOOWWWOO..",
+        ".OO........3.OOOOWWWOOOO",
+        "OOo........33OOOOOOOOOOO",
+        "OO.......2.OOooOOOmOOOOO",
+        "OO.......22OoOODOOOmmmm.",
+        "OOo....1.2BNoOOOOOOORr..",
+        ".OOO...1BBBBNoOOOORRR...",
+        ".oOOOsBsBsBBLLNOORRr....",
+        "..oOLLBsBsBBLLLNORr.....",
+        "...LLLLLrRRRLLLLRr......"
       ],
-      "eyes": [[14, 4]],
-      "legs": [3, 6, 9, 12],
-      "head": { "cols": [11, 17], "top": 2 },
-      "back": { "col": 5, "rows": [6, 11] },
-      "mouths": [[17, 8]],
+      "eyes": [[18,6]],
+      "legs": [4,8,12,16],
+      "head": {"cols":[14,21],"top":3},
+      "back": {"col":6,"rows":[8,13]},
+      "mouths": [[22,10]],
       "variants": {
         "swish": {
           "art": [
-            ".............6.....",
-            "...........5.6.7...",
-            "..........455OOOO..",
-            "..OO......4OOWWWOO.",
-            ".OOo....3.4OOWWWOO.",
-            "OOo.....3.OOOWWWOOO",
-            "OO.....2.3OOOOOOOOO",
-            "OO.....2OoOODOmOOOO",
-            "OOo..1.2NoOOOOmmmm.",
-            ".OOO.1BBBNoOOOORr..",
-            ".oOOsBsBBLNOOORR...",
-            "..oOLBsBBLLNORr....",
-            "...LLLLrRRLLLRr...."
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            ".............4.55OOOO...",
+            "..OO.........4.OOOOOOO..",
+            ".OOO.........44OOWWWOO..",
+            ".OO........3..OOOWWWOO..",
+            "OOo........3.OOOOWWWOOOO",
+            "OOo........33OOOOOOOOOOO",
+            "OO.......2.OOooOOOmOOOOO",
+            "OO.......22OoOODOOOmmmm.",
+            "OOo....1.2BNoOOOOOOORr..",
+            ".OOO...1BBBBNoOOOORRR...",
+            ".oOOOsBsBsBBLLNOORRr....",
+            "..oOLLBsBsBBLLLNORr.....",
+            "...LLLLLrRRRLLLLRr......"
           ]
         },
         "swish2": {
           "art": [
-            ".............6.....",
-            "...........5.6.7...",
-            "....OO....455OOOO..",
-            "...OOo....4OOWWWOO.",
-            "..OOo...3.4OOWWWOO.",
-            ".OOo....3.OOOWWWOOO",
-            "OOo....2.3OOOOOOOOO",
-            "OO.....2OoOODOmOOOO",
-            "OOo..1.2NoOOOOmmmm.",
-            ".OOO.1BBBNoOOOORr..",
-            ".oOOsBsBBLNOOORR...",
-            "..oOLBsBBLLNORr....",
-            "...LLLLrRRLLLRr...."
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            "....OO.......4.55OOOO...",
+            "...OOO.......4.OOOOOOO..",
+            "..OOo........44OOWWWOO..",
+            ".OOo.......3..OOOWWWOO..",
+            ".OO........3.OOOOWWWOOOO",
+            "OOo........33OOOOOOOOOOO",
+            "OO.......2.OOooOOOmOOOOO",
+            "OO.......22OoOODOOOmmmm.",
+            "OOo....1.2BNoOOOOOOORr..",
+            ".OOO...1BBBBNoOOOORRR...",
+            ".oOOOsBsBsBBLLNOORRr....",
+            "..oOLLBsBsBBLLLNORr.....",
+            "...LLLLLrRRRLLLLRr......"
           ]
         },
         "bristle": {
           "art": [
-            "...........5.6.7...",
-            ".........4.5.6.7...",
-            ".........4455OOOO..",
-            "...OO..3.44OOWWWOO.",
-            "..OOo..3.44OOWWWOO.",
-            ".OO...2.33OOOWWWOOO",
-            "OOo...2.33OOOOOOOOO",
-            "OO...1.2OoOODOmOOOO",
-            "OOo..112NoOOOOmmmm.",
-            ".OOO.1BBBNoOOOORRR.",
-            ".oOOsBsBBLNOOORRRR.",
-            "..oOLBsBBLLNORRRr..",
-            "...LLLLrRRLLLRRr..."
+            "...............5.6.7....",
+            ".............4.5.6.7....",
+            ".............4.55667....",
+            "...........3.4455OOOO...",
+            "...OO......3.44OOOOOOO..",
+            "..OOO....2.3.44OOWWWOO..",
+            ".OOo.....2.33.OOOWWWOO..",
+            ".OO....1.2.33OOOOWWWOOOO",
+            "OOo....1.22.3OOOOOOOOOOO",
+            "OO.....1.22OOooOOOmOOOOO",
+            "OO.....11.2OoOODOOOmmmm.",
+            "OOo....11.BNoOOOOOOORRR.",
+            ".OOO...1BBBBNoOOOORRRRR.",
+            ".oOOOsBsBsBBLLNOORRRRr..",
+            "..oOLLBsBsBBLLLNORRr....",
+            "...LLLLLrRRRLLLLRr......"
           ],
-          "behind": [
-            [
-              11,
-              -2,
-              [
-                "..6",
-                "5.6"
-              ]
-            ]
-          ]
+          "behind": [[15,-2,["..6","5.6"]]]
         },
         "lashup": {
           "art": [
-            ".............6.....",
-            "...........5.6.7...",
-            "..........455OOOO..",
-            "..........4OOWWWOO.",
-            "........3.4OOWWWOO.",
-            "........3.OOOWWWOOO",
-            "OO.....2.3OOOOOOOOO",
-            ".OO....2OoOODOmOOOO",
-            ".OOO.1.2NoOOOOmmmm.",
-            "..OOO1BBBNoOOOORr..",
-            ".oOOsBsBBLNOOORR...",
-            "..oOLBsBBLLNORr....",
-            "...LLLLrRRLLLRr...."
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            ".............4.55OOOO...",
+            ".............4.OOOOOOO..",
+            ".............44OOWWWOO..",
+            "...........3..OOOWWWOO..",
+            "...........3.OOOOWWWOOOO",
+            "OO.........33OOOOOOOOOOO",
+            "OOO......2.OOooOOOmOOOOO",
+            ".OO......22OoOODOOOmmmm.",
+            ".OOO...1.2BNoOOOOOOORr..",
+            "..OOO..1BBBBNoOOOORRR...",
+            ".oOOOsBsBsBBLLNOORRr....",
+            "..oOLLBsBsBBLLLNORr.....",
+            "...LLLLLrRRRLLLLRr......"
           ],
-          "behind": [
-            [
-              -3,
-              1,
-              [
-                "OO..",
-                "OOO.",
-                ".OO.",
-                ".OOO",
-                "..OO"
-              ]
-            ]
-          ]
+          "behind": [[-4,1,["OO..","OOO.",".OO.",".OOO","..OO","..OO","...O"]]]
         },
         "lashdown": {
           "art": [
-            ".............6.....",
-            "...........5.6.7...",
-            "..........455OOOO..",
-            "..........4OOWWWOO.",
-            "........3.4OOWWWOO.",
-            "........3.OOOWWWOOO",
-            ".......2.3OOOOOOOOO",
-            ".......2OoOODOmOOOO",
-            ".....1.2NoOOOOmmmm.",
-            ".....1BBBNoOOOORr..",
-            "...OsBsBBLNOOORR...",
-            ".OOOLBsBBLLNORr....",
-            "OOOLLLLrRRLLLRr...."
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            ".............4.55OOOO...",
+            ".............4.OOOOOOO..",
+            ".............44OOWWWOO..",
+            "...........3..OOOWWWOO..",
+            "...........3.OOOOWWWOOOO",
+            "...........33OOOOOOOOOOO",
+            ".........2.OOooOOOmOOOOO",
+            ".........22OoOODOOOmmmm.",
+            ".......1.2BNoOOOOOOORr..",
+            ".......1BBBBNoOOOORRR...",
+            "...OOsBsBsBBLLNOORRr....",
+            ".OOOLLBsBsBBLLLNORr.....",
+            "OOOLLLLLrRRRLLLLRr......"
           ],
-          "behind": [
-            [
-              -5,
-              11,
-              [
-                "..OOOO",
-                "OOOOOO",
-                "ooo..."
-              ]
-            ]
-          ]
+          "behind": [[-6,14,["...OOOO","OOOOOOO","oooo..."]]]
         },
         "sit": {
           "art": [
-            ".............6.....",
-            "...........5.6.7...",
-            "..........455OOOO..",
-            "..........4OOWWWOO.",
-            "........3.4OOWWWOO.",
-            "..OO....3.OOOWWWOOO",
-            ".OOo...2.3OOOOOOOOO",
-            ".OO....2OoOODOmOOOO",
-            "OOo....2NoOOOOmmmm.",
-            "OO...1.BBNoOOOORr..",
-            "OOo..1BsBBLNOORR...",
-            ".OOOBsBsBBLLNRr....",
-            ".oOOBBsBBBLLRr.....",
-            "..oOLLLsBBRLL......",
-            "...LLLLLrrr.LLL...."
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            ".............4.55OOOO...",
+            ".............4.OOOOOOO..",
+            ".............44OOWWWOO..",
+            "...OO......3..OOOWWWOO..",
+            "..OOO......3.OOOOWWWOOOO",
+            ".OOo.......33OOOOOOOOOOO",
+            ".OO......2.OOooOOOmOOOOO",
+            "OOo......22OoOODOOOmmmm.",
+            "OO.......2BNoOOOOOOORr..",
+            "OO.....1.BBBNoOOOORRR...",
+            "OOo....1BsBBBLLNOORr....",
+            ".OOO..BsBsBBBLLLNRr.....",
+            ".oOOOBBsBsBBBLLLRr......",
+            "..oOLLLLsBBBRLL.........",
+            "...LLLLLLrrrr.LLL......."
           ],
-          "eyes": [[14, 4]]
+          "eyes": [[18,6]]
         },
         "knead": {
           "art": [
-            "...................",
-            "...................",
-            ".............6.....",
-            "...........5.6.7...",
-            "..........455OOOO..",
-            "...OO.....4OOWWWOO.",
-            "..OOo...3.4OOWWWOO.",
-            ".OO.....3.OOOWWWOOO",
-            "OOo....2.3OOOOOOOOO",
-            "OO.....2OoOODOmOOOO",
-            "OOo..1.2NoOOOOmmmm.",
-            ".OOO.BsBBNoOOOORr..",
-            ".oOOBsBsBBLNOORr...",
-            "..oOLLLsBBLLLNr....",
-            "...LLLLLrrrLLLL...."
+            "........................",
+            "........................",
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            ".............4.55OOOO...",
+            "...OO........4.OOOOOOO..",
+            "..OOO......3.44OOWWWOO..",
+            ".OOo.......3..OOOWWWOO..",
+            ".OO......2.33OOOOWWWOOOO",
+            "OOo......2.OOOOOOOOOOOOO",
+            "OO.......22OooOOOOmOOOOO",
+            "OO.....1.2BNoOODOOOmmmm.",
+            "OOo....1BBBBNoOOOOOORr..",
+            ".OOO..BsBsBBBNOOOORRR...",
+            ".oOOOBBsBsBBLLLNOORr....",
+            "..oOLLLLsBBBLLLLNRr.....",
+            "...LLLLLLrrrrLLLLL......"
           ],
-          "eyes": [[14, 6]],
-          "head": { "cols": [11, 17], "top": 4 }
+          "eyes": [[18,8]],
+          "head": {"cols":[14,21],"top":5}
         },
         "knead2": {
           "art": [
-            "...................",
-            "...................",
-            ".............6.....",
-            "...........5.6.7...",
-            "..........455OOOO..",
-            "..OO......4OOWWWOO.",
-            ".OOo....3.4OOWWWOO.",
-            "OOo.....3.OOOWWWOOO",
-            "OO.....2.3OOOOOOOOO",
-            "OO.....2OoOODOmOOOO",
-            "OOo..1.2NoOOOOmmmm.",
-            ".OOO.BsBBNoOOOORr..",
-            ".oOOBsBsBBLNOORr...",
-            "..oOLLLsBBLLLNr....",
-            "...LLLLLrrrLLLL...."
+            "........................",
+            "........................",
+            ".................6......",
+            "...............5.6......",
+            "...............5.6.7....",
+            ".............4.55OOOO...",
+            "..OO.........4.OOOOOOO..",
+            ".OOO.......3.44OOWWWOO..",
+            ".OO........3..OOOWWWOO..",
+            "OOo......2.33OOOOWWWOOOO",
+            "OOo......2.OOOOOOOOOOOOO",
+            "OO.......22OooOOOOmOOOOO",
+            "OO.....1.2BNoOODOOOmmmm.",
+            "OOo....1BBBBNoOOOOOORr..",
+            ".OOO..BsBsBBBNOOOORRR...",
+            ".oOOOBBsBsBBLLLNOORr....",
+            "..oOLLLLsBBBLLLLNRr.....",
+            "...LLLLLLrrrrLLLLL......"
           ],
-          "eyes": [[14, 6]],
-          "head": { "cols": [11, 17], "top": 4 }
+          "eyes": [[18,8]],
+          "head": {"cols":[14,21],"top":5}
         },
         "curl": {
           "art": [
-            "...............6.....",
-            ".............5.6.7...",
-            ".........3..45OOOO...",
-            ".......2.3.4OOWWWOO..",
-            ".....1.2.33OOOWWWOO..",
-            ".....1.BBNOoOOWWWOOOO",
-            "OO.OOBsBBBNoODOOmOOOO",
-            "oOOOLLBsBBLLNoOOmmmm.",
-            "..LLLLLLrrrLLLLLRRRr."
+            "...................6......",
+            ".................5.6.7....",
+            "...............4.5OOOO....",
+            "............3..4OOOOOOO...",
+            ".........2..3.4OOOWWWOO...",
+            "......1..2.33OOOOOWWWOOO..",
+            "......1.BBBBNOoOOOWWWOOOOO",
+            "OO..OOBsBsBBBNoOODOOmOOOOO",
+            "oOOOOOBsBsBBLLNoOOOOOmmmm.",
+            ".oOOLLLLsBBLLLLNOOORRRRr..",
+            "...LLLLLLLrrrLLLLLLrrrr..."
           ],
-          "eyes": [[15, 4]],
-          "head": { "cols": [12, 18], "top": 2 }
+          "eyes": [[19,5]],
+          "head": {"cols":[15,22],"top":2}
         },
         "stretch": {
           "art": [
-            ".OO...................",
-            "OOo................6..",
-            "OO...1...........5.6.7",
-            "OOo.BBBB2.3.....45OOO.",
-            ".OOBsBsBB3..4..4OOOOO.",
-            ".oOBsBsBBB4..4OOWWWOO.",
-            "..LLBsBsBBBBNOOOWWWOOO",
-            "..LLLrrBBBBBNOoOWWWOOO",
-            "..LLL..rrBBBBNoODOmmmm",
-            "..L.LL...rRBLLNOOmTTT.",
-            "..L.LL.....rLLLOOmmmm.",
-            "..l.ll......LLLLLrRRR."
+            "..OO........................",
+            ".OOO........................",
+            ".OO.........................",
+            "OOo...1.................6...",
+            "OO....1..2............5.6.7.",
+            "OOo..BBBBB2.3.......4.5OOOO.",
+            ".OOOBBsBsBBB3..4...4OOOOOOO.",
+            ".oOOBBsBsBsBBB4..4OOOWWWOO..",
+            "..oLLLBsBsBsBBBBNOOOOWWWOOOO",
+            "..LLLLrrBBBBBBBBNOooOWWWOOOO",
+            "..LLLL..rrrBBBBBBNOoODOmmmmm",
+            "..LL.LL....rRBBLLNOOOOmMTTT.",
+            "..LL.LL......rRLLLLORROmmmm.",
+            "..ll.ll........LLLLLLLrRRR.."
           ],
-          "eyes": [[17, 6]],
-          "head": { "cols": [15, 21], "top": 3 }
+          "eyes": [[22,8]],
+          "head": {"cols":[20,26],"top":5}
         }
       }
     }
@@ -448,17 +387,11 @@
   "outfits": ["head"],
   "moves": {
     "walk": "profile",
-    "travel": [
-      "scramble",
-      "leapdown"
-    ],
+    "travel": ["scramble","leapdown"],
     "no": ["lean"],
     "attack": "tailslam",
     "sleep": "sunbeamnap",
-    "idle": [
-      "sitdown",
-      "lettuce"
-    ]
+    "idle": ["sitdown","lettuce"]
   },
   "skins": {
     "black": {
@@ -485,268 +418,211 @@
       "label": "Zero",
       "body": {
         "behind": [
-          [
-            9,
-            5,
-            [
-              "...OO.",
-              "....OO",
-              "....oO",
-              "....OO",
-              "...OOo",
-              "..OOo.",
-              "OOOO..",
-              "OOo..."
-            ]
-          ],
+          [12,6,["...OO.","....OO","....OO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
           [
             -2,
             -2,
             [
-              "....GGGGGGG....",
-              "..GGgggggggGG..",
-              ".GgggggggggggG.",
-              ".GgggggggggggG.",
-              "GgggggggggggggG",
-              "GgggggggggggggG",
-              "GgggggggggggggG",
-              "GgggggggggggggG",
-              "GgggggggggggggG",
-              ".GgggggggggggG.",
-              ".GgggggggggggG.",
-              "..GGgggggggGG..",
-              "....GGGGGGG...."
+              ".....GGGGGGG.....",
+              "...GGGgggggGGG...",
+              "..GGgggggggggGG..",
+              ".GGgggggggggggGG.",
+              ".GgggggggggggggG.",
+              "GgggggggggggggggG",
+              "GgggggggggggggggG",
+              "GgggggggggggggggG",
+              "GgggggggggggggggG",
+              "GgggggggggggggggG",
+              ".GgggggggggggggG.",
+              ".GGgggggggggggGG.",
+              "..GGgggggggggGG..",
+              "...GGGgggggGGG...",
+              ".....GGGGGGG....."
             ]
           ]
         ],
         "variants": {
           "swish": {
             "behind": [
-              [
-                9,
-                5,
-                [
-                  "......",
-                  "...OOO",
-                  "....oO",
-                  "....OO",
-                  "...OOo",
-                  "..OOo.",
-                  "OOOO..",
-                  "OOo..."
-                ]
-              ],
+              [12,6,["......","...OO.","...OOO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
               [
                 -2,
                 -2,
                 [
-                  "....GGGGGGG....",
-                  "..GGgggggggGG..",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "..GGgggggggGG..",
-                  "....GGGGGGG...."
+                  ".....GGGGGGG.....",
+                  "...GGGgggggGGG...",
+                  "..GGgggggggggGG..",
+                  ".GGgggggggggggGG.",
+                  ".GgggggggggggggG.",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  ".GgggggggggggggG.",
+                  ".GGgggggggggggGG.",
+                  "..GGgggggggggGG..",
+                  "...GGGgggggGGG...",
+                  ".....GGGGGGG....."
                 ]
               ]
             ]
           },
           "swish2": {
             "behind": [
-              [
-                9,
-                5,
-                [
-                  "....OO",
-                  ".....O",
-                  "....oO",
-                  "....OO",
-                  "...OOo",
-                  "..OOo.",
-                  "OOOO..",
-                  "OOo..."
-                ]
-              ],
+              [12,6,["....OO","....OO",".....O","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
               [
                 -2,
                 -2,
                 [
-                  "....GGGGGGG....",
-                  "..GGgggggggGG..",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "..GGgggggggGG..",
-                  "....GGGGGGG...."
+                  ".....GGGGGGG.....",
+                  "...GGGgggggGGG...",
+                  "..GGgggggggggGG..",
+                  ".GGgggggggggggGG.",
+                  ".GgggggggggggggG.",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  ".GgggggggggggggG.",
+                  ".GGgggggggggggGG.",
+                  "..GGgggggggggGG..",
+                  "...GGGgggggGGG...",
+                  ".....GGGGGGG....."
                 ]
               ]
             ]
           },
           "bristle": {
             "art": [
-              "a..b.c.d..e",
-              "aa.bbcdd.ee",
-              ".aabbcddee.",
-              ".aOOOOOOOe.",
-              "WWWOOOOOWWW",
-              "WWWOOOOOWWW",
-              "WWWhhhhhWWW",
-              "OOhkhhhkhOO",
-              "OOmhhhhhmOO",
-              ".OOmmmmmOO.",
-              ".RRRRRRRRR.",
-              ".LRRRrRRRL.",
-              "..lBRRRBl.."
+              ".a..b.c.d..e.",
+              ".aa.bbcdd.ee.",
+              "..aabbcddee..",
+              "..aOOOOOOOe..",
+              ".aOOOOOOOOOe.",
+              "OWWWOOOOOWWWO",
+              "OWWWOOOOOWWWO",
+              "OWWWhhhhhWWWO",
+              "OOOhhhhhhhOOO",
+              "ODOhkhhhkhODO",
+              "OOOmhhhhhmOOO",
+              ".OOOmmmmmOOO.",
+              ".RRNRRRRRNRR.",
+              ".LRRRRrRRRRL.",
+              ".LLBBRRRBBLL.",
+              ".LlBRRrRRBlL."
             ],
             "behind": [
-              [
-                9,
-                5,
-                [
-                  "...OO.",
-                  "....OO",
-                  "....oO",
-                  "....OO",
-                  "...OOo",
-                  "..OOo.",
-                  "OOOO..",
-                  "OOo..."
-                ]
-              ],
+              [12,6,["...OO.","....OO","....OO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
               [
                 -2,
                 -2,
                 [
-                  "....GGGGGGG....",
-                  "..GGgggggggGG..",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "..GGgggggggGG..",
-                  "....GGGGGGG...."
+                  ".....GGGGGGG.....",
+                  "...GGGgggggGGG...",
+                  "..GGgggggggggGG..",
+                  ".GGgggggggggggGG.",
+                  ".GgggggggggggggG.",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  ".GgggggggggggggG.",
+                  ".GGgggggggggggGG.",
+                  "..GGgggggggggGG..",
+                  "...GGGgggggGGG...",
+                  ".....GGGGGGG....."
                 ]
               ]
             ]
           },
           "munch": {
             "art": [
-              ".....c.....",
-              "...b.c.d...",
-              ".a.bbcdd.e.",
-              ".aOOOOOOOe.",
-              "WWWOOOOOWWW",
-              "WWWOOOOOWWW",
-              "WWWhhhhhWWW",
-              "OOhkhhhkhOO",
-              "OOmmmmmmmOO",
-              ".OmMTTTMmO.",
-              "..LmmmmmL..",
-              "..LBRrRBL..",
-              "..lBRRRBl.."
+              "......c......",
+              "....b.c.d....",
+              "..a.bbcdd.e..",
+              "..aOOOOOOOe..",
+              ".aOOOOOOOOOe.",
+              "OWWWOOOOOWWWO",
+              "OWWWOOOOOWWWO",
+              "OWWWhhhhhWWWO",
+              "OOOhhhhhhhOOO",
+              "ODOhkhhhkhODO",
+              "OOOmmmmmmmOOO",
+              ".OOmMTTTMmOO.",
+              "..oNmmmmmNo..",
+              ".LLBRRrRRBLL.",
+              ".LLBBRRRBBLL.",
+              ".LlBRRrRRBlL."
             ],
             "behind": [
-              [
-                9,
-                5,
-                [
-                  "...OO.",
-                  "....OO",
-                  "....oO",
-                  "....OO",
-                  "...OOo",
-                  "..OOo.",
-                  "OOOO..",
-                  "OOo..."
-                ]
-              ],
+              [12,6,["...OO.","....OO","....OO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
               [
                 -2,
                 -2,
                 [
-                  "....GGGGGGG....",
-                  "..GGgggggggGG..",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "..GGgggggggGG..",
-                  "....GGGGGGG...."
+                  ".....GGGGGGG.....",
+                  "...GGGgggggGGG...",
+                  "..GGgggggggggGG..",
+                  ".GGgggggggggggGG.",
+                  ".GgggggggggggggG.",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  ".GgggggggggggggG.",
+                  ".GGgggggggggggGG.",
+                  "..GGgggggggggGG..",
+                  "...GGGgggggGGG...",
+                  ".....GGGGGGG....."
                 ]
               ]
             ]
           },
           "bliss": {
             "art": [
-              ".....c.....",
-              "...b.c.d...",
-              ".a.bbcdd.e.",
-              ".aOOOOOOOe.",
-              "OOmOOOOOmOO",
-              "OmOmOOOmOmO",
-              "OOOhhhhhOOO",
-              "OOhkhhhkhOO",
-              "OOmhhhhhmOO",
-              ".OOmmmmmOO.",
-              "..LRRRRRL..",
-              "..LBRrRBL..",
-              "..lBRRRBl.."
+              "......c......",
+              "....b.c.d....",
+              "..a.bbcdd.e..",
+              "..aOOOOOOOe..",
+              ".aOOOOOOOOOe.",
+              "OOmOOOOOOOmOO",
+              "OmOmOOOOOmOmO",
+              "OOOOhhhhhOOOO",
+              "OOOhhhhhhhOOO",
+              "ODOhkhhhkhODO",
+              "OOOmhhhhhmOOO",
+              ".OOOmmmmmOOO.",
+              "..oNRRRRRNo..",
+              ".LLBRRrRRBLL.",
+              ".LLBBRRRBBLL.",
+              ".LlBRRrRRBlL."
             ],
             "eyes": [],
             "behind": [
-              [
-                9,
-                5,
-                [
-                  "...OO.",
-                  "....OO",
-                  "....oO",
-                  "....OO",
-                  "...OOo",
-                  "..OOo.",
-                  "OOOO..",
-                  "OOo..."
-                ]
-              ],
+              [12,6,["...OO.","....OO","....OO","....oO","....OO","...OOo","...OO.","..OOo.","OOOO..","OOo..."]],
               [
                 -2,
                 -2,
                 [
-                  "....GGGGGGG....",
-                  "..GGgggggggGG..",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  "GgggggggggggggG",
-                  ".GgggggggggggG.",
-                  ".GgggggggggggG.",
-                  "..GGgggggggGG..",
-                  "....GGGGGGG...."
+                  ".....GGGGGGG.....",
+                  "...GGGgggggGGG...",
+                  "..GGgggggggggGG..",
+                  ".GGgggggggggggGG.",
+                  ".GgggggggggggggG.",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  "GgggggggggggggggG",
+                  ".GgggggggggggggG.",
+                  ".GGgggggggggggGG.",
+                  "..GGgggggggggGG..",
+                  "...GGGgggggGGG...",
+                  ".....GGGGGGG....."
                 ]
               ]
             ]
@@ -754,540 +630,461 @@
         },
         "side": {
           "behind": [
+            [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
             [
-              5,
-              5,
+              12,
+              -2,
               [
-                "PPP",
-                "PyP",
-                "PyP",
-                "PPp",
-                "ppp"
-              ]
-            ],
-            [
-              9,
-              -1,
-              [
-                "...GGGGGG...",
-                "..GggggggG..",
-                ".GggggggggG.",
-                "GggggggggggG",
-                "GggggggggggG",
-                "GggggggggggG",
-                "GggggggggggG",
-                "GggggggggggG",
-                "GggggggggggG",
-                ".GggggggggG.",
-                "..GggggggG..",
-                "...GGGGGG..."
+                "....GGGGGG....",
+                "...GGggggGG...",
+                "..GggggggggG..",
+                ".GggggggggggG.",
+                "GGggggggggggGG",
+                "GggggggggggggG",
+                "GggggggggggggG",
+                "GggggggggggggG",
+                "GggggggggggggG",
+                "GGggggggggggGG",
+                ".GggggggggggG.",
+                "..GggggggggG..",
+                "...GGggggGG...",
+                "....GGGGGG...."
               ]
             ]
           ],
           "variants": {
             "swish": {
               "art": [
-                ".............6.....",
-                "...........5.6.7...",
-                "..........455OOOO..",
-                "..OO......4OOWWWOO.",
-                ".OOo....3.4OOWWWOO.",
-                "OOo.....3.OOOWWWOOO",
-                "OO.....2.3OOOOOOOOO",
-                "OO.....2OoOODOmOOOO",
-                "OOo..1.2NoOOOOmmmm.",
-                ".OOO.1BBBNoOOOORr..",
-                ".oOOsBsBBLNOOORR...",
-                "..oOLBsBBLLNORr....",
-                "...LLLLrRRLLLRr...."
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                ".............4.55OOOO...",
+                "..OO.........4.OOOOOOO..",
+                ".OOO.........44OOWWWOO..",
+                ".OO........3..OOOWWWOO..",
+                "OOo........3.OOOOWWWOOOO",
+                "OOo........33OOOOOOOOOOO",
+                "OO.......2.OOooOOOmOOOOO",
+                "OO.......22OoOODOOOmmmm.",
+                "OOo....1.2BNoOOOOOOORr..",
+                ".OOO...1BBBBNoOOOORRR...",
+                ".oOOOsBsBsBBLLNOORRr....",
+                "..oOLLBsBsBBLLLNORr.....",
+                "...LLLLLrRRRLLLLRr......"
               ],
               "behind": [
+                [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  5,
+                  12,
+                  -2,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "swish2": {
               "art": [
-                ".............6.....",
-                "...........5.6.7...",
-                "....OO....455OOOO..",
-                "...OOo....4OOWWWOO.",
-                "..OOo...3.4OOWWWOO.",
-                ".OOo....3.OOOWWWOOO",
-                "OOo....2.3OOOOOOOOO",
-                "OO.....2OoOODOmOOOO",
-                "OOo..1.2NoOOOOmmmm.",
-                ".OOO.1BBBNoOOOORr..",
-                ".oOOsBsBBLNOOORR...",
-                "..oOLBsBBLLNORr....",
-                "...LLLLrRRLLLRr...."
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                "....OO.......4.55OOOO...",
+                "...OOO.......4.OOOOOOO..",
+                "..OOo........44OOWWWOO..",
+                ".OOo.......3..OOOWWWOO..",
+                ".OO........3.OOOOWWWOOOO",
+                "OOo........33OOOOOOOOOOO",
+                "OO.......2.OOooOOOmOOOOO",
+                "OO.......22OoOODOOOmmmm.",
+                "OOo....1.2BNoOOOOOOORr..",
+                ".OOO...1BBBBNoOOOORRR...",
+                ".oOOOsBsBsBBLLNOORRr....",
+                "..oOLLBsBsBBLLLNORr.....",
+                "...LLLLLrRRRLLLLRr......"
               ],
               "behind": [
+                [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  5,
+                  12,
+                  -2,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "bristle": {
               "art": [
-                "...........5.6.7...",
-                ".........4.5.6.7...",
-                ".........4455OOOO..",
-                "...OO..3.44OOWWWOO.",
-                "..OOo..3.44OOWWWOO.",
-                ".OO...2.33OOOWWWOOO",
-                "OOo...2.33OOOOOOOOO",
-                "OO...1.2OoOODOmOOOO",
-                "OOo..112NoOOOOmmmm.",
-                ".OOO.1BBBNoOOOORRR.",
-                ".oOOsBsBBLNOOORRRR.",
-                "..oOLBsBBLLNORRRr..",
-                "...LLLLrRRLLLRRr..."
+                "...............5.6.7....",
+                ".............4.5.6.7....",
+                ".............4.55667....",
+                "...........3.4455OOOO...",
+                "...OO......3.44OOOOOOO..",
+                "..OOO....2.3.44OOWWWOO..",
+                ".OOo.....2.33.OOOWWWOO..",
+                ".OO....1.2.33OOOOWWWOOOO",
+                "OOo....1.22.3OOOOOOOOOOO",
+                "OO.....1.22OOooOOOmOOOOO",
+                "OO.....11.2OoOODOOOmmmm.",
+                "OOo....11.BNoOOOOOOORRR.",
+                ".OOO...1BBBBNoOOOORRRRR.",
+                ".oOOOsBsBsBBLLNOORRRRr..",
+                "..oOLLBsBsBBLLLNORRr....",
+                "...LLLLLrRRRLLLLRr......"
               ],
               "behind": [
+                [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  5,
+                  12,
+                  -2,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "lashup": {
               "art": [
-                ".............6.....",
-                "...........5.6.7...",
-                "..........455OOOO..",
-                "..........4OOWWWOO.",
-                "........3.4OOWWWOO.",
-                "........3.OOOWWWOOO",
-                "OO.....2.3OOOOOOOOO",
-                ".OO....2OoOODOmOOOO",
-                ".OOO.1.2NoOOOOmmmm.",
-                "..OOO1BBBNoOOOORr..",
-                ".oOOsBsBBLNOOORR...",
-                "..oOLBsBBLLNORr....",
-                "...LLLLrRRLLLRr...."
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                ".............4.55OOOO...",
+                ".............4.OOOOOOO..",
+                ".............44OOWWWOO..",
+                "...........3..OOOWWWOO..",
+                "...........3.OOOOWWWOOOO",
+                "OO.........33OOOOOOOOOOO",
+                "OOO......2.OOooOOOmOOOOO",
+                ".OO......22OoOODOOOmmmm.",
+                ".OOO...1.2BNoOOOOOOORr..",
+                "..OOO..1BBBBNoOOOORRR...",
+                ".oOOOsBsBsBBLLNOORRr....",
+                "..oOLLBsBsBBLLLNORr.....",
+                "...LLLLLrRRRLLLLRr......"
               ],
               "behind": [
+                [-4,1,["OO..","OOO.",".OO.",".OOO","..OO","..OO","...O"]],
+                [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  -3,
-                  1,
+                  12,
+                  -2,
                   [
-                    "OO..",
-                    "OOO.",
-                    ".OO.",
-                    ".OOO",
-                    "..OO"
-                  ]
-                ],
-                [
-                  5,
-                  5,
-                  [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "lashdown": {
               "art": [
-                ".............6.....",
-                "...........5.6.7...",
-                "..........455OOOO..",
-                "..........4OOWWWOO.",
-                "........3.4OOWWWOO.",
-                "........3.OOOWWWOOO",
-                ".......2.3OOOOOOOOO",
-                ".......2OoOODOmOOOO",
-                ".....1.2NoOOOOmmmm.",
-                ".....1BBBNoOOOORr..",
-                "...OsBsBBLNOOORR...",
-                ".OOOLBsBBLLNORr....",
-                "OOOLLLLrRRLLLRr...."
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                ".............4.55OOOO...",
+                ".............4.OOOOOOO..",
+                ".............44OOWWWOO..",
+                "...........3..OOOWWWOO..",
+                "...........3.OOOOWWWOOOO",
+                "...........33OOOOOOOOOOO",
+                ".........2.OOooOOOmOOOOO",
+                ".........22OoOODOOOmmmm.",
+                ".......1.2BNoOOOOOOORr..",
+                ".......1BBBBNoOOOORRR...",
+                "...OOsBsBsBBLLNOORRr....",
+                ".OOOLLBsBsBBLLLNORr.....",
+                "OOOLLLLLrRRRLLLLRr......"
               ],
               "behind": [
+                [-6,14,["...OOOO","OOOOOOO","oooo..."]],
+                [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  -5,
-                  11,
+                  12,
+                  -2,
                   [
-                    "..OOOO",
-                    "OOOOOO",
-                    "ooo..."
-                  ]
-                ],
-                [
-                  5,
-                  5,
-                  [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "sit": {
               "art": [
-                ".............6.....",
-                "...........5.6.7...",
-                "..........455OOOO..",
-                "..........4OOWWWOO.",
-                "........3.4OOWWWOO.",
-                "..OO....3.OOOWWWOOO",
-                ".OOo...2.3OOOOOOOOO",
-                ".OO....2OoOODOmOOOO",
-                "OOo....2NoOOOOmmmm.",
-                "OO...1.BBNoOOOORr..",
-                "OOo..1BsBBLNOORR...",
-                ".OOOBsBsBBLLNRr....",
-                ".oOOBBsBBBLLRr.....",
-                "..oOLLLsBBRLL......",
-                "...LLLLLrrr.LLL...."
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                ".............4.55OOOO...",
+                ".............4.OOOOOOO..",
+                ".............44OOWWWOO..",
+                "...OO......3..OOOWWWOO..",
+                "..OOO......3.OOOOWWWOOOO",
+                ".OOo.......33OOOOOOOOOOO",
+                ".OO......2.OOooOOOmOOOOO",
+                "OOo......22OoOODOOOmmmm.",
+                "OO.......2BNoOOOOOOORr..",
+                "OO.....1.BBBNoOOOORRR...",
+                "OOo....1BsBBBLLNOORr....",
+                ".OOO..BsBsBBBLLLNRr.....",
+                ".oOOOBBsBsBBBLLLRr......",
+                "..oOLLLLsBBBRLL.........",
+                "...LLLLLLrrrr.LLL......."
               ],
-              "eyes": [[14, 4]],
+              "eyes": [[18,6]],
               "behind": [
+                [6,7,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  5,
+                  12,
+                  -2,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "knead": {
               "art": [
-                "...................",
-                "...................",
-                ".............6.....",
-                "...........5.6.7...",
-                "..........455OOOO..",
-                "...OO.....4OOWWWOO.",
-                "..OOo...3.4OOWWWOO.",
-                ".OO.....3.OOOWWWOOO",
-                "OOo....2.3OOOOOOOOO",
-                "OO.....2OoOODOmOOOO",
-                "OOo..1.2NoOOOOmmmm.",
-                ".OOO.BsBBNoOOOORr..",
-                ".oOOBsBsBBLNOORr...",
-                "..oOLLLsBBLLLNr....",
-                "...LLLLLrrrLLLL...."
+                "........................",
+                "........................",
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                ".............4.55OOOO...",
+                "...OO........4.OOOOOOO..",
+                "..OOO......3.44OOWWWOO..",
+                ".OOo.......3..OOOWWWOO..",
+                ".OO......2.33OOOOWWWOOOO",
+                "OOo......2.OOOOOOOOOOOOO",
+                "OO.......22OooOOOOmOOOOO",
+                "OO.....1.2BNoOODOOOmmmm.",
+                "OOo....1BBBBNoOOOOOORr..",
+                ".OOO..BsBsBBBNOOOORRR...",
+                ".oOOOBBsBsBBLLLNOORr....",
+                "..oOLLLLsBBBLLLLNRr.....",
+                "...LLLLLLrrrrLLLLL......"
               ],
-              "eyes": [[14, 6]],
-              "head": { "cols": [11, 17], "top": 4 },
+              "eyes": [[18,8]],
+              "head": {"cols":[14,21],"top":5},
               "behind": [
+                [6,8,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  7,
+                  12,
+                  0,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "knead2": {
               "art": [
-                "...................",
-                "...................",
-                ".............6.....",
-                "...........5.6.7...",
-                "..........455OOOO..",
-                "..OO......4OOWWWOO.",
-                ".OOo....3.4OOWWWOO.",
-                "OOo.....3.OOOWWWOOO",
-                "OO.....2.3OOOOOOOOO",
-                "OO.....2OoOODOmOOOO",
-                "OOo..1.2NoOOOOmmmm.",
-                ".OOO.BsBBNoOOOORr..",
-                ".oOOBsBsBBLNOORr...",
-                "..oOLLLsBBLLLNr....",
-                "...LLLLLrrrLLLL...."
+                "........................",
+                "........................",
+                ".................6......",
+                "...............5.6......",
+                "...............5.6.7....",
+                ".............4.55OOOO...",
+                "..OO.........4.OOOOOOO..",
+                ".OOO.......3.44OOWWWOO..",
+                ".OO........3..OOOWWWOO..",
+                "OOo......2.33OOOOWWWOOOO",
+                "OOo......2.OOOOOOOOOOOOO",
+                "OO.......22OooOOOOmOOOOO",
+                "OO.....1.2BNoOODOOOmmmm.",
+                "OOo....1BBBBNoOOOOOORr..",
+                ".OOO..BsBsBBBNOOOORRR...",
+                ".oOOOBBsBsBBLLLNOORr....",
+                "..oOLLLLsBBBLLLLNRr.....",
+                "...LLLLLLrrrrLLLLL......"
               ],
-              "eyes": [[14, 6]],
-              "head": { "cols": [11, 17], "top": 4 },
+              "eyes": [[18,8]],
+              "head": {"cols":[14,21],"top":5},
               "behind": [
+                [6,8,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  7,
+                  12,
+                  0,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  9,
-                  1,
-                  [
-                    "...GGGGGG...",
-                    "..GggggggG..",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    "..GggggggG..",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "...GGggggGG...",
+                    "..GggggggggG..",
+                    ".GggggggggggG.",
+                    "GGggggggggggGG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GGggggggggggGG",
+                    ".GggggggggggG.",
+                    "..GggggggggG..",
+                    "...GGggggGG...",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "curl": {
               "art": [
-                "...............6.....",
-                ".............5.6.7...",
-                ".........3..45OOOO...",
-                ".......2.3.4OOWWWOO..",
-                ".....1.2.33OOOWWWOO..",
-                ".....1.BBNOoOOWWWOOOO",
-                "OO.OOBsBBBNoODOOmOOOO",
-                "oOOOLLBsBBLLNoOOmmmm.",
-                "..LLLLLLrrrLLLLLRRRr."
+                "...................6......",
+                ".................5.6.7....",
+                "...............4.5OOOO....",
+                "............3..4OOOOOOO...",
+                ".........2..3.4OOOWWWOO...",
+                "......1..2.33OOOOOWWWOOO..",
+                "......1.BBBBNOoOOOWWWOOOOO",
+                "OO..OOBsBsBBBNoOODOOmOOOOO",
+                "oOOOOOBsBsBBLLNoOOOOOmmmm.",
+                ".oOOLLLLsBBLLLLNOOORRRRr..",
+                "...LLLLLLLrrrLLLLLLrrrr..."
               ],
-              "eyes": [[15, 4]],
-              "head": { "cols": [12, 18], "top": 2 },
+              "eyes": [[19,5]],
+              "head": {"cols":[15,22],"top":2},
               "behind": [
+                [7,3,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  6,
-                  1,
+                  13,
+                  -2,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  10,
-                  -1,
-                  [
-                    "...GGGGGG...",
-                    ".GGggggggGG.",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    ".GGggggggGG.",
-                    "...GGGGGG..."
+                    "....GGGGGG....",
+                    "..GGggggggGG..",
+                    ".GGggggggggGG.",
+                    ".GggggggggggG.",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    "GggggggggggggG",
+                    ".GggggggggggG.",
+                    ".GGggggggggGG.",
+                    "..GGggggggGG..",
+                    "....GGGGGG...."
                   ]
                 ]
               ]
             },
             "stretch": {
               "art": [
-                ".OO...................",
-                "OOo................6..",
-                "OO...1...........5.6.7",
-                "OOo.BBBB2.3.....45OOO.",
-                ".OOBsBsBB3..4..4OOOOO.",
-                ".oOBsBsBBB4..4OOWWWOO.",
-                "..LLBsBsBBBBNOOOWWWOOO",
-                "..LLLrrBBBBBNOoOWWWOOO",
-                "..LLL..rrBBBBNoODOmmmm",
-                "..L.LL...rRBLLNOOmTTT.",
-                "..L.LL.....rLLLOOmmmm.",
-                "..l.ll......LLLLLrRRR."
+                "..OO........................",
+                ".OOO........................",
+                ".OO.........................",
+                "OOo...1.................6...",
+                "OO....1..2............5.6.7.",
+                "OOo..BBBBB2.3.......4.5OOOO.",
+                ".OOOBBsBsBBB3..4...4OOOOOOO.",
+                ".oOOBBsBsBsBBB4..4OOOWWWOO..",
+                "..oLLLBsBsBsBBBBNOOOOWWWOOOO",
+                "..LLLLrrBBBBBBBBNOooOWWWOOOO",
+                "..LLLL..rrrBBBBBBNOoODOmmmmm",
+                "..LL.LL....rRBBLLNOOOOmMTTT.",
+                "..LL.LL......rRLLLLORROmmmm.",
+                "..ll.ll........LLLLLLLrRRR.."
               ],
-              "eyes": [[17, 6]],
-              "head": { "cols": [15, 21], "top": 3 },
+              "eyes": [[22,8]],
+              "head": {"cols":[20,26],"top":5},
               "behind": [
+                [7,1,["PPPP","PPPP","PyPp","PyPp","PPpp","pppp"]],
                 [
-                  5,
-                  0,
+                  18,
+                  2,
                   [
-                    "PPP",
-                    "PyP",
-                    "PyP",
-                    "PPp",
-                    "ppp"
-                  ]
-                ],
-                [
-                  12,
-                  1,
-                  [
-                    "...GGGGGG...",
-                    ".GGggggggGG.",
-                    ".GggggggggG.",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    "GggggggggggG",
-                    ".GggggggggG.",
-                    ".GGggggggGG.",
-                    "...GGGGGG..."
+                    "....GGGGG....",
+                    "..GGgggggGG..",
+                    ".GGgggggggGG.",
+                    ".GgggggggggG.",
+                    "GgggggggggggG",
+                    "GgggggggggggG",
+                    "GgggggggggggG",
+                    "GgggggggggggG",
+                    ".GgggggggggG.",
+                    ".GGgggggggGG.",
+                    "..GGgggggGG..",
+                    "....GGGGG...."
                   ]
                 ]
               ]
