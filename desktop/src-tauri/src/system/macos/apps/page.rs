@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 
 use super::super::super::covered::Answer;
-use super::super::super::spots::{backoff, Part};
+use super::super::super::spots::{backoff, Part, Role};
 use super::super::super::{Engine, Rect};
 use super::ax::{self, Application, Element, Name};
 use super::controls::{view, El, Read};
@@ -126,24 +126,45 @@ const UP: usize = 12;
 
 /// What the app says is at a point: which of the page's elements (`known`: their ids and which of the `parts` they are)
 /// it is or lies in, and its frame. None: nothing that was read. One call, and one more for each element that wasn't.
+/// (WebKit says of an SVG picture what is in it: `picture`.)
 pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], x: i32, y: i32) -> Result<Option<Answer>, AXError> {
     let Some(mut el) = app.at(x, y)? else { return Ok(None) };
-    let mut its = None;
+    let (mut its, mut document) = (None, None);
     for _ in 0..UP {
         if let Some(&part) = known.get(&ax::hash(&el)) {
             return Ok(Some(Answer { part, rect: its.unwrap_or(parts[part].rect) }));
         }
-        let v = match ax::attrs(&el, &[Name::Position, Name::Size, Name::Parent]) {
+        let v = match ax::attrs(&el, &[Name::Position, Name::Size, Name::Parent, Name::Role]) {
             Ok(v) => v,
             Err(e) if ax::timed_out(e) => return Err(e),
             Err(_) => return Ok(None), // gone meanwhile
         };
-        let Some(rect) = its.or(ax::frame(v[0].as_deref(), v[1].as_deref())) else { return Ok(None) };
+        let own = ax::frame(v[0].as_deref(), v[1].as_deref());
+        if ax::string(v[3].as_deref()) == "AXWebArea" {
+            document = own;
+        }
+        let Some(rect) = its.or(own) else { return Ok(None) };
         its = Some(rect);
-        let Some(holder) = v[2].as_deref().and_then(ax::element) else { return Ok(None) };
+        let Some(holder) = v[2].as_deref().and_then(ax::element) else {
+            return Ok(document.and_then(|d| picture(parts, x, y, &d)).map(|part| Answer { part, rect: parts[part].rect }));
+        };
         el = holder;
     }
     Ok(None)
+}
+
+/// The picture of the page that such a document at a point is in: one that nothing holds, whose frame is right in its size but
+/// not in its place, as WebKit tells it of an SVG picture. The last one there of that size (where it reaches the edge of what
+/// shows of the page, as much of it as shows). None: a picture the page doesn't tell of (one without a description), or one
+/// drawn larger or smaller than its document is.
+fn picture(parts: &[Part], x: i32, y: i32, document: &Rect) -> Option<usize> {
+    let page = parts.first()?.rect;
+    let there = |r: &Rect| r.left <= x && x < r.right && r.top <= y && y < r.bottom;
+    let same = |shown: i32, whole: i32, cut: bool| (shown - whole).abs() < MOVED || (cut && shown < whole);
+    let of = |r: &Rect| {
+        same(r.width(), document.width(), r.left <= page.left || r.right >= page.right) && same(r.height(), document.height(), r.top <= page.top || r.bottom >= page.bottom)
+    };
+    parts.iter().rposition(|p| p.shown() && p.role == Role::Image && there(&p.rect) && of(&p.rect))
 }
 
 /// The read stopped in the middle: what holds the last element may hold more.
@@ -351,6 +372,29 @@ mod tests {
             el("AXWebArea", Rect::new(100, 900, 280, 1300), Some(0)),
         ];
         assert_eq!(shows(&els, &WINDOW), [(2, Rect::new(300, 152, 1100, 800)), (4, Rect::new(100, 152, 280, 300))]);
+    }
+
+    #[test]
+    fn a_document_that_hangs_from_nothing_is_the_last_picture_of_its_size_at_the_point() {
+        let els = vec![
+            el("AXWebArea", WINDOW, None),
+            el("AXImage", Rect::new(200, 200, 380, 380), Some(0)),
+            el("AXImage", Rect::new(150, 150, 550, 550), Some(0)), // a cover over the first
+            el("AXImage", Rect::new(700, 200, 880, 380), Some(0)),
+            el("AXGroup", Rect::new(200, 200, 380, 380), Some(0)),
+            el("AXImage", Rect::new(200, 700, 380, 880), Some(0)), // its lower part is scrolled out of sight
+            el("AXImage", Rect::new(740, 230, 920, 410), Some(0)), // partly over the third
+        ];
+        let parts = super::super::controls::parts(&els, &WINDOW);
+        // Its place is that of no picture; only the size tells.
+        let of = |x: i32, y: i32, w: i32, h: i32| picture(&parts, x, y, &Rect::new(4100, 60, 4100 + w, 60 + h)).map(|k| parts[k].rect);
+        assert_eq!(of(250, 210, 180, 180), Some(Rect::new(200, 200, 380, 380)));
+        assert_eq!(of(250, 210, 400, 400), Some(Rect::new(150, 150, 550, 550)));
+        assert_eq!(of(750, 210, 181, 180), Some(Rect::new(700, 200, 880, 380)), "but for a rounding");
+        assert_eq!(of(750, 240, 180, 180), Some(Rect::new(740, 230, 920, 410)), "the last one is on top");
+        assert_eq!((of(250, 710, 180, 180), of(250, 710, 190, 180)), (Some(Rect::new(200, 700, 380, 800)), None));
+        // An icon the page doesn't tell of, over a picture or beside all of them; one drawn at another size.
+        assert_eq!((of(250, 210, 24, 24), of(620, 210, 180, 180), of(750, 210, 90, 90)), (None, None, None));
     }
 
     #[test]

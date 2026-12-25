@@ -75,7 +75,7 @@ async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = 
   const at = { hidden, stopped: [], played: [], snows: [], said: [], shown: null, now: null, answer: { played: true, reason: null }, drawn: 0 }, laid = [], history = createHistory();
   const around = { onScreen: me => ({ on: runtime.inspect.cast.includes(me) || at.stopped.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), notices: () => [] };
   const does = { place, runtime, around, has: { snow }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
-    onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), fold: key => place.fold(key), pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
+    onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), fold: key => place.fold(key), reveal() {}, pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
     play: async (id, key) => { at.played.push([id, key]); return at.answer; }, isPlaying: (id, key) => at.now?.[0] === id && at.now[1] === key };
   Object.assign(does, createChanges({ runtime, around, everyone: null, history, say: does.say, redraw: does.redraw }));
   place.go('everyone');
@@ -86,7 +86,7 @@ async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = 
   return { world, runtime, does, place, at, tree, on, history, saved, now: () => runtime.getOptions(),
     row: key => every(tree(), props => props['data-line'] === key)[0], line: event => textOf(every(tree(), props => props['data-line'] === event)[0]),
     menu, choose,
-    press(key) { const { onclick } = on(key); onclick?.({ stopPropagation() {} }); } };
+    press(key) { const { onclick } = on(key); onclick?.({ stopPropagation() {}, currentTarget: { parentElement: { querySelectorAll: () => [] }, dataset: { section: key } } }); } };
 }
 function* inside(tree) { yield tree; for (const child of tree.children ?? []) yield* inside(child); }
 const every = (tree, fits) => [...inside(tree)].filter(node => node.props && fits(node.props, node)), textOf = tree => (typeof tree === 'string' ? tree : (tree?.children ?? []).map(textOf).join(' ').trim());
@@ -297,13 +297,13 @@ test('a host’s row stands under the size, is switched with an Undo, and nothin
 test('a host’s rows of every kind', async t => {
   const element = { nodeType: 1 }, asked = [], rows = () => [{ key: 'locked', label: 'Locked', on: false, off: 'Not on this computer', set() { asked.push('locked'); } }, { key: 'version', label: 'Version 1', text: 'Check for updates', go: async () => 'Up to date' },
     { key: 'apps', label: 'Choose apps', says: 'All', rows: () => [{ key: 'mail', label: 'Mail', on: true, set() {} }] }, { key: 'own', element }];
-  const { tree, on, press, at, place } = await begin(t, { settings: { size: rows } });
+  const { tree, on, press, place } = await begin(t, { settings: { size: rows } });
   assert.deepEqual([on('locked').title, on('locked')['aria-disabled']], ['Not on this computer', 'true']);
   press('locked');
   assert.deepEqual(asked, []);
   press('version');
   await new Promise(done => setImmediate(done));
-  assert.equal(at.said.at(-1), 'Up to date');
+  assert.ok(every(tree(), (props, node) => props.role === 'status' && node.children.includes('Up to date')).length, 'the answer stands in its row');
   assert.equal(on('mail'), undefined);
   press('apps');
   assert.ok(place.isOpen('apps') && on('mail'));

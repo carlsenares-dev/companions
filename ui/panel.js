@@ -40,8 +40,8 @@ import { createFocus, scrolls } from './focus.js';
 //   beside `made`: with it a person can color companions here. The editor stands over the list and the page; without it
 //   there is no trace of it. With `skins` in it, { menu (skins-menu.js: createSkinsMenu), skins (maker/own-skins.js: createSkins),
 //   open (maker/editor/skin-editor.js: createSkinEditor) }, a person can color skins of their own, too, on a companion's page.
-//   animations: { animations (maker/own-animations.js: createAnimations), open (maker/editor/play-editor.js: createPlayEditor) } is there for
-//   a page of a person's animations, and nothing here uses it.
+//   animations: { menu (menu/own-moves.js: createOwnMoves), animations (maker/own-animations.js: createAnimations), open
+//   (maker/editor/play-editor.js: createPlayEditor) } is there for a page of a person's animations, which only the new menu has (menu/).
 // apps: the apps installed on this computer, beside `made`: { list() → [{ id, name, category }], picture(id, size) → { width, height, data }:
 //   its icon at that many pixels, named(fileName) → the app a dropped file stands for, or null }, promises all (desktop/app/installed.js).
 // appIcons: { menu (app-icons.js: createIconsMenu), read (maker/app-icon/reader.js: readIcon) }, which only the host loads. With both of

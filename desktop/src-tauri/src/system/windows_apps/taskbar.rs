@@ -2,7 +2,7 @@
 //! it and lean on its right end, right of its icon and placeholder text.
 
 use super::super::spots::WEIGHT_BAR;
-use super::super::{On, Rect, Spot, SpotKind};
+use super::super::{Hold, On, Rect, Spot, SpotKind};
 use super::uia::{collect, descends, hwnd, pid_of, El, Programs, Uia};
 
 /// The search box of one taskbar, when it has one wide enough (not the icon-only button).
@@ -32,6 +32,7 @@ fn bar_spot(els: &[El], taskbar: u64, bounds: &Rect, s: f64, app: (&str, &str)) 
         line: None,
         stand_only: false,
         by_hand: false,
+        hold: Hold::No,
         weight: WEIGHT_BAR,
         app: app.0.to_string(),
         app_name: app.1.to_string(),

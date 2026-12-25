@@ -28,7 +28,7 @@ class Target {
   }
   removeEventListener(type, does) { for (const hears of [this.#hears, this.#hearsFirst]) hears.get(type)?.delete(does); }
   forget() { this.#hears.clear(); this.#hearsFirst.clear(); }
-  hear(event, first = false) { for (const does of [...(first ? this.#hearsFirst : this.#hears).get(event.type) ?? []]) does.call(this, event); }
+  hear(event, first = false) { event.currentTarget = this; for (const does of [...(first ? this.#hearsFirst : this.#hears).get(event.type) ?? []]) does.call(this, event); }
   dispatchEvent(event) {
     const path = [this];
     if (event.bubbles) for (let on = this.parentNode; on; on = on.parentNode) path.push(on);
@@ -117,7 +117,7 @@ class Element extends Target {
   getBoundingClientRect() { const [left, top, width, height] = this.box; return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }; }
   focus() { if (!this.isConnected || document.activeElement === this) return; document.activeElement = this; this.dispatchEvent(new PageEvent('focusin', { bubbles: true })); }
   click() { this.dispatchEvent(new PageEvent('click', { bubbles: true, cancelable: true, detail: 1 })); }
-  scrollIntoView() {} setPointerCapture() {}
+  scrollIntoView() {} setPointerCapture() {} select() {}
 }
 // What is taken off the page loses the keyboard's focus, as in a browser.
 function leave(node) {

@@ -14,6 +14,10 @@ const BASKETBALL = 'recycle-bin';
 // Where a host's own rows go (`rows` in menu.js): their groups are those of the catalog.
 const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
+// Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
+const MOMENTS = { walk: ['walk', 'fly'], sleep: ['sleep'], free: ['idle'], dances: ['dance'], attacks: ['attack'] };
+export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key].includes(moment)) ?? null;
+
 // The groups, in their order, also those with nothing in them: { key, title, moments, rows }.
 //   moments   which of the animations somebody made for it belong in there, by the moment they play in (engine/play-moments.js)
 // A row is a move:
@@ -27,7 +31,7 @@ const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'],
 //   special   its last resort
 export function movesOf(runtime, me, theirs = []) {
   const { design } = me, { id } = design, chosen = asChosen(me), { events } = runtime.getOptions(), keys = new Set(runtime.showMe.list(id).map(({ key }) => key));
-  const actions = actionsFor(design).filter(action => hasSwitch(action.id) && !(action.own && isPlayName(action.id)));     // (those somebody made aren't among them)
+  const actions = actionsFor(design).filter(action => hasSwitch(action.id) && !(action.own && isPlayName(action.id)));     // (those somebody made: moves-own.js)
   const always = (name, key, label) => ({ id: name, key, label, on: true });
   function habit(action) {
     const isOff = events[eventOf(action.id)] === false;
@@ -45,15 +49,15 @@ export function movesOf(runtime, me, theirs = []) {
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
   return [
-    { key: 'walk', title: t('editor.walk'), moments: ['walk', 'fly'], rows: [always('walk', 'near', walkName(design))] },
-    { key: 'sleep', title: t('editor.sleep'), moments: ['sleep'], rows: [always('sleep', 'nap', sleepName(design))] },
-    { key: 'travel', title: t('moves.travel'), moments: [], rows: [...own('travel'), ...general(true)] },
-    { key: 'free', title: t('moves.free'), moments: ['idle'], rows: [...own('idle'), ...these('babies', 'pointer'), ...ball] },
-    { key: 'dances', title: t('editor.when.dance'), moments: ['dance'], rows: [] },
-    { key: 'attacks', title: t('moves.attacks'), moments: ['attack'], rows: [...attacks, ...these('fight.duel'), ...last] },
-    { key: 'basics', title: t('moves.basics'), moments: [], rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'party.host', 'party.join', 'fight.evil', 'weather', 'bed')] },
+    { key: 'walk', title: t('editor.walk'), rows: [always('walk', 'near', walkName(design))] },
+    { key: 'sleep', title: t('editor.sleep'), rows: [always('sleep', 'nap', sleepName(design))] },
+    { key: 'travel', title: t('moves.travel'), rows: [...own('travel'), ...general(true)] },
+    { key: 'free', title: t('moves.free'), rows: [...own('idle'), ...these('babies', 'pointer'), ...ball] },
+    { key: 'dances', title: t('editor.when.dance'), rows: [] },
+    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), ...last] },
+    { key: 'basics', title: t('moves.basics'), rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'party.host', 'party.join', 'fight.evil', 'weather', 'bed')] },
     // (What this host has no Show me for isn't there at all: snow, without the weather.)
-  ].map(group => ({ ...group, rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, group.key)] }));
+  ].map(group => ({ ...group, moments: MOMENTS[group.key] ?? [], rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, group.key)] }));
 }
 const hostRows = (theirs, group) => theirs.flatMap(({ group: its, label, buttons = [] }, i) => (THEIRS[group].includes(its) ? buttons.map((button, at) => ({ id: `host:${i}:${at}`, label: buttons.length > 1 ? `${label}: ${button.label}` : label, on: true, run: button.run })) : []));
 

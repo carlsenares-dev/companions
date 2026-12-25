@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 
 use super::super::super::spots::{Cadence, MIN_SPAN, WEIGHT_TASKBAR_ICONS};
-use super::super::super::{hides_into, AppsPace, Edge, Monitor, On, Rect, Spot, SpotKind, Taskbar};
+use super::super::super::{hides_into, AppsPace, Edge, Hold, Monitor, On, Rect, Spot, SpotKind, Taskbar};
 use super::ax::{self, Application, Element, Name};
 use super::observe::{Heard, Observer};
 
@@ -331,6 +331,7 @@ pub(super) fn icon_spots(items: &[(u64, Rect)], list: &Rect, s: f64) -> Vec<Spot
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight,
             app: BUNDLE.to_string(),
             app_name: NAME.to_string(),

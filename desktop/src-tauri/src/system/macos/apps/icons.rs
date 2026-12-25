@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 
 use super::super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
-use super::super::super::{Desktop, On, Rect, Snapshot, Spot, SpotKind};
+use super::super::super::{Desktop, Hold, On, Rect, Snapshot, Spot, SpotKind};
 use super::super::display::Icons;
 use super::ax::{self, Application, Element, Name, Program};
 use super::due;
@@ -156,6 +156,7 @@ pub(super) fn icon_spots(icons: &[(u64, Rect)], aspect: impl Fn(u64) -> Option<f
                 line: None,
                 stand_only: false,
                 by_hand: false,
+                hold: Hold::No,
                 weight,
                 app: app.bundle.clone(),
                 app_name: app.name.clone(),

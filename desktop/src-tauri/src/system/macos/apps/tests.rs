@@ -4,7 +4,7 @@
 use super::super::display::Icons;
 use super::*;
 use crate::system::covered::{browser::Browser, Answer};
-use crate::system::{Desktop, Edge, Monitor, SpotKind, Taskbar};
+use crate::system::{Desktop, Edge, Hold, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
 
@@ -25,6 +25,7 @@ fn spot(id: &str, on: On, x1: i32, y: i32, app: &str) -> Spot {
         line: None,
         stand_only: true,
         by_hand: false,
+        hold: Hold::No,
         weight: 2.0,
         app: app.into(),
         app_name: app.into(),
@@ -925,7 +926,7 @@ fn live_places_of_a_page() {
         }
         if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
             let on = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 1 && c.y < view.bottom);
-            let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, c.by_hand)).collect();
+            let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, !c.free())).collect();
             if last.as_ref() != Some(&places) {
                 let late = seen.page.as_ref().and_then(|p| p.cover.lateness()).map(|d| d.as_millis() as u64);
                 let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "late": late, "places": places });
@@ -954,6 +955,13 @@ fn live_costs_of_a_page() {
             std::thread::sleep(looker.tick().saturating_sub(pass.elapsed()));
         }
     };
+    // (A browser that was just started for the first time takes its time to show the page and to tell of it.)
+    for _ in 0..24 {
+        if looker.seen.get(&w.id).is_some_and(|s| s.area.is_some() && s.controls.iter().any(|c| c.kind != SpotKind::Guess)) {
+            break;
+        }
+        look(&mut looker, 5);
+    }
     for (pace, name) in [(AppsPace::Mains, "mains"), (AppsPace::Battery, "battery")] {
         for sitting in [1, 4, 8] {
             looker.control.set_pace(pace);
@@ -1093,7 +1101,8 @@ fn places_of(page: &TestPage) -> Vec<Spot> {
     if std::env::var("COMPANIONS_ASKS").is_ok() {
         println!("asked {} times in {} ms for {} places", browser.asked, (now - began).as_millis(), seen.controls.len());
     }
-    choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default())
+    let chosen = choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default());
+    chosen.into_iter().map(|s| Spot { by_hand: !s.free(), ..s }).collect()
 }
 
 /// `COMPANIONS_AX_WINDOW=<process id>` of an app of Chromium's that shows a page (`one_window`): the page's elements as

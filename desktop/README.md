@@ -789,7 +789,7 @@ parts or with what it found last, and looks meanwhile; what it finds only the ne
 asked last. So one point is asked at a time, again with every pass (50 ms apart meanwhile), until its answer has stayed the
 same for as long as the browser needs at most; nothing waits in between. How long that is shows where an answer changes while
 it is asked: a line's turn in the round (below) begins beside the line, where something else is. Until that is known it is
-0.16 seconds. No answer, or one that is no part of the page (our own overlay on Windows), changes nothing. What is known is
+0.16 seconds. What is known is
 kept. Of a line that shows only in part, each part long enough is a place: a button over the middle of a picture leaves both
 sides of it.
 
@@ -800,13 +800,24 @@ nothing. Where a larger holder answers for a part that was never there itself, u
 click are asked for, in two directions: when they are there, no panel lies over them and the part takes no clicks; when they
 aren't, or there is none within 80 points, it counts as covered (a place on nothing is worse than a line without one).
 
+**Only an answer makes a line sure** (`Known::doubt`): nobody chooses one of its places before the page said that it shows
+there. That goes for a line that is new (the page was opened or scrolled, or what it holds has moved), for all of them after something came or went
+(below), and for one about which the page says nothing any more: nothing is there, or something that isn't at that point (our own
+overlay on Windows), or the question fails. Whoever is there, or on the way there, isn't sent away, and a person can still put one there. That is
+a mark of its own (`Hold` in `system/mod.rs`), apart from the places by hand: it holds whether those are switched on or off, and such a line
+doesn't count among the forty of them. With many lines it takes seconds until all were asked for, and in a page that never answers
+nobody chooses a line at all.
+
+Safari answers at once, and for a picture that is an SVG with the document in it: something nothing holds, with the right size
+in a wrong place. It is taken for the last picture of that size at the point (`picture` in `macos/apps/page.rs`). Where there is none
+(the page doesn't tell of a picture without a description, or shows it larger or smaller than it is), that is an answer that says nothing.
+
 A line that is only a guess is asked for once somebody is on it.
 
 Nothing tells of a panel that opens or closes, so half a
 second after the last question one line is asked for again, each in its turn and never one beside the last; is the answer
 another than before, all the others are asked for at once, those that say the same as before twice, and the page is read
-again. That takes seconds with many lines. Until a line was asked for its places are by hand only (`Known::doubt`): nobody chooses
-one, but whoever is there, or on the way there, isn't sent away. On a page where something comes and goes all the time that happens
+again. Until then nobody is sure of them. On a page where something comes and goes all the time that happens
 six times one after the other and then once in half a minute (`DOUBTS`). Is only a part of a line said to be covered, the older answer
 beside it is asked for again first: something may have come or gone since. When that was in vain (only that one line had changed) it isn't done again for five seconds. The line somebody is on
 is asked for again every half a second, and at once when they arrive, so nobody stays on one that was covered while
@@ -820,10 +831,13 @@ they are, and so does a read that misses it; nobody new goes there meanwhile.
 Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the
 page, a button without a box among others and a card in the page's own color look like others too. The other way round, some
 lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
-one inside a picture. A chat's message box often tells only of its line of words (one lower than 28 points counts as
+one inside a picture. In a page whose lines are all other ones every few seconds companions choose few of them. A chat's message box often tells only of its line of words (one lower than 28 points counts as
 that) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
-that covers one end of the lines and closes can take 20 seconds to be noticed, and one that opens again while the lines are
-still asked for is followed line by line.
+that covers only one end of the lines, or one or two of them, can take 20 seconds and more to be noticed when it opens or closes (in 6 of
+120 made-up runs a covered piece was still offered after 90), and one that opens again while the lines are
+still asked for is followed line by line. While a browser hangs, a question on Windows can take a second in every pass until the next read of the
+page fails (10 seconds, longer on battery): windows are followed meanwhile, the places on icons, on the taskbar and in other windows come later. On a Mac the page has a rest after
+a call without an answer, but one question can take up to 13 calls of just under a quarter of a second each.
 
 **Which size counts.** Places are measured for the smallest companion on screen, never smaller than size 3
 (`AppsControl::set_size`), and each says how much room it has: a larger one goes on its own only where all of it
@@ -1005,7 +1019,8 @@ remembered from one read to the next, so the first one asks more: some 190 calls
 (counted on 46 recorded pages, the one in the middle; not measured). A read that its time cuts short is followed by another soon,
 twice in a row at most (`Cut`).
 Links and buttons alone are read with their words. Whatever is shorter than 100 pixels and
-holds a great many all the same costs one long call, once; after a second Windows gives up on it. A read waits for the call it is
+holds a great many all the same costs one long call, once; one that takes more than a second (some 100,000 entries) Windows gives up,
+and then it isn't remembered: each read of the page tries it again. A read waits for the call it is
 in: where the windows are is followed meanwhile (another thread), the taskbar and the desktop's icons are looked at after it.
 
 **On a Mac** the same comes through the Accessibility API (`system/macos/apps/`), which needs

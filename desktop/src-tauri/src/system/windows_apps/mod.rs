@@ -416,7 +416,7 @@ fn page_places(seen: &mut Seen, w: &AppWindow, size: f64, parts: AppParts, bodie
     // when the page comes and goes).
     let mut spots = window_spots(&join_page(&own, &page.parts, 0), &w.bounds, measure, (&seen.app.exe, &seen.app.name), find);
     let was = page.spots.take().unwrap_or_default();
-    page.keeps = page.cover.keep(&was, &mut spots, bodies, Instant::now());
+    page.keeps = page.cover.keep(&page.parts, &was, &mut spots, bodies, Instant::now());
     page.spots = Some(spots);
 }
 
@@ -1206,7 +1206,7 @@ fn unit_at(x: i32, y: i32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::system::SpotKind;
+    use crate::system::{Hold, SpotKind};
 
     fn spot(id: &str, y: i32, app: &str) -> Spot {
         Spot {
@@ -1221,6 +1221,7 @@ mod tests {
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight: 1.0,
             app: app.into(),
             app_name: "A".into(),

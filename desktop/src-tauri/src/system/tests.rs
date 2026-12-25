@@ -486,6 +486,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         line: None,
         stand_only: false,
         by_hand: false,
+        hold: Hold::No,
         weight: 1.5,
         app: "app.exe".into(),
         app_name: "App".into(),
@@ -549,6 +550,13 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
     let line = json["surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "win:2a:edge2:top").unwrap().clone();
     assert_eq!((&line["byHand"], &line["weight"]), (&serde_json::json!(true), &serde_json::json!(0.0)));
     assert!(line.get("near").is_none());
+    // The same for one that is only for who is there already, whatever kind it is.
+    for (hold, kind) in [(Hold::Unsure, SpotKind::Edge), (Hold::Leaving, SpotKind::Edge), (Hold::Unsure, SpotKind::Line)] {
+        snap.spots = vec![Spot { hold, ..spot("edge2", On::Window(0x2a), kind, 200, 600, 300) }];
+        let now = to_world(&snap, PRIMARY, 0.0).unwrap();
+        let s = now.surfaces.iter().find(|s| s.id.contains("edge2")).unwrap();
+        assert!(s.by_hand && s.weight == 0.0 && s.near.is_none(), "{s:?}");
+    }
     // One that is only a guess says how close somebody has to be let go.
     snap.spots = vec![Spot { by_hand: true, weight: 0.0, ..spot("near2+0", On::Window(0x2a), SpotKind::Guess, 200, 600, 300) }];
     let world = to_world(&snap, PRIMARY, 0.0).unwrap();

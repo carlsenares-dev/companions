@@ -534,7 +534,7 @@ impl Seen {
         let was = std::mem::replace(&mut self.controls, now);
         // (Not while it scrolls: they are somewhere else then.)
         if let Some(p) = self.page.as_mut().filter(|p| p.read.is_some()) {
-            p.keeps = p.cover.keep(&was, &mut self.controls, bodies, Instant::now());
+            p.keeps = p.cover.keep(&p.parts, &was, &mut self.controls, bodies, Instant::now());
         }
     }
 }
