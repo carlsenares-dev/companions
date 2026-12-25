@@ -489,6 +489,15 @@ test('a friend that comes along takes part: whoever climbs onto it stands on it 
   assert.ok(onIt > 60, `${onIt}`);
 });
 
+for (const [key, what] of [['parties', 'a party'], ['evil', 'one that turns evil']]) test(`the first thing a line does together is ${what}: the others take part`, async t => {
+  const { put, shows, me, cast, step, play } = await open(t), part = new Set();
+  put(...names(['bit', 'clawd', 'chrome']));
+  await shows('line', ['bit', 'clawd', 'chrome']); await step(20);
+  const at = new Map(cast().map(id => [id, me(id).x]));
+  assert.equal((await play(null, key, {}, () => { for (const id of cast()) if (key === 'parties' ? me(id).dancing : !me(id).evil && Math.abs(me(id).x - at.get(id)) > 3 * me(id).s) part.add(id); })).played, true);
+  assert.ok(part.size, 'nobody does');
+});
+
 // Whoever has read the page for a minute hasn't touched the picture for as long: nobody in it may take that for being alone and fall asleep.
 test('asked for after a long look at the page, a move with a friend plays, and so does a party', async t => {
   const { put, shows, me, cast, step, play } = await open(t);

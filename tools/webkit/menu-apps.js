@@ -236,7 +236,7 @@ await part('a window that gets narrower', async () => {
   await click(keyOf('Birch Candle'));
   await itsCharacters();
   const before = Math.round(box(ways()[0]).width), after = [];
-  for (const [width, height] of [[760, 520], [420, 720]]) { await size(width, height); after.push([Math.round(box(ways()[0]).width), ways().length === 3 && ways().every(isWhole) && box(ways()[2]).right <= box(one('.app-in').closest('.card')).right, sideways()]); }
+  for (const [width, height] of [[760, 520], [420, 720]]) { await size(width, height); after.push([Math.round(box(ways()[0]).width), ways().length === 3 && ways().every(isWhole) && box(ways()[2]).right <= box(one('.app-in').closest('.card')).right + 0.5, sideways()]); }      // (WebKit reckons in parts of a pixel, and the third ends right at the edge)
   check('the three stay in their card when the window gets narrower while they are there', `${before}; ${after.join('; ')}`, after.every(([, isIn, tooWide]) => isIn && tooWide <= 0));
 });
 await part('the list of companions on a phone', async () => {

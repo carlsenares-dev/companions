@@ -3,7 +3,8 @@
 //   { name, back(), again(), untouched(isBack) }
 //   name          what was done, in the menu's language ("Bit: Rainbow", "Delete Pip")
 //   back, again   put it as it was, or as it was changed. A promise when somebody else does it; an answer with `refused` in it, or false,
-//                 says that it wasn't done
+//                 says that nothing was done, and that it can be asked for again as often as one likes. Whether it will ever work needn't
+//                 be known: a step that is refused stays, but never bars the way to the others (step, below)
 //   untouched     whether what this change set is still as it left it (isBack: as it was before, since it has been taken back). When something
 //                 else has changed it since, or it can't be put back any more, that step falls out and the one before it is taken: a newer
 //                 choice is never overwritten
@@ -17,17 +18,29 @@ export function createHistory() {
 
   function add(change) { before.push(change); if (before.length > MOST) before.shift(); after.length = 0; pulled = null; }
   const isUntouched = (change, isBack) => { try { return change.untouched(isBack); } catch { return false; } };   // (a companion that is gone)
+  // The newest step is taken. One that is refused stays where it is, and that is all for this time: whoever tries again asks it again. Is it
+  // refused then, too, the one before it is taken as well, and so on: a disk that is full for a while costs nobody a step, and one that is
+  // refused each time is in nobody's way. (Before one that stays, those that were touched stay as well: it may be what touched them.)
+  const refused = new WeakSet();
   async function step(from, to, isBack) {
     pulled = null;
-    for (let change = from.pop(); change; change = from.pop()) {
-      if (!isUntouched(change, isBack)) continue;
+    let stays = false;
+    for (const change of [...from].reverse()) {
+      if (!from.includes(change)) continue;            // (something new was changed meanwhile, and there is no Redo any more)
+      if (!isUntouched(change, isBack)) { if (!stays) from.splice(from.indexOf(change), 1); continue; }
       let done;
       try { done = await (isBack ? change.again() : change.back()); } catch (error) { console.error(error); done = false; }
-      if (done === false || done?.refused) { from.push(change); return false; }     // (it's as it was, and can be tried again)
+      if (done === false || done?.refused) {
+        if (!refused.has(change)) { refused.add(change); return false; }
+        stays = true;
+        continue;
+      }
+      if (from.includes(change)) from.splice(from.indexOf(change), 1);
+      refused.delete(change);
       to.push(change);
       return change.name;
     }
-    return null;
+    return stays ? false : null;
   }
 
   return {
@@ -49,7 +62,7 @@ export function createHistory() {
     },
     // The slider has been let go of: the next pull is another change.
     settle() { pulled = null; },
-    // What was undone or redone, null when there is nothing (any more), false when it couldn't be done. One after the other, also when
+    // What was undone or redone, null when there is nothing (any more), false when nothing could be done. One after the other, also when
     // somebody presses faster than the app answers.
     undo: () => (work = work.then(() => step(before, after, false))),
     redo: () => (work = work.then(() => step(after, before, true))),

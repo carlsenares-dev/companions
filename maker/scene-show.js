@@ -353,6 +353,8 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     await coming.get(id)?.done;
     await inTurn(id, async () => { if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]); });
   }
+  // Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.
+  const lives = me => { if (!me.idle) runtime.commands.run(me, async () => {}); };
   async function beside({ id, at, from, joins }, me, mine) {
     await know(id);
     if (mine !== turn) return;                                 // (ended meanwhile: nobody comes any more)
@@ -361,9 +363,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
     if (!cast().includes(one(id))) runtime.setOnScreen(id, true);
     if (joins) runtime.setCompanion(idOf(me), { activity: JOINS });
     stand(me, floor(from));
-    // (Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.)
-    if (one(id).idle) return;
-    runtime.commands.run(one(id), async () => {});
+    lives(one(id));
     await frames(() => one(id)?.idle || !cast().includes(one(id)) || mine !== turn);
   }
 
@@ -381,7 +381,10 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, tel
       foe = near ? idOf(near) : friendOf(idOf(who));
       if (!near) { await know(foe); if (mine !== turn) return no('replaced'); slots.set(foe, { at: 0.75, row: 0 }); runtime.setCompanion(foe, { activity: STILL, size: 0 }); runtime.setOnScreen(foe, true); }
     }
-    if (key === 'parties' || key === 'evil') for (const me of [...cast()]) runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
+    if (key === 'parties' || key === 'evil') for (const me of [...cast()]) {
+      runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
+      if (me !== who) lives(me);
+    }
     return showMe(idOf(who), key === 'bugs' ? 'pests:bug' : habit, mine, key === 'fights' ? { with: foe } : {});
   }
   function halt() {
