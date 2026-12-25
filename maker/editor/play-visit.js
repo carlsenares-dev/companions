@@ -55,13 +55,13 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     element.hidden = true; hide(true);
     try {
       mine.editor = createPlayEditor(place, { ...given, as: play?.as ?? as ?? undefined, name, id: which, check, atHand: others, clipboard, tr, nonce,
-        onChange: (out, _, why) => (isOpen() ? answerOf(mine, out, why) : null), onDone: () => { if (isOpen()) use(mine); }, onBack: () => { if (isOpen()) goBack(mine); } });
+        onChange: (out, _, why, begun) => (isOpen() ? answerOf(mine, out, why, begun) : null), onDone: () => { if (isOpen()) use(mine); }, onBack: () => { if (isOpen()) goBack(mine); } });
     } catch (error) { shut(mine); throw error; }
   }
 
   // What the bar says of a step, as onChange in editor.js: a host that gives no promise has nothing said about it.
-  async function answerOf(mine, out, why) {
-    try { const answer = mine.draft.take(out, why); return typeof answer?.then === 'function' ? await answer : null; }
+  async function answerOf(mine, out, why, begun) {
+    try { const answer = mine.draft.take(out, why, begun); return typeof answer?.then === 'function' ? await answer : null; }
     catch (error) { throw error.problem ? new Error(t(WORDS[error.problem] ?? 'play.fault')) : error; }
   }
 

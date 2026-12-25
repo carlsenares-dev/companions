@@ -87,26 +87,26 @@ test('whoever is back says whether all of its pictures were made in there, and t
   assert.deepEqual([fresh, more, same].map(({ back: [{ begun }] }) => begun), [true, false, false]);
   for (const [{ back: [got] }, from] of [[fresh, bit], [more, sleeps(bit)]]) {
     const kept = [], work = createWork({ source: from, name: 'Bo' }, { kept: about => kept.push(about) });
-    work.visited(got); work.rename('Bobo');
+    work.visited(got); work.removeOwn(got.id);
     assert.deepEqual(kept.map(({ begun }) => begun), [got.begun ? got.id : undefined, undefined], 'of that step only');
   }
 });
 
 test('its pictures made anew: known as long as that step is, and of the draft that stays', () => {
   const design = build(bit, { name: 'Bo' }).design, { play, colors, follows } = animated(bit, 'sleep', 1), inIt = { design, colors, follows, reserved: Object.keys(colors), as: 'sleep', name: 'Nap', id };
-  const work = createPlayWork({ ...inIt, play }), says = () => !!work.result().out.begun, [way] = work.ways();
+  const work = createPlayWork({ ...inIt, play }), says = () => work.result().begun;
   assert.equal(says(), false);
   work.add(); assert.equal(says(), false);
-  work.anew(); work.begin(way.id); assert.equal(says(), true);
+  work.anew(); work.begin(work.ways()[0].id); assert.equal(says(), true);
   work.add(); assert.equal(says(), true, 'and whatever is done after that');
   work.undo(); work.undo(); assert.equal(says(), false);
   work.redo(); assert.equal(says(), true);
   // What can't be shown isn't what stays.
-  const start = sleeps(bit), draft = createPlayDraft({ source: start, name: 'Bo', id, tell() {} }), was = animated(bit, 'sleep', 1, { squares: 3 }), { begun, ...edited } = was;
-  assert.deepEqual([begun, draft.back().begun], [true, false]);
-  draft.take(edited, null); assert.deepEqual([draft.back().begun, draft.used().begun], [false, false]);
-  draft.take(was, null); assert.deepEqual([draft.back().begun, draft.used().begun], [true, true]);
-  draft.take(edited, null); draft.take(null, 'empty'); assert.equal(draft.back().begun, false);
+  const start = sleeps(bit), draft = createPlayDraft({ source: start, name: 'Bo', id, tell() {} }), [edited, anew] = [3, 4].map(squares => animated(bit, 'sleep', 1, { squares })), its = () => [draft.back().begun, draft.used().begun];
+  assert.deepEqual(its(), [false, false]);
+  draft.take(edited, null, false); assert.deepEqual(its(), [false, false]);
+  draft.take(anew, null, true); assert.deepEqual(its(), [true, true]);
+  draft.take(edited, null, false); draft.take(null, 'empty', true); assert.deepEqual(its(), [false, false]);
 });
 
 test('a host may close all of it while it’s told the last step, once the companion is back', async () => {
