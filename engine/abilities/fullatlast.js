@@ -19,12 +19,13 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
 import { confetti } from './confetti.js';
-import { filled, asDrawn, strain } from './percent.js';
+import { filled, asDrawn, strain, COLS } from './percent.js';
 
 const HOUR = 3600000, AGAIN = 1.5 * HOUR;             // at most this often, and then only now and then
 const NEAR = 150, MOST = 4;                           // who cheers: how far off (its pixels), and how many
 const GOLD = ['#FFF3B0', '#FFD84A', '#FFFFFF'];
 const STEAM = ['#FFFFFF', '#E3E8F5'];
+const ROUND = COLS + 6;                               // a glint runs over its columns and is away for a moment
 
 // All it has, over ms: shaking harder and harder, the glint in its fill quicker and quicker.
 export async function push(g, q, ms) {
@@ -34,8 +35,8 @@ export async function push(g, q, ms) {
   me.moving = true;
   await animate(ms, g, t => {
     const now = clockNow();
-    run += (now - last) * lerp(0.03, 0.14, t); last = now;
-    q.glint = Math.floor(run) % 40;
+    run += (now - last) * lerp(0.013, 0.06, t); last = now;
+    q.glint = Math.floor(run) % ROUND;
     strain(me, t);
     me.x = x + (t > 0.25 && Math.floor(now / 45) % 2 ? 1 : -1) * Math.round(t * 0.5 * me.s) * (t > 0.25 ? 1 : 0);
   });
@@ -56,7 +57,7 @@ async function notYet(g) {
     // Nothing.
     strain(me, 0); setShape(me, 'normal', 'front');
     p.legs = 'stand'; p.eyes = 'wide'; p.variant = 'oh';
-    for (const side of [-1, 1]) fx.burst(me.x + side * 10 * me.s, me.y - 12 * me.s, me.s, STEAM, 5, 5, -8, 520);
+    for (const side of [-1, 1]) fx.burst(me.x + side * 6 * me.s, me.y - 9 * me.s, me.s, STEAM, 5, 5, -8, 520);
     await wait(700, g);
     p.eyes = 'left'; p.variant = 'flat';
     await wait(900, g);
@@ -84,8 +85,8 @@ export async function atLast([g, ...others]) {
     q.pct = 100;
     setShape(me, 'stretch', 'front');
     p.legs = 'stand'; p.variant = 'grin';
-    fx.burst(me.x, me.y - 8 * s, s, GOLD, 26, 20, 0, 620);
-    for (const [c, r] of [[-15, 15], [15, 16], [0, 21]]) fx.star(me.x + c * s, me.y - r * s, 700);
+    fx.burst(me.x, me.y - 5 * s, s, GOLD, 26, 20, 0, 620);
+    for (const [c, r] of [[-9, 12], [9, 13], [0, 18]]) fx.star(me.x + c * s, me.y - r * s, 700);
     confetti(me.x, me.y - 13 * s, s, 34);
     for (const o of here()) o.me.pose.eyes = 'wide';
     // Everyone jumps for joy, and it does, too.
@@ -94,7 +95,7 @@ export async function atLast([g, ...others]) {
     if (!isCurrent(g)) return;
     confetti(me.x, me.y - 13 * s, s, 22);
     p.eyes = 'closed';
-    await animate(1300, g, t => { me.bob = -Math.abs(Math.sin(t * Math.PI * 2)) * s; q.glint = Math.floor(t * 80) % 40; });
+    await animate(1300, g, t => { me.bob = -Math.abs(Math.sin(t * Math.PI * 2)) * s; q.glint = Math.floor(t * 2 * ROUND) % ROUND; });
     me.bob = 0; q.glint = 0;
     p.eyes = 'center';
     await say(g, 'Part 1 of 38 is done!', 1700);

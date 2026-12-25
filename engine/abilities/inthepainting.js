@@ -9,7 +9,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { skyProp, scream } from './skywaves.js';
 
-const W = 15, TOP = 27, LOW = 2;       // the picture: from its middle to its sides, up and down (its pixels)
+const W = 14, TOP = 23, LOW = 2;       // the picture: from its middle to its sides, up and down (its pixels)
 const GOLD = ['#FFE58A', '#E9B93C', '#B98420', '#8A5E14'], DARK = '#1F2536';
 
 // The picture in its frame: down (0: still above the screen, 1: in its place), rot (how crooked it hangs), near (how close the two
@@ -17,7 +17,7 @@ const GOLD = ['#FFE58A', '#E9B93C', '#B98420', '#8A5E14'], DARK = '#1F2536';
 function picture(me) {
   const o = { kind: 'framedpicture', owner: me, down: 0, rot: 0, near: 0, alpha: 1, out: 0 };
   // (The sky is its own prop elsewhere; here it's a part of the picture.)
-  const sky = skyProp(me, { wide: W, tall: 15, at: () => ({ x: 0, y: -19 * me.s }), edge: false });
+  const sky = skyProp(me, { wide: W, tall: 14, at: () => ({ x: 0, y: -16 * me.s }), edge: false });
   props.delete(sky);
   o.sky = sky; sky.big = 1;
   const y0 = () => me.y - (1 - o.down) * (me.y + 8 * me.s);
@@ -29,12 +29,12 @@ function picture(me) {
     sky.draw(now);
     // The fjord, a hill, and the bridge that runs back to the left.
     const t = now / 900;
-    for (let r = 0; r < 8; r++) { const l = 2 + Math.round(1.6 * Math.sin(r * 0.9 + t)) - r; box(ctx, s, l, -16 + r, W - l, 1, ['#3E6AA3', '#2C4F86', '#5C89BD'][(r + Math.floor(t)) % 3]); }
-    for (let r = 0; r < 14; r++) box(ctx, s, -W, -14 + r, 9 + Math.round(r * 1.75), 1, r % 3 ? '#8A5A34' : '#6B4226');
-    for (let r = 0; r < 14; r++) { const c = -W + 9 + Math.round(r * 1.75); box(ctx, s, c, -16 + r, 2, 1, '#4A2C1A'); if (r % 4 === 1) box(ctx, s, c, -16 + r, 1, 4, '#4A2C1A'); }
+    for (let r = 0; r < 7; r++) { const l = 2 + Math.round(1.6 * Math.sin(r * 0.9 + t)) - r; box(ctx, s, l, -14 + r, W - l, 1, ['#3E6AA3', '#2C4F86', '#5C89BD'][(r + Math.floor(t)) % 3]); }
+    for (let r = 0; r < 12; r++) box(ctx, s, -W, -12 + r, 8 + Math.round(r * 1.75), 1, r % 3 ? '#8A5A34' : '#6B4226');
+    for (let r = 0; r < 12; r++) { const c = -W + 8 + Math.round(r * 1.75); box(ctx, s, c, -14 + r, 2, 1, '#4A2C1A'); if (r % 4 === 1) box(ctx, s, c, -14 + r, 1, 4, '#4A2C1A'); }
     // The two at the back.
-    const k = o.near, h = Math.round(lerp(5, 9, k)), y = Math.round(lerp(-12, -7, k));
-    for (const [c, d] of [[-13, 0], [-9.5, 0.7]]) {
+    const k = o.near, h = Math.round(lerp(5, 8, k)), y = Math.round(lerp(-10, -6, k));
+    for (const [c, d] of [[-12.5, 0], [-9, 0.7]]) {
       const x = c + (k > 0 && k < 1 ? 0.3 * Math.sin(clockNow() / 70 + d) : 0), w = k > 0.5 ? 3 : 2;
       box(ctx, s, x, y - h + 2, w, h - 2, DARK); box(ctx, s, x, y - h, w, 2, '#E3C08F'); box(ctx, s, x - 0.5, y - h - 0.6, w + 1, 1, DARK); box(ctx, s, x + 0.2, y - h - 1.8, w - 0.4, 1.4, DARK);
       if (k > 0.5) box(ctx, s, x + 1.6, y - h + 0.7, 0.8, 0.8, DARK);
@@ -69,7 +69,7 @@ export default {
       o = picture(me);
       await animate(560, g, t => { o.down = t < 0.72 ? (t / 0.72) ** 2 : 1 - 0.05 * Math.sin((t - 0.72) / 0.28 * Math.PI); });
       o.down = 1;
-      for (const d of [-1, 1]) fx.puff(me.x + d * 14 * s, me.y - 2 * s, s);
+      for (const d of [-1, 1]) fx.puff(me.x + d * 13 * s, me.y - 2 * s, s);
       pulse(me, 'squash');
       p.eyes = 'left'; await wait(280, g); p.eyes = 'right'; await wait(280, g);
       // Then it knows what to do.

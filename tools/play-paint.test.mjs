@@ -12,7 +12,7 @@ import { same } from '../engine/made-source.js';
 import { LIMBS } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
 import { colorOf } from '../engine/pixels.js';
-import { paintPictures, whichSquares } from '../engine/play-paint.js';
+import { paintPictures } from '../engine/play-paint.js';
 import { shapeIn } from '../engine/play-pictures.js';
 import { isPicture } from '../engine/plays-here.js';
 import { buildCompanion } from '../engine/rig.js';
@@ -160,28 +160,6 @@ test('where a row was left out so that it comes down, all above it goes along an
   const source = dressed(ghost, ({ key, paint }) => { if (key === 'front') { paint((_, r) => r === 6, SLEEVE); paint((c, r) => r === 1 && c < 3, SOCK); } }), { design } = made(begun(source, 'breathe', 'idle', 'front')), rest = shown(design, ID, 'front'), [, down] = pictures(design);
   assert.deepEqual(column(down, SOCK), column(moved(rest, [0, 1]), SOCK));
   assert.equal(count(down, SLEEVE), count(rest, SLEEVE), 'the stripe is whole');
-});
-
-test('which square at rest each one of a picture is, for one who changes pictures', () => {
-  const { design } = made(begun(person, 'hop', 'idle', 'front')), rest = shown(design, 'original', 'front'), all = whichSquares(design), was = new Map(pictures(design, 'original').map((one, i) => [playOf(design).steps[i][0], one]));
-  assert.deepEqual(all.map(({ name }) => name).sort(), [...was.keys()].sort());
-  // (corner: where the first square of a picture lies, counted as those at rest.)
-  const inPicture = ({ corner: [c, r], w }, i) => `${c + i % w},${r + Math.floor(i / w)}`;
-  for (const one of all) {
-    const { name } = one, its = was.get(name);
-    assert.deepEqual([one.view, one.ways.length], ['front', 1], name);
-    const known = one.ways[0].flatMap((those, i) => (those ? [[inPicture(one, i), those]] : []));
-    assert.equal(known.length, its.size, `${name}: each square of it, and nothing else`);
-    for (const [at, those] of known) assert.deepEqual(those.map(({ c, r }) => rest.get(`${c},${r}`)), [its.get(at)], `${name}, ${at}`);
-  }
-  // At its highest each is the one two rows lower, and a companion with no animation of its own has none.
-  const highest = all.find(({ name }) => name === playOf(design).steps[3][0]);
-  assert.ok(highest.ways[0].every((those, i) => !those || inPicture(highest, i) === `${those[0].c},${those[0].r - 2}`));
-  assert.deepEqual(whichSquares(bare(person)), []);
-  // Of four rows that are alike one was left out: as many ways, and each has another one that isn't there.
-  const rows = ['.BBBB.', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'BBBBBB', 'BBBBBB', 'BBBBBB'], plain = drawing(rows, { eyes: marked([1, 2, 1, 2], [4, 2, 4, 2]) });
-  const [{ ways }] = whichSquares(made({ ...plain, plays: [flat('idle', [['......', ...rows.toSpliced(4, 1)]])], picks: { idle: [playId(1)] } }).design);
-  assert.equal(new Set(ways.map(its => [...new Set(its.flatMap(those => (those ? those.map(({ r }) => r) : [])))].sort((a, b) => a - b).join())).size, 4);
 });
 
 test('nothing is said twice: a skin with nothing painted is as without animations, and one that is painted is worked out once', () => {

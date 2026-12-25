@@ -65,7 +65,7 @@ export function smoke(me, strength = 1) {
 // flying up out of its top.
 export async function flare(g, ms = 900, power = 1) {
   const me = g.me, s = me.s, [hot, warm] = lightColors(me);
-  const glow = glowProp(me, { power: 0, r: 11, pulse: 0.08, at: () => faceOf(me), colors: [hot, warm] });
+  const glow = glowProp(me, { power: 0, r: 9, pulse: 0.08, at: () => faceOf(me), colors: [hot, warm] });
   for (let k = 0; k < 7; k++) {
     const q = wickOf(me);
     fx.emit({ kind: 'square', x: q.x + rand(-3, 3) * s, y: q.y, vx: rand(-6, 6) * s, vy: -rand(12, 24) * s, g: 18 * s,

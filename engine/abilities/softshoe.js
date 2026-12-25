@@ -32,7 +32,7 @@ kkk
 const HAT = sprite('.kkkk.\n.kkkk.\n.kkkk.\n.rrrr.\nkkkkkk', { k: '#1D1D22', r: '#D8344A' }, -3, -4);
 
 // (Shorter for a short one, so it doesn't go into the ground: `long` of its pixels.)
-const longFor = tall => Math.max(3, Math.min(9, Math.round(tall * 0.65)));
+const longFor = tall => Math.max(3, Math.min(9, Math.round(tall * 0.41)));
 function caneProp(me, long) {
   const px = CANE.filter(([, r]) => r < long - 1 || r === 8).map(([c, r, t]) => [c, r === 8 ? long - 1 : r, t]);
   const cane = { kind: 'cane', owner: me, rot: 0, at: null, drawFront(now) {
@@ -72,7 +72,7 @@ export default {
       me.outfit = { ...me.outfit, head: 'tophat' };
       fx.star(me.x + 3 * s, me.y - (tall + 1) * s, 380);
       cane = caneProp(me, long);
-      Object.assign(p, { armL: 'side', armR: 0.55, eyes: 'center' });
+      Object.assign(p, { armL: 'side', armR: 1, eyes: 'center' });
       pulse(me, 'squash');
       await wait(320, g);
       let k = 0;

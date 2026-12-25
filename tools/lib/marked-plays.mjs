@@ -3,8 +3,7 @@
 //   marked(file, version)      the same file with a few squares of each picture in a color that nothing else has. Another version is
 //                              the same animation with other pictures. (Where a file has no room for so many colors, the last
 //                              pictures share one.)
-//   markedMoments(design, version)   one for each moment it has: { walk | fly, sleep, attack, idle }. (Without a dance: nothing here
-//                              makes one dance)
+//   markedMoments(design, version)   one for each moment it has: { walk | fly, sleep, attack, idle }
 //   picksOf(files)             { walk: id, … } of those that are picked for a moment
 //   stand(ids, run, options)   a runtime with these on the floor, nobody doing anything by itself. run gets the live runtime with:
 //     seen(id)                 the pictures on the canvas now, ['walk 1.0', …]: the moment, the version and the number of the picture
@@ -41,7 +40,7 @@ export function marked(file, version = 1) {
   if (!got || got.left) throw new Error(`${play.name}: not a clean file`);
   return { colors: got.colors, follows: got.follows, on: got.on, play: got.play };
 }
-export const markedMoments = (design, version = 1) => Object.fromEntries(Object.entries(momentsOf(design)).filter(([as]) => as !== 'dance').map(([as, file]) => [as, marked(file, version)]));
+export const markedMoments = (design, version = 1) => Object.fromEntries(Object.entries(momentsOf(design)).map(([as, file]) => [as, marked(file, version)]));
 export const picksOf = files => Object.fromEntries(Object.values(files).filter(({ play }) => play.as !== 'idle').map(({ play }) => [play.as, play.id]));
 export const renamed = (file, name = `${file.play.name} again`) => ({ ...file, play: { ...file.play, name } });
 

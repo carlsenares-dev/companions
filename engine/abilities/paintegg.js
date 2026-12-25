@@ -18,7 +18,7 @@ import { eggLook, lyingEgg, hatch, HATCH, goldSparkle, shellColors } from './pai
 import { hopPose } from './bunnyhop.js';
 import { restingX } from './anybody.js';
 
-const GAP = 13;                  // from its middle to the egg's, its pixels (more for a wide one)
+const GAP = 10;                  // from its middle to the egg's, its pixels (more for a wide one)
 const STROKES = 9;
 const HATCHES = 0.28;            // how often the egg hatches
 
@@ -89,7 +89,7 @@ export async function paintEgg(g, { hatches = chance(HATCHES) } = {}) {
     if (look.pattern === 'golden') goldSparkle(egg.x, egg.y - 4 * s, s);
     await wait(500, g);
     me.pose.eyes = 'closed';
-    fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 18 * s) - s, s);
+    fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 14 * s) - s, s);
     await wait(700, g);
     me.pose.eyes = dir > 0 ? 'right' : 'left';
     egg.owner = egg;                                         // it's left lying there
@@ -105,7 +105,7 @@ export async function paintEgg(g, { hatches = chance(HATCHES) } = {}) {
     pulse(me, 'stretch');
     await wait(900, g);
     me.pose.eyes = 'closed';
-    for (let k = 0; k < 2; k++) { fx.heart(me.x + rand(-3, 3) * s, (me.bbox ? me.bbox.t : me.y - 18 * s) - s, s); await wait(260, g); }
+    for (let k = 0; k < 2; k++) { fx.heart(me.x + rand(-3, 3) * s, (me.bbox ? me.bbox.t : me.y - 14 * s) - s, s); await wait(260, g); }
     me.pose.eyes = egg.away > 0 ? 'right' : 'left';                 // watches it go
     await wait(clamp(HATCH - 3300, 600, 1600), g);
   } finally {

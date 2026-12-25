@@ -184,7 +184,7 @@ test('an animation: what each moment needs', () => {
   const of = (as, more) => { const { back, times, ...rest } = ANIMATION.play; return { ...rest, as, pictures: pictures(100, 100), ...more }; };
   const keeps = (as, more, what = `${as} ${JSON.stringify(more).slice(0, 90)}`) => whole(cleanPlay(of(as, more), ANIMATION.colors), 'play', of(as, more), what);
   const refuses = (as, more, what = `${as} ${JSON.stringify(more).slice(0, 90)}`) => assert.equal(cleanPlay(of(as, more), ANIMATION.colors), null, what);
-  const NEEDS = { walk: { stride: 3 }, fly: {}, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, dance: {} };
+  const NEEDS = { walk: { stride: 3 }, fly: {}, sleep: {}, attack: { hit: 1 }, idle: { times: 1 } };
   for (const [as, more] of Object.entries(NEEDS)) {
     for (const view of ['front', 'side']) { keeps(as, { ...more, view }); keeps(as, { ...more, view, back: true }); }
     const least = as === 'walk' || as === 'fly' ? 2 : 1, long = n => pictures(...Array(n).fill(80));
@@ -195,7 +195,7 @@ test('an animation: what each moment needs', () => {
     // A number that belongs to another moment is left out, right or wrong.
     for (const [key, value] of [['stride', 3], ['times', 1], ['hit', 0], ['stride', 'x']]) if (!Object.hasOwn(more, key)) without(cleanPlay(of(as, { ...more, [key]: value }), ANIMATION.colors), 'play', of(as, more), `${key} of a ${as}`);
   }
-  for (const as of [...NOT.text, 'hop', 'Idle', 'Dance', 'dance.bounce', 'travel', ['idle'], ['dance'], ...EVERYWHERE]) refuses(as, { times: 1, stride: 3, hit: 0 });
+  for (const as of [...NOT.text, 'hop', 'Idle', 'travel', ['idle'], ...EVERYWHERE]) refuses(as, { times: 1, stride: 3, hit: 0 });
   for (const view of [...NOT.text, 'left', 'back', 'Front', ['front'], ...EVERYWHERE]) refuses('sleep', { view });
   const WRONG = [undefined, null, '3', [3], {}, true, NaN, json('1e999'), json('-1e999'), -3];
   for (const stride of [2, 2.5, 96]) keeps('walk', { stride });
@@ -224,10 +224,6 @@ test('an animation: how long it takes, with the way back', () => {
   assert.ok(attack(true, 5000, 5000)); assert.equal(attack(true, 5000, 80, 5000), null);
   assert.ok(attack(undefined, 5000, 4920, 80)); assert.equal(attack(undefined, 5000, 4921, 80), null);
   assert.ok(attack(true, 2500, 2500, 2500)); assert.equal(attack(true, 2500, 2501, 2500), null); assert.ok(attack(undefined, 2500, 2501, 2500));
-  // A dance: 8 s.
-  const dance = (back, ...ms) => { const { times, ...rest } = ANIMATION.play; return cleanPlay({ ...rest, as: 'dance', back, pictures: pictures(...ms) }, ANIMATION.colors); };
-  assert.ok(dance(undefined, 80)); assert.ok(dance(undefined, 4000, 4000)); assert.equal(dance(undefined, 4000, 4001), null);
-  assert.ok(dance(true, 2000, 2000, 2000)); assert.equal(dance(true, 2000, 2001, 2000), null); assert.ok(dance(undefined, 2000, 2001, 2000));
   // The others can take as long as their pictures do.
   const { times, ...rest } = ANIMATION.play;
   assert.ok(cleanPlay({ ...rest, as: 'sleep', pictures: pictures(...Array(24).fill(5000)) }, ANIMATION.colors));
@@ -293,7 +289,7 @@ test('the pictures go with the drawing their file brings along, or the file is r
   const file = (as, [w, h], [wide, high], view = 'front') => cleanAnimation(fileWith({ on: { view, palette: { G: '#3f8f6b' }, art: rows(wide, high, 'G') }, follows: {}, play: { id: ANIMATION.play.id, name: 'Up', as, view,
     ...({ walk: { stride: 3 }, idle: { times: 1 }, attack: { hit: 1 } }[as]), pictures: [{ art: rows(w, h, 'a'), ms: 100 }, { art: rows(w, h, 'b'), ms: 100 }] } }));
   // As wide in odd or even: the middle column stays the middle of the feet. How high they are doesn't matter.
-  for (const as of ['walk', 'sleep', 'attack', 'idle', 'dance']) for (const view of ['front', 'side']) {
+  for (const as of ['walk', 'sleep', 'attack', 'idle']) for (const view of ['front', 'side']) {
     for (const [size, main] of [[[6, 5], [6, 5]], [[1, 1], [47, 48]], [[48, 48], [2, 1]], [[8, 3], [6, 9]]]) assert.equal(file(as, size, main, view)?.left, false, `${as} ${size} on ${main}`);
     for (const [size, main] of [[[5, 5], [6, 5]], [[6, 5], [5, 5]], [[1, 1], [48, 48]], [[48, 1], [1, 1]]]) assert.equal(file(as, size, main, view), null, `${as} ${size} on ${main}`);
   }
@@ -351,7 +347,7 @@ test('the largest files take no time', () => {
 
 // ---------- files changed by chance ----------
 const VALUES = ['null', '0', '-0', '1', '1.5', '2', '79', '80', '1e999', '-1e999', '""', '"x"', '"W"', '"."', '"#112233"', '"#11223344"', '"__proto__"', '"constructor"', '"\\u202Ex"', '"\\ud800"', '[]', '{}', 'true', 'false', '[null]', '["WW"]', '["aa","aa"]', '{"on":["WW"],"ink":["a."]}', '{"on":["W."],"ink":["aa"]}',
-  '{"on":["WW"],"plain":true}', '{"length":2}', '"front"', '"side"', '"walk"', '"fly"', '"sleep"', '"attack"', '"idle"', '"dance"', '"my-000000000000"'];
+  '{"on":["WW"],"plain":true}', '{"length":2}', '"front"', '"side"', '"walk"', '"fly"', '"sleep"', '"attack"', '"idle"', '"my-000000000000"'];
 const KEYS = ['__proto__', 'constructor', 'toString', 'arm', 'leg', 'leg.1', 'leg.01', 'tail.sit', 'behind.0', 'front', 'side', 'left', 'left.a', 'front@2x1', 'a', 'W', 'z', '\u0394', 'arms', 'on', 'ink', 'plain', 'from', 'stride', 'times', 'hit', 'back', 'head', 'for', 'name', '0', '7', 'more'];
 function changed(file, random) {
   const pick = list => list[Math.floor(random() * list.length)], places = [];
@@ -383,12 +379,10 @@ function rightAnimation({ colors, follows, on, play }) {
   for (const [key, color] of Object.entries(colors)) assert.ok(solid(color) && key.length === 1);
   for (const [from, to] of Object.entries(follows)) assert.ok(Object.hasOwn(colors, from) && typeof to === 'string' && Object.hasOwn(on.palette, to));
   only(on, ['view', 'palette', 'art']); grid(on.art, ch => Object.hasOwn(on.palette, ch)); assert.equal(on.view, play.view);
-  only(play, ['id', 'name', 'as', 'view', 'pictures', ...{ walk: ['stride'], idle: ['times'], attack: ['hit'], fly: [], sleep: [], dance: [] }[play.as]], ['back']);
+  only(play, ['id', 'name', 'as', 'view', 'pictures', ...{ walk: ['stride'], idle: ['times'], attack: ['hit'], fly: [], sleep: [] }[play.as]], ['back']);
   assert.ok(isId(play.id) && ['front', 'side'].includes(play.view) && [undefined, true].includes(play.back));
   for (const picture of play.pictures) { only(picture, ['art', 'ms'], ['head']); grid(picture.art, ch => Object.hasOwn(colors, ch)); assert.ok(Number.isInteger(picture.ms) && picture.ms >= 80 && picture.ms <= 5000); assert.deepEqual([picture.art.length, picture.art[0].length], [play.pictures[0].art.length, play.pictures[0].art[0].length]); }
   assert.ok(play.pictures.length <= 24 && (play.as !== 'attack' || (play.hit >= 0 && play.hit < play.pictures.length)) && (play.as !== 'walk' || (play.stride >= 2 && play.stride <= 96)));
-  const once = play.pictures.map(({ ms }) => ms), round = [...once, ...(play.back ? once.slice(1, -1) : [])].reduce((sum, ms) => sum + ms, 0) * (play.times ?? 1);
-  assert.ok(round <= ({ idle: 20000, attack: 10000, dance: 8000 }[play.as] ?? Infinity), `${play.as}: ${round} ms`);
 }
 const objectsIn = (value, all = new Set()) => { if (value && typeof value === 'object') { all.add(value); Object.values(value).forEach(v => objectsIn(v, all)); } return all; };
 const freeze = value => { for (const one of objectsIn(value)) Object.freeze(one); return value; };

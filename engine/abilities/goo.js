@@ -1,7 +1,7 @@
 // What a blob of goo needs for its moves (Dollop): melting into a puddle and welling up again, drops
 // and bubbles of its own goo, and the lost things it carries about in its tummy. Not an ability itself.
 //
-// Its tummy is a window of 7 x 5 cells in its drawing, a letter each; pose.swap draws a thing into
+// Its tummy is a window of 7 x 4 cells in its drawing, a letter each; pose.swap draws a thing into
 // them, so it stays in there in every look and through everything it does. show(me, 'key') puts a
 // thing in, findOf(me) is what's in there, thingProp(me, name) the thing on its own, out in the
 // world, in the same letters, so it's the same drawing.
@@ -14,18 +14,18 @@ import { clockNow } from '../clock.js';
 import * as fx from '../particles.js';
 
 // The tummy's cells, as in its design (the same letters, row by row).
-const CELLS = ['0123456', '789ABCD', 'EFHIJKL', 'MNOPQRS', 'UVXZΑΒΓ'];
+const CELLS = ['0123456', '789ABCD', 'EFHIJKL', 'MNOPQRS'];
 const EMPTY = '.......';
 
 // The lost things, in letters of its palette.
 export const FINDS = {
-  duck: ['..yy...', '.oey...', '..yy..y', '.yyyyyy', '..yyyd.'],
-  key: ['.yy....', 'y..y...', 'y..yyyy', '.yy.d.d', EMPTY],
-  button: ['..ccc..', '.cwcwc.', '.ccccc.', '.cwcwc.', '..qqq..'],
-  sock: ['...www.', '...aaa.', '...www.', '.aaaaa.', '.waaa..'],
-  bone: [EMPTY, 'bb...bb', 'rbbbbbr', 'br...br', EMPTY],
+  duck: [EMPTY, '..yy...', '.oey..y', '..yyyyd'],
+  key: [EMPTY, '.yy....', 'y..yyyy', '.yy.d.d'],
+  button: ['..ccc..', '.cwcwc.', '.cwcwc.', '..qqq..'],
+  sock: ['...www.', '...aaa.', '.aaaaa.', '.waaa..'],
+  bone: [EMPTY, 'bb...bb', 'rbbbbbr', 'br...br'],
 };
-const NONE = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY];
+const NONE = [EMPTY, EMPTY, EMPTY, EMPTY];
 
 export const findOf = me => me.find ?? 'duck';           // (the duck is in its drawing)
 export function show(me, name) {
@@ -35,8 +35,8 @@ export function show(me, name) {
 }
 
 // Where its tummy and its mouth are on screen.
-export const tummy = me => pointOf(me, [me.view === 'side' ? 6 : 7, 10]);
-export const mouth = me => pointOf(me, [me.view === 'side' ? 13 : 6.5, 7]);
+export const tummy = me => pointOf(me, [me.view === 'side' ? 5 : 6, 9]);
+export const mouth = me => pointOf(me, [me.view === 'side' ? 9 : 5.5, 6]);
 
 // A thing on its own: (x, y) is the middle of its bottom.
 export function thingProp(me, name, at) {
@@ -53,9 +53,9 @@ export function setSize(me, bw, bh) {
   me.shape = { bw: Math.round(bw), bh: Math.round(bh), leg: 0 };
   me.target = { ...me.shape, view: me.view, face: me.face };
 }
-// As a puddle and as itself: the slime is 17 by 15 and a puddle of 22 by 6, anybody else the same in proportion.
-const sizes = me => { const { bw, bh } = me.shapes.normal; return { full: [bw, bh], flat: [bw * 22 / 17, Math.max(2, bh * 6 / 15)] }; };
-const low = (me, h) => h < me.shapes.normal.bh * 9.5 / 15;       // so flat that it's a puddle
+// As a puddle and as itself: the slime is 13 by 12 and a puddle of 17 by 5, anybody else the same in proportion.
+const sizes = me => { const { bw, bh } = me.shapes.normal; return { full: [bw, bh], flat: [bw * 17 / 13, Math.max(2, bh * 5 / 12)] }; };
+const low = (me, h) => h < me.shapes.normal.bh * 7.6 / 12;       // so flat that it's a puddle
 const between = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 
 // Down into a puddle: it sags, wider and flatter, until it lies there with its eyes on top.
