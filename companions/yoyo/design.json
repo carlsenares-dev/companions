@@ -32,7 +32,6 @@
       "s": "#1F7F80"
     },
     "main": "R",
-    "clothesRow": 9,
     "eyes": { "style": "bead", "at": [[3, 4], [7, 4]], "iris": "#3A2226" },
     "arms": {
       "style": "block",

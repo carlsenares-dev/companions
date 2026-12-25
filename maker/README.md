@@ -25,6 +25,7 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `arms.js` | two arms, each by itself: `apart` takes a design's arms apart, `together` writes them as the design says them, `alone` leaves one, `asideOf` gives ready ones as the side view has them, `paired` puts two that are alone together, `turnedOver` puts each on the other side |
 | `shapes.json` | the shapes somebody can start from in the pixel editor (below) |
 | `arrow.js` | the mouse pointer, drawn: for the pictures and the preview of a companion that plays with one |
+| `stage*`, `scene*`, `frame-link.js` | moving companions in a frame of their own: the editor's preview ([`STAGE.md`](STAGE.md)) and the menu's big picture ([`SCENE.md`](SCENE.md)) |
 | `editor/` | the pixel editor itself, the screen (below) |
 | `companions.js` | `createMade`: what a menu does with a person's companions, from a file to one on screen |
 | `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |

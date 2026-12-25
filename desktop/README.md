@@ -56,13 +56,12 @@ name). `{ "version": 1, "values": { ... } }`, strings under string keys: the run
 (`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
-`desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
-once: On macOS, The offer), per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
+`desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
+`desktop.axOffered`, per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
 once the switch is used), and where companions go: `desktop.places.icons`,
 `desktop.places.taskbar`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off), `desktop.apps.off` (the
 apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
-web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
+web page somebody switched on, and off, lists like it; for one in neither it goes by what draws the page, `Engine::pages_on`) and `desktop.apps.seen` (the apps
 companions have been in, and apps that show web content once their window was in front, `{ "app",
 "name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
 What companions stand on). A damaged file is kept as `settings.corrupt.json` (one from a
@@ -504,27 +503,17 @@ Known limits of what is kept:
   this once. Companions only look at where things are on screen, never at what they say." Its
   Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
   doesn't show it (on macOS 26 it comes once per run of the app), System Settings opens at the
-  Accessibility list instead, where Companions is listed. After a press the row
+  Accessibility list instead, where Companions is listed, switched off. After a press the row
   says where to switch it on and its button opens System Settings there. Once allowed, the
   section shows its switches and apps (What companions stand on, below), and the row under them
   says On, with a link to change it in System Settings. It follows the permission within a second
   or two, no restart.
-- **A permission that is lost.** macOS ties the permission to how the app was signed when it was given. Of a copy signed
-  in another way the list goes on showing Companions as switched on, though it isn't trusted, and macOS shows no dialog,
-  since there is an entry. So where the permission was given before (`desktop.axGiven`), and after a press that brought no
-  dialog, the row says: "In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on
-  there already, take it off the list with − and add it again with +." The app can't tell an entry that is switched off from
-  one that doesn't count (that would take reading macOS's own files), so the text holds for both. In that state the
-  first press still asks macOS, which shows its dialog and lists Companions again where the entry is gone.
 - **The offer.** Once, after the companions have been on screen three minutes (so the first-start
   hint is long over), when someone is at the computer and while the permission isn't given, a
   companion on the primary monitor says "I can sit on your icons and text. Click me!". A click on
   it while it says so (and a moment after) opens the settings window at that row, pointed out.
-  It comes once (`desktop.axOffered`); the row stays. If the app quits before its moment, it comes three minutes into the
-  next start. Where the permission was given before, or Allow… was pressed, and it isn't there, a companion says "I can't
-  sit on your icons and text. Click me!" at the same moment of a start: once, and again only for the next loss, after it
-  was given in between. Not in the run in which Allow… was pressed. A setting saved by a version up to 0.1.5 doesn't tell
-  whether Allow… was pressed or a companion only offered it: then it is said once, too.
+  It comes once: never again after it was said or Allow… was pressed (`desktop.axOffered`); the
+  row stays. If the app quits before its moment, it comes three minutes into the next start.
 - **Trying it without the permission.** A copy started from a terminal has the terminal's
   permission (the row says On), so build a bundle with an identifier of its own (`npx tauri build
   --debug --bundles app --no-sign --config '{"identifier":"io.github.ares-empire.companions.dev"}'`)
@@ -703,7 +692,7 @@ show up within a fraction of a second after a window opens or its text scrolls. 
 the same read of a window as its boxes, so they cost no extra calls; they are looked at again
 with the boxes (every 6 s for the window in front, 20 s for those behind, and when a window
 changes size). So when a list scrolls in an ordinary window, whoever stands in it stays where it was for up
-to 6 or 20 s (a known limit). A web page is read on its own schedule (Pages, app by app, below).
+to 6 or 20 s (a known limit). A web page switched on is read on its own schedule (Pages, app by app, below).
 
 **Which size counts.** Places are measured for the smallest companion on screen, never smaller than size 3
 (`AppsControl::set_size`), and each says how much room it has: a larger one goes on its own only where all of it
@@ -777,7 +766,7 @@ they cover something** (the lines by hand, above), and under them a
 switch for every app companions have been in, by its name and with its icon, most recently seen
 first. The list remembers apps after they close, so an app can be switched off before it opens
 again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off
-and every app whose page somebody switched on or off. An app is told by its program (`notepad.exe`, without case;
+and every app whose page is switched on. An app is told by its program (`notepad.exe`, without case;
 on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
 go together; the ends of lines of text have no switch of their own (the apps that have them, Notepad
 and Word, are mostly text). What is switched off is not read at all: an app's windows are passed
@@ -790,14 +779,15 @@ permission, so until it is given the section is only the switch for icons and wi
 the permission (On macOS, Icons and text, above); the other switches and the apps show once it is given.
 
 **Pages, app by app.** An app that shows web content is listed once its window was in front, even
-before companions have been in it, with a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
-chose for an app stays, on or off), and the line "Reading its page makes it use more memory and processor time until you restart it: a little,
+before companions have been in it, with a switch for its page that is **off until switched on** (on a Mac
+the pages WebKit draws, in Safari and in apps like Mail, are on until switched off: `Engine::pages_on`) and
+the line "Reading its page makes it use more memory and processor time until you restart it: a little,
 or a lot if the page is huge." An app that is only its page (Discord, Teams) has that one switch; a browser keeps its own
 switch for its toolbar (its address bar works as before with its pages off) and gets a second one,
 "Its pages". The first call into a page makes the app build its accessibility tree, which it keeps
 until it quits; that is the cost the line states (What a page costs, below). With the switch off
 nothing goes into the page: the window is passed over as before (a browser's toolbar alone), so the
-app's accessibility stays off. While it is on, the page is read only while its window is the one in
+app's accessibility stays off. Switched on, the page is read only while its window is the one in
 front: its visible part (at most 300 elements, 200 ms), when its events say something changed, at
 most once a second, and every 10 s anyway (twice and three times as rarely on battery and with
 saver), never while it moves: scroll events again and again (one about every half a second while a
@@ -812,23 +802,23 @@ reading any of them turns on the whole program's accessibility, and they weren't
 **What the app reads.** It reads where controls are through Windows' accessibility interface (UI
 Automation): rectangles, what kind of control something is, and the positions of the visible lines
 of text. It never reads what is written in them: no text, no names, no values, and nothing of
-password fields (in a page the same: what kind of element, where, whether it is on
+password fields (in a page switched on the same: what kind of element, where, whether it is on
 screen or a password field, never its text). It looks only while a companion is on screen (not while
 paused, locked, asleep or with the display off), less often on battery, and leaves an app alone for
 a while when it answers slowly.
 
-**Out of reach.** Web content whose page is switched off (Pages, app by app, above): web pages,
+**Out of reach.** Web content whose page isn't switched on (Pages, app by app, above): web pages,
 apps made with Electron, and web content inside other apps (new Outlook, Teams, the Widgets
 board, apps built with WebView2 or CEF). A browser builds a page's accessibility tree for any
-client that reads it, which costs it memory and CPU for as long as it runs, so with the switch off
+client that reads it, which costs it memory and CPU for as long as it runs, so without the switch
 the app reads only Chrome's and Edge's own address bars, nothing in Firefox or Thunderbird (Gecko
 draws their toolbars too, so even reading those would turn on their accessibility; they have no
 switch), and nothing in a window it doesn't recognize, that holds a web view (its child windows'
 class names, old Internet Explorer views among them), or whose program runs WebView2: all told
 apart before any accessibility call. One case it can only stop after the fact: an app that draws
 web content without a window of its own for it and without running WebView2 itself; its first
-read meets the page's elements, and that window is then never read again (but its page, while
-that is on). Windows Terminal's text (it reports its rows as wide as the window, so where
+read meets the page's elements, and that window is then never read again (but its page, once
+switched on). Windows Terminal's text (it reports its rows as wide as the window, so where
 the text ends can't be told without reading it), tabs in title bars (they are the window's top,
 where companions already stand), the taskbar's app buttons, windows of apps running as
 administrator, and the Start menu.
@@ -838,7 +828,7 @@ window open): about 0.3 to 0.5 % of a core for the app itself, with the
 companions held still so only the looking differs; about 10 MB of memory; nothing while nobody
 is on screen (0.9 % in all, as without it). An app being read costs that app a little: Notepad
 0.4 to 4 % (1 to 4 more while it scrolls), Windows Terminal 0.3 %, Explorer up to 1 %, Chrome
-about nothing while its pages are switched off (its memory stays the same). Calls go to apps 5 to
+about nothing (its pages stay unread: its memory stays the same). Calls go to apps 5 to
 11 times in 10 s (2 to 3 on battery), the foreground window first; a new window's spots come
 within about 25 ms, a scrolled text's within a few hundred milliseconds. The other free edges
 cost nothing more: they come from the same read (measured with Explorer, Settings, Paint,
@@ -895,7 +885,7 @@ a thumbnail of Stage Manager's) has no places until both agree.
   up to two minutes; one that takes long to read is read at most every ten times as long.
 - **Chromium's pages** (Chrome, Edge, web apps they installed, and apps made with Electron, CEF or Qt, told by the helper
   app for pages in their bundle, however deep it lies; an app with too many folders to look through counts as one) are
-  read like WebKit's; of a window whose app has them switched off only the fields are read. Chromium tells nothing of its pages
+  off until switched on, and of their windows only the fields are read until then. Chromium tells nothing of its pages
   before somebody asks its application element for its role. While an app's switch is on, and only then, the reading asks
   that (`Looker::ask`): when its window in front was read and has no page in it, while a companion is on screen. Nothing
   is ever set in an app (`AXEnhancedUserInterface`, `AXManualAccessibility`), and no other call can ask an application
@@ -911,17 +901,6 @@ a thumbnail of Stage Manager's) has no places until both agree.
   five minutes stop by themselves, all but the last five. The cost for Chromium: 10 to 15 MB
   for a page with a list of 300 rows, 40 to 100 MB and 1 to 3 % of a core for one with 4,000; with five such tabs that
   were all in front once, 30 MB and about 330 MB.
-- **What reading a page adds** (a hidden Chrome for Testing 159 with one made-up page in front, a list with a search field
-  and a player's bar; the finder reading it with its pages on and off at the same time, 12 s for each part, two rounds, on
-  a Mac in use; Chrome's processes together, memory against what each had at its start, processor time in % of one core):
-
-  | Elements on the page | memory | quiet: off / on | something changes twice a second: off / on | scrolling: off / on | one read |
-  |---|---|---|---|---|---|
-  | 300 | nothing that shows | 0.2 to 0.3 / 0.3 to 0.7 | 1.4 to 1.6 / 2.1 to 2.3 | 1.7 / 1.9 to 2.0 | 10 to 35 ms |
-  | 3,000 | 6 to 14 MB | 0.2 / 0.4 to 0.6 | 1.5 to 3.1 / 2.3 to 3.7 | 2.3 to 4.1 / 2.5 to 4.4 | 12 to 58 ms, once 191 |
-  | 20,000 | 19 to 55 MB | 0.3 / 0.7 | 2.7 to 3.8 / 4.9 to 6.1 | 4.2 to 5.0 / 4.3 to 5.7 | 15 to 40 ms |
-
-  The first places in the page came 1.1 to 1.2 s after the finder first saw the window, however long the page.
 - **Not read** either: terminals (Warp has no geometry for its lines, Terminal's rows are as wide
   as the window), what the rows of lists and tables hold (they are only kept free), a Finder window's icons, and apps
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
@@ -943,7 +922,7 @@ a thumbnail of Stage Manager's) has no places until both agree.
   (20 to 30 ms of waiting on apps), 15 to 25 with only a full-screen terminal (the Dock's frame
   once a second, the window now and then); a window's first look takes 15 to 50 ms while the
   connection to its app is made. The apps read pay little: TextEdit 0.2 to 0.4 % of a core (0
-  without), Safari, and Chrome with its pages off, nothing that shows (their memory stays the same too), the Dock and
+  without), Safari and Chrome nothing that shows (their memory stays the same too), the Dock and
   Finder nothing that shows. A scrolled or typed text's seats come within about a tenth of a
   second.
 
@@ -1770,25 +1749,6 @@ doesn't allow is in it with the reason. Red is only an app or a script that brok
 to do so on a computer of your own, `tests/live/presses.mjs` says what is done, `tests/live/pressed.mjs` what the numbers mean, and
 `tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
 `tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
-
-### What an app made with Electron says about a screen reader
-
-Editors made with Electron ask it whether a screen reader is there (`app.accessibilitySupportEnabled`, and the event
-`accessibility-support-changed`) and work another way then. A measurement of what it answers while places are looked for in
-such an app's window: a small page of our own (`tests/live/electron/`) in the Electron that the newest VS Code has, which
-writes the answer down every second. For ten seconds nobody looks, then the app's own code does (the test
-`live_pages_off_on_and_off_again` in `src-tauri/src/system/tests.rs`), a minute with the page switched off, one with it on and
-one off again, and for ten more seconds nobody. By hand only:
-
-```sh
-gh workflow run soak.yml --ref <a branch with it> -f kind=electron [-f commit=<all 40 digits>] [-f system=windows]
-```
-
-The table in the run's summary has for each part how often Electron said yes and from when on, what it told of by itself, what
-Chromium had switched on (`app.getAccessibilitySupportFeatures()`), how many places the window had and how often its page was
-read. The answer is a result, never a failure: red is only a run in which the page wasn't read, or something broke.
-`tests/live/electron.mjs` runs it and says how to do so on a computer of your own, `tests/live/electron-said.mjs` makes the
-table, and `tests/live-electron.test.mjs` tests that and the job. Electron is downloaded for the run and is in no `package.json`.
 
 ## Layout
 

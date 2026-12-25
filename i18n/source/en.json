@@ -454,7 +454,6 @@
   "menu.access.on": "On",
   "menu.access.ask": "macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.",
   "menu.access.asked": "In System Settings, switch on Companions under Privacy & Security > Accessibility.",
-  "menu.access.again": "In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.",
   "menu.access.given": "Companions sit on icons, boxes and the ends of lines. They only look at where things are on screen, never at what they say.",
   "menu.access.allow": "Allow…",
   "menu.access.open": "Open System Settings…",
@@ -3508,6 +3507,5 @@
   "say.Click me for settings": "Click me for settings",
   "say.Find me by the clock, under ^": "Find me by the clock, under ^",
   "say.Find me up in the menu bar": "Find me up in the menu bar",
-  "say.I can sit on your icons and text. Click me!": "I can sit on your icons and text. Click me!",
-  "say.I can't sit on your icons and text. Click me!": "I can't sit on your icons and text. Click me!"
+  "say.I can sit on your icons and text. Click me!": "I can sit on your icons and text. Click me!"
 }

@@ -85,7 +85,6 @@
     "eyes": { "style": "bead", "w": 1, "h": 3, "at": [[0, 3], [2, 3], [5, 3], [7, 3], [10, 3], [12, 3]], "color": "#1B2A40" },
     "arms": { "style": "none", "row": 6 },
     "legs": { "style": "none", "length": 0 },
-    "clothesRow": 7,
     "head": { "cols": [5, 8], "top": 0 },
     "variants": {
       "nap": {

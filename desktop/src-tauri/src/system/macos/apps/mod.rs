@@ -861,7 +861,7 @@ impl Looker {
         self.page(w, front, still && !resized, cadence);
     }
 
-    /// Asks an app of Chromium's to tell of its pages: only while they are on, and when its
+    /// Asks an app of Chromium's to tell of its pages: only while they are switched on, and when its
     /// window in front was read and has none. (What nobody watches isn't looked at: `step`.)
     fn ask(&mut self, w: &AppWindow) {
         let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };

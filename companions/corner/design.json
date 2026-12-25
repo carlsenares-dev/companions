@@ -67,7 +67,6 @@
     "eyes": { "style": "block", "at": [[2, 4], [8, 4]], "w": 2, "look": "middle", "iris": "#2A1030", "lid": "@m", "color": "#2A1030", "wide": "awake" },
     "arms": { "style": "none", "row": 6 },
     "legs": { "style": "none", "length": 0 },
-    "clothesRow": 7,
     "head": { "cols": [2, 9], "top": 0 },
     "variants": {
       "awake": {

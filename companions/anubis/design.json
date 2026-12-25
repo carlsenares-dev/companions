@@ -79,7 +79,7 @@
       "grip": "was",
       "wrist": -1.5708,
       "upright": true,
-      "wristSide": -0.8
+      "wristSide": -0.35
     },
     "legs": {
       "style": "block",
@@ -111,7 +111,7 @@
       "eyes": [[8, 4]],
       "eye": { "w": 1 },
       "legs": [5, 5],
-      "armCol": 8,
+      "armCol": 5,
       "back": { "col": 3, "rows": [8, 12] },
       "head": { "cols": [3, 9], "top": 3 },
       "nose": [11, 6],

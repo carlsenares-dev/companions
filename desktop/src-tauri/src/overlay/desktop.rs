@@ -79,8 +79,6 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
     let options = system::WatchOptions { apps: shared.config.apps_parts(), control: shared.apps.clone() };
     shared.log(json!({ "kind": "apps", "on": options.apps }));
     let windows = system::watch(options, move |snapshot| {
-        #[cfg(target_os = "macos")]
-        crate::macos::accessibility::notice(&on_change);
         on_change.state::<crate::places::Places>().saw(&on_change, snapshot);
         on_change.state::<Overlays>().snapshot(&on_change, snapshot.clone());
     });
