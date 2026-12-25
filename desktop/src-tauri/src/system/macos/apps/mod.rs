@@ -53,7 +53,7 @@ use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFR
 
 use super::super::covered::Cover;
 use super::super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, Cadence,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, AppsPace, Cadence,
     Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
@@ -577,10 +577,9 @@ struct Page {
     /// What moved is read whatever it costs; other changes in it so often (`READS`).
     jumped: bool,
     reads: Allowance,
-    /// What lies over its lines; whether a place stays only for whoever is on it; its pictures that are photos (`page::at`).
+    /// What lies over its lines; whether a place stays only for whoever is on it.
     cover: Cover,
     keeps: bool,
-    photos: HashSet<u64>,
     cost: Cost,
 }
 
@@ -1026,7 +1025,6 @@ impl Looker {
                         let same = |(a, b): (&Part, &Part)| a.id == b.id && a.rect == b.rect;
                         let changed = was.len() != page.parts.len() || !was.iter().zip(&page.parts).all(same);
                         page.cover.read(&page.parts, changed);
-                        page.photos.retain(|id| page.parts.iter().any(|p| p.id == *id));
                         page.cover.mark(&mut page.parts);
                     }
                     Err(e) if ax::timed_out(e) => return page.strike(now),
@@ -1054,7 +1052,7 @@ impl Looker {
         let mut changed = false;
         while started.elapsed() < ASKING {
             let Some(point) = page.cover.next(&page.parts, &seen.controls, &bodies, measure.unit, Instant::now()) else { break };
-            let answer = match page::at(&app.element, &known, &page.parts, &mut page.photos, point.x, point.y) {
+            let answer = match page::at(&app.element, &known, &page.parts, point.x, point.y) {
                 Err(e) if ax::timed_out(e) => {
                     page.strike(started);
                     break;

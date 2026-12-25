@@ -105,6 +105,8 @@ jobs:
         if: matrix.part == 'the app''s'
       - run: node tools/strings.mjs --check
         if: ${{ !cancelled() && matrix.part == 'the app''s' }}
+      - run: node tools/stills.mjs --check
+        if: ${{ !cancelled() && matrix.part == 'the app''s' }}
       # Which companions are drawn differently: information in the job's summary, not a failure. One that
       # can't be drawn is.
       - name: Compare every companion's drawings with the commit before
@@ -265,11 +267,14 @@ jobs:
       - name: Companions somebody made, in Chrome and (macOS) WebKit
         if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
-      # (These two are only in the app, no website has them: so each in the engine the app has there. In Chrome they
+      # (These three are only in the app, no website has them: so each in the engine the app has there. In Chrome they
       # take a Mac here fifteen minutes more.)
       - name: The live preview, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-stage.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: The menu's big picture, in the app's own engine
+        if: ${{ !cancelled() }}
+        run: node tools/check-scene.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
       - name: The pixel editor, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-editor.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}

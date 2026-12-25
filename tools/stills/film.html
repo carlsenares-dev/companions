@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>The small pictures of the moves</title>
+<canvas id="canvas"></canvas>
+<script type="module">
+  // tools/stills.mjs opens this page and asks it for one move after the other (film.js).
+  import '/preview/gallery/clock.js';                         // first: everything after it runs on the gallery's clock and chance
+  window.stillsReady = import('./film.js');
+</script>
+</html>

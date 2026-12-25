@@ -53,14 +53,15 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
 once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:
-On macOS, Pictures on the desktop), per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
-once the switch is used), and where companions go: `desktop.places.icons`,
+On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
+`desktop.clickOpens` for all (`all` or `none`), else the companions of the first start (switches are `true` or `false`, set
+once the switch is used; an empty one is no choice), and where companions go: `desktop.places.icons`,
 `desktop.places.taskbar`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off), `desktop.apps.off` (the
 apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
@@ -182,6 +183,11 @@ Known limits of what is kept:
   (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more. Taken back to what
   the app has, it's nothing unsaved any more, whether the app takes that or not. (Of settings that aren't a companion's the page only
   knows that once one was chosen: before that, one that was refused and taken back still counts, and a closing window stays once.)
+- **Whose click opens the settings** (`app/store.js`): what was chosen for that companion (`desktop.clickOpens.<id>`), else what was
+  chosen for all (`desktop.clickOpens`), else the companions of the first start. Choosing for all empties the keys there are of
+  single ones, since a page can't take a key away; it needs one key for everybody, and holds for companions that come later. One
+  that is switched to what holds for all has no choice of its own any more. `store.opensFor` gives this to a menu, with a way to
+  have all of it at once and put it back (`saved`, `restore`).
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
@@ -195,6 +201,10 @@ Known limits of what is kept:
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
+  What only the app can set is there as plain data, too, for a menu that draws it itself (`app/menu-rows.js`;
+  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings) and
+  `settings`, the rows of this computer, where companions walk, how sharp they are drawn, and about the app, with its version and
+  "Check for updates". Each row says what is so when it's asked for, and one that has no use then isn't there.
   One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
   screen then), is still open and keeps its memory.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
@@ -402,7 +412,7 @@ Known limits of what is kept:
   if nobody was on it, and answers with `shown`: whether it played, and if not the runtime's word
   for why (`reason`; `error` when something went wrong), which the menu says and the debug log
   keeps. A visit leaves the app's list of who is on screen (`desktop.cast`) and the menu's On
-  screen as they were: the visitor leaves again once the move is over. While the tray's Pause, a
+  screen as they were: the visitor leaves again once the move is over. While everyone is hidden, or a
   locked screen or full screen pauses that overlay, it doesn't play (`paused`); paused on its way,
   it answers `paused` at once, and the companion goes on when the overlay resumes.
 - **Languages.** Like the system (WebView2 reports Windows' display language, WKWebView the
@@ -434,8 +444,10 @@ Known limits of what is kept:
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
   companion's stay on screen, and the answer (`wandered`) brings it back: an answer about one that was
   taken off or deleted meanwhile moves nobody, also when it is on screen again.
-- **The tray.** A click opens the settings; the menu has Settings…, Pause or Resume, Start with
-  Windows and Quit Companions. The settings window says when everyone is paused from there. Start with
+- **The tray.** A click opens the settings; the menu has Settings…, Hide everyone or Show everyone, Start with
+  Windows and Quit Companions. The settings window can hide everyone too (`set_hidden { on }`, which says how it is to be and
+  isn't a switch), and says so when they are; the tray's item and the window always know it from each other. It isn't kept:
+  after the next start everyone is there. Start with
   Windows (`autostart.rs`) is the current user's Run key, off until switched on; the tray and the window show the real state. On macOS it is the menu
   bar icon (Bit, colored by the system for light and dark menu bars); a click opens the menu,
   as with every menu bar icon, and the switch is Open at login: the app itself as a login item
@@ -456,7 +468,7 @@ Known limits of what is kept:
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
-  The tray's Pause wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
+  Hiding everyone wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
   `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
@@ -657,7 +669,7 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 - On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
   saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
   companions are decides most of the cost (the activity level in the settings).
-- The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
+- Hiding everyone, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
   all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
@@ -794,29 +806,11 @@ kept. Of a line that shows only in part, each part long enough is a place: a but
 sides of it.
 
 What is at a point isn't always what is seen there: a picture that takes no clicks answers with what holds it, and a card
-under one clear link with the link. **An answer makes sure only of what it names** (`over`):
-
-- The part itself or something in it: the line shows. So it does when a link or a button that holds the part answers: that is one
-  thing with it.
-- Another thing: it covers the line, from edge to edge. Not when it ends on the same line, then a line is there all the same,
-  nor when it is a clear link over the whole of the part, smaller than half the page and with nothing in it.
-- Only what holds the part, however small that is and wherever it ends: nothing is sure. A panel the page doesn't tell of answers
-  with just that in Safari and on Windows, and so does a part that takes no clicks. (Chrome tells such a panel's own frame; one that isn't
-  around the part covers it so far.) Was the part there itself before, at any point, it is covered. If it never was, up to two
-  things beside it that people read or click are asked for, in two directions (`witnesses`). When they are there, the part most likely
-  takes no clicks: its lines are places by hand, and nobody goes there on their own (`Known::guess`), since what is beside a line
-  says nothing about what lies just there, a notice that was open before the page was read. When they aren't, or there is none within 80 points,
-  it counts as covered (a place on nothing is worse than a line without one).
-
-Such a guess is asked for again at every turn of its line, the part itself first, so its lines are sure once a notice closes (in made-up pages
-after up to 13 seconds the way Safari answers, 8.5 the way Chrome does). WebKit
-tells the whole frame of a part that shows only as far as the edge of a box that scrolls (`cut_by`): only what is in the same box tells about such a part,
-nothing whose own middle is cut off is asked, and beyond that edge it counts as covered. A box that something in it shows wholly outside of
-cuts nothing off (`open`): what is really cut off WebKit doesn't tell of.
-
-Only lines are asked for. What else a panel hides (a heading, a word) goes by the frame of what answered for a covered line: all that lies wholly in it
-and comes before it in the page, or is on the same side of it as that line, is hidden too and in nobody's way on the lines that show (`Cover::behind`).
-What sticks out from under it, even a little, is in the way.
+under one clear link with the link. That is told from a panel the page doesn't tell of like this. A link or button over the
+whole of a part, smaller than half the page and with nothing in it, and a card that holds the part and little else, cover
+nothing. Where a larger holder answers for a part that was never there itself, up to two things beside it that people read or
+click are asked for, in two directions: when they are there, no panel lies over them and the part takes no clicks; when they
+aren't, or there is none within 80 points, it counts as covered (a place on nothing is worse than a line without one).
 
 **Only an answer makes a line sure** (`Known::doubt`): nobody chooses one of its places before the page said that it shows
 there. That goes for a line that is new (the page was opened or scrolled, or what it holds has moved), for all of them after something came or went
@@ -824,16 +818,11 @@ there. That goes for a line that is new (the page was opened or scrolled, or wha
 overlay on Windows), or the question fails. Whoever is there, or on the way there, isn't sent away, and a person can still put one there. That is
 a mark of its own (`Hold` in `system/mod.rs`), apart from the places by hand: it holds whether those are switched on or off, and such a line
 doesn't count among the forty of them. With many lines it takes seconds until all were asked for, and in a page that never answers
-nobody chooses a line at all. The same goes for a page that never answers for six of its lines or more, when those weigh more than the others: they
-take the six places that companions choose from (`choose` in `spots.rs`), and nobody goes to the page's other lines on their own. A person can
-still put one on any of them (`SpotRules::by_hand`).
+nobody chooses a line at all.
 
-WebKit answers at once, but for a picture that is an SVG not with the picture (`macos/apps/page.rs`). Safari says the page's own scroll area
-there, and nowhere else on a page: it is taken for the last picture at the point that never answered for itself, as photos do, and
-if there is none for something the page doesn't tell of (`svg`). Other apps' pages say the document in the picture, something
-nothing holds, with the right size in a wrong place: that is the last picture of that size (`picture`). Where there is none (the page
-doesn't tell of a picture without a description, shows it cropped or with room around it, or shows the same file elsewhere in another
-size), it is an answer that says nothing.
+Safari answers at once, and for a picture that is an SVG with the document in it: something nothing holds, with the right size
+in a wrong place. It is taken for the last picture of that size at the point (`picture` in `macos/apps/page.rs`). Where there is none
+(the page doesn't tell of a picture without a description, or shows it larger or smaller than it is), that is an answer that says nothing.
 
 A line that is only a guess is asked for once somebody is on it.
 
@@ -851,26 +840,11 @@ five seconds and 1.5 questions a second (`Allowance`), so it costs at most about
 scrolled or jumps is always read again. On battery all of this goes at half the pace. Something over it for less than two seconds (a menu) leaves them where
 they are, and so does a read that misses it; nobody new goes there meanwhile.
 
-Known limits: a page tells of frames that nothing draws, and companions choose such a place as readily as another: a field that tells only of
-its words and not of its box, lettering with room around it, a round picture, one that is clear at its edges or fades into the page, a button without a box among
-others, a card in the page's own color, a table without lines. They stand on nothing then. On 27 public pages 125 of 147 places that they
-chose lay on an edge one can see (at size 3; measured in the pictures, and where nothing was measured looked at one by one), so that is about one in seven. Nothing a page tells sets these apart, and the app doesn't look at the screen's pixels. The other way round, some
+Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the
+page, a button without a box among others and a card in the page's own color look like others too. The other way round, some
 lines have no place, not even for who is let go at them, because nothing tells of them: a box or a line that the page doesn't report,
-one inside a picture. Pictures that take no clicks have places by hand only, unless a link holds them, and none at
-all where what is nearest to them takes no clicks either (another such picture, with a caption right below or not: one to four pictures on
-2 or 3 of 27 public sites). Whoever was put on one falls when something covers only the caption beside it that told for it. In a page whose lines are all other ones every few seconds companions choose few of them. Behind a panel that the page doesn't tell of (Safari often
-doesn't), or that never answers itself because something in it lies over every point that is asked, a hidden heading or word still counts as being
-in the way: a line in or beside the panel has a place by hand only where one reaches into the room above it. Where a menu hangs out of
-the bar that holds it, Safari and Windows answer in the menu's empty room with the bar, whose frame isn't there. That says nothing (`over`), so a wide
-picture with only one end or its middle behind the menu keeps its whole line, and companions choose it, while the menu is open. (Taking such an
-answer for something in the way isn't safe as it stands: on a Mac the frame of a part that was read is the one from that read, so it isn't at the point either while a page
-scrolls, and Safari names a label's control, which is elsewhere.) In Safari a panel's own SVG picture can
-pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
-in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
-box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Also where they cover something** off,
-whoever sits on a line that an open panel leaves free falls when what is in the panel scrolls: what the panel hides is out of the way only while
-the panel itself answers at some point, and a row of it may be there next. A chat's message box often tells only of its line of words (one up to 31 points high counts as
-that; that it is 31 and not 27 rests on the boxes for code of one site) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
+one inside a picture. In a page whose lines are all other ones every few seconds companions choose few of them. A chat's message box often tells only of its line of words (one lower than 28 points counts as
+that) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
 that covers only one end of the lines, or one or two of them, can take 20 seconds and more to be noticed when it opens or closes (in 6 of
 120 made-up runs a covered piece was still offered after 90), and one that opens again while the lines are
 still asked for is followed line by line. While a browser hangs, a question on Windows can take a second in every pass until the next read of the
@@ -1127,18 +1101,6 @@ a thumbnail of Stage Manager's) has no places until both agree.
   | 20,000 | 19 to 55 MB | 0.3 / 0.7 | 2.7 to 3.8 / 4.9 to 6.1 | 4.2 to 5.0 / 4.3 to 5.7 | 15 to 40 ms |
 
   The first places in the page came 1.1 to 1.2 s after the finder first saw the window, however long the page.
-- **What sitting in a page costs** (`tests/lines/costs.mjs`: a made-up page of 25 pictures, 96 elements, in Chrome on a Mac of
-  GitHub's, an unoptimized build, companions of size 3, one run of 60 s for each; the same page still, and changing twice a second).
-  Calls into Chrome a second, and the milliseconds a second the finder waited in them:
-
-  | Companions on its lines | mains: still / changing | battery: still / changing |
-  |---|---|---|
-  | 1 | 36 calls, 14 ms / 40 calls, 16 ms | 19 calls, 6 ms / 23 calls, 10 ms |
-  | 4 | 38 calls, 19 ms / 40 calls, 16 ms | 23 calls, 11 ms / 23 calls, 10 ms |
-  | 8 | 39 calls, 14 ms / 40 calls, 15 ms | 23 calls, 11 ms / 24 calls, 11 ms |
-
-  The page is read 6 times a minute, on battery 3 times, changing or not. Chrome's answering is in these milliseconds. What the finder
-  works out between the calls isn't, nor what Chrome spends on telling of a page that changes (the table above).
 - **Not read** either: terminals (Warp has no geometry for its lines, Terminal's rows are as wide
   as the window), what the rows of lists and tables hold (they are only kept free), a Finder window's icons, and apps
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
@@ -1271,7 +1233,7 @@ location, Apple events to other apps).
   `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
-  there, the settings window is closed, not paused from the tray, not locked), at Quit (the app
+  there, the settings window is closed, nobody has hidden everyone, not locked), at Quit (the app
   then stays closed), or from the tray's "Install update", shown while one waits. The installer
   runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
   saved first and kept, Start with Windows too, and the next start removes the downloaded
@@ -1279,6 +1241,11 @@ location, Apple events to other apps).
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
+- **Asking for a newer version** (`check_for_updates`, the settings window's alone, `Updates::check`). It asks `latest.json` and
+  answers with one word: `newest`, `newer` or `unknown` (no answer within 20 seconds, or a newer one that never comes to
+  this copy, since it isn't an installed one). Nothing else happens: no download begins, and one that
+  waits or is under way isn't touched. One question at a time, and whoever asks again meanwhile or within ten seconds of the
+  answer gets the same one.
 - **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
   for days, and the app goes on looking every four hours meanwhile. Before any install, an update
   that `latest.json` named more than five minutes ago is looked up there once more: still the same
@@ -1512,7 +1479,7 @@ Environment variables, all off by default:
   app starts. The app people install never takes commands.
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
-  the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
+  the open settings window's page), `pause` is the tray's Hide everyone, or Show everyone while they are hidden,
   and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say. `quit` is the tray's, so it can be held:
   then the log says `{"kind":"panel","says_first":…,"held":"quit"}`. `{"do":"stall","ms":15000}` keeps nothing for that long: what
   is asked for meanwhile about companions, skins, animations and drawings somebody made is done and answered after it, as with
@@ -1590,7 +1557,7 @@ and the check says how much memory it had. It judges positions, never pixels.
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
 stands on the screen; it is there again after a restart, with its name and looks; a name still being
-typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
+typed when the window closes, or when the app quits, is saved; hiding everyone stops them, showing them lets them go on, and the settings
 window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
 next start; and a change made just before Quit is saved. In the
 editor every animation to pick gets its picture, and one that is picked there ("Chases tail", for
@@ -1605,7 +1572,7 @@ be tried by hand.
 
 The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
 is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
-then, and slows its page's timers. A Pause made meanwhile has to be in the first picture it draws again; from
+then, and slows its page's timers. That everyone was hidden meanwhile has to be in the first picture it draws again; from
 the tray it has to come to the front; a name typed before has to be saved when it closes; and what can't be
 saved then has to be named there, in front, but without taking the keyboard or pulling anyone out of full
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
@@ -2044,16 +2011,10 @@ above it along at least 24 pixels, in the same way; #ddd on white counts, a phot
 `tests/lines/check.mjs` is the test: it runs the made-up pages after the app's own tests on macOS and is red when one of them has
 a place where nothing is drawn, or fewer lines have one, or take who is let go at them, than before. `tests/lines.test.mjs` tests what counts as a line.
 `tests/lines/live.mjs` tries the real thing, on a Mac nobody works on: the made-up player in Chrome and in Safari, its queue opened over
-the page and closed again while the finder reads it, for companions of size 3 (the app's own) and in Chrome once more of size 5. Three seconds after it opened nobody may choose a place it hides,
-the lines it leaves free are chosen again while it is open, if only on another stretch of them, and 12 seconds after it closed (Safari: 20) all are back. Then, in
-both browsers, a page of pictures that opens with a notice over one row of them, of which the page itself tells nothing: from three seconds after the first
-places nobody may choose one of that row at any moment, and as long after the notice closed as with the queue all of them are chosen. Every
-question and what the browser said is printed. `chrome:notice` runs only one of these rounds. `tests/lines/costs.mjs` measures there what
+the page and closed again while the finder reads it. Three seconds after it opened nobody may choose a place it hides, and 12 seconds after it
+closed (Safari: 20) all are back; how long the browser took for a question is printed. `tests/lines/costs.mjs` measures there what
 companions sitting in a page cost: the calls a second with 1, 4 and 8 of them, on mains and on battery, in a page of 25 pictures that
 is still and in one that keeps changing, which may cost twice as much at most.
-On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
-panel opens and closes by itself, and once more with the panel over it from the start (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
-window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
 
 ## Layout
 
@@ -2084,7 +2045,10 @@ window's title says which of them it is, a moment after the page has changed: wh
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
   `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
-- `app/store.js`: every page's view of the settings store.
+- `app/menu-rows.js`: what only the app can set, as plain data for a menu that draws it (tested in `tests/menu-rows.test.mjs`, and
+  on the real page in `tests/menu-host.test.mjs`).
+- `app/store.js`: every page's view of the settings store (tested in `tests/store.test.mjs`; whose click opens the settings in
+  `tests/clicks.test.mjs`).
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`); `app/tracked.js`: somebody's skins and

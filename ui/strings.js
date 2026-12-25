@@ -4,6 +4,7 @@
 // is an object of plural forms (engine/i18n.js). The names of things companions have and do (their
 // actions, skins, outfits, groups, behavior levels) are content: ui/content.js.
 import { tr } from '../engine/i18n.js';
+import { TEXTS } from './menu/texts/index.js';
 
 export const STRINGS = {
   appName: 'Companions',
@@ -412,6 +413,8 @@ export const STRINGS = {
   placeByHandOff: 'Click so that you can put them on any clear line, also where they cover what is behind them',
   placeOn: 'Companions go there: click to switch it off',
   placeOff: 'Click so that companions go there',
+  chooseApps: 'Choose apps',                             // the apps companions go into: opens the list, each with a switch
+  chooseAppsNot: 'Not in {names}',                       // names: of the few apps they don't go into
   appsHint: 'Every app companions have been in, most recent first.',
   appsNone: 'Apps show up here once companions have been in them.',
   appOn: 'Companions go inside {name}: click to keep them out',
@@ -437,8 +440,8 @@ export const STRINGS = {
   'closing.setting': 'A setting couldn’t be saved.',
   notSaving: 'Changes can’t be saved right now. Quit the app and start it again.',
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
-  pausedMac: 'Everyone is paused and hidden. To bring them back, click the icon in the menu bar and choose Resume.',
-  pausedWindows: 'Everyone is paused and hidden. To bring them back, right-click the icon by the clock and choose Resume.',
+  pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
+  pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',
   overFullScreen: 'Show over full-screen apps',
   overFullScreenOn: 'Companions stay on screen when an app is full screen: click to hide them then',
   overFullScreenOff: 'Click so that companions stay on screen when an app is full screen',
@@ -1087,6 +1090,9 @@ export const STRINGS = {
   'editor.pose.talking': 'Talking',
   'editor.pose.peeking': 'Peeking',
   'editor.pose.roaring': 'Roaring',
+
+  // the pages of ui/menu/, each with its own
+  ...TEXTS,
 };
 
 // A menu text in the current language.

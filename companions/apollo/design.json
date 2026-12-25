@@ -2,6 +2,7 @@
   "id": "apollo",
   "name": "Apollo",
   "group": "Mythology",
+  "kind": "sun god",
   "about": "Apollo, the radiant god of the sun and light, music and poetry, archery, prophecy and healing: golden curls under a laurel wreath, a white chiton, a sun-gold mantle, his golden lyre and his golden bow. He drives the chariot of the sun, plays his lyre, speaks the oracle of Delphi, heals his friends and sleeps as the sun sets. Own outfits: Phoebus, Belvedere, Helios and Musagetes.",
   "body": {
     "kind": "art",

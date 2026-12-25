@@ -12,13 +12,17 @@ export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'des
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
 const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
+const EVENTS = 'events';                          // ... one that is no plain word: what is switched for everyone, as JSON
+const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
 const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather'];
-// Whether a click on a companion opens the settings window: one key per companion,
-// `desktop.clickOpens.<id>`, 'true' or 'false'. Until it is switched, it is on for the companions
-// of the first start (the app's default cast) and off for everyone else.
-export const CLICK_OPENS = 'desktop.clickOpens.';
+// Whether a click on a companion opens the settings window. What was chosen for one of them comes first: one key
+// each, `desktop.clickOpens.<id>`, 'true' or 'false' ('' is no choice: a page can't take a key away). Then what was
+// chosen for all, `desktop.clickOpens`, 'all' or 'none', which holds for those who come later, too. Until somebody
+// chooses, it is on for the companions of the first start (the app's default cast) and off for everyone else.
+export const CLICK_RULE = 'desktop.clickOpens', CLICK_OPENS = `${CLICK_RULE}.`;
+const RULES = ['all', 'none'];
 // Where companions go (src-tauri/src/places.rs reads the same keys): desktop icons, the taskbar's
 // search box, inside apps, and where they cover something (only a person puts one there), 'false'
 // when switched off; the apps switched off on their own, a JSON list of app keys in lower case; the
@@ -155,6 +159,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         const [started, more, often, piles, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
         runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, more, piles, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
+      else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
+      else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
     } catch (e) {
@@ -167,13 +173,34 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   // A click on it opens the settings window (or not); switched in the settings window, the same
   // on every monitor.
+  const clickRule = () => (RULES.includes(cache.get(CLICK_RULE)) ? cache.get(CLICK_RULE) : '');
+  const ownClicks = () => [...cache.keys()].filter(key => key.startsWith(CLICK_OPENS) && cache.get(key)).map(key => key.slice(CLICK_OPENS.length)).sort();
+  const choose = (key, value) => { if (value || cache.has(key)) storage.set(key, value); };   // (nothing chosen needs no key)
   function opensSettings(id) {
-    const saved = cache.get(CLICK_OPENS + id);
-    return saved === undefined ? clickOpensByDefault.includes(id) : saved === 'true';
+    const own = cache.get(CLICK_OPENS + id), rule = clickRule();
+    if (own) return own === 'true';
+    return rule ? rule === 'all' : clickOpensByDefault.includes(id);
   }
+  // (Whoever does what was chosen for all has no choice of their own any more, and goes along when that changes.)
   function setOpensSettings(id, on) {
-    storage.set(CLICK_OPENS + id, String(Boolean(on)));
+    const rule = clickRule();
+    choose(CLICK_OPENS + id, rule && Boolean(on) === (rule === 'all') ? '' : String(Boolean(on)));
   }
+  // The same for a menu that sets it for all at once and can take that back (`opens` in ui/menu/README.md). isThere(id): whether that
+  // companion is here. Of one that is gone nothing is told, and nothing is written.
+  const opensFor = isThere => ({
+    of: opensSettings, set: setOpensSettings,
+    all(on) {
+      choose(CLICK_RULE, on ? 'all' : 'none');
+      for (const id of ownClicks()) choose(CLICK_OPENS + id, '');
+    },
+    saved: () => ({ rule: clickRule(), own: Object.fromEntries(ownClicks().filter(isThere).map(id => [id, cache.get(CLICK_OPENS + id) === 'true'])) }),
+    restore({ rule, own }) {
+      choose(CLICK_RULE, RULES.includes(rule) ? rule : '');
+      for (const id of ownClicks()) if (isThere(id) && !Object.hasOwn(own, id)) choose(CLICK_OPENS + id, '');
+      for (const [id, on] of Object.entries(own)) if (isThere(id)) choose(CLICK_OPENS + id, String(on));
+    },
+  });
 
   // Whether companions stay on monitors where an app is full screen.
   function overFullScreen() {
@@ -254,7 +281,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
+    storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opensFor,
     overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

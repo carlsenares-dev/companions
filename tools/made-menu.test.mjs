@@ -6,12 +6,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Node, nodesIn as nodes, tick } from './lib/remembered-page.mjs';   // (first: the menu needs a page while it loads)
 const { createMadeMenu } = await import('../ui/made.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
+const { createHistory } = await import('../ui/menu/history.js');
 
 const words = (key, vars) => STRINGS[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 const file = (name = 'skin.png') => new File([Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)], name);
 
 // `made`: what differs from one with which everything works. on(id, name): it's there and on screen.
-function start(t, made = {}) {
+function start(t, made = {}, more = {}) {
   let drawn = 0;
   const all = Object.create(null), companions = [], shown = [], container = new Node('div'), listeners = [];
   const undo = createUndo({ container, redraw() {} });
@@ -20,7 +21,7 @@ function start(t, made = {}) {
     runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), on: (type, fn) => { listeners.push(fn); return () => {}; } },
     made: { on: () => () => {}, maxBytes: 9, maxFile: 40, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
       addSkin: async () => ({ refused: { code: 'size', text: 'No.' } }), change: async id => ({ id }), useFile: async id => ({ id }), remove: async id => { gone(id); return { id }; }, ...made },
-    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'),
+    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'), ...more,
   });
   t.after(() => { menu.destroy(); undo.destroy(); });
   function on(id, name = id, plan = 'player') { all[id] = { design: { id, name, group: 'Yours', ...(plan && { plan }) } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
@@ -47,6 +48,14 @@ function start(t, made = {}) {
 }
 
 // ---------- files ----------
+test('what stands there while files are held over the menu is the same in front of the editor’s first question', async t => {
+  const { createAround } = await import('../ui/around.js'), container = new Node('div'), undo = createUndo({ container, redraw() {} });
+  const around = createAround({ runtime: { inspect: { all: {}, cast: [] }, getOptions: () => ({ companions: [], alive: true }), on: () => () => {} }, container, main: container, undo, focus: { lost() {}, goTo() {} }, redraw() {}, hold() {},
+    made: { on: () => () => {}, isMade: () => true }, drawing: { menu: () => ({ takesPicture: () => true, destroy() {} }) }, frame: {} });
+  t.after(() => { around.destroy(); undo.destroy(); });
+  assert.deepEqual(around.dropWords(), [words('made.dropNow'), words('made.dropNowSub')]);
+});
+
 test('one of several files is deleted again before the last is open: the others count, and the last one\'s page opens', async t => {
   const third = Promise.withResolvers();
   let n = 0;
@@ -197,6 +206,38 @@ test('an Undo brings back what its own delete took away, also when it is tried a
   await m.remove('a');
   await m.undo('a');
   assert.deepEqual(asked.at(-1), ['a', 12]);
+});
+
+test('a menu whose Undo has a list hears of a deletion, and takes it back and does it again there, however often', async t => {
+  const history = createHistory(), asked = [];
+  let rev = 0;
+  const m = start(t, { remove: async id => { m.gone(id); return { id, rev: ++rev }; }, restore: async (id, its) => { asked.push(its); return m.on(id, 'Nova'); } }, { did: history.add });
+  m.on('a', 'Nova');
+  await m.remove('a');
+  assert.equal(await history.undo(), words('frame.delete', { name: 'Nova' }));
+  assert.deepEqual([!!m.of('a'), m.rows()], [true, []]);
+  assert.equal(await history.redo(), words('frame.delete', { name: 'Nova' }));
+  assert.deepEqual([!!m.of('a'), m.rows()], [false, ['a']]);
+  await history.undo();
+  assert.deepEqual([!!m.of('a'), asked], [true, [1, 2]], 'each time its own deletion');
+  // Taken back beside its row, or by somebody else, there is nothing left of it to undo.
+  await m.remove('a');
+  await m.undo('a');
+  assert.equal(await history.undo(), null);
+});
+
+test('a deletion that can not be taken back any more does not stand in the way of what was changed before it', async t => {
+  const history = createHistory(), before = { name: 'Size', untouched: () => true, back: () => true, again: () => true };
+  let text = { code: 'not-restored', text: 'No.' };
+  const m = start(t, { restore: async () => ({ refused: text }) }, { did: history.add });
+  m.on('a', 'Nova');
+  history.add(before);
+  await m.remove('a');
+  assert.equal(await history.undo(), false, 'it can be tried again');
+  text = { code: 'gone', text: 'Gone.' };
+  assert.equal(await history.undo(), false);
+  assert.deepEqual(m.rows(), [['a', 'Gone.']]);
+  assert.equal(await history.undo(), 'Size');
 });
 
 test('one that can not be brought back says so in its row, without an Undo that can not work', async t => {

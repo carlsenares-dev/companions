@@ -3,8 +3,7 @@
 
 use super::super::display::Icons;
 use super::*;
-use crate::system::covered::{browser::Browser, said, Answer};
-use crate::system::spots::{line_of, AppsPace};
+use crate::system::covered::{browser::Browser, Answer};
 use crate::system::{Desktop, Edge, Hold, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -751,10 +750,7 @@ fn from_token(token: &[u8]) -> ax::Element {
 /// nothing covers what it has).
 fn one_window() -> Option<(Looker, Snapshot, AppWindow)> {
     ax::set_default_timeout();
-    // (As large as the app's companions are at first, or `COMPANIONS_SIZE`.)
-    let control = AppsControl::default();
-    control.set_size(std::env::var("COMPANIONS_SIZE").ok().and_then(|s| s.parse().ok()).unwrap_or(3.0));
-    let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, control);
+    let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, AppsControl::default());
     let mut snap = super::super::snapshot();
     if let Ok(which) = std::env::var("COMPANIONS_AX_WINDOW") {
         let window = match which.parse::<u32>() {
@@ -903,10 +899,9 @@ fn live_apps() {
 /// Looks into a window that shows a page (`one_window`) for `COMPANIONS_WATCH_SECONDS` (default 60) as the finder does,
 /// what lies over its lines included, and prints a line whenever its page's places change: the milliseconds, the page's
 /// size, how many milliseconds late the browser's answers are, and of each place where it begins and ends, how far down the
-/// page it is, whether it is by hand alone, and which line it is on. Not those that are only a guess: nobody says they are on a line. And every
+/// page it is and whether it is by hand alone. Not those that are only a guess: nobody says they are on a line. And every
 /// second what the asking took (`asking`): the passes and how long one was, the questions what is at a point, how long one
-/// was and the slowest, and the other calls, all in milliseconds. And what the page was asked and said (`said`), with where the
-/// page is on the screen (`view`).
+/// was and the slowest, and the other calls, all in milliseconds.
 /// desktop/tests/lines/live.mjs reads that. No names, no texts.
 #[test]
 #[ignore]
@@ -917,7 +912,6 @@ fn live_places_of_a_page() {
     let (start, mut last) = (Instant::now(), None);
     let (mut passes, mut busy, mut said, mut before) = (0u32, Duration::ZERO, Instant::now(), ax::tally());
     ax::take_at();
-    said::start();
     while start.elapsed().as_secs() < seconds {
         let pass = Instant::now();
         objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
@@ -932,15 +926,8 @@ fn live_places_of_a_page() {
         }
         if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
             let on = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 1 && c.y < view.bottom);
-            let line = |c: &Spot| line_of(&c.id).map(|(id, side)| format!("{id} {side:?}")).unwrap_or_default();
-            let places: Vec<(i32, i32, i32, bool, String)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, !c.free(), line(c))).collect();
-            for line in said::take() {
-                println!("said {} ms: {line}", start.elapsed().as_millis());
-            }
+            let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, !c.free())).collect();
             if last.as_ref() != Some(&places) {
-                if last.is_none() {
-                    println!("said the page is at {view:?}");
-                }
                 let late = seen.page.as_ref().and_then(|p| p.cover.lateness()).map(|d| d.as_millis() as u64);
                 let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "late": late, "places": places });
                 println!("places {told}");
@@ -1045,7 +1032,7 @@ fn guess(els: &[Told], i: usize, inside: &dyn Fn(&[i32; 4]) -> bool) -> usize {
 
 /// What a browser that shows this page says is at a point (`covered::browser`).
 fn said(browser: &mut Browser, page: &TestPage, (x, y): (i32, i32), now: Instant) -> Option<Answer> {
-    let answer = |part: usize| Answer { part, rect: rect_of(&page.els[part].rect), named: true };
+    let answer = |part: usize| Answer { part, rect: rect_of(&page.els[part].rect) };
     let mut column = x / page.points.step;
     let is = page.points.rows.get(y as usize).and_then(|row| {
         row.iter().find(|(_, times)| {
@@ -1089,8 +1076,7 @@ fn places_of(page: &TestPage) -> Vec<Spot> {
     let mut seen = Seen::new(1, window, Depth::All);
     seen.parts = controls::parts(&own, &window);
     seen.area = Some(Area { element: ax::some_element(1), id: 0, index: 2, view });
-    // (Read: what nobody is sure of is marked as in the app.)
-    seen.page = Some(Page { parts: controls::parts(&els, &view), read: Some(Instant::now()), ..Page::default() });
+    seen.page = Some(Page { parts: controls::parts(&els, &view), ..Page::default() });
     let program = Program { bundle: "com.example.browser".into(), name: "Browser".into(), path: Default::default() };
     let (measure, find, mut now) = (Measure { unit: 1.0, size: page.size }, find(AppParts::ALL, Depth::All), Instant::now());
     seen.places(measure, &program, find, &[]);

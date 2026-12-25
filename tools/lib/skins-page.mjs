@@ -6,6 +6,7 @@
 //   await page.click('skins:make');            page.editor.color(skin, 'Sunset');   await page.editor.use();
 //   page.tiles()   ['Sunset', 'Fern (on)', …]    page.lines()   [{ text, buttons }]    page.words()   what stands above the menu
 //   page.focus()   the key of what has the keyboard      page.log   what the editor and the page were told, in order
+//   await page.back(), page.again()      the menu's own Undo and Redo (ui/menu/history.js): what each says it took back
 import { click, openPage, press, send } from './pretend-page.mjs';  // (first: it sets up a page without a browser)
 import { design } from '../live-runtime.mjs';
 import { makeCompanion } from '../../engine/companion.js';
@@ -15,6 +16,7 @@ import { createDrawingMenu } from '../../ui/drawing.js';
 import { looksCard } from '../../ui/looks.js';
 import { createSkinsMenu } from '../../ui/skins-menu.js';
 import { createUndo } from '../../ui/undo.js';
+import { createHistory } from '../../ui/menu/history.js';
 
 export const settle = async (turns = 14) => { while (turns--) await new Promise(done => setImmediate(done)); };
 
@@ -31,7 +33,7 @@ function editorOf(el, given, log) {
 }
 
 export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' } = {}) {
-  const { body } = openPage(), log = [], container = document.createElement('div'), row = document.createElement('div');
+  const { body } = openPage(), log = [], history = createHistory(), container = document.createElement('div'), row = document.createElement('div');
   let instead = [], isLost = false, queued = false, isOver = false;
   body.append(container); container.append(row);
   const its = { chosen, log, editor: null, settled: Promise.resolve(), did: () => log.splice(0), redraws: 0 };
@@ -65,7 +67,7 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
     instead = [];
   }
   const goTo = (...keys) => { instead = keys; queue(); }, show = id => { log.push(`page of ${id}`); its.chosen = id; queue(); };
-  const shared = { made, runtime: seen, undo, redraw: queue, focus: goTo, show, sees: id => its.chosen === id && !visits.isOpen, settled: () => its.settled, tellScreen() {}, isOurs: () => true, deletedChanged: () => log.push('deleted ones') };
+  const shared = { made, runtime: seen, undo, redraw: queue, did: history.add, focus: goTo, show, sees: id => its.chosen === id && !visits.isOpen, settled: () => its.settled, tellScreen() {}, isOurs: () => true, deletedChanged: () => log.push('deleted ones') };
   const drawing = createDrawingMenu({ ...shared, drafts, open() { throw new Error('a companion’s editor'); }, check() {}, build: () => ({}),
     opened(el) { isLost = row.contains(document.activeElement); container.append(el); log.push('opened'); },
     closed(el, hadFocus) { el.remove(); isLost ||= hadFocus || document.activeElement === document.body; log.push('closed'); } });
@@ -84,6 +86,8 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
     // A click, or the same button with the keyboard; and all that comes of it at once.
     async click(key) { if (!find(key)) throw new Error(`There is no ${key}: ${row.querySelectorAll('[data-focus]').map(one => one.dataset.focus).filter(one => /^(own|skin)/.test(one)).join(', ')}`); click(find(key)); await settle(); },
     async key(key) { const el = find(key); if (!el) throw new Error(`There is no ${key}`); el.focus(); send(el, 'click', { detail: 0 }); await settle(); },
+    async back() { const what = await history.undo(); await settle(); return what; },
+    async again() { const what = await history.redo(); await settle(); return what; },
     async escape() { press(its.place, 'Escape'); await settle(); },
   });
 }

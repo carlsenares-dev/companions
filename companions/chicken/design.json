@@ -2,6 +2,7 @@
   "id": "chicken",
   "name": "Popcorn",
   "group": "Critters",
+  "kind": "chicken",
   "about": "When Popcorn walks, her head stays perfectly still while the rest of her goes ahead. This round russet hen scratches up corn that goes pop, and flaps wildly to get anywhere high, losing feathers. When she lays an egg, she tells everyone about it until a chick hatches. Once in a while the egg is a golden one. Bugs are lunch.",
   "body": {
     "kind": "art",

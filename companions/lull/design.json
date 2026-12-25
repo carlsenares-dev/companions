@@ -2,6 +2,7 @@
   "id": "lull",
   "name": "Lull",
   "group": "Objects",
+  "kind": "lava lamp",
   "about": "A lamp full of slow wax, and its face floats in it. The blobs rise, run together and part, and now and then one eye goes up and the other stays down. Lull can make you out of wax, quite well, until you melt. Don't look too long, though: everyone who does gets sleepy. So does it.",
   "body": {
     "kind": "art",

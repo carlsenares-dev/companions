@@ -21,7 +21,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
-use super::spots::{line_of, Allowance, Covered, Line, Part, Role, Side, INSET, MIN_SPAN, SMALLEST};
+use super::spots::{line_of, Allowance, Line, Part, Role, Side, INSET, MIN_SPAN, SMALLEST};
 use super::{Hold, Rect, Spot, SpotKind};
 
 /// How often the line somebody is on is asked for.
@@ -70,17 +70,8 @@ pub struct Point {
 pub struct Answer {
     /// The part it is, or the nearest that holds it.
     pub part: usize,
-    /// The frame of what is there.
+    /// Its own frame.
     pub rect: Rect,
-    /// That is the part itself, not something in it that the page didn't tell of.
-    pub named: bool,
-}
-
-impl Answer {
-    /// The part itself, where the page told of it.
-    pub fn of(parts: &[Part], part: usize) -> Answer {
-        Answer { part, rect: parts[part].rect, named: true }
-    }
 }
 
 /// What is known of one line.
@@ -111,12 +102,8 @@ struct Told {
     x: i32,
     /// What covers it there, from where to where: that thing's own frame, or only the point when that isn't known.
     over: Option<(i32, i32)>,
-    /// Which part that is (its id), and the thing's own frame, when the page tells of it.
-    by: Option<(u64, Rect)>,
     /// The page said nothing about it.
     silent: bool,
-    /// It shows only as far as what is beside it tells (`Said::Likely`).
-    guess: bool,
 }
 
 impl Told {
@@ -152,8 +139,6 @@ enum Said {
     Covered(Option<(i32, i32)>),
     /// Only what holds the part: something the page doesn't tell of lies over it, or the part takes no clicks.
     Holder,
-    /// Only what holds it as well, but what is beside it is there: more likely the part takes no clicks.
-    Likely,
 }
 
 impl Said {
@@ -217,11 +202,6 @@ impl Question {
 }
 
 impl Known {
-    /// Nothing said that it shows, at one point of it at least: what is beside it did.
-    fn guess(&self) -> bool {
-        self.points.iter().any(|p| p.shows() && p.guess)
-    }
-
     fn point(&self, x: i32) -> Option<&Told> {
         self.points.iter().find(|p| (p.x - x).abs() < CLOSE)
     }
@@ -385,29 +365,25 @@ fn sat_on<'a>(s: &'a Spot, bodies: &'a [Rect]) -> impl Iterator<Item = i32> + 'a
     on.map(|b| (b.left.max(s.x1) + b.right.min(s.x2)) / 2)
 }
 
-/// What is at a point just inside a part's line says of it. An answer makes sure only of what it names: the part or something in
-/// it, or another thing. That covers the line, but not when it ends on the same one (then a line is there all the same), nor
-/// when it is a clear link laid over the whole of the part. What only holds the part tells nothing of it, however small it is or
-/// wherever it ends: a panel nobody tells of answers with just that in Safari and on Windows. (Only a link or a button that holds
-/// it is one thing with it.) Chrome tells such a panel's own frame: one that isn't around the part covers it so far.
-/// None: an answer that isn't at the point (what an app said about another one, its menu bar while it is hidden) says nothing, no
-/// answer doesn't either.
+/// What is at a point just inside a part's line says of it. Whatever is in the part, or ends on the same line (then a line is
+/// there all the same), covers nothing. Nor does a clear link laid over the whole of it, or the card that holds it and
+/// little else: then the part takes no clicks. None: an answer that isn't at the point (what an app said about another one,
+/// its menu bar while it is hidden) says nothing, no answer doesn't either.
 fn over(parts: &[Part], i: usize, y: i32, point: &Point, answer: Option<Answer>) -> Option<Said> {
     let a = answer.filter(|a| (a.rect.left..=a.rect.right).contains(&point.x) && (a.rect.top..=a.rect.bottom).contains(&point.y) && a.part < parts.len())?;
     if within(parts, a.part, i) {
         return Some(Said::Itself);
     }
     let its = if point.line.1 == Side::Top { a.rect.top } else { a.rect.bottom };
-    let holds = within(parts, i, a.part);
-    if (its - y).abs() <= SAME && !(holds && a.named) {
+    if (its - y).abs() <= SAME {
         return Some(Said::Shows);
     }
     let (of, part) = (parts[i].rect, &parts[a.part]);
     let area = |r: &Rect| r.width() as i64 * r.height() as i64;
     let link = matches!(part.role, Role::Control | Role::Button);
-    let around = Rect::new(a.rect.left - SAME, a.rect.top - SAME, a.rect.right + SAME, a.rect.bottom + SAME).contains(&of);
-    if holds && (link || a.named || around) {
-        return Some(if link { Said::Shows } else { Said::Holder });
+    if within(parts, i, a.part) {
+        let close = link || (matches!(part.role, Role::Container | Role::Item) && area(&a.rect) <= 3 * area(&of));
+        return Some(if close { Said::Shows } else { Said::Holder });
     }
     let page = parts.iter().find(|p| p.role == Role::Document).map_or(a.rect, |p| p.rect);
     let empty = || !parts.iter().any(|p| p.parent == Some(a.part) && p.shown() && p.rect.height() > SAME && p.rect.width() > SAME);
@@ -417,48 +393,25 @@ fn over(parts: &[Part], i: usize, y: i32, point: &Point, answer: Option<Answer>)
     Some(Said::Covered((a.rect.right > a.rect.left).then_some((a.rect.left, a.rect.right))))
 }
 
-/// What holds part `k`, from the inside out.
-fn holders(parts: &[Part], k: usize) -> impl Iterator<Item = usize> + '_ {
-    let up = move |k: &usize| parts.get(*k)?.parent.filter(|&h| h < parts.len());
-    std::iter::successors(up(&k), up).take(parts.len())
-}
-
 /// Whether part `k` is `holder` or in it.
 fn within(parts: &[Part], k: usize, holder: usize) -> bool {
-    k == holder || holders(parts, k).any(|h| h == holder)
-}
-
-/// What holds part `k` and may show only a piece of it (a page that scrolls inside another one): the part reaches out of it, but
-/// WebKit tells its whole frame. Not a smaller one: a link around a picture is often no taller than a line of text. Nor one
-/// that lets through what it holds (`open`).
-fn cut_by<'a>(parts: &'a [Part], open: &'a HashSet<usize>, k: usize) -> impl Iterator<Item = usize> + 'a {
-    let (r, area) = (parts[k].rect, |r: Rect| r.width() as i64 * r.height() as i64);
-    let inside = move |h: Rect| Rect::new(h.left - SAME, h.top - SAME, h.right + SAME, h.bottom + SAME).contains(&r);
-    holders(parts, k).filter(move |&h| area(parts[h].rect) > area(r) && !inside(parts[h].rect) && !open.contains(&h))
-}
-
-/// The boxes that something in them shows wholly outside of: what they hold runs on beyond them (a box as high as the window,
-/// scrolled away).
-fn open(parts: &[Part]) -> HashSet<usize> {
-    let shown = parts.iter().enumerate().filter(|(_, p)| p.shown() && p.rect.width() > 0 && p.rect.height() > 0);
-    shown.flat_map(|(k, p)| holders(parts, k).filter(|&h| p.rect.intersect(&parts[h].rect).is_none())).collect()
-}
-
-/// Whether part `k` is cut off before it gets to this point.
-fn cut_off(parts: &[Part], open: &HashSet<usize>, k: usize, x: i32, y: i32) -> bool {
-    cut_by(parts, open, k).any(|h| !parts[h].rect.contains_point(x, y))
+    let (mut at, mut steps) = (Some(k), 0);
+    while let Some(k) = at.filter(|k| *k < parts.len() && steps <= parts.len()) {
+        if k == holder {
+            return true;
+        }
+        (at, steps) = (parts[k].parent, steps + 1);
+    }
+    false
 }
 
 /// Which parts tell for one that only what holds it answers for whether a panel lies over it: the nearest things people read
 /// or click beside it, above, below or on it, two of them in two directions (a panel that ends just between it and one of
-/// them doesn't end between it and the other). Where a box cuts the part off, only what is in that box too: what lies beyond
-/// its edge tells nothing about the part. And none whose own middle is cut off.
+/// them doesn't end between it and the other).
 fn witnesses(parts: &[Part], i: usize, silent: &HashSet<u64>, x: i32, unit: f64) -> Vec<u64> {
     let of = parts[i].rect;
     let holds: HashSet<usize> = parts.iter().filter(|p| p.shown()).filter_map(|p| p.parent).collect();
     let page = parts.iter().find(|p| p.role == Role::Document).map(|p| p.rect);
-    let open = open(parts);
-    let cut = cut_by(parts, &open, i).next();
     let mut near: Vec<((i32, i32), u8, u64)> = Vec::new();
     for (k, p) in parts.iter().enumerate() {
         let r = p.rect;
@@ -471,11 +424,10 @@ fn witnesses(parts: &[Part], i: usize, silent: &HashSet<u64>, x: i32, unit: f64)
             continue;
         }
         let (aside, above) = ((of.left - r.right).max(r.left - of.right).max(0), (of.top - r.bottom).max(r.top - of.bottom).max(0));
-        if aside.max(above) as f64 > NEAR * unit || cut.is_some_and(|h| !within(parts, k, h)) || cut_off(parts, &open, k, cx, cy) {
-            continue;
-        }
         let way = if aside == 0 && above == 0 { 0 } else if above >= aside { 1 + (r.top >= of.bottom) as u8 } else { 3 + (r.left >= of.right) as u8 };
-        near.push(((aside + above, (cx - x).abs()), way, p.id));
+        if aside.max(above) as f64 <= NEAR * unit {
+            near.push(((aside + above, (cx - x).abs()), way, p.id));
+        }
     }
     near.sort_unstable();
     let Some(&(_, way, first)) = near.first() else { return Vec::new() };
@@ -487,11 +439,6 @@ impl Cover {
     /// on the page isn't, so each is asked for again in time.
     pub fn read(&mut self, parts: &[Part], changed: bool) {
         let at: HashMap<u64, Rect> = parts.iter().map(|p| (p.id, p.rect)).collect();
-        #[cfg(test)]
-        said::note(|| {
-            let other: Vec<String> = self.lines.iter().filter(|(l, k)| at.get(&l.0) != Some(&k.of)).map(|(l, k)| format!("{:?} was {:?} is {:?}", l.1, k.of, at.get(&l.0))).collect();
-            format!("read: {} parts, changed {changed}; of {} lines not as before {other:?}", parts.len(), self.lines.len())
-        });
         self.lines.retain(|line, k| at.get(&line.0) == Some(&k.of));
         // (What was said last of a line that is another one now was said of the old one.)
         for q in [&mut self.open, &mut self.last] {
@@ -524,7 +471,7 @@ impl Cover {
         for k in self.lines.values_mut() {
             (k.x1, k.x2, k.y, k.of, k.stale) = (k.x1 + dx, k.x2 + dx, k.y + dy, moved(k.of), k.stale.map(|x| x + dx));
             for p in k.points.iter_mut() {
-                (p.x, p.over, p.by) = (p.x + dx, p.over.map(|(a, b)| (a + dx, b + dx)), p.by.map(|(id, r)| (id, moved(r))));
+                (p.x, p.over) = (p.x + dx, p.over.map(|(a, b)| (a + dx, b + dx)));
             }
         }
         (self.open, self.last) = (None, None);
@@ -586,16 +533,14 @@ impl Cover {
         if matches!(why, Why::New | Why::Again) {
             self.changes.spend();
         }
-        let (k, p) = (&self.lines[&line], parts[i].rect);
-        // (A thin line has nothing far inside.)
-        let (y, outside) = if line.1 == Side::Top { ((k.y + INSIDE).min((k.y + p.bottom) / 2).max(k.y), k.y - INSIDE) } else { ((k.y - INSIDE).max((p.top + k.y) / 2), k.y + INSIDE) };
-        // (For somebody's line that is asked for all the time. In the others' turn the part is asked itself, so that one is found out
-        // that only lay behind something.)
-        let told = if why == Why::Sat && self.silent.contains(&line.0) && !cut_off(parts, &open(parts), i, x, y) { witnesses(parts, i, &self.silent, x, unit).first().copied() } else { None };
+        let told = if self.silent.contains(&line.0) { witnesses(parts, i, &self.silent, x, unit).first().copied() } else { None };
         if let Some(q) = told.and_then(|w| Question::of(parts, w, true, line, x, why)) {
             self.open = Some(q);
             return Some(q.point);
         }
+        let (k, p) = (&self.lines[&line], parts[i].rect);
+        // (A thin line has nothing far inside.)
+        let (y, outside) = if line.1 == Side::Top { ((k.y + INSIDE).min((k.y + p.bottom) / 2).max(k.y), k.y - INSIDE) } else { ((k.y - INSIDE).max((p.top + k.y) / 2), k.y + INSIDE) };
         let point = Point { x, y, line };
         let same = self.last.filter(|q| q.point == point && q.since.is_some() && q.witness.is_none());
         let beside = (same.is_none() && (why == Why::Round || self.late.len() < KNOWN)).then_some(outside);
@@ -695,11 +640,6 @@ impl Cover {
                 self.late.pop_front();
             }
         }
-        #[cfg(test)]
-        said::note(|| {
-            let which = answer.map(|a| format!("part {} {:?}", a.part, a.rect));
-            format!("{:?}, part {i} {:?} at {}, {}: {}{} -> {says:?}", q.why, point.line.1, point.x, point.y, which.unwrap_or("nothing".into()), said::way())
-        });
         self.last = Some(q);
         if q.why != Why::Sat {
             self.heard = Some(now);
@@ -708,11 +648,10 @@ impl Cover {
         match (q.witness, says) {
             (None, Some(Said::Itself)) => {
                 self.speak.insert(line.0);
-                self.silent.remove(&line.0);
             }
-            // It never was there itself: is it covered, or does it take no clicks? What is beside it tells, unless it is cut off.
+            // It never was there itself: is it covered, or does it take no clicks? What is beside it tells.
             (None, Some(Said::Holder)) => {
-                let beside = if self.speak.contains(&line.0) || cut_off(parts, &open(parts), i, point.x, point.y) { Vec::new() } else { witnesses(parts, i, &self.silent, q.x, self.unit) };
+                let beside = if self.speak.contains(&line.0) { Vec::new() } else { witnesses(parts, i, &self.silent, q.x, self.unit) };
                 if let Some(first) = beside.first().and_then(|&w| Question::of(parts, w, beside.len() == 1, line, q.x, q.why)) {
                     self.open = Some(first);
                     return false;
@@ -725,34 +664,29 @@ impl Cover {
                     self.open = Some(second);
                     return false;
                 }
-                says = Some(Said::Likely);
             }
             (Some((_, true)), Some(Said::Itself)) => {
                 self.silent.insert(line.0);
-                says = Some(Said::Likely);
             }
             _ => {}
         }
-        let by = answer.filter(|_| matches!(says, Some(Said::Covered(Some(_))))).map(|a| (parts[a.part].id, a.rect));
-        self.settle(&q, says, by, bodies, now)
+        self.settle(&q, says, bodies, now)
     }
 
-    /// The answer for a point stands. `by`: what covers it, if the page tells.
-    fn settle(&mut self, q: &Question, says: Option<Said>, by: Option<(u64, Rect)>, bodies: &[Rect], now: Instant) -> bool {
+    /// The answer for a point stands.
+    fn settle(&mut self, q: &Question, says: Option<Said>, bodies: &[Rect], now: Instant) -> bool {
         let (line, x) = (q.point.line, q.x);
         let Some(k) = self.lines.get_mut(&line) else { return false };
         (self.in_a_row, self.turns) = if q.why == Why::Sat { (self.in_a_row + 1, self.turns.wrapping_add(1)) } else { (0, self.turns) };
         let over = match says {
-            None | Some(Said::Itself | Said::Shows | Said::Likely) => None,
+            None | Some(Said::Itself | Said::Shows) => None,
             Some(Said::Covered(Some((l, r)))) => Some((l.min(x), r.max(x))),
             Some(Said::Covered(None) | Said::Holder) => Some((x, x)),
         };
-        let told = Told { x, over, by, silent: says.is_none(), guess: says == Some(Said::Likely) };
-        let (was, guessed, before) = (k.covered(), k.guess(), k.point(x).copied());
-        // (What is asked for the first time belies nothing yet: what is known beside it may be out of date. Nor does a part that is
-        // there itself after all, elsewhere on its line: that something covers it here was only taken for a part without clicks.)
-        let wrong = before.is_some_and(|p| p.guess) && self.speak.contains(&line.0);
-        let turned = q.why != Why::New && !wrong && k.belies(x, told.covered());
+        let told = Told { x, over, silent: says.is_none() };
+        let (was, before) = (k.covered(), k.point(x).copied());
+        // (What is asked for the first time belies nothing yet: what is known beside it may be out of date.)
+        let turned = q.why != Why::New && k.belies(x, told.covered());
         let known = k.points.iter().filter(|p| !p.silent);
         let alone = q.why == Why::New && !told.silent && known.clone().all(|p| p.covered() != told.covered());
         k.stale = known.min_by_key(|p| (p.x - x).abs()).filter(|_| alone).map(|p| p.x);
@@ -760,10 +694,6 @@ impl Cover {
             k.points.clear();
         }
         k.put(told);
-        // (Is it known at one point, its guesses are asked for next: they may be known now, too.)
-        if q.why != Why::Sat && !told.silent && !told.guess {
-            k.stale = k.stale.or_else(|| k.points.iter().find(|p| p.guess).map(|p| p.x));
-        }
         // (Asked for already since all of them are, and another answer now: that is something else again.)
         let swept = matches!(k.again, Again::Now(_)) && self.swept.is_none_or(|s| k.asked.is_none_or(|t| t <= s.at));
         k.again = match k.again {
@@ -777,8 +707,7 @@ impl Cover {
         if bodies.iter().any(|b| b.left <= x && b.right >= x && b.top < k.y && b.bottom >= k.y - 2) {
             k.under = Some((now, told.shows() || k.under.is_some_and(|(_, seen)| seen)));
         }
-        // (What covers it counts as well: a line hidden by a picture says less of what lies behind than one hidden by the panel.)
-        let changed = k.covered() != was || k.guess() != guessed || k.doubt != doubted || by != before.and_then(|p| p.by);
+        let changed = k.covered() != was || k.doubt != doubted;
         // (Where somebody is, they may be what says nothing: on Windows our own window is there while the pointer is on them.)
         let theirs = q.why == Why::Sat && (told.silent || before.is_some_and(|p| p.silent));
         if !turned || theirs {
@@ -797,8 +726,6 @@ impl Cover {
             (self.swept, self.stirred) = (Some(Swept { at: now, covered, more: false }), true);
         }
         let doubt = !vain && self.doubts.left(DOUBTS, self.slower, now);
-        #[cfg(test)]
-        said::note(|| format!("another answer than before ({before:?}): in vain just now {vain}, all in doubt {doubt}"));
         if doubt {
             self.doubts.spend();
         }
@@ -809,43 +736,16 @@ impl Cover {
         changed || doubt
     }
 
-    /// Tells the page's parts what of them is covered.
+    /// Tells the page's parts what of their lines is covered.
     pub fn mark(&self, parts: &mut [Part]) {
-        let behind = self.behind(parts);
-        for (i, p) in parts.iter_mut().enumerate() {
+        for p in parts.iter_mut() {
             let of = |side: Side| self.lines.get(&(p.id, side)).map(Known::covered).unwrap_or_default();
-            p.covered = Covered { top: of(Side::Top), bottom: of(Side::Bottom), whole: behind.contains(&i) };
+            (p.covered.top, p.covered.bottom) = (of(Side::Top), of(Side::Bottom));
         }
-    }
-
-    /// The parts that lie wholly behind something that covers a line. Only lines are asked for, so what else a panel hides
-    /// (a heading, a word) goes by the panel's frame: all in it that comes before the panel in the page, or belongs to the same
-    /// part of the page as that line. Not what holds the panel, and nothing with a line that shows.
-    fn behind(&self, parts: &[Part]) -> HashSet<usize> {
-        let index: HashMap<u64, usize> = parts.iter().enumerate().map(|(i, p)| (p.id, i)).collect();
-        let shows: HashSet<u64> = self.lines.iter().filter(|(_, k)| k.points.iter().any(Told::shows)).map(|(l, _)| l.0).collect();
-        // (So far up that the next one holds both.)
-        let side = |k: usize, other: usize| holders(parts, k).take_while(|&h| !within(parts, other, h)).last().unwrap_or(k);
-        let mut panels = HashSet::new();
-        for (line, k) in &self.lines {
-            let Some(&i) = index.get(&line.0) else { continue };
-            for (id, r) in k.points.iter().filter_map(|p| p.by) {
-                if let Some(&panel) = index.get(&id) {
-                    panels.insert((side(i, panel), panel, side(panel, i), (r.left, r.top, r.right, r.bottom)));
-                }
-            }
-        }
-        let mut behind = HashSet::new();
-        for (of, panel, from, (left, top, right, bottom)) in panels {
-            let frame = Rect::new(left, top, right, bottom);
-            let hides = |&(k, p): &(usize, &Part)| frame.contains(&p.rect) && (k < from || within(parts, k, of)) && !within(parts, panel, k) && !shows.contains(&p.id);
-            behind.extend(parts.iter().enumerate().filter(hides).map(|(k, _)| k));
-        }
-        behind
     }
 
     /// What the places are to companions that choose one themselves: none on a line of the page (its `parts`) that is in
-    /// doubt, and those on one that is a guess (`Known::guess`) only by hand. And keeps the places somebody is on for a moment (`STAYS`) when they aren't among the new ones: a menu opened
+    /// doubt. And keeps the places somebody is on for a moment (`STAYS`) when they aren't among the new ones: a menu opened
     /// over them, or one read missed them. For them alone (`Hold`), so nobody else goes there. Not for who only just came down
     /// on a line that is covered: they leave at once. Whether any place stays like that now (then the caller asks again soon).
     pub fn keep(&mut self, parts: &[Part], was: &[Spot], places: &mut Vec<Spot>, bodies: &[Rect], now: Instant) -> bool {
@@ -853,10 +753,6 @@ impl Cover {
         let doubt = |s: &Spot| line_of(&s.id).is_some_and(|l| self.lines.get(&l).map_or(page.contains(&l.0), |k| k.doubt));
         for s in places.iter_mut().filter(|s| doubt(s)) {
             s.hold = Hold::Unsure;
-        }
-        let guess = |s: &Spot| line_of(&s.id).and_then(|l| self.lines.get(&l)).is_some_and(Known::guess);
-        for s in places.iter_mut().filter(|s| guess(s)) {
-            (s.by_hand, s.weight) = (true, 0.0);
         }
         let mut gone = HashMap::new();
         for s in was {
@@ -888,46 +784,6 @@ fn stride(n: usize) -> usize {
         a
     };
     ((n * 5).div_ceil(13)..=n).find(|&k| k > 0 && common(k, n) == 1).unwrap_or(1)
-}
-
-/// What the live checks print of the questions and what is made of their answers, from when a test asks for it (`start`).
-#[cfg(test)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub mod said {
-    use std::cell::RefCell;
-
-    thread_local! {
-        static SAID: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
-        static PASSED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-    }
-
-    pub fn start() {
-        SAID.set(Some(Vec::new()));
-    }
-
-    pub fn take() -> Vec<String> {
-        SAID.with_borrow_mut(|all| all.as_mut().map(std::mem::take).unwrap_or_default())
-    }
-
-    pub fn note(line: impl FnOnce() -> String) {
-        SAID.with_borrow_mut(|all| {
-            if let Some(all) = all {
-                all.push(line());
-            }
-        });
-    }
-
-    /// What the finder came by from what lies at a point to something it knows: from the point on (None), one after the other.
-    pub fn passed(what: Option<String>) {
-        PASSED.with_borrow_mut(|all| match what {
-            Some(what) => all.push(what),
-            None => all.clear(),
-        });
-    }
-
-    pub fn way() -> String {
-        PASSED.with_borrow(|all| if all.is_empty() { String::new() } else { format!(", by {}", all.join(" < ")) })
-    }
 }
 
 /// How Chromium answers what is at a point, for the tests: at once, from its parts' frames or with what it found last,
@@ -965,8 +821,7 @@ pub mod browser {
 
 #[cfg(test)]
 mod tests {
-    use super::super::spots::{choose, join_page, window_spots, Find, Measure, Role, SpotRules};
-    use super::super::follow::{self, Place, Told};
+    use super::super::spots::{choose, join_page, window_spots, Covered, Find, Measure, Role, SpotRules};
     use super::super::On;
     use super::browser::Browser;
     use super::*;
@@ -1004,11 +859,8 @@ mod tests {
         bodies: Vec<Rect>,
         /// A panel over the page that it doesn't tell of.
         panel: Option<Rect>,
-        /// What is in the panel (or the panel itself), as far as an answer tells its frame, the part that is known to hold it,
-        /// and the parts in it that the page does tell of.
+        /// What is in the panel, as far as an answer tells its frame.
         things: Vec<Rect>,
-        under: usize,
-        above: Vec<usize>,
         /// Where the page says nothing: it answers with something that is elsewhere, by its frame.
         mute: Option<Rect>,
         /// Parts that take no clicks: what is behind them answers.
@@ -1021,7 +873,7 @@ mod tests {
 
     impl Finder {
         fn new(parts: Vec<Part>) -> Finder {
-            let mut f = Finder { parts, cover: Cover::default(), places: Vec::new(), bodies: Vec::new(), panel: None, things: Vec::new(), under: 0, above: Vec::new(), mute: None, silent: Vec::new(), browser: Browser::new(Duration::from_millis(5)), at_once: false, now: Instant::now() };
+            let mut f = Finder { parts, cover: Cover::default(), places: Vec::new(), bodies: Vec::new(), panel: None, things: Vec::new(), mute: None, silent: Vec::new(), browser: Browser::new(Duration::from_millis(5)), at_once: false, now: Instant::now() };
             f.measure();
             f
         }
@@ -1033,20 +885,17 @@ mod tests {
             self.cover.keep(&self.parts, &was, &mut self.places, &self.bodies, self.now);
         }
 
-        /// The part at a point: what holds the panel where that is, if that is looked at, else the last one there.
+        /// The part at a point: the page itself where the panel is, if that is looked at, else the last one there.
         fn at(&self, x: i32, y: i32, looked: bool) -> Option<Answer> {
             let inside = |r: &Rect| r.left <= x && x < r.right && r.top <= y && y < r.bottom;
             if looked && self.mute.is_some_and(|r| inside(&r)) {
-                return Some(Answer { part: 0, rect: Rect::new(5000, 0, 5180, 180), named: false });
-            }
-            if let Some(&part) = self.above.iter().find(|&&k| looked && inside(&self.parts[k].rect)) {
-                return Some(Answer::of(&self.parts, part));
+                return Some(Answer { part: 0, rect: Rect::new(5000, 0, 5180, 180) });
             }
             if let Some(thing) = self.things.iter().find(|r| looked && self.panel.is_some() && inside(r)) {
-                return Some(Answer { part: self.under, rect: *thing, named: false });
+                return Some(Answer { part: 0, rect: *thing });
             }
-            let part = if looked && self.panel.is_some_and(|r| inside(&r)) { self.under } else { (0..self.parts.len()).rfind(|k| inside(&self.parts[*k].rect) && !self.silent.contains(k))? };
-            Some(Answer::of(&self.parts, part))
+            let part = if looked && self.panel.is_some_and(|r| inside(&r)) { 0 } else { (0..self.parts.len()).rfind(|k| inside(&self.parts[*k].rect) && !self.silent.contains(k))? };
+            Some(Answer { part, rect: self.parts[part].rect })
         }
 
         fn passes(&mut self, ms: u64) {
@@ -1200,7 +1049,7 @@ mod tests {
             f.now += LOOK;
             while let Some(p) = cover.next(&wide, &f.places, &[], UNIT, f.now) {
                 let part = if ends.iter().any(|r| (r.left..r.right).contains(&p.x)) { 0 } else { 1 };
-                cover.hear(&wide, &[], Some(Answer::of(&wide, part)), f.now);
+                cover.hear(&wide, &[], Some(Answer { part, rect: wide[part].rect }), f.now);
             }
         }
         let mut marked = wide.clone();
@@ -1258,8 +1107,6 @@ mod tests {
         let there = |f: &Finder| [(100, 104), (100, 604), (510, 114), (510, 614)].map(|(y, x)| f.on(y).iter().any(|p| p.0 == x));
         f.passes(6000);
         assert_eq!(there(&f), [true; 4], "{:?}", f.places);
-        // What is beside them only makes it likely that they show, so nobody goes there on their own. A link says it.
-        assert_eq!([(100, 104), (100, 604), (510, 114), (510, 614)].map(|(y, x)| f.on(y).iter().any(|p| p.0 == x && p.2)), [true, true, false, false], "{:?}", f.places);
         // A panel the page doesn't tell of, over the right half: what lies under it is gone, and back once it closes.
         f.panel = Some(Rect::new(500, 0, 1000, 800));
         f.passes(6000);
@@ -1277,140 +1124,6 @@ mod tests {
         f.silent = vec![1];
         f.passes(6000);
         assert!(f.on(200).is_empty() && !f.on(500).is_empty(), "{:?}", f.places);
-    }
-
-    /// A page that scrolls above a bar (from 700 on): two rows of pictures, the second one cut off at the bar, as
-    /// WebKit tells it. A scroll bar over what still shows of the second row takes the clicks there.
-    fn cut_off() -> Vec<Part> {
-        page(&[
-            (Role::Document, None, [0, 0, 1000, 800]),
-            (Role::Container, Some(0), [0, 0, 1000, 700]),
-            (Role::Label, Some(1), [100, 640, 180, 660]),
-            (Role::Image, Some(1), [100, 680, 400, 790]),
-            (Role::Image, Some(1), [420, 680, 720, 790]),
-            (Role::Container, Some(0), [0, 700, 1000, 800]),
-            (Role::Button, Some(5), [200, 735, 300, 755]),
-            (Role::Label, Some(5), [500, 735, 600, 755]),
-        ])
-    }
-
-    #[test]
-    fn what_a_box_cuts_off_goes_by_what_is_in_that_box() {
-        let parts = cut_off();
-        let near = |parts: &[Part], i: usize| witnesses(parts, i, &HashSet::new(), 250, UNIT);
-        assert_eq!(near(&parts, 3), [2], "neither the bar's button nor the picture beside it, whose middle is under the bar");
-        assert!(near(&parts, 4).is_empty(), "no word near it");
-        // The button in the bar isn't cut off: it goes by what is around it, in the bar or not.
-        assert_eq!(near(&parts, 6), [2]);
-        // A picture in a link that is only as tall as a line of text isn't cut off, nor is it a pixel beyond its box.
-        for link in [[100, 280, 400, 300], [100, 101, 400, 299]] {
-            let card = page(&[(Role::Document, None, [0, 0, 1000, 600]), (Role::Control, Some(0), link), (Role::Image, Some(1), [100, 100, 400, 300]), (Role::Label, Some(0), [100, 310, 180, 330])]);
-            assert_eq!(near(&card, 2), [3], "{link:?}");
-        }
-    }
-
-    #[test]
-    fn a_picture_cut_off_at_a_bar_is_gone_under_a_panel_and_puts_nothing_in_doubt() {
-        let mut f = Finder::new(cut_off());
-        (f.silent, f.at_once) = (vec![3, 4], true);
-        f.passes(6000);
-        assert!(!f.on(680).is_empty() && !f.on(700).is_empty(), "{:?}", f.places);
-        assert!(f.on(790).is_empty(), "its lower end is under the bar");
-        // Nothing comes or goes, so no answer is another one than before.
-        assert!(f.cover.swept.is_none(), "{:?}", f.cover.swept);
-        // A panel over the page, down to the bar.
-        f.panel = Some(Rect::new(0, 0, 1000, 700));
-        f.passes(6000);
-        assert!(f.on(680).is_empty() && !f.on(700).is_empty(), "{:?}", f.places);
-        // A bar the page doesn't tell of: what lies under it is gone as well.
-        let mut f = Finder::new(cut_off()[..5].to_vec());
-        (f.silent, f.at_once, f.panel) = (vec![3, 4], true, Some(Rect::new(0, 700, 1000, 800)));
-        f.passes(6000);
-        assert!(!f.on(680).is_empty() && f.on(790).is_empty(), "{:?}", f.places);
-    }
-
-    /// A page with a heading above a bar, and a panel over the page down to `bottom`, which the page tells of. The picture in the
-    /// panel lies over the middle of the page's.
-    fn heading_behind(bottom: i32) -> Vec<Part> {
-        page(&[
-            (Role::Document, None, [0, 0, 1000, 800]),
-            (Role::Container, Some(0), [0, 0, 1000, 700]),
-            (Role::Image, Some(1), [100, 100, 400, 300]),
-            (Role::Label, Some(1), [100, 670, 900, 690]),
-            (Role::Container, Some(0), [0, 0, 1000, bottom]),
-            (Role::Image, Some(4), [200, 60, 300, 360]),
-            (Role::Container, Some(0), [0, 700, 1000, 800]),
-            (Role::Label, Some(6), [20, 730, 90, 750]),
-        ])
-    }
-
-    #[test]
-    fn what_lies_wholly_behind_a_panel_is_not_in_the_way_of_a_line_that_shows() {
-        // The bar's top is free over its whole length: the heading right above it is behind the panel.
-        let mut f = Finder::new(heading_behind(700));
-        f.passes(6000);
-        let whole: Vec<u64> = f.parts.iter().filter(|p| p.covered.whole).map(|p| p.id).collect();
-        assert_eq!(whole, [1, 2, 3], "the page and what is in it, but nothing of the panel or the bar");
-        assert_eq!(f.on(700), [(4, 996, false)], "{:?}", f.places);
-        // It sticks out from under the panel, by a little or as good as whole: it is in the way.
-        for bottom in [688, 672] {
-            let mut f = Finder::new(heading_behind(bottom));
-            f.passes(6000);
-            assert!(!f.parts[3].covered.whole);
-            assert!(!f.on(700).iter().any(|&(a, b, by_hand)| !by_hand && a < 900 && b > 100), "{bottom}: {:?}", f.on(700));
-        }
-        // The panel closes: it is in the way again.
-        let mut f = Finder::new(heading_behind(700));
-        f.passes(6000);
-        let all = std::mem::take(&mut f.parts);
-        f.parts = all.into_iter().filter(|p| ![4, 5].contains(&p.id)).map(|p| Part { parent: p.parent.map(|k| if k == 6 { 4 } else { k }), ..p }).collect();
-        f.read_again(true);
-        f.passes(6000);
-        assert!(!f.parts[3].covered.whole && !f.on(700).iter().any(|&(a, b, by_hand)| !by_hand && a < 900 && b > 100), "{:?}", f.on(700));
-    }
-
-    #[test]
-    fn who_asks_is_told_when_another_answer_says_more_of_what_lies_behind() {
-        // First the picture in the panel answers for the line, then the panel beside it: the line is covered all the same.
-        let mut f = Finder::new(heading_behind(700));
-        let mut told = false;
-        for _ in 0..200 {
-            f.now += LOOK;
-            while let Some(p) = f.cover.next(&f.parts, &f.places, &[], UNIT, f.now) {
-                let answer = f.at(p.x, p.y, true);
-                if f.cover.hear(&f.parts, &[], answer, f.now) {
-                    f.cover.mark(&mut f.parts);
-                }
-                let mut now = f.parts.clone();
-                f.cover.mark(&mut now);
-                assert!(now == f.parts, "something is marked in another way, and nobody was told: part {:?} at {p:?}", answer.map(|a| a.part));
-                told |= f.parts[3].covered.whole;
-            }
-        }
-        assert!(told);
-    }
-
-    #[test]
-    fn a_panel_hides_only_what_comes_before_it_or_is_on_the_side_of_the_line_it_covers() {
-        // A panel that comes first in the page, over a card; beside the card a row of buttons that lies over the panel.
-        let mut f = Finder::new(page(&[
-            (Role::Document, None, [0, 0, 1000, 800]),
-            (Role::Container, Some(0), [0, 0, 1000, 700]), // the panel: what it covers comes after it
-            (Role::Container, Some(0), [100, 100, 500, 400]),
-            (Role::Image, Some(2), [100, 100, 500, 300]),
-            (Role::Label, Some(2), [120, 340, 220, 360]),
-            (Role::Label, Some(0), [600, 340, 700, 360]),
-        ]));
-        let panel = Answer::of(&f.parts, 1);
-        for _ in 0..60 {
-            f.now += LOOK;
-            while f.cover.next(&f.parts, &f.places, &[], UNIT, f.now).is_some() {
-                f.cover.hear(&f.parts, &[], Some(panel), f.now);
-            }
-        }
-        f.cover.mark(&mut f.parts);
-        let whole: Vec<u64> = f.parts.iter().filter(|p| p.covered.whole).map(|p| p.id).collect();
-        assert_eq!(whole, [2, 3, 4], "the card and what is in it; nobody knows of the word beside it");
     }
 
     #[test]
@@ -1452,150 +1165,13 @@ mod tests {
             (Role::Container, Some(0), [0, 150, 1000, 420]), // another thing over it
         ]);
         let point = Point { x: 250, y: 203, line: (2, Side::Top) };
-        let says = |part: usize| over(&parts, 2, 200, &point, Some(Answer::of(&parts, part)));
+        let says = |part: usize| over(&parts, 2, 200, &point, Some(Answer { part, rect: parts[part].rect }));
         assert_eq!((says(2), says(3)), (Some(Said::Itself), Some(Said::Itself)), "itself, and what is in it");
-        assert_eq!(says(4), Some(Said::Shows), "a line is there all the same");
-        assert_eq!(says(5), Some(Said::Covered(Some((0, 1000)))), "another part");
-        assert_eq!((says(0), says(1)), (Some(Said::Holder), Some(Said::Holder)), "what holds both, wherever it ends");
+        assert_eq!((says(4), says(1)), (Some(Said::Shows), Some(Said::Shows)), "a line is there all the same");
+        assert_eq!((says(5), says(0)), (Some(Said::Covered(Some((0, 1000)))), Some(Said::Holder)), "another part; what holds both");
         // Another window (ours, while the pointer is on a companion): no answer. Nor is one for another point.
         assert_eq!(over(&parts, 2, 200, &point, None), None);
-        assert_eq!(over(&parts, 2, 200, &point, Some(Answer { part: 5, rect: Rect::new(0, 700, 1000, 800), named: false })), None);
-    }
-
-    /// A panel that wasn't read yet: what is in it answers with its own frame, and with the page's part that holds both.
-    #[test]
-    fn a_row_of_a_panel_nobody_has_read_yet_covers_what_it_doesnt_surround() {
-        let parts = page(&[(Role::Document, None, [0, 0, 1000, 800]), (Role::Container, Some(0), [0, 0, 1000, 700]), (Role::Image, Some(1), [600, 200, 780, 380])]);
-        let point = Point { x: 690, y: 203, line: (2, Side::Top) };
-        let says = |[l, t, r, b]: [i32; 4]| over(&parts, 2, 200, &point, Some(Answer { part: 1, rect: Rect::new(l, t, r, b), named: false }));
-        assert_eq!(says([500, 160, 920, 228]), Some(Said::Covered(Some((500, 920)))), "the row");
-        assert_eq!(says([590, 190, 790, 420]), Some(Said::Holder), "what is around it lies over it or holds it");
-        assert_eq!(says([601, 190, 779, 420]), Some(Said::Holder), "to within a point");
-        assert_eq!(says([590, 200, 790, 230]), Some(Said::Shows), "it ends on the same line");
-        // So the first question that meets the row tells that something came.
-        let mut f = Finder::new(parts.clone());
-        f.passes(3000);
-        assert_eq!(f.on(200), [(604, 776, false)]);
-        (f.panel, f.things) = (Some(Rect::new(0, 0, 1000, 700)), vec![Rect::new(500, 160, 920, 228)]);
-        f.under = 1;
-        assert!(f.notices() && f.on(200).iter().all(|(.., by_hand)| *by_hand), "{:?}", f.places);
-        f.passes(2000);
-        assert!(f.on(200).is_empty(), "{:?}", f.places);
-    }
-
-    /// Three rows of three pictures, with a notice over the middle that was open before the page was read. The page may tell of
-    /// what is in the notice, never of the notice.
-    fn under_a_notice(wide: i32, told: bool, links: bool) -> (Finder, Rect) {
-        let notice = Rect::new(500 - wide / 2, 250, 500 + wide / 2, 560);
-        let mut parts = vec![(Role::Document, None, [0, 0, 1000, 800])];
-        for k in 0..9 {
-            let (x, y) = (40 + 320 * (k % 3), 60 + 240 * (k / 3));
-            if links {
-                parts.push((Role::Control, Some(0), [x, y, x + 280, y + 160]));
-            }
-            parts.push((Role::Image, Some(if links { parts.len() - 1 } else { 0 }), [x, y, x + 280, y + 160]));
-        }
-        let from = parts.len();
-        if told {
-            let words = [[20, 262, 260, 286], [20, 330, wide - 20, 430], [wide / 2, 500, wide / 2 + 140, 532]];
-            parts.extend(words.iter().map(|w| (Role::Label, Some(0), [notice.left + w[0], w[1], notice.left + w[2], w[3]])));
-        }
-        let mut f = Finder::new(page(&parts));
-        (f.panel, f.above) = (Some(notice), (from..parts.len()).collect());
-        if links {
-            f.silent = (2..from).step_by(2).collect();
-        }
-        (f, notice)
-    }
-
-    /// The places companions choose on lines this lies over.
-    fn chosen_under(f: &Finder, over: Rect) -> Vec<(i32, i32, i32)> {
-        let under = |s: &&Spot| over.contains_point((s.x1 + s.x2) / 2, if line_of(&s.id).is_some_and(|l| l.1 == Side::Top) { s.y + 2 } else { s.y - 2 });
-        f.sure().filter(|s| s.free()).filter(under).map(|s| (s.x1, s.x2, s.y)).collect()
-    }
-
-    /// Pictures beside the notice, and the words in it, are there themselves. That tells nothing of what lies behind it.
-    #[test]
-    fn nobody_chooses_a_line_behind_a_notice_that_was_open_before_the_page_was_read() {
-        for wide in [560, 600, 700, 900] {
-            for (told, links, own) in [(false, false, false), (true, false, false), (false, true, false), (true, true, false), (false, false, true)] {
-                let (mut f, notice) = under_a_notice(wide, told, links);
-                // (Chrome tells the notice's own frame, Safari and Windows only what holds it.)
-                f.things = if own { vec![notice] } else { Vec::new() };
-                for _ in 0..80 {
-                    f.passes(250);
-                    assert_eq!(chosen_under(&f, notice), [], "{wide} wide, its words told: {told}, in links: {links}, its frame told: {own}");
-                }
-                let chosen = |f: &Finder, y: i32| (0..3).all(|k| f.on(y).iter().any(|p| p.0 == 44 + 320 * k && !p.2));
-                assert!(chosen(&f, 60), "the row above it shows: {:?}", f.places);
-                // It closes: all of them show, whatever was taken for a picture without clicks before.
-                (f.panel, f.things, f.above) = (None, Vec::new(), Vec::new());
-                f.parts.truncate(if links { 19 } else { 10 });
-                f.passes(500);
-                f.read_again(true);
-                f.passes(12_000);
-                assert!([60, 300, 540].iter().all(|y| chosen(&f, *y)), "{wide} wide, its words told: {told}, in links: {links}, its frame told: {own}: {:?}", f.places);
-            }
-        }
-    }
-
-    /// The same for one that fills more than a third of what holds it, or ends where that does.
-    #[test]
-    fn a_large_picture_under_a_notice_isnt_taken_for_one_that_shows() {
-        for holder in [[0, 0, 1000, 780], [0, 80, 1000, 780]] {
-            let mut f = Finder::new(page(&[
-                (Role::Document, None, [0, 0, 1000, 800]),
-                (Role::Container, Some(0), holder),
-                (Role::Image, Some(1), [40, 80, 760, 560]),
-                (Role::Label, Some(1), [40, 720, 400, 750]),
-            ]));
-            let notice = Rect::new(60, 45, 900, 420);
-            (f.panel, f.under) = (Some(notice), 1);
-            for _ in 0..40 {
-                f.passes(250);
-                assert_eq!(chosen_under(&f, notice), [], "in {holder:?}");
-            }
-        }
-    }
-
-    /// The middle of a line is asked for first, and only what is beside it can tell there. That the line is there itself at its
-    /// ends doesn't make it sure: nobody goes there on their own until the middle is known as well.
-    #[test]
-    fn points_that_show_dont_make_a_guess_at_another_one_sure() {
-        let mut f = Finder::new(page(&[
-            (Role::Document, None, [0, 0, 1000, 800]),
-            (Role::Image, Some(0), [100, 300, 900, 600]),
-            (Role::Label, Some(0), [420, 610, 580, 640]),
-        ]));
-        f.panel = Some(Rect::new(380, 290, 620, 605));
-        let (mut both, mut last) = (false, Vec::new());
-        for _ in 0..600 {
-            f.passes(50);
-            let k = &f.cover.lines[&(1, Side::Top)];
-            both |= k.guess() && k.points.iter().any(|p| p.shows() && !p.guess);
-            last = f.on(300);
-            assert!(!last.iter().any(|(x1, x2, by_hand)| !by_hand && *x1 < 500 && *x2 > 500), "{:?}", f.places);
-        }
-        assert!(both, "the ends answered while the middle was a guess");
-        assert!(f.cover.swept.is_none(), "that the middle is covered was so all the time: nothing came");
-        assert!(last.iter().any(|p| p.1 < 500) && last.iter().any(|p| p.0 > 500), "both sides are places: {last:?}");
-    }
-
-    /// A box as high as the window, whose pictures run on below it, once the page is scrolled: they show, and the box tells
-    /// nothing about them, however much of it is still told of.
-    #[test]
-    fn a_box_that_ends_above_what_it_holds_cuts_nothing_off() {
-        for main in [[0, -600, 1000, 200], [0, 0, 1000, 200], [0, 0, 1000, 400]] {
-            let picture = |x: i32| (Role::Image, Some(1), [x, 300, x + 300, 500]);
-            let word = |x: i32| (Role::Label, Some(1), [x, 510, x + 200, 530]);
-            let mut f = Finder::new(page(&[(Role::Document, None, [0, 0, 1000, 800]), (Role::Container, Some(0), main), picture(100), word(100), picture(500), word(500)]));
-            (f.silent, f.at_once) = (vec![2, 4], true);
-            f.passes(6000);
-            assert_eq!((f.on(300).len(), f.on(500).len()), (2, 2), "{main:?}: {:?}", f.places);
-            f.panel = Some(VIEW);
-            f.passes(6000);
-            assert!(f.on(300).is_empty() && f.on(500).is_empty(), "{main:?}: {:?}", f.places);
-        }
+        assert_eq!(over(&parts, 2, 200, &point, Some(Answer { part: 5, rect: Rect::new(0, 700, 1000, 800) })), None);
     }
 
     /// Six pictures under each other and a bar with a button along the bottom, which no panel covers: 14 lines.
@@ -1642,7 +1218,7 @@ mod tests {
         (f.browser, f.panel) = (Browser::new(Duration::from_millis(150)), Some(VIEW));
         f.passes(4000);
         assert_eq!(f.sure().count(), 0, "{:?}", f.places);
-        let row = Some(Answer { part: 0, rect: Rect::new(900, 20, 990, 40), named: false });
+        let row = Some(Answer { part: 0, rect: Rect::new(900, 20, 990, 40) });
         for k in 0..80 {
             f.passes(50 * (1 + k % 9));
             f.browser.at((950, 30), row, || row, f.now);
@@ -1873,99 +1449,6 @@ mod tests {
             f.passes(2500);
             assert!(!ids(&f).contains(&on.id), "by hand {by_hand}");
         }
-    }
-
-    /// What the finder tells of the page of the check in a real browser (`follow`), on the made-up one that answers so late.
-    fn watched(late: u64, from_start: bool) -> [Told; 3] {
-        let role = |kind| match kind {
-            "field" => Role::Field,
-            "button" => Role::Button,
-            _ => Role::Image,
-        };
-        let mut parts = vec![(Role::Document, None, [0, 0, 1000, 800])];
-        parts.extend(follow::THINGS.iter().map(|(kind, r)| (role(*kind), Some(0), [r.left, r.top, r.right, r.bottom])));
-        let mut f = Finder::new(page(&parts));
-        f.browser = Browser::new(Duration::from_millis(late));
-        let mut told: [Told; 3] = Default::default();
-        let open = if from_start { follow::WAITS } else { follow::OPEN };
-        for (k, ms) in [follow::CLOSED, open, follow::AFTER].into_iter().enumerate().skip(usize::from(from_start)) {
-            let places = |f: &Finder| f.sure().map(|s| Place { x1: s.x1, x2: s.x2, y: s.y, free: s.free() }).collect::<Vec<_>>();
-            told[k].push((0, places(&f)));
-            f.panel = (k == 1).then_some(follow::PANEL);
-            f.things = follow::IN_PANEL.iter().map(|(_, r)| *r).collect();
-            for after in (50..=ms).step_by(50) {
-                f.passes(50);
-                if told[k].last().is_none_or(|(_, last)| *last != places(&f)) {
-                    told[k].push((after, places(&f)));
-                }
-            }
-        }
-        told
-    }
-
-    /// The verdict of that check: nothing to say about places that follow, however late the browser answers, and something
-    /// about those that stay whatever opens, go late or don't come back.
-    #[test]
-    fn the_check_in_a_browser_lets_through_only_places_that_follow() {
-        for late in [5, 125, 200] {
-            let told = watched(late, false);
-            let (seen, wrong) = follow::verdict(&told, false);
-            assert!(wrong.is_empty(), "{late} ms late, {wrong:?}: {seen:#?}");
-            // The two the panel leaves free are chosen again while it is still open.
-            let free = |places: &[Place]| places.iter().filter(|p| p.free).count();
-            let since = told[1].iter().rposition(|(_, places)| free(places) < 2).map(|k| told[1][k + 1].0);
-            assert!(since.is_some_and(|t| t < 6000), "{late} ms late: {since:?}");
-        }
-        // It closed and the finder saw that before the title said so: what was told just before counts for the new title.
-        let mut told = watched(5, false);
-        let (gone, back) = (told[1].last().unwrap().1.clone(), told[2].last().unwrap().1.clone());
-        told[1].extend([(14_737, Vec::new()), (14_791, back.clone())]);
-        assert_eq!(follow::verdict(&told, false).1.len(), 2, "as it stands");
-        told[2].clear();
-        follow::turned(&mut told, 2, 14_884);
-        assert_eq!((&told[1].last().unwrap().1, &told[2]), (&gone, &vec![(0, gone.clone()), (0, Vec::new()), (0, back.clone())]));
-        assert!(follow::verdict(&told, false).1.is_empty(), "{:?}", follow::verdict(&told, false));
-        let told = watched(5, false);
-        let wrong = |change: &dyn Fn(&mut [Told; 3])| {
-            let mut told = told.clone();
-            change(&mut told);
-            follow::verdict(&told, false).1.len()
-        };
-        let known = told[0].last().unwrap().1.clone();
-        assert_eq!(wrong(&|t| t[1] = vec![(0, known.clone())]), 2, "they stay while it is open");
-        assert_eq!(wrong(&|t| t[1].iter_mut().skip(1).for_each(|(after, _)| *after += 3000)), 1, "they go late");
-        assert!(wrong(&|t| t[2].truncate(1)) > 0, "they don't come back");
-        assert!(wrong(&|t| t[0] = vec![(0, Vec::new())]) > 0, "there were none");
-    }
-
-    /// The same for the page that opens with the panel over it: something to say about a line chosen behind it at any moment
-    /// but the first ones, and about one that isn't chosen once it closed.
-    #[test]
-    fn the_check_in_a_browser_lets_through_no_line_behind_a_panel_that_was_there_first() {
-        for late in [5, 125, 200] {
-            let told = watched(late, true);
-            let (seen, wrong) = follow::verdict(&told, true);
-            assert!(told[0].is_empty() && wrong.is_empty(), "{late} ms late, {wrong:?}: {seen:#?}");
-            // At no moment at all.
-            let behind = |p: &Place| p.free && p.y < follow::PANEL.bottom && !follow::IN_PANEL.iter().any(|(_, r)| r.top == p.y);
-            assert!(!told[1].iter().any(|(_, places)| places.iter().any(behind)), "{late} ms late: {:?}", told[1]);
-        }
-        let told = watched(5, true);
-        let wrong = |change: &dyn Fn(&mut [Told; 3])| {
-            let mut told = told.clone();
-            change(&mut told);
-            follow::verdict(&told, true).1.len()
-        };
-        let (open, closed) = (told[1].last().unwrap().1.clone(), told[2].last().unwrap().1.clone());
-        let one = *closed.iter().find(|p| p.free && p.y == 150).unwrap();
-        let behind = |from: u64, to: u64| {
-            wrong(&|t| t[1] = vec![(0, Vec::new()), (from, open.iter().copied().chain([one]).collect()), (to, open.clone())])
-        };
-        assert_eq!((behind(900, 2900), behind(900, 3100), behind(12_000, 12_050)), (0, 1, 1));
-        assert_eq!(wrong(&|t| t[1].push((15_000, closed.clone()))), 2, "all of them to the end");
-        assert_eq!(wrong(&|t| t[2].iter_mut().for_each(|(_, places)| places.retain(|p| p.y != one.y || p.x1 != one.x1))), 1, "one doesn't come back");
-        assert_eq!(wrong(&|t| t[2].iter_mut().skip(1).for_each(|(after, _)| *after += 12_000)), 1, "they come back late");
-        assert!(wrong(&|t| t[1] = vec![(0, Vec::new())]) > 0, "nothing was found at all");
     }
 
     #[test]
