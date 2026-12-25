@@ -156,7 +156,7 @@ pub use self::macos::pointer_at;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
-pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_one_picture, Access};
+pub use self::macos::trusted;
 
 mod covered;
 pub mod installed;
@@ -763,14 +763,16 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
 }
 
 /// Whether a bar that hides itself is on this monitor only because it went out over the side of its own that this one
-/// is beside: nothing of it is seen here.
+/// is beside: nothing of it is seen here. (It may lie a little beyond that side, or be on its way out or back: by no more than
+/// its own thickness. On a monitor of its own it is at the other end.)
 fn hides_into(t: &Taskbar, m: &Rect) -> bool {
+    let b = &t.bounds;
     t.auto_hide
         && match t.edge {
-            Edge::Bottom => t.bounds.top <= m.top,
-            Edge::Top => t.bounds.bottom >= m.bottom,
-            Edge::Left => t.bounds.right >= m.right,
-            Edge::Right => t.bounds.left <= m.left,
+            Edge::Bottom => b.top <= m.top + b.height(),
+            Edge::Top => b.bottom >= m.bottom - b.height(),
+            Edge::Left => b.right >= m.right - b.width(),
+            Edge::Right => b.left <= m.left + b.width(),
         }
 }
 

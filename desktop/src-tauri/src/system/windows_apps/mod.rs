@@ -789,6 +789,7 @@ impl Looker {
         let Some(spots) = &page.spots else { return };
         let (started, bodies) = (Instant::now(), self.control.bodies());
         let known: HashMap<u64, usize> = page.parts.iter().enumerate().map(|(i, p)| (p.id, i)).collect();
+        page.cover.slower = self.control.pace().factor();
         let (mut changed, mut failed) = (false, false);
         while started.elapsed() < ASKING {
             let unit = unit_of(&w.bounds) / DEFAULT_SIZE;
@@ -802,6 +803,7 @@ impl Looker {
                 break;
             }
         }
+        page.changed |= std::mem::take(&mut page.cover.stirred);
         if changed {
             page.cover.mark(&mut page.parts);
         }

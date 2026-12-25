@@ -37,7 +37,6 @@
 //! asks the main thread for a new one when it is two seconds old or misses a display.
 
 mod apps;
-mod desktop_folder;
 mod display;
 mod icon;
 mod installed;
@@ -49,8 +48,7 @@ mod watch;
 #[cfg(test)]
 mod tests;
 
-pub use self::apps::{take_stats as take_apps_stats, trusted, try_one_picture};
-pub use self::desktop_folder::{desktop_folder, desktop_path, open_folder, Access};
+pub use self::apps::{take_stats as take_apps_stats, trusted};
 pub use self::icon::{app_icon, program_file};
 pub use self::installed::{installed_apps, installed_icon};
 pub use self::session::{idle_ms, power, presses, typed_ms, watch_session, SessionWatcher};
