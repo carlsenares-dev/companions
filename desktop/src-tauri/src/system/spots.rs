@@ -29,6 +29,17 @@ pub enum AppsPace {
     Saver,
 }
 
+impl AppsPace {
+    /// How many times slower than on the mains: 2 on battery, 3 with energy saver.
+    pub fn factor(self) -> u32 {
+        match self {
+            AppsPace::Battery => 2,
+            AppsPace::Saver => 3,
+            AppsPace::Off | AppsPace::Mains => 1,
+        }
+    }
+}
+
 /// What draws the web content of a program.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -247,6 +258,10 @@ impl AppsControl {
         self.state().bodies = bodies;
     }
 
+    pub fn bodies(&self) -> Vec<Rect> {
+        self.state().bodies.clone()
+    }
+
     /// Whether one of them is there.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn anyone_in(&self, place: &Rect) -> bool {
@@ -288,6 +303,13 @@ pub const MAX_BARS: usize = 2;
 /// Lines by hand (`Spot::by_hand`) on one window: a person looks for the line, not the app, so
 /// there are many more of them.
 pub const MAX_BY_HAND: usize = 40;
+/// Lines that are only a guess (`SpotKind::Guess`) on one window.
+pub const MAX_GUESSES: usize = 80;
+/// Who is let go this close to such a line sits on it (in the engine's pixels). Closer, people who aim at a line miss it;
+/// from further away more of those who don't aim at one end up on a line nobody sees.
+pub const NEAR_BY: f64 = 8.0;
+/// In a page, a line of words alone is lower than this, without the room that a box leaves around it.
+pub const ONE_LINE: i32 = 28;
 /// The desktop's icons are all kept: somebody who lets go of a companion above one expects it to
 /// land there. The limit is for a desktop that is full of them several times over.
 pub const MAX_DESKTOP_ICONS: usize = 200;
@@ -313,6 +335,7 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
             (On::Taskbar(_), SpotKind::Edge) => MAX_ICONS,
             (_, SpotKind::Edge) => MAX_EDGES,
             (_, SpotKind::Line) => MAX_LINES,
+            (_, SpotKind::Guess) => 0, // (always by hand)
             (_, SpotKind::Bar) => MAX_BARS,
         };
         if members.len() > cap {
@@ -338,12 +361,13 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
             keep[i] = true;
         }
     }
-    let mut by_hand: HashMap<On, usize> = HashMap::new();
+    let mut by_hand: HashMap<(On, bool), usize> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
         if s.by_hand && rules.keeps(s) {
-            let n = by_hand.entry(s.on).or_default();
+            let guess = s.kind == SpotKind::Guess;
+            let n = by_hand.entry((s.on, guess)).or_default();
             *n += 1;
-            keep[i] = *n <= MAX_BY_HAND;
+            keep[i] = *n <= if guess { MAX_GUESSES } else { MAX_BY_HAND };
         }
     }
     spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect()
@@ -354,6 +378,7 @@ fn kind_key(kind: SpotKind) -> u8 {
         SpotKind::Edge => 0,
         SpotKind::Bar => 1,
         SpotKind::Line => 2,
+        SpotKind::Guess => 3,
     }
 }
 
@@ -448,12 +473,10 @@ const MAINS: Cadence = Cadence {
 impl Cadence {
     /// None: nothing is looked at.
     pub fn at(pace: AppsPace) -> Option<Cadence> {
-        let k = match pace {
-            AppsPace::Off => return None,
-            AppsPace::Mains => 1,
-            AppsPace::Battery => 2,
-            AppsPace::Saver => 3,
-        };
+        if pace == AppsPace::Off {
+            return None;
+        }
+        let k = pace.factor();
         let m = MAINS;
         Some(Cadence {
             front_controls: m.front_controls * k,
@@ -504,6 +527,31 @@ pub fn page_step(on_and_front: bool, since_read: Option<Duration>, changed: bool
         None => PageStep::Read,
         Some(d) if d >= cadence.page_poll || (changed && d >= cadence.page_every) => PageStep::Read,
         Some(_) => PageStep::Keep,
+    }
+}
+
+/// Reads of a page because something in it changed: so many soon after each other, then one every few seconds. A page that
+/// keeps changing by itself costs about twice what one does that is still. (One that jumped is read all the same: its lines
+/// are somewhere else now.)
+pub const READS: (f64, f64) = (6.0, 0.2);
+
+/// What may be done so many times at once, and so many times a second in the long run.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Allowance {
+    spent: f64,
+    at: Option<std::time::Instant>,
+}
+
+impl Allowance {
+    /// Whether there is some left of this many at once and this many a second, on a pace so many times slower.
+    pub fn left(&mut self, (most, a_second): (f64, f64), slower: u32, now: std::time::Instant) -> bool {
+        let since = self.at.map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f64());
+        (self.spent, self.at) = ((self.spent - since * a_second / slower.max(1) as f64).max(0.0), Some(now));
+        self.spent + 1.0 <= most
+    }
+
+    pub fn spend(&mut self) {
+        self.spent += 1.0;
     }
 }
 
@@ -778,7 +826,9 @@ pub enum Role {
     /// A row of controls or labels along a window or a list: a toolbar, a status bar, a list's
     /// column headers.
     Bar,
-    /// None of these: the window itself, its title bar, menus, scroll bars, separators.
+    /// A line drawn between things (a page's separator).
+    Line,
+    /// None of these: the window itself, its title bar, menus, scroll bars.
     Other,
 }
 
@@ -799,10 +849,22 @@ pub struct Part {
     pub text: bool,
     /// Stable while the element lives: the spot's id.
     pub id: u64,
+    /// A part of a web page (`join_page`): most of its boxes are drawn nowhere, so only what surely
+    /// is has places (`Tree::drawn`).
+    pub page: bool,
+    /// What of its lines something lies over, as far as the page was asked (`covered`).
+    pub covered: Covered,
+}
+
+/// The stretches of a part's top and of its bottom that are covered, from left to right.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Covered {
+    pub top: Vec<(i32, i32)>,
+    pub bottom: Vec<(i32, i32)>,
 }
 
 impl Part {
-    fn shown(&self) -> bool {
+    pub fn shown(&self) -> bool {
         !self.hidden && !self.rect.is_empty()
     }
 
@@ -832,7 +894,7 @@ pub struct Find {
 /// program and its name for people.
 pub fn window_spots(parts: &[Part], window: &Rect, m: Measure, app: (&str, &str), find: Find) -> Vec<Spot> {
     let title = Rect::new(window.left, window.top, window.right, window.top + m.px(TITLE));
-    let tree = Tree::new(parts, title);
+    let tree = Tree::new(parts, title, m);
     let mut spots = if find.fields { field_spots(&tree, window, m, app) } else { Vec::new() };
     if find.edges {
         let fields = spots.len();
@@ -863,11 +925,20 @@ pub fn window_spots(parts: &[Part], window: &Rect, m: Measure, app: (&str, &str)
 pub fn join_page(window: &[Part], page: &[Part], holder: usize) -> Vec<Part> {
     let base = window.len();
     let root = (base > 0).then_some(holder);
-    window
-        .iter()
-        .cloned()
-        .chain(page.iter().map(|p| Part { parent: p.parent.map(|k| k + base).or(root), ..p.clone() }))
-        .collect()
+    let mut holds = vec![false; page.len()];
+    for k in page.iter().filter_map(|p| p.parent) {
+        holds[k] = true;
+    }
+    let part = |(i, p): (usize, &Part)| {
+        // A box with nothing in it and no height (or width) is a line drawn as one.
+        let thin = p.rect.height().min(p.rect.width()) <= THIN;
+        let role = if p.role == Role::Container && !holds[i] && thin { Role::Line } else { p.role };
+        // A separator with room around its line, or a word in the middle of it (a chat's day), has the line in its middle.
+        let middle = (p.rect.top + p.rect.bottom) / 2;
+        let rect = if role == Role::Line && !thin && p.rect.width() > p.rect.height() { Rect { top: middle, bottom: middle + 1, ..p.rect } } else { p.rect };
+        Part { parent: p.parent.map(|k| k + base).or(root), role, rect, page: true, ..p.clone() }
+    };
+    window.iter().cloned().chain(page.iter().enumerate().map(part)).collect()
 }
 
 /// A window's parts with what the rules ask of them again and again.
@@ -879,22 +950,34 @@ struct Tree<'a> {
     /// one ends (its bottom), if any.
     first: Vec<Option<i32>>,
     last: Vec<Option<i32>>,
+    /// The frame around everything that is read or drawn inside a part, and the parts on screen right in it.
+    inner: Vec<Option<Rect>>,
+    kids: Vec<Vec<usize>>,
     /// The window's title bar (`TITLE`).
     title: Rect,
+    /// What a web page shows of itself, if there is one: its outermost document.
+    view: Option<Rect>,
+    /// What is drawn of each of a page's parts (`Tree::draws`).
+    drawn: Vec<Option<Top>>,
 }
 
 impl<'a> Tree<'a> {
-    fn new(parts: &'a [Part], title: Rect) -> Tree<'a> {
-        let mut holds = vec![false; parts.len()];
-        for p in parts.iter().filter(|p| p.shown()) {
-            if let Some(k) = p.parent.filter(|k| *k < parts.len()) {
-                holds[k] = true;
+    fn new(parts: &'a [Part], title: Rect, m: Measure) -> Tree<'a> {
+        let n = parts.len();
+        let mut kids = vec![Vec::new(); n];
+        for i in (0..n).filter(|&i| parts[i].shown()) {
+            if let Some(k) = parent(parts, i) {
+                kids[k].push(i);
             }
         }
-        let n = parts.len();
-        let mut tree = Tree { parts, holds, first: vec![None; n], last: vec![None; n], title };
+        let holds = kids.iter().map(|k| !k.is_empty()).collect();
+        let view = parts.iter().enumerate().find(|(i, p)| p.page && p.role == Role::Document && parent(parts, *i).is_none_or(|k| !parts[k].page)).map(|(_, p)| p.rect);
+        let mut tree = Tree { parts, holds, first: vec![None; n], last: vec![None; n], inner: vec![None; n], kids, title, view, drawn: vec![None; n] };
         // Children come after their parents: going backwards, a part's own parts are done first.
         for k in (0..n).rev() {
+            if parts[k].page && parts[k].shown() {
+                tree.drawn[k] = tree.draws(k, m);
+            }
             if parts[k].shown() && tree.covers(k) {
                 let r = parts[k].rect;
                 tree.first[k] = Some(tree.first[k].map_or(r.top, |t| t.min(r.top)));
@@ -906,6 +989,10 @@ impl<'a> Tree<'a> {
                 }
                 if let Some(bottom) = tree.last[k] {
                     tree.last[p] = Some(tree.last[p].map_or(bottom, |b| b.max(bottom)));
+                }
+                let whole = (parts[k].shown() && (tree.reads(k) || tree.drawn[k].is_some())).then_some(parts[k].rect).or(tree.inner[k]);
+                if let Some(r) = whole {
+                    tree.inner[p] = Some(tree.inner[p].map_or(r, |b| around(&b, &r)));
                 }
             }
         }
@@ -919,7 +1006,18 @@ impl<'a> Tree<'a> {
         let p = &self.parts[i];
         match p.role {
             Role::Field | Role::Button | Role::Control | Role::Track | Role::Item | Role::Image | Role::Label | Role::Document => true,
-            Role::Container | Role::Bar | Role::Other => p.text || (!self.holds[i] && p.rect.top >= self.title.bottom),
+            Role::Line if p.page => false,
+            Role::Container | Role::Bar | Role::Line | Role::Other => p.text || (!self.holds[i] && p.rect.top >= self.title.bottom),
+        }
+    }
+
+    /// Whether it is something people read or look at itself: not a box or a row, which may only hold others or nothing.
+    fn reads(&self, i: usize) -> bool {
+        let p = &self.parts[i];
+        match p.role {
+            Role::Field | Role::Button | Role::Track | Role::Image | Role::Document => true,
+            Role::Control | Role::Item | Role::Label => !self.holds[i],
+            Role::Container | Role::Bar | Role::Line | Role::Other => p.text,
         }
     }
 
@@ -932,6 +1030,9 @@ impl<'a> Tree<'a> {
     /// What kind of top `parts[i]` has, if it can be stood on.
     fn top(&self, i: usize) -> Option<Top> {
         let p = &self.parts[i];
+        if p.page {
+            return self.drawn[i];
+        }
         match p.role {
             Role::Image => Some(Top::Media),
             Role::Button => Some(Top::Button),
@@ -943,12 +1044,159 @@ impl<'a> Tree<'a> {
         }
     }
 
+    /// What is drawn of a web page's part, as far as its kind and its frame tell. A page tells what
+    /// its parts are and where, never whether anything is drawn around them: most boxes and rows
+    /// only hold others. Pictures, sliders and separators are drawn; of all others only a box that
+    /// keeps a distance both to what it holds and to its neighbours (`boxed`), and a bar along the
+    /// bottom of what the page shows (`bar`).
+    fn draws(&self, i: usize, m: Measure) -> Option<Top> {
+        let p = &self.parts[i];
+        match p.role {
+            Role::Image if p.rect.height() >= m.px(PICTURE) => Some(Top::Media),
+            Role::Track if p.rect.width() > p.rect.height() => Some(Top::Track),
+            // (Not what is left of something cut off at the edge of what shows.)
+            Role::Line if p.rect.width() > p.rect.height() && self.view.is_none_or(|v| p.rect.top > v.top && p.rect.bottom < v.bottom) => Some(Top::Holder),
+            Role::Button if self.inner[i].is_none() && self.button(i, m) => Some(Top::Button),
+            Role::Button | Role::Control if self.framed(i, m) || self.boxed(i, m) => Some(Top::Button),
+            Role::Item if self.row(i, m) => Some(Top::Item),
+            Role::Container | Role::Bar | Role::Item if self.framed(i, m) || self.boxed(i, m) || self.bar(i, m) == Some(Side::Top) => Some(Top::Holder),
+            _ => None,
+        }
+    }
+
+    /// Whether a line is drawn around it: what it holds fills it but for as much as such a line takes, at both sides
+    /// and at its top or bottom.
+    fn framed(&self, i: usize, m: Measure) -> bool {
+        let r = self.parts[i].rect;
+        let all = self.kids[i].iter().map(|&k| self.parts[k].rect).reduce(|a, b| around(&a, &b));
+        let thin = |d: i32| d >= 1 && d <= m.px(FRAME);
+        all.is_some_and(|c| thin(c.left - r.left) && thin(r.right - c.right) && (thin(c.top - r.top) || thin(r.bottom - c.bottom)))
+    }
+
+    /// Whether it is a row of a page's table: cells side by side that keep a distance to its top and bottom. Nearly
+    /// every table that has one draws a line between its rows; one without only puts things in their places.
+    fn row(&self, i: usize, m: Measure) -> bool {
+        let (r, kids) = (self.parts[i].rect, &self.kids[i]);
+        let cells = kids.iter().filter(|&&k| self.parts[k].role == Role::Item).count();
+        let far = |c: Rect| (c.top - r.top).min(r.bottom - c.bottom) >= m.px(4.0);
+        let rows = parent(self.parts, i).map_or(0, |p| self.kids[p].iter().filter(|&&k| self.parts[k].role == Role::Item).count());
+        cells >= 2 && rows >= 3 && r.height() >= m.px(24.0) && self.inner[i].is_some_and(far)
+    }
+
+    /// The line a page's bar draws that stays where it is while the page scrolls under it: its
+    /// bottom when it lies along the top of what the page shows, its top along the bottom (a
+    /// player's). As wide as the page; at the top words or buttons of the page lie behind it, at the
+    /// bottom what it holds keeps the same distance above and below (what is only cut off there goes
+    /// on to the very edge).
+    fn bar(&self, i: usize, m: Measure) -> Option<Side> {
+        let (r, view) = (self.parts[i].rect, self.view?);
+        let bar = matches!(self.parts[i].role, Role::Container | Role::Bar);
+        if !bar || r.width() * 20 < view.width() * 19 || r.height() > view.height() / 3 || r.height() < m.px(PICTURE) {
+            return None;
+        }
+        let behind = || {
+            self.parts.iter().enumerate().any(|(k, q)| {
+                q.page && q.shown() && !matches!(q.role, Role::Image | Role::Document) && self.reads(k) && q.rect.top < r.bottom - 2 && q.rect.bottom > r.top + 2 && !self.related(i, k)
+            })
+        };
+        let c = self.inner[i].filter(|c| c.left >= r.left + m.px(4.0) && c.right <= r.right - m.px(4.0))?;
+        if r.top <= view.top + 2 {
+            return behind().then_some(Side::Bottom);
+        }
+        let (above, below) = (c.top - r.top, r.bottom - c.bottom);
+        let even = (above - below).abs() <= m.px(4.0).max((above + below) / 3);
+        (r.bottom >= view.bottom - 2 && even && (m.px(4.0)..=m.px(40.0)).contains(&above.min(below))).then_some(Side::Top)
+    }
+
+    /// Whether the frame of a page's part tells that it is drawn as a box (a card, a button, a
+    /// panel): what it holds keeps a distance to it on all sides, and it keeps one to its likes
+    /// beside it, above and below. A box that isn't drawn has no use for both. One without likes
+    /// needs more of it around what it holds, but isn't much wider (then it is the row of that).
+    fn boxed(&self, i: usize, m: Measure) -> bool {
+        let (r, role, Some(c)) = (self.parts[i].rect, self.parts[i].role, self.inner[i]) else { return false };
+        let (left, right, above, below) = (c.left - r.left, r.right - c.right, c.top - r.top, r.bottom - c.bottom);
+        let keeps = |x: f64, y: f64| left.min(right) >= m.px(x) && above.min(below) >= m.px(y);
+        // As much above as below, and not more than twice of that at the sides: else it only fills the row it is in.
+        let even = (above - below).abs() <= m.px(4.0).max((above + below) / 3) && above <= 2 * left.min(right).max(m.px(8.0));
+        // What reaches a side of the page is a part of its layout: a column, a band across it.
+        let side = self.view.is_some_and(|v| r.left <= v.left + 2 || r.right >= v.right - 2);
+        if side || !even || !keeps(8.0, 4.0) {
+            return false;
+        }
+        // A low one is as long as what it holds (a chip); a link that looks like a button has its words in its middle.
+        let low = r.height() < m.px(64.0);
+        if low && (right - left > m.px(100.0) || (role == Role::Control && (right - left).abs() > m.px(16.0))) {
+            return false;
+        }
+        let (beside, stacked) = self.likes(i);
+        // (A picture the page doesn't tell of leaves a gap at the left: a tab with an icon.)
+        if left > right + m.px(16.0) {
+            return false;
+        }
+        let gap = |g: i32, least: f64| (m.px(least)..=m.px(FAR)).contains(&g);
+        match (beside.filter(|&g| g <= m.px(FAR)), stacked.filter(|&g| g <= m.px(FAR))) {
+            (None, None) => keeps(16.0, 10.0) && left.min(right) <= m.px(120.0),
+            (Some(beside), _) if beside >= 0 => gap(beside, 6.0) && !stacked.is_some_and(|g| g.abs() < m.px(4.0)),
+            (_, Some(stacked)) => keeps(8.0, 8.0) && gap(stacked, 8.0),
+            _ => false,
+        }
+    }
+
+    /// Whether a page's button is drawn as one, as far as its frame tells (most pages say nothing of what is in one):
+    /// as high as buttons are, and with others like it at a distance. Those that touch are a menu's, or tabs; one alone
+    /// is as often only words, or a row to click.
+    fn button(&self, i: usize, m: Measure) -> bool {
+        let (beside, stacked) = self.likes(i);
+        let apart = |g: Option<i32>| g.is_none_or(|g| g >= m.px(5.0));
+        (m.px(28.0)..=m.px(60.0)).contains(&self.parts[i].rect.height()) && beside.or(stacked).is_some() && apart(beside) && apart(stacked)
+    }
+
+    /// How far it is from a part to the nearest of its likes beside it, and above or below it: the
+    /// parts of the same kind and width or height, one in each neighbour of what holds nothing but it.
+    fn likes(&self, i: usize) -> (Option<i32>, Option<i32>) {
+        let (parts, e) = (self.parts, &self.parts[i]);
+        let (mut at, mut deep) = (i, 1);
+        let list = loop {
+            let Some(p) = parent(parts, at) else { return (None, None) };
+            if self.kids[p].len() > 1 {
+                break &self.kids[p];
+            }
+            (at, deep) = (p, deep + 1);
+        };
+        let like = |q: &Part| q.role == e.role && ((q.rect.height() - e.rect.height()).abs() <= 2 || (q.rect.width() - e.rect.width()).abs() <= 2);
+        let (mut beside, mut stacked) = (None::<i32>, None::<i32>);
+        for &k in list.iter().filter(|&&k| k != at) {
+            let mut one = Some(k);
+            for _ in 0..deep {
+                if one.is_none_or(|k| like(&parts[k])) {
+                    break;
+                }
+                one = one.and_then(|k| self.kids[k].iter().copied().find(|&j| parts[j].role == e.role).or(self.kids[k].first().copied()));
+            }
+            let Some(q) = one.map(|k| &parts[k]).filter(|q| like(q)) else { continue };
+            let (r, q) = (e.rect, q.rect);
+            if q.top < r.bottom && q.bottom > r.top {
+                let gap = (q.left - r.right).max(r.left - q.right);
+                beside = Some(beside.map_or(gap, |g| g.min(gap)));
+            } else if q.left < r.right && q.right > r.left {
+                let gap = (q.top - r.bottom).max(r.top - q.bottom);
+                stacked = Some(stacked.map_or(gap, |g| g.min(gap)));
+            }
+        }
+        (beside, stacked)
+    }
+
     /// Whether what `parts[i]` holds starts within `near` below its top (or at it). For a box
     /// that holds others (`Top::Holder`): its own top isn't in `first`, it covers nothing itself.
     fn starts_near(&self, i: usize, near: i32) -> bool {
         let top = self.parts[i].rect.top;
         self.first[i].is_some_and(|t| t - top <= near)
     }
+}
+
+/// The frame around both.
+fn around(a: &Rect, b: &Rect) -> Rect {
+    Rect::new(a.left.min(b.left), a.top.min(b.top), a.right.max(b.right), a.bottom.max(b.bottom))
 }
 
 /// The index of `parts[i]`'s parent, when there is one in the list.
@@ -985,7 +1233,7 @@ fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec
             continue;
         }
         // A field drawn inside a box of its own (a browser's address bar): the box's top.
-        let shown = visible_box(parts, i);
+        let shown = visible_box(parts, i, m);
         if shown.top < window.top + m.px(APART) || !window.contains(&shown) {
             continue;
         }
@@ -998,11 +1246,17 @@ fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec
             others.push(Rect::new(shown.left, top - 1, shown.right, top));
         }
         let inset = m.px(INSET);
+        others.extend(over(&e.covered.top, shown.top));
         let Some((a, b, room)) = free(shown.left + inset, shown.right - inset, shown.top, m.s(), 0.0, m.cap(), &others, window) else { continue };
         let weight = if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD };
         spots.push(edge(stretch_id(field_id(e), shown.left + inset, a, window), a, b, shown.top, room, true, weight, app));
     }
     spots
+}
+
+/// The covered stretches of a line at `y`, as frames that nobody may stand in.
+fn over(covered: &[(i32, i32)], y: i32) -> impl Iterator<Item = Rect> + '_ {
+    covered.iter().map(move |&(a, b)| Rect::new(a, y - 1, b, y + 1))
 }
 
 /// A box to type into as tall as one, not a whole page of text.
@@ -1018,6 +1272,38 @@ fn field_id(e: &Part) -> String {
 /// Any other part's place, free or by hand.
 fn edge_id(e: &Part) -> String {
     format!("edge{:x}", e.id)
+}
+
+/// The bottom of a page's part.
+fn foot_id(e: &Part) -> String {
+    format!("foot{:x}", e.id)
+}
+
+/// A line of a page's part that is only a guess.
+fn near_id(e: &Part, side: Side) -> String {
+    format!("near{}{:x}", if side == Side::Top { "" } else { "foot" }, e.id)
+}
+
+/// Which line of a part a place is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Side {
+    Top,
+    Bottom,
+}
+
+/// A part's id and which of its lines.
+pub type Line = (u64, Side);
+
+/// The line a place's id tells of; None: not one of an element's lines.
+pub fn line_of(id: &str) -> Option<Line> {
+    let id = id.strip_prefix("near").map_or_else(|| id.to_string(), |rest| if rest.starts_with("foot") { rest.to_string() } else { format!("edge{rest}") });
+    let (hex, side) = match (id.strip_prefix("edge").or(id.strip_prefix("field")), id.strip_prefix("foot")) {
+        (Some(hex), _) => (hex, Side::Top),
+        (_, Some(hex)) => (hex, Side::Bottom),
+        _ => return None,
+    };
+    let hex = hex.split('+').next().unwrap_or(hex);
+    u64::from_str_radix(hex, 16).ok().map(|id| (id, side))
 }
 
 /// The id of the free stretch of a line that begins at `x1` (the line itself at `from`): the line's
@@ -1053,7 +1339,7 @@ fn document_top(parts: &[Part], i: usize) -> Option<i32> {
 /// wider, as a browser's address bar holds its text field and icons), else the row of buttons and
 /// icons drawn in one box with it (Safari's address field: its group is as tall as the toolbar,
 /// and only the buttons inside its rounded box show where that is), else the field itself.
-fn visible_box(parts: &[Part], i: usize) -> Rect {
+fn visible_box(parts: &[Part], i: usize, m: Measure) -> Rect {
     let e = &parts[i];
     let Some(holder) = parent(parts, i) else { return e.rect };
     let p = &parts[holder];
@@ -1062,7 +1348,12 @@ fn visible_box(parts: &[Part], i: usize) -> Rect {
         && p.rect.height() <= e.rect.height() * 9 / 5
         && p.rect.width() <= e.rect.width() * 3 / 2
         && e.rect.top - p.rect.top <= e.rect.height() / 2;
-    if container && wraps {
+    // (Of a page's only one with a distance on all sides, or that is a thin frame above and below it: else it is the row
+    // the field is in.)
+    let (above, below) = (e.rect.top - p.rect.top, p.rect.bottom - e.rect.bottom);
+    let beside = (e.rect.left - p.rect.left).min(p.rect.right - e.rect.right);
+    let around = above.min(below) > 0 && (beside > 0 || above.max(below) <= m.px(4.0));
+    if container && wraps && (around || !e.page) {
         return p.rect;
     }
     // Buttons and icons beside it in its row, no taller than it: a box around them all only
@@ -1121,11 +1412,30 @@ const NEAR: f64 = 30.0;
 const TITLE: f64 = 32.0;
 /// How tall the bar of a slider or progress bar is taken to be drawn (`Part::line`).
 const TRACK: f64 = 6.0;
+/// A page's picture is at least this tall; a smaller one is often a name drawn on nothing.
+const PICTURE: f64 = 40.0;
+/// An empty box of a page no higher (or wider) than this is a line. Desktop units.
+const THIN: i32 = 3;
+/// A page's box farther than this from the next of its kind is alone.
+const FAR: f64 = 40.0;
+/// The line drawn around a page's box is this thick at most.
+const FRAME: f64 = 2.0;
+/// What the bottom of a page's box weighs against its top.
+const BOTTOM: f64 = 0.5;
 /// Lines closer than this to each other are one line for a person who puts a companion there; a
 /// line this close to the window's top is that top.
 const APART: f64 = 6.0;
+/// A page's box lower than this is mostly a line of words: not even a guess.
+const LOW: f64 = 24.0;
 /// Left out at both ends of an edge (rounded corners).
-const INSET: f64 = 4.0;
+pub const INSET: f64 = 4.0;
+
+/// How much of a part's line is left out at each end. A page's picture that is only just long enough for a companion is
+/// taken to its ends (a small cover in a list).
+fn inset(e: &Part, m: Measure) -> i32 {
+    let spare = if e.page && e.role == Role::Image { (e.rect.width() - (MIN_SPAN * m.s()).ceil() as i32) / 2 } else { i32::MAX };
+    m.px(INSET).min(spare.max(0))
+}
 /// A box that ends this close above an edge is stacked on it. Desktop units.
 const STACKED: i32 = 2;
 /// Rows of one list kept, the topmost: rows spaced apart, never a staircase of every row.
@@ -1141,19 +1451,23 @@ const LONG: f64 = 80.0;
 /// cover what is right under it. A few per window: `choose` keeps the heaviest.
 fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<Spot> {
     let parts = tree.parts;
-    let (s, inset) = (m.s(), m.px(INSET));
+    let s = m.s();
     // Each with the list it is a row of.
     let mut found: Vec<(Option<usize>, Spot)> = Vec::new();
     for (i, e) in parts.iter().enumerate() {
         let Some(top) = tree.top(i) else { continue };
         let y = e.line(m);
         let r = Rect { top: y, ..e.rect };
-        if !e.shown() || y <= window.top || y >= window.bottom || (top != Top::Track && r.height() < m.px(16.0)) || (r.width() as f64) < MIN_SPAN * s {
+        if !e.shown() || y <= window.top || y >= window.bottom || (top != Top::Track && e.role != Role::Line && r.height() < m.px(16.0)) || (r.width() as f64) < MIN_SPAN * s {
             continue;
         }
         // Its own top, below its parent's: else it is its parent's top (or scrolled under it).
         // A track's boxes are often drawn no taller than it: what holds it starts further up.
         let mut holder = parent(parts, i);
+        // (What holds a page's part and isn't drawn has no top.)
+        while let Some(p) = holder.filter(|&p| parts[p].page && parts[p].role != Role::Document && tree.drawn[p].is_none()) {
+            holder = parent(parts, p);
+        }
         if top == Top::Track {
             while let Some(p) = holder.filter(|p| parts[*p].rect.top > y - m.px(APART)) {
                 holder = parent(parts, p);
@@ -1161,7 +1475,7 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
         } else if holder.is_some_and(|p| y <= parts[p].rect.top + 1) {
             continue;
         }
-        if top == Top::Holder && !tree.starts_near(i, m.px(NEAR)) {
+        if top == Top::Holder && !e.page && !tree.starts_near(i, m.px(NEAR)) {
             continue;
         }
         // What a companion standing there would cover: anything to keep free, and any other box
@@ -1185,6 +1499,10 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
             if tree.covers(k) && q_rect.bottom > low {
                 near.push((parent(parts, k), q_rect));
             }
+            // (A page's box that isn't drawn is none.)
+            if q.page && !tree.covers(k) && tree.drawn[k].is_none() {
+                continue;
+            }
             let empty_below = tree.last[k].is_none_or(|b| ((y - b) as f64) >= MIN_BODY * s);
             if tree.covers(k) || (q_rect.bottom - y).abs() > STACKED || !empty_below {
                 cuts.push(q_rect);
@@ -1207,6 +1525,8 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
                 }
             }
         }
+        let inset = inset(e, m);
+        cuts.extend(over(&e.covered.top, y));
         let Some((a, b, room)) = free(r.left + inset, r.right - inset, y, s, 0.0, m.cap(), &cuts, window) else { continue };
         // Legs over the edge would cover what is right under it: the label of a button or a row,
         // the text at the top of a box, a bar's controls.
@@ -1258,6 +1578,8 @@ fn by_length(width: i32, s: f64) -> f64 {
 fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find, free: &[Spot]) -> Vec<Spot> {
     struct Line {
         id: String,
+        /// The stretch of it that shows, and where the line itself begins.
+        from: i32,
         x1: i32,
         x2: i32,
         y: i32,
@@ -1265,7 +1587,7 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
         weight: f64,
     }
     let parts = tree.parts;
-    let (inset, apart) = (m.px(INSET), m.px(APART));
+    let apart = m.px(APART);
     let long = |width: i32| width as f64 >= MIN_SPAN * m.s();
     let mut lines: Vec<Line> = Vec::new();
     let mut rows: HashMap<usize, Vec<i32>> = HashMap::new();
@@ -1273,16 +1595,23 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
         if !e.shown() || e.password {
             continue;
         }
+        let mut only_bottom = false;
         let (rect, drawn, weight) = if find.fields && is_field(e, m) {
-            (visible_box(parts, i), true, if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD })
+            (visible_box(parts, i, m), true, if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD })
         } else if find.edges {
             let top = match (tree.top(i), e.role) {
                 (Some(top), _) => top,
-                (None, Role::Document) => Top::Holder, // where a page begins under a window's own bar
+                // A bar along the top of a page: its bottom only.
+                (None, Role::Container | Role::Bar) if e.page && tree.bar(i, m) == Some(Side::Bottom) => {
+                    only_bottom = true;
+                    Top::Holder
+                }
+                // Where a page begins under a window's own bar.
+                (None, Role::Document) if !e.page || parent(parts, i).is_none_or(|p| !parts[p].page) => Top::Holder,
                 _ => continue,
             };
-            let bar = matches!(e.role, Role::Bar | Role::Document);
-            if (top != Top::Track && e.rect.height() < m.px(16.0)) || (top == Top::Holder && !bar && !tree.starts_near(i, m.px(NEAR))) {
+            let bar = e.page || matches!(e.role, Role::Bar | Role::Document);
+            if (top != Top::Track && e.role != Role::Line && e.rect.height() < m.px(16.0)) || (top == Top::Holder && !bar && !tree.starts_near(i, m.px(NEAR))) {
                 continue;
             }
             // The rows of a list: its topmost lines.
@@ -1291,7 +1620,7 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
                 if !seen.contains(&e.rect.top) {
                     seen.push(e.rect.top);
                 }
-                if seen.len() > ITEMS_PER_LIST {
+                if seen.len() > ITEMS_PER_LIST && !e.page {
                     continue;
                 }
             }
@@ -1299,12 +1628,24 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
         } else {
             continue;
         };
-        let (x1, x2) = ((rect.left + inset).max(window.left), (rect.right - inset).min(window.right));
-        if !long(x2 - x1) || rect.top < window.top + apart || rect.top > window.bottom - apart {
-            continue;
-        }
+        let inset = inset(e, m);
+        let (from, to) = ((rect.left + inset).max(window.left), (rect.right - inset).min(window.right));
         let id = if e.role == Role::Field { field_id(e) } else { edge_id(e) };
-        lines.push(Line { id, x1, x2, y: rect.top, drawn, weight: weight * by_length(x2 - x1, m.s()) });
+        let mut line = |id: String, y: i32, covered: &[(i32, i32)], weight: f64| {
+            let shows = covered.iter().fold(vec![(from as f64, to as f64)], |left, &(a, b)| without(&left, a as f64, b as f64));
+            for (x1, x2) in shows.into_iter().map(|(a, b)| (a as i32, b as i32)) {
+                if long(x2 - x1) && y >= window.top + apart && y <= window.bottom - apart {
+                    lines.push(Line { id: id.clone(), from, x1, x2, y, drawn, weight: weight * by_length(x2 - x1, m.s()) });
+                }
+            }
+        };
+        // What a page draws has a bottom too: a person sees that line as well as the top one.
+        if e.page && !matches!(e.role, Role::Track | Role::Line | Role::Document) {
+            line(foot_id(e), rect.bottom, &e.covered.bottom, if only_bottom { weight } else { weight * BOTTOM });
+        }
+        if !only_bottom {
+            line(id, rect.top, &e.covered.top, weight);
+        }
     }
     lines.sort_by_key(|l| (!l.drawn, l.x1 - l.x2));
     // What is taken already on each line.
@@ -1321,14 +1662,60 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
                 continue;
             }
             // Told by where it begins, like a free stretch (`stretch_id`).
-            let id = format!("{}+{}", l.id, a - l.x1);
+            let id = format!("{}+{}", l.id, a - l.from);
             taken.push((l.y, a, b));
             out.push((l.weight, Spot { by_hand: true, ..edge(id, a, b, l.y, 0, true, 0.0, app) }));
         }
     }
     out.sort_by(|p, q| q.0.total_cmp(&p.0));
     out.truncate(MAX_BY_HAND);
-    out.into_iter().map(|(_, s)| s).collect()
+    let mut out: Vec<Spot> = out.into_iter().map(|(_, s)| s).collect();
+    if find.edges {
+        let taken = free.iter().chain(&out).map(|s| (s.y, s.x1, s.x2)).collect();
+        out.extend(guesses(tree, window, m, app, taken));
+    }
+    out
+}
+
+/// A page's edges that may be drawn or not, for all its frame tells: the tops and bottoms of its other boxes, rows, buttons
+/// and pictures, with none closer than `APART` to a line that is `taken` or to each other. About every third is a line
+/// people see. Only for who is let go right at one (`SpotKind::Guess`): somebody who aims at a line lands on it, and
+/// somebody who doesn't falls past.
+fn guesses(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), mut taken: Vec<(i32, i32, i32)>) -> Vec<Spot> {
+    let (parts, apart, inset) = (tree.parts, m.px(APART), m.px(INSET));
+    let mut lines: Vec<(f64, String, i32, i32, i32, &[(i32, i32)])> = Vec::new();
+    for (i, e) in parts.iter().enumerate() {
+        let kind = match e.role {
+            Role::Item | Role::Button | Role::Image | Role::Field => 2.0,
+            Role::Document if e.parent.is_some() => 2.0, // (a box to write in, higher than a field)
+            Role::Container | Role::Bar | Role::Control => 1.0,
+            _ => continue,
+        };
+        if !e.page || !e.shown() || e.password || tree.drawn[i].is_some() || e.rect.height() < m.px(LOW) {
+            continue;
+        }
+        let (from, to) = ((e.rect.left + inset).max(window.left), (e.rect.right - inset).min(window.right));
+        let weight = kind * by_length(to - from, m.s());
+        lines.push((weight, near_id(e, Side::Top), from, to, e.rect.top, &e.covered.top));
+        lines.push((weight, near_id(e, Side::Bottom), from, to, e.rect.bottom, &e.covered.bottom));
+    }
+    lines.sort_by(|p, q| q.0.total_cmp(&p.0));
+    let mut out = Vec::new();
+    for (_, id, from, to, y, covered) in lines {
+        if y < window.top + apart || y > window.bottom - apart {
+            continue;
+        }
+        let near = taken.iter().filter(|(at, ..)| (at - y).abs() < apart).map(|&(_, a, b)| (a, b));
+        let pieces = near.chain(covered.iter().copied()).fold(vec![(from as f64, to as f64)], |left, (a, b)| without(&left, a as f64, b as f64));
+        for (a, b) in pieces {
+            let (a, b) = (a as i32, b as i32);
+            if (b - a) as f64 >= MIN_SPAN * m.s() && out.len() < MAX_GUESSES {
+                taken.push((y, a, b));
+                out.push(Spot { kind: SpotKind::Guess, by_hand: true, ..edge(format!("{id}+{}", a - from), a, b, y, 0, true, 0.0, app) });
+            }
+        }
+    }
+    out
 }
 
 /// Two edges on one line (a box and a box inside it, a field and its box).
@@ -1551,6 +1938,8 @@ mod tests {
                 search: false,
                 text: false,
                 id: i as u64,
+                page: false,
+                covered: Covered::default(),
             })
             .collect()
     }
@@ -1769,7 +2158,7 @@ mod tests {
         // A box whose top is 40 px above anything it holds: no line there.
         assert!(by_id(&spots, "edge4").is_none());
         // Kept within MAX_EDGES per window by `choose`, like every other edge.
-        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0 })
+        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, covered: Covered::default() })
             .chain((0..9).map(|k| Part {
                 role: Image,
                 rect: Rect::new(10 + 110 * k, 300, 110 + 110 * k, 400),
@@ -1779,6 +2168,8 @@ mod tests {
                 search: false,
                 text: false,
                 id: k as u64 + 1,
+                page: false,
+                covered: Covered::default(),
             }))
             .collect();
         let found: Vec<Spot> = spots_of(&many).into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
@@ -2228,7 +2619,7 @@ mod tests {
         assert_eq!(parents, [None, Some(0), Some(1), Some(0), Some(3), Some(3)]);
         assert_eq!((all[3].role, all[4].rect), (Document, Rect::new(100, 110, 500, 300)));
         // Nothing of the window read (a page hosted by another app): the page alone.
-        assert_eq!(join_page(&[], &page, 0), page);
+        assert_eq!(join_page(&[], &page, 0), page.iter().map(|p| Part { page: true, ..p.clone() }).collect::<Vec<_>>());
         // In a part of the window that isn't the window itself.
         assert_eq!(join_page(&own, &page, 1)[own.len()].parent, Some(1));
         // The address bar stays a field with the page under it. Not the picture right under the
@@ -2278,5 +2669,299 @@ mod tests {
         // Not the message half hidden under the call strip, not an avatar narrower than a
         // companion, not the call strip's top (the header's title and box are right above it).
         assert!(by_id(&spots, "edge9").is_none() && by_id(&spots, "edge7").is_none() && by_id(&spots, "edge6").is_none());
+    }
+
+    // ---------- what is drawn in a page ----------
+
+    /// The places in a page 1000 by 800, its document first in `parts`: the lines somebody can be put on, as
+    /// (y, from, to), free and by hand alike, for a companion 60 wide. Without those that are only a guess.
+    fn page_lines(parts: &[(Role, Option<usize>, [i32; 4])]) -> Vec<(i32, i32, i32)> {
+        lines_in(&join_page(&[], &window(parts), 0))
+    }
+
+    fn lines_in(parts: &[Part]) -> Vec<(i32, i32, i32)> {
+        lines_of(parts, |s| s.kind != SpotKind::Guess)
+    }
+
+    /// Those of a page that are only a guess.
+    fn guesses_in(parts: &[(Role, Option<usize>, [i32; 4])]) -> Vec<(i32, i32, i32)> {
+        lines_of(&join_page(&[], &window(parts), 0), |s| s.kind == SpotKind::Guess)
+    }
+
+    fn lines_of(parts: &[Part], which: fn(&Spot) -> bool) -> Vec<(i32, i32, i32)> {
+        let mut lines: Vec<_> = spots_in(parts).into_iter().filter(which).map(|s| (s.y, s.x1, s.x2)).collect();
+        lines.sort();
+        lines.dedup();
+        lines
+    }
+
+    fn spots_in(parts: &[Part]) -> Vec<Spot> {
+        let find = Find { fields: true, edges: true, by_hand: true };
+        window_spots(parts, &Rect::new(0, 0, 1000, 800), Measure { unit: 1.0, size: 3.0 }, ("app", "App"), find)
+    }
+
+    const PAGE: (Role, Option<usize>, [i32; 4]) = (Role::Document, None, [0, 0, 1000, 800]);
+
+    #[test]
+    fn a_pages_edges_nobody_can_say_are_drawn_are_there_for_who_is_let_go_at_them() {
+        use Role::*;
+        let page = [
+            PAGE,
+            (Container, Some(0), [100, 100, 900, 500]), // a column as large as what it holds
+            (Label, Some(1), [100, 100, 700, 300]),
+            (Image, Some(1), [100, 304, 500, 500]), // a picture, which is drawn: its bottom is the column's
+            (Container, Some(0), [100, 520, 900, 540]), // a line of words
+            (Label, Some(4), [100, 520, 700, 540]),
+            (Button, Some(0), [600, 600, 900, 640]), // a button alone, its bottom 4 above the next box's
+            (Container, Some(0), [560, 644, 960, 700]),
+            (Label, Some(7), [560, 644, 700, 700]),
+        ];
+        assert_eq!(page_lines(&page), [(304, 104, 496), (500, 104, 496)]);
+        // The column's top, and of its bottom what the picture leaves; not the words' box; of two lines that close
+        // together each its own stretch.
+        assert_eq!(guesses_in(&page), [(100, 104, 896), (500, 496, 896), (600, 604, 896), (640, 604, 896), (644, 896, 956), (700, 564, 956)]);
+        let parts = join_page(&[], &window(&page), 0);
+        let guesses: Vec<Spot> = spots_in(&parts).into_iter().filter(|s| s.kind == SpotKind::Guess).collect();
+        assert!(guesses.iter().all(|s| s.by_hand && s.weight == 0.0), "nobody goes there on their own");
+        assert!(guesses.iter().all(|s| s.id.starts_with("near") && line_of(&s.id).is_some_and(|l| parts.iter().any(|p| p.id == l.0))));
+        // Nothing of a password field, nor of an app's own window, whose boxes tell what is drawn.
+        let mut hidden = parts.clone();
+        hidden[6].password = true;
+        assert!(spots_in(&hidden).iter().all(|s| s.y != 600));
+        assert!(spots_in(&window(&page)).iter().all(|s| s.kind != SpotKind::Guess));
+    }
+
+    #[test]
+    fn what_covers_a_guessed_line_takes_it_there_too() {
+        let mut parts = join_page(&[], &window(&[PAGE, (Role::Button, Some(0), [100, 300, 700, 400])]), 0);
+        parts[1].covered = Covered { top: vec![(340, 460)], bottom: vec![(100, 700)] };
+        assert_eq!(lines_of(&parts, |s| s.kind == SpotKind::Guess), [(300, 104, 340), (300, 460, 696)]);
+    }
+
+    #[test]
+    fn a_window_keeps_eighty_guessed_lines_beside_the_forty_by_hand() {
+        let mut page = vec![PAGE];
+        // Rows of words down the page, eight side by side.
+        for k in 0..160 {
+            let (x, y) = (10 + 120 * (k % 8), 20 + 38 * (k / 8));
+            page.push((Role::Container, Some(0), [x, y, x + 120, y + 30]));
+            page.push((Role::Label, Some(page.len() - 1), [x, y, x + 100, y + 30]));
+        }
+        let guesses: Vec<Spot> = spots_in(&join_page(&[], &window(&page), 0)).into_iter().filter(|s| s.kind == SpotKind::Guess).map(|s| Spot { on: On::Window(1), ..s }).collect();
+        assert_eq!(guesses.len(), MAX_GUESSES);
+        let lines = (0..60).map(|k| Spot { by_hand: true, on: On::Window(1), ..edge(format!("edge{k:x}+0"), 0, 100, 10 * k, 0, true, 0.0, ("app", "App")) });
+        let all: Vec<Spot> = lines.chain(guesses.clone()).collect();
+        let kept = choose(all.clone(), &SpotRules::default());
+        assert_eq!(kept.iter().filter(|s| s.kind == SpotKind::Guess).count(), MAX_GUESSES);
+        assert_eq!(kept.len(), MAX_BY_HAND + MAX_GUESSES);
+        assert!(choose(all, &SpotRules::default().with_by_hand(false)).is_empty());
+    }
+
+    #[test]
+    fn a_page_gives_its_pictures_with_their_bottoms_but_no_box_that_only_holds_others() {
+        use Role::*;
+        let lines = page_lines(&[
+            PAGE,
+            (Container, Some(0), [40, 100, 960, 700]), // the column
+            (Container, Some(1), [40, 100, 960, 400]), // a part of it, as large as what it holds
+            (Image, Some(2), [40, 100, 440, 400]),
+            (Label, Some(2), [460, 120, 900, 160]),
+            (Container, Some(1), [40, 450, 960, 480]), // a name drawn as a picture
+            (Image, Some(5), [40, 450, 240, 480]),
+            (Line, Some(1), [40, 520, 960, 521]),
+            (Container, Some(1), [40, 600, 960, 602]), // an empty box as thin as a line
+            (Container, Some(0), [40, 798, 960, 800]), // the start of one that goes on below
+        ]);
+        assert_eq!(lines, [(100, 44, 436), (400, 44, 436), (520, 44, 956), (600, 44, 956)]);
+    }
+
+    #[test]
+    fn a_pages_separator_with_room_around_it_has_its_line_in_the_middle() {
+        assert_eq!(page_lines(&[PAGE, (Role::Line, Some(0), [40, 300, 960, 320])]), [(310, 44, 956)]);
+        assert_eq!(page_lines(&[PAGE, (Role::Line, Some(0), [500, 100, 520, 700])]), []);
+    }
+
+    #[test]
+    fn a_box_in_a_page_counts_when_it_keeps_a_distance_to_what_it_holds_and_to_the_next_one() {
+        use Role::*;
+        // Three boxes in a row with words in them: `gap` between them, `pad` around the words.
+        let row = |gap: i32, pad: i32| {
+            let mut parts = vec![PAGE, (Container, Some(0), [100, 300, 900, 420])];
+            for k in 0..3 {
+                let x = 100 + k * (200 + gap);
+                let me = parts.len();
+                parts.push((Container, Some(1), [x, 300, x + 200, 420]));
+                parts.push((Label, Some(me), [x + pad, 300 + pad, x + 200 - pad, 420 - pad]));
+            }
+            page_lines(&parts)
+        };
+        let cards = [(300, 104, 296), (300, 324, 516), (300, 544, 736), (420, 104, 296), (420, 324, 516), (420, 544, 736)];
+        assert_eq!(row(20, 10), cards);
+        assert_eq!(row(0, 10), [], "one right at the next: columns");
+        assert_eq!(row(80, 10), [], "far from each other: nothing tells");
+        assert_eq!(row(20, 0), [], "as large as its words");
+        // Alone, only with much around what it holds; not when it reaches a side of the page (a column, a band).
+        let alone = |r: [i32; 4], pad: i32| page_lines(&[PAGE, (Container, Some(0), r), (Label, Some(1), [r[0] + pad, r[1] + pad, r[2] - pad, r[3] - pad])]);
+        assert_eq!(alone([100, 300, 500, 500], 20), [(300, 104, 496), (500, 104, 496)]);
+        let two = page_lines(&[PAGE, (Container, Some(0), [100, 100, 500, 200]), (Label, Some(1), [120, 115, 480, 185]), (Container, Some(0), [100, 260, 500, 360]), (Label, Some(3), [120, 275, 480, 345])]);
+        assert_eq!(two.iter().map(|l| l.0).collect::<Vec<_>>(), [100, 200, 260, 360], "far from its like it counts as alone");
+        assert_eq!(alone([100, 300, 500, 500], 10), []);
+        assert_eq!(alone([0, 300, 1000, 500], 20), []);
+    }
+
+    #[test]
+    fn a_pages_button_that_tells_nothing_counts_with_others_at_a_distance() {
+        use Role::*;
+        // Buttons side by side, or one above the other, each `size` and with `gap` to the next.
+        let row = |n: i32, size: [i32; 2], gap: i32, down: bool| {
+            let mut parts = vec![PAGE, (Container, Some(0), [100, 200, 900, 700])];
+            for k in 0..n {
+                let (x, y) = if down { (100, 200 + k * (size[1] + gap)) } else { (100 + k * (size[0] + gap), 200) };
+                parts.push((Button, Some(1), [x, y, x + size[0], y + size[1]]));
+            }
+            page_lines(&parts).len()
+        };
+        assert_eq!(row(3, [120, 36], 12, false), 6, "the top and the bottom of each");
+        assert_eq!(row(3, [300, 44], 16, true), 6);
+        assert_eq!(row(3, [120, 36], 0, false), 0, "tabs");
+        assert_eq!(row(3, [300, 44], 0, true), 0, "a menu's");
+        assert_eq!(row(3, [120, 20], 12, false), 0, "as high as a word");
+        assert_eq!(row(3, [200, 180], 12, false), 0, "larger than a button");
+        assert_eq!(row(1, [120, 36], 0, false), 0, "one alone");
+    }
+
+    #[test]
+    fn a_pages_low_box_is_as_long_as_what_it_holds_and_a_link_has_its_words_in_its_middle() {
+        use Role::*;
+        // Two of them side by side, each with words that begin `left` inside and end `right` before its end.
+        let two = |role: Role, left: i32, right: i32| {
+            let mut parts = vec![PAGE, (Container, Some(0), [100, 200, 900, 240])];
+            for x in [100, 320] {
+                let me = parts.len();
+                parts.push((role, Some(1), [x, 200, x + 200, 240]));
+                parts.push((Label, Some(me), [x + left, 210, x + 200 - right, 230]));
+            }
+            page_lines(&parts).len()
+        };
+        assert_eq!((two(Control, 20, 20), two(Container, 20, 20)), (4, 4));
+        assert_eq!((two(Control, 20, 60), two(Container, 20, 60)), (0, 4));
+        assert_eq!(two(Container, 20, 130), 0);
+    }
+
+    #[test]
+    fn a_line_around_a_pages_box_shows_in_what_the_box_holds() {
+        use Role::*;
+        // A box with one thing in it that leaves so much of it at each side.
+        let around = |l: i32, t: i32, r: i32, b: i32| page_lines(&[PAGE, (Container, Some(0), [100, 300, 500, 400]), (Label, Some(1), [100 + l, 300 + t, 500 - r, 400 - b])]);
+        let both = [(300, 104, 496), (400, 104, 496)];
+        assert_eq!((around(1, 1, 1, 1), around(1, 1, 1, 30)), (both.to_vec(), both.to_vec()));
+        assert_eq!((around(0, 0, 0, 0), around(0, 1, 0, 1)), (vec![], vec![]));
+    }
+
+    #[test]
+    fn the_rows_of_a_pages_list_have_no_lines_but_their_pictures_do() {
+        use Role::*;
+        let list = |cover: i32| {
+            let mut parts = vec![PAGE, (Container, Some(0), [100, 100, 900, 380])];
+            for k in 0..4 {
+                let (y, me) = (100 + 70 * k, parts.len());
+                parts.push((Item, Some(1), [100, y, 900, y + 70]));
+                parts.push((Image, Some(me), [108, y + 8, 108 + cover, y + 62]));
+                parts.push((Label, Some(me), [190, y + 20, 500, y + 40]));
+            }
+            page_lines(&parts)
+        };
+        let lines = list(62);
+        assert_eq!(lines.first(), Some(&(108, 112, 166)));
+        assert!(lines.iter().all(|&(_, a, b)| (a, b) == (112, 166)), "{lines:?}");
+        // One just as long as a companion needs is a place to its ends, a shorter one none.
+        assert!(!list(54).is_empty() && list(54).iter().all(|&(_, a, b)| (a, b) == (108, 162)));
+        assert_eq!(list(52), []);
+    }
+
+    #[test]
+    fn a_pages_table_has_a_line_above_each_row_but_not_one_that_only_puts_things_in_their_places() {
+        use Role::*;
+        let table = |pad: i32| {
+            let mut parts = vec![PAGE, (Container, Some(0), [100, 200, 700, 360])];
+            for k in 0..4 {
+                let (y, row) = (200 + 40 * k, parts.len());
+                parts.push((Item, Some(1), [100, y, 700, y + 40]));
+                for (a, b) in [(100, 400), (400, 700)] {
+                    let cell = parts.len();
+                    parts.push((Item, Some(row), [a, y, b, y + 40]));
+                    parts.push((Label, Some(cell), [a + 10, y + pad, a + 100, y + 40 - pad]));
+                }
+            }
+            page_lines(&parts)
+        };
+        let ys = |lines: Vec<(i32, i32, i32)>| lines.iter().map(|l| l.0).collect::<Vec<_>>();
+        assert_eq!(ys(table(10)), [200, 240, 280, 320, 360]);
+        assert!(ys(table(0)).is_empty());
+    }
+
+    #[test]
+    fn a_pages_bars_draw_the_line_to_what_scrolls_under_them() {
+        use Role::*;
+        let page = |header_over: bool, foot: [i32; 2]| {
+            let words = if header_over { [100, 30, 900, 50] } else { [100, 90, 900, 110] };
+            page_lines(&[
+                PAGE,
+                (Container, Some(0), [0, 0, 1000, 60]), // along the top
+                (Button, Some(1), [20, 20, 50, 40]),
+                (Container, Some(0), [0, 0, 1000, 800]),
+                (Label, Some(3), words),
+                (Container, Some(0), [0, 700, 1000, 800]), // along the bottom
+                (Button, Some(5), [480, foot[0], 520, foot[1]]),
+            ])
+        };
+        let ys = |lines: Vec<(i32, i32, i32)>| lines.iter().map(|l| (l.0, l.2 - l.1)).collect::<Vec<_>>();
+        assert_eq!(ys(page(true, [730, 770])), [(60, 992), (700, 992)]);
+        assert_eq!(ys(page(false, [730, 770])), [(700, 992)], "nothing under it: it may be drawn like the page");
+        assert!(ys(page(false, [730, 800])).is_empty(), "a part of the page that goes on below");
+        assert!(ys(page(false, [736, 794])).is_empty(), "nor is it one with much more room above than below");
+    }
+
+    #[test]
+    fn what_covers_a_pages_line_takes_its_places_there() {
+        use Role::*;
+        let mut parts = join_page(&[], &window(&[PAGE, (Image, Some(0), [100, 300, 700, 600])]), 0);
+        parts[1].covered = Covered { top: vec![(100, 400)], bottom: vec![(100, 700)] };
+        assert_eq!(lines_in(&parts), [(300, 400, 696)]);
+        // Something over its middle: a place on each side of it.
+        parts[1].covered.top = vec![(340, 460)];
+        assert_eq!(lines_in(&parts), [(300, 104, 340), (300, 460, 696)]);
+    }
+
+    #[test]
+    fn a_fields_box_in_a_page_is_the_one_around_it_not_the_row_it_is_in() {
+        use Role::*;
+        let field = |holder: [i32; 4]| page_lines(&[PAGE, (Container, Some(0), holder), (Field, Some(1), [300, 210, 600, 240])]).iter().map(|l| l.0).collect::<Vec<_>>();
+        assert_eq!(field([290, 205, 610, 245]), [205, 245]);
+        assert_eq!(field([300, 204, 600, 246]), [210, 240]);
+    }
+
+    #[test]
+    fn an_allowance_is_used_up_at_once_and_comes_back_slowly() {
+        let (t, mut a) = (std::time::Instant::now(), Allowance::default());
+        let at = |s: u64| t + Duration::from_secs(s);
+        let mut take = |s: u64, slower: u32| {
+            let left = a.left((3.0, 0.5), slower, at(s));
+            left.then(|| a.spend()).is_some()
+        };
+        assert_eq!([take(0, 1), take(0, 1), take(0, 1), take(0, 1)], [true, true, true, false]);
+        assert_eq!([take(1, 1), take(2, 1), take(2, 1)], [false, true, false]);
+        // Slower on battery, and never more than all of it.
+        assert_eq!([take(4, 2), take(6, 2), take(6, 2)], [false, true, false]);
+        assert_eq!((0..5).filter(|_| take(1000, 1)).count(), 3);
+    }
+
+    #[test]
+    fn a_places_id_tells_its_line() {
+        assert_eq!(line_of("edge1f+40"), Some((31, Side::Top)));
+        assert_eq!(line_of("fielda"), Some((10, Side::Top)));
+        assert_eq!(line_of("footb+0"), Some((11, Side::Bottom)));
+        assert_eq!((line_of("near1f+40"), line_of("nearfootb+0")), (Some((31, Side::Top)), Some((11, Side::Bottom))));
+        assert_eq!((line_of("win7:top"), line_of("line3")), (None, None));
     }
 }

@@ -46,6 +46,8 @@ pub(super) struct Uia {
     /// and a password, and the automation id (only matched: a search box). No class names (a
     /// page's are long and say more than needed), no text pattern.
     pub page: IUIAutomationCacheRequest,
+    /// The same, and with each element what is on screen right in it, in the same call: what a link or a button holds.
+    pub page_with: IUIAutomationCacheRequest,
     /// Elements on screen (a page's children worth reading), and a page's document.
     pub onscreen: IUIAutomationCondition,
     pub document: IUIAutomationCondition,
@@ -97,9 +99,13 @@ impl Uia {
         }
         page.SetTreeScope(TreeScope_Element).ok()?;
         page.SetTreeFilter(&automation.ControlViewCondition().ok()?).ok()?;
+        let page_with = page.Clone().ok()?;
+        page_with.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Children.0)).ok()?;
         let onscreen = automation.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false)).ok()?;
+        // (Only what is on screen comes along: a list that shows ten rows may hold twenty thousand.)
+        page_with.SetTreeFilter(&automation.CreateAndCondition(&automation.ControlViewCondition().ok()?, &onscreen).ok()?).ok()?;
         let document = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_DocumentControlTypeId.0)).ok()?;
-        Some(Uia { automation, tree, one, icons, walker, page, onscreen, document })
+        Some(Uia { automation, tree, one, icons, walker, page, page_with, onscreen, document })
     }
 }
 
@@ -122,6 +128,8 @@ pub(super) struct El {
     pub web: Option<Web>,
     /// What it holds wasn't read (a page's read is capped): `controls::parts` keeps it free.
     pub unread: bool,
+    /// A page's text box that holds its words in parts of their own (a chat's), not a plain field.
+    pub worded: bool,
     pub id: u64,
     pub element: IUIAutomationElement,
 }
@@ -159,6 +167,7 @@ pub(super) unsafe fn el_of(e: &IUIAutomationElement, parent: Option<usize>, keep
         class: if keep_class { class.to_string() } else { String::new() },
         web: e.CachedFrameworkId().ok().and_then(|f| super::controls::web_framework(&f.to_string())),
         unread: false,
+        worded: false,
         id: runtime_id(e),
         element: e.clone(),
     }

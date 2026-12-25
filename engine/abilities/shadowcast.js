@@ -2,7 +2,7 @@
 // sundial, hushgulp, underfoot): the outline of anyone or anything in its colors with its soft
 // edge, its two pale eyes anywhere, and lying quite flat. Not an ability itself.
 
-import { env } from '../core.js';
+import { env, density } from '../core.js';
 import { drawCompanion, pointOf } from '../companion.js';
 import { keeps } from '../lost.js';
 
@@ -49,7 +49,7 @@ keeps(() => { sheet.width = edge.width = 0; });
 // ground (it comes up out of it, cut off at the surface).
 export function castOutline(me, now, paint, { x, y, w, up, down = 4 * me.s, sunk = 0, alpha = 1 }) {
   if (alpha <= 0) return;
-  const dpr = window.devicePixelRatio || 1, W = Math.ceil(2 * w * dpr), H = Math.ceil((up + down) * dpr), s = me.s;
+  const dpr = density(), W = Math.ceil(2 * w * dpr), H = Math.ceil((up + down) * dpr), s = me.s;
   const fill = (ctx, canvas, color, draw) => {
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);

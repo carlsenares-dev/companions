@@ -603,7 +603,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
 
 ```js
 {
-  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr is optional
+  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr: optional, how many pixels the canvas has for each of these (below)
   surfaces: [
     { id: 'app:top', ownerId: 'app', kind: 'edge', x1: 80, x2: 600, y: 200, weight: 2 },
     { id: 'app:text:0', ownerId: 'app', kind: 'text', x1: 350, x2: 580, y: 280, scale: 3 },
@@ -621,6 +621,13 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
 ```
+
+`dpr` is the screen's own (`devicePixelRatio`) where a host doesn't say. One that says less saves memory: the canvas is
+as much smaller, the browser enlarges it (`image-rendering: pixelated` on the canvas keeps its squares sharp), and all that
+is drawn goes by the canvas's pixels (`density()` in `engine/core.js`; nothing in the engine asks the browser for the
+screen's). It can change at any time: the next frame draws on a canvas of the new size, and nobody moves or stops for that.
+Sizes and places are the same at any `dpr`, but for a size between two whole ones (2.5), which is drawn at the next whole
+one where its squares have no whole pixels.
 
 Use stable surface and owner IDs. Omit removed surfaces from the next snapshot. Shared ledge
 handles retain `geom()` lookups and return `null` when removed, so occupants fall and actions
@@ -642,9 +649,14 @@ starting at `x1`), lands there when it falls onto it, and doesn't stroll along i
 `byHand: true` on a surface says that a companion covers something there (a bar of an app with text right above
 it). Nobody goes there on its own, walks over it, lands on it in a fall or gets snow on it: `discoverLedges()`
 leaves it out. Only a person puts somebody there, by letting go of it above or across it, and then it stays until
-it goes somewhere else by itself or the surface goes away (`me.put` in `engine/companion.js`). With `byHand: true`
+it goes somewhere else by itself or the surface goes away (`me.put` in `engine/companion.js`). A surface can become one
+and stop being one at any time: whoever is on it stays, and whoever is on the way there goes on (`ledgesFor`). With `byHand: true`
 on the snapshot itself the same goes for every surface that has too little `room` for whoever is let go there;
 without it that one falls past, as in any other fall.
+
+`near: 8` beside `byHand: true` says that the host isn't sure that anything is drawn there (a box of a web page that may
+only hold others). It takes only whoever is let go with their feet that many pixels from it at most; everybody else falls
+past.
 
 A host can tell an edge in pieces, and only as far as it is on the screen (the desktop does: around a camera
 notch, and at the screen's left side). Then `from` is where the whole edge begins, on every piece where that
@@ -661,7 +673,8 @@ A host can tell a window that moves where it will be when the next picture is on
 
 A surface of `kind: 'bar'` is the top of a bar that hides itself (a Dock, a taskbar), over the floor, for as long
 as it shows. Whoever stands on the floor where it comes up goes up with it, and back to the floor when it goes,
-gliding from one height the host tells to the next. With `weight: 0` nobody picks it on their own.
+gliding from one height the host tells to the next. With `weight: 0` nobody picks it on their own. What a host offers on it with the same
+`ownerId` (`kind: 'edge'`, a Dock's icons) goes along with it: when one of those is gone, whoever was on it is on the bar's top, or goes to the floor with the bar.
 
 A fall ends on what is there when it gets there (`fallOn` in `engine/travel.js`): the highest surface below its feet
 that it can land on, looked for in every frame, so a window that comes in under it catches it, also one that rises
@@ -680,6 +693,8 @@ is on is then in front of the companion, too (`engine/cover.js`):
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
   minutes in one go it comes in again over the nearer side of the screen, if there is a place where it can be seen; an evil one does at
   once, and a Show me brings it out first (`runtime/sight.js`). Half covered it lives as always.
+- **Nobody gets there.** Where the windows in front would hide half of its body or more, at the size it has there, a surface takes nobody (`hiddenOn` in
+  `engine/cover.js`): not in a fall, not from a person's hand (`byHand` or not), not on a trip of its own. The one it is on, or was on just before without a person taking it up, still does.
 - `inspect.behind()` says whether anybody is cut off by a window in the world as it is now, for a host that draws fewer frames while everybody rests.
 
 An occluder with `cuts: false` is one that is larger than what a person sees of it (a Dock's strip): whoever it hides goes somewhere else,

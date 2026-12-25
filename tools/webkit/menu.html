@@ -13,7 +13,7 @@
   const values = window.saved = new Map();   // (what another tab of the site would write to)
   window.runtime = await createRuntime({
     canvas: document.createElement('canvas'),
-    world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+    world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
     designs: await loadDesigns(),
     languages: { preferred: () => ['en'], load: async code => (await fetch(`/i18n/${code}.json`)).json() },
     storage: { get: key => values.get(key) ?? null, set: (key, value) => values.set(key, value) },

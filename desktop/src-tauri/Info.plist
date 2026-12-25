@@ -6,6 +6,11 @@
 	<!-- A menu bar app: no Dock icon and no menu bar of its own, from the first moment. -->
 	<key>LSUIElement</key>
 	<true/>
+	<!-- The reason macOS gives when it asks whether the app may open the files on the desktop, and asks only after the
+	     button for that was pressed (src/macos/desktop_pictures.rs). In another language it would come from
+	     Contents/Resources/<language>.lproj/InfoPlist.strings, by the same key. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Companions looks at how wide and high the pictures on your desktop are, so that companions stand right on them. Nothing leaves your Mac.</string>
 	<!-- The app's languages. What macOS writes for the app is in one of them then, and not always in English: the
 	     window to choose a file, the right-click menu in text, the About window, what it adds to the app's menu. -->
 	<key>CFBundleLocalizations</key>
