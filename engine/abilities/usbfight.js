@@ -21,7 +21,7 @@ const BLANK = '#FFFFFF';
 
 // Formatting: a pill over the pest counts up while it flickers and goes blank, then it pops.
 const format = {
-  label: 'Format',
+  label: 'Formats it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, foe = mite.foe;
     p.eyes = dir > 0 ? 'right' : 'left';
@@ -68,7 +68,7 @@ const format = {
 
 // Up close: it tips over onto the pest like a felled tree, plug first, and springs back up.
 const topple = {
-  label: 'Body slam',
+  label: 'Topples onto it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, H = me.shapes.normal.bh;
     p.eyes = dir > 0 ? 'right' : 'left';
@@ -107,7 +107,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'USB attacks',
+  label: 'Formats it, topples onto it',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

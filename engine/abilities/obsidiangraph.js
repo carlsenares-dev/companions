@@ -51,7 +51,7 @@ export async function livingGraph(gs) {
 }
 
 export default {
-  label: 'Connects friends',
+  label: 'Connects friends in a graph',
   partners: ['vscode', 'clippy', 'chrome'],
   async idle(g) {
     const me = g.me;

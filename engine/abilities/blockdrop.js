@@ -54,7 +54,7 @@ export async function drop(g, spot) {
 }
 
 export default {
-  label: 'Straight down',
+  label: 'Drops down like a block',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

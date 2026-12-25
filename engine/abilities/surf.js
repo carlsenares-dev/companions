@@ -16,7 +16,7 @@ const H = 9, LEN = 23;            // the wave under it: its height and length, i
 const SPEED = 46;                // its pixels per second along the way, about
 
 export default {
-  label: 'Surfs',
+  label: 'Rides a wave',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

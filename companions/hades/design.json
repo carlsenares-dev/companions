@@ -556,7 +556,7 @@
       "fx": "gold"
     },
     "helm": {
-      "label": "Dark helmet",
+      "label": "Helm of Darkness",
       "colors": {
         "K": "#121118",
         "k": "#2C2B38",
@@ -870,7 +870,7 @@
       }
     },
     "elysium": {
-      "label": "Paradise",
+      "label": "Elysium",
       "colors": {
         "H": "#FFFFFF",
         "h": "#F4F0E4",
@@ -1035,7 +1035,7 @@
       }
     },
     "tartarus": {
-      "label": "Deep hell",
+      "label": "Tartarus",
       "colors": {
         "H": "#5A2A24",
         "h": "#3A1A18",

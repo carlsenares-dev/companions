@@ -36,7 +36,7 @@ function wayIn(me, pest, floor, ends, hits, back, beyond) {
 }
 
 export default {
-  label: 'Bounce attack',
+  label: 'Bounces about on it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, foe = mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);

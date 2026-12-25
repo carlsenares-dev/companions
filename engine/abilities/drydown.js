@@ -215,7 +215,7 @@ export function backToFull(me, dry) {
 }
 
 export default {
-  label: 'Dries up',
+  label: 'Dries up into a little barrel',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

@@ -16,7 +16,7 @@ const FAR = 0.24;                    // how far that is (radians)
 const BACK = 420;                    // ms to swing upright again
 
 export default {
-  label: 'Standing nap',
+  label: 'Sleeps standing up',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

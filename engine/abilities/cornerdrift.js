@@ -305,7 +305,7 @@ export async function switchOver(g, spot) {
 }
 
 export default {
-  label: 'Screen saver',
+  label: 'Drifts like a screen saver',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

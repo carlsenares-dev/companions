@@ -17,7 +17,7 @@ const LEVELS = 8;                // how bright that can be: it breathes from one
 const naps = new WeakMap();
 
 export default {
-  label: 'Standby',
+  label: 'Goes on standby',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

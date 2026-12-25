@@ -149,13 +149,13 @@ const move = (label, fn) => ({ label, async attack(g, mite) {
 } });
 const AFAR = 64;
 export const MOVES = [
-  { id: 'hoofbolt', move: move('Lightning kick', hoofbolt), near: 1, far: 2.5, duel: 2, reach: AFAR },
-  { id: 'wingbuffet', move: move('Wing slap', wingbuffet), near: 2, far: 1, duel: 1.5 },
+  { id: 'hoofbolt', move: move('Lightning from his hooves', hoofbolt), near: 1, far: 2.5, duel: 2, reach: AFAR },
+  { id: 'wingbuffet', move: move('A buffet of his wings', wingbuffet), near: 2, far: 1, duel: 1.5 },
 ];
 const FAR = 24;
 
 export default {
-  label: 'Storm attacks',
+  label: 'Lightning from his hooves, a buffet of his wings',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

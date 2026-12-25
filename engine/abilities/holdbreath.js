@@ -147,7 +147,7 @@ async function vanish(g) {
 }
 
 export default {
-  label: 'Holds breath',
+  label: 'Plays hold-your-breath tag',
   async idle(g) {
     const me = g.me;
     standHere(me);

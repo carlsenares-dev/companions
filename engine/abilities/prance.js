@@ -9,7 +9,7 @@ import * as fx from '../particles.js';
 const SNOW = ['#FFFFFF', '#F2F7FF', '#DCE8F8'];
 
 export default {
-  label: 'Happy jumps',
+  label: 'Prances',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -75,7 +75,7 @@ const SQUEEZE = [[15, 13], [13, 9], [10, 6], [8, 4], [7, 2]];
 const topOf = me => me.y - me.jump + me.bob - (me.shape.bh + me.shape.leg) * me.s;
 
 export default {
-  label: 'Full head',
+  label: 'Has its head full',
   async idle(g) {
     const me = g.me, p = me.pose, u = () => tinyUnit(me);
     standHere(me);

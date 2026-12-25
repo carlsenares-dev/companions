@@ -25,7 +25,7 @@ export async function wagFront(g, ms, looks = [null, 'wag']) {
 }
 
 export default {
-  label: 'Tilts head',
+  label: 'Tilts its head',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

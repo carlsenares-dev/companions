@@ -25,7 +25,7 @@ function hooves(me, dir, n = 1, x = me.x, y = me.y) {
 }
 
 export default {
-  label: 'Rainbow run',
+  label: 'Gallops off along a rainbow',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

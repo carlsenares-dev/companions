@@ -29,7 +29,7 @@ export function flowerPlace(me, far, prefer = Math.random() < 0.5 ? 1 : -1) {
 }
 
 export default {
-  label: 'Bee dance',
+  label: 'Dances the way to a flower',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

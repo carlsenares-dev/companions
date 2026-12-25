@@ -46,7 +46,7 @@ function doors({ x, y, w, h, s, open, light, dark, look, now }, inside) {
 }
 
 export default {
-  label: 'Box in box',
+  label: 'Looks into a container',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

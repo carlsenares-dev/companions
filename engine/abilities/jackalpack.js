@@ -17,7 +17,7 @@ const DUST = ['#E9E2D8', '#D8CFC2', '#CDBFA8'];
 const FAR = 42;                  // how far off they come from and go to (his pixels)
 
 export default {
-  label: 'Calls jackals',
+  label: 'Calls the other jackals',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe, n = duel ? 2 : 3;

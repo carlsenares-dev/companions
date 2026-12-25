@@ -18,7 +18,7 @@ const naps = new WeakMap();
 const LILY = sprite(['..P.P..', 'PpPPPpP', '.PpYpP.', 'ggggggg'].join('\n'), { P: '#FFB3D1', p: '#F06A9E', Y: '#FFE07A', g: '#2F7A34' }, -4, -4);
 
 export default {
-  label: 'Pond nap',
+  label: 'Sleeps in a pond, only its eyes out of the water',
   sleep: {
     zeds: aboveHead,
     async fallAsleep(g) {

@@ -53,7 +53,7 @@ export async function coffeeBreak(gD, gF = null) {
 }
 
 export default {
-  label: 'Coffee break',
+  label: 'Shares a coffee break',
   partners: FRIENDS,
   async idle(g) {
     const me = g.me;

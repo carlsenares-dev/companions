@@ -20,7 +20,7 @@ function cloud(me, x, y, n = 24) {
 }
 
 export default {
-  label: 'Soot cloud',
+  label: 'Comes and goes in a puff of soot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

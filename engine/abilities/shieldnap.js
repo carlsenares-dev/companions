@@ -14,7 +14,7 @@ const DUST = ['#EDE7DF', '#D8CFC2'];
 const SPEAR_AT = 8, SHIELD_AT = -7;   // where they go, from its middle (its pixels): its right hand's side, its left's
 
 export default {
-  label: 'Shield nap',
+  label: 'Naps between its spear and shield',
   sleep: {
     // Its z's rise from the top of its helmet.
     zeds: me => ({ x: me.x + 3 * me.s, y: me.y - (me.shape.bh + me.shape.leg - 2) * me.s }),

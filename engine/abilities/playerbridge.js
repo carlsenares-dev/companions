@@ -298,7 +298,7 @@ export async function cross(spot, g, from, { slip = null } = {}) {
 }
 
 export default {
-  label: 'Builds bridge',
+  label: 'Builds its own way',
   travel: (spot, g, from) => cross(spot, g, from),
 };
 

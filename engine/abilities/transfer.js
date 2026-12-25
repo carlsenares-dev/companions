@@ -32,7 +32,7 @@ function packetsOf(me, now) {
 }
 
 export default {
-  label: 'File transfer',
+  label: 'Sends itself over',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -18,7 +18,7 @@ import { groundOf } from './weapons.js';
 import { neckOf, slosh, turned, upright, waterIn } from './bowlroll.js';
 
 export default {
-  label: 'Water spit',
+  label: 'Squirts from the fright',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, water = waterIn(me), side = () => Math.sign(mite.x - me.x) || 1;

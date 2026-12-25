@@ -16,7 +16,7 @@ const CARDS = [['C', '#4F9E63', 4, 8], ['B', '#3F7FD0', 0, 7], ['A', '#D9534A', 
 const LETTER = letterPx('B').map(([c, r]) => [c - 1, r - 2]);
 
 export default {
-  label: 'Filed away',
+  label: 'Files it under B',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');

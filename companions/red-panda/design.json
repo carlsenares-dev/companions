@@ -252,7 +252,7 @@
   },
   "skins": {
     "yunnan": {
-      "label": "Dark red",
+      "label": "Yunnan",
       "colors": {
         "1": "#74190F",
         "2": "#74190F",
@@ -298,7 +298,7 @@
       }
     },
     "northernlights": {
-      "label": "Polar lights",
+      "label": "Northern lights",
       "colors": {
         "1": "#3BE8A2",
         "2": "#35C5E8",

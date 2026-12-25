@@ -53,7 +53,7 @@ function tap(me, dx) {
 }
 
 export default {
-  label: 'Show dance',
+  label: 'Dances a soft-shoe',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

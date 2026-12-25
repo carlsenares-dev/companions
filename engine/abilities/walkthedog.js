@@ -154,7 +154,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Dog walk',
+  label: 'Walks the dog with a friend',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

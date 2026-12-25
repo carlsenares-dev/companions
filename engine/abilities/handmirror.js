@@ -16,7 +16,7 @@ const UP = 1.95, TILT = 0.85;   // her arm's turn up from hanging, and the mirro
 const GLASS = 4;             // from her fist to the middle of the glass (its pixels)
 
 export default {
-  label: 'Looks in mirror',
+  label: 'Admires herself in her mirror',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (me.anchor?.rest === 'lean') return;

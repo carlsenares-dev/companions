@@ -13,7 +13,7 @@ const REACH = 150;               // ms for a hand and a foot
 const FACE = 60;                 // how far a way is for him to stop on it (his pixels)
 
 export default {
-  label: 'Wall crawl',
+  label: 'Crawls along the wall face down',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

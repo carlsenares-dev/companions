@@ -21,7 +21,7 @@ const lunge = t => (t < 0.3 ? -0.25 * (t / 0.3) : t < 0.5 ? lerp(-0.25, 1, (t - 
 const HITS = 0.5;                // ... and when it hits
 
 export default {
-  label: 'Early hit',
+  label: 'Hits before it swings',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);

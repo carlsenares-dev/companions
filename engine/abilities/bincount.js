@@ -16,7 +16,7 @@ const RUSH = 2200;               // ms from there up to 255, faster and faster
 const SPARK = ['#FFFFFF', '#E9F8FF', '#BDE6FA', '#FFE38A'];
 
 export default {
-  label: 'Counts up',
+  label: 'Counts up in binary',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);

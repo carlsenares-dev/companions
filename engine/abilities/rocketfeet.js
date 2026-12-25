@@ -32,7 +32,7 @@ function smoke(me, n) {
 }
 
 export default {
-  label: 'Rocket feet',
+  label: 'Flies on rocket feet',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

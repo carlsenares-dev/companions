@@ -32,7 +32,7 @@ function stars(me, sky) {
 }
 
 export default {
-  label: 'Quiet night',
+  label: 'Sleeps, and so does the sky',
   sleep: {
     zeds: me => overHead(me),
     async fallAsleep(g) {

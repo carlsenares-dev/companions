@@ -337,7 +337,7 @@ function seats(friends, i, x) {
 }
 
 export default {
-  label: 'Builds giant',
+  label: 'Builds a giant of itself',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

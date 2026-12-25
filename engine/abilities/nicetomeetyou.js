@@ -89,7 +89,7 @@ export async function hello([g, gF]) {
 }
 
 export default {
-  label: 'Hello again',
+  label: 'Is glad to meet you, again',
   async idle(g) {
     const me = g.me;
     standHere(me);

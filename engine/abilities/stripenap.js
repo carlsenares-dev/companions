@@ -18,7 +18,7 @@ const LIE = 3;                   // how much higher the next stripe lies on the 
 const naps = new WeakMap();
 
 export default {
-  label: 'Cuddle nap',
+  label: 'Three dim stripes cuddled up',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, s = me.s, H = me.shapes.normal.bh;

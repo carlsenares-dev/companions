@@ -14,7 +14,7 @@ const LOOKS = ['lead', null, 'trail', 'trail2'];
 const SPEED = 13;                           // her pixels per second
 
 export default {
-  label: 'Pigeon walk',
+  label: 'Walks with a jerking head',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

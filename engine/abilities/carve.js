@@ -38,7 +38,7 @@ function knifeProp(me) {
 }
 
 export default {
-  label: 'New face',
+  label: 'Carves itself a new face',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

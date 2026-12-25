@@ -12,7 +12,7 @@ import { moonProp, glint } from './moonlight.js';
 import { fitted } from './anybody.js';
 
 export default {
-  label: 'Watches moon',
+  label: 'Watches the moon rise',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, side = Math.random() < 0.5 ? -1 : 1;
     // Its middle comes up to the top of the head, and it's a good deal wider than that, for any size of body.

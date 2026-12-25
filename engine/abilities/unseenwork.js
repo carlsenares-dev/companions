@@ -140,7 +140,7 @@ async function hammer(g, tools, caught = 0) {
 }
 
 export default {
-  label: 'Secret work',
+  label: 'Works while nobody looks',
   async idle(g) {
     const me = g.me, p = me.pose, shown = !me.idle;
     standHere(me);

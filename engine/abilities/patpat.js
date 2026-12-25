@@ -20,7 +20,7 @@ import { flowerProp } from './sewparts.js';
 const OVER = [2.7, 0.08], ON = [1.95, 0.2], HIGH = [3, -0.08], DOWN = [0.95, 0.3];
 
 export default {
-  label: 'Heavy pat',
+  label: 'Pats the pest',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, quick = !!mite.foe, near = dir > 0 ? 'armR' : 'armL', to = dir > 0 ? 'right' : 'left';
     const base = me.anchor && baseOf(me.anchor);

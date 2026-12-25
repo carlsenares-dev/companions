@@ -89,7 +89,7 @@ export async function music([g, gF]) {
 }
 
 export default {
-  label: 'Night music',
+  label: 'Listens to the children of the night',
   async idle(g) {
     const me = g.me;
     standHere(me);

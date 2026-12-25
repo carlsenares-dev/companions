@@ -15,7 +15,7 @@ const FLAT = 2;                  // how far it settles down (its squash, in step
 const naps = new WeakMap();
 
 export default {
-  label: 'Lights out',
+  label: 'Dims its bits one by one',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

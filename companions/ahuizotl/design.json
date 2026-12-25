@@ -231,7 +231,7 @@
   },
   "skins": {
     "mosaic": {
-      "label": "Mosaic",
+      "label": "Turquoise mosaic",
       "colors": {
         "B": "#25A79B",
         "b": "#177A78",
@@ -250,7 +250,7 @@
       }
     },
     "stone": {
-      "label": "Stone",
+      "label": "Carved in stone",
       "colors": {
         "B": "#8C8A85",
         "b": "#66645F",

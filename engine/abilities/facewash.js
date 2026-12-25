@@ -8,7 +8,7 @@ import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 
 export default {
-  label: 'Washes face',
+  label: 'Washes its face',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

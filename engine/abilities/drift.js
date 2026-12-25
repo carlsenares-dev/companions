@@ -13,7 +13,7 @@ const SINK = 1;                  // how much lower it floats asleep, in its pixe
 const holeOf = me => pointOf(me, me.design.body.blowhole || [Math.floor(me.design.body.art[0].length / 2), 0]);
 
 export default {
-  label: 'Floating nap',
+  label: 'Dozes afloat',
   sleep: {
     // Its z's rise from just over its blowhole, a little ahead of it.
     zeds: me => { const h = holeOf(me); return { x: h.x + me.face * 2 * me.s, y: h.y - 3 * me.s }; },

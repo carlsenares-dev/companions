@@ -141,7 +141,7 @@ async function dustOff(g) {
 }
 
 export default {
-  label: 'Chimney',
+  label: 'Comes down a chimney',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, s = me.s;
