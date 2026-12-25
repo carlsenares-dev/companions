@@ -130,12 +130,12 @@ export default {
       await animate(300, g, t => { chick.up = 5 * Math.sin(Math.PI * t); });
       p.eyes = 'center';
       await wait(300, g);
-      const near = me.x - side * (bw / 2 + 2.5) * s;
+      const near = me.x - side * (bw / 2 + 0.5) * s;
       await animate(480, g, t => { chick.x = lerp(x0, near, t); chick.up = 2 * Math.abs(Math.sin(t * Math.PI * 2)); });
       chick.up = 0;
       await animate(260, g, t => { p.nod = 0.5 * easeOut(t); });
       p.eyes = 'closed';
-      fx.heart(me.x - side * 5 * s, me.y - (tall - 2) * s, s);
+      fx.heart(me.x - side * 6 * s, me.y - (tall - 2) * s, s);
       await animate(900, g, () => { chick.up = cheepBob(); });
       await animate(220, g, t => { p.nod = 0.5 * (1 - t); });
       p.eyes = 'center';

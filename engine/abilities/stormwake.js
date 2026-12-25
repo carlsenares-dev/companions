@@ -22,7 +22,7 @@ function out(me) { me.pose.variant = null; setShape(me, 'normal', 'front'); snap
 export default {
   label: 'Wakes up by lightning',
   sleep: {
-    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 14 * me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 18 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       standHere(me);
@@ -40,17 +40,17 @@ export default {
       me.pose.variant = Math.floor(now / BREATH) % 2 ? 'nap2' : 'nap';
     },
     async wakeUp(g) {
-      const me = g.me, p = me.pose, s = me.s, top = () => me.y - 13 * s;
+      const me = g.me, p = me.pose, s = me.s, top = () => me.y - 17 * s;
       p.eyes = 'closed';
-      const c = cloud(me, { x: me.x, y: top() - 8 * s, w: 14, h: 5, colors: STORM_CLOUD, grow: 0, flicker: 0.04 });
+      const c = cloud(me, { x: me.x, y: top() - 9 * s, w: 18, h: 6, colors: STORM_CLOUD, grow: 0, flicker: 0.04 });
       try {
-        const follow = () => { c.x = me.x; c.y = top() - 8 * s; };
+        const follow = () => { c.x = me.x; c.y = top() - 9 * s; };
         await animate(700, g, t => { follow(); c.grow = easeOut(t); });
         await animate(500, g, follow);
         bolt(me, () => ({ x: c.x, y: c.y }), () => ({ x: me.x, y: top() + s }), { hold: 200, fade: 160, forks: 1, colors: SPARK });
         await wait(90, g);
-        flash(me, me.x, top() + 5 * s, 10, 320, SPARK);
-        zap(me, me.x, top() + 3 * s, 10, 13, SPARK);
+        flash(me, me.x, top() + 6 * s, 13, 320, SPARK);
+        zap(me, me.x, top() + 3 * s, 12, 16, SPARK);
         me.tint = () => '#FFFDF0';
         await wait(70, g);
         me.tint = null; await wait(60, g);
@@ -60,7 +60,7 @@ export default {
         out(me);
         p.eyes = 'wide'; p.armL = p.armR = 'up';
         pulse(me, 'stretch');
-        for (const side of [-1, 1]) zap(me, me.x + side * 6.5 * s, me.y - 7 * s, 5, 9, SPARK);
+        for (const side of [-1, 1]) zap(me, me.x + side * 8 * s, me.y - 9 * s, 5, 11, SPARK);
         await animate(420, g, t => { follow(); c.grow = 1 - t; });
         p.armL = p.armR = 'side'; await wait(200, g);
       } finally {

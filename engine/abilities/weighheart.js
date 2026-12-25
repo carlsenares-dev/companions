@@ -21,8 +21,8 @@ import { glints, ting, SPARKS } from './gilded.js';
 import { sunOf } from './sunlight.js';
 
 const AGAIN = 4 * 60000;          // with a friend, at most once in this long (ms), at normal activity
-const WIDE = 13;                  // the balance, its pixels across
-const POST = 11, ARM = 5, HANG = 5;   // its post's height, half its beam, its pans' strings
+const WIDE = 15;                  // the balance, its pixels across
+const POST = 13, ARM = 6, HANG = 5;   // its post's height, half its beam, its pans' strings
 const TIP = 0.28;                 // how far the beam dips under the heart (radians)
 
 const HEART = ['Rh.RR', 'RRRRR', '.RRR.', '..r..'];

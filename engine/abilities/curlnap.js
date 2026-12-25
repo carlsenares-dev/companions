@@ -17,11 +17,11 @@ const naps = new WeakMap();
 export default {
   label: 'Naps in the straw, its tail uncurling',
   sleep: {
-    zeds: me => { const q = bodyPoint(me, [11, 0]); return { x: q.x, y: q.y - me.s }; },
+    zeds: me => { const q = bodyPoint(me, [16, 0]); return { x: q.x, y: q.y - me.s }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s, base = me.anchor && baseOf(me.anchor);
       if (!base?.geom()) return;
-      const nest = nestProp(me, STRAW, { ledge: base, x: me.x, w: 22, h: 3, s });
+      const nest = nestProp(me, STRAW, { ledge: base, x: me.x, w: 30, h: 3, s });
       naps.set(me, { nest, t0: 0 });
       flurry(nest, STRAW, 6);
       await animate(500, g, t => { nest.grown = easeOut(t); });
@@ -59,7 +59,7 @@ export default {
         props.delete(nap.nest);
         naps.delete(me);
       }
-      fx.star(me.x - me.face * 9 * me.s, me.y - 8 * me.s, 380);
+      fx.star(me.x - me.face * 12 * me.s, me.y - 10 * me.s, 380);
       setShape(me, 'normal', 'front');
       await wait(200, g);
     },

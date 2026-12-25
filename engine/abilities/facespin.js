@@ -45,7 +45,7 @@ export default {
       // Surprised: "!".
       await spinTo(g, 'surprised');
       me.pose.eyes = 'wide';
-      fx.emit({ kind: 'sprite', art: BANG, x: me.x + 2 * s, y: top(), vx: 0, vy: -4 * s, life: 700, scale: s });
+      fx.emit({ kind: 'sprite', art: BANG, x: me.x + 3 * s, y: top(), vx: 0, vy: -4 * s, life: 700, scale: s });
       await wait(800, g);
       me.pose.eyes = 'center';
       // A wink with its tongue out, rocking with glee.

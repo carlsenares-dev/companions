@@ -20,7 +20,7 @@ export default {
     try {
       p.pace = 1.7;
       p.eyes = 'wide';
-      await miteTo(g, mite, me.x + dir * 18 * s, 500);
+      await miteTo(g, mite, me.x + dir * 20 * s, 500);
       // Back and up, and round.
       me.moving = true;
       await animate(260, g, t => { me.x = x0 - dir * 4 * s * easeOut(t); me.jump = 9 * s * easeOut(t); });
@@ -31,9 +31,9 @@ export default {
       turnTo(me, -dir);
       const from = me.x, up = me.jump;
       me.rotAround = 'center';
-      await animate(230, g, t => { me.x = lerp(from, mite.x - dir * 6 * s, easeInOut(t)); me.jump = up + 5 * s * Math.sin(Math.PI * t * 0.5); me.rot = dir * 0.75 * t; });
+      await animate(230, g, t => { me.x = lerp(from, mite.x - dir * 7 * s, easeInOut(t)); me.jump = up + 5 * s * Math.sin(Math.PI * t * 0.5); me.rot = dir * 0.75 * t; });
       const high = me.jump;
-      await animate(130, g, t => { me.x = mite.x - dir * 6 * s; me.jump = lerp(high, 1 * s, t * t); });
+      await animate(130, g, t => { me.x = mite.x - dir * 7 * s; me.jump = lerp(high, 1 * s, t * t); });
       // Boing!
       pulse(me, 'sideSquash');
       fx.burst(mite.x, mite.y - 3 * s, s, ['#FFFFFF', '#FFC83D', ...mite.colors], 10, 13, 0, 320);

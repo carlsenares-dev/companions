@@ -24,7 +24,7 @@ function stars(me, sky) {
       if (k % 3 === 0) { ctx.globalAlpha *= 0.5; box(c - 1, r, 3, 1, '#FFF3C4'); box(c, r - 1, 1, 3, '#FFF3C4'); }
     }
     ctx.globalAlpha = a0;
-    for (const [c, r, w] of [[9, -10, 3], [8, -9, 2], [8, -8, 2], [8, -7, 2], [9, -6, 3]]) box(c, r, w, 1, '#FFE9A8');
+    for (const [c, r, w] of [[10, -11, 3], [9, -10, 2], [9, -9, 2], [9, -8, 2], [10, -7, 3]]) box(c, r, w, 1, '#FFE9A8');
     ctx.restore();
   };
   props.add(o);
@@ -40,7 +40,7 @@ export default {
       if (me.anchor && me.anchor.rest !== 'stand') { me.anchor.rest = 'stand'; p.sit = false; }
       me.rot = 0; setShape(me, 'normal', 'front'); snapShape(me);
       Object.assign(p, { variant: 'calm', armL: 'side', armR: 'side', eyes: 'center' });
-      const sky = skyProp(me, { heat: 0, wide: 19, tall: 13 });
+      const sky = skyProp(me, { heat: 0, wide: 21, tall: 15 });
       sky.fast = 0.35;
       me.napGear = { sky, stars: stars(me, sky), next: 0, t0: 0 };
       // It looks up at it. There's nothing to scream about.

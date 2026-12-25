@@ -27,7 +27,7 @@ export default {
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1, fire = fireOf(me);
     turnTo(me, dir);
-    await miteTo(g, mite, me.x + dir * 18 * s, 600);             // (a pest comes a little closer; in a duel nobody comes)
+    await miteTo(g, mite, me.x + dir * 20 * s, 600);             // (a pest comes a little closer; in a duel nobody comes)
     try {
       // Cheeks full, the fire building up: a wiggle, smoke from its nose.
       p.variant = 'puff';

@@ -14,7 +14,7 @@ const SOOT = ['#1E1A1C', '#2A2526', '#3A3536', '#5A5455'];
 function cloud(me, x, y, n = 24) {
   const s = me.s, h = (me.shapes.normal.bh + me.shapes.normal.leg) * s;
   for (let k = 0; k < n; k++) {
-    fx.emit({ kind: 'square', x: x + rand(-6, 6) * s, y: y - rand(0.05, 0.9) * h, vx: rand(-9, 9) * s, vy: -rand(1, 7) * s,
+    fx.emit({ kind: 'square', x: x + rand(-7, 7) * s, y: y - rand(0.05, 0.9) * h, vx: rand(-9, 9) * s, vy: -rand(1, 7) * s,
       life: rand(450, 850), size: rand(0.9, 1.6), color: pick(SOOT), shrink: true, fade: 0.85 });
   }
 }
@@ -50,7 +50,7 @@ export default {
     try {
       await animate(420, g, t => {
         me.rot = 0.09 * Math.sin(t * 6 * Math.PI) * (1 - t);
-        if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * me.s, y: me.y - rand(3, 13) * me.s, vy: rand(1, 4) * me.s, g: 30 * me.s,
+        if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * me.s, y: me.y - rand(4, 16) * me.s, vy: rand(1, 4) * me.s, g: 30 * me.s,
           life: 380, size: rand(0.4, 0.7), color: pick(SOOT), fade: 1 });
       });
     } finally { me.rot = 0; }

@@ -25,7 +25,7 @@ export async function sharedPage(gN, gF) {
   if (!sameSurface(N, F)) return;
   setShape(N, 'normal', 'front'); setShape(F, 'normal', 'front');
   const page = panel(N, 'share'); page.open = 0;
-  const above = () => Math.min(N.bbox?.t ?? N.y - 14 * N.s, F.bbox?.t ?? F.y - 17 * F.s) - 2 * N.s;
+  const above = () => Math.min(N.bbox?.t ?? N.y - 17 * N.s, F.bbox?.t ?? F.y - 17 * F.s) - 2 * N.s;
   page.x = () => (N.x + F.x) / 2; page.y = above;
   try {
     N.pose.eyes = F.pose.eyes = 'up';

@@ -74,11 +74,11 @@ function drawn(q) {
   if (q.eyes === 'face' && q.k < 0.5) {
     const f = faceOn(blobs[0], turned ? 1 : 0), look = p.eyes === 'center' && me.gaze ? me.gaze : p.eyes;
     for (const [c, r] of f.eyes) eye(c, r, look, shut);
-    for (const d of [-3, 3]) put(f.mouth[0] + d, f.mouth[1], 'P', /[LWD]/);
+    for (const d of [-4, 4]) put(f.mouth[0] + d, f.mouth[1], 'P', /[LWD]/);
   } else if (Array.isArray(q.eyes)) for (const e of q.eyes) { const b = blobs[e.blob]; eye(Math.round(b.x - 0.5), Math.round(b.y - 0.6), e.look, e.shut); }
   if (q.eyes !== 'none' && q.k < 0.5) {
     const b = blobs[q.mouthOn], f = faceOn(b, turned ? 1 : 0);
-    for (const [dc, dr] of MOUTHS[q.mouth]) put(f.mouth[0] + dc, f.mouth[1] + dr, 'M');
+    for (const [dc, dr] of MOUTHS[q.mouth]) put(f.mouth[0] + dc, f.mouth[1] + dr + (q.mouthOn ? 1 : 0), 'M');
   }
   const swap = {};
   letters.forEach((ch, i) => { swap[letterOf(i)] = ch; });
@@ -99,7 +99,7 @@ export function lightDown(me) {
 export function lightUp(me, dark) { props.delete(dark); me.tint = null; }
 
 // ---------- somebody made of wax ----------
-const WIDE = 7, HIGH = 8, FLOOR_ROW = TOP + SPAN.length - 1;    // the room there is for them
+const WIDE = 11, HIGH = 11, FLOOR_ROW = TOP + SPAN.length - 1;    // the room there is for them
 // A companion as wax would show it: small enough for the glass, in three shades, its eyes and other dark spots
 // left open. A shape for takeWax's `shape`; `melt` (0..1) lets it run down, one column sooner than the next. Null for
 // one with nothing to see (every pixel of it erased in an editor).
@@ -127,7 +127,7 @@ export function likeness(F) {
   const run = tones[0].map((_, c) => 0.55 + 0.45 * Math.abs(Math.sin(c * 2.4 + 1)));      // how fast each column goes
   const shape = (c, r) => {
     const m = shape.melt, x = c - left, y = r - up;
-    if (x < 0 || x >= W || y < 0 || y > H - 1) return m > 0.5 && y > H - 3 - (m - 0.5) * 4 && Math.abs(c - MID) < 2.5 + m * 2 ? 2 : 0;
+    if (x < 0 || x >= W || y < 0 || y > H - 1) return m > 0.5 && y > H - 3 - (m - 0.5) * 4 && Math.abs(c - MID) < 4 + m * 3 ? 2 : 0;
     // Each column gets shorter from the top, and what was in it slides down.
     const gone = Math.pow(m, 1.5) * H * run[x], from = Math.round(H - 1 - (H - 1 - y) * H / Math.max(1, H - gone));
     return from < 0 ? 0 : tones[from][x] || (m > 0.45 ? 2 : 0);

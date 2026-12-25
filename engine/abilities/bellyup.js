@@ -15,7 +15,7 @@ export default {
   label: 'Sleeps on its back, paws up',
   sleep: {
     // Its z's rise from its head, at the front.
-    zeds: me => ({ x: me.x + me.face * 6 * me.s, y: me.y - 9 * me.s }),
+    zeds: me => ({ x: me.x + me.face * 7 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, face = me.view === 'side' ? me.face : chance(0.5) ? 1 : -1, art = me.design.body.side.variants.nap.art;
       standHere(me);

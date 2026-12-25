@@ -63,7 +63,7 @@ function glint(owner, point, r = 2) {
 // chest), else her hand.
 function shieldOf(A) {
   const art = A.design.body.side?.art;
-  return art && A.design.body.side.variants?.guard ? pointOf(A, [art[0].length * 0.7, art.length * 0.77]) : handPoint(A, 'R');
+  return art && A.design.body.side.variants?.guard ? pointOf(A, [art[0].length * 0.62, art.length * 0.72]) : handPoint(A, 'R');
 }
 
 // Athena holds up her polished shield, and Medusa sees herself in it.
@@ -99,7 +99,7 @@ export async function shieldUp(gM, gA) {
     // Athena lowers her shield, and off she goes with a toss of the head.
     if (guard) pA.variant = null; else pA.armR = 'side';
     setShape(A, 'side', 'side', side);
-    fx.puff(A.x + side * 3 * s, A.y - 12 * s, s * 0.5);
+    fx.puff(A.x + side * 3 * s, A.y - 18 * s, s * 0.5);
     const base = A.anchor && baseOf(A.anchor);
     const off = base ? travelTo(at(base, A.x + side * 12 * s, s), gA, 'walk') : Promise.resolve();
     off.catch(() => {});

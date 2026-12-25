@@ -7,7 +7,7 @@ import { CAMERA, PHONE } from './teamsui.js';
 
 function tile(me, at) {
   const prop = { kind: 'teams-join', owner: me, draw(now) {
-    const q = at(), s = me.s, ctx = env.ctx, w = 19 * s, h = 23 * s;
+    const q = at(), s = me.s, ctx = env.ctx, w = 21 * s, h = 26 * s;
     ctx.fillStyle = '#E5E1FA';
     ctx.fillRect(Math.round(q.x - w / 2 + s), Math.round(q.y - h), w - 2 * s, h);
     ctx.fillRect(Math.round(q.x - w / 2), Math.round(q.y - h + s), w, h - 2 * s);

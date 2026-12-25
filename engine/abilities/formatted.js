@@ -47,7 +47,7 @@ async function tryOn(g) {
       await flip(g, () => { if (worn) takeOff(me, worn); layOver(me, worn = inSkin(key)); });
       for (const e of ['down', 'left', 'right']) { p.eyes = e; await wait(rand(380, 520), g); }
       p.eyes = 'center';
-      fx.star(me.x + 5 * me.s, me.y - 12 * me.s, 380);
+      fx.star(me.x + 6 * me.s, me.y - 15 * me.s, 380);
       await wait(500, g);
     }
     await flip(g, () => takeOff(me, worn));
@@ -166,7 +166,7 @@ export async function formatted(gG, gC) {
     C.pose.eyes = G.x < C.x ? 'left' : 'right';
     // It admires itself...
     for (const e of ['down', 'left', 'right', 'center']) { G.pose.eyes = e; await wait(380, gG); }
-    fx.star(G.x + 7 * s, G.y - 13 * s, 420);
+    fx.star(G.x + 8 * s, G.y - 16 * s, 420);
     await wait(500, gG);
     // ...and shakes it all off.
     for (let k = 0; k < 4; k++) await animate(70, gG, t => { G.rot = SLANT * (1 - (k + t) / 4) + (k % 2 ? 1 : -1) * 0.05 * Math.sin(t * Math.PI); });
