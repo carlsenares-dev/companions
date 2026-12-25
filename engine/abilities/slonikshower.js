@@ -9,14 +9,14 @@ import { rainbowProp } from './rainbowslide.js';
 import { trunkTip, WATER } from './slonikparts.js';
 
 export default {
-  label: 'Takes a trunk shower',
+  label: 'Takes shower',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     setShape(me, 'side', 'side', me.face || 1);
     await wait(260, g);
     p.variant = 'trumpet'; p.eyes = 'up';
-    const end = () => ({ x: me.x - 2 * me.face * s, y: me.y - 15 * s });
+    const end = () => ({ x: me.x - 2 * me.face * s, y: me.y - 10 * s });
     const path = t => {
       const a = trunkTip(me), b = end(), top = Math.min(a.y, b.y) - 7 * s;
       return bezier(a, { x: a.x + me.face * 3 * s, y: top }, { x: b.x, y: top }, b, t);
@@ -26,7 +26,7 @@ export default {
     try {
       await animate(380, g, t => { jet.to = t; });
       const b = end();
-      bow = rainbowProp(me, { x: b.x - 6 * s, y: b.y - 3 * s }, { x: b.x + 6 * s, y: b.y - 3 * s }, b.y - 9 * s,
+      bow = rainbowProp(me, { x: b.x - 5 * s, y: b.y - 2 * s }, { x: b.x + 5 * s, y: b.y - 2 * s }, b.y - 8 * s,
         Math.max(1, Math.round(s * 0.55)), ['#EE9EA8', '#F3CF91', '#C6DC9D', '#A5CDE7', '#C0B1DC']);
       const origin = { x: me.x, y: me.y }, drawBow = bow.draw;
       bow.draw = now => {
@@ -48,7 +48,7 @@ export default {
       props.delete(jet); props.delete(bow);
       p.variant = null;
       await animate(500, g, t => { me.rot = 0.06 * Math.sin(t * Math.PI * 6) * (1 - t); });
-      fx.star(me.x, me.y - 16 * s, 400);
+      fx.star(me.x, me.y - 11 * s, 400);
     } finally {
       props.delete(jet); if (bow) props.delete(bow);
       me.rot = 0; p.variant = null; p.eyes = 'center';

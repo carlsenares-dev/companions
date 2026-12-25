@@ -1,0 +1,325 @@
+{
+  "id": "frankenstein",
+  "name": "Frankenstein's Monster",
+  "group": "Classics",
+  "about": "The one who never got a name, not even in his own book: gentle, a little shy, and sewn together from pieces that don't quite match. His hair won't lie down, and his coat is too small. He learns by watching the others, and does what they do a little wrong. Now and then a piece of him comes off. He has a needle and thread.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...HH.HHH..",
+      ".HHHHHHHHH.",
+      ".HHAAAACHH.",
+      ".AxAxAxACC.",
+      ".nnnAAAnnn.",
+      "AAAAAACWWWC",
+      "AAAAAACWWWC",
+      ".BAAAACWWC.",
+      ".BBmmmmBCC.",
+      "..KBBBBBK..",
+      "..KKkKKLK..",
+      "..KKkKLLK.."
+    ],
+    "palette": {
+      "H": "#4A4169",
+      "A": "#A9B8CA",
+      "B": "#C5ABDD",
+      "C": "#E6DD98",
+      "n": "#7687A2",
+      "x": "#24123A",
+      "m": "#24123A",
+      "W": "#FFFFFF",
+      "K": "#4B4F6E",
+      "k": "#383A54",
+      "L": "#7A689C",
+      "t": "#454056",
+      "T": "#8E7CC3",
+      "Y": "#E3CB7C",
+      "G": "#7FA39A",
+      "R": "#B3829E"
+    },
+    "main": "K",
+    "gap": 0.05,
+    "fit": "careful",
+    "paint": ["K", "k", "L", "t"],
+    "eyes": {
+      "style": "bead",
+      "at": [[2, 5], [7, 5]],
+      "w": 2,
+      "h": 2,
+      "iris": "#2A1B3A",
+      "lid": "@m",
+      "closed": { "W": "C" }
+    },
+    "arms": {
+      "style": "block",
+      "row": 9,
+      "at": 2,
+      "width": 2,
+      "length": 3,
+      "sleeve": 1,
+      "art": [
+        "kk",
+        "kA",
+        "AA"
+      ],
+      "artR": [
+        "kk",
+        "Ck",
+        "CC"
+      ],
+      "sideArt": [
+        "kk",
+        "kA",
+        "AA"
+      ],
+      "color": "#383A54",
+      "hand": "#A9B8CA"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [2, 6],
+      "width": 3,
+      "length": 2,
+      "footRows": 1,
+      "art": [
+        [
+          "t.t",
+          "BBB"
+        ],
+        [
+          "ttt",
+          "AAA"
+        ]
+      ],
+      "sideArt": [
+        [
+          "t.t",
+          "BBB"
+        ],
+        [
+          "ttt",
+          "AAA"
+        ]
+      ]
+    },
+    "head": { "cols": [1, 9], "top": 2 },
+    "clothesRow": 9,
+    "dress": ["K", "k", "L"],
+    "mouths": [[5, 8]],
+    "nose": [5, 7],
+    "sized": {
+      "12x11": {
+        "art": [
+          "...HHH.HHH..",
+          ".HHHHHHHHHH.",
+          ".HAxAxAxACH.",
+          ".nnnAAAAnnn.",
+          "AAAAAAACWWWC",
+          "AAAAAAACWWWC",
+          ".BAAAAACWWC.",
+          ".BBmmmmmBCC.",
+          "..KBBBBBBK..",
+          "..KKkKKKLK..",
+          "..KKkKKLLK.."
+        ],
+        "eyes": [[2, 4], [8, 4]]
+      }
+    },
+    "variants": {
+      "oneleg": {
+        "art": [
+          "...HH.HHH..",
+          ".HHHHHHHHH.",
+          ".HHAAAACHH.",
+          ".AxAxAxACC.",
+          ".nnnAAAnnn.",
+          "AAAAAACWWWC",
+          "AAAAAACWWWC",
+          ".BAAAACWWC.",
+          ".BBBmmBBCC.",
+          "..KBmmBBK..",
+          "..KKkKKLK..",
+          "..KKkKLLK.."
+        ],
+        "legs": [2],
+        "piece": true
+      },
+      "oh": {
+        "art": [
+          "...HH.HHH..",
+          ".HHHHHHHHH.",
+          ".HHAAAACHH.",
+          ".AxAxAxACC.",
+          ".nnnAAAnnn.",
+          "AAAAAACWWWC",
+          "AAAAAACWWWC",
+          ".BAAAACWWC.",
+          ".BBBmmBBCC.",
+          "..KBmmBBK..",
+          "..KKkKKLK..",
+          "..KKkKLLK.."
+        ]
+      },
+      "nap": {
+        "art": [
+          ".....HH.HHH....",
+          "...HHHHHHHHH...",
+          "...HHAAAACHH...",
+          "...AxAxAxACC...",
+          "...nnnAAAnnn...",
+          "..AAAAAACWWWC..",
+          "..AAAAAACWWWC..",
+          "...BAAAACWWC...",
+          "...BBBmmBBCC...",
+          ".LLLLxYYYxRRRx.",
+          "LLLLLYYYYRRRRGG",
+          "LxLxYxYxRxRxGxG",
+          "CCCCxGGGGxLLLLY"
+        ],
+        "eyes": [[4, 5], [9, 5]],
+        "legs": [],
+        "arms": false,
+        "head": { "cols": [3, 11], "top": 2 }
+      },
+      "nap2": {
+        "art": [
+          ".....HH.HHH....",
+          "...HHHHHHHHH...",
+          "...HHAAAACHH...",
+          "...AxAxAxACC...",
+          "...nnnAAAnnn...",
+          "..AAAAAACWWWC..",
+          "..AAAAAACWWWC..",
+          "...BAAAACWWC...",
+          "...BBBmmBBCC...",
+          "LLLLxYYYxRRRxG.",
+          "LLLLLYYYYRRRRGG",
+          "LxLxYxYxRxRxGxG",
+          "CCCCxGGGGxLLLLY"
+        ],
+        "eyes": [[4, 5], [9, 5]],
+        "legs": [],
+        "arms": false,
+        "head": { "cols": [3, 11], "top": 2 },
+        "piece": true
+      }
+    },
+    "side": {
+      "art": [
+        "...HH.HHH.",
+        "HHHHHHHHH.",
+        ".HHHAAAAH.",
+        ".HAAxAxAx.",
+        ".AAAAAnnn.",
+        ".AAnAAAAA.",
+        ".AAnAAAAAA",
+        ".BAAAAAAA.",
+        ".BBBBBmmm.",
+        "..KKBBBK..",
+        ".KKkKKKK..",
+        ".KKkKKKK.."
+      ],
+      "eyes": [[6, 5]],
+      "legs": [1, 5],
+      "armCol": 3,
+      "head": { "cols": [1, 8], "top": 2 },
+      "back": { "col": 1, "rows": [10, 11] },
+      "clothesRow": 9,
+      "mouths": [[7, 8]],
+      "nose": [9, 6],
+      "left": {
+        "art": [
+          "...HH.HHH.",
+          "HHHHHHHHH.",
+          ".HHHCCCCH.",
+          ".HCCxCxCx.",
+          ".CCCCCnnn.",
+          ".CCnCWWWC.",
+          ".CCnCWWWCC",
+          ".BCCCWWWC.",
+          ".BBBBBmmm.",
+          "..KKBBBK..",
+          ".KKkKKKK..",
+          ".KKkKKKK.."
+        ],
+        "arm": [
+          "kk",
+          "kC",
+          "CC"
+        ],
+        "leg": [
+          "ttt",
+          "AAA"
+        ]
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "unevensteps",
+    "travel": ["sewover"],
+    "attack": "patpat",
+    "sleep": "stormwake",
+    "idle": [
+      "wrongstitch",
+      "learnswords"
+    ]
+  },
+  "skins": {
+    "marble": {
+      "label": "Marble",
+      "colors": {
+        "A": "#F4F2EE",
+        "B": "#D9D6DC",
+        "C": "#FFFFFF",
+        "n": "#C4C1C6",
+        "x": "#C9A24B",
+        "T": "#C9A24B",
+        "m": "#6F6B73",
+        "H": "#8D8A92",
+        "K": "#E4E1E4",
+        "k": "#C3C0C8",
+        "L": "#D2CFD8",
+        "t": "#A9A6B0"
+      }
+    },
+    "mended": {
+      "label": "Gold seams",
+      "colors": {
+        "x": "#E0A92E",
+        "T": "#E0A92E",
+        "A": "#F1F3F6",
+        "B": "#BFD0E4",
+        "C": "#FFFFFF",
+        "n": "#C5CDD8",
+        "m": "#2F3B66",
+        "H": "#2F3B66",
+        "K": "#3F56A0",
+        "k": "#2C3D78",
+        "L": "#E0A92E",
+        "t": "#33426F"
+      }
+    },
+    "ice": {
+      "label": "Up in the ice",
+      "colors": {
+        "K": "#6E8FB5",
+        "k": "#557599",
+        "L": "#DCEAF5",
+        "t": "#4A6485",
+        "A": "#CFE3EE",
+        "B": "#A9C6DC",
+        "C": "#F1F8FB",
+        "n": "#9DBBCD",
+        "H": "#E9F4FA",
+        "x": "#2F5C8C",
+        "m": "#2F5C8C",
+        "T": "#5E93C4"
+      }
+    },
+    "sundayquilt": {
+      "label": "Quilt",
+      "colors": { "K": "#5E9AA0", "k": "#8C5E8A", "L": "#E3B54A", "t": "#5B6FA8" }
+    }
+  }
+}

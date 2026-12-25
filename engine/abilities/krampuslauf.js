@@ -11,7 +11,7 @@ import * as fx from '../particles.js';
 import { holdAt, shove } from './weapons.js';
 import { clank, shake } from './chainrattle.js';
 
-const STEP = 4;                  // how far one stamp takes him (his pixels)
+const STEP = 3.5;                // how far one stamp takes him (his pixels)
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // One stamp of the march toward dir: a high step, the switches swung up (or down: k), a clang.
@@ -30,7 +30,7 @@ async function stamp(g, dir, k) {
 }
 
 export default {
-  label: 'The Krampuslauf',
+  label: 'Krampus run',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

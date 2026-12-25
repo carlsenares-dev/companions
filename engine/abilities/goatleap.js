@@ -11,8 +11,8 @@ import * as fx from '../particles.js';
 import { hang } from './warleap.js';
 import { clank } from './chainrattle.js';
 
-const STEP = 24;                 // one bound along his surface (his pixels)
-const LOW = 6;                   // ... and how high it goes
+const STEP = 20;                 // one bound along his surface (his pixels)
+const LOW = 5;                   // ... and how high it goes
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // Landing heavily: dust both ways along the ground, and his chain and bells clatter.
@@ -73,7 +73,7 @@ export async function leapTo(g, target, { toScale = g.me.s, high = null, crouchM
 }
 
 export default {
-  label: 'Leaps like a goat',
+  label: 'Goat jump',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

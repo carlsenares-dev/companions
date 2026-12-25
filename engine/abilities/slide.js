@@ -23,7 +23,7 @@ const SKID = 14;                 // how far it skids after a belly-flop, its pix
 const lying = me => me.design.body.side?.variants?.slide?.art;
 
 // Snow kicked up behind it as it slides.
-function spray(me, dir, strength = 1) {
+export function spray(me, dir, strength = 1) {
   const s = me.s, half = (me.shape.bw / 2) * s;
   fx.emit({ kind: 'square', x: me.x - dir * half, y: me.y - s, vx: -dir * rand(6, 14) * s * strength, vy: -rand(4, 10) * s * strength,
     g: 30 * s, life: rand(300, 500), size: rand(0.5, 0.9), color: SNOW[Math.floor(rand(0, SNOW.length))], shrink: true, fade: 0.9 });
@@ -158,7 +158,7 @@ async function landing(g, spot, dir) {
 }
 
 export default {
-  label: 'Belly-slides',
+  label: 'Belly slide',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);

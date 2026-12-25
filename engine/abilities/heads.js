@@ -31,7 +31,7 @@ const EYES = { front: [[1, 3], [3, 3]], side: [[3, 2]] };   // an eye open (awak
 // one, 2 the near or right one). Drawn in front of everyone while it's there; done() takes it away.
 export function headsOf(me) {
   const st = [0, 1, 2].map(() => ({ open: 0, tongue: false, shut: false, awake: false, sniff: false }));
-  const prop = { kind: 'heads', owner: me, alpha: 1, st, drawFront(now) {
+  const prop = { kind: 'heads', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1, st, drawFront(now) {
     const where = layout(me);
     if (!where || me.alpha < 0.5 || me.sink > 0) return;
     const view = me.view === 'side' ? 'side' : 'front', ctx = env.ctx, s = me.s;
@@ -65,7 +65,7 @@ export function headsOf(me) {
 export function cellPoint(me, cell) {
   const body = me.design.body, side = me.view === 'side' && !!body.side, v = me.pose.variant;
   if (body.fit === 'careful') return pointIn(me, cell);                       // (the rig knows which look that is, a form too)
-  return pointIn(me, cell, (side && (body.side.variants?.[v]?.art || body.side.art)) || body.variants?.[v]?.art || body.art);
+  return pointIn(me, cell, (side && ((v && body.side.variants?.[v]?.art) || body.side.art)) || (v && body.variants?.[v]?.art) || body.art);
 }
 
 // Where each head's top-left is in the drawing it's drawn with now (its look's, if it has its own).

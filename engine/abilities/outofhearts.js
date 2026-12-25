@@ -17,11 +17,11 @@ import { pop } from './streak.js';
 
 const RED = ['#FFB2B2', '#FF4B4B', '#D33131'], GREY = ['#F2F2F2', '#E5E5E5', '#AFAFAF'];   // a heart: shine, color, shade
 const HIT = ['#FFFFFF', '#FF4B4B'];          // and a bit of the pest's own color
-const CLOSE = 8;                 // how near the pest comes for a smack, from its middle (its pixels)
+const CLOSE = 7;                 // how near the pest comes for a smack, from its middle (its pixels)
 const BACK = -1.1, SMACK = 1.4;  // its wing drawn back and swung forward (arm angles)
 const LEAN = 0.5;                // how far it leans in to peck (radians)
-const PECK = 9;                  // where its beak comes down, from its middle (its pixels)
-const REACH = 13;                // a duel's smack this close (its pixels) breaks the other's heart
+const PECK = 8;                  // where its beak comes down, from its middle (its pixels)
+const REACH = 12;                // a duel's smack this close (its pixels) breaks the other's heart
 
 // n hearts in a row over the pest's head, drawn in front of everyone: `left` of them still red,
 // popping in with k (0..1).
@@ -56,7 +56,7 @@ const lean = (g, dir, from, to, ms) => animate(ms, g, t => {
 });
 
 export default {
-  label: 'Takes its hearts',
+  label: 'Takes hearts',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, reach = CLOSE * s, duel = !!mite.foe;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();

@@ -35,7 +35,7 @@ function selection(me) {
 }
 
 export default {
-  label: 'Cuts and pastes itself',
+  label: 'Cut and paste',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

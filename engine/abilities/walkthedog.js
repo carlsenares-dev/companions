@@ -23,7 +23,7 @@ import { stringProp, unwind, throwLoop, windIn, spinBy, upright, rewound, hubOf 
 
 const AGAIN = 3 * 60000;         // on its own, a friend at most once in this long (ms), at normal activity
 const NEAR = 160;                // how far it goes for a friend, its pixels
-const LEASH = 19;                // how far ahead of the friend it rolls, and
+const LEASH = 18;                // how far ahead of the friend it rolls, and
 const PULL = 4;                  // how much further when it pulls, its pixels
 const WALK = [26, 60];           // how far they go, at least and at most
 
@@ -154,7 +154,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Walks the dog with a friend',
+  label: 'Dog walk',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

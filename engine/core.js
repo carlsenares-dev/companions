@@ -28,7 +28,13 @@ export function weighted(items, weightOf) {
 // One place for the canvas and the person's size choice, so every module reads the same values.
 // S is screen pixels per crab pixel. unit is canvas pixels per size step (the host's pixelScale,
 // runtime/README.md): S is the person's size times unit, rounded to whole pixels.
-export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 3, MAX_S: 8, unit: 1 };
+export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 2, MAX_S: 8, READ_S: 3, unit: 1 };
+// The scale for words that stand on their own and are there to be read (a speech bubble, a sign, a note, a number that
+// pops up): `s`, but on a screen set smaller than READ_S at least that size's, so that they can still be read. What is
+// written on a thing keeps the thing's scale. Words that stand `d` pixels of `s` over something begin a few rows of
+// `readable(s) - s` higher, so that they still end over it. (A host that draws its pictures as small as they have to be
+// sets READ_S to 0: the gallery, the editor's films.)
+export const readable = (s = env.S) => { const least = Math.round(env.READ_S * env.unit); return env.S < least ? Math.max(s, least) : s; };
 
 // Each companion runs one action at a time. A run token g = { me, n } belongs to one run of
 // one companion; starting a new run bumps me.gen, and the old run stops at its next frame by
@@ -50,6 +56,11 @@ export async function tick(g) {
   me.waits--; me.ranAt = clockNow();
   if (g.n !== me.gen) throw new Cancelled();
 }
+
+// A run token for a part of a move that stop() can cut short: g's own (its companion, its tempo),
+// but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
+// catches that and goes on with g (chase in pointer.js does: it stops where it is).
+export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
 
 // Whose fault an error is, where several do something together (the runtime takes that one off the
 // screen: runtime/index.js). theirs(fn) is fn for one companion of several, noting on whatever it

@@ -6,43 +6,55 @@
 //   nav      menu-nav.js: finding, choosing and undoing things in the menu
 //   steps    menu-steps.js: what those two do in the menu (steps.js) fails when it had no effect
 //   work     menu-work.js: a click makes and draws only what it changed (counted, not timed)
+//   colors   menu-colors.js: choosing which parts of a companion take the picked color
 //   made     menu-made.js, on the preview: a player skin's file becomes a companion, which is changed, deleted and
-//            brought back
-//   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it
-//   node tools/check-menu.mjs [scroll] [nav] [steps] [work] [made] [texts] [--engine webkit|chrome]
+//            brought back, and goes out and in again as a file
+//   drawing  menu-drawing.js, on the preview: a companion is colored, left, gone on with, used and changed, the list
+//            always shows the unfinished ones as they are, Bit and Clawd are made from an empty grid, and one gets an
+//            animation of its own
+//   skins    menu-skins.js, on the preview: somebody makes a skin of their own on a companion's page, leaves, goes on with it, puts
+//            it on, changes, deletes and brings it back
+//   apps     menu-apps.js, on the preview: a companion is made of the icon of one of four hundred apps that don't exist
+//   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it, also
+//            where a companion is colored
+//   node tools/check-menu.mjs [scroll] [nav] [steps] [work] [colors] [made] [drawing] [skins] [apps] [texts] [--engine webkit|chrome]
 //     [--root <another checkout, whose menu is checked instead>]
 //   node tools/check-menu.mjs --pictures <folder>
 //     only saves "Make your own" in every language, at the settings window's smallest width (Chrome)
 import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import { browserHere } from '../web/test/browser.mjs';
 
-const run = promisify(execFile), LIMIT = 180000;
+const run = promisify(execFile), LIMIT = 600000;                         // ms: a slow one takes more than three minutes for `drawing`
 const here = resolve(fileURLToPath(import.meta.url), '../..');
 const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' } }, allowPositionals: true });
 const root = values.root ? resolve(values.root) : here;
 // `checks`: how many each one makes. Fewer mean that a loop found nothing to look at or a part ended
-// early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says. `long`: it keeps a
-// processor busy for minutes, so it comes after the others, which would wait too long for theirs, and may take
-// this many ms.
+// early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says; the preview in
+// English, whatever this computer speaks. `long`: it keeps a processor busy for minutes, so it comes after the
+// others, which would wait too long for theirs, and may take this many ms.
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', checks: 27 },
-  nav: { file: '/tools/webkit/menu-nav.js', checks: 80 },
+  nav: { file: '/tools/webkit/menu-nav.js', checks: 82 },
   steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
-  work: { file: '/tools/webkit/menu-work.js', checks: 16 },
-  made: { file: '/tools/webkit/menu-made.js', checks: 61, page: PREVIEW },
+  work: { file: '/tools/webkit/menu-work.js', checks: 18 },
+  colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
+  lost: { file: '/tools/webkit/menu-lost.js', checks: 6, page: `${PREVIEW}?lang=en` },
+  made: { file: '/tools/webkit/menu-made.js', checks: 74, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 81, page: `${PREVIEW}?lang=en` },
+  skins: { file: '/tools/webkit/menu-skins.js', checks: 25, page: `${PREVIEW}?lang=en` },
+  apps: { file: '/tools/webkit/menu-apps.js', checks: 48, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
 const unknown = chosen.filter(name => !Object.hasOwn(SCRIPTS, name));
 if (unknown.length) { console.error(`No check called ${unknown.join(', ')}: ${Object.keys(SCRIPTS).join(', ')}.`); process.exit(2); }
-const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(path => path && existsSync(path));
+const CHROME = browserHere();
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
 // The repo's files, and what a script found: its page in Chrome posts that to the script's address.
@@ -106,20 +118,21 @@ const ENGINES = {
   WebKit: process.platform === 'darwin' && (async (script, page, timeout) => {
     viewer ??= run('swiftc', [join(here, 'tools/webkit/page.swift'), '-o', join(work, 'page')], { timeout: LIMIT });
     await viewer;
-    return (await run(join(work, 'page'), [page, join(here, script)], { timeout })
-      .catch(error => { throw error.killed ? new Error('no result from the page in time') : error; })).stdout;
+    const { stdout: result, stderr } = await run(join(work, 'page'), [page, join(here, script)], { timeout })
+      .catch(error => { throw error.killed ? new Error(`no result from the page in time\n${error.stderr ?? ''}`.trim()) : error; });
+    return { result, told: stderr.split('\n').filter(Boolean) };
   }),
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
   Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
-    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
+    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
-      `${page}?run=${script}`], { stdio: 'ignore' });
+      `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));
     let timer;
     try {
-      return await Promise.race([result,
-        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]);
+      return { told: [], result: await Promise.race([result,
+        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]) };
     } finally { clearTimeout(timer); child.kill(); await closed; }
   }),
 };
@@ -128,16 +141,24 @@ if (!engines.length) { console.error(`No engine called ${values.engine}: ${Objec
 async function check(engine, name) {
   const title = `${engine}: ${name}`;
   try {
-    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], results = JSON.parse(await ENGINES[engine](file, origin + page, long));
+    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], { result, told } = await ENGINES[engine](file, origin + page, long), results = JSON.parse(result);
     if (results.length !== checks) results.push({ what: 'all of its checks ran', saw: `${results.length} of ${checks} (check-menu.mjs has the number)`, ok: false });
-    return { title, ran: true, ok: results.every(r => r.ok), lines: results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`) };
+    return { title, ran: true, ok: results.every(r => r.ok), lines: [...results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`), ...told.map(line => `     ${line}`)] };
   } catch (error) {
     return { title, ran: true, ok: false, lines: [`FAIL ${error.stderr || error.message}`] };
   }
 }
+// As many pages at once as there are processor cores, less one, but two at least. More slow each other down: with fourteen on
+// three cores (GitHub's Mac) WebKit's process that draws got no turn for 15 s, was given up, and what it had drawn was gone.
+const AT_ONCE = Math.max(2, availableParallelism() - 1);
+async function together(tasks) {
+  const results = [], next = tasks.entries();
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (const [i, task] of next) results[i] = await task(); }));
+  return results;
+}
 const checks = [];
 for (const names of [chosen.filter(name => !SCRIPTS[name].long), chosen.filter(name => SCRIPTS[name].long)]) {
-  checks.push(...await Promise.all(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => check(engine, name)))));
+  checks.push(...await together(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => () => check(engine, name)))));
 }
 for (const engine of engines) if (!ENGINES[engine]) checks.push({ title: engine, lines: ['skipped: not on this computer'] });
 server.close();
@@ -145,4 +166,5 @@ await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 for (const { title, lines } of checks) console.log(`${title}\n  ${lines.join('\n  ')}`);
 const ran = checks.filter(c => c.ran);
 if (!ran.length) console.error('Neither WebKit nor Chrome was found.');
+await new Promise(done => process.stdout.write('', done));   // (a long list can still be on its way, and exit() would drop the rest)
 process.exit(ran.length && ran.every(c => c.ok) ? 0 : 1);

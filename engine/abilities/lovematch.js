@@ -15,7 +15,6 @@ import { cast, setShape, fits, spotPoint } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
-import { calmDown } from '../fights.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { free, beside, sameSurface, asOne } from './company.js';
@@ -116,7 +115,7 @@ export async function cure(gC, gE) {
     await strike(gC, E);
     await lower(gC);
     // It shakes its head, and it's itself again; hearts, and a hop for joy.
-    await calmDown(gE);
+    await E.evil?.calmDown(gE);
     floatHeart(C, E.x, topOf(E) - 2 * s, { size: 1 });
     await happyHop(gE, 1);
   } finally {
@@ -158,7 +157,7 @@ function pairOf(me, friends) {
 }
 
 export default {
-  label: 'Shoots two friends with his love arrows',
+  label: 'Makes couples',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;

@@ -8,8 +8,7 @@
 // it the embers come from the middle of its front.
 
 import { wait, rand, pick } from '../core.js';
-import { applyRest, setShape, snapShape } from '../companion.js';
-import { FLOOR } from '../world.js';
+import { setShape, snapShape, sitsToSleep } from '../companion.js';
 import * as fx from '../particles.js';
 import { flareUp } from './flare.js';
 import { FIRE } from './fireroll.js';
@@ -23,11 +22,11 @@ function curledPoint(me, [col, row]) {
 }
 
 export default {
-  label: 'Curls up under its tail',
+  label: 'Tail nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, curl = curlOf(me);
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       if (!curl) return;
       Object.assign(p, { variant: 'curl', legs: 'none', armL: 'none', armR: 'none', eyes: 'closed' });
       me.target = { bw: curl.art[0].length, bh: curl.art.length, leg: 0, view: 'front', face: me.face };
@@ -42,7 +41,7 @@ export default {
       me.nextEmber = now + rand(700, 1500);
       const tip = curl.tip || [curl.art[0].length / 2, curl.art.length / 2], at = curledPoint(me, tip), s = me.s;
       fx.emit({ kind: 'square', x: at.x + rand(-1, 1) * s, y: at.y, vx: rand(-2, 2) * s, vy: -rand(4, 7) * s,
-        life: rand(700, 1100), size: rand(0.7, 1), color: pick(FIRE.slice(0, 3)), shrink: true, fade: 1 });
+        life: rand(700, 1100), size: rand(0.7, 1), color: pick(FIRE.slice(0, 3)), shrink: true, fade: 1, redraw: 'drift' });
     },
     zeds: me => ({ x: me.x + 2 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + 2 * me.s }),
     async wakeUp(g) {

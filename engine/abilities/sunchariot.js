@@ -89,7 +89,7 @@ function wake(c) {
 }
 
 export default {
-  label: 'Drives the chariot of the sun',
+  label: 'Sun chariot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -106,7 +106,7 @@ export default {
       await animate(560, g, t => { disk.alpha = Math.min(1, t * 2); disk.r = 1 + 5 * easeOut(t); disk.rays = t; });
       sparkle(me, sky.x, sky.y, 14, 14);
       // Out of it drives the chariot, sweeping down to pull up beside him, the horses rearing.
-      c = chariotProp(me, sky.x, sky.y + 4 * s, dir, { coat, far, fire: sun, car: drawCar });
+      c = chariotProp(me, sky.x, sky.y + 4 * s, dir, { coat, far, fire: sun, car: drawCar, hands: [4, -6] });
       blaze = blazeProp(c);
       c.speed = 1.2;
       const stop = () => ({ x: me.x, y: me.y - HOVER * s }), from = { x: c.x, y: c.y };

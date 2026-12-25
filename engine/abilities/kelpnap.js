@@ -24,7 +24,7 @@ function kelpBits(me) {
 }
 
 export default {
-  label: 'Sleeps wrapped in kelp',
+  label: 'Seaweed nap',
   sleep: {
     // The z's rise from its head, up at its front end.
     zeds: me => { const q = headTop(me); return { x: q.x, y: q.y - me.s }; },

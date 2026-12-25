@@ -7,7 +7,7 @@ import { panel } from './notionparts.js';
 import * as fx from '../particles.js';
 
 export default {
-  label: 'Opens its slash menu',
+  label: 'Opens menu',
   async idle(g) {
     const me = g.me, p = me.pose;
     setShape(me, 'normal', 'front');
@@ -18,7 +18,7 @@ export default {
       for (let i = 0; i < 3; i++) { menu.selected = i; await wait(440, g); }
       p.armR = 'up'; await wait(220, g);
       menu.mode = 'todo';
-      fx.star(me.x, (me.bbox?.t ?? me.y - 17 * me.s) - 4 * me.s, 450);
+      fx.star(me.x, (me.bbox?.t ?? me.y - 14 * me.s) - 4 * me.s, 450);
       await wait(500, g);
       await animate(300, g, t => { menu.alpha = 1 - t; });
     } finally { props.delete(menu); p.armR = 'side'; p.eyes = 'center'; }

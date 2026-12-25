@@ -207,7 +207,7 @@ async function nobodys(g) {
 }
 
 export default {
-  label: 'Plays a friend\'s shadow',
+  label: 'Copies friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

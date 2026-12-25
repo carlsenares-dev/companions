@@ -39,7 +39,7 @@ function ray(ctx, a, b, reach, s, color, wide = 1) {
 }
 
 const beam = {
-  label: 'A beam of mixed light',
+  label: 'Light beam',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, look = lookOf(me);
     turn(me, 0);
@@ -56,7 +56,7 @@ const beam = {
       // Each shoots a beam of its light; the three meet ahead of them, and on goes one white beam.
       // (From the top of each, up to a point above and ahead of them, like three spotlights.)
       const H = me.shapes.normal.bh, from = b => ({ x: me.x + b.dx * s, y: me.y - (H + 1) * s });
-      const meet = () => ({ x: me.x + dir * 15 * s, y: me.y - (H + 7) * s });
+      const meet = () => ({ x: me.x + dir * 12 * s, y: me.y - (H + 6) * s });
       rays.drawFront = now => {
         const ctx = env.ctx, base = ctx.globalAlpha, m = meet(), to = aim(mite);
         ctx.globalAlpha = base * rays.alpha;
@@ -89,16 +89,16 @@ const beam = {
 };
 
 const flash = {
-  label: 'A dazzling flash',
+  label: 'Bright flash',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, look = lookOf(me);
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 18 * s, 500);
+    await miteTo(g, mite, me.x + dir * 16 * s, 500);
     const t = trio(me), white = mixColor(look, 'white', 0);
     const burst = { kind: 'rgbFlash', owner: me, r: 0, a: 0, drawFront() {
       if (burst.a <= 0) return;
-      const ctx = env.ctx, base = ctx.globalAlpha, x = me.x + huddleDx(me, 1) * s, y = me.y - 8 * s;
+      const ctx = env.ctx, base = ctx.globalAlpha, x = me.x + huddleDx(me, 1) * s, y = me.y - 5 * s;
       ctx.fillStyle = '#FFFFFF';
       for (const [k, a] of [[1, 0.35], [0.7, 0.5], [0.4, 0.8]]) {
         ctx.globalAlpha = base * burst.a * a;
@@ -116,10 +116,10 @@ const flash = {
       await animate(600, g, u => { t.pixel.glow.a = 0.3 + 0.7 * u; });
       // ...and it goes off like a camera flash.
       props.add(burst);
-      fx.burst(me.x, me.y - 8 * s, s, ['#FFFFFF', white], 18, 16, 0, 420);
+      fx.burst(me.x, me.y - 5 * s, s, ['#FFFFFF', white], 18, 16, 0, 420);
       mite.hit = 1;
       if (!mite.foe) killMite(mite);
-      await animate(420, g, u => { burst.r = lerp(6, 34, u) * s; burst.a = 1 - u * u; });
+      await animate(420, g, u => { burst.r = lerp(5, 28, u) * s; burst.a = 1 - u * u; });
       mite.hit = 0;
       // Three again, blinking.
       t.pixel = null;
@@ -144,7 +144,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Mixed light and a dazzling flash',
+  label: 'Light attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

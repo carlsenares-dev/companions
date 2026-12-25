@@ -12,12 +12,12 @@ import { shove, onSurface } from './weapons.js';
 import { knockFlying } from './knockback.js';
 import { stringProp, unwind, throwLoop, windIn, spinBy, upright, rewound, hubOf } from './yoyostring.js';
 
-const SHORT = 12, LONG = 21;     // the string's length in the first round and at the blow, its pixels
+const SHORT = 11, LONG = 19;     // the string's length in the first round and at the blow, its pixels
 const BLOW = 0.42;               // where in the second round it hits (radians past the bottom)
-const APART = 15;                // how far from the pest it starts, its pixels
+const APART = 13;                // how far from the pest it starts, its pixels
 
 export default {
-  label: 'Around the world',
+  label: 'Big loop',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     let str = null, y0 = me.y;

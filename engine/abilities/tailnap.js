@@ -13,7 +13,7 @@ import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 
-const OVER = 6;                  // rows of its "drape" look that hang below the edge
+const OVER = 5;                  // rows of its "drape" look that hang below the edge
 
 // Shows a look at its own size.
 function show(me, look) {
@@ -25,11 +25,11 @@ function show(me, look) {
 }
 
 export default {
-  label: 'Sleeps under its tail',
+  label: 'Tail nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, a = me.anchor, base = a && baseOf(a);
-      const drapes = base && base !== FLOOR && !standOnly(a) && base.geom()?.x2 - base.geom()?.x1 > 26 * me.s;
+      const drapes = base && base !== FLOOR && !standOnly(a) && base.geom()?.x2 - base.geom()?.x1 > 22 * me.s;
       p.eyes = 'closed';
       if (drapes) {
         // Flat onto its belly, and everything it has hangs down.
@@ -61,7 +61,7 @@ export default {
       p.variant = t > 0 && t < 1100 ? 'curlout' : 'curl';
       if (t >= 1100) me.tailSlips = now + rand(7000, 14000);
     },
-    zeds: me => ({ x: me.x + 8 * me.s, y: (me.bbox ? me.bbox.t : me.y - 10 * me.s) }),
+    zeds: me => ({ x: me.x + 7 * me.s, y: (me.bbox ? me.bbox.t : me.y - 10 * me.s) }),
     async wakeUp(g) {
       const me = g.me, p = me.pose;
       if (p.variant === 'drape') await animate(260, g, t => { me.jump = -OVER * me.s * (1 - t); });

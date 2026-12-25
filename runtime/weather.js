@@ -1,0 +1,155 @@
+// The weather on this screen: what is chosen, and the one that makes it. The host brings the module (`load`); README.md
+// (Weather) says what that has to give. It's asked for once weather is wanted while the runtime runs with somebody on
+// screen, and only called for a frame with somebody on it. Whatever goes wrong in there ends the weather until the choice
+// changes, and costs the companions nothing.
+import { cast } from '../engine/companion.js';
+import { clamp } from '../engine/core.js';
+import { hooks } from '../engine/hooks.js';
+import { SHOWER_AGO, WEATHER_KINDS, WEATHER_OFTEN, WEATHER_PILES, helpingsOf, oneMore } from '../engine/weather-options.js';
+import { report } from './clock.js';
+
+// Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
+const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', kind: 'weather' };
+const HINTED = 'weather.hinted';             // whether a person has thrown a snowball: from then on nobody says how any more
+// Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
+export const WEATHER_GONE = new Error('The weather failed.');
+const isWeather = kind => kind !== 'off' && WEATHER_KINDS.includes(kind);
+
+// `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me, at)` and `strike(me, reaction, failed)`
+// are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `failed(text)` hears that it
+// ended with an error.
+export function createWeatherSlot({ load, store, idle, resting, saving, hinting = () => false, things, hittable, strike, failed: tell = () => {} }) {
+  // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
+  const saved = {};
+  for (const field in KEYS) saved[field] = store.get(KEYS[field]);
+  const on = () => isWeather(saved.kind), balls = () => String(saved.balls) !== 'false';
+  // (`more` is saved with the `started` it is for: the two can come from another page one after the other, and until both are here it is none.)
+  const options = () => ({
+    kind: on() ? saved.kind : 'off',
+    often: WEATHER_OFTEN.includes(saved.often) ? saved.often : 'sometimes',
+    started: Number(saved.started) || 0,
+    more: helpingsOf(saved.more, Number(saved.started)),
+    piles: WEATHER_PILES.includes(saved.piles) ? saved.piles : 'slowly',
+    balls: balls(),
+    bottom: String(saved.bottom) === 'true',
+  });
+  // For a Show me there is weather as long as that lasts, whatever is chosen: nothing of it is saved, and options() stays what a person chose.
+  let shows = 0, since = null;               // how many want that now, and when it began to snow for them (null: as chosen)
+  const wanted = () => on() || shows > 0;
+  const asked = () => (shows ? { ...options(), ...(since !== null && { started: since, more: 0 }), ...(!on() && { kind: 'snow', often: 'rarely', balls: false }) } : options());
+
+  let make = null, loading = false;          // the module's createWeather, once it's here
+  let it = null, told = false;               // the one it made, and whether that knows the latest choice
+  let grabs = null, wentOff = null;          // its things; and what was switched off since it was told, as options
+  let failed = false, stepped = null;        // stepped: the time of the frame it has stepped in
+  let choice = 0;                            // counts the changes of the choice
+  let settling = null;                       // the shower whose snow is to be seen settling once it is told of that, by its `started`
+
+  // Each field on its own. Switched on without a time, a shower begins now. (`more` as a number, as options() gives it, is for the shower there is then.)
+  function set(next) {
+    if (isWeather(next.kind) && !on()) next = { ...next, started: next.started ?? Date.now() };
+    if (typeof next.more === 'number') next = { ...next, more: `${next.started ?? saved.started}:${next.more}` };
+    for (const field in KEYS) {
+      if (next[field] == null) continue;
+      saved[field] = next[field];
+      store.set(KEYS[field], String(next[field]));
+    }
+    told = failed = false; choice++;
+    // Off, or without balls, its things are gone at once, also while paused, out of the hand too. It hears of that before
+    // anything newer (step).
+    if (!on()) wentOff = { ...wentOff, kind: 'off' };
+    if (!balls()) wentOff = { ...wentOff, balls: false };
+    if (!on() || !balls()) grabs?.clear();
+  }
+
+  async function bring() {
+    loading = true;
+    const asked = choice;
+    try {
+      make = (await load()).createWeather;
+      if (!make) throw new Error('The weather module has no createWeather.');
+    } catch (e) { if (load && asked === choice) fail(e); }   // (chosen anew meanwhile: asked for once more, for that choice)
+    loading = false;
+  }
+  // The module's code for a Show me: null when it can't be had. (With that it can snow from the next frame on.)
+  const code = async () => { try { const module = await load?.() ?? null; make ??= module?.createWeather ?? null; return module; } catch (e) { report(e); return null; } };
+  // It has melted away, or failed (with an error), or the runtime goes.
+  function end(error) {
+    const was = it;
+    it = null; told = false; wentOff = null;
+    grabs?.close(); grabs = null;
+    try { was?.destroy(); } catch (e) { error ??= e; }
+    delete hooks.weather;                    // (its own to take away, but it may not have come to that)
+    if (error) { failed = true; tell(report(error)); }
+  }
+  // The hint is due until a person has thrown one, on any page, whatever is saved for that. Set again at each throw: a host
+  // whose last save failed gets another try.
+  const hinted = () => ![null, 'false'].includes(store.get(HINTED));
+  const hintDue = () => !hinted() && !hinting();
+  const hintDone = () => store.set(HINTED, hinted() ? store.get(HINTED) : 'true');
+  const fail = error => end(error ?? new Error('The weather failed without a reason.'));
+  function begin() {
+    const oops = e => (grabs === mine && it ? fail(e) : report(e));   // (it's on its way out, or not there yet: only said)
+    const mine = grabs = things(oops);
+    wentOff = null;
+    return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone,
+      things: { add: thing => { if (on() && balls()) mine.add(thing); }, remove: mine.remove, open: mine.open, lets: mine.lets },
+      hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
+  }
+  // There is weather until over() is called. Where it is off it snows from now on; where it is on, only once falls(me) says that this one is in its place, if none lies there and it doesn't snow by
+  // then anyway.
+  function show() {
+    const snows = () => { since = Date.now(); told = false; };
+    if (!shows++ && !on()) snows();
+    let over = false;
+    return {
+      falls(me) { if (!over && since === null && !it?.lies?.(me) && !hooks.weather?.snows?.()) snows(); },
+      // (Switched off meanwhile, it was told of snow as long as that lasted.)
+      over() { if (!over && !--shows) { if (since !== null || !on()) told = false; since = null; } over = true; },
+    };
+  }
+  // When a shower that is asked for now begins, for its `started`: `ago` ms before this, and then its snow is to be seen settling. (That is said here only: whoever else hears of that `started`, another
+  // page or this one the next time, shows all of the snow at once.)
+  function begins(ago) {
+    const before = clamp(Number(ago) || 0, 0, SHOWER_AGO), started = Date.now() - before;
+    settling = before ? started : null;
+    return started;
+  }
+  // What to choose for more snow now (weather-options.js), or null when there is none to be had.
+  const adds = () => (on() ? oneMore(options(), Date.now()) : null);
+  // Each frame, once the world was read and before anybody moves.
+  function step(now) {
+    if (it && !cast.length && !wanted()) end();        // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
+    if (!load || failed || !cast.length || !(it || wanted())) return;
+    if (!make) { if (!loading) bring(); return; }
+    stepped = now;
+    try {
+      it ??= begin();
+      if (!told) {
+        const missed = wentOff;
+        told = true; wentOff = null;
+        if (missed && on() && (missed.kind || balls())) it.set({ ...options(), ...missed });
+        const next = asked();
+        it.set(next, { settles: next.started === settling });
+        if (next.started === options().started) settling = null;      // (not while it only knows the shower of a Show me: once that is over it hears of the one that was asked for)
+      }
+      it.step(now);
+      if (!wanted() && it.over()) end();
+    } catch (e) { fail(e); }
+  }
+  // One of its layers: 'drawBehind', 'drawFeet' or 'drawFront'.
+  function draw(layer, now) {
+    if (!it || stepped !== now || !cast.length) return;
+    try { it[layer](now); } catch (e) { fail(e); throw WEATHER_GONE; }
+  }
+  // What the next frame needs, for a host that paces its frames.
+  function level() {
+    if (!it || !cast.length) return 'still';
+    try { return it.level(); } catch (e) { fail(e); return 'active'; }   // (the next one, without it, comes soon)
+  }
+  // What there is of it now, for a measurement (null: no weather, or one that doesn't say).
+  const counts = () => it?.counts?.() ?? null;
+  function destroy() { load = null; end(); }
+
+  return { on, options, set, begins, adds, show, step, draw, level, counts, code, destroy };
+}

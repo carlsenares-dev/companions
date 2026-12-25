@@ -64,7 +64,7 @@ export async function stuffIn(g, thing, dir, { onGrab = () => true, spin = 0 } =
       return false;
     }
     // Up and over his head, into the basket.
-    const from = { x: thing.x, y: thing.y }, high = 14 * s;
+    const from = { x: thing.x, y: thing.y }, high = 12 * s;
     await animate(460, g, t => {
       p.armR = lerp(REACH, OVER, easeOut(t));
       const to = basketPoint(me), k = easeOut(t);
@@ -88,13 +88,13 @@ export async function stuffIn(g, thing, dir, { onGrab = () => true, spin = 0 } =
 }
 
 export default {
-  label: 'Stuffs it into his basket',
+  label: 'Basket trap',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);
     p.eyes = dir > 0 ? 'right' : 'left';
     await wait(200, g);
-    await miteTo(g, mite, me.x + dir * 11 * s, 600);
+    await miteTo(g, mite, me.x + dir * 9 * s, 600);
     // Grabbed (in a duel, if the other is still there), flung in, and it's taken away.
     const caught = await stuffIn(g, mite, dir, { onGrab: () => {
       mite.hit = 1;

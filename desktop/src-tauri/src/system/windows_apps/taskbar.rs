@@ -31,6 +31,7 @@ fn bar_spot(els: &[El], taskbar: u64, bounds: &Rect, s: f64, app: (&str, &str)) 
         bar: Some(b.rect),
         line: None,
         stand_only: false,
+        by_hand: false,
         weight: WEIGHT_BAR,
         app: app.0.to_string(),
         app_name: app.1.to_string(),

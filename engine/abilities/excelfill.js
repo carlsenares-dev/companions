@@ -7,14 +7,15 @@ import { copiesProp } from './superposition.js';
 import { selection, GREEN, PALE } from './excelparts.js';
 
 export default {
-  label: 'Rides the fill handle',
+  label: 'Drags cells',
   async travel(spot,g) {
     const me=g.me,p=me.pose,s0=me.s,x0=me.x,y0=me.y;
     let end=spotPoint(me,spot); if(!end)return;
     const s1=spotScale(me,spot),dir=Math.sign(end.x-x0)||1;
     const at=t=>({x:lerp(x0,end.x,easeInOut(t)),y:lerp(y0,end.y,easeInOut(t))-Math.sin(Math.PI*t)*12*s0});
     let progress=0,open=0,fade=1;
-    const box=()=>({l:me.x-9*me.s,t:me.y-19*me.s,r:me.x+9*me.s,b:me.y+me.s});
+    const {bw,bh,leg}=me.shapes.normal,half=bw/2+1;
+    const box=()=>({l:me.x-half*me.s,t:me.y-(bh+leg+1)*me.s,r:me.x+half*me.s,b:me.y+me.s});
     const fill={kind:'excelFillHandle',owner:me,drawFront(){
       if(!open)return;
       selectionContext(box(),me.s,open*fade);
@@ -31,7 +32,7 @@ export default {
         me.x=q.x;me.y=q.y;me.s=Math.round(lerp(s0,s1,t));
       });
       setShape(me,'normal','front');
-      fx.star(me.x+9*me.s,me.y,450);
+      fx.star(me.x+half*me.s,me.y,450);
       await wait(200,g); await animate(300,g,t=>{fade=1-t;});
     } finally {props.delete(fill);props.delete(ghosts);p.armR='side';p.eyes='center';}
   }

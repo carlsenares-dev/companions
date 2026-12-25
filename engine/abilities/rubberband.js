@@ -20,19 +20,19 @@ import { arcHeight } from './bounce.js';
 import { stick, unstick, upToDate, onTime, leftBehind, FAINT } from './lagparts.js';
 
 const PICTURE = 250;             // ms from one picture of its walk to the next
-const SPEED = 13;                // its pixels a second
+const SPEED = 12;                // its pixels a second
 const STUCK = [650, 950];        // how long it's stuck for on a walk
 const BEHIND = 700;              // how late it is at most, ms, and how much later with every picture
 const LATER = 130;
 const DUST = ['#EDE7DF', '#D8CFC2'];
-const strideOf = (me, d) => d / (2.2 * me.s);
+const strideOf = (me, d) => d / (1.7 * me.s);
 
 // What goes wrong on a walk of `len` of its pixels, and how far along each: 'stuck', or now and then
 // 'ahead' (it runs ahead and is pulled back), never first. Short walks only stutter.
 function hitches(len, hurry) {
   const list = [];
   if (hurry) return list;
-  for (let at = 9 + 6 * Math.random(); at < len - 5; at += 28 + 12 * Math.random()) {
+  for (let at = 8 + 5 * Math.random(); at < len - 5; at += 24 + 11 * Math.random()) {
     list.push({ kind: list.length && list.at(-1).kind === 'stuck' && chance(0.4) ? 'ahead' : 'stuck', at });
   }
   return list;
@@ -41,7 +41,7 @@ function hitches(len, hurry) {
 const thud = me => fx.burst(me.x, me.y - me.s * 0.5, me.s, DUST, 5, 5, 0, 280);
 
 export default {
-  label: 'Rubber-bands',
+  label: 'Lags behind',
 
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;
@@ -99,7 +99,7 @@ export default {
             } else {
               ahead = true;
               trail.leave();
-              show(Math.min(len, d + 10 * s));
+              show(Math.min(len, d + 8 * s));
               next = now + 1.4 * picture;
             }
           } else show(late);

@@ -12,12 +12,13 @@ import { FLOOR, castleLeft } from '../world.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { drawTurned } from './weapons.js';
+import { designOf, drawTurned } from './weapons.js';
+import { inkAt, inked } from '../ink.js';
 
 const SHELL = 'shell';                                      // its own shell: no form at all
 export const HOMES = [SHELL, 'cup', 'dice', 'can', 'cottage'];
 export const TREASURE = 'gold';                             // a golden shell, a rare find
-export const HOME_W = 13, HOME_H = 11;                      // every home's size, its pixels
+export const HOME_W = 11, HOME_H = 9;                      // every home's size, its pixels
 export const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export const homeOf = me => (me.pose.form && me.pose.form !== 'bare' ? me.pose.form : SHELL);
@@ -93,21 +94,22 @@ export async function rockHome(g, ms, { amount = 0.07, times = 4 } = {}) {
 // Its pixels, (0, 0) at the middle of its bottom edge (its lowest row is -1), in the crab's colors.
 const arts = new WeakMap();
 export function homePx(me, home) {
-  let mine = arts.get(me.design);
-  if (!mine) arts.set(me.design, (mine = {}));
-  return (mine[home] ??= me.design.body.variants[partOf(home, 'empty')].art.flatMap((row, r, rows) =>
-    [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - (row.length >> 1), r - rows.length, '@' + ch]]))));
+  const look = partOf(home, 'empty'), worn = designOf(me), design = worn.body.variants?.[look] ? worn : me.design, { body } = design;   // (an outfit may have no looks)
+  let mine = arts.get(design);
+  if (!mine) arts.set(design, (mine = {}));
+  return (mine[home] ??= body.variants[look].art.flatMap((row, r, rows) =>
+    [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - (row.length >> 1), r - rows.length, '@' + ch, inkAt(body, `front.${look}`, c, r)]]))));
 }
 
 // The same with its door walled up: a home worn as a hat, so there's no dark doorway in a friend's face.
 const WALL = { shell: '@S', gold: '@A', cup: '@q', dice: '@O', can: '@J', cottage: '@N' };
-export const shutPx = (me, home) => homePx(me, home).map(([c, r, t]) => [c, r, t === '@D' ? WALL[home] : t]);
+export const shutPx = (me, home) => homePx(me, home).map(([c, r, t, ink]) => (t === '@D' ? [c, r, WALL[home], inked(ink, false)] : [c, r, t, ink]));
 
 // A home as a thing of its own at (x, y) (its bottom's middle), turned `rot` around its middle.
 // front: drawn over the companions. px: something else in its place.
 export function homeProp(me, home, x, y, { front = false, px = homePx(me, home) } = {}) {
   const o = { kind: 'home', owner: me, home, x, y, s: me.s, rot: 0, alpha: 1, px };
-  const mid = Math.round(HOME_H / 2), turned = px.map(([c, r, t]) => [c, r + mid, t]);
+  const mid = Math.round(HOME_H / 2), turned = px.map(([c, r, t, ink]) => [c, r + mid, t, ink]);
   const draw = now => (Math.abs(o.rot) < 0.001 ? blit(px, o.x, o.y, o.s, now, me.look) : drawTurned(turned, o.x + o.s / 2, o.y - mid * o.s + o.s / 2, o.s, o.rot, me.look, now));
   if (front) o.drawFront = draw; else o.draw = draw;
   props.add(o);
@@ -115,7 +117,7 @@ export function homeProp(me, home, x, y, { front = false, px = homePx(me, home) 
 }
 
 // It drops in from above and bounces once.
-export async function dropIn(g, o, { from = 26, ms = 380 } = {}) {
+export async function dropIn(g, o, { from = 23, ms = 380 } = {}) {
   const y = o.y, h = from * o.s;
   await animate(ms, g, t => { o.y = y - h * (1 - t * t); o.alpha = Math.min(1, t * 3); });
   dust(g.me, o.x, y);
@@ -127,14 +129,14 @@ export async function dropIn(g, o, { from = 26, ms = 380 } = {}) {
 export function vanish(me, o) {
   if (!o || !props.has(o)) return;
   props.delete(o);
-  fx.puff(o.x, o.y - 4 * me.s, me.s);
+  fx.puff(o.x, o.y - 3 * me.s, me.s);
 }
 
 // ---------- getting about in the middle of a move ----------
 // Where it stands: its surface and how far along it it may go, or null.
 export function roomOf(me) {
   const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, q = base?.geom();
-  return q ? { base, lo: q.x1 + 9 * me.s, hi: (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 9 * me.s } : null;
+  return q ? { base, lo: q.x1 + 8 * me.s, hi: (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 8 * me.s } : null;
 }
 // A small hop along it to x; its spot goes along.
 export async function hopOver(g, x) {

@@ -228,7 +228,7 @@ export async function twoOfIt(gQ, gF = null) {
 }
 
 export default {
-  label: 'Is in two places at once',
+  label: 'In two places',
   async idle(g) {
     const me = g.me;
     standHere(me);

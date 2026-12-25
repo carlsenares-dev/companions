@@ -11,19 +11,22 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { tailProp } from './shootingstar.js';
 import { glowing, middleOf, pointsOf } from './twinkle.js';
+import { fitted, painted } from './anybody.js';
 
-const WIDE = [9, 15];            // how far it swoops out to each side, its pixels: at least, at most
+const WIDE = [9, 15];            // how far it swoops out to each side, its pixels: at least, at most (these for a body 11 to 15 wide)
+const NEAR = 11;                 // at most, for somebody painted: it stays near its spot
 const HIGH = 5;                  // how far it rises and dips in the curves, its pixels
 const RISE = 6;                  // how high it rises first, its pixels
 const DANCE = 3000;              // ms for the figure eight
 const RIBBON = 1500;             // ms the ribbon trails behind it
 
 export default {
-  label: 'Dances a rainbow ribbon',
+  label: 'Rainbow dance',
   async idle(g) {
-    const me = g.me, p = me.pose, s = me.s, x0 = me.x, half = (me.shape.bw / 2) * s;
-    const wide = Math.min(WIDE[1], (Math.min(x0, env.W - x0) - half) / s);
-    if (wide < WIDE[0]) return;                                   // no room beside it
+    const me = g.me, p = me.pose, s = me.s, x0 = me.x, half = (me.shape.bw / 2) * s, { bw, bh, leg } = me.shapes.normal;
+    const most = !painted(me) ? WIDE[1] : bw > 15 ? NEAR + (bw - 15) / 2 : fitted(NEAR, bw, 11, 15);
+    const wide = Math.min(most, (Math.min(x0, env.W - x0) - half) / s), high = fitted(HIGH, bh + leg, 12, 18);
+    if (wide < Math.min(WIDE[0], fitted(WIDE[0], bw, 11, 15))) return;   // no room beside it
     const dir = x0 < env.W / 2 ? 1 : -1;                          // out toward the roomier side first
     let tail = null;
     try {
@@ -31,15 +34,15 @@ export default {
       setShape(me, 'side', 'side', dir);
       await animate(380, g, t => { me.jump = RISE * s * easeOut(t); me.tint = glowing(me, 0.15 * t); });
       // The figure eight, the ribbon behind it. (Moving, so it isn't kept on its spot meanwhile.)
-      tail = tailProp(me, RIBBON);
+      tail = tailProp(me, RIBBON, fitted(2.6, Math.min(bw, bh + leg), 11, 18));
       me.moving = true;
       let face = dir;
       await animate(DANCE, g, t => {
         const a = 2 * Math.PI * easeInOut(t);
         me.x = x0 + dir * Math.sin(a) * wide * s;
-        me.jump = RISE * s + Math.sin(2 * a) * HIGH * s;
+        me.jump = RISE * s + Math.sin(2 * a) * high * s;
         // Turned the way it goes (round at each end), and leaning into the curve.
-        const vx = dir * Math.cos(a), vy = Math.cos(2 * a) * 2 * HIGH / wide;
+        const vx = dir * Math.cos(a), vy = Math.cos(2 * a) * 2 * high / wide;
         const now = Math.sign(vx) || face;
         if (now !== face) { face = now; setShape(me, 'side', 'side', face); }
         me.rot = clamp(-face * vy * 0.08, -0.08, 0.08);

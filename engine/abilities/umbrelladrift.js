@@ -25,7 +25,7 @@ export function openUp(me) {
   me.pose.variant = 'open';
   pulse(me, 'squash');
   for (const d of [-1, 1]) for (let k = 0; k < 4; k++) {
-    fx.emit({ kind: 'square', x: me.x + d * rand(5, 8) * s, y: y + rand(-1, 2) * s, vx: d * rand(14, 26) * s, vy: rand(-2, 4) * s, life: rand(220, 340), size: rand(0.5, 0.8), color: AIR[k % 3], shrink: true, fade: 0.9 });
+    fx.emit({ kind: 'square', x: me.x + d * rand(4, 6.5) * s, y: y + rand(-1, 2) * s, vx: d * rand(14, 26) * s, vy: rand(-2, 4) * s, life: rand(220, 340), size: rand(0.5, 0.8), color: AIR[k % 3], shrink: true, fade: 0.9 });
   }
 }
 // Folded up again: long and slim for a moment.
@@ -35,7 +35,7 @@ export function foldUp(me) {
 }
 
 export default {
-  label: 'Opens up and drifts down',
+  label: 'Umbrella drop',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s = me.s;

@@ -1,29 +1,17 @@
 // Rolling over, like a playful puppy: side-on, it tucks in and does a forward roll along
 // the ground, its whole body turning once around (a smooth rotation, rolling like a block, so
 // its lowest point always touches the ground), and comes up on its feet a body length further.
-// groundLift is for other rolls too (a lazy one rolling onto its back).
+// groundLift (companion.js) is for other rolls too (a lazy one rolling onto its back).
 
 import { wait, animate, lerp, clamp, easeInOut, chance } from '../core.js';
-import { setShape } from '../companion.js';
+import { setShape, groundLift } from '../companion.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 
-// How far to lift it (its pixels; below 0: lower) so that, turned by `angle` around its middle
-// (rotAround 'center'), its lowest pixel rests on the ground: worked out from what it looks like
-// now (me.rig, its last drawing).
-export function groundLift(me, angle) {
-  const rig = me.rig;
-  if (!rig) return 0;
-  const mid = (rig.top + rig.bottom + 1) / 2, cos = Math.cos(angle), sin = Math.sin(angle);
-  let lowest = -Infinity;
-  for (const [c, r] of rig.px) {
-    for (const [x, y] of [[c, r], [c + 1, r], [c, r + 1], [c + 1, r + 1]]) lowest = Math.max(lowest, mid + x * sin + (y - mid) * cos);
-  }
-  return lowest;
-}
+export { groundLift };
 
 export default {
-  label: 'Rolls over',
+  label: 'Rolls',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();

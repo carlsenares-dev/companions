@@ -16,7 +16,7 @@ import { leap } from './nekoleap.js';
 import { knockFlying } from './knockback.js';
 
 const KICKS = 8;
-const TIGHT = 8;                 // from its middle to what it hugs, its pixels
+const TIGHT = 7;                 // from its middle to what it hugs, its pixels
 
 // Pupils as big as they get: the colored rim of its eyes goes dark. False: as they were.
 export function bigEyes(me, on = true) {
@@ -34,7 +34,7 @@ export async function stalk(g, dir, ms = 900) {
 }
 
 export default {
-  label: 'Bunny-kicks it',
+  label: 'Bunny kick',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);
@@ -44,7 +44,7 @@ export default {
       await stalk(g, dir, 800);
       onFeet(me, dir);
       const ground = me.y;
-      await leap(g, () => ({ x: mite.x - dir * TIGHT * s, y: base?.geom()?.y ?? ground }), { high: 9, speed: 95 });
+      await leap(g, () => ({ x: mite.x - dir * TIGHT * s, y: base?.geom()?.y ?? ground }), { high: 8, speed: 90 });
       // Got it. Both arms round it...
       if (mite.alive) {
         mite.hit = 1;
@@ -62,7 +62,7 @@ export default {
         // ...and off with it.
         strike(me, 'kick1', dir);
         mite.y = y0;
-        if (mite.alive) await knockFlying(g, mite, dir, { far: 22, high: 12, ms: 620 });
+        if (mite.alive) await knockFlying(g, mite, dir, { far: 20, high: 11, ms: 620 });
       }
       me.rot = 0;
     } finally {

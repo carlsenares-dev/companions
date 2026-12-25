@@ -10,7 +10,7 @@ import { roomFor } from './hermesparts.js';
 import { sparkle } from './starlight.js';
 
 export default {
-  label: 'Guides the little souls',
+  label: 'Guides souls',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
@@ -22,7 +22,7 @@ export default {
       setShape(me, 'normal', 'front');
       p.armR = 'hold'; p.eyes = room.side > 0 ? 'right' : 'left';
       await animate(600, g, t => {
-        souls.souls.forEach((o, i) => Object.assign(o, { alpha: t, x: me.x + (i - 1) * 5 * s, y: me.y - (24 + i * 3 - t * 9) * s }));
+        souls.souls.forEach((o, i) => Object.assign(o, { alpha: t, x: me.x + (i - 1) * 5 * s, y: me.y - (22 + i * 3 - t * 8) * s }));
       });
       await say(g, 'This way.', 750);
       await animate(300, g, t => { gate.w = 5 * t; });

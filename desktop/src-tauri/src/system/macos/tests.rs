@@ -26,7 +26,7 @@ fn entry(id: u32, pid: u32, layer: i32, alpha: f64, bounds: Rect, owner: &str, e
         alpha,
         bounds,
         owner: owner.into(),
-        exe: if layer == 0 { exe.into() } else { String::new() },
+        exe: if list::names_program(layer) { exe.into() } else { String::new() },
     }
 }
 
@@ -266,7 +266,7 @@ fn the_floor_over_a_full_screen_app_is_the_screens_bottom_edge() {
         assert_eq!(s.fullscreen, ["display:1"]);
         assert!(s.taskbars.is_empty(), "no Dock there");
         let world = to_world(&s, "display:1", 4.0).unwrap();
-        assert_eq!((world.floor.x1, world.floor.x2, world.floor.y), (0.0, 1512.0, 980.0));
+        assert_eq!((world.floor.x1, world.floor.x2, world.floor.y), (0.0, 1512.0, 982.0));
         // In front of the full-screen window, and nobody reaches above the menu bar's strip.
         assert!(world.occluders.iter().all(|o| o.z < world.floor.z));
         assert_eq!(world.ceiling, 33.0);
@@ -383,16 +383,52 @@ fn the_notch_is_the_gap_between_the_menu_bars_two_parts() {
 
 #[test]
 fn settings_that_hide_the_desktops_icons() {
-    use super::display::icons_hidden;
+    use super::display::{icons_by, Icons};
     // Stage Manager on, desktop items hidden in it.
-    assert!(icons_hidden(None, Some(true), Some(true), None));
+    assert_eq!(icons_by(None, Some(true), Some(true), None), Icons::HiddenInStage);
     // Stage Manager on with its items shown, or off (its own setting doesn't count then).
-    assert!(!icons_hidden(None, Some(true), Some(false), Some(true)));
-    assert!(!icons_hidden(None, Some(false), Some(true), None));
-    assert!(!icons_hidden(None, None, None, None));
+    assert_eq!(icons_by(None, Some(true), Some(false), Some(true)), Icons::Show);
+    assert_eq!(icons_by(None, Some(false), Some(true), None), Icons::Show);
+    assert_eq!(icons_by(None, None, None, None), Icons::Show);
     // Hidden without Stage Manager; Finder drawing no desktop at all.
-    assert!(icons_hidden(None, Some(false), None, Some(true)));
-    assert!(icons_hidden(Some(false), Some(false), None, None));
+    assert_eq!(icons_by(None, Some(false), None, Some(true)), Icons::Hidden);
+    assert_eq!(icons_by(Some(false), Some(false), None, None), Icons::Hidden);
+    assert_eq!(icons_by(Some(false), Some(true), Some(true), None), Icons::Hidden);
+}
+
+#[test]
+fn stage_managers_window_over_the_icons_says_where_they_are_hidden() {
+    let side = Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 25, 1920, 1055), scale: 1.0, notch: None };
+    let monitors = [built_in(BELOW_MENU_BAR), side];
+    let finder = |id, bounds| entry(id, 550, ICONS_LAYER, 1.0, bounds, "Finder", "Finder");
+    let cover = |id, bounds| entry(id, 530, ICONS_LAYER, 1.0, bounds, "WindowManager", "WindowManager");
+    let icons = |list: &[Listed]| {
+        let s = build(&monitors, list, &auto_hide(), Some(NOTES), &mut Held::default());
+        s.desktops.into_iter().map(|d| (d.monitor, d.icons_hidden)).collect::<Vec<_>>()
+    };
+    let on = |one: bool, two: bool| vec![("display:1".to_string(), one), ("display:2".to_string(), two)];
+
+    // The desktop's own windows on both displays: they are no windows, no foreground and nothing over the windows.
+    let mut list = desktop_space();
+    list.extend([finder(800, SCREEN), finder(801, xywh(1512, 0, 1920, 1080)), entry(802, 540, ICONS_LAYER - 20, 1.0, SCREEN, "Dock", "Dock")]);
+    assert_eq!(icons(&list), on(false, false));
+    let (with, without) = (desktop_of(&list), desktop_of(&desktop_space()));
+    assert_eq!((&with.windows, &with.taskbars, with.foreground, with.active), (&without.windows, &without.taskbars, without.foreground, without.active));
+    assert!(over(&list, &with.monitors, OWN).is_empty());
+
+    // Hidden on both, then a click on the wallpaper of the second one.
+    let mut hidden = list.clone();
+    hidden.extend([cover(810, SCREEN), cover(811, xywh(1512, 0, 1920, 1080))]);
+    assert_eq!(icons(&hidden), on(true, true));
+    hidden.pop();
+    assert_eq!(icons(&hidden), on(true, false));
+    // Something smaller of Stage Manager's there, or one that is see-through, hides nothing.
+    let mut small = list.clone();
+    small.extend([cover(812, xywh(40, 200, 130, 110)), entry(813, 530, ICONS_LAYER, 0.0, SCREEN, "WindowManager", "WindowManager")]);
+    assert_eq!(icons(&small), on(false, false));
+    // A full-screen app's Space on one display: no desktop there.
+    list.retain(|w| w.id != 800);
+    assert_eq!(icons(&list), [("display:2".to_string(), false)]);
 }
 
 #[test]
@@ -412,8 +448,8 @@ fn the_world_of_the_full_screen_space_and_the_desktop() {
     let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), Some(NOTES), &mut Held::default());
     let world = to_world(&s, "display:1", 4.0).unwrap();
     assert_eq!((world.viewport.width, world.viewport.height, world.viewport.dpr), (1512.0, 982.0, 2.0));
-    // No Dock up: the floor is just above the bottom, in front of every window.
-    assert_eq!((world.floor.y, world.floor.z), (980.0, 4));
+    // No Dock up: the floor is the bottom, in front of every window.
+    assert_eq!((world.floor.y, world.floor.z), (982.0, 4));
     // Notes' top (y 80) reaches under the notch: beside it bodies stay whole, under it only
     // companions up to 48 points tall stand (the notch ends at 32).
     let edge = |id: &str| world.surfaces.iter().find(|e| e.id == id).map(|e| (e.x1, e.x2, e.y, e.room, e.inside == Some(true)));
@@ -431,6 +467,117 @@ fn the_world_of_the_full_screen_space_and_the_desktop() {
     assert_eq!((world.floor.y, world.floor.z), (912.0, 3));
     let dock = world.occluders.iter().find(|o| o.id == format!("taskbar:{DOCK_ID:x}")).unwrap();
     assert_eq!((dock.t, dock.b), (914.0, 982.0));
+}
+
+/// A widget's window, 8 points larger than its card on every side: Notification Center's, its name localized.
+fn widget(id: u32, card: Rect) -> Listed {
+    let window = Rect::new(card.left - 8, card.top - 8, card.right + 8, card.bottom + 8);
+    entry(id, 520, WIDGETS_LAYER, 1.0, window, "Centre de notifications", "NotificationCenter")
+}
+
+/// The desktop with Stage Manager and these widgets behind everything.
+fn with_widgets(cards: &[(u32, Rect)]) -> Vec<Listed> {
+    let mut list = desktop_space();
+    list.extend(cards.iter().map(|&(id, card)| widget(id, card)));
+    list
+}
+
+fn desktop_of(list: &[Listed]) -> Snapshot {
+    build(&[built_in(BELOW_MENU_BAR)], list, &auto_hide(), Some(NOTES), &mut Held::default())
+}
+
+/// Where companions stand on the widget with this id: from, to, height, and the room above.
+fn on_widget(s: &Snapshot, monitor: &str, id: u32) -> Option<(f64, f64, f64, Option<f64>)> {
+    let world = to_world(s, monitor, 4.0).unwrap();
+    world.surfaces.iter().find(|e| e.id == format!("widget:{id:x}:top")).map(|e| (e.x1, e.x2, e.y, e.room))
+}
+
+#[test]
+fn a_widgets_card_is_a_place_behind_every_window() {
+    // A small one, a medium one and a large one, side by side and low enough to be out of the notch's reach.
+    let cards = [(700, xywh(20, 600, 164, 164)), (701, xywh(200, 600, 344, 164)), (702, xywh(560, 600, 344, 344))];
+    let mut list = with_widgets(&cards);
+    // Others of the same process: a banner's window over the whole screen, one that nobody sees, one as large as the screen
+    // among the widgets; and another program's window at their layer.
+    list.insert(0, entry(33, 520, 21, 1.0, SCREEN, "Centre de notifications", "NotificationCenter"));
+    list.push(entry(710, 520, WIDGETS_LAYER, 0.0, xywh(1000, 500, 180, 180), "Centre de notifications", "NotificationCenter"));
+    list.push(entry(711, 520, WIDGETS_LAYER, 1.0, SCREEN, "Centre de notifications", "NotificationCenter"));
+    list.push(entry(712, 2600, WIDGETS_LAYER, 1.0, xywh(1000, 500, 180, 180), "Wallpapers", "Wallpapers"));
+    let s = desktop_of(&list);
+    assert_eq!(s.widgets.iter().map(|w| (w.id as u32, w.bounds)).collect::<Vec<_>>(), cards);
+    // They are no windows, and nothing else about the desktop is different but that the windows begin above them.
+    let bare = desktop_of(&desktop_space());
+    assert_eq!(ids(&s), ids(&bare));
+    assert_eq!((s.foreground, s.active, &s.fullscreen), (bare.foreground, bare.active, &bare.fullscreen));
+    assert_eq!((s.windows.iter().map(|w| w.z).collect::<Vec<_>>(), s.taskbars[0].z), (vec![3, 2], 4));
+
+    // Each card's top, without its round corners.
+    assert_eq!(on_widget(&s, "display:1", 700), Some((32.0, 172.0, 600.0, None)));
+    assert_eq!(on_widget(&s, "display:1", 701), Some((212.0, 532.0, 600.0, None)));
+    assert_eq!(on_widget(&s, "display:1", 702), Some((572.0, 892.0, 600.0, None)));
+    let world = to_world(&s, "display:1", 4.0).unwrap();
+    let z = |id: &str| world.occluders.iter().find(|o| o.id == id).unwrap().z;
+    assert!(z("widget:2bc") > 0 && z("widget:2bc") < z("win:192") && z("win:192") < z("win:191"));
+    // What the page reads.
+    let json = serde_json::to_value(&world).unwrap();
+    let of = |list: &str, id: &str| json[list].as_array().unwrap().iter().find(|e| e["id"] == id).unwrap().clone();
+    assert_eq!(
+        of("surfaces", "widget:2bc:top"),
+        serde_json::json!({ "id": "widget:2bc:top", "ownerId": "widget:2bc", "kind": "edge", "x1": 32.0, "x2": 172.0, "y": 600.0, "weight": 2.0 })
+    );
+    assert_eq!(of("occluders", "widget:2bc"), serde_json::json!({ "id": "widget:2bc", "z": 1, "l": 20.0, "t": 600.0, "r": 184.0, "b": 764.0 }));
+}
+
+#[test]
+fn a_widget_that_moves_is_the_same_place_and_one_that_is_gone_is_none() {
+    let at = |x, y| desktop_of(&with_widgets(&[(700, xywh(x, y, 164, 164))]));
+    assert_eq!(on_widget(&at(20, 600), "display:1", 700), Some((32.0, 172.0, 600.0, None)));
+    assert_eq!(on_widget(&at(320, 640), "display:1", 700), Some((332.0, 472.0, 640.0, None)));
+    let gone = desktop_of(&desktop_space());
+    assert!(gone.widgets.is_empty());
+    assert_eq!(on_widget(&gone, "display:1", 700), None);
+}
+
+#[test]
+fn rows_of_widgets_leave_room_or_none() {
+    let s = desktop_of(&with_widgets(&[
+        // The top row, a small one and a medium one.
+        (700, xywh(20, 440, 164, 164)),
+        (701, xywh(200, 440, 344, 164)),
+        // Right under it: a small one, and a large one whose right part is free.
+        (702, xywh(20, 620, 164, 164)),
+        (703, xywh(380, 620, 344, 344)),
+        // Further down: room for a while.
+        (704, xywh(200, 704, 164, 164)),
+        // Far below another one.
+        (705, xywh(1000, 440, 164, 164)),
+        (706, xywh(1000, 804, 164, 164)),
+    ]));
+    let top = |id| on_widget(&s, "display:1", id);
+    assert_eq!(top(700), Some((32.0, 172.0, 440.0, None)));
+    assert_eq!(top(702), None, "16 points under another one nobody can stand");
+    assert_eq!(top(703), Some((544.0, 712.0, 620.0, None)), "only right of the one above it");
+    assert_eq!(top(704), Some((212.0, 352.0, 704.0, Some(100.0))));
+    assert_eq!(top(706), Some((1012.0, 1152.0, 804.0, None)), "200 points are room for anybody");
+    // Together they count as much as four windows.
+    let world = to_world(&s, "display:1", 4.0).unwrap();
+    assert!(world.surfaces.iter().filter(|e| e.id.starts_with("widget:")).all(|e| (e.weight - 8.0 / 7.0).abs() < 1e-9));
+}
+
+#[test]
+fn widgets_on_a_second_display_and_under_the_notch() {
+    let side = Display { id: 2, main: false, bounds: xywh(1512, -200, 1920, 1080), work: xywh(1512, -175, 1920, 1055), scale: 1.0, notch: None };
+    let list = with_widgets(&[(700, xywh(1532, -100, 164, 164)), (701, xywh(620, 73, 344, 164)), (702, xywh(5000, 100, 164, 164))]);
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &list, &auto_hide(), Some(NOTES), &mut Held::default());
+    assert_eq!(s.widgets.len(), 2, "one that is on no display is left out");
+    assert_eq!(on_widget(&s, "display:2", 700), Some((32.0, 172.0, 100.0, None)));
+    assert_eq!(on_widget(&s, "display:1", 700), None);
+    assert_eq!(on_widget(&s, "display:2", 701), None);
+    // Cut at the notch like a window's top: 40 points under the menu bar, 41 under the notch.
+    assert_eq!(on_widget(&s, "display:1", 701), Some((632.0, 665.0, 73.0, None)));
+    let world = to_world(&s, "display:1", 4.0).unwrap();
+    let under = world.surfaces.iter().find(|e| e.id == "widget:2bd:1:top").unwrap();
+    assert_eq!((under.x1, under.x2, under.room), (665.0, 850.0, Some(41.0)));
 }
 
 // ---------- live (ignored: they read the real desktop) ----------
@@ -579,4 +726,48 @@ fn live_watch() {
         used.as_secs_f64() * 1e3,
         used.as_secs_f64() * 100.0 / seconds as f64
     );
+}
+
+#[test]
+fn what_an_app_keeps_in_front_lies_over_the_windows_and_nothing_else_does() {
+    let below = Rect::new(0, 33, 1512, 982);
+    let monitors: Vec<Monitor> = [built_in(below), Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 0, 1920, 1000), scale: 1.0, notch: None }]
+        .iter()
+        .map(monitor)
+        .collect();
+    let app = |id, layer, alpha, bounds| entry(id, NOTES, layer, alpha, bounds, "Notes", "Notes");
+    let system = |id, layer, bounds, exe| entry(id, 500, layer, 1.0, bounds, exe, exe);
+    let (palette, dialog, player) = (xywh(300, 200, 240, 160), xywh(500, 300, 460, 200), xywh(1700, 40, 200, 40));
+    let mut listed = vec![
+        // The menu bar and what hangs from it, and our overlay, which is right above the Dock.
+        system(1, 25, xywh(1100, 0, 40, 33), "ControlCenter"),
+        system(2, 24, xywh(0, 0, 1512, 33), "WindowServer"),
+        entry(3, OWN, 21, 1.0, xywh(0, 0, 1512, 981), "Companions", "companions"),
+        // The Dock, as big as its monitor, and a part of it.
+        system(4, 20, SCREEN, "Dock"),
+        system(5, 20, xywh(500, 900, 512, 82), "Dock"),
+        system(6, 20, xywh(1200, 40, 200, 200), "SystemUIServer"),
+        // In front of the windows for good.
+        app(7, 20, 1.0, player),
+        app(8, 8, 1.0, dialog),
+        app(9, 3, 0.6, palette),
+        // The same, but nobody sees it; or it is ours.
+        app(10, 3, 0.0, xywh(100, 100, 300, 300)),
+        entry(11, OWN, 3, 1.0, xywh(100, 100, 300, 300), "Companions", "companions"),
+        // The windows, and what lies under them.
+        app(12, 0, 1.0, xywh(250, 80, 520, 500)),
+        app(13, -1, 1.0, xywh(250, 80, 520, 500)),
+    ];
+    assert_eq!(over(&listed, &monitors, OWN), [player, dialog, palette]);
+
+    // Another program's overlay: over a whole monitor or all of them, from the menu bar down, and a row or two short.
+    for overlay in [SCREEN, below, xywh(0, 0, 1512, 980), xywh(0, 33, 1512, 947), xywh(1512, 0, 1920, 1080), xywh(1512, 0, 1920, 1079), xywh(0, -100, 3432, 1300)] {
+        listed[8].bounds = overlay;
+        assert_eq!(over(&listed, &monitors, OWN), [player, dialog], "{overlay:?}");
+    }
+    // One that leaves out more than that is a big window.
+    for big in [xywh(0, 33, 1512, 900), xywh(2, 33, 1510, 949), xywh(1512, 0, 1920, 1000)] {
+        listed[8].bounds = big;
+        assert_eq!(over(&listed, &monitors, OWN), [player, dialog, big]);
+    }
 }

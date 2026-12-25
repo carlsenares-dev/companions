@@ -21,7 +21,7 @@ const TALL = [9, 11, 12, 11, 9];        // and how tall they are
 const DIRT = ['#8C7B6B', '#6E5F51', '#A89584'];
 
 export default {
-  label: 'A burst of thorns',
+  label: 'Thorn burst',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = bloomOf(me);
     const base = me.anchor ? baseOf(me.anchor) : null, y0 = () => base?.geom()?.y ?? me.y;
@@ -75,7 +75,8 @@ export default {
       // Back down into the ground; a few petals settle.
       p.armL = p.armR = 'side';
       await animate(380, g, t => { for (const b of briars) b.up = 1 - t; });
-      petals(me, me.x, me.y - 14 * s, { n: 6, vy: -4, spread: 6, fall: 10, life: 1000 });
+      const { bh, leg } = me.shapes.normal;
+      petals(me, me.x, me.y - (bh + leg) * 0.75 * s, { n: 6, vy: -4, spread: 6, fall: 10, life: 1000 });
     } finally {
       props.delete(thorns);
       Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });

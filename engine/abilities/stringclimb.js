@@ -14,7 +14,7 @@ const CLIMB = 62, SWING = 80;    // its pixels per second on average
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export default {
-  label: 'Climbs and swings on its string',
+  label: 'String climb',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot), str = null;

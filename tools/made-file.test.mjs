@@ -7,11 +7,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { play, skinsFor } from './lib/play-companion.mjs';   // (before the engine)
-import { checkPlayer, cleanName, isMadeId, newMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { checkPlayer, cleanName, isMadeId, isOtherKind, kindOf, newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { applyPlan, PLANS } from '../engine/plans.js';
 import { build } from '../maker/plans/player.js';
 import { encodePng, normalize, openSkin, readSkin, SKIN_BY } from '../maker/skin/index.js';
 import { randomFrom } from '../preview/gallery/random.js';
+import { ANIMATION } from './lib/own-files.mjs';
 import { randomSkin } from './skin/random-skins.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 
@@ -141,8 +142,10 @@ const general = path => path.join('.').replace(/(closed|gaze\.\w+)\.[^.]+$/, '$1
 
 test('every field in turn: missing, of another type, too long, too short, out of range, or with one more beside it', () => {
   // One with everything a design can have: clothes, eyes that look to a side and have a stretched drawing, two
-  // different sides, things around its head. And one that is one color all over, with eyes.
-  const everything = ({ body: b }) => b.paint && b.eyes.gaze && b.sized['7x14'] && b.behind && b.side.behind && b.side.left?.behind;
+  // different sides (in the same colors, so that one can go), things around its head. And one that is one color
+  // all over, with eyes.
+  const sameColors = design => !!checkPlayer(changed(design, ['body', 'side', 'left'], () => undefined));
+  const everything = design => { const b = design.body; return b.paint && b.eyes.gaze && b.sized['7x14'] && b.behind && b.side.behind && b.side.left?.behind && sameColors(design); };
   const designs = { everything: firstByChance(everything), soot: player('soot', { eyes: { c: 1, r: 4, w: 2, h: 1 } }) }, passed = new Set();
   assert.ok(designs.soot.body.keep);
   let tried = 0;
@@ -162,6 +165,21 @@ test('every field in turn: missing, of another type, too long, too short, out of
   assert.deepEqual(Object.keys(HARMLESS).filter(name => !passed.has(name)), [], 'no longer let through');
 });
 
+// (Stretched, only some skins have a drawing of their own.)
+test('stretched, a row of the head is doubled, and none of the jacket is in the face', () => {
+  const design = firstByChance(({ body: { art, sized } }) => sized['7x14'] && art[7] !== art[8] && art[0] !== art[1]), stretched = change => { const d = copy(design); change(d.body.sized['7x14'].art); return checkPlayer(d); };
+  assert.ok(stretched(() => {}));
+  assert.equal(stretched(rows => { rows[8] = rows[9]; }), null, 'the jacket over the chin');
+  assert.equal(stretched(rows => { rows[1] = rows[2] = rows[0]; }), null, 'its first row three times');
+});
+
+test('without its plan a design is no player\'s any more: it runs as a drawn one, and its file stays as it is', async () => {
+  const { plan, ...design } = player('courier'), { source } = await openSkin(await encodePng(TEST_SKINS.courier.draw()), { confirmed: true });
+  assert.equal(checkPlayer(design), null);
+  const got = readMade(writeMade({ design, source }), { id: design.id, source: true });
+  assert.deepEqual([got.design.id, got.design.name, got.design.plan, got.source, got.locked], [design.id, design.name, undefined, null, true]);
+});
+
 test('what no import writes is refused, also when each field by itself is right', () => {
   const refused = (what, change, skin = 'courier') => {
     const design = player(skin), next = change(design.body, design) ?? design;
@@ -173,8 +191,8 @@ test('what no import writes is refused, also when each field by itself is right'
     'its plan already applied': (b, d) => applyPlan(d),
     moves: (b, d) => { d.moves = { walk: 'profile' }; }, 'a move by path': (b, d) => { d.moves = { travel: ['../../runtime/clock'] }; }, does: (b, d) => { d.does = {}; }, items: (b, d) => { d.items = {}; }, shapes: (b, d) => { d.shapes = { normal: [30000, 30000, 1], side: [1, 1, 1] }; },
     skins: (b, d) => { d.skins = {}; }, about: (b, d) => { d.about = 'Hello'; }, fight: (b, d) => { d.fight = { hits: 9 }; }, colors: (b, d) => { d.colors = {}; },
-    'no plan': (b, d) => { delete d.plan; }, 'another plan': (b, d) => { d.plan = 'giant'; }, 'a plan every object has': (b, d) => { d.plan = 'toString'; },
-    'another group': (b, d) => { d.group = 'Minecraft'; },
+    'another plan': (b, d) => { d.plan = 'giant'; }, 'a plan every object has': (b, d) => { d.plan = 'toString'; },
+    'another group': (b, d) => { d.group = 'Garden'; },
     'the id of one of ours': (b, d) => { d.id = 'bit'; }, 'an id in capitals': (b, d) => { d.id = 'my-ABCDEF012345'; }, 'an id with a line end': (b, d) => { d.id = `${ID}\n`; }, 'a path as id': (b, d) => { d.id = 'my-../../../ab'; },
     'no name': (b, d) => { d.name = ''; }, 'a space as name': (b, d) => { d.name = ' '; }, 'a name that turns text around': (b, d) => { d.name = 'a\u202Eb'; }, '25 letters': (b, d) => { d.name = 'x'.repeat(25); }, 'a space at its end': (b, d) => { d.name = 'Mia '; },
     'a letter the palette doesn\'t have': b => swapIn(b.art, 3, 3, '\u014B'), 'a hole in the front': b => swapIn(b.art, 3, 3, '.'), 'a hole in an arm': b => swapIn(b.arms.art, 1, 1, '.'), 'a hole in the side of the head': b => swapIn(b.side.art, 2, 2, '.'),
@@ -189,12 +207,16 @@ test('what no import writes is refused, also when each field by itself is right'
     'eyes of the engine': b => { b.eyes = { style: 'pupil', at: [[1, 4], [5, 4]] }; }, 'an eye in the other half': b => { b.eyes.at = [[4, 4], [3, 4]]; }, 'eyes that aren\'t mirrored': b => { b.eyes.at = [[1, 4], [5, 4]]; }, 'eyes on the body': b => { b.eyes.at = [[1, 9], [6, 9]]; },
     'eyes that look but never shut': b => { delete b.eyes.closed; }, 'something else that moves with the eyes': b => { b.eyes.gaze = { left: { [b.art[0][0]]: b.art[1][1] }, right: {} }; },
     'a cape': b => { b.behind = [[-2, 6, ['xx', 'xx']]]; }, 'a tall hat': b => { b.behind = [[0, -2, [b.art[0], b.art[0]]]]; }, 'the same place twice': b => { b.behind = [b.behind[0], b.behind[0]]; }, 'places in another order': b => { b.behind.reverse(); }, 'a place with nothing in it': b => { b.behind[0][2] = ['........']; }, 'nothing around the head, as a list': b => { b.behind = []; },
+    'a row of the body among those of the head, landing': b => { const { art } = b.sized['9x12']; art[2] = art[10]; }, 'the head\'s rows in another order, lying': b => { b.sized['9x11'].art.splice(0, 7, ...b.sized['9x11'].art.slice(0, 7).reverse()); }, 'a row of the jacket over the chin, landing': b => { const { art } = b.sized['9x12']; art[6] = art[7]; }, 'the same, lying': b => { const { art } = b.sized['9x11']; art[6] = art[7]; }, 'the jacket\'s rows a row higher, lying': b => { const { art } = b.sized['9x11']; art.splice(6, 5, ...b.sized['9x12'].art.slice(7)); },
+    'a row of the face three times, landing': b => { const { art } = b.sized['9x12']; art[1] = art[2] = art[3]; }, 'a pixel of its own, landing': b => { const { art } = b.sized['9x12']; swapIn(art, 1, 1, [...b.art.slice(0, 8).join('')].find(ch => ch !== art[1][1])); },
     'another size': b => { b.sized['10x10'] = { art: Array(10).fill(letter(b).repeat(10)) }; }, 'only one size': b => { delete b.sized['9x11']; },
-    'the plan\'s letters painted': b => { b.paint.unshift('\u0240'); }, 'painted twice': b => { b.paint.unshift(b.paint[0]); }, 'painted and left': b => { b.keep = [letter(b)]; }, 'arms and legs not painted': b => { b.paint = b.paint.slice(0, -2); },
+    'the plan\'s letters painted': b => { b.paint.unshift('\u0240'); }, 'one letter on the body and the legs': b => { for (const rows of [...b.legs.art, b.legs.sideArt]) swapIn(rows, 0, 0, b.main); }, 'a letter of the body on the head': b => swapIn(b.art, 0, 0, b.main), 'a letter of the head on an arm': b => swapIn(b.arms.art, 0, 0, b.art[0][0]),
+    'a letter of the legs around the head': b => { const at = b.behind[0][2]; swapIn(at, 0, at[0].search(/[^.]/), b.legs.art[0][0][0]); }, 'eyes that shut in a color of the body': b => { b.eyes.closed[Object.keys(b.eyes.closed)[0]] = b.main; }, 'legs in the picture for lying': b => swapIn(b.sized['9x11'].art, 7, 5, b.legs.art[0][0][0]),
+    'painted twice': b => { b.paint.unshift(b.paint[0]); }, 'painted and left': b => { b.keep = [letter(b)]; }, 'arms and legs not painted': b => { b.paint = b.paint.slice(0, -2); },
   };
   for (const [what, change] of Object.entries(wrong)) refused(what, change);
   // Letters: the plan's own, plain ones, the two signs between the accented ones, and one further than the import goes.
-  for (const ch of ['\u0240', '\u024F', 'A', '0', '@', '\u00D7', '\u00F7', '\u014C', '__proto__', 'constructor']) {
+  for (const ch of ['\u0240', '\u024F', 'A', '0', '@', '\u00D7', '\u00F7', '\u01DC', '__proto__', 'constructor']) {
     refused(`the letter ${ch}`, (b, d) => { const old = b.main, next = JSON.parse(JSON.stringify(d).replaceAll(old, ch.length === 1 ? ch : old)); if (ch.length > 1) next.body.palette = beside(next.body.palette, ch); return next; });
   }
   // One color more than the import keeps.
@@ -207,7 +229,8 @@ test('what no import writes is refused, also when each field by itself is right'
     return d;
   });
   // Eyes that shut: at least a pixel for each, and no more than two eyes have from all sides. Only these can look to a side.
-  const plain = firstByChance(({ body }) => !body.eyes.closed && Object.keys(body.palette).length > 40), some = Object.keys(plain.body.palette);
+  const onHead = ({ body }) => [...new Set(body.art.slice(0, 8).join('') + body.side.art.slice(0, 8).join(''))];
+  const plain = firstByChance(design => !design.body.eyes.closed && onHead(design).length > 40), some = onHead(plain);
   const shutting = n => { const d = copy(plain); d.body.eyes.closed = Object.fromEntries(some.slice(0, n).map(ch => [ch, some[0]])); return d; };
   for (const n of [2, 40]) assert.ok(checkPlayer(shutting(n)), `${n} that shut`);
   for (const n of [0, 1, 41]) refused(`${n} that shut`, () => shutting(n));
@@ -294,8 +317,8 @@ test(`${CHANGED} designs changed by chance that still pass run without an error`
 });
 
 test('the check answers at once, for a good file and for the worst of 256 KiB', async () => {
-  const { design, source } = await opened('courier'), good = writeMade({ design, source }), LIMIT = 256 * 1024;
-  const full = make => { let n = 1024; while (make(n * 2).length <= LIMIT) n *= 2; for (let step = n / 2; step >= 1; step /= 2) if (make(n + step).length <= LIMIT) n += step; return make(n); };
+  const { design, source } = await opened('courier'), good = writeMade({ design, source }), LIMIT = 256 * 1024, bytes = Buffer.byteLength;
+  const full = make => { let n = 1; while (bytes(make(n * 2)) <= LIMIT) n *= 2; for (let step = n / 2; step >= 1; step /= 2) if (bytes(make(n + step)) <= LIMIT) n += step; return make(n); };
   const fileWith = change => { const d = copy(design); change(d); return JSON.stringify({ format: 'companion', version: 1, design: d }); };
   const many = (n, of) => Array.from({ length: n }, (_, i) => of(i));
   const texts = {
@@ -309,13 +332,19 @@ test('the check answers at once, for a good file and for the worst of 256 KiB', 
     'many fields': full(n => fileWith(d => { Object.assign(d, Object.fromEntries(many(n, i => [`k${i}`, 0]))); })),
     'lists in lists': full(n => fileWith(d => { d.body.art = 0; }).replace('"art":0', `"art":${'['.repeat(n)}${']'.repeat(n)}`)),
     'a long source': full(n => writeMade({ design, source: { ...source, skin: source.skin + 'A'.repeat(4 * n) } })),
+    // What a person added to it, and the paint in its body.
+    'many colors to paint with': full(n => writeMade({ design, source: { ...source, colors: Object.fromEntries(many(n, i => [`k${i}`, '#000000'])) } })), 'many colors that go along': full(n => writeMade({ design, source: { ...source, colors: { a: '#000000' }, follows: Object.fromEntries(many(n, i => [`k${i}`, { part: 'arm', color: '#000000' }])) } })),
+    'many painted parts': full(n => writeMade({ design, source: { ...source, painted: { front: Object.fromEntries(many(n, i => [`k${i}`, ['..']])) } } })), 'a long painted row': full(n => writeMade({ design, source: { ...source, painted: { front: { head: ['.'.repeat(n), ...Array(7).fill('........')] } } } })),
+    'a list of no animations': full(n => writeMade({ design, source: { ...source, plays: many(n, () => null) } })), 'one animation again and again': full(n => writeMade({ design, source: { ...source, colors: ANIMATION.colors, plays: many(n, () => ANIMATION.play) } })),
+    'many animations with a wrong end': full(n => writeMade({ design, source: { ...source, colors: ANIMATION.colors, plays: many(n, i => ({ ...ANIMATION.play, id: `my-${String(i).padStart(12, '0')}`, pictures: [...ANIMATION.play.pictures, null] })) } })), 'many picks': full(n => writeMade({ design, source: { ...source, picks: { idle: many(n, i => `my-${String(i).padStart(12, '0')}`) } } })),
+    'many colors in the body': full(n => fileWith(d => { d.body.ink = { colors: Object.fromEntries(many(n, i => [`k${i}`, '#000000'])), drawings: {}, follows: {} }; })), 'many grids in it': full(n => fileWith(d => { d.body.ink = { colors: { a: '#000000' }, drawings: { front: d.body.art.map(row => 'a'.repeat(row.length)), ...Object.fromEntries(many(n, i => [`leg.${i}`, d.body.legs.art[0].map(() => '....')])) }, follows: {} }; })),
     'a source of many fields': full(n => writeMade({ design, source: Object.fromEntries(many(n, i => [`k${i}`, 0])) })),
   };
   for (const [what, text] of Object.entries(texts)) {
-    assert.ok(what === 'good' || text.length > LIMIT * 0.9, what);
+    assert.ok(what === 'good' || (bytes(text) > LIMIT * 0.9 && bytes(text) <= LIMIT), what);
     let best = Infinity;
     for (let i = 0; i < 5; i++) { const t = performance.now(); readMade(text, { source: true }); best = Math.min(best, performance.now() - t); }
-    if (process.env.TIMES) console.log(what, text.length, best.toFixed(2));
+    if (process.env.TIMES) console.log(what, bytes(text), best.toFixed(2));
     assert.ok(best < 25, `${what}: ${best} ms`);                    // (a few on a normal computer)
   }
   assert.equal(readMade(good, { source: true }).locked, undefined);
@@ -344,11 +373,33 @@ test('damaged, newer, refused', () => {
   for (const format of [undefined, null, 'Companion', 'picture', 1, ['companion']]) assert.equal(problem(textWith({ format })), 'damaged');
   for (const version of [undefined, null, 0, -1, 0.5, 1.5, '1', '2', [1], true, {}]) assert.equal(problem(textWith({ version })), 'damaged', JSON.stringify(version));
   for (const version of [2, 3, 1e9, 1e300]) assert.deepEqual(readMade(textWith({ version, design: 'whatever comes then' })), { problem: 'newer' });
+  // A version is what its number is worth, however it is written; one too high to count with is a higher one.
+  const written = version => good.replace('"version":1', `"version":${version}`);
+  for (const version of ['1.0', '1e0', '10e-1']) assert.equal(problem(written(version)), undefined, version);
+  for (const version of ['2.0', '0.2e1', '1e400']) assert.equal(problem(written(version)), 'newer', version);
+  for (const version of ['1.5', '-1e400', '1e-400']) assert.equal(problem(written(version)), 'damaged', version);
   assert.equal(problem(textWith({ version: 2, format: 'x' })), 'damaged');
   for (const design of [undefined, null, 1, 'x', [], [player('gardener')]]) assert.equal(problem(textWith({ design })), 'damaged');
   assert.equal(problem(textWith({ design: {} })), 'refused');
-  assert.equal(problem(good + ' '.repeat(256 * 1024 - good.length)), undefined);
-  assert.equal(problem(good + ' '.repeat(256 * 1024 - good.length + 1)), 'damaged');
+  // In bytes, not in characters.
+  assert.equal(problem(good + ' '.repeat(256 * 1024 - Buffer.byteLength(good))), undefined);
+  assert.equal(problem(good + ' '.repeat(256 * 1024 - Buffer.byteLength(good) + 1)), 'damaged');
+  const name = wide => writeMade({ design: player('gardener'), source: { name: wide } });
+  const room = 256 * 1024 - Buffer.byteLength(name(''));
+  assert.equal(problem(name('é'.repeat(room >> 1))), undefined);
+  assert.equal(problem(name('é'.repeat((room >> 1) + 1))), 'damaged');
+});
+
+test('what kind of file it is, and whether that is another kind than a companion', () => {
+  const others = ['{"format":"companion-skin","version":1}', '{"format":"later","version":9}'], damaged = ['', '{', '{}', '{"format":"companion"}', '{"format":"Skin","version":1}'];
+  assert.deepEqual([...others, ...damaged, '{"format":"companion","version":2}'].map(isOtherKind), [true, true, false, false, false, false, false, false]);
+  const good = writeMade({ design: player('gardener') });
+  assert.equal(kindOf(good), 'companion');
+  for (const [format, version] of [['companion', 1], ['companion', 2], ['companion-skin', 1], ['companion-song', 7], ['a'.repeat(32), 1], ['-', 1]]) assert.equal(kindOf(JSON.stringify({ version, format })), format);
+  assert.equal(kindOf('{"format":"later","version":1e400}'), 'later');
+  for (const text of ['', '{', 'null', '[]', '{}', '"companion"', '{"format":"companion"}', '{"version":1}', undefined, null, 5]) assert.equal(kindOf(text), null, String(text));
+  for (const format of ['', 'Companion', 'companion ', 'companion\n', 'companion2', 'a'.repeat(33), 1, null, ['companion']]) assert.equal(kindOf(JSON.stringify({ format, version: 1 })), null, JSON.stringify(format));
+  for (const version of [0, -1, 1.5, '1', null, true, [1]]) assert.equal(kindOf(JSON.stringify({ format: 'later', version })), null, JSON.stringify(version));
 });
 
 test('the design has to have the id its file is kept under', () => {
@@ -429,7 +480,7 @@ test('without the browser\'s own way to count characters the names come out the 
   const { Segmenter } = Intl;
   delete Intl.Segmenter;
   try {
-    const { cleanName: without } = await import('../engine/made-file.js?without');
+    const { cleanName: without } = await import('../engine/made-name.js?without');
     for (const [given, name] of NAMES) assert.equal(without(given), name, JSON.stringify(given));
   } finally { Object.defineProperty(Intl, 'Segmenter', { value: Segmenter, configurable: true, writable: true }); }
 });

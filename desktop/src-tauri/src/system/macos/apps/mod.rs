@@ -5,7 +5,8 @@
 //! app's main thread and gives up after a quarter of a second (`ax::TIMEOUT_SECONDS`); an app
 //! that fails or is slow is left alone for a while, longer each time (`spots::backoff`, per app,
 //! as every call to it waits on the same thread); each wake-up spends a bounded time, the
-//! foreground window first, and a walk stops at 1,500 elements or 30 ms. The run loop delivers
+//! foreground window first, and a walk stops at 1,500 elements or 30 ms (it goes on with the next
+//! pass, up to 150 ms in all). The run loop delivers
 //! the notifications of the apps whose text is read (typing, the caret, scroll bars) and of the
 //! Dock (items, showing and hiding), debounced to one pass every 50 ms at most. Nothing is read
 //! without the Accessibility permission (`trusted`, asked once a second: granted while the app
@@ -16,7 +17,13 @@
 //!   matched to them by CGWindowID (`ax::window_id`): Accessibility lists windows of other Stage
 //!   Manager stages too (and `AXFocusedWindow` gives a believable frame for them), so it never
 //!   decides what shows.
-//! - `controls.rs`: the walk and the fields; `text.rs`: lines of text; `icons.rs`: desktop icons;
+//! - The window in front and those behind it that show a third or more are read for every free edge
+//!   and the lines by hand, the others behind it for their fields only. A window that moves or
+//!   changes its size isn't read before it holds still; until then it keeps what is known of it.
+//! - What a window shows of the web is read by `page.rs`, only while the window is in front and the
+//!   app's pages are on: at most once a second, not while the page moves (`spots::page_step`). The
+//!   places in it are gone when the window isn't in front any more.
+//! - `controls.rs`: the walk, and what its elements are for the shared rules; `text.rs`: lines of text; `icons.rs`: desktop icons;
 //!   `dock.rs`: the Dock's icons; `ax.rs`: the calls; `observe.rs`: notifications.
 //!
 //! Spots on a window are kept relative to where it was when they were found, so they move with
@@ -29,6 +36,7 @@ mod controls;
 mod dock;
 mod icons;
 mod observe;
+mod page;
 mod text;
 
 use std::collections::{HashMap, HashSet};
@@ -39,12 +47,18 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFRetained, CFRunLoop, CFRunLoopRunResult, CFRunLoopTimer};
 
-use super::super::spots::{backoff, choose, full_rows, line_seats, merge_lines, scrolled, AppsControl, AppsPace, Cadence, SpotRules};
-use super::super::{AppParts, AppWindow, On, Rect, Snapshot, Spot, DEFAULT_SIZE};
+use super::super::spots::{
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, AppsControl, AppsPace, Cadence, Find,
+    Measure, PageStep, Part, Scroll, SpotRules,
+};
+use super::super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use super::DOCK_ID;
-use self::ax::{Element, Program};
+use self::ax::{Application, Element, Program};
+use self::controls::{Depth, Turn, Walk};
 use self::dock::{Dock, Shows};
+use self::icons::InSight;
 use self::observe::{Heard, Observer};
+use self::page::{Area, Asking, Glance, Watched, Web};
 
 /// Points per pixel of a companion at the default size: a Mac's desktop units are points and
 /// its overlays' logical pixels too (`Monitor::scale` 1).
@@ -65,11 +79,16 @@ const SETTLE: Duration = Duration::from_secs(1);
 const BACK_WINDOWS: usize = 4;
 /// An app's windows are listed again at most this often while one of them isn't known.
 const LIST_AGAIN: Duration = Duration::from_secs(2);
-/// How often to ask CoreGraphics whether the desktop's icons show, and to look at the frame of a
+/// How often to check whether a setting hides the desktop's icons, and to look at the frame of a
 /// Dock that hides itself, at the pace of the mains (twice as long on battery, three times with
-/// energy saver). Notifications make the Dock's look come at once.
+/// energy saver). What the window list says of the icons is followed at once, and so are the
+/// Dock's notifications.
 const DESKTOP_GATE: Duration = Duration::from_millis(500);
 const DOCK_IDLE: Duration = Duration::from_secs(1);
+/// How often a page is looked at to notice that it moved: while somebody is in it or it moves, and
+/// else. The pace of the mains, as above.
+const GLANCE: Duration = Duration::from_millis(250);
+const GLANCE_IDLE: Duration = Duration::from_secs(1);
 /// How often the permission is asked.
 const TRUST_EVERY: Duration = Duration::from_secs(1);
 /// Running apps (the Dock, Finder) are looked for again at most this often while not found.
@@ -137,8 +156,10 @@ struct Found {
     /// Per window: its spots and where it was when they were found.
     windows: HashMap<u64, Placed>,
     desktop: Vec<Spot>,
-    /// The Dock while it shows: its frame and its icons.
+    /// The Dock while it shows or slides: its frame, and its icons while it holds still.
     dock: Option<(Rect, Vec<Spot>)>,
+    /// Windows that show web content (which one is in front, the snapshot says).
+    web: Vec<WebWindow>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -175,7 +196,7 @@ impl Apps {
 
     /// Puts into the snapshot the spots as `spots::choose` keeps them: those of its windows
     /// moved with them (a window that changed size has none until it was looked at again), the
-    /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows.
+    /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows or slides.
     pub(super) fn place(&self, snapshot: &mut Snapshot) {
         let found = Arc::clone(&self.shared.lock().found);
         place(&found, snapshot, &self.control.rules());
@@ -201,8 +222,11 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
             out.extend(spots.iter().map(|s| Spot { on: On::Taskbar(bar.id), ..s.clone() }));
         }
     }
-    out.extend(found.desktop.iter().cloned());
+    let front = |w: &WebWindow| snapshot.foreground == Some(w.id);
+    snapshot.web = found.web.iter().filter(|x| snapshot.windows.iter().any(|w| w.id == x.id)).map(|x| WebWindow { front: front(x), ..x.clone() }).collect();
+    out.extend(found.desktop.iter().filter(|s| icons_always() || icons::shows(s, snapshot)).cloned());
     snapshot.spots = choose(out, rules);
+    snapshot.by_hand = rules.by_hand;
 }
 
 impl Drop for Apps {
@@ -312,8 +336,10 @@ fn run_loop_for(wait: Duration, until_heard: bool) {
 
 /// What the thread keeps about one app between looks.
 struct App {
-    element: Element,
+    element: Application,
     program: Program,
+    web: Web,
+    asking: Asking,
     /// Its window elements by CGWindowID, as last listed.
     windows: HashMap<u32, Element>,
     listed: Option<Instant>,
@@ -326,9 +352,16 @@ struct App {
 }
 
 impl App {
+    /// Whether the web pages it shows are read.
+    fn pages_on(&self, rules: &SpotRules) -> bool {
+        self.web.engine().is_some_and(|e| rules.page_on(&self.program.bundle, e))
+    }
+
     fn new(pid: u32, program: Program) -> App {
         App {
-            element: ax::application(pid),
+            element: Application::new(pid),
+            web: page::web_of(&program.path),
+            asking: Asking::default(),
             program,
             windows: HashMap::new(),
             listed: None,
@@ -350,8 +383,7 @@ impl App {
             return Ok(None);
         }
         self.listed = Some(now);
-        let list = ax::attr(&self.element, ax::Name::Windows)?;
-        self.windows = matched(ax::elements(Some(&list)).into_iter().map(|w| (ax::window_id(&w), w)), on_screen);
+        self.windows = matched(self.element.windows()?.into_iter().map(|w| (ax::window_id(&w), w)), on_screen);
         Ok(self.windows.get(&id).cloned())
     }
 
@@ -371,17 +403,166 @@ fn matched<T>(windows: impl IntoIterator<Item = (Option<u32>, T)>, on_screen: &H
 /// What the thread keeps about one window between looks.
 struct Seen {
     pid: u32,
+    /// Where it was when what is kept here was found, and at the last pass.
     at: Rect,
+    last: Rect,
+    /// The walk through it that goes on with this pass, and how far the last one went.
+    walk: Option<Walk>,
+    depth: Depth,
     controls: Vec<Spot>,
     lines: Vec<Spot>,
     docs: Vec<Doc>,
+    /// What its elements are for the rules, and where among them it shows the web (`page`: while
+    /// that is read).
+    parts: Vec<Part>,
+    area: Option<Area>,
+    page: Option<Page>,
+    /// What its last walk cost.
+    cost: Cost,
     looked: Option<Instant>,
     /// Looks so far: a new window is looked at again soon.
     looks: u32,
     read: Option<Instant>,
-    /// The last walk stopped early; web areas it met and didn't enter.
+    /// The last walk stopped early; web areas it met and didn't enter; its app was asked for them.
     cut_short: bool,
     web: u32,
+    asked: bool,
+}
+
+impl Seen {
+    /// A window nothing is known of yet.
+    fn new(pid: u32, at: Rect, depth: Depth) -> Seen {
+        Seen {
+            pid,
+            at,
+            last: at,
+            walk: None,
+            depth,
+            controls: Vec::new(),
+            lines: Vec::new(),
+            docs: Vec::new(),
+            parts: Vec::new(),
+            area: None,
+            page: None,
+            cost: Cost::default(),
+            looked: None,
+            looks: 0,
+            read: None,
+            cut_short: false,
+            web: 0,
+            asked: false,
+        }
+    }
+
+    /// Everything found in it goes with it when it only moved.
+    fn go_to(&mut self, bounds: &Rect) {
+        let (dx, dy) = (bounds.left - self.at.left, bounds.top - self.at.top);
+        if dx == 0 && dy == 0 {
+            return;
+        }
+        self.at = shift(&self.at, dx, dy);
+        let go = |parts: &mut Vec<Part>| parts.iter_mut().for_each(|p| p.rect = shift(&p.rect, dx, dy));
+        for s in self.controls.iter_mut().chain(&mut self.lines) {
+            *s = moved(s, dx, dy);
+        }
+        self.docs.iter_mut().for_each(|d| d.shift(dx, dy));
+        go(&mut self.parts);
+        if let Some(a) = &mut self.area {
+            a.view = shift(&a.view, dx, dy);
+        }
+        if let Some(p) = &mut self.page {
+            go(&mut p.parts);
+            for w in &mut p.watched {
+                w.at = shift(&w.at, dx, dy);
+            }
+        }
+    }
+
+    /// Whether what was read earlier stays when a new walk through it found `read` elements: when
+    /// it stopped early, having found less than one before that didn't (its app was busy for a
+    /// moment). Once: if the next one stops early too, there is only that much to know.
+    fn keeps(&mut self, read: usize, cut_short: bool) -> bool {
+        let keep = cut_short && !self.cut_short && read < self.parts.len();
+        if keep {
+            (self.cut_short, self.looks) = (true, 1);
+        }
+        keep
+    }
+
+    /// Whether it is looked at again soon: once after its first look (it may still have been
+    /// opening), and a few times while that stopped early or its app was just asked for its page.
+    fn settling(&self, now: Instant) -> bool {
+        let soon = if self.cut_short || self.asked { 3 } else { 1 };
+        (1..=soon).contains(&self.looks) && due(self.looked, SETTLE, now)
+    }
+
+    /// The places among its elements and those of its page.
+    fn places(&mut self, m: Measure, program: &Program, find: Find) {
+        let page = self.page.as_ref().map(|p| &p.parts).filter(|p| !p.is_empty());
+        let joined = self.area.as_ref().zip(page).map(|(a, page)| {
+            // The page takes the place of the web area, which is kept free as a whole otherwise.
+            let mut own = self.parts.clone();
+            own[a.index].hidden = true;
+            join_page(&own, page, own[a.index].parent.unwrap_or(0))
+        });
+        self.controls = window_spots(joined.as_ref().unwrap_or(&self.parts), &self.at, m, (&program.bundle, &program.name), find);
+    }
+}
+
+/// What reading a window or its page cost: its elements, the calls to the app, the time in them.
+#[derive(Clone, Copy, Debug, Default)]
+struct Cost {
+    elements: usize,
+    calls: u32,
+    time: Duration,
+}
+
+impl Cost {
+    /// More calls since `before` (`ax::tally`).
+    fn add(&mut self, before: (u32, Duration)) {
+        let now = ax::tally();
+        self.calls += now.0.saturating_sub(before.0);
+        self.time += now.1.saturating_sub(before.1);
+    }
+
+    fn json(&self) -> serde_json::Value {
+        serde_json::json!({ "elements": self.elements, "calls": self.calls, "ms": (self.time.as_secs_f64() * 1e4).round() / 10.0 })
+    }
+}
+
+/// The web page a window shows, while its window is in front and its app's pages are on.
+#[derive(Default)]
+struct Page {
+    /// What of it shows; empty until it was read, and while it scrolls.
+    parts: Vec<Part>,
+    read: Option<Instant>,
+    /// How often in a row a read found nothing, and how often the app didn't answer in time.
+    misses: u32,
+    strikes: u32,
+    rest_until: Option<Instant>,
+    watched: Vec<Watched>,
+    glanced: Option<Instant>,
+    scroll: Scroll,
+    changed: bool,
+    cost: Cost,
+}
+
+impl Page {
+    /// The app didn't answer in time (a page too large to search in a quarter of a second, or a busy
+    /// one): it isn't read again for a while, longer each time in a row. What is known stays until it moves.
+    fn strike(&mut self, now: Instant) {
+        self.strikes = self.strikes.saturating_add(1);
+        self.rest_until = Some(now + backoff(self.strikes));
+    }
+
+    /// What a glance at it said. Also after a single jump, which leaves its places at first, it is
+    /// read as soon as it holds still: they are somewhere else now.
+    fn saw(&mut self, glance: Glance, now: Instant, quiet: Duration) {
+        if glance == Glance::Moved {
+            self.scroll.heard(now, quiet);
+        }
+        self.changed |= glance != Glance::Still;
+    }
 }
 
 /// A text view whose visible lines are read again and again.
@@ -419,6 +600,9 @@ impl Doc {
 struct Stats {
     looks: u32,
     reads: u32,
+    pages: u32,
+    /// How often an app was asked for its pages.
+    asks: u32,
     failures: u32,
     dock_looks: u32,
     desktop_looks: u32,
@@ -427,6 +611,8 @@ struct Stats {
 struct Looker {
     parts: AppParts,
     control: AppsControl,
+    /// The smallest size on screen that places are measured for (`AppsControl::size`).
+    size: f64,
     apps: HashMap<u32, App>,
     /// Which app each process on screen is (asked once per process).
     programs: HashMap<u32, Program>,
@@ -434,14 +620,11 @@ struct Looker {
     /// The windows on screen in the snapshot of this pass.
     on_screen: HashSet<u64>,
     /// Finder (desktop icons) and the Dock, found by bundle id.
-    finder: Option<(u32, Element, Program)>,
+    finder: Option<(Application, Program)>,
     finder_sought: Option<Instant>,
     desktop: Vec<Spot>,
     desktop_looked: Option<Instant>,
-    desktop_checked: Option<Instant>,
-    desktop_shown: bool,
-    /// Finder's desktop icon windows (CGWindowIDs), for the on-screen check.
-    icon_windows: Vec<u32>,
+    in_sight: InSight,
     dock: Option<Dock>,
     dock_sought: Option<Instant>,
     /// The user's switches as last followed.
@@ -459,6 +642,7 @@ impl Looker {
     fn new(parts: AppParts, control: AppsControl) -> Looker {
         Looker {
             parts,
+            size: control.size(),
             control,
             apps: HashMap::new(),
             programs: HashMap::new(),
@@ -468,9 +652,7 @@ impl Looker {
             finder_sought: None,
             desktop: Vec::new(),
             desktop_looked: None,
-            desktop_checked: None,
-            desktop_shown: false,
-            icon_windows: Vec::new(),
+            in_sight: InSight::default(),
             dock: None,
             dock_sought: None,
             rules: SpotRules::default(),
@@ -488,6 +670,7 @@ impl Looker {
         // The user's switches first, also while nothing is looked at: what they switched off
         // is gone from the next snapshot.
         self.follow(self.control.rules());
+        self.measure_with(self.control.size());
         // Nothing is looked at while nobody watches or everything is switched off (not even the
         // permission); coming back, everything is looked at afresh (windows may have changed
         // meanwhile).
@@ -511,7 +694,8 @@ impl Looker {
             for s in self.seen.values_mut() {
                 (s.looked, s.read) = (None, None);
             }
-            (self.desktop_looked, self.desktop_checked) = (None, None);
+            self.desktop_looked = None;
+            self.in_sight.forget();
             if let Some(d) = &mut self.dock {
                 d.looked = None;
                 d.observe();
@@ -529,11 +713,10 @@ impl Looker {
         }
         let was = std::mem::replace(&mut self.rules, rules);
         let rules = &self.rules;
-        if !rules.icons {
+        if !rules.icons || !was.icons {
             self.desktop.clear();
-            self.desktop_shown = false;
-        } else if !was.icons {
-            (self.desktop_looked, self.desktop_checked) = (None, None);
+            self.desktop_looked = None;
+            self.in_sight.forget();
         }
         if !rules.taskbar {
             self.dock = None;
@@ -545,6 +728,17 @@ impl Looker {
         self.apps.retain(|_, a| rules.app_on(&a.program.bundle));
         let apps = &self.apps;
         self.seen.retain(|_, s| apps.contains_key(&s.pid));
+    }
+
+    /// The smallest size on screen changed: every window is due (what it has stays until then).
+    fn measure_with(&mut self, size: f64) {
+        if size == self.size {
+            return;
+        }
+        self.size = size;
+        for s in self.seen.values_mut() {
+            (s.looked, s.walk) = (None, None);
+        }
     }
 
     /// The app a process is (its bundle id and name), asked once while it is on screen.
@@ -568,7 +762,7 @@ impl Looker {
         self.seen.clear();
         (self.finder, self.dock) = (None, None);
         self.desktop.clear();
-        self.desktop_shown = false;
+        self.in_sight.forget();
     }
 
     fn pass(&mut self, snapshot: &Snapshot, heard: &[(u32, Heard)], cadence: &Cadence) {
@@ -582,10 +776,11 @@ impl Looker {
         for app in self.apps.values_mut() {
             app.windows.retain(|id, _| alive.contains(&(*id as u64)));
         }
+        self.leave_pages(snapshot.foreground);
         let rules = self.rules.clone();
         let changed: HashSet<u32> = heard.iter().filter(|(_, h)| *h == Heard::Changed).map(|(pid, _)| *pid).collect();
 
-        if (self.parts.controls || self.parts.text) && rules.apps && ax::can_match_windows() {
+        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.apps && ax::can_match_windows() {
             // Windows of apps switched off are passed over by their process alone (its bundle
             // id; no Accessibility), and leave their turn to the others.
             let mut off: HashSet<u32> = HashSet::new();
@@ -601,7 +796,8 @@ impl Looker {
                     break;
                 }
                 let front = Some(w.id) == snapshot.foreground;
-                self.window(w, front, changed.contains(&w.pid), cadence);
+                let all = self.parts.edges && (front || shows_a_third(w, &snapshot.windows));
+                self.window(w, front, if all { Depth::All } else { Depth::Fields }, changed.contains(&w.pid), cadence);
             }
         }
         self.observe_text();
@@ -613,56 +809,204 @@ impl Looker {
         }
     }
 
-    /// Looks into one window when it is due: its controls now and then, its text more often.
-    fn window(&mut self, w: &AppWindow, front: bool, changed: bool, cadence: &Cadence) {
-        let now = Instant::now();
-        let program = self.program(w.pid).clone();
-        let app = self.apps.entry(w.pid).or_insert_with(|| App::new(w.pid, program));
-        if app.rest_until.is_some_and(|t| now < t) {
-            return;
-        }
-        let seen = self.seen.entry(w.id).or_insert_with(|| Seen {
-            pid: w.pid,
-            at: w.bounds,
-            controls: Vec::new(),
-            lines: Vec::new(),
-            docs: Vec::new(),
-            looked: None,
-            looks: 0,
-            read: None,
-            cut_short: false,
-            web: 0,
-        });
-        let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
-        let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
-        let settling = seen.looks == 1 && due(seen.looked, SETTLE, now);
-        let look = resized || settling || due(seen.looked, controls_every, now);
-        let read = seen.docs.iter().any(|d| !d.full_rows)
-            && (due(seen.read, text_every, now) || (changed && due(seen.read, cadence.nudge_text, now)));
-        if look {
-            self.look(w);
-        } else if read {
-            self.read(w, changed, false);
+    /// Pages count only while their window is in front and their app's pages are on: all others go,
+    /// however far behind they are, also while their app is left alone.
+    fn leave_pages(&mut self, front: Option<u64>) {
+        let measure = Measure { unit: 1.0, size: self.size };
+        for (id, seen) in self.seen.iter_mut().filter(|(_, s)| s.page.is_some()) {
+            let Some(app) = self.apps.get(&seen.pid) else { continue };
+            if Some(*id) != front || !app.pages_on(&self.rules) {
+                seen.page = None;
+                seen.places(measure, &app.program, find(self.parts, seen.depth));
+            }
         }
     }
 
-    /// The window's elements in one walk: its fields and its text views.
-    fn look(&mut self, w: &AppWindow) {
-        let t0 = Instant::now();
-        let parts = self.parts;
+    /// Looks into one window when it is due: its controls now and then, its text more often.
+    fn window(&mut self, w: &AppWindow, front: bool, depth: Depth, changed: bool, cadence: &Cadence) {
+        let now = Instant::now();
+        let program = self.program(w.pid).clone();
+        let app = self.apps.entry(w.pid).or_insert_with(|| App::new(w.pid, program));
+        // Of an app that isn't WebKit's only its own fields, as long as its pages aren't on.
+        let depth = if app.web == Web::WebKit || app.pages_on(&self.rules) { depth } else { Depth::Fields };
+        if app.rest_until.is_some_and(|t| now < t) {
+            return;
+        }
+        let seen = self.seen.entry(w.id).or_insert_with(|| Seen::new(w.pid, w.bounds, depth));
+        let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
+        let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
+        // While it moves or changes its size its frames would be read here and there.
+        let still = seen.last == w.bounds;
+        seen.last = w.bounds;
+        if !still {
+            seen.walk = None;
+        }
+        if !resized {
+            seen.go_to(&w.bounds);
+        }
+        let settling = seen.settling(now);
+        let deeper = depth == Depth::All && seen.depth == Depth::Fields;
+        let look = still && (seen.walk.is_some() || resized || deeper || settling || due(seen.looked, controls_every, now));
+        let read = !resized
+            && seen.docs.iter().any(|d| !d.full_rows)
+            && (due(seen.read, text_every, now) || (changed && due(seen.read, cadence.nudge_text, now)));
+        if look {
+            self.look(w, depth);
+        } else if read {
+            self.read(w, changed, false);
+        }
+        if front && still && !resized {
+            self.ask(w);
+        }
+        self.page(w, front, still && !resized, cadence);
+    }
+
+    /// Asks an app of Chromium's to tell of its pages: only while they are on, and when its
+    /// window in front was read and has none. (What nobody watches isn't looked at: `step`.)
+    fn ask(&mut self, w: &AppWindow) {
+        let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
+        if !matches!(app.web, Web::Chromium { .. }) || !app.pages_on(&self.rules) || !self.parts.edges {
+            return;
+        }
+        if seen.web > 0 {
+            app.asking.answered();
+            seen.asked = false;
+            return;
+        }
+        let read = seen.walk.is_none() && seen.depth == Depth::All && !seen.parts.is_empty();
+        let now = Instant::now();
+        if !read || !app.asking.due((w.id, w.bounds.width(), w.bounds.height(), seen.parts.len()), now) {
+            return;
+        }
+        self.stats.asks += 1;
+        // It is there a moment later: the window is looked at again soon.
+        (seen.looked, seen.looks, seen.asked) = (Some(now), 1, true);
+        if let Err(e) = app.element.ask_for_pages() {
+            self.stats.failures += 1;
+            if ax::timed_out(e) {
+                app.strike();
+            }
+        }
+    }
+
+    /// The web page a window shows: read, looked at to see it move, or let go, as `page_step` says.
+    fn page(&mut self, w: &AppWindow, front: bool, still: bool, cadence: &Cadence) {
+        let now = Instant::now();
+        let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
+        let on = front && app.pages_on(&self.rules);
+        let area = seen.area.clone().filter(|_| on && self.parts.edges);
+        let (measure, find) = (Measure { unit: 1.0, size: self.size }, find(self.parts, seen.depth));
+        let Some(area) = area else {
+            if seen.page.take().is_some() {
+                seen.places(measure, &app.program, find);
+            }
+            return;
+        };
+        if !still {
+            return; // its frames would be read here and there
+        }
+        let page = seen.page.get_or_insert_with(Page::default);
+        let moving = page.scroll.moving(now, cadence.page_quiet);
+        let every = if moving.is_some() || self.control.anyone_in(&area.view) { GLANCE } else { GLANCE_IDLE };
+        if !page.watched.is_empty() && due(page.glanced, every * factor(self.control.pace()), now) {
+            page.glanced = Some(now);
+            match page::glance(&mut page.watched) {
+                Ok(glance) => page.saw(glance, now, cadence.page_quiet),
+                // No answer (another tab is in front, or the page hangs): where its places are now nobody knows.
+                Err(_) => {
+                    app.strike();
+                    seen.page = None;
+                    return seen.places(measure, &app.program, find);
+                }
+            }
+        }
+        // One that told nothing may still be building it: asked again soon.
+        let since = page.read.map(|t| now.duration_since(t)).filter(|d| page::again(page.misses).is_none_or(|soon| *d < soon));
+        // One that takes long to read is read less often.
+        let changed = page.changed && since.is_some_and(|d| d >= page.cost.time * 10);
+        match page_step(true, since, changed, page.scroll.moving(now, cadence.page_quiet), cadence) {
+            PageStep::Off | PageStep::Keep => return,
+            PageStep::Read if page.rest_until.is_some_and(|t| now < t) => return,
+            PageStep::Scrolling if page.parts.is_empty() => return,
+            PageStep::Scrolling => {
+                page.parts.clear();
+                page.read = None;
+            }
+            PageStep::Read => {
+                self.stats.pages += 1;
+                (page.read, page.changed, page.glanced) = (Some(now), false, Some(now));
+                let before = ax::tally();
+                match page::read(&area.element, area.view) {
+                    Ok(els) => {
+                        page.cost = Cost { elements: els.len(), ..Cost::default() };
+                        page.cost.add(before);
+                        page.strikes = 0;
+                        page.misses = if els.len() > 1 { 0 } else { page.misses.saturating_add(1) };
+                        page.watched = page::to_watch(&els);
+                        page.parts = if els.len() > 1 { controls::parts(&els, &area.view) } else { Vec::new() };
+                    }
+                    Err(e) if ax::timed_out(e) => return page.strike(now),
+                    // Another page is there now: the window's next look finds it.
+                    Err(_) => {
+                        (seen.page, seen.area, seen.looked) = (None, None, None);
+                    }
+                }
+            }
+        }
+        seen.places(measure, &app.program, find);
+    }
+
+    /// The window's elements in one walk: its fields, its free edges and its text views. A walk that
+    /// takes longer than a turn goes on with the next pass; until it is done nothing changes.
+    fn look(&mut self, w: &AppWindow, depth: Depth) {
+        let (t0, before) = (Instant::now(), ax::tally());
+        let (parts, find) = (self.parts, find(self.parts, depth));
         let Some(app) = self.apps.get_mut(&w.pid) else { return };
-        let result = match app.window(w.id as u32, &self.on_screen, t0) {
-            Ok(Some(window)) => controls::walk(&window, &w.bounds).map(Some),
-            Ok(None) => Ok(None),
-            Err(e) => Err(e),
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        let begun = seen.walk.take().filter(|k| k.depth == depth || depth == Depth::Fields);
+        let mut result = match begun {
+            Some(walk) => Ok(Some(walk)),
+            None => app.window(w.id as u32, &self.on_screen, t0).map(|e| e.map(|e| Walk::new(&e, w.bounds, depth))),
+        };
+        let turn = match &mut result {
+            Ok(Some(walk)) => walk.go_on(),
+            _ => Ok(Turn::Done),
         };
         let took = t0.elapsed();
+        if let Ok(Some(walk)) = &mut result {
+            walk.cost.add(before);
+            walk.cost.elements = walk.els.len();
+        }
+        let moves = match turn {
+            Ok(Turn::Done) => false,
+            Ok(Turn::More) if took <= SLOW || seen.looked.is_none() => {
+                seen.walk = result.ok().flatten();
+                return;
+            }
+            // Too slow to go on with now.
+            Ok(Turn::More) => {
+                app.strike();
+                return;
+            }
+            // It moves: what is known of it goes with it, and it is read a moment later.
+            Ok(Turn::Elsewhere { size }) => {
+                result = Ok(None);
+                !size
+            }
+            Err(e) => {
+                result = Err(e);
+                false
+            }
+        };
         self.stats.looks += 1;
-        let Some(seen) = self.seen.get_mut(&w.id) else { return };
         // A window's first look is often slow (the connection to its app is made, it is still
         // opening): only later ones count as slow.
         let first = seen.looked.is_none();
-        seen.looked = Some(Instant::now());
+        (seen.looked, seen.depth) = (Some(Instant::now()), depth);
+        if moves {
+            seen.looks = 1;
+            return;
+        }
         seen.looks = seen.looks.saturating_add(1);
         let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
         let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
@@ -682,6 +1026,8 @@ impl Looker {
                 seen.controls.clear();
                 seen.lines.clear();
                 seen.docs.clear();
+                seen.parts.clear();
+                (seen.area, seen.page) = (None, None);
                 return;
             }
         };
@@ -690,8 +1036,19 @@ impl Looker {
         } else {
             app.strikes = 0;
         }
-        (seen.cut_short, seen.web) = (walk.cut_short, walk.web);
-        seen.controls = if parts.controls { controls::field_spots(&walk.els, &w.bounds, S, &app.program) } else { Vec::new() };
+        if seen.keeps(walk.els.len(), walk.cut_short) {
+            return;
+        }
+        (seen.cut_short, seen.web, seen.cost) = (walk.cut_short, walk.web, walk.cost);
+        seen.parts = controls::parts(&walk.els, &w.bounds);
+        let area = page::area(&walk.els, &w.bounds);
+        // The same web area where it was: what is known of its page stays.
+        let same = |a: &Area, b: &Area| a.id == b.id && a.view == b.view;
+        if !seen.area.as_ref().zip(area.as_ref()).is_some_and(|(a, b)| same(a, b)) {
+            seen.page = None;
+        }
+        seen.area = area;
+        seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find);
         let mut docs = Vec::new();
         if parts.text && !text::terminal(&app.program.bundle) {
             for (i, shown) in controls::documents(&walk.els, &w.bounds, S) {
@@ -723,15 +1080,6 @@ impl Looker {
         let t0 = Instant::now();
         let Some(app) = self.apps.get_mut(&w.pid) else { return };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
-        // Everything of a window is kept relative to where it is now (it may have moved).
-        let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
-        if dx != 0 || dy != 0 {
-            seen.controls = seen.controls.iter().map(|s| moved(s, dx, dy)).collect();
-            for d in seen.docs.iter_mut() {
-                d.shift(dx, dy);
-            }
-            seen.at = w.bounds;
-        }
         let mut failed: Option<AXError> = None;
         let mut spots = Vec::new();
         for (k, doc) in seen.docs.iter_mut().enumerate() {
@@ -800,37 +1148,22 @@ impl Looker {
         }
     }
 
-    /// Desktop icons, while no setting hides them, Finder's desktop window is on screen and some
-    /// of the desktop shows.
+    /// Desktop icons, while they are in sight.
     fn desktop(&mut self, snapshot: &Snapshot, cadence: &Cadence, started: Instant) {
         let now = Instant::now();
-        let k = factor(self.control.pace());
-        if due(self.desktop_checked, DESKTOP_GATE * k, now) {
-            self.desktop_checked = Some(now);
-            // A setting (Stage Manager's) can hide them while Finder's window stays on screen.
-            let shown = match self.finder(now) {
-                Some(pid) => {
-                    icons_always()
-                        || (!super::display::desktop_icons_hidden()
-                            && super::list::desktop_icons_shown(pid, &mut self.icon_windows)
-                            && desktop_shows(snapshot))
-                }
-                None => false,
-            };
-            if shown && !self.desktop_shown {
-                self.desktop_looked = None; // coming back into view: at once
-            }
-            self.desktop_shown = shown;
+        if self.in_sight.check(snapshot, DESKTOP_GATE * factor(self.control.pace()), now, super::display::desktop_icons) {
+            self.desktop_looked = None;
         }
-        if !self.desktop_shown {
+        if !self.in_sight.shown && !icons_always() {
             self.desktop.clear();
             return;
         }
         if started.elapsed() >= BUDGET || !due(self.desktop_looked, cadence.desktop, now) {
             return;
         }
+        self.find_finder(now);
+        let Some((element, program)) = &self.finder else { return };
         self.desktop_looked = Some(now);
-        let Some((_, element, program)) = &self.finder else { return };
         self.stats.desktop_looks += 1;
         match icons::pictures(element) {
             Ok(pictures) => self.desktop = icons::icon_spots(&pictures, S, program),
@@ -844,14 +1177,12 @@ impl Looker {
         }
     }
 
-    /// Finder's pid (its element kept), looked for again at most every `FIND_AGAIN`.
-    fn finder(&mut self, now: Instant) -> Option<u32> {
+    /// Finder's element, kept; looked for again at most every `FIND_AGAIN`.
+    fn find_finder(&mut self, now: Instant) {
         if self.finder.is_none() && due(self.finder_sought, FIND_AGAIN, now) {
             self.finder_sought = Some(now);
-            self.icon_windows.clear();
-            self.finder = ax::pid_of(icons::FINDER).map(|pid| (pid, ax::application(pid), ax::program(pid, String::new)));
+            self.finder = ax::pid_of(icons::FINDER).map(|pid| (Application::new(pid), ax::program(pid, String::new)));
         }
-        self.finder.as_ref().map(|(pid, ..)| *pid)
     }
 
     /// The Dock's icons, while it shows.
@@ -879,7 +1210,7 @@ impl Looker {
         // While it slides, every pass; else now and then (a Dock that stays up changes only
         // when items come or go, which it says).
         let every = match dock.state {
-            Shows::Sliding => Duration::ZERO,
+            Shows::Sliding(_) => Duration::ZERO,
             _ if bar.auto_hide => DOCK_IDLE * factor(self.control.pace()),
             _ => cadence.taskbar,
         };
@@ -898,9 +1229,14 @@ impl Looker {
     }
 
     fn found(&self, snapshot: &Snapshot) -> Found {
-        let mut windows = HashMap::new();
+        let (mut windows, mut web) = (HashMap::new(), Vec::new());
         for w in &snapshot.windows {
             let Some(seen) = self.seen.get(&w.id) else { continue };
+            // WebKit's is there once it was met; Chromium's may only be there once it is switched on.
+            if let Some((app, engine)) = self.apps.get(&seen.pid).and_then(|a| Some((a, a.web.engine()?))).filter(|(_, e)| *e == Engine::Chromium || seen.area.is_some()) {
+                let (name, browser) = (app.program.name.clone(), app.web != Web::Chromium { browser: false });
+                web.push(WebWindow { id: w.id, app: app.program.bundle.clone(), app_name: name, engine, browser, front: false });
+            }
             if seen.controls.is_empty() && seen.lines.is_empty() {
                 continue;
             }
@@ -908,10 +1244,10 @@ impl Looker {
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
         let dock = self.dock.as_ref().and_then(|d| match d.state {
-            Shows::Shown(frame) => Some((frame, d.spots(S))),
+            Shows::Shown(frame) | Shows::Sliding(Some(frame)) => Some((frame, d.spots(S))),
             _ => None,
         });
-        Found { windows, desktop: self.desktop.clone(), dock }
+        Found { windows, desktop: self.desktop.clone(), dock, web }
     }
 
     /// Every 10 s: what the last 10 s cost and what each window has, for the debug log.
@@ -929,7 +1265,8 @@ impl Looker {
                 let app = self.apps.get(&s.pid);
                 serde_json::json!({
                     "app": app.map(|a| a.program.bundle.as_str()), "controls": s.controls.len(), "lines": s.lines.len(),
-                    "docs": s.docs.len(), "cut_short": s.cut_short, "web_areas": s.web,
+                    "docs": s.docs.len(), "cut_short": s.cut_short, "web_areas": s.web, "by_hand": s.controls.iter().filter(|c| c.by_hand).count(),
+                    "read": s.cost.json(), "page": s.page.as_ref().map(|p| p.cost.json()),
                 })
             })
             .collect();
@@ -938,21 +1275,26 @@ impl Looker {
         let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
         let dock = self.dock.as_ref().map(|d| match d.state {
             Shows::Hidden => "hidden",
-            Shows::Sliding => "sliding",
+            Shows::Sliding(_) => "sliding",
             Shows::Shown(_) => "shown",
         });
         let entry = serde_json::json!({
             "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "rules": self.rules, "trusted": (!self.paused).then_some(self.trusted),
             "calls": tally.calls, "ax_ms": ms(tally.time), "slowest_ms": ms(tally.slowest), "timeouts": tally.timeouts,
-            "looks": self.stats.looks, "reads": self.stats.reads, "failures": self.stats.failures,
+            "looks": self.stats.looks, "reads": self.stats.reads, "pages": self.stats.pages, "asks": self.stats.asks, "failures": self.stats.failures,
             "dock_looks": self.stats.dock_looks, "desktop_looks": self.stats.desktop_looks,
-            "desktop": self.desktop.len(), "desktop_shown": self.desktop_shown, "dock": dock, "resting": resting,
+            "desktop": self.desktop.len(), "desktop_shown": self.in_sight.shown, "dock": dock, "resting": resting,
             "windows": windows,
         });
         *STATS.lock().unwrap_or_else(|e| e.into_inner()) = Some(entry);
         self.stats = Stats::default();
         self.stats_since = Instant::now();
     }
+}
+
+/// What to find in a window that was read that far.
+fn find(parts: AppParts, depth: Depth) -> Find {
+    Find { fields: parts.controls, edges: parts.edges && depth == Depth::All, by_hand: true }
 }
 
 fn due(last: Option<Instant>, every: Duration, now: Instant) -> bool {
@@ -966,47 +1308,6 @@ fn factor(pace: AppsPace) -> u32 {
         AppsPace::Saver => 3,
         AppsPace::Off | AppsPace::Mains => 1,
     }
-}
-
-/// The foreground window, then up to `back` windows behind it that show the most, of those
-/// `allowed` (the same as the Windows finder's; both could move to `spots.rs`).
-/// Our own settings window is among a snapshot's windows but is never looked into: its top is its
-/// only place, and it isn't an app in the list of where companions go.
-fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool) -> Vec<&AppWindow> {
-    let own = std::process::id();
-    let allowed = |w: &AppWindow| w.pid != own && allowed(w);
-    let mut out: Vec<&AppWindow> = snapshot.windows.iter().filter(|w| Some(w.id) == snapshot.foreground && allowed(w)).collect();
-    let mut rest: Vec<(&AppWindow, i64)> = snapshot
-        .windows
-        .iter()
-        .filter(|w| Some(w.id) != snapshot.foreground && allowed(w))
-        .map(|w| (w, shown_area(w, &snapshot.windows)))
-        .filter(|(_, a)| *a > 0)
-        .collect();
-    rest.sort_by(|a, b| b.1.cmp(&a.1));
-    out.extend(rest.into_iter().take(back).map(|(w, _)| w));
-    out
-}
-
-/// Roughly how much of a window shows (a grid of points not under a window in front).
-fn shown_area(w: &AppWindow, windows: &[AppWindow]) -> i64 {
-    let front: Vec<&Rect> = windows.iter().filter(|o| o.z > w.z).map(|o| &o.bounds).collect();
-    let mut shown = 0;
-    for i in 0..8 {
-        for j in 0..8 {
-            let x = w.bounds.left + (w.bounds.width() * (2 * i + 1)) / 16;
-            let y = w.bounds.top + (w.bounds.height() * (2 * j + 1)) / 16;
-            if !front.iter().any(|r| x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
-                shown += 1;
-            }
-        }
-    }
-    shown * (w.bounds.width() as i64 * w.bounds.height() as i64) / 64
-}
-
-/// Whether any of the desktop shows (not every monitor's work area covered by a window).
-fn desktop_shows(snapshot: &Snapshot) -> bool {
-    snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)))
 }
 
 /// Test switch `COMPANIONS_DEBUG_APPS_ICONS=always`: read the desktop's icons even where they

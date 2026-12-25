@@ -55,7 +55,7 @@ function disc(ctx, x, y, r, s, alpha) {
 }
 
 export default {
-  label: 'Lights its lantern',
+  label: 'Holds lantern',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

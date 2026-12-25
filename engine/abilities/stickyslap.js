@@ -29,12 +29,12 @@ function stayHere(me, base) {
 // Up close: over it springs and slaps down flat on it. A bug comes away stuck to its bottom and is
 // shaken off; the other companion in a duel takes the slap on its head, and off it peels.
 const slap = {
-  label: 'Slaps itself onto it',
+  label: 'Sticky slap',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 14 * s, 500);
+    await miteTo(g, mite, me.x + dir * 12 * s, 500);
     me.moving = true;
     me.rotAround = 'center';
     try {
@@ -54,7 +54,7 @@ const slap = {
       p.eyes = 'closed';
       squish(me, 2);
       fx.burst(me.x, me.y - on.h - s, s, [...paperDust(me), ...mite.colors.slice(0, 2)], 10, 9, 0, 300);
-      fx.star(me.x + dir * 6 * s, me.y - on.h - 10 * s, 380);
+      fx.star(me.x + dir * 5 * s, me.y - on.h - 8 * s, 380);
       mite.hit = 1;
       await wait(340, g);
       mite.hit = 0;
@@ -91,7 +91,7 @@ const slap = {
         killMite(mite);
       }
       // Back where it sprang from, upright.
-      const from = me.x, back = geo ? clamp(on.x - dir * 14 * s, geo.x1 + 8 * s, geo.x2 - 8 * s) : x0, h0 = me.jump;
+      const from = me.x, back = geo ? clamp(on.x - dir * 12 * s, geo.x1 + 7 * s, geo.x2 - 7 * s) : x0, h0 = me.jump;
       const down = arcHeight(h0, 5 * s);
       await animate(380, g, t => {
         me.x = lerp(from, back, t);
@@ -123,7 +123,7 @@ function planeProp(me) {
 
 // From afar: a corner folds, out pops a tiny paper plane, and it glides at the pest.
 const dart = {
-  label: 'Sends a paper plane at it',
+  label: 'Paper dart',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     p.eyes = dir > 0 ? 'right' : 'left';
@@ -132,7 +132,7 @@ const dart = {
       p.variant = 'lift2';
       await wait(260, g);
       p.variant = null;
-      const from = pointOf(me, [dir > 0 ? 11 : 2, 10]), to = { x: mite.x, y: mite.y - 2 * mite.s };
+      const from = pointOf(me, [dir > 0 ? 9 : 1, 8]), to = { x: mite.x, y: mite.y - 2 * mite.s };
       Object.assign(plane, { x: from.x, y: from.y, face: dir, flying: true });
       fx.burst(from.x, from.y, s, paperDust(me), 4, 4, 0, 220);
       squish(me, -1);                                     // a little throw
@@ -163,7 +163,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Slaps itself on, sends a paper plane',
+  label: 'Paper attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

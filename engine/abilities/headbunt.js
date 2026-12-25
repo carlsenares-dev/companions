@@ -20,7 +20,7 @@ import { onFeet } from './catposes.js';
 import { sitDown, standUp } from './sitdown.js';
 
 const AGAIN = 3 * 60000;         // at most once in this long (ms), at normal activity
-const PASS = 15;                 // how far past the friend's middle it goes each time, its pixels
+const PASS = 13;                 // how far past the friend's middle it goes each time, its pixels
 
 // The two of them: the cat's own run token first.
 export async function headbunt(gC, gF) {
@@ -29,7 +29,7 @@ export async function headbunt(gC, gF) {
   await travelTo(beside(F, Math.sign(C.x - F.x) || 1), gC);
   if (!sameSurface(C, F)) return;
   const base = baseOf(C.anchor), q = base.geom(), side = Math.sign(C.x - F.x) || 1;
-  const lo = q.x1 + 9 * s, hi = (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 9 * s;
+  const lo = q.x1 + 8 * s, hi = (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 8 * s;
   const past = d => clamp(F.x + d * PASS * s, lo, hi);
   setShape(F, 'normal', 'front');
   F.pose.eyes = side > 0 ? 'right' : 'left';
@@ -42,9 +42,9 @@ export async function headbunt(gC, gF) {
     p.legs = 'walk'; p.stride = 0;
     await animate(1500, gC, t => {
       C.x = lerp(x0, to, t);
-      p.stride = Math.abs(C.x - x0) / (2.2 * s);
+      p.stride = Math.abs(C.x - x0) / (2 * s);
       p.tail = 0.18 * Math.sin(t * 9);
-      const near = 1 - clamp(Math.abs(C.x - F.x) / (11 * s), 0, 1);
+      const near = 1 - clamp(Math.abs(C.x - F.x) / (10 * s), 0, 1);
       C.rot = -dir * 0.05 * near;
       F.rot = dir * 0.07 * near;
       if (near > 0.3) F.pose.eyes = 'closed';
@@ -71,7 +71,7 @@ export async function headbunt(gC, gF) {
     const x0 = C.x, to = clamp(F.x + side * 36 * s, lo, hi);
     onFeet(C, side);
     p.legs = 'walk';
-    await animate(clamp(Math.abs(to - x0) / (12 * s), 0.3, 3) * 1000, gC, t => { C.x = lerp(x0, to, t); p.stride = Math.abs(C.x - x0) / (2.2 * s); p.tail = 0.25 * Math.sin(t * 14); });
+    await animate(clamp(Math.abs(to - x0) / (12 * s), 0.3, 3) * 1000, gC, t => { C.x = lerp(x0, to, t); p.stride = Math.abs(C.x - x0) / (2 * s); p.tail = 0.25 * Math.sin(t * 14); });
     p.legs = 'stand'; p.tail = 0;
     F.pose.eyes = 'wide';
     await wait(500, gC);
@@ -98,13 +98,13 @@ async function slowBlink(g) {
     p.eyes = 'closed';
     await wait(1000, g);
     p.eyes = 'center';
-    if (k) fx.heart(me.x, (me.bbox?.t ?? me.y - 16 * s) - 2 * s, s);
+    if (k) fx.heart(me.x, (me.bbox?.t ?? me.y - 14 * s) - 2 * s, s);
     await wait(900, g);
   }
 }
 
 export default {
-  label: 'Rubs along a friend',
+  label: 'Cuddles',
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.buntedAt ?? -Infinity) > AGAIN * gatherings().wait;
     // Now and then (less often, or never, as the screen's pace for getting together says); asked to, always.

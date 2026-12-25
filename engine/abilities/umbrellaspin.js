@@ -18,17 +18,17 @@ const BALL = sprite(['.ttt.', 'tytyt', 'ttwtt', 'tytyt', '.ttt.'].join('\n'), { 
 const R = 2.5;                   // its radius
 const ROLL = 4600;               // ms it rolls up there
 // How far down the open canopy's top is, this many pixels to the side of its tip.
-const DOME = [0.2, 1.1, 2, 2.2, 2.9, 3.4, 4.2, 5.4, 7.4];
+const DOME = [0.2, 1.1, 2, 2.3, 3.1, 4.2, 5.4];
 const dome = x => { const a = Math.min(Math.abs(x), DOME.length - 1.01), i = Math.floor(a); return lerp(DOME[i], DOME[i + 1], a - i); };
 
 export default {
-  label: 'Twirls a ball on its canopy',
+  label: 'Spins ball',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
     const dir = me.x > env.W / 2 ? -1 : 1;                       // it comes from the side with more room
-    const ball = { kind: 'threadball', owner: me, x: me.x + dir * 34 * s, y: me.y - R * s, turn: 0, alpha: 0, drawFront(now) {
+    const ball = { kind: 'threadball', owner: me, x: me.x + dir * 30 * s, y: me.y - R * s, turn: 0, alpha: 0, drawFront(now) {
       env.ctx.globalAlpha = ball.alpha;
       drawTurned(BALL, ball.x, ball.y, s, ball.turn, null, now);
       env.ctx.globalAlpha = 1;
@@ -41,13 +41,13 @@ export default {
       p.eyes = dir > 0 ? 'right' : 'left';
       const low = () => me.y - R * s;
       animate(200, g, t => { ball.alpha = t; }).catch(() => {});
-      await toss(() => me.x + dir * 21 * s, low, 8, 420);
-      await toss(() => me.x + dir * 9 * s, low, 5, 340);
+      await toss(() => me.x + dir * 18 * s, low, 7, 420);
+      await toss(() => me.x + dir * 7.5 * s, low, 4.5, 340);
       // Kicked up, and it opens underneath.
       animate(260, g, t => { me.rot = -dir * 0.2 * Math.sin(Math.PI * t); }).then(() => { me.rot = 0; }, () => {});
-      const crown = x => me.y - (me.shape.leg + 15) * s + (dome(x) - R) * s;      // the ball's middle, rolling x to the side of the tip
+      const crown = x => me.y - (me.shape.leg + 13) * s + (dome(x) - R) * s;      // the ball's middle, rolling x to the side of the tip
       p.eyes = 'up';
-      const up = toss(() => me.x + dir * 3 * s, () => crown(3), 15, 620);
+      const up = toss(() => me.x + dir * 2.4 * s, () => crown(2.4), 13, 620);
       up.catch(() => {});
       await wait(330, g);
       openUp(me);
@@ -55,20 +55,20 @@ export default {
       pulse(me, 'squash');
       p.eyes = 'up';
       // Round and round it goes under the ball, which wanders from side to side; it leans after it.
-      let x = dir * 3, turned = 0, last = clockNow();
+      let x = dir * 2.4, turned = 0, last = clockNow();
       const letters = { p: 'P', P: 'p' };
       p.swap = () => (Math.floor(turned) % 2 ? letters : null);
       await animate(ROLL, g, t => {
         const now = clockNow(), dt = Math.min(0.05, (now - last) / 1000), fast = Math.sin(Math.PI * clamp(t * 1.1, 0, 1)) ** 0.5;
         last = now;
         turned += dt * 8 * fast;
-        const to = lerp(dir * 3, 4.6 * Math.sin(t * Math.PI * 5 + (dir > 0 ? 0.7 : 3.8)), Math.min(1, t * 5));
+        const to = lerp(dir * 2.4, 3.6 * Math.sin(t * Math.PI * 5 + (dir > 0 ? 0.7 : 3.8)), Math.min(1, t * 5));
         x = to;
         ball.turn += dt * 11 * fast;
-        me.rot = 0.035 * x / 4.6;
-        const sin = Math.sin(me.rot), up0 = (me.shape.leg + 13) * s;
+        me.rot = 0.035 * x / 3.6;
+        const sin = Math.sin(me.rot), up0 = (me.shape.leg + 11) * s;
         ball.x = me.x + x * s + sin * up0; ball.y = crown(x) - 0.4 * s * Math.abs(Math.sin(now / 90));
-        p.eyes = x > 2.5 ? 'right' : x < -2.5 ? 'left' : 'up';
+        p.eyes = x > 2 ? 'right' : x < -2 ? 'left' : 'up';
       });
       p.swap = null;
       me.rot = 0;
@@ -77,12 +77,12 @@ export default {
       pulse(me, 'squash');
       await wait(120, g);
       foldUp(me);
-      await toss(() => me.x + dir * 13 * s, low, 16, 760);
+      await toss(() => me.x + dir * 11 * s, low, 14, 760);
       p.eyes = dir > 0 ? 'right' : 'left';
       fx.star(ball.x, ball.y, 300);
       const off = (async () => {
-        await toss(() => me.x + dir * 24 * s, low, 5, 340);
-        await Promise.all([toss(() => me.x + dir * 36 * s, low, 2.5, 320), animate(320, g, t => { ball.alpha = 1 - easeInOut(t); })]);
+        await toss(() => me.x + dir * 20 * s, low, 4.5, 340);
+        await Promise.all([toss(() => me.x + dir * 31 * s, low, 2.5, 320), animate(320, g, t => { ball.alpha = 1 - easeInOut(t); })]);
       })();
       off.catch(() => {});
       await wait(260, g);

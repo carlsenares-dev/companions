@@ -22,13 +22,14 @@ const G = 200;             // how fast she falls before it catches her, her pixe
 // (where her feet are), the cup and its foot. A: its color, I: a light edge, O: inside.
 const CUP = ['A.I.......I.A', 'AAI.......IAA', '.AAIOOOOOIAA.', '.AAAIOOOIAAA.', '..AAAAAAAAA..', '...AAAAAAA...', '.....AAA.....'];
 const RIM = 2;             // the row of the cup her feet are on
+const SEAT = 13;           // how wide one the cup is made for, its pixels: a wider one gets a bigger flower
 const SET = CUP.length - RIM;   // how high her feet are with the cup on the ground
 
-// The flower: its cup at (x, y), on a stem down to its root on the ground; `open` 0..1 (closing).
-function flowerProp(me, root) {
+// The flower: its cup at (x, y), on a stem down to its root on the ground, in pixels of size s; `open` 0..1 (closing).
+function flowerProp(me, root, s) {
   const colors = bloomOf(me);
-  const f = { kind: 'bigflower', owner: me, alpha: 1, x: root.x, y: root.y, open: 1, drawFront(now) {
-    const ctx = env.ctx, s = me.s, r = root;
+  const f = { kind: 'bigflower', owner: me, s, alpha: 1, x: root.x, y: root.y, open: 1, drawFront(now) {
+    const ctx = env.ctx, r = root;
     ctx.save();
     ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, r.y + 1e5); ctx.clip();          // it grows up out of the ground
     const foot = f.y + (CUP.length - RIM) * s;
@@ -47,7 +48,7 @@ function flowerProp(me, root) {
 }
 
 export default {
-  label: 'A great flower catches her',
+  label: 'Flower catch',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
@@ -56,8 +57,8 @@ export default {
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);
     resetPose(me);                                              // (dropped: she was kicking)
     setShape(me, 'normal', 'front');
-    const s = me.s;
-    if (end.y - me.y < SHORT * s) {
+    const s = me.s, u = s * Math.max(1, Math.round(me.shapes.normal.bw / SEAT));   // (u: the flower's pixels)
+    if (end.y - me.y < SHORT * u) {
       Object.assign(p, { legs: 'spread', eyes: 'down' });
       const x0 = me.x, y0 = me.y;
       await animate(clamp((end.y - y0) / (40 * s), 0.25, 0.5) * 1000, g, t => { end = spotPoint(me, spot) || end; me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, easeInOut(t)); });
@@ -68,7 +69,7 @@ export default {
       return;
     }
     // She steps off toward the spot, and the flower shoots up from the ground there to catch her in its cup.
-    const root = { x: end.x, y: end.y }, flower = flowerProp(me, root);
+    const root = { x: end.x, y: end.y }, flower = flowerProp(me, root, u);
     flower.x = root.x; flower.y = root.y;
     try {
       Object.assign(p, { legs: from ? 'stand' : 'kick', armL: 'up', armR: 'up', eyes: 'down' });
@@ -79,7 +80,7 @@ export default {
         const now = clockNow(), dt = Math.min(0.05, (now - last) / 1000), t = Math.min(1, (now - t0) / ms);
         last = now;
         vy += G * s * dt;
-        me.y = Math.min(me.y + vy * dt, end.y - 6 * s);
+        me.y = Math.min(me.y + vy * dt, end.y - (SET + 1) * u);
         me.x = lerp(x0, root.x, easeOut(t));
         flower.x = me.x;
         flower.y = lerp(y0, me.y, easeOut(t));                    // up it comes, to meet her
@@ -95,16 +96,16 @@ export default {
         end = spotPoint(me, spot) || end;
         Object.assign(root, { x: end.x, y: end.y });
         const k = easeInOut(t);
-        me.x = lerp(x1, end.x, k); me.y = lerp(y1, end.y - SET * s, k);
+        me.x = lerp(x1, end.x, k); me.y = lerp(y1, end.y - SET * u, k);
         me.rot = Math.sin(t * Math.PI * 3) * 0.03;
         Object.assign(flower, { x: me.x, y: me.y });
       });
       me.rot = 0;
       // She steps out, and it closes and sinks away.
-      await animate(260, g, t => { me.y = lerp(end.y - SET * s, end.y, t); me.jump = Math.sin(Math.PI * t) * 3 * s; });
+      await animate(260, g, t => { me.y = lerp(end.y - SET * u, end.y, t); me.jump = Math.sin(Math.PI * t) * 3 * s; });
       me.jump = 0; me.y = end.y;
       pulse(me, 'squash');
-      await animate(480, g, t => { flower.open = 1 - easeOut(t); flower.y = lerp(end.y - SET * s, end.y + 2 * s, t); });
+      await animate(480, g, t => { flower.open = 1 - easeOut(t); flower.y = lerp(end.y - SET * u, end.y + 2 * u, t); });
       petals(me, flower.x, end.y - 2 * s, { n: 6, vy: -3, spread: 5, fall: 8 });
     } finally {
       props.delete(flower);

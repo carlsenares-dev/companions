@@ -24,6 +24,17 @@ function onDemand(here, everyone, saved, slow = []) {
     .then(host => Object.assign(host, { arrive: id => settle[id].done(), lose: id => settle[id].fail(new Error('no ' + id)) }));
 }
 
+test('one carried in from another screen stays when what was asked for before has loaded', async () => {
+  live = await onDemand(['bit', 'clippy', 'clawd'], ['bit', 'duck', 'clippy', 'clawd'], ['bit', 'clippy', 'clawd'], ['duck']);
+  live.runtime.setOptions({ companions: ['duck'] });
+  assert.deepEqual(ids(), []);
+  const { commands } = live.runtime;
+  assert.deepEqual([commands.drop('bit', { x: 200, y: 100 }), commands.hold('clippy', { x: 300, y: 100, pointerId: 1 }), commands.enter('clawd', { side: 'left' })], [true, true, true]);
+  live.arrive('duck');
+  assert.ok(await live.until(() => ids().includes('duck')));
+  assert.deepEqual(ids().sort(), ['bit', 'clawd', 'clippy', 'duck']);
+});
+
 test('an unknown companion keeps its place in the saved list through a load and a save', async () => {
   live = await onDemand(['bit'], ['bit', 'duck', 'clippy'], ['bit', 'mine', 'duck']);
   assert.ok(await live.until(() => ids().includes('duck')), 'the saved one comes once it has loaded');
@@ -74,6 +85,21 @@ test('a person takes someone off: also one that is only in the list', async () =
   live.runtime.setOptions({ companions: ['duck'] });
   assert.deepEqual(savedList(), ['yours', 'duck']);
   assert.throws(() => live.runtime.setOnScreen('nobody', false), /Unknown companion/);
+});
+
+test('one whose files are still on their way, or never came, can be taken off, and stays off', async () => {
+  let bring;
+  live = await startLive({ designs: designs(['bit']), catalog: ['bit', 'duck', 'lost'].map(id => ({ id, name: id })), options: calm,
+    load: ([id]) => (id === 'lost' ? Promise.reject(new Error('no file')) : new Promise(done => { bring = () => done(designs([id])); })) });
+  await assert.rejects(live.runtime.setOnScreen('lost', true), /Could not load: lost/);
+  live.runtime.setOnScreen('lost', false);
+  const comes = live.runtime.setOnScreen('duck', true);
+  live.runtime.setOnScreen('duck', false);
+  bring();
+  await comes;
+  assert.deepEqual(ids(), ['bit']);
+  live.runtime.setOnScreen('duck', true);
+  assert.deepEqual(ids(), ['bit', 'duck']);
 });
 
 test('a host that says who starts still keeps the unknown ones', async () => {

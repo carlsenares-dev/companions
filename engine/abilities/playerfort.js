@@ -15,16 +15,20 @@
 
 import { clockNow } from '../clock.js';
 import { env, animate, wait, clamp, lerp, rand, easeInOut, easeOut } from '../core.js';
-import { cast, setShape, pulse } from '../companion.js';
+import { cast, bodyAt, setShape, pulse } from '../companion.js';
+import { freeBeside, closestIn } from '../apart.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
 import { FLOOR, restsOnFloor, visibleOn, showsAt } from '../world.js';
 import { props } from '../stage.js';
 import { linePx } from '../pixels.js';
+import { drawingOf } from '../drawings.js';
+import { inkAt } from '../ink.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, blockWork, kindOf, ownColor } from './playerblocks.js';
 import { walkOver } from './pond.js';
+import { designOf } from './weapons.js';
 
 // All in its pixels, from the middle of the fort's floor.
 const FAR = 8, NEAR = 6;         // the walls' inner sides: while it builds, and when it's in
@@ -50,19 +54,19 @@ export function roomFor(me, left, right, tall, mates = []) {
   if ((q.room != null && q.room < tall * s) || q.y < tall * s) return null;
   const lo = Math.max(q.x1, 0) + left * s, hi = Math.min(q.x2, env.W) - right * s;
   if (hi < lo) return null;
-  const taken = neighbours(me, q.y, mates).map(([a, b]) => [a - right * s, b + left * s]);
-  const good = x => x >= lo && x <= hi && Math.abs(x - me.x) <= STROLL * s && !taken.some(([a, b]) => x > a && x < b)
+  const free = freeBeside(me, { but: mates, boxOf, over: -1 })(lo, hi, q.y, s, { l: -left * s, r: right * s, t: q.y - tall * s, b: q.y });
+  const good = x => Math.abs(x - me.x) <= STROLL * s
     && (base !== FLOOR || restsOnFloor(x - left * s, x + right * s)) && visibleOn(base, x, q.y, s)
     && [1 - left, 0, right - 1].every(d => showsAt(base, x + d * s, q.y - tall * s + s));
-  const x = [clamp(me.x, lo, hi), lo, hi, ...taken.flat()].filter(good).sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x))[0];
-  return x === undefined ? null : { ledge: base, x };
+  const x = closestIn(free.flatMap(([a, b]) => [clamp(me.x, a, b), a, b]).filter(good).map(at => [at, at]), me.x);
+  return x === null ? null : { ledge: base, x };
 }
 export const fortSpot = me => roomFor(me, HALF, HALF, TALL);
-// The stretches of its surface where others are, [from, to] on screen: a fort of theirs as wide as it
-// is, a sleeper with something round it (a bed, a box) wider than itself.
-function neighbours(me, y, mates) {
-  const by = cast.filter(o => o !== me && !mates.includes(o) && o.alpha > 0.5 && !o.held && Math.abs(o.y - y) < TALL * me.s);
-  return by.map(o => { const w = (forts.has(o) ? HALF : o.shapes.normal.bw / 2 + (o.sleeping ? 7 : 3)) * o.s; return [o.x - w, o.x + w]; });
+// The room somebody else takes: a fort of theirs as wide as it is, a sleeper with something round it (a bed, a box) wider
+// than itself.
+function boxOf(o, x, y, s, rest) {
+  const box = bodyAt(o, x, y, s, rest), out = forts.has(o) ? Math.max(0, HALF * s - (box.r - x)) : o.sleeping ? 4 * s : 0;
+  return { ...box, l: box.l - out, r: box.r + out };
 }
 // Someone asleep close by: it looks over whether they've woken up.
 const sleeperBy = me => cast.find(o => o !== me && o.sleeping && Math.abs(o.x - me.x) < 60 * me.s && Math.abs(o.y - me.y) < 12 * me.s);
@@ -227,14 +231,19 @@ function pennant(fort, top, now) {
   }
   ctx.restore();
 }
+// The color at the end of an arm or a leg: of a square in the last row of its drawing (with that key: ink.js), or of
+// `tag` where it has none.
+function endColor(me, key, col, tag) {
+  const look = lookOf(me), { body } = look.design || me.design, rows = drawingOf(body, key), ch = rows?.at(-1)[col];
+  return look.color(ch ? '@' + ch : tag, 0, 0, clockNow(), ch && inkAt(body, key, col, rows.length - 1));
+}
 // Its feet from below: soles in its shoes' own color.
 function feetOut(fort) {
-  const me = fort.me, s = me.s, look = lookOf(me), legs = (look.design || me.design).body.legs || {}, ctx = env.ctx;
-  const drawings = [legs.art, legs.artR || legs.art], apart = fort.big ? 2.9 : 4.1;
+  const me = fort.me, s = me.s, legs = designOf(me).body.legs || {}, ctx = env.ctx, each = Array.isArray(legs.art?.[0]), apart = fort.big ? 2.9 : 4.1;
   [-1, 1].forEach((d, i) => {
     const out = fort.feet[i];
     if (out <= 0.08) return;
-    const row = drawings[i]?.at(-1), color = look.color(row ? '@' + row[1] : legs.foot ? '@feet' : '@legs', 0, 0, clockNow());
+    const color = endColor(me, each ? `leg.${i}` : 'leg', 1, legs.foot ? '@feet' : '@legs');
     ctx.save();
     const turn = d * (fort.big ? 0.2 : 0.3) + fort.kick[i], size = out * s * (fort.big ? 1 : 0.86);
     ctx.translate(fort.base.x + d * apart * s, fort.base.y - 2 * Math.abs(Math.sin(turn)) * s); ctx.rotate(turn); ctx.scale(size, size);
@@ -247,10 +256,10 @@ function feetOut(fort) {
 }
 // Its hands on the cushion it hugs.
 function hands(fort) {
-  const me = fort.me, look = lookOf(me), arms = (look.design || me.design).body.arms, paint = painter(fort);
+  const me = fort.me, { arms } = designOf(me).body, paint = painter(fort);
   if (arms?.style !== 'block') return;
-  [arms.art, arms.artR || arms.art].forEach((rows, i) => {
-    const row = rows?.at(-1), color = look.color(row ? '@' + row[0] : '@hands', 0, 0, clockNow()), x = i ? 2 : -4;
+  ['arm', arms.artR ? 'armR' : 'arm'].forEach((key, i) => {
+    const color = endColor(me, key, 0, '@hands'), x = i ? 2 : -4;
     paint(color, x, HIGH - 2.4, 2, 2.6); paint('rgba(0, 0, 0, 0.16)', x, HIGH - 2.4, 2, 0.6);
   });
 }
@@ -462,7 +471,7 @@ async function wakeUp(g) {
 }
 
 export default {
-  label: 'Sleeps in a cushion fort',
+  label: 'Pillow fort',
   sleep: {
     zeds: me => { const fort = forts.get(me); return fort?.big ? { x: me.x + 12 * me.s, y: me.y - 18 * me.s } : { x: me.x + 6 * me.s, y: me.y - 15 * me.s }; },
     async fallAsleep(g) {

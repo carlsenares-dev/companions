@@ -25,7 +25,7 @@ function looksOf(me) {
 const crease = (me, s) => fx.burst(me.x, me.y - 5 * s, s, ['#FFFFFF', me.look.main], 6, 6, 0, 280);
 
 export default {
-  label: 'Folds into a paper plane',
+  label: 'Paper plane',
   // over: how far above the higher end it glides, its pixels (the sticky note flying up to just under
   // something: 0); by default as high as the trip asks for.
   async travel(spot, g, from, { over } = {}) {
@@ -67,7 +67,7 @@ export default {
         px = me.x; py = me.y;
         if (Math.abs(vx) + Math.abs(vy) > 0.05) me.rot = lerp(me.rot, dir * clamp(Math.atan2(vy, Math.abs(vx) + 0.01) * 0.8, -0.45, 0.45), 0.2);
         me.bob = t > 0.1 && t < 0.9 ? Math.round(Math.sin(now / 180) * 0.5 * s) : 0;
-        if (Math.random() < 0.45) fx.emit({ kind: 'square', x: me.x - dir * 9 * s, y: me.y - 4 * s + rand(-1, 1) * s, vx: -dir * rand(3, 7) * s, vy: rand(-1, 1) * s,
+        if (Math.random() < 0.45) fx.emit({ kind: 'square', x: me.x - dir * (me.shape.bw / 2) * s, y: me.y - (me.shape.bh - 2) * s + rand(-1, 1) * s, vx: -dir * rand(3, 7) * s, vy: rand(-1, 1) * s,
           life: rand(250, 450), size: rand(0.4, 0.7), color: pick(AIR), shrink: true, fade: 0.8 });
         if (t >= 1) break;
       }

@@ -31,7 +31,7 @@ const AT = 19, HIGH = 12;         // the ring: how far out to its side and how h
 const FROM = 6.5, TO = 7.5;       // the pools: how far before and after the ring, its pixels
 
 export default {
-  label: 'A dolphin leaps through a ring of water',
+  label: 'Dolphin jump',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me);
     // To the side with more room on its surface (either, if both have it).

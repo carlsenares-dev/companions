@@ -36,7 +36,7 @@ function wayIn(me, pest, floor, ends, hits, back, beyond) {
 }
 
 export default {
-  label: 'Bounces about on it',
+  label: 'Bounce attack',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, foe = mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);
@@ -58,7 +58,7 @@ export default {
     const frame = { kind: 'ricochet', owner: me, open: 0, draw() {
       if (!best.walls || frame.open <= 0) return;
       const ctx = env.ctx, { l, r, t, b } = best.walls, u = Math.max(1, Math.round(s * 0.5)), cx = (l + r) / 2, cy = (t + b) / 2;
-      const x0 = Math.round(lerp(cx, l, frame.open)), x1 = Math.round(lerp(cx, r, frame.open)), y0 = Math.round(lerp(cy, t, frame.open)), y1 = Math.round(lerp(cy, b, frame.open)), k = 4 * s;
+      const x0 = Math.round(lerp(cx, l, frame.open)), x1 = Math.round(lerp(cx, r, frame.open)), y0 = Math.round(lerp(cy, t, frame.open)), y1 = Math.round(lerp(cy, b, frame.open)), k = 3 * s;
       ctx.fillStyle = '#1D1826'; ctx.globalAlpha = 0.16; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1;
       ctx.fillStyle = colorNow(me);                                     // its corners, like the ones on its face
       for (const [x, y, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {

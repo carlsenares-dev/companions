@@ -12,10 +12,10 @@ import * as fx from '../particles.js';
 import { shove, onSurface } from './weapons.js';
 
 const WATER = ['#CFF1FF', '#9ADCF5', '#FFFFFF'];
-const REACH = 13;                // from its middle to where the pull is strongest, its pixels
+const REACH = 9;                 // from its middle to where the pull is strongest, its pixels
 
 export default {
-  label: 'Slurps it up',
+  label: 'Slurp',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);

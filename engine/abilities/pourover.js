@@ -9,9 +9,9 @@ import { blit } from '../pixels.js';
 import { melt, wellUp, drops, findOf, FINDS } from './goo.js';
 
 const LENGTH = 0.5;              // how much of the way the stream is long
-const THICK = 3.1;               // its radius at its thickest (its pixels)
+const THICK = 2.6;               // its radius at its thickest (its pixels)
 const EYES = [[-1, -1], [1, 0]];
-const PUDDLE = [21, 5], LIFT = 2;   // a whole puddle's size, and how far over the ground the stream starts and ends
+const PUDDLE = [16, 4], LIFT = 2;   // a whole puddle's size, and how far over the ground the stream starts and ends
 
 // The stream along at(u), from u0 (its tail) to u1 (its head): cells covered by discs, thicker toward
 // the head, light on top and dark below, as its body is.
@@ -48,7 +48,7 @@ function streamProp(me, at) {
 }
 
 export default {
-  label: 'Pours itself over',
+  label: 'Pours over',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     if (!spotPoint(me, spot)) return;

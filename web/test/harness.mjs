@@ -1,13 +1,14 @@
 // What the web checks share (web/check.mjs, web/check-world.mjs, web/test/floor.mjs): a web server
 // for the repository that sends a Content-Security-Policy with every response, a headless Chrome
-// with a throwaway profile, and a minimal DevTools protocol client. Needs Node 22+ and Chrome, Edge or Chromium (CHROME selects one); no packages.
+// with a throwaway profile, and a minimal DevTools protocol client. Needs Node 22+ and Chrome, Edge or Chromium
+// (which one: browser.mjs); no packages.
 import http from 'node:http';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { findBrowser } from './browser.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -49,29 +50,29 @@ export function withBundle(html, attributes = {}, src = '/web/dist/companions.mi
 }
 
 // ---------- the browser ----------
-function findBrowser() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const env = process.env, candidates = {
-    win32: [`${env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`, `${env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`, `${env['PROGRAMFILES(X86)']}\\Microsoft\\Edge\\Application\\msedge.exe`],
-    darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
-  }[process.platform] || (env.PATH || '').split(path.delimiter).flatMap(dir =>
-    ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map(name => path.join(dir, name)));
-  const found = candidates.find(p => p && fs.existsSync(p));
-  if (!found) throw new Error('No Chrome, Edge or Chromium found. Set CHROME to its path.');
-  return found;
-}
-
 const PROFILE = `companions-web-${process.pid}-`;   // (whose browser it is: several checks can run on one computer)
+const isThere = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// A check that was killed leaves its profile behind, some 13 MB. Those are removed: whose process is gone, and that are
+// older than an hour. `folder` is where to look (the tests' own).
+export async function clearProfiles(folder = os.tmpdir()) {
+  for (const name of await fsp.readdir(folder).catch(() => [])) {
+    const pid = Number(/^companions-web-(\d+)-[^-]+$/.exec(name)?.[1]), where = path.join(folder, name);
+    if (!pid || isThere(pid)) continue;
+    const made = await fsp.stat(where).catch(() => null);
+    if (made?.isDirectory() && Date.now() - made.mtimeMs > 3600000) await fsp.rm(where, { recursive: true, force: true }).catch(() => {});
+  }
+}
 // Starts a headless browser with a fresh profile and connects to it. close() quits it and removes
 // the profile. COMPANIONS_NO_SANDBOX=1 adds the no-sandbox flag (only for restricted test runners).
 // `more`: further flags (tools/soak/scroll.mjs draws frames as fast as they come).
 // They talk over a pipe and not a port: when this process ends, in whatever way, the pipe closes and the browser quits.
 // (On a port it went on without anybody, at full speed, when a check was killed.)
+// Without sound, like every test browser: what a page plays would come out of the speakers of whoever sits at this computer.
+// (--mute-audio alone still opens the speakers, and plays silence; --disable-audio-output doesn't, and a page's sound clock runs on.)
 export async function launchBrowser({ more = [] } = {}) {
+  await clearProfiles();
   const profile = await fsp.mkdtemp(path.join(os.tmpdir(), PROFILE));
-  const args = ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
+  const args = ['--headless=new', '--mute-audio', '--disable-audio-output', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
     '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', ...more, 'about:blank'];
   if (process.env.COMPANIONS_NO_SANDBOX) args.unshift('--no-sandbox');
   // (3 and 4: where the browser reads and writes the protocol)

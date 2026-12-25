@@ -1,17 +1,23 @@
 // The app as its pages see it, for tests: the settings window and one overlay for each of two monitors, side by
 // side, in one headless Chrome. The pages are the real ones, staged into a folder; what src-tauri does with
 // the made companions, who is on screen and the closing window is done here in the same order (made.rs, panel.rs,
-// overlay/mod.rs, overlay/transfer.rs), without a desktop. A test can make any request fail, wait or answer late.
+// overlay/mod.rs, overlay/transfer.rs), without a desktop; so are drawings somebody still works on (drafts.rs). A test can make any request fail, wait or answer late.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { KINDS, kindOf } from '../../engine/made-file.js';
 import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
-export async function servePages() {
+// `instead`: { a file's path there: its text }, for a test that needs another one in its place.
+export async function servePages({ instead = {} } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
   execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  for (const [file, text] of Object.entries(instead)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
   const { csp } = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8')).app.security;
   const server = await serve({ root, csp: Object.entries(csp).map(([what, from]) => `${what} ${[].concat(from).join(' ')}`).join('; ') });
   return { base: server.base, close() { server.close(); fs.rmSync(root, { recursive: true, force: true }); } };
@@ -31,28 +37,65 @@ const BRIDGE = `
   }) } };
 `;
 
-// The design alone, as the overlays get it.
-const shown = text => { const { format, version, design } = JSON.parse(text); return JSON.stringify({ format, version, design }); };
+// The file without its source, as the overlays get it.
+const shown = text => { const { source, ...rest } = JSON.parse(text); return JSON.stringify(rest); };
 const refused = (code, now) => ({ code, message: code, ...(now && { now }) });
 
-// kept: { files: Map id -> text, store, cast: the saved list }: what is on the disk. Give the same one to another app and
-// it is the app started again. problems: the files it couldn't use. width: of each monitor.
-// saves: false for a run that couldn't read the settings, and so saves none.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true }) {
+// What was deleted and isn't there again, the newest first.
+const deletedIn = (deleted, files, now) => ({ all: [...deleted].filter(([id]) => !files.has(id)).reverse().map(([id, text]) => ({ id, rev: now(id).rev, text, at: Date.now() })), more: false });
+
+// The drafts, with numbers of their own.
+function keepDrafts(files) {
+  const revs = new Map(), deleted = new Map();
+  let rev = 0;
+  const now = id => ({ id, rev: revs.get(id) ?? 0, text: files.get(id) ?? null });
+  const there = id => { if (!files.has(id)) throw refused('not-found', now(id)); };
+  // on null: whatever its number is.
+  function change(id, text, on, tell) {
+    if (on != null && now(id).rev !== on) throw refused('changed', now(id));
+    if (text === null) { deleted.set(id, files.get(id)); files.delete(id); } else files.set(id, text);
+    revs.set(id, ++rev);
+    tell('settings', text === null ? { type: 'draftRemoved', id, rev } : { type: 'draftSaved', id, rev, text });
+    return { id, rev };
+  }
+  for (const id of [...files.keys()].sort()) revs.set(id, ++rev);
+  return {
+    now, there, change,
+    restore(id, on, tell) {
+      if (on != null && now(id).rev !== on) throw refused('changed', now(id));
+      if (files.has(id) || !deleted.has(id)) throw refused('not-found', now(id));
+      const text = deleted.get(id);
+      deleted.delete(id);
+      return { ...change(id, text, null, tell), text };
+    },
+    deleted: () => deletedIn(deleted, files, now),
+    listing: () => ({ rev, files: [...files.keys()].map(now) }),
+  };
+}
+
+// kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
+// gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
+// Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
+// saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
+// once (config.hint).
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null }) {
   const SIZE = { width, height: 800 };
-  const deleted = new Map(), places = new Map();
+  const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
     kept, asked: [], errors: [], windows: {},
     logged: [],                              // the pages' lines for the debug log
     fail: {},                                // command -> a number of times to fail, or true; `code`: with which code
     code: 'write-failed',
     gates: {},                               // command -> a promise its answer waits for, before anything happens
+    savedAs: [],                             // the texts that went into files of their own
     eventsLate: false,                       // the events of a change come after its answer
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
-    stayed: false, closing: null, tickets: 0,
+    stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
+    pages: 0,                                // how many overlays were loaded: each has its number
   };
-  const known = id => (id.startsWith('my-') ? kept.files.has(id) : true);
+  // Who can be on screen: of what a person made, only the companions.
+  const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
   const member = id => app.cast.find(m => m.id === id);
   const put = (id, monitor) => app.cast.push({ id, monitor, stay: ++app.stays });
   for (const id of kept.cast) if (known(id)) put(id, 0);
@@ -91,7 +134,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       const failing = app.fail[command];
       if (failing) {
         if (failing !== true) app.fail[command]--;
-        reply(null, refused(app.code, command.startsWith('made_') ? now(args.id) : null));
+        reply(null, refused(app.code, command.startsWith('made_') ? now(args.id) : command.startsWith('draft_') ? drafts.now(args.id) : null));
         return;
       }
       const tell = (to, event) => (app.eventsLate ? later.push([to, event]) : app.windows[to]?.send(event));
@@ -135,13 +178,35 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     }
     tell('settings', { type: 'madeSaved', id, rev, text });
   }
+  const buildsOn = (id, on) => { if (now(id).rev !== on) throw refused('changed', now(id)); };
   const commands = {
+    accessibility_state: () => app.config?.accessibility ?? null,   // (the settings window asks every second)
+    ask_accessibility: ({ open }) => (open ? null : app.config?.dialog ?? null),
+    // (Only the settings window hears of these.)
+    draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
+    draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },
+    draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
+    draft_deleted: () => drafts.deleted(),
+    made_deleted: () => deletedIn(deleted, kept.files, now),
+    installed_apps: () => (kept.apps ?? []).map(({ icon, ...one }) => one),
+    installed_app_icon({ id, size }) {
+      const { icon } = kept.apps.find(one => one.id === id) ?? {};
+      if (!icon) throw refused('not-found');
+      return icon(size);
+    },
+    // (What is kept when it's asked for. The system's window is open for as long as app.gates.save_as_file waits.)
+    save_as_file({ id }) {
+      if (!kept.files.has(id)) throw refused('not-found', now(id));
+      app.savedAs.push(kept.files.get(id));
+      return 'saved';
+    },
     made_save({ id, text, on }, tell) {
-      if (now(id).rev !== on) throw refused('changed', now(id));
+      buildsOn(id, on);
       saved(id, text, tell);
       return { id, rev: now(id).rev };
     },
-    made_delete({ id }, tell) {
+    made_delete({ id, on }, tell) {
+      buildsOn(id, on);
       if (!kept.files.has(id)) throw refused('not-found', now(id));
       deleted.set(id, kept.files.get(id));
       kept.files.delete(id);
@@ -152,7 +217,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       tell('settings', { type: 'madeRemoved', id, rev });
       return { id, rev, text: null };
     },
-    made_restore({ id }, tell) {
+    made_restore({ id, on }, tell) {
+      buildsOn(id, on);
       if (kept.files.has(id) || !deleted.has(id)) throw refused('not-found', now(id));
       const text = deleted.get(id);
       deleted.delete(id);
@@ -172,10 +238,15 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     },
     async settings_sent({ ticket, stay }) {
       if (app.closing === null && !stay && ticket === app.tickets) app.stayed = false;
-      if (app.closing !== ticket) return;
+      if (app.closing !== ticket) return null;
       app.closing = null;
-      if (stay && !app.stayed) { app.stayed = true; return; }
+      if (stay && !app.stayed) {
+        const held = app.quits ? 'quit' : 'closing';
+        Object.assign(app, { stayed: true, quits: false });
+        return held;
+      }
       await gone();
+      return null;
     },
   };
   // Changed by somebody else than the settings window. What that hears comes back, to be sent when the test likes.
@@ -197,20 +268,22 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
       if (command === 'settings_attach') {
         self.ready = true;
-        return { store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems,
+        return { store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
           failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: false, startWithWindows: false,
-          clickOpensByDefault: ['bit'], overFullScreenDefault: null, places: false, dock: true, accessibility: null, show: null, reveal: null, debug: true };
+          clickOpensByDefault: ['bit'], overFullScreenDefault: null, places: false, dock: true, accessibility: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;
     });
     if (wait) await win.until('!!window.__companions', 'the menu is there');
     return win;
   };
-  // The window is asked to close. Resolves to whether it went: true, or false when its page kept it.
-  app.closeSettings = async () => {
+  // The window is asked to close, or with `quits` the app to quit. Resolves to whether it went: true, or false when its page kept it.
+  // (limit: how long its page has for an answer, in ms. The app gives it three seconds. patience: how long the page itself waits, if not as in the app.)
+  app.closeSettings = async ({ quits = false } = {}) => {
     const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
-    app.windows.settings.send({ type: 'closing', ticket });
-    const limit = sleep(1000).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
+    app.quits = quits;
+    app.windows.settings.send({ type: 'closing', ticket, wait: app.patience ?? (quits ? 1500 : 700) });
+    const limit = sleep(app.limit ?? (quits ? 2000 : 1000)).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
     const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
     const result = await Promise.race([went, stays]);
     limit.catch(() => {});
@@ -224,10 +297,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
-          made: listing(shown), clickOpensByDefault: ['bit'],
+        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
+          made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
+      if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });
       const m = member(args.id);
       if (command === 'failed' && m?.monitor === i) {
         app.failures.set(args.id, { text: args.text, last: args.last });
@@ -241,6 +315,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     });
     await win.until('!!window.__companions && __companions.runtime.inspect.cast.every(c => c.bbox)', 'the overlay runs');
     return win;
+  };
+  // One that is on screen plays a Show me now. The app's own lines about it are in the log too.
+  app.showMe = (id, key) => {
+    const overlay = `overlay-${member(id).monitor}`, ticket = ++app.shows;
+    app.logged.push({ overlay, kind: 'show_me', t: performance.now(), id, key, with: null, ticket });
+    app.windows[overlay].send({ type: 'showMe', ticket, id, key, with: null, elsewhere: ids().filter(one => member(one).monitor !== member(id).monitor) });
   };
   // Asks one to go over to the other monitor.
   app.wander = id => {

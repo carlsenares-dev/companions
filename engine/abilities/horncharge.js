@@ -20,14 +20,14 @@ const GLINT = ['#FFFFFF', '#FFF6C8'];
 // Sparkles off its hooves as it charges, in its mane's colors.
 function sparkles(me, dir) {
   const s = me.s;
-  fx.emit({ kind: 'square', x: me.x - dir * 7 * s, y: me.y - s, vx: -dir * rand(4, 10) * s, vy: -rand(3, 8) * s, g: 30 * s,
+  fx.emit({ kind: 'square', x: me.x - dir * 5 * s, y: me.y - s, vx: -dir * rand(4, 10) * s, vy: -rand(3, 8) * s, g: 30 * s,
     life: rand(240, 400), size: rand(0.4, 0.7), color: pick([...GLINT, ...maneOf(me)]), shrink: true, fade: 0.85 });
 }
 
 async function charge(g, mite) {
   const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
   const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
-  const inside = x => (geo ? clamp(x, geo.x1 + 10 * s, geo.x2 - 10 * s) : x);
+  const inside = x => (geo ? clamp(x, geo.x1 + 8 * s, geo.x2 - 8 * s) : x);
   setShape(me, 'side', 'side', dir);
   p.eyes = dir > 0 ? 'right' : 'left';
   await wait(200, g);
@@ -40,7 +40,7 @@ async function charge(g, mite) {
       Object.assign(p, { legs: 'walk', stride: -Math.PI / 2 });
       await wait(150, g);
       Object.assign(p, { stride: 0, legs: 'stand' });
-      fx.burst(me.x + dir * 6 * s, me.y - s, s, DUST, 5, 6, 30, 320);
+      fx.burst(me.x + dir * 4 * s, me.y - s, s, DUST, 5, 6, 30, 320);
       await wait(170, g);
     }
     // The charge, faster and faster, until its horn is at it.
@@ -84,6 +84,6 @@ async function charge(g, mite) {
 }
 
 export default {
-  label: 'A horn charge',
+  label: 'Horn charge',
   attack: charge,
 };

@@ -20,7 +20,7 @@ const SWEEP = 12;                // how far the far edge's middle sweeps up and 
 function beamProp(me, dir) {
   const prop = { kind: 'scanBeam', owner: me, on: 0, aim: 0, drawFront(now) {
     if (!prop.on) return;
-    const ctx = env.ctx, s = me.s, o = pointOf(me, [dir > 0 ? 10 : 2, 7]), base = ctx.globalAlpha;
+    const ctx = env.ctx, s = me.s, o = pointOf(me, [dir > 0 ? 8 : 1, 5]), base = ctx.globalAlpha;
     ctx.fillStyle = (me.evil ? evilLook(me.design, me.look) : me.look).color('@g', 0, 0, now);
     for (let i = 1; i <= LONG; i++) {
       const u = i / LONG, half = Math.round(lerp(0.5, SPREAD, u)), mid = Math.round(o.y / s + prop.aim * SWEEP * u);
@@ -34,7 +34,7 @@ function beamProp(me, dir) {
 }
 
 export default {
-  label: 'Scans the screen',
+  label: 'Scans screen',
   async idle(g) {
     const me = g.me, p = me.pose;
     // Toward the side with more room on what it's on.
@@ -59,7 +59,7 @@ export default {
       } else {
         // Done: it beams.
         p.variant = 'happy';
-        fx.star(me.x + dir * 6 * me.s, (me.bbox ? me.bbox.t : me.y - 18 * me.s) + 2 * me.s, 400);
+        fx.star(me.x + dir * 5 * me.s, (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s, 400);
         await wait(800, g);
       }
     } finally {

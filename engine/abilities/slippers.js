@@ -16,11 +16,11 @@ const SLIPPER = sprite(`
 bbBBB
 ssss.
 `, { W: '#FFFFFF', B: '#F59BB8', b: '#D06E92', s: '#8A5468' }, -2, -4);
-const ROW = [10, 16, 24, 30];     // where they stand, from its middle: two pairs, its pixels
+const ROW = [9, 15, 22, 28];     // where they stand, from its middle: two pairs, its pixels
 
 const rows = new WeakMap();
 function putOut(me, side) {
-  const row = ROW.map(at => ({ kind: 'slipper', owner: me, x: me.x, y: me.y, to: me.x + side * at * me.s, k: 0, draw(now) {
+  const row = ROW.map(at => ({ kind: 'slipper', redraw: 'still', owner: me, x: me.x, y: me.y, to: me.x + side * at * me.s, k: 0, draw(now) {
     if (this.k <= 0) return;
     blit(side > 0 ? SLIPPER : SLIPPER.map(([c, r, t]) => [-c, r, t]), this.x, this.y, me.s, now, null);
   } }));
@@ -32,7 +32,7 @@ function putOut(me, side) {
 const hop = (me, g, o, x0, x1, high) => animate(260, g, t => { o.k = 1; o.x = lerp(x0, x1, easeInOut(t)); o.y = me.y - high * me.s * 4 * t * (1 - t); });
 
 export default {
-  label: 'Sleeps in, slippers by the door',
+  label: 'Goes to bed',
   sleep: {
     zeds: me => ({ x: me.x + 2 * me.s, y: me.y - (HOME_H + 2) * me.s }),
     async fallAsleep(g) {
@@ -40,7 +40,7 @@ export default {
       await goIn(g);
       await wait(250, g);
       const hi = Math.min(q?.x2 ?? env.W, me.anchor?.ledge?.kind === 'floor' ? castleLeft() : Infinity);
-      const row = putOut(me, me.x + 33 * s < hi ? 1 : -1);
+      const row = putOut(me, me.x + 31 * s < hi ? 1 : -1);
       // The far one first, so nobody trips.
       for (const o of [...row].reverse()) { await hop(me, g, o, me.x, o.to, 3); await wait(70, g); }
       await wait(250, g);

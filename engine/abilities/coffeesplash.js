@@ -36,7 +36,7 @@ function sloshProp(me, from, to, high) {
 }
 
 export default {
-  label: 'A splash of hot coffee',
+  label: 'Coffee splash',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
@@ -53,7 +53,7 @@ export default {
       // ...and forward: over the rim it goes.
       await animate(120, g, t => { me.rot = dir * lerp(-BACK, FORWARD, easeInOut(t)); });
       const from = brim(me), far = Math.abs(aim().x - from.x) / s;
-      from.x += dir * 5 * s;
+      from.x += dir * 4 * s;
       slosh = sloshProp(me, from, aim, clamp(far * 0.2, 4, 12));
       const ms = clamp(far * 9, 260, 620);
       const righting = animate(420, g, t => { me.rot = dir * FORWARD * (1 - easeInOut(t)); });

@@ -12,6 +12,7 @@ import { animate, wait, easeInOut, easeOut, lerp, clamp, rand, pick, hash } from
 import { spotPoint, spotScale } from '../companion.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
+import { armOf } from '../arms.js';
 import { armsOf, overHead } from './anybody.js';
 import { DIRT } from './burrow.js';
 
@@ -43,16 +44,17 @@ function chin(me) {
   return clamp(1 - (Math.max(...eyes.map(([, r]) => r)) + 4) / high, 0.15, CHIN);
 }
 
-// Its block arms' angle out (radians from hanging down) that keeps its hands on the surface while
+// Its block arms' angles out (radians from hanging down), { armL, armR }, that keep its hands on the surface while
 // it's dug in: hanging while it stands, out flat when its shoulders reach the ground, up when
 // they're below it, until they can't reach any more. Null without block arms.
 function rimArms(me) {
   if (armsOf(me) !== 'block') return null;
-  const arms = me.design.body.arms, sh = me.shape;
-  const H = me.design.body.art.length, w = arms.width || 2, reach = (arms.length || 4) - w / 2;
-  const shoulder = sh.leg + sh.bh - Math.round(arms.row * sh.bh / H) - w / 2;   // its shoulders' height above its feet
-  const below = me.sink * (sh.bh + sh.leg);
-  return Math.acos(clamp((shoulder - below - 1.2) / reach, -1, 1));             // its hands just above the surface
+  const sh = me.shape, H = me.design.body.art.length, below = me.sink * (sh.bh + sh.leg);
+  return Object.fromEntries(['L', 'R'].map(which => {
+    const { row, width: w, length } = armOf(me.design.body.arms, which);
+    const shoulder = sh.leg + sh.bh - Math.round(row * sh.bh / H) - w / 2;      // its shoulder's height above its feet
+    return ['arm' + which, Math.acos(clamp((shoulder - below - 1.2) / (length - w / 2), -1, 1))];   // its hand just above the surface
+  }));
 }
 
 // Sinking in (or rising out) from me.sink to `to` over ms, shaking, crumbs flying from the edges,
@@ -65,7 +67,7 @@ async function dig(g, ground, to, ms) {
       me.sink = lerp(from, to, easeInOut(t));
       me.x = x0 + (Math.floor(t * 30) % 2 ? 0.5 : -0.5) * s * (1 - Math.abs(2 * t - 1) * 0.5);   // it shakes as it digs
       const arms = rimArms(me);
-      if (arms !== null) me.pose.armL = me.pose.armR = arms;
+      if (arms) Object.assign(me.pose, arms);
       earth(me, 1, ground);
       const now = clockNow();
       if (now > next) {
@@ -81,7 +83,7 @@ async function dig(g, ground, to, ms) {
 }
 
 export default {
-  label: 'Digs into the ground',
+  label: 'Digs in',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, there = baseOf(spot);
     if (!spotPoint(me, spot)) return;

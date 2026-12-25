@@ -18,7 +18,7 @@ import shades from './shades.js';
 export const CREATURES = [['cerberus', cerberus], ['charon', charon], ['shades', shades]];
 
 export default {
-  label: 'Calls on the underworld',
+  label: 'Underworld',
   range: 'far',
   // which: the one to call (an id from CREATURES), else any but the last.
   async attack(g, mite, which = null) {
@@ -33,7 +33,7 @@ export default {
       p.armR = 'up'; p.eyes = 'up';
       setShape(me, 'stretch');
       await wait(260, g);
-      const tip = () => { const h = handPoint(me, 'R'); return { x: h.x, y: h.y - 14 * s }; };
+      const tip = () => { const h = handPoint(me, 'R'); return { x: h.x, y: h.y - 10 * s }; };
       for (let k = 0; k < 16; k++) {
         const a = (k / 16) * Math.PI * 2, q = tip();
         fx.emit({ kind: 'square', x: q.x, y: q.y, vx: Math.cos(a) * 16 * s, vy: Math.sin(a) * 16 * s, life: 420, size: 0.7, color: fire[k % 3], shrink: true, fade: 1 });

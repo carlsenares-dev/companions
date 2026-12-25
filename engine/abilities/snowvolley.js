@@ -14,7 +14,7 @@ import snowball, { snowballProp, lob, splat, bigSnowball } from './snowball.js';
 
 // A volley: three little snowballs, flicked one after another from the twig hand nearer the pest.
 const volley = {
-  label: 'A volley of snowballs',
+  label: 'Three snowballs',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'armR' : 'armL', hand = dir > 0 ? 'R' : 'L';
     let ball = null;
@@ -54,14 +54,14 @@ function sameSurface(me, mite) {
 
 // A big one: side-on, he pushes a snowball along in front of him (it grows as it rolls), gives it a
 // shove, and it rolls on by itself and bowls the pest over.
-const BIG = 5;                   // its radius at the end, his pixels
+const BIG = 4;                   // its radius at the end, his pixels
 const bigball = {
-  label: 'Bowls a big snowball',
+  label: 'Big snowball',
   async attack(g, mite) {
     if (!sameSurface(g.me, mite)) return snowball.attack(g, mite);
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, ledge = baseOf(me.anchor);
     const ground = () => ledge.geom()?.y ?? me.y;
-    const ball = bigSnowball(me, { r: 1.5, x: me.x + dir * 11 * s, y: ground() });
+    const ball = bigSnowball(me, { r: 1.5, x: me.x + dir * 9 * s, y: ground() });
     const moving = me.moving;
     try {
       setShape(me, 'side', 'side', dir);
@@ -114,7 +114,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Snowballs',
+  label: 'Snow attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

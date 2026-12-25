@@ -36,7 +36,7 @@ const shiny = c => (isHex(c) ? blendHex(c.slice(0, 7), '#FFFFFF', 0.6) + c.slice
 // How dry it is, drawn over it: dry from `from` down to `to` (parts of its height, 0 its top), and wet and
 // shiny along the edge between them while `edge` is set. It goes by itself when it's interrupted.
 export function dryness(me) {
-  const o = { kind: 'dryness', owner: me, from: 0, to: 0, edge: null, drawFront(now) {
+  const o = { kind: 'dryness', redraw: 'still', owner: me, from: 0, to: 0, edge: null, drawFront(now) {
     const b = me.bbox;
     if (!b || o.to <= o.from && o.edge === null) return;
     const h = b.b - b.t, keep = { ...b }, ctx = env.ctx, tint = me.tint;
@@ -83,8 +83,8 @@ export async function dryUp(g, { tempo = 1 } = {}) {
   // Legs in, two by two.
   for (const look of ['nubs2', 'nubs1', 'tuck1']) {
     showLook(me, look);
-    fx.emit({ kind: 'square', x: me.x - 8 * s, y: me.y - s, vx: -5 * s, vy: -4 * s, g: 20 * s, life: 300, size: 0.6, color: WATER[2], fade: 1 });
-    fx.emit({ kind: 'square', x: me.x + 8 * s, y: me.y - s, vx: 5 * s, vy: -4 * s, g: 20 * s, life: 300, size: 0.6, color: WATER[2], fade: 1 });
+    fx.emit({ kind: 'square', x: me.x - 6 * s, y: me.y - s, vx: -5 * s, vy: -4 * s, g: 20 * s, life: 300, size: 0.6, color: WATER[2], fade: 1 });
+    fx.emit({ kind: 'square', x: me.x + 6 * s, y: me.y - s, vx: 5 * s, vy: -4 * s, g: 20 * s, life: 300, size: 0.6, color: WATER[2], fade: 1 });
     await wait(260 * tempo, g);
   }
   // The water goes, and the color with it, from the top down; it shrinks fold by fold.
@@ -110,7 +110,7 @@ const RIM = { w: '#FFFFFF', a: '#D5F1FF', b: '#8FD3FF', B: '#5DB4F2' };
 export function dropProp(me) {
   const o = { kind: 'drop', owner: me, x: me.x, y: 0, k: 0, drawFront(now) {
     if (o.k <= 0) return;
-    const u = me.s * 0.9 * o.k, ctx = env.ctx;
+    const u = me.s * 0.8 * o.k, ctx = env.ctx;
     DROP.forEach((row, r) => [...row].forEach((ch, c) => {
       if (ch === '.') return;
       ctx.fillStyle = ch === 'b' ? blendHex(BOW[(Math.floor(now / 110) + r + c) % BOW.length], RIM.b, 0.35) : RIM[ch];
@@ -146,7 +146,7 @@ export function mistbow(me, ms = 1900) {
     const reach = Math.PI * easeInOut(Math.min(1, t * 2.6));
     for (let k = 0; k < BOW.length; k++) {
       ctx.fillStyle = BOW[k];
-      const r = 18 - k, steps = Math.ceil(r * 3.4);
+      const r = 15 - k, steps = Math.ceil(r * 3.4);
       let last = '';
       for (let i = 0; i <= steps; i++) {                         // its own pixels, in a half circle from left to right
         const a = Math.PI * i / steps;
@@ -167,7 +167,7 @@ export async function plumpUp(g, dry, { tempo = 1, bow = true } = {}) {
   dry ??= Object.assign(dryness(me), { to: 1 });
   me.rot = 0;
   // The drop: it swells, trembles, and lets go.
-  const drop = dropProp(me), high = 17 * s, top = () => me.y - me.jump - (me.shape.bh + me.shape.leg) * s;
+  const drop = dropProp(me), high = 14 * s, top = () => me.y - me.jump - (me.shape.bh + me.shape.leg) * s;
   await animate(620 * tempo, g, t => { drop.k = easeOut(t); drop.x = me.x + (t > 0.6 ? Math.sin(t * 70) * 0.35 * s : 0); drop.y = top() - high; });
   await animate(260, g, t => { drop.y = lerp(top() - high, top() + s, t * t); });
   props.delete(drop);
@@ -180,15 +180,15 @@ export async function plumpUp(g, dry, { tempo = 1, bow = true } = {}) {
   // It fills up. Rounder, and rounder...
   for (const look of ['tuck2', 'tuck1']) {
     showLook(me, look);
-    for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(4, 12) * s, vx: rand(-4, 4) * s, vy: -rand(3, 8) * s, life: rand(400, 700), size: rand(0.4, 0.7), color: pick(BOW), shrink: true, fade: 0.9 });
+    for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(3, 9) * s, vx: rand(-4, 4) * s, vy: -rand(3, 8) * s, life: rand(400, 700), size: rand(0.4, 0.7), color: pick(BOW), shrink: true, fade: 0.9 });
     await wait(300 * tempo, g);
   }
   // ...and pop, pop, pop, its legs.
   for (const look of ['nubs1', 'nubs2', null]) {
     showLook(me, look);
     me.shape.leg = me.target.leg;
-    const out = look === 'nubs1' ? 4 : 8;
-    for (const side of [-1, 1]) fx.burst(me.x + side * out * s, me.y - (look ? 1 : 5) * s, s, [WATER[0], WATER[1]], 4, 6, 0, 240);
+    const out = look === 'nubs1' ? 3 : 6;
+    for (const side of [-1, 1]) fx.burst(me.x + side * out * s, me.y - (look ? 1 : 4) * s, s, [WATER[0], WATER[1]], 4, 6, 0, 240);
     await wait(170 * tempo, g);
   }
   props.delete(dry);
@@ -197,13 +197,13 @@ export async function plumpUp(g, dry, { tempo = 1, bow = true } = {}) {
   p.eyes = 'wide';
   const full = me.shapes.normal, t0 = clockNow();
   await animate(760, g, t => {
-    const k = Math.sin((clockNow() - t0) / 1000 * 21) * (1 - t) * 2.6;
+    const k = Math.sin((clockNow() - t0) / 1000 * 21) * (1 - t) * 2.2;
     me.shape = { bw: full.bw + Math.round(k), bh: full.bh - Math.round(k), leg: full.leg };
     me.nextMorph = clockNow() + 45;
   });
   setShape(me, 'normal', 'front'); snapShape(me);
   p.eyes = 'center';
-  for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-9, 9) * s, me.y - rand(12, 22) * s, 460), k * 150);
+  for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-7, 7) * s, me.y - rand(9, 17) * s, 460), k * 150);
 }
 
 // Back to itself at once, when it was interrupted.
@@ -215,7 +215,7 @@ export function backToFull(me, dry) {
 }
 
 export default {
-  label: 'Dries up into a little barrel',
+  label: 'Dries up',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

@@ -23,7 +23,7 @@ const PETALS = ['#FFB3C6', '#FFFFFF', '#FF8AA8'];
 const SEEDS = 6;
 
 export default {
-  label: 'Eats a pomegranate',
+  label: 'Eats fruit',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me);
     if (!me.anchor || me.anchor.rest === 'lean') return;
@@ -35,7 +35,7 @@ export default {
       const h = handPoint(me, 'L'), px = fruit.look === 'open' ? OPEN : FRUIT, w = fruit.look === 'open' ? 9 : 5;
       blit(px, h.x - (w / 2) * k, h.y - (fruit.look === 'open' ? 3 : 5) * k - s / 2, k, now, null);
     } };
-    const flower = { kind: 'flower', owner: me, alpha: 1, grow: 0, x: me.x - 9 * s, drawFront(now) {
+    const flower = { kind: 'flower', owner: me, alpha: 1, grow: 0, x: me.x - 8 * s, drawFront(now) {
       const rows = Math.round(FLOWER.length * flower.grow);
       if (!rows) return;
       const px = FLOWER.slice(FLOWER.length - rows).flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - rows, RED[ch]]])));
@@ -56,7 +56,7 @@ export default {
       fx.star(h0.x + s, h0.y - 5 * s, 420);
       await wait(400, g);
       // A fond look: it's thinking of her.
-      fx.heart(me.x, me.bbox ? me.bbox.t : me.y - 24 * s, s);
+      fx.heart(me.x, me.bbox ? me.bbox.t : me.y - 17 * s, s);
       await wait(700, g);
       // It breaks it open.
       pulse(me, 'squash');
@@ -65,7 +65,7 @@ export default {
       fx.burst(h().x, h().y - 3 * s, s, [RED.S, RED.R, RED.P], 8, 7, 30, 340);
       await wait(350, g);
       // Six seeds, one by one.
-      const mouth = () => pointOf(me, [6, 11]);
+      const mouth = () => pointOf(me, [5, 8]);
       for (let i = 0; i < SEEDS; i++) {
         const from = { x: h().x + rand(-3, 3) * s, y: h().y - 3 * s };
         p.eyes = 'left';
@@ -81,7 +81,7 @@ export default {
       p.eyes = 'closed';
       await animate(700, g, t => { flower.grow = easeOut(t); });
       fx.burst(flower.x, me.y - 5 * s, s, PETALS, 6, 5, -4, 420);
-      fx.heart(me.x, me.bbox ? me.bbox.t : me.y - 24 * s, s);
+      fx.heart(me.x, me.bbox ? me.bbox.t : me.y - 17 * s, s);
       await wait(1100, g);
       p.eyes = 'center';
       await animate(500, g, t => { flower.grow = 1 - easeInOut(t); });

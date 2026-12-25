@@ -1,0 +1,375 @@
+{
+ "id": "pinocchio",
+ "name": "Pinocchio",
+ "group": "Classics",
+ "about": "The puppet from the old Italian book, carved from a talking log: a coat of flowered paper, shoes of bark and a cap of bread crumbs. He can't tell a fib without everybody seeing it, and he can't stop telling them. Birds find his nose very practical.",
+ "body": {
+  "kind": "art",
+  "art": [
+   "....CC.....",
+   "....CCb....",
+   "...CCCb....",
+   "...CCCCb...",
+   "..CCCCCb...",
+   "..CCCCCCb..",
+   ".CCCCCCCCb.",
+   ".hWWWWWWWh.",
+   ".WWWWWWWWw.",
+   ".WWWWNNWWw.",
+   ".WWWWNNWWw.",
+   ".rWWWNNNNNn",
+   "..WmmWWWw..",
+   "..RRRRRRR..",
+   "..PPPfPPP..",
+   "..PfPPPyP..",
+   "..PPPyPPf.."
+  ],
+  "palette": {
+   "C": "#CF9A57",
+   "b": "#A46E35",
+   "h": "#5B3722",
+   "W": "#EDC48F",
+   "w": "#CF9C62",
+   "N": "#DD8A50",
+   "n": "#B96F3C",
+   "r": "#EE8D70",
+   "m": "#8A4A2C",
+   "R": "#BFE3D9",
+   "P": "#6FBFAE",
+   "f": "#F2758F",
+   "y": "#F9D35E",
+   "j": "#A8713F",
+   "B": "#6A4830",
+   "M": "#6E2F22",
+   "D": "#8E8A92",
+   "d": "#F0A9A4",
+   "p": "#4D9C8D"
+  },
+  "main": "P",
+  "eyes": {
+   "style": "bead",
+   "at": [
+    [
+     2,
+     8
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "w": 2,
+   "h": 3,
+   "iris": "#2B1A12",
+   "white": "#FFFFFF"
+  },
+  "arms": {
+   "style": "block",
+   "row": 14,
+   "at": 2,
+   "width": 2,
+   "length": 5,
+   "sleeve": 2,
+   "art": [
+    "pP",
+    "pf",
+    "jj",
+    "WW",
+    "WW"
+   ]
+  },
+  "legs": {
+   "style": "block",
+   "cols": [
+    2,
+    6
+   ],
+   "width": 3,
+   "length": 4,
+   "footRows": 1,
+   "art": [
+    ".WW",
+    ".jj",
+    ".WW",
+    "BBB"
+   ],
+   "sideArt": [
+    "WW.",
+    "jj.",
+    "WW.",
+    "BBB"
+   ]
+  },
+  "head": {
+   "cols": [
+    1,
+    9
+   ],
+   "top": 6
+  },
+  "clothesRow": 13,
+  "side": {
+   "art": [
+    "...CC........",
+    "...CCb.......",
+    "..CCCb.......",
+    "..CCCCb......",
+    ".CCCCCb......",
+    ".CCCCCCCb....",
+    ".CCCCCCCCb...",
+    ".hhhWWWWWW...",
+    ".hhWWWWWWW...",
+    ".hWWWWWWWWW..",
+    ".WWWWWWWWWNNn",
+    ".wWWWWrWWW...",
+    "..wWWWWmm....",
+    "..RRRRRRR....",
+    "...PPfPPP....",
+    "...PfPPyP....",
+    "..PPPyPPfP..."
+   ],
+   "eyes": [
+    [
+     7,
+     8
+    ]
+   ],
+   "eye": {
+    "w": 2
+   },
+   "legs": [
+    3,
+    4
+   ],
+   "armCol": 4,
+   "back": {
+    "col": 2,
+    "rows": [
+     13,
+     16
+    ]
+   },
+   "head": {
+    "cols": [
+     1,
+     8
+    ],
+    "top": 6
+   },
+   "nose": [
+    12,
+    10
+   ],
+   "variants": {
+    "jaw": {
+     "art": [
+      "...CC........",
+      "...CCb.......",
+      "..CCCb.......",
+      "..CCCCb......",
+      ".CCCCCb......",
+      ".CCCCCCCb....",
+      ".CCCCCCCCb...",
+      ".hhhWWWWWW...",
+      ".hhWWWWWWW...",
+      ".hWWWWWWWWW..",
+      ".WWWWWWWWWNNn",
+      ".wWWWWrWWW...",
+      "..wWWWMMM....",
+      "..RRRRWWW....",
+      "...PPfPPP....",
+      "...PfPPyP....",
+      "..PPPyPPfP..."
+     ]
+    }
+   },
+   "hat": {
+    "head": {
+     "cols": [
+      0,
+      8
+     ],
+     "top": 7
+    }
+   }
+  },
+  "variants": {
+   "jaw": {
+    "art": [
+     "....CC.....",
+     "....CCb....",
+     "...CCCb....",
+     "...CCCCb...",
+     "..CCCCCb...",
+     "..CCCCCCb..",
+     ".CCCCCCCCb.",
+     ".hWWWWWWWh.",
+     ".WWWWWWWWw.",
+     ".WWWWNNWWw.",
+     ".WWWWNNWWw.",
+     ".rWWWNNNNNn",
+     "..WMMMMMw..",
+     "..RWWWWWR..",
+     "..PPPfPPP..",
+     "..PfPPPyP..",
+     "..PPPyPPf.."
+    ]
+   }
+  },
+  "paint": [
+   "P",
+   "p"
+  ],
+  "hat": {
+   "letters": [
+    "C",
+    "b"
+   ],
+   "head": {
+    "cols": [
+     1,
+     9
+    ],
+    "top": 7
+   }
+  }
+ },
+ "moves": {
+  "walk": "puppetwalk",
+  "no": [
+   "lean"
+  ],
+  "travel": [
+   "noseride"
+  ],
+  "attack": "nosepoke",
+  "sleep": "stringnap",
+  "idle": [
+   "fibs",
+   "birdnose"
+  ]
+ },
+ "outfits": [
+  "head"
+ ],
+ "skins": {
+  "donkey": {
+   "label": "Donkey",
+   "colors": {
+    "P": "#E05A4F",
+    "p": "#B93F37",
+    "f": "#FFFFFF",
+    "y": "#FFD257",
+    "R": "#FFF1C9"
+   },
+   "extra": {
+    "front": [
+     [
+      -1,
+      0,
+      [
+       "DD..",
+       "DdD.",
+       "DdD.",
+       ".DdD",
+       ".DdD",
+       "..DD"
+      ]
+     ],
+     [
+      8,
+      0,
+      [
+       "..DD",
+       ".DdD",
+       ".DdD",
+       "DdD.",
+       "DdD.",
+       "DD.."
+      ]
+     ]
+    ],
+    "side": [
+     [
+      0,
+      0,
+      [
+       "DD.",
+       "DdD",
+       "DdD",
+       "DdD",
+       ".DD",
+       ".DD"
+      ]
+     ],
+     [
+      6,
+      0,
+      [
+       ".DD",
+       "DdD",
+       "DdD",
+       "DdD",
+       "DD.",
+       "DD."
+      ]
+     ]
+    ]
+   }
+  },
+  "newspaper": {
+   "label": "Newspaper",
+   "colors": {
+    "P": "#EFEDE4",
+    "f": "#4B4A50",
+    "y": "#A7A49B",
+    "R": "#D3D0C6",
+    "C": "#F1EFE8",
+    "b": "#C9C6BB",
+    "j": "#C9C6BB",
+    "W": "#E6BE8A",
+    "w": "#C3925C",
+    "p": "#CFCCC1"
+   }
+  },
+  "engraving": {
+   "label": "Old engraving",
+   "colors": {
+    "P": "#D9CDB4",
+    "f": "#4A3B2C",
+    "y": "#8A7659",
+    "R": "#F7EFDD",
+    "C": "#EADFC8",
+    "b": "#A8967A",
+    "h": "#3A2D20",
+    "W": "#EBDFC6",
+    "w": "#C2B08F",
+    "N": "#D3C19F",
+    "n": "#6B5942",
+    "r": "#C9A98A",
+    "m": "#3A2D20",
+    "j": "#6B5942",
+    "B": "#3A2D20",
+    "p": "#B3A382"
+   }
+  },
+  "miracles": {
+   "label": "Green and gold",
+   "colors": {
+    "P": "#3E9C5B",
+    "f": "#FFD84A",
+    "y": "#FFF0A8",
+    "R": "#FFF6D2",
+    "C": "#F2C230",
+    "b": "#C48F17",
+    "N": "#FFD84A",
+    "n": "#C48F17",
+    "h": "#7A4B22",
+    "j": "#C48F17",
+    "B": "#7A4B22",
+    "p": "#2E7C46"
+   },
+   "fx": "sparkle"
+  }
+ }
+}

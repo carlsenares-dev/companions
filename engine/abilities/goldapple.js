@@ -17,7 +17,7 @@ const COLORS = { R: '#E23A3A', r: '#A81E2A', W: '#FFB0A8', l: '#7A4A22', G: '#5D
 const ROWS = ['..lG', 'RWRr', 'RRRr', '.Rr.'];
 const APPLE = sprite(ROWS.join('\n'), COLORS, -2, -2);              // its middle at (0, 0)
 const GOLDEN = APPLE.map(([c, r, col]) => [c, r, gilded(col)]);
-const MOUTH = [8.5, 10];         // his mouth in his front drawing
+const MOUTH = [4.5, 7];          // his mouth in his front drawing
 const BEFORE = -0.6, UP = -2;    // his arm held in front of him, and brought up to his mouth (radians, from hanging down)
 
 // The apple, in front of everyone, at (x, y); `gold` once his lips have touched it.
@@ -29,7 +29,7 @@ function appleProp(me) {
 }
 
 export default {
-  label: 'An apple turns to gold',
+  label: 'Golden apple',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;
@@ -75,14 +75,14 @@ export default {
       await animate(500, g, follow);
       glints(apple.x, apple.y, s, 3, 2);
       // ...and sighs.
-      p.swap = { q: 'B' };
+      p.swap = { m: 'M', M: 'm' };                       // (his mouth sinks)
       p.eyes = 'down';
       pulse(me, 'squash');
       fx.puff(m.x - 2 * s, m.y + s, s, '#F2F0EC');
       await say(g, 'Sigh...', 1300);
       // Over his shoulder it goes: clink.
       p.armR = 'up';
-      const a = { x: apple.x, y: apple.y }, land = { x: onSurface(me, me.x - 16 * s), y: me.y - s };
+      const a = { x: apple.x, y: apple.y }, land = { x: onSurface(me, me.x - 12 * s), y: me.y - s };
       await animate(520, g, t => { apple.x = lerp(a.x, land.x, t); apple.y = lerp(a.y, land.y, t) - 4 * 12 * s * t * (1 - t); });
       fx.burst(land.x, land.y, s, SPARKS, 6, 6, 20, 300);
       p.armR = 'side';

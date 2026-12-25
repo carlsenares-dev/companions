@@ -8,7 +8,7 @@ import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { jingle } from './jingle.js';
 
-const HIGH = 7;                  // how high it hops (its pixels)
+const HIGH = 5;                  // how high it hops (its pixels)
 
 async function click(g) {
   const me = g.me, p = me.pose, s = me.s;
@@ -34,7 +34,7 @@ async function click(g) {
 }
 
 export default {
-  label: 'Clicks its heels',
+  label: 'Clicks heels',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

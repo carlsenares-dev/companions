@@ -6,11 +6,12 @@
 
 import { env, rand, hash, animate, easeOut } from '../core.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import * as fx from '../particles.js';
 import { coinPx } from './goldcoin.js';
 import { SPARKS } from './gilded.js';
 
-export const HALF = 11, HIGH = 7;              // half its width at the ground and its height, full (its pixels)
+const HALF = 9, HIGH = 5;                      // half its width at the ground and its height, full (its pixels), at least
 const COIN = ['#FFD23F', '#FFE98A', '#FFD23F', '#D9A21E'];   // the coins' faces, row by row offset like scales
 const SHADE = '#B8841A', DEEP = '#9A6A12';
 
@@ -18,33 +19,41 @@ const SHADE = '#B8841A', DEEP = '#9A6A12';
 // (it would cover the words), nor on top of another companion.
 export const heapGoes = ledge => !!ledge?.geom() && !['text', 'caret', 'pill', 'top'].includes(ledge.kind);
 
-// The heap on `ledge` at screen x, in pixels of size s.
+// The heap on `ledge` at screen x, in pixels of size s: `half` its width and `high`, larger under a larger owner.
 export function heapProp(owner, ledge, x, s) {
   const q = ledge.geom();
-  const heap = { kind: 'coinHeap', owner, ledge, dx: q ? x - q.x1 : 0, x, y: q ? q.y : owner.y, s, level: 0, alpha: 1, seed: Math.floor(rand(1, 999)) };
+  const { bw, bh } = owner.shapes.normal, half = Math.max(HALF, Math.round(bw * 0.9 - 5)), high = Math.max(HIGH, Math.round(bh * 0.35));
+  const heap = { kind: 'coinHeap', redraw: 'drift', half, high, owner, ledge, dx: q ? x - q.x1 : 0, x, y: q ? q.y : owner.y, s, level: 0, alpha: 1, seed: Math.floor(rand(1, 999)) };
+  const rows = () => Math.round(heap.high * heap.level), wide = r => Math.round(heap.half * (0.45 + 0.55 * heap.level) * Math.sqrt(1 - (r / rows()) ** 2));
+  const glints = (c, r, now) => hash(c + 40, r + Math.floor(now / 130) * 3, heap.seed) < 0.012;
   heap.draw = now => {
-    const h = Math.round(HIGH * heap.level), half = HALF * (0.45 + 0.55 * heap.level), ctx = env.ctx;
+    const h = rows(), ctx = env.ctx;
     if (h <= 0) return;
-    const X = Math.round(heap.x - s / 2), Y = Math.round(heap.y), k = Math.floor(now / 130);
+    const X = Math.round(heap.x - s / 2), Y = Math.round(heap.y);
     for (let r = 0; r < h; r++) {                        // r rows up from the ground
-      const w = Math.round(half * Math.sqrt(1 - (r / h) ** 2));
+      const w = wide(r);
       for (let c = -w; c <= w; c++) {
-        const edge = Math.abs(c) >= w - (r < h - 1 ? 0 : 1), glint = hash(c + 40, r + k * 3, heap.seed) < 0.012;
-        ctx.fillStyle = glint ? '#FFFFFF' : r === 0 ? DEEP : edge ? SHADE : COIN[(((c + 2 * r) % 4) + 4) % 4];
+        const edge = Math.abs(c) >= w - (r < h - 1 ? 0 : 1);
+        ctx.fillStyle = glints(c, r, now) ? '#FFFFFF' : r === 0 ? DEEP : edge ? SHADE : COIN[(((c + 2 * r) % 4) + 4) % 4];
         ctx.fillRect(X + c * s, Y - (r + 1) * s, s, s);
       }
     }
   };
+  changesBy(heap, now => {
+    let shine = '';
+    for (let r = 0; r < rows(); r++) for (let c = -wide(r); c <= wide(r); c++) if (glints(c, r, now)) shine += `${c},${r} `;
+    return shine;
+  });
   props.add(heap);
   return heap;
 }
 
 // How high its top is over the ground now (screen pixels).
-export const topOf = heap => Math.round(HIGH * heap.level) * heap.s;
+export const topOf = heap => Math.round(heap.high * heap.level) * heap.s;
 
 // A coin falling onto it from `from` (a screen point), spinning, landing with a clink.
 function dropCoin(heap, from, ms) {
-  const s = heap.s, to = { x: heap.x + rand(-HALF * 0.6, HALF * 0.6) * s, y: heap.y - Math.max(1, topOf(heap) / s) * s }, T = ms / 1000;
+  const s = heap.s, to = { x: heap.x + rand(-heap.half * 0.6, heap.half * 0.6) * s, y: heap.y - Math.max(1, topOf(heap) / s) * s }, T = ms / 1000;
   const spin = Math.floor(rand(0, 4));
   fx.emit({ kind: 'sprite', art: coinPx(spin), x: from.x, y: from.y, vx: (to.x - from.x) / T, vy: 0, g: 2 * (to.y - from.y) / (T * T), life: ms, scale: s });
 }
@@ -74,7 +83,7 @@ export function splash(heap, n = 8) {
 // A glint or two over it.
 export function glitter(heap, n = 2) {
   const s = heap.s;
-  for (let i = 0; i < n; i++) fx.star(heap.x + rand(-HALF + 2, HALF - 2) * s, heap.y - rand(1, Math.max(2, topOf(heap) / s)) * s, rand(360, 520));
+  for (let i = 0; i < n; i++) fx.star(heap.x + rand(-heap.half + 2, heap.half - 2) * s, heap.y - rand(1, Math.max(2, topOf(heap) / s)) * s, rand(360, 520));
 }
 
 // It sinks back into the ground in a twinkle of gold and is gone.

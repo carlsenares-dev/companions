@@ -16,7 +16,7 @@ const { build } = await import('../maker/plans/player.js');
 const { normalize, readSkin } = await import('../maker/skin/read.js');
 const { TEST_SKINS } = await import('./skin/test-skins.mjs');
 const player = id => ({ id: `skin-${id}`, name: id, ...applyPlan(build(readSkin(normalize(TEST_SKINS[id].draw()))).design) });
-const designs = Object.fromEntries(await Promise.all(['hamster', 'snail', 'easter-bunny'].map(async id =>
+const designs = Object.fromEntries(await Promise.all(['hamster', 'snail', 'easter-bunny', 'duo'].map(async id =>
   [id, JSON.parse(await readFile(new URL(`../companions/${id}/design.json`, import.meta.url)))])));
 await loadAbilities({ ...designs, player: player('courier') });
 
@@ -35,6 +35,8 @@ test('recorder transforms offscreen ink, clips, and ignores transparent pixels',
   assert.throws(() => { ctx.shadowBlur = 10; }, TypeError);
   ctx.reset(); ctx.beginPath(); ctx.ellipse(0, 0, 10, 2, Math.PI/2); ctx.fill();
   assert.deepEqual(ctx.bounds.map(Math.round), [-2, -10, 2, 10]);
+  ctx.reset(); ctx.beginPath(); ctx.arc(20, 30, 5, 0, 2 * Math.PI); ctx.clip(); ctx.fillRect(0, 0, 100, 100);
+  assert.deepEqual(ctx.bounds.map(Math.round), [15, 25, 25, 35], 'a round clip counts as its box');
 });
 
 test('recorder measures lines with their width, and recoloring adds nothing', () => {
@@ -153,8 +155,14 @@ test('real drawings include runaway wheel, cloud and jumping body; recordings re
   assert.equal(normal[0], 28);
   assert.ok(runaway[0] > normal[0], 'rotated body counts above the wheel');
   assert.deepEqual(await recordIdle(designs.hamster, 'hamsterwheel', { seed: 2 }), runaway);
-  assert.ok((await recordIdle(designs.snail, 'rainshower'))[0] >= 30, 'cloud prop counts');
-  assert.ok((await recordIdle(designs['easter-bunny'], 'binky'))[0] > 25, 'jumping body counts');
+  assert.ok((await recordIdle(designs.snail, 'rainshower'))[0] >= 25, 'cloud prop counts');
+  assert.ok((await recordIdle(designs['easter-bunny'], 'binky'))[0] > 18, 'jumping body counts');
+});
+
+test('a sign is measured as small as the companion, though on a small screen size it stays readable', async () => {
+  // The number of days over its head. (A fixed number, not the table's own: a table measured wrongly would agree with itself.)
+  const [up] = await recordIdle(designs.duo, 'streak', { seed: 1, s: 1 });
+  assert.ok(up <= 32, `${up} at 1`);
 });
 
 test('high drifting particles do not enlarge the idle envelope', async () => {

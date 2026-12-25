@@ -9,9 +9,11 @@ import { clockNow } from '../clock.js';
 import { wait, animate, easeInOut, easeOut } from '../core.js';
 import { setShape, pointOf } from '../companion.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { groundLift } from './roll.js';
+import { ownPart } from './anybody.js';
 
 const BREATH = 2600;                 // ms from one breath out to the next
 const BUBBLE = ['#7CC8F2', '#CFEFFF', '#FFFFFF'];   // its rim, its film, its shine
@@ -27,8 +29,12 @@ export function bodyPoint(me, cell) {
   return { x: X + dx * cos - dy * sin, y: py + dx * sin + dy * cos };
 }
 
-// Its nose, from its side view (or the middle of its face).
-const noseOf = me => me.design.body.side?.nose || [me.design.body.side?.art[0].length - 1 || 0, Math.round(me.shape.bh / 2)];
+// Its nose, from its side view (or the middle of the front of its face; a drawing without a side view isn't
+// turned to the other side when it faces left, unless it's one that "faces" right, so there the front is its first column).
+const noseOf = me => {
+  const { side } = me.design.body;
+  return ownPart(side, 'nose') || [side ? side.art[0].length - 1 : me.face < 0 && !ownPart(me.design.body, 'faces') ? 0 : me.design.body.art?.[0].length - 1 || 0, Math.round(me.shape.bh / 2)];
+};
 
 // Down onto its back, side-on: a smooth quarter turn (its face to the sky), its lowest side on the
 // ground. ms: how long it takes.
@@ -75,15 +81,16 @@ function bubblePx(r) {
 
 const naps = new WeakMap();
 export function snoreBubble(me) {
+  const sizeAt = now => 0.6 + 2.6 * Math.max(0, Math.sin(((now - bubble.t0) % BREATH) / BREATH * Math.PI * 2 - 0.4));
   const bubble = { kind: 'bubble', owner: me, drawFront(now) {
     if (!me.sleeping || me.alpha <= 0) return;
-    const k = ((now - bubble.t0) % BREATH) / BREATH, swell = Math.max(0, Math.sin(k * Math.PI * 2 - 0.4));
-    const r = 0.6 + 2.6 * swell, nose = bodyPoint(me, noseOf(me)), s = me.s;
+    const r = sizeAt(now), nose = bodyPoint(me, noseOf(me)), s = me.s;
     if (r < 0.8) return;
     // Out of the nose, away from the face: up while it lies on its back.
     const up = -Math.cos(me.rot), side = Math.sin(me.rot) * -1;
     blit(bubblePx(r), nose.x + side * (r + 0.5) * s - s / 2, nose.y + up * (r + 0.5) * s - s / 2, s, now, null);
   }, t0: clockNow() };
+  changesBy(bubble, now => (sizeAt(now) < 0.8 ? 0 : now));
   props.add(bubble);
   naps.set(me, bubble);
   return bubble;

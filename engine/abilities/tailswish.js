@@ -8,11 +8,11 @@ import { killMite, miteTo, standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { knockFlying } from './knockback.js';
 
-const REAR = 4;                  // where the pest is in reach of the tuft, her pixels behind her back end
+const REAR = 3;                  // where the pest is in reach of the tuft, her pixels behind her back end
 const WHIP = ['#FFFFFF', '#E2D8D2'];
 
 export default {
-  label: 'Swishes it off with her tail',
+  label: 'Tail flick',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);
@@ -33,7 +33,7 @@ export default {
       await wait(90, g);
       // ...and round like a whip.
       await animate(110, g, t => { p.tail = lerp(2.3, 0.75, t * t); me.rot = dir * 0.05 * (1 - t); });
-      const tip = { x: me.x + dir * (me.shapes.side.bw / 2 + REAR) * s, y: me.y - 4 * s };
+      const tip = { x: me.x + dir * (me.shapes.side.bw / 2 + REAR) * s, y: me.y - 3 * s };
       fx.burst(tip.x, tip.y, s, WHIP, 7, 12, 0, 260);
       flying = knockFlying(g, mite, dir, { far: 22, high: 13, ms: 680 });
       flying.catch(() => {});                               // awaited below

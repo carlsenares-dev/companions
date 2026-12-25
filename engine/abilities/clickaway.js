@@ -1,7 +1,7 @@
 // Dealing with pests the way a pointer deals with things (Cursor): it points its tip at the pest
 // and clicks it away (a click ring, and it flips over), double-clicks it open (two rings, and it
-// pops), or grabs it and drags it into the recycle bin: a little bin pops up beside it (or, with
-// Binny the recycle bin close by, into Binny), in it goes, the lid shuts and the bin is gone. In a
+// pops), or grabs it and drags it into the bin: a little one pops up beside it (or, with
+// Binny the waste-paper basket close by, into Binny), in it goes, the lid shuts and the bin is gone. In a
 // duel each is a blow; dragged into the bin, the other is gone a moment and pops back out.
 
 import { wait, animate, lerp, clamp, weighted } from '../core.js';
@@ -64,7 +64,7 @@ async function doubleClick(g, mite) {
   } finally { await unaim(g).catch(() => {}); }
 }
 
-// A little recycle bin, 7 by 9 of its pixels, its lid open or shut.
+// A little bin, 7 by 9 of its pixels, its lid open or shut.
 const BIN = { B: '#7FA2C8', b: '#5D7FA6', L: '#A9C3DE', l: '#8DAACB', D: '#3E5677' };
 const binArt = open => [
   ...(open ? ['L......', '.lL....', '..lL...'] : ['.......', 'LLLLLLL', 'lllllll']),
@@ -129,13 +129,13 @@ async function intoTheBin(g, mite) {
 }
 
 const MOVES = [
-  { id: 'click', move: { label: 'Clicks it away', attack: click }, near: 3, duel: 2 },
-  { id: 'double', move: { label: 'Double-clicks it', attack: doubleClick }, near: 2, duel: 1.5 },
-  { id: 'bin', move: { label: 'Drags it into the bin', attack: intoTheBin }, near: 1.5, duel: 1 },
+  { id: 'click', move: { label: 'Click', attack: click }, near: 3, duel: 2 },
+  { id: 'double', move: { label: 'Double click', attack: doubleClick }, near: 2, duel: 1.5 },
+  { id: 'bin', move: { label: 'Drag to bin', attack: intoTheBin }, near: 1.5, duel: 1 },
 ];
 
 export default {
-  label: 'Clicks pests away',
+  label: 'Mouse clicks',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),
   async attack(g, mite) {

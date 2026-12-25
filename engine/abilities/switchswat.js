@@ -16,7 +16,7 @@ import { clank } from './chainrattle.js';
 const RAISED = 3.3;              // his arm up over his head, a little back (radians out from hanging, forward)
 const WOUND = 3.6;               // ... drawn back for the swat
 const DOWN = 0.95;               // ... and swung down in front of him
-const HIT = 12;                  // where the swat comes down, in front of his middle (his pixels)
+const HIT = 9;                   // where the swat comes down, in front of his middle (his pixels)
 const STREAK = ['#FFFFFF', '#F4F1EA', '#E0DCD4'];
 
 // His arm turned `out`, the switches pointing on along it.
@@ -30,7 +30,7 @@ function twigs(me, x, y, dir) {
 }
 
 export default {
-  label: 'Swats with his switches',
+  label: 'Stick hit',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, reach = reachOf(itemPx(me, 'rute'));
     setShape(me, 'side', 'side', dir);

@@ -4,10 +4,9 @@
 // floor it stays on its feet.
 
 import { wait } from '../core.js';
-import { applyRest, pointOf } from '../companion.js';
+import { pointOf, sitsToSleep } from '../companion.js';
 import { sprite, blit } from '../pixels.js';
 import { props } from '../stage.js';
-import { FLOOR } from '../world.js';
 import * as fx from '../particles.js';
 
 // A status dot in a dark ring, 5 pixels across: the moon, and online.
@@ -30,7 +29,7 @@ DGGGD
 // Its status on its bottom corner (the right one, as you look at it), drawn in front of everyone
 // on every frame while it's there; status.art says which.
 function showStatus(me, art) {
-  const status = { kind: 'status', owner: me, art, drawFront(now) {
+  const status = { kind: 'status', redraw: 'still', owner: me, art, drawFront(now) {
     const body = me.design.body, at = pointOf(me, [body.art[0].length - 1.5, body.art.length - 1.5]), k = Math.max(1, Math.round(me.s * 0.8));
     blit(status.art, at.x - k / 2, at.y - k / 2, k, now, null);
   } };
@@ -40,11 +39,11 @@ function showStatus(me, art) {
 const statusOf = me => [...props].find(p => p.kind === 'status' && p.owner === me);
 
 export default {
-  label: 'Goes idle',
+  label: 'Idle status',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       me.pose.eyes = 'closed';
       await wait(250, g);
       showStatus(me, IDLE);                                    // the moon comes up before the z's

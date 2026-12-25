@@ -26,17 +26,24 @@ import { jingle } from './jingle.js';
 const AGAIN = 120000;            // on its own, at most one visit in this long (ms)
 const STACK = 2;                 // presents it brings
 
-// Where the k-th present of the stack in its arms stands (its bottom middle): on its hand held out in
-// front, side-on, or before its belly, facing you; the top one wobbles a little as it goes.
+// Where the k-th present of the stack in its arms stands (its bottom middle): held out in front of it,
+// side-on, clear of its face; the top one wobbles a little as it goes.
 function stackAt(me, k) {
-  const s = me.s, side = me.view === 'side', h = handPoint(me, 'R');
-  const wobble = k && me.moving ? Math.round(Math.sin(clockNow() / 150) * 0.6) * s : 0;
-  return { x: (side ? h.x + me.face * s : me.x) + wobble, y: (side ? h.y : me.y - 6 * s) - k * 5 * s };
+  const s = me.s, wobble = k && me.moving ? Math.round(Math.sin(clockNow() / 150) * 0.6) * s : 0;
+  return { x: handPoint(me, 'R').x + me.face * 5 * s + wobble, y: me.y - (2 + k * 5) * s };
+}
+
+// Side-on, its arms held out toward `o`.
+function holdOut(me, o) {
+  setShape(me, 'side', 'side', Math.sign(o.x - me.x) || 1);
+  me.pose.armR = 'forward';
 }
 
 // The presents popping up into its arms, one after the other, with a twinkle.
-async function loadUp(g) {
+async function loadUp(g, o) {
   const me = g.me, stack = [];
+  holdOut(me, o);
+  await wait(200, g);
   for (let k = 0; k < STACK; k++) {
     const box = presentProp(me, { held: () => stackAt(me, k) });
     stack.push(box);
@@ -53,13 +60,14 @@ export async function fillSack(gE, gS) {
   let stack = [];
   try {
     // Loaded up, if it can walk over to him, it goes to the side it comes from (or the other, for room).
-    if (E.anchor && S.anchor && baseOf(E.anchor) === baseOf(S.anchor)) { setShape(E, 'normal', 'front'); stack = await loadUp(gE); E.carry = true; }
-    const gap = Math.ceil((S.shapes.normal.bw + E.shapes.normal.bw) / 2 + 5);
+    if (E.anchor && S.anchor && baseOf(E.anchor) === baseOf(S.anchor)) { stack = await loadUp(gE, S); E.carry = true; }
+    const gap = Math.ceil((S.shapes.normal.bw + E.shapes.side.bw) / 2 + 8);
     let side = await comeBeside(gE, gS, gap);
     E.carry = false;
     if (!side) side = -(await comeBeside(gS, gE, gap));   // (or he comes over)
     if (!side) return;
-    if (!stack.length) stack = await loadUp(gE);
+    if (stack.length) holdOut(E, S);
+    else stack = await loadUp(gE, S);
     // Santa holds his sack open toward it (his back to it, on his right).
     S.pose.grip = EMPTY;                                  // (whatever he carries, put away)
     if (side > 0) { setShape(S, 'side', 'side', -1); await wait(300, gS); }
@@ -67,12 +75,11 @@ export async function fillSack(gE, gS) {
     E.pose.eyes = side > 0 ? 'left' : 'right';
     await wait(300, gE);
     // In they go, one after the other, from the top.
-    const arm = side > 0 ? 'armL' : 'armR';
     while (stack.length) {
       const box = stack.pop();
-      E.pose[arm] = 'up';
+      E.pose.armR = 'up';
       await wait(160, gE);
-      E.pose[arm] = 'hold';
+      E.pose.armR = 'hold';
       await arc(gE, box, presentAt(box), () => sackPoint(S), 460, 9);
       props.delete(box);
       const q = sackPoint(S);
@@ -80,18 +87,18 @@ export async function fillSack(gE, gS) {
       fx.burst(q.x, q.y, s, ['#FFFFFF', '#FFE27A'], 5, 6, 0, 260);
       pulse(S, side > 0 ? 'sideSquash' : 'squash');
       jingle(E);
-      E.pose[arm] = 'side';
+      E.pose.armR = stack.length ? 'forward' : 'side';
       await wait(240, gE);
     }
     // Ho ho ho! He turns round, laughing, and the elf cheers.
     S.pose.armL = 'side';
-    setShape(S, 'normal', 'front');
+    setShape(S, 'normal', 'front'); setShape(E, 'normal', 'front');
     await wait(260, gS);
     Object.assign(S.pose, { variant: 'laugh', eyes: 'closed' });
     Object.assign(E.pose, { variant: 'cheer', eyes: 'closed', armL: 'up', armR: 'up' });
     const laugh = say(gS, 'Ho ho ho!', 1100);
     laugh.catch(() => {});
-    fx.heart((S.x + E.x) / 2, Math.min(S.y, E.y) - 24 * s, s);
+    fx.heart((S.x + E.x) / 2, Math.min(S.y, E.y) - 19 * s, s);
     jingle(E, 2);
     await happyHop(gE, 1);
     Object.assign(E.pose, { armL: 'side', armR: 'side' });

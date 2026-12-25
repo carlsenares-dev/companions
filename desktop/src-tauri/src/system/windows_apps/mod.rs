@@ -12,8 +12,8 @@
 //! web engines' windows (Firefox, Thunderbird, old MSHTML views) not at all.
 //!
 //! Web pages (Chromium's: Chrome, Edge, Electron, CEF, WebView2) are told apart before any UI
-//! Automation call (`controls::Web`) and never read, unless the user switched that program's page
-//! on: then only while its window is the one in front, only its visible part, on change and at
+//! Automation call (`controls::Web`) and read until the user switches that program's page off:
+//! only while its window is the one in front, only its visible part, on change and at
 //! most once a second, never while it scrolls (`page.rs`, `spots::page_step`). Its spots are kept
 //! apart (`Found::pages`), so they are gone from the very next snapshot when the window goes
 //! behind another or the page is switched off; no call goes into the page from then on.
@@ -26,9 +26,10 @@
 //! - `uia.rs`: the automation object, elements as cached, visible lines, programs.
 //! - `controls.rs`: what each control is for the shared rules (`spots::window_spots`: fields and
 //!   every other free edge); a browser's own controls; web content.
-//! - `page.rs`: a web page's visible part, when switched on.
+//! - `page.rs`: a web page's visible part, while it is on.
 //! - `icons.rs`: desktop icons. `taskbar.rs`: the taskbar's search box.
 //! - `exe_icon.rs`: a program's own icon, for the settings window's list of apps.
+//! - `start_menu.rs`: the installed apps and their icons, for the settings window. (Nothing of the finder's.)
 //!
 //! Spots on a window are kept relative to where the window was when they were found, so they
 //! move with it at once (`Apps::place`); a window that changes size is looked at again.
@@ -37,10 +38,12 @@ mod controls;
 mod exe_icon;
 mod icons;
 mod page;
+mod start_menu;
 mod taskbar;
 mod uia;
 
 pub use self::exe_icon::app_icon;
+pub use self::start_menu::{installed_apps, installed_icon};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -55,10 +58,10 @@ use ::windows::Win32::UI::Accessibility::{
 
 use super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, AppsControl, Cadence, Find,
-    PageStep, Part, Scroll, SpotRules,
+    Measure, PageStep, Part, Scroll, SpotRules,
 };
 use super::windows::DpiScope;
-use super::{AppParts, AppWindow, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
+use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
 use self::uia::{app_pid, collect, hwnd, image_path, visible_lines, El, Program, Programs, Uia};
 
@@ -215,7 +218,7 @@ impl Apps {
 fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRules) -> Vec<Spot> {
     let mut out = Vec::new();
     for w in &snapshot.windows {
-        let page = found.pages.get(&w.id).filter(|p| front == Some(w.id) && rules.page_on(&p.app)).map(|p| &p.placed);
+        let page = found.pages.get(&w.id).filter(|p| front == Some(w.id) && rules.page_on(&p.app, Engine::Chromium)).map(|p| &p.placed);
         let Some(p) = page.or_else(|| found.windows.get(&w.id)) else { continue };
         if p.at.width() != w.bounds.width() || p.at.height() != w.bounds.height() {
             continue;
@@ -459,8 +462,10 @@ struct Looker {
     out_of_reach: usize,
     /// Whether the last wake-up was told not to look.
     off: bool,
-    /// The user's switches as last followed.
+    /// The user's switches as last followed, and the smallest size on screen, which places
+    /// inside windows are measured with.
     rules: SpotRules,
+    size: f64,
     stats: Stats,
     stats_since: Instant,
 }
@@ -479,6 +484,7 @@ impl Looker {
             parts,
             control,
             rules: SpotRules::default(),
+            size: DEFAULT_SIZE,
             seen: HashMap::new(),
             desktop: Vec::new(),
             desktop_looked: None,
@@ -517,6 +523,7 @@ impl Looker {
             // The user's switches first, also while nothing is looked at: what they switched off
             // is gone from the next snapshot.
             self.follow(self.control.rules());
+            self.measure_with(self.control.size());
             // Nothing is looked at while nobody watches or everything is switched off; coming
             // back, everything is looked at afresh (windows may have changed meanwhile).
             match Cadence::at(self.control.pace()).filter(|_| !self.rules.nowhere()) {
@@ -570,9 +577,23 @@ impl Looker {
         for s in self.seen.values_mut() {
             if !rules.app_on(&s.app.exe) {
                 park(s);
-            } else if !rules.page_on(&s.app.exe) {
+            } else if !rules.page_on(&s.app.exe, Engine::Chromium) {
                 // Its page switched off: no call goes into it from now on.
                 s.page = None;
+            }
+        }
+    }
+
+    /// A smaller or larger companion is the smallest on screen now: every window is measured
+    /// afresh when its turn comes, and keeps what it has until then.
+    fn measure_with(&mut self, size: f64) {
+        if std::mem::replace(&mut self.size, size) == size {
+            return;
+        }
+        for s in self.seen.values_mut() {
+            s.looked = None;
+            if let Some(p) = s.page.as_mut() {
+                p.read = None;
             }
         }
     }
@@ -713,7 +734,7 @@ impl Looker {
     /// `spots::page_step` says; otherwise forgotten, with no call into it.
     unsafe fn page(&mut self, w: &AppWindow, front: bool, now: Instant, cadence: &Cadence) {
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
-        let on = front && seen.web == Some(Web::Chromium) && self.rules.page_on(&seen.app.exe);
+        let on = front && seen.web == Some(Web::Chromium) && self.rules.page_on(&seen.app.exe, Engine::Chromium);
         if !on {
             seen.page = None;
             return;
@@ -737,7 +758,8 @@ impl Looker {
     /// with the browser's own controls if it is one.
     unsafe fn read_page(&mut self, w: &AppWindow, now: Instant, cadence: &Cadence) {
         let t0 = Instant::now();
-        let (find, s) = (Find { fields: self.parts.controls, edges: self.parts.edges }, unit_of(&w.bounds));
+        let find = Find { fields: self.parts.controls, edges: self.parts.edges, by_hand: true };
+        let measure = Measure { unit: unit_of(&w.bounds) / DEFAULT_SIZE, size: self.size };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
         let Some(page) = seen.page.as_mut() else { return };
         page.read = Some(now);
@@ -767,10 +789,10 @@ impl Looker {
                     // A browser's own controls from its last look, where the window is now.
                     let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
                     let own: Vec<Part> = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
-                    let parts = join_page(&own, &controls::parts(&read.els));
+                    let parts = join_page(&own, &controls::parts(&read.els), 0);
                     // The same ids as the window's own spots (a browser's address bar keeps its
                     // id, so a companion standing there stays when the page comes and goes).
-                    page.spots = Some(window_spots(&parts, &w.bounds, s, (&seen.app.exe, &seen.app.name), find));
+                    page.spots = Some(window_spots(&parts, &w.bounds, measure, (&seen.app.exe, &seen.app.name), find));
                     page.at = w.bounds;
                     (page.elements, page.capped) = (read.els.len(), read.capped);
                 }
@@ -810,7 +832,7 @@ impl Looker {
             }
         } else {
             let web = controls::web_class(&w.class).max(controls::web_inside(hwnd(w.id)));
-            let web = web.or_else(|| controls::runs_webview(w.pid).then_some(Web::Chromium));
+            let web = web.or_else(|| controls::runs_webview(app_pid(w)).then_some(Web::Chromium));
             if let Some(web) = web {
                 self.web_found(w.id, web);
                 return;
@@ -828,6 +850,7 @@ impl Looker {
         let took = t0.elapsed();
         self.count(took, result.is_err());
         let (parts, s) = (self.parts, unit_of(&w.bounds));
+        let measure = Measure { unit: s / DEFAULT_SIZE, size: self.size };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
         // A window's first look is often slow (it is still opening, and the connection to its
         // program is made): only later ones count as slow.
@@ -869,9 +892,9 @@ impl Looker {
         }
         // Fields, and every other free edge, but not in a browser: its page isn't read here, so
         // what lies under its toolbar is unknown (with its page read, `read_page` finds them).
-        let find = Find { fields: parts.controls, edges: parts.edges && !browser };
+        let find = Find { fields: parts.controls, edges: parts.edges && !browser, by_hand: true };
         let own = controls::parts(&els);
-        seen.controls = if find.fields || find.edges { window_spots(&own, &w.bounds, s, (&seen.app.exe, &seen.app.name), find) } else { Vec::new() };
+        seen.controls = if find.fields || find.edges { window_spots(&own, &w.bounds, measure, (&seen.app.exe, &seen.app.name), find) } else { Vec::new() };
         if browser {
             seen.browser = true;
             seen.own = own;
@@ -970,7 +993,7 @@ impl Looker {
         for w in &snapshot.windows {
             let Some(seen) = self.seen.get(&w.id) else { continue };
             if seen.web == Some(Web::Chromium) {
-                web.push(WebWindow { id: w.id, app: seen.app.exe.clone(), app_name: seen.app.name.clone(), browser: seen.browser, front: false });
+                web.push(WebWindow { id: w.id, app: seen.app.exe.clone(), app_name: seen.app.name.clone(), engine: Engine::Chromium, browser: seen.browser, front: false });
             }
             let on = |s: &Spot| Spot { on: On::Window(w.id), ..s.clone() };
             if let Some((at, spots)) = seen.page.as_ref().and_then(|p| Some((p.at, p.spots.as_ref()?))) {
@@ -1114,6 +1137,7 @@ mod tests {
             bar: None,
             line: None,
             stand_only: false,
+            by_hand: false,
             weight: 1.0,
             app: app.into(),
             app_name: "A".into(),
@@ -1130,7 +1154,7 @@ mod tests {
     }
 
     #[test]
-    fn a_page_shows_only_while_switched_on_and_its_window_is_in_front() {
+    fn a_page_shows_only_while_it_is_on_and_its_window_is_in_front() {
         let win = |id: u64, z: u32, left: i32| AppWindow { id, pid: id as u32, owner: "x.exe".into(), class: String::new(), bounds: Rect::new(left, 0, left + 800, 600), z };
         // Chrome (window 1): its address bar alone, or with its page read the address bar and a
         // picture on the page. Discord (window 2): only its page.
@@ -1145,9 +1169,9 @@ mod tests {
         // Discord moved since it was read: its spots move with it.
         let snapshot = Snapshot { windows: vec![win(2, 2, 100), win(1, 1, 0)], ..Snapshot::default() };
         let ids = |front: Option<u64>, rules: &SpotRules| placed(&found, &snapshot, front, rules).into_iter().map(|s| (s.id, s.x1)).collect::<Vec<_>>();
-        let on = SpotRules::default().with_pages(["discord.exe", "chrome.exe"]);
+        let (on, off) = (SpotRules::default(), SpotRules::default().with_pages_off(["discord.exe", "chrome.exe"]));
         // Pages off: Chrome's address bar only, whatever is in front.
-        assert_eq!(ids(Some(2), &SpotRules::default()), [("field1".to_string(), 10)]);
+        assert_eq!(ids(Some(2), &off), [("field1".to_string(), 10)]);
         // Discord in front, its page on: its page's spots (moved with it), Chrome's own.
         assert_eq!(ids(Some(2), &on), [("fieldc".to_string(), 110), ("field1".to_string(), 10)]);
         // Chrome in front: its spots with its page, in place of its own (its address bar's the

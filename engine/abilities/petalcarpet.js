@@ -15,7 +15,7 @@ import * as fx from '../particles.js';
 import { bloomOf, petals, petalsOf } from './blossoms.js';
 import { hurried } from './souls.js';
 
-const W = 9;                 // the carpet, her pixels either side of the middle
+const W = 8;                 // the carpet, her pixels either side of the middle
 const SPEED = 70;            // how fast it flies, her pixels per second
 const HIGH = 14;             // how far over the higher end the arc goes, her pixels
 
@@ -40,7 +40,7 @@ function carpetProp(me) {
 }
 
 export default {
-  label: 'A carpet of flowers carries her',
+  label: 'Flower carpet',
   async travel(spot, g0) {
     const g = hurried(g0), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -6,22 +6,20 @@
 
 import { clockNow } from '../clock.js';
 import { wait, rand, chance } from '../core.js';
-import { applyRest, setShape } from '../companion.js';
-import { FLOOR } from '../world.js';
+import { setShape, sitsToSleep } from '../companion.js';
 import * as fx from '../particles.js';
 
 const DREAM = [2500, 6500];       // ms between twitches while it sleeps
 const TWITCH = 240;               // ms an antenna stays up when it twitches
 
 export default {
-  label: 'Dozes off, antennae drooping',
+  label: 'Antenna nap',
   sleep: {
     // Its z's rise from above its head, a little to the side.
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 18 * me.s) + 3 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
-      else setShape(me, 'normal', 'front');
+      if (!sitsToSleep(me)) setShape(me, 'normal', 'front');
       p.eyes = 'closed';
       await wait(350, g);
       p.variant = 'droop';

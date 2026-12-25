@@ -45,9 +45,9 @@ const DOWN = [
   '.v...PPp..',
   '.....S.S..',
 ];
-const BOW = [[10, 2, 'g'], [11, 3, 'G'], [11, 4, 'G'], [11, 5, 'G'], [11, 6, 'G'], [11, 7, 'G'], [11, 8, 'G'], [10, 9, 'g']];
-const STRING = [3, 4, 5, 6, 7, 8].map(r => [10, r, 't']);
-const ARROW = [[8, 6, 'W'], [9, 6, 'g'], [10, 6, 'G'], [11, 6, 'G'], [12, 6, 'G'], [13, 5, 'P'], [13, 7, 'P'], [13, 6, 'p'], [14, 6, 'P']];
+const BOW = [[10, 4, 'g'], [11, 5, 'G'], [11, 6, 'G'], [11, 7, 'G'], [10, 8, 'g']];
+const STRING = [5, 6, 7].map(r => [10, r, 't']);
+const ARROW = [[8, 6, 'W'], [9, 6, 'g'], [10, 6, 'G'], [11, 6, 'G'], [12, 5, 'P'], [12, 7, 'P'], [12, 6, 'p'], [13, 6, 'P']];
 const cells = rows => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, ch]])));
 const LOOKS = Object.fromEntries(Object.entries({
   up: [...cells(UP), ...BOW, ...STRING], down: [...cells(DOWN), ...BOW, ...STRING], aim: [...cells(UP), ...BOW, ...ARROW], loose: [...cells(UP), ...BOW, ...STRING],
@@ -85,8 +85,8 @@ export async function flyEros(g, o, to, ms, { lift = 0, fn = () => {} } = {}) {
 // shaft, white fletching.
 function arrowPx(me) {
   const shaft = [];
-  for (let r = 3; r <= 7; r++) shaft.push([0, r, r === 7 ? COLORS.g : COLORS.G]);
-  const fletch = [[-1, 7, COLORS.W], [1, 7, COLORS.W], [-1, 8, COLORS.w], [1, 8, COLORS.w]];
+  for (let r = 3; r <= 5; r++) shaft.push([0, r, r === 5 ? COLORS.g : COLORS.G]);
+  const fletch = [[-1, 5, COLORS.W], [1, 5, COLORS.W], [-1, 6, COLORS.w], [1, 6, COLORS.w]];
   const head = heartPx(0, [COLORS.W, loveOf(me)[2], loveOf(me)[3]]).map(([c, r, t]) => [c, 1 - r, t]);
   return [...head, ...shaft, ...fletch];
 }
@@ -120,7 +120,7 @@ export async function shoot(g, o, at) {
 const skyBy = (me, side) => ({ x: me.x + side * rand(60, 80) * me.s, y: Math.max(-20 * me.s, me.y - rand(70, 90) * me.s) });
 
 export default {
-  label: 'Eros and his arrow',
+  label: 'Love arrow',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
@@ -133,7 +133,7 @@ export default {
       // She raises her hand and calls him: he comes fluttering down out of the sky.
       Object.assign(p, { armR: 'up', eyes: 'up' });
       eros = erosProp(me, { ...skyBy(me, -dir), dir });
-      const hover = () => ({ x: me.x + dir * 7 * s, y: me.y - 27 * s });
+      const hover = () => ({ x: me.x + dir * 7 * s, y: me.y - 23 * s });
       await flyEros(g, eros, hover, 1300, { lift: -8 });
       eros.bob = 0.6;
       // She points it out to him...

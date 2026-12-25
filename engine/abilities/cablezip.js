@@ -100,7 +100,7 @@ async function zip(spot, g) {
 }
 
 export default {
-  label: 'Zips along a cable',
+  label: 'Cable ride',
   goes: (me, spot) => tripLength(me, spot) >= SHORT,
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);

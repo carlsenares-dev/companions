@@ -13,10 +13,10 @@ import { turnTo } from './jump.js';
 import { bloomProp, blossomOf, PETALS } from './beebloom.js';
 
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
-const UP = 17, IN = 9;               // how high she hovers over the flower, and how high she is in it (her pixels)
+const UP = 16, IN = 8;               // how high she hovers over the flower, and how high she is in it (her pixels)
 
 export default {
-  label: 'Dives into a flower and sneezes',
+  label: 'Flower dive',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -60,7 +60,7 @@ export default {
       p.variant = null;
       pulse(me, 'squash');
       for (let i = 0; i < 26; i++) {
-        fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - me.jump - rand(6, 14) * s, vx: rand(-30, 30) * s, vy: rand(-22, 6) * s, g: 34 * s, life: rand(500, 900), size: rand(0.45, 0.8), color: pick(POLLEN), fade: 1 });
+        fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - me.jump - rand(5, 12) * s, vx: rand(-30, 30) * s, vy: rand(-22, 6) * s, g: 34 * s, life: rand(500, 900), size: rand(0.45, 0.8), color: pick(POLLEN), fade: 1 });
       }
       await animate(260, g, t => { me.rot = -0.08 + 0.2 * Math.sin(t * Math.PI); me.jump = (UP + 2 - 4 * Math.sin(t * Math.PI)) * s; });
       me.rot = 0;

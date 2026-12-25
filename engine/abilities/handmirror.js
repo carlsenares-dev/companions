@@ -16,7 +16,7 @@ const UP = 1.95, TILT = 0.85;   // her arm's turn up from hanging, and the mirro
 const GLASS = 4;             // from her fist to the middle of the glass (its pixels)
 
 export default {
-  label: 'Admires herself in her mirror',
+  label: 'Looks in mirror',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (me.anchor?.rest === 'lean') return;
@@ -25,7 +25,7 @@ export default {
     const a0 = carryAngle(me), glass = () => along(me, fist(me), gripAngle(me), GLASS);
     try {
       // Her rose becomes a golden hand mirror, and up it comes before her face.
-      fx.star(me.x + dir * 6 * s, me.y - 6 * s, 380);
+      fx.star(me.x + dir * 5 * s, me.y - 6 * s, 380);
       p.grip = 'mirror';
       await animate(380, g, t => holdAt(me, lerp(0, UP, easeOut(t)), lerp(a0, TILT, easeOut(t))));
       p.eyes = dir > 0 ? 'right' : 'left';
@@ -45,7 +45,7 @@ export default {
       floatHeart(me, glass().x, glass().y - 2 * s, { size: 1, vx: -dir * 1.5 });
       await wait(700, g);
       await animate(320, g, t => holdAt(me, lerp(UP, 0, easeInOut(t)), lerp(TILT, a0, easeInOut(t))));
-      fx.star(me.x + dir * 6 * s, me.y - 6 * s, 380);
+      fx.star(me.x + dir * 5 * s, me.y - 6 * s, 380);
     } finally {
       Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
       me.rot = 0;

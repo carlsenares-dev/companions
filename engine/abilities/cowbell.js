@@ -24,7 +24,7 @@ export function ding(me, n = 1) {
   if (!at) return;
   const q = bodyPoint(me, at), side = me.view === 'side' ? me.face : pick([-1, 1]);
   for (let i = 0; i < n; i++) {
-    fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, GOLD[i % 3]]), x: q.x + side * rand(6, 10) * s, y: q.y - 2 * s,
+    fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, GOLD[i % 3]]), x: q.x + side * rand(5, 8) * s, y: q.y - 2 * s,
       vx: side * rand(1, 4) * s, vy: -rand(5, 8) * s, life: 950, scale: Math.max(1, Math.round(s * 0.55)) });
   }
   fx.emit({ kind: 'square', x: q.x, y: q.y, life: 220, size: 0.7, color: '#FFFFFF', fade: 0.9 });
@@ -34,7 +34,7 @@ export function ding(me, n = 1) {
 const swung = k => (k > 0.4 ? 'bellR' : k < -0.4 ? 'bellL' : null);
 
 export default {
-  label: 'Rings her bell',
+  label: 'Rings bell',
 
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;
@@ -77,7 +77,7 @@ export default {
       pulse(me, 'stretch');
       await say(g, 'Moo!', 900);
       p.variant = null; p.eyes = 'center';
-      fx.heart(me.x, me.y - 20 * s, s);
+      fx.heart(me.x, me.y - (me.shape.bh + me.shape.leg + 2) * s, s);
       await wait(350, g);
     } finally {
       me.rot = 0;

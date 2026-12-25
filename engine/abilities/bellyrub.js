@@ -19,7 +19,7 @@ import { puppet } from './cerberuscall.js';
 import { ring, petals } from './blossoms.js';
 import { comeBeside, free } from './gatherflowers.js';
 
-const BESIDE = 20;               // where the hound lies, its middle this far from hers (her pixels)
+const BESIDE = 19;               // where the hound lies, its middle this far from hers (her pixels)
 const AGAIN = 120000;            // on her own, at most one meeting in this long (ms)
 const cerberus = designFor('cerberus');
 
@@ -80,7 +80,7 @@ export async function withCerberus(gP, gC) {
   const P = gP.me, C = gC.me;
   P.pose.eyes = C.x < P.x ? 'left' : 'right';
   pulse(P, 'stretch');
-  fx.star(P.x, (P.bbox?.t ?? P.y - 24 * P.s) - P.s, 360);
+  fx.star(P.x, (P.bbox?.t ?? P.y - 17 * P.s) - P.s, 360);
   const side = await comeBeside(gC, gP, BESIDE);
   if (!side) return;
   try {
@@ -138,7 +138,7 @@ async function calledUp(g) {
 }
 
 export default {
-  label: "Scratches Cerberus's bellies",
+  label: "Pets Cerberus",
   async idle(g) {
     const me = g.me, hound = cast.find(o => o.design.id === 'cerberus' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;

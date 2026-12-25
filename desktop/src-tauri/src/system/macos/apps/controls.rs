@@ -1,29 +1,61 @@
-//! Inside a window: one walk over its elements (breadth first, one call per element for its
-//! role, subrole and frame, one more for the children of the containers it enters), then the
-//! tops of search fields, text fields and combo boxes where a companion standing there covers
-//! nothing, and the text views whose lines are read (`text.rs`).
+//! Inside a window: a walk over its elements (breadth first, one call per element for its role,
+//! subrole and frame, one more for what the containers it enters hold), and what each of them is
+//! for the shared rules (`parts`; the rules are `spots::window_spots`: fields, free edges, the
+//! lines by hand), and the text views whose lines are read (`text.rs`).
 //!
-//! The walk never enters a web area (`AXWebArea`): a browser builds and keeps a page's
-//! accessibility tree for any client that reaches into it, which costs it memory and CPU. So a
-//! browser is read only through its own window (Safari's and Chrome's toolbar with the address
-//! field), apps made of web content (Electron: VS Code, Slack, Discord, Obsidian; Mail's
-//! messages) give nothing inside, and nothing is ever switched on in them
-//! (`AXEnhancedUserInterface`, `AXManualAccessibility`). Nor does it enter lists, tables,
-//! outlines, browsers or what a scroll area scrolls (but a layout area): their rows and icons
-//! hold names that can be edited (not search boxes), and there can be thousands.
+//! The walk goes on where it stopped (`Walk::go_on`): a turn takes at most 30 ms, all of it at
+//! most 150 ms and 1,500 elements, and what an earlier read found stays until it is done. What a
+//! container holds that wasn't read is kept free as a whole and never a place (`Read`).
+//!
+//! It never enters a web area (`AXWebArea`): a browser builds and keeps a page's accessibility
+//! tree for any client that reaches into it, which costs it memory and CPU. So a browser is read
+//! only through its own window (Safari's and Chrome's toolbar with the address field), apps made
+//! of web content (Electron: VS Code, Slack, Discord, Obsidian; Mail's messages) give nothing
+//! inside, and nothing is ever switched on in them (`AXEnhancedUserInterface`,
+//! `AXManualAccessibility`). Of a table or an outline it reads the frames of the rows that show,
+//! of a list those of what shows in it, never what is inside them; a collection of icons (a
+//! Finder window's) is kept free as a whole.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
-use super::super::super::spots::{free, WEIGHT_FIELD, WEIGHT_SEARCH};
-use super::super::super::{On, Rect, Spot, SpotKind, DEFAULT_SIZE};
-use super::ax::{self, Element, Name, Program};
+use super::super::super::spots::{Part, Role};
+use super::super::super::{Rect, DEFAULT_SIZE};
+use super::ax::{self, Element, Name};
 
-/// One walk looks at no more elements than this, for no longer (what was found by then counts).
-pub(super) const WALK_ELEMENTS: usize = 1500;
-pub(super) const WALK_TIME: Duration = Duration::from_millis(30);
+/// One walk looks at no more elements than this, for no longer at a time and in all.
+const WALK_ELEMENTS: usize = 1500;
+const WALK_TURN: Duration = Duration::from_millis(30);
+const WALK_ALL: Duration = Duration::from_millis(150);
+/// The window list and Accessibility may tell a window's frame this differently (rounded).
+const SAME_FRAME: i32 = 2;
+/// A group no thicker than this with nothing inside is a line drawn between others.
+const LINE: i32 = 2;
+/// A text area up to this tall is a box to type into (a chat's), not a document. (As tall as a
+/// field may be for the shared rules.)
+const TEXT_BOX: i32 = 64;
+
+/// How far the walk goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Depth {
+    /// To where search boxes, address fields and text views are.
+    Fields,
+    /// Also into what scroll areas scroll, and to the rows of lists.
+    All,
+}
+
+/// How much of what an element holds was read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Read {
+    /// All of it (or it holds nothing).
+    Whole,
+    /// Some of it (a page too large to read): never a place, though what was read counts.
+    Part,
+    /// It wasn't asked, or not all of it before time was up: kept free as a whole.
+    Not,
+}
 
 /// One element as the walk saw it.
 pub(super) struct El {
@@ -33,6 +65,7 @@ pub(super) struct El {
     pub rect: Option<Rect>,
     /// Index of its parent in the walk.
     pub parent: Option<usize>,
+    pub read: Read,
     pub id: u64,
     pub element: Option<Element>,
 }
@@ -41,202 +74,220 @@ impl El {
     /// A made-up element, for the tests.
     #[cfg(test)]
     pub fn new(role: &str, subrole: &str, rect: Rect, parent: Option<usize>) -> El {
-        El { role: role.into(), subrole: subrole.into(), rect: Some(rect), parent, id: 0, element: None }
+        El { role: role.into(), subrole: subrole.into(), rect: Some(rect), parent, read: Read::Whole, id: 0, element: None }
     }
+}
+
+/// How a turn of a walk ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Turn {
+    Done,
+    /// There is more to read: another turn.
+    More,
+    /// Accessibility tells another frame than the window list: a thumbnail of Stage Manager's,
+    /// a window that moves. (Whether its size differs, too.)
+    Elsewhere { size: bool },
 }
 
 pub(super) struct Walk {
     pub els: Vec<El>,
-    /// Stopped at `WALK_ELEMENTS` or `WALK_TIME`.
+    /// Stopped at `WALK_ELEMENTS` or `WALK_ALL`.
     pub cut_short: bool,
     /// Web areas met and not entered.
     pub web: u32,
+    /// The window's frame when it began, and how far it goes.
+    pub at: Rect,
+    pub depth: Depth,
+    pub cost: super::Cost,
+    queue: VecDeque<(Element, Option<usize>)>,
+    spent: Duration,
 }
 
-/// Whether the walk asks for an element's children (`parent`: its parent's role): only
-/// containers where fields and text views live. Never a web area (a page), never lists, tables,
-/// outlines or browsers, and nothing a scroll area scrolls but a layout area (a page of Pages):
-/// its text view is its own child, and the rest is content (Finder's icons with their names,
-/// which can be edited like fields; a form).
-pub(super) fn enter(role: &str, parent: &str) -> bool {
-    if parent == "AXScrollArea" {
-        return role == "AXLayoutArea";
+/// What the walk asks an element for to see what it holds, if anything (`within`: its parent's
+/// role). Never a web area (a page), nor what a row or a list's item holds. `Depth::Fields`: only
+/// containers where fields and text views live, and nothing a scroll area scrolls but a layout
+/// area (a page of Pages): its text view is its own child, and the rest is content.
+fn holds(role: &str, subrole: &str, within: &str, depth: Depth) -> Option<Name> {
+    let container = matches!(role, "AXWindow" | "AXSheet" | "AXDrawer" | "AXGroup" | "AXToolbar" | "AXSplitGroup" | "AXScrollArea" | "AXTabGroup" | "AXLayoutArea");
+    match depth {
+        Depth::Fields if within == "AXScrollArea" => (role == "AXLayoutArea").then_some(Name::Children),
+        Depth::Fields => container.then_some(Name::Children),
+        Depth::All => match role {
+            _ if within == "AXList" => None,
+            "AXTable" | "AXOutline" => Some(Name::VisibleRows),
+            "AXList" if matches!(subrole, "AXCollectionList" | "AXSectionList") => None,
+            "AXList" => Some(Name::VisibleChildren),
+            "AXBrowser" | "AXRadioGroup" | "AXGrid" | "AXOpaqueProviderGroup" | "AXUnknown" => Some(Name::Children),
+            _ => container.then_some(Name::Children),
+        },
     }
-    matches!(role, "AXWindow" | "AXSheet" | "AXDrawer" | "AXGroup" | "AXToolbar" | "AXSplitGroup" | "AXScrollArea" | "AXTabGroup" | "AXLayoutArea")
 }
 
-/// Walks a window, breadth first (a toolbar's fields come early), within `bounds` (an element
-/// outside it is kept but not entered). A failed call on the window itself, or an app that
-/// stops answering, ends it with the error.
-pub(super) fn walk(window: &Element, bounds: &Rect) -> Result<Walk, AXError> {
-    let started = Instant::now();
-    let mut out = Walk { els: Vec::new(), cut_short: false, web: 0 };
-    let mut queue: VecDeque<(Element, Option<usize>)> = VecDeque::from([(window.clone(), None)]);
-    while let Some((el, parent)) = queue.pop_front() {
-        if out.els.len() >= WALK_ELEMENTS || started.elapsed() >= WALK_TIME {
-            out.cut_short = true;
-            break;
-        }
-        let v = match ax::attrs(&el, &[Name::Role, Name::Subrole, Name::Position, Name::Size]) {
-            Ok(v) => v,
-            Err(e) if parent.is_none() || ax::timed_out(e) => return Err(e),
-            Err(_) => continue, // gone meanwhile
-        };
-        let role = ax::string(v[0].as_deref());
-        let rect = ax::frame(v[2].as_deref(), v[3].as_deref());
-        let me = out.els.len();
-        let parent_role = parent.map_or("", |p| out.els[p].role.as_str());
-        let go_in = enter(&role, parent_role) && rect.is_none_or(|r| r.width() <= 0 || r.height() <= 0 || r.intersect(bounds).is_some());
-        if role == "AXWebArea" {
-            out.web += 1;
-        }
-        out.els.push(El { subrole: ax::string(v[1].as_deref()), rect, parent, id: ax::hash(&el), element: Some(el.clone()), role });
-        if go_in {
-            match ax::attr(&el, Name::Children) {
-                Ok(kids) => queue.extend(ax::elements(Some(&kids)).into_iter().map(|k| (k, Some(me)))),
-                Err(e) if ax::timed_out(e) => return Err(e),
-                Err(_) => {}
+impl Walk {
+    pub fn new(window: &Element, bounds: Rect, depth: Depth) -> Walk {
+        let queue = VecDeque::from([(window.clone(), None)]);
+        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, depth, cost: Default::default(), queue, spent: Duration::ZERO }
+    }
+
+    /// Walks on for a turn, breadth first (a toolbar's fields come early). What doesn't show in
+    /// the window or in a scroll area around it is kept but not entered. A failed call on the
+    /// window itself, or an app that stops answering, ends it with the error.
+    pub fn go_on(&mut self) -> Result<Turn, AXError> {
+        let started = Instant::now();
+        loop {
+            let took = started.elapsed();
+            if self.queue.is_empty() || self.els.len() >= WALK_ELEMENTS || self.spent + took >= WALK_ALL {
+                self.end();
+                return Ok(Turn::Done);
+            }
+            if took >= WALK_TURN {
+                self.spent += took;
+                return Ok(Turn::More);
+            }
+            if let Some(turn) = self.one()? {
+                return Ok(turn);
             }
         }
     }
-    Ok(out)
-}
 
-/// Controls a companion must not cover: anything people read or click.
-fn is_content(role: &str) -> bool {
-    matches!(
-        role,
-        "AXButton"
-            | "AXCheckBox"
-            | "AXComboBox"
-            | "AXTextField"
-            | "AXTextArea"
-            | "AXLink"
-            | "AXImage"
-            | "AXRadioButton"
-            | "AXSlider"
-            | "AXPopUpButton"
-            | "AXMenuButton"
-            | "AXStaticText"
-            | "AXHeading"
-            | "AXIncrementor"
-            | "AXDisclosureTriangle"
-            | "AXColorWell"
-            | "AXLevelIndicator"
-            | "AXCell"
-            | "AXRow"
-            | "AXList"
-            | "AXTable"
-            | "AXOutline"
-            | "AXBrowser"
-            | "AXSegmentedControl"
-    )
-}
-
-/// A box people type into for one line: a text field (a search field is one, by its subrole), a
-/// combo box. Password fields (`AXSecureTextField`) never.
-fn is_field(e: &El) -> bool {
-    (e.role == "AXTextField" && e.subrole != "AXSecureTextField") || e.role == "AXComboBox"
-}
-
-fn searchy(e: &El) -> bool {
-    e.subrole == "AXSearchField"
-}
-
-/// The tops of search fields, text fields and combo boxes of one window: the free part of the
-/// box's top (nothing a companion would cover above it) and how much room there is. `s`: points
-/// per pixel of a companion at the default size. Best first.
-pub(super) fn field_spots(els: &[El], window: &Rect, s: f64, app: &Program) -> Vec<Spot> {
-    let unit = s / DEFAULT_SIZE;
-    let cuts: Vec<(usize, Rect)> = els
-        .iter()
-        .enumerate()
-        .filter_map(|(i, e)| e.rect.filter(|r| is_content(&e.role) && r.width() > 0 && r.height() > 0).map(|r| (i, r)))
-        .collect();
-    let mut spots: Vec<Spot> = Vec::new();
-    for (i, e) in els.iter().enumerate() {
-        let Some(rect) = e.rect else { continue };
-        let (h, w) = (rect.height() as f64, rect.width() as f64);
-        if !is_field(e) || !(16.0 * unit..=64.0 * unit).contains(&h) || w < 100.0 * unit {
-            continue;
+    /// The next element.
+    fn one(&mut self) -> Result<Option<Turn>, AXError> {
+        let Some((el, parent)) = self.queue.pop_front() else { return Ok(None) };
+        let v = match ax::attrs(&el, &[Name::Role, Name::Subrole, Name::Position, Name::Size]) {
+            Ok(v) => v,
+            Err(e) if parent.is_none() || ax::timed_out(e) => return Err(e),
+            Err(_) => return Ok(None), // gone meanwhile
+        };
+        let (role, subrole) = (ax::string(v[0].as_deref()), ax::string(v[1].as_deref()));
+        let rect = ax::frame(v[2].as_deref(), v[3].as_deref());
+        if let (None, Some(r)) = (parent, rect) {
+            if let Some(size) = elsewhere(&r, &self.at) {
+                return Ok(Some(Turn::Elsewhere { size }));
+            }
         }
-        // A field drawn inside a box of its own (Safari's address field): the box's top.
-        let shown = visible_box(els, i);
-        if shown.top < window.top + (6.0 * unit).round() as i32 || !window.contains(&shown) {
-            continue;
+        self.web += u32::from(role == "AXWebArea");
+        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
+        let within = parent.map_or("", |p| self.els[p].role.as_str());
+        let (me, mut read) = (self.els.len(), Read::Not);
+        if let Some(name) = holds(&role, &subrole, within, self.depth).filter(|_| shows) {
+            match ax::attr(&el, name) {
+                Ok(kids) => {
+                    read = Read::Whole;
+                    self.queue.extend(ax::elements(Some(&kids)).into_iter().map(|k| (k, Some(me))));
+                }
+                Err(e) if ax::timed_out(e) => return Err(e),
+                Err(AXError::NoValue) => read = Read::Whole, // it holds nothing
+                Err(_) => {}
+            }
         }
-        // What it may cover: not itself, its own parts, or what holds it.
-        let others: Vec<Rect> =
-            cuts.iter().filter(|(k, _)| *k != i && !descends(els, *k, i) && !descends(els, i, *k)).map(|(_, r)| *r).collect();
-        let inset = (4.0 * unit).round() as i32;
-        let Some((a, b, room)) = free(shown.left + inset, shown.right - inset, shown.top, s, 0.0, &others, window) else { continue };
-        spots.push(Spot {
-            id: format!("field{:x}", e.id),
-            on: On::Desktop, // the caller sets the window
-            kind: SpotKind::Edge,
-            x1: a,
-            x2: b,
-            y: shown.top,
-            room: Some(room),
-            bar: None,
-            line: None,
-            // Legs over the edge would cover the field's text.
-            stand_only: true,
-            weight: if searchy(e) { WEIGHT_SEARCH } else { WEIGHT_FIELD },
-            app: app.bundle.clone(),
-            app_name: app.name.clone(),
-        });
+        self.els.push(El { id: ax::hash(&el), role, subrole, rect, parent, read, element: Some(el) });
+        Ok(None)
     }
-    spots.sort_by(|p, q| q.weight.total_cmp(&p.weight));
-    spots
-}
 
-/// The box a field is drawn in: its parent when that wraps it closely (a little taller and
-/// wider, as Chrome's address bar holds its field and icons), else the row of buttons and icons
-/// drawn in one box with it (Safari's address field: its group is as tall as the toolbar, and
-/// only the buttons inside its rounded box show where that is), else the field itself.
-fn visible_box(els: &[El], i: usize) -> Rect {
-    let e = &els[i];
-    let r = e.rect.unwrap_or_default();
-    let Some(k) = e.parent else { return r };
-    let p = &els[k];
-    if let Some(pr) = p.rect {
-        let container = matches!(p.role.as_str(), "AXGroup" | "AXComboBox");
-        let wraps = pr.contains(&r) && pr.height() <= r.height() * 9 / 5 && pr.width() <= r.width() * 3 / 2 && r.top - pr.top <= r.height() / 2;
-        if container && wraps {
-            return pr;
+    /// Whoever still has something in the queue wasn't read.
+    fn end(&mut self) {
+        self.cut_short = !self.queue.is_empty();
+        for (_, parent) in std::mem::take(&mut self.queue) {
+            if let Some(p) = parent {
+                self.els[p].read = Read::Not;
+            }
         }
     }
-    // Buttons and icons beside it in its row, no taller than it: a box around them all only
-    // when one of them lies over the field (an icon drawn inside it), not a field with a button.
-    let parts: Vec<Rect> = els
-        .iter()
-        .enumerate()
-        .filter(|(j, o)| *j != i && o.parent == Some(k) && matches!(o.role.as_str(), "AXButton" | "AXMenuButton" | "AXPopUpButton" | "AXImage"))
-        .filter_map(|(_, o)| o.rect)
-        .filter(|q| (r.top..=r.bottom).contains(&((q.top + q.bottom) / 2)) && q.height() <= r.height() * 3 / 2)
-        .collect();
-    if !parts.iter().any(|q| q.intersect(&r).is_some()) {
-        return r;
-    }
-    let mut b = r;
-    loop {
-        let near = parts.iter().find(|q| !b.contains(q) && q.left <= b.right + r.height() && q.right >= b.left - r.height());
-        let Some(q) = near else { return b };
-        b = Rect::new(b.left.min(q.left), b.top.min(q.top), b.right.max(q.right), b.bottom.max(q.bottom));
-    }
 }
 
-/// Whether element `i` lies inside element `ancestor`.
-fn descends(els: &[El], i: usize, ancestor: usize) -> bool {
-    let mut p = els[i].parent;
-    while let Some(k) = p {
-        if k == ancestor {
+/// Whether two frames of one window differ, and then whether their sizes do.
+fn elsewhere(a: &Rect, b: &Rect) -> Option<bool> {
+    let differ = |p: i32, q: i32| (p - q).abs() > SAME_FRAME;
+    let size = differ(a.width(), b.width()) || differ(a.height(), b.height());
+    (size || differ(a.left, b.left) || differ(a.top, b.top)).then_some(size)
+}
+
+/// What of the window shows inside an element: what all the scroll areas around leave of it (and
+/// the element itself, when it is one). None: nothing.
+pub(super) fn view(els: &[El], inside: Option<usize>, window: &Rect) -> Option<Rect> {
+    let (mut shown, mut at) = (*window, inside);
+    while let Some(k) = at {
+        if let ("AXScrollArea", Some(r)) = (els[k].role.as_str(), els[k].rect) {
+            shown = shown.intersect(&r)?;
+        }
+        at = els[k].parent;
+    }
+    Some(shown)
+}
+
+/// Whether one of the elements that hold element `i` is like that.
+fn within(els: &[El], i: usize, like: impl Fn(&El) -> bool) -> bool {
+    let mut at = els[i].parent;
+    while let Some(k) = at {
+        if like(&els[k]) {
             return true;
         }
-        p = els[k].parent;
+        at = els[k].parent;
     }
     false
+}
+
+/// What the elements of a window are for the shared rules, one part for each, in their order:
+/// cut to what shows of them, and hidden when that is nothing.
+pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
+    let mut holds = vec![false; els.len()];
+    let mut pictured = vec![false; els.len()];
+    for e in els {
+        if let Some(p) = e.parent {
+            holds[p] = true;
+            pictured[p] |= matches!(e.role.as_str(), "AXImage" | "AXHeading");
+        }
+    }
+    els.iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let shown = e.rect.filter(|r| !r.is_empty()).and_then(|r| view(els, e.parent, window)?.intersect(&r));
+            let role = role(els, i, holds[i], pictured[i]);
+            // A line between two others, or a scroll bar beside them: nothing people look at.
+            let thin = !holds[i] && e.rect.is_some_and(|r| r.height() <= LINE || r.width() <= LINE);
+            let between = matches!(e.role.as_str(), "AXSplitter" | "AXScrollBar" | "AXValueIndicator" | "AXGrowArea" | "AXMatte") || (e.role == "AXGroup" && thin);
+            Part {
+                role,
+                rect: shown.unwrap_or_default(),
+                parent: e.parent,
+                hidden: shown.is_none() || between || within(els, i, |p| p.read == Read::Not),
+                password: e.subrole == "AXSecureTextField",
+                search: e.subrole == "AXSearchField",
+                text: role == Role::Document,
+                id: e.id,
+            }
+        })
+        .collect()
+}
+
+/// What an element is for the shared rules (`pictured`: a picture or a heading is right inside).
+fn role(els: &[El], i: usize, holds: bool, pictured: bool) -> Role {
+    let e = &els[i];
+    let parent = e.parent.map_or("", |p| els[p].role.as_str());
+    let container = if e.read == Read::Whole { Role::Container } else { Role::Other };
+    match e.role.as_str() {
+        // What a list shows, and what a row holds (a name in a Finder list can be edited like a field).
+        _ if parent == "AXList" => Role::Item,
+        "AXTextField" | "AXComboBox" | "AXTextArea" if within(els, i, |p| matches!(p.role.as_str(), "AXRow" | "AXCell")) => Role::Label,
+        "AXTextField" | "AXComboBox" => Role::Field,
+        "AXTextArea" if e.rect.is_some_and(|r| r.height() <= TEXT_BOX) => Role::Field,
+        "AXTextArea" => Role::Document,
+        // A page that is read (`page.rs`); in a window's own walk it never is.
+        "AXWebArea" if e.parent.is_none() => Role::Document,
+        "AXWebArea" => container,
+        "AXButton" | "AXPopUpButton" | "AXMenuButton" => Role::Button,
+        // A card people click: a picture and what it says in one link.
+        "AXLink" if pictured => container,
+        "AXCheckBox" | "AXRadioButton" | "AXLink" | "AXDisclosureTriangle" | "AXIncrementor" | "AXColorWell" | "AXLevelIndicator" | "AXMenuItem" => Role::Control,
+        "AXSlider" | "AXProgressIndicator" => Role::Track,
+        "AXImage" => Role::Image,
+        "AXStaticText" | "AXHeading" | "AXRow" | "AXCell" | "AXDateField" | "AXTimeField" => Role::Label,
+        "AXToolbar" if e.read == Read::Whole => Role::Bar,
+        "AXUnknown" if !holds => Role::Other,
+        "AXGroup" | "AXScrollArea" | "AXSplitGroup" | "AXTabGroup" | "AXLayoutArea" | "AXSheet" | "AXDrawer" | "AXTable" | "AXOutline" | "AXList" | "AXBrowser"
+        | "AXRadioGroup" | "AXGrid" | "AXOpaqueProviderGroup" | "AXUnknown" => container,
+        _ => Role::Other,
+    }
 }
 
 /// The text views whose lines are read: Cocoa text areas big enough to be a document (not a
@@ -287,25 +338,49 @@ fn beside(r: &Rect, ruler: &Rect) -> Rect {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::super::spots::{window_spots, Find, Measure, WEIGHT_FIELD, WEIGHT_SEARCH};
+    use super::super::super::super::Spot;
     use super::*;
 
     const WINDOW: Rect = Rect::new(100, 100, 1100, 800);
 
-    fn app() -> Program {
-        Program { bundle: "com.apple.Safari".into(), name: "Safari".into() }
+    fn spots(els: &[El], window: &Rect, find: Find) -> Vec<Spot> {
+        window_spots(&parts(els, window), window, Measure { unit: 1.0, size: 5.0 }, ("com.example.app", "App"), find)
+    }
+
+    fn field_spots(els: &[El], window: &Rect) -> Vec<Spot> {
+        spots(els, window, Find { fields: true, edges: false, by_hand: false })
     }
 
     #[test]
-    fn the_walk_never_enters_a_page_a_list_or_a_field() {
-        for role in ["AXWindow", "AXGroup", "AXToolbar", "AXSplitGroup", "AXScrollArea", "AXTabGroup", "AXSheet"] {
-            assert!(enter(role, "AXWindow"), "{role}");
+    fn the_walk_never_enters_a_page_a_row_or_a_field() {
+        for depth in [Depth::Fields, Depth::All] {
+            for role in ["AXWindow", "AXGroup", "AXToolbar", "AXSplitGroup", "AXScrollArea", "AXTabGroup", "AXSheet"] {
+                assert_eq!(holds(role, "", "AXWindow", depth), Some(Name::Children), "{role}");
+            }
+            for role in ["AXWebArea", "AXRow", "AXCell", "AXColumn", "AXTextField", "AXTextArea", "AXComboBox", "AXButton", "AXScrollBar", ""] {
+                assert_eq!(holds(role, "", "AXGroup", depth), None, "{role}");
+            }
+            assert_eq!(holds("AXWebArea", "", "AXScrollArea", depth), None);
         }
-        for role in ["AXWebArea", "AXList", "AXTable", "AXOutline", "AXBrowser", "AXTextField", "AXTextArea", "AXComboBox", "AXButton", "AXUnknown", ""] {
-            assert!(!enter(role, "AXGroup"), "{role}");
+        // For fields only: no list, and of what a scroll area scrolls only Pages' layout.
+        for role in ["AXList", "AXTable", "AXOutline", "AXBrowser"] {
+            assert_eq!(holds(role, "", "AXGroup", Depth::Fields), None, "{role}");
         }
-        // What a scroll area scrolls: Finder's icons and their names, a page; only Pages' layout.
-        assert!(!enter("AXGroup", "AXScrollArea") && !enter("AXWebArea", "AXScrollArea") && !enter("AXSplitGroup", "AXScrollArea"));
-        assert!(enter("AXLayoutArea", "AXScrollArea"));
+        assert_eq!(holds("AXGroup", "", "AXScrollArea", Depth::Fields), None);
+        assert_eq!(holds("AXLayoutArea", "", "AXScrollArea", Depth::Fields), Some(Name::Children));
+        // For everything: what is scrolled, the rows that show, never what they hold, never a Finder window's icons.
+        assert_eq!(holds("AXGroup", "", "AXScrollArea", Depth::All), Some(Name::Children));
+        assert_eq!((holds("AXTable", "", "AXScrollArea", Depth::All), holds("AXList", "", "AXGroup", Depth::All)), (Some(Name::VisibleRows), Some(Name::VisibleChildren)));
+        assert_eq!((holds("AXList", "AXCollectionList", "AXScrollArea", Depth::All), holds("AXGroup", "", "AXList", Depth::All)), (None, None));
+    }
+
+    #[test]
+    fn a_frame_unlike_the_window_lists_is_somewhere_else() {
+        let at = Rect::new(100, 100, 900, 700);
+        assert_eq!((elsewhere(&at, &at), elsewhere(&Rect::new(101, 98, 902, 700), &at)), (None, None));
+        assert_eq!(elsewhere(&Rect::new(140, 100, 940, 700), &at), Some(false), "it moves");
+        assert_eq!(elsewhere(&Rect::new(100, 100, 260, 220), &at), Some(true), "a thumbnail");
     }
 
     #[test]
@@ -323,14 +398,13 @@ mod tests {
             El::new("AXTextField", "AXSecureTextField", Rect::new(200, 500, 600, 528), Some(0)),
             El::new("AXTextField", "", Rect::new(200, 600, 260, 622), Some(0)),
         ];
-        let spots = field_spots(&els, &WINDOW, 5.0, &app());
+        let spots = field_spots(&els, &WINDOW);
         assert_eq!(spots.len(), 2, "{spots:?}");
         // Best first: the search field, its top left of the button cut away.
         assert_eq!((spots[0].y, spots[0].x1, spots[0].x2, spots[0].weight), (400, 300, 596, WEIGHT_SEARCH));
         assert!(spots[0].stand_only);
         // The address field: its box's top.
         assert_eq!((spots[1].y, spots[1].x1, spots[1].x2, spots[1].weight), (108, 404, 796, WEIGHT_FIELD));
-        assert_eq!(spots[1].app, "com.apple.Safari");
     }
 
     #[test]
@@ -349,7 +423,7 @@ mod tests {
             El::new("AXButton", "", Rect::new(1102, 46, 1126, 75), Some(2)),
             El::new("AXButton", "", Rect::new(1387, 33, 1428, 85), Some(1)),
         ];
-        let spots = field_spots(&els, &window, 5.0, &app());
+        let spots = field_spots(&els, &window);
         assert_eq!(spots.len(), 1);
         assert_eq!((spots[0].x1, spots[0].x2, spots[0].y), (610, 1122, 44));
         // A field with a button beside it (nothing drawn over it) keeps its own top.
@@ -359,8 +433,119 @@ mod tests {
             El::new("AXTextField", "", Rect::new(200, 400, 600, 428), Some(1)),
             El::new("AXButton", "", Rect::new(610, 396, 680, 432), Some(1)),
         ];
-        let spots = field_spots(&form, &WINDOW, 5.0, &app());
+        let spots = field_spots(&form, &WINDOW);
         assert_eq!((spots[0].x1, spots[0].x2, spots[0].y), (204, 596, 400));
+    }
+
+    #[test]
+    fn what_scroll_areas_cut_off_is_hidden() {
+        let els = vec![
+            El::new("AXWindow", "", WINDOW, None),
+            El::new("AXScrollArea", "", Rect::new(300, 200, 1100, 700), Some(0)),
+            El::new("AXGroup", "", Rect::new(300, -400, 1100, 2000), Some(1)),
+            // One picture half scrolled away, one all of it, one in a small area of its own that scrolls sideways.
+            El::new("AXImage", "", Rect::new(320, 100, 620, 400), Some(2)),
+            El::new("AXImage", "", Rect::new(320, 720, 620, 900), Some(2)),
+            El::new("AXScrollArea", "", Rect::new(320, 450, 720, 600), Some(2)),
+            El::new("AXImage", "", Rect::new(600, 450, 900, 600), Some(5)),
+            El::new("AXImage", "", Rect::new(740, 450, 1000, 600), Some(5)),
+            // The area's scroll bar.
+            El::new("AXScrollBar", "", Rect::new(1085, 200, 1100, 700), Some(1)),
+        ];
+        let parts = parts(&els, &WINDOW);
+        let shown: Vec<_> = parts.iter().map(|p| (!p.hidden).then_some(p.rect)).collect();
+        assert_eq!(shown[2], Some(Rect::new(300, 200, 1100, 700)));
+        assert_eq!((shown[3], shown[4]), (Some(Rect::new(320, 200, 620, 400)), None));
+        assert_eq!((shown[6], shown[7], shown[8]), (Some(Rect::new(600, 450, 720, 600)), None, None));
+    }
+
+    #[test]
+    fn what_was_not_read_is_kept_free_and_never_a_place() {
+        let picture = |read| {
+            let mut els = vec![
+                El::new("AXWindow", "", WINDOW, None),
+                El::new("AXGroup", "", Rect::new(200, 300, 900, 600), Some(0)),
+                El::new("AXButton", "", Rect::new(220, 320, 320, 350), Some(1)),
+            ];
+            els[1].read = read;
+            (parts(&els, &WINDOW)[1].role, spots(&els, &WINDOW, Find { fields: true, edges: true, by_hand: true }).len())
+        };
+        assert_eq!(picture(Read::Whole).0, Role::Container);
+        assert!(picture(Read::Whole).1 > 0);
+        assert_eq!(picture(Read::Not), (Role::Other, 0));
+        // What stands on a line below it would cover it, whatever it holds.
+        let mut els = vec![
+            El::new("AXWindow", "", WINDOW, None),
+            El::new("AXGroup", "", Rect::new(200, 300, 900, 600), Some(0)),
+            El::new("AXImage", "", Rect::new(200, 600, 900, 700), Some(0)),
+        ];
+        els[1].read = Read::Not;
+        assert!(spots(&els, &WINDOW, Find { fields: true, edges: true, by_hand: false }).is_empty());
+    }
+
+    #[test]
+    fn what_each_element_is() {
+        let r = Rect::new(200, 300, 600, 330);
+        let of = |role: &str, subrole: &str, holder: &str| {
+            let els = vec![El::new("AXWindow", "", WINDOW, None), El::new(holder, "", Rect::new(200, 200, 700, 700), Some(0)), El::new(role, subrole, r, Some(1))];
+            let p = parts(&els, &WINDOW).pop().unwrap();
+            (p.role, p.hidden)
+        };
+        assert_eq!(of("AXSlider", "", "AXGroup"), (Role::Track, false));
+        assert_eq!(of("AXProgressIndicator", "", "AXGroup"), (Role::Track, false));
+        assert_eq!(of("AXTextField", "AXSearchField", "AXGroup"), (Role::Field, false));
+        // A name in a list or a table that can be edited; a chat's box; a row; a list's items.
+        assert_eq!((of("AXTextField", "", "AXCell"), of("AXTextArea", "", "AXGroup")), ((Role::Label, false), (Role::Field, false)));
+        assert_eq!((of("AXRow", "", "AXTable"), of("AXGroup", "", "AXList")), ((Role::Label, false), (Role::Item, false)));
+        // Lines between things, and scroll bars, aren't there.
+        assert!(of("AXSplitter", "", "AXSplitGroup").1 && of("AXScrollBar", "", "AXScrollArea").1);
+        let line = vec![El::new("AXWindow", "", WINDOW, None), El::new("AXGroup", "", Rect::new(200, 299, 600, 300), Some(0))];
+        assert!(parts(&line, &WINDOW)[1].hidden);
+        // A link that is a card (a picture, a title and more), and one that is a word.
+        assert_eq!(of("AXLink", "", "AXGroup"), (Role::Control, false));
+        let card = vec![
+            El::new("AXWindow", "", WINDOW, None),
+            El::new("AXLink", "", Rect::new(200, 300, 400, 500), Some(0)),
+            El::new("AXImage", "", Rect::new(200, 300, 400, 420), Some(1)),
+        ];
+        assert_eq!(parts(&card, &WINDOW)[1].role, Role::Container);
+    }
+
+    #[test]
+    fn whoever_holds_what_a_walk_did_not_get_to_was_not_read() {
+        let app = ax::some_element(1);
+        let mut walk = Walk::new(&app, WINDOW, Depth::All);
+        walk.queue = VecDeque::from([(app.clone(), Some(2)), (app, Some(2))]);
+        walk.els = [("AXWindow", None), ("AXGroup", Some(0)), ("AXList", Some(0))].map(|(role, parent)| El::new(role, "", WINDOW, parent)).into();
+        walk.end();
+        assert_eq!((walk.cut_short, walk.els.iter().map(|e| e.read).collect::<Vec<_>>()), (true, vec![Read::Whole, Read::Whole, Read::Not]));
+    }
+
+    /// A music app: a list at the left, a picture, the bar with the player at the bottom.
+    #[test]
+    fn a_music_app_and_what_lies_under_a_splitter() {
+        let mut els = vec![
+            El::new("AXWindow", "", WINDOW, None),
+            El::new("AXSplitGroup", "", Rect::new(100, 152, 1100, 720), Some(0)),
+            El::new("AXScrollArea", "", Rect::new(100, 152, 300, 720), Some(1)),
+            El::new("AXOutline", "", Rect::new(100, 152, 300, 1400), Some(2)),
+            El::new("AXImage", "", Rect::new(400, 300, 640, 540), Some(1)),
+            El::new("AXSplitter", "", Rect::new(100, 719, 1100, 720), Some(0)),
+            El::new("AXGroup", "", Rect::new(100, 720, 1100, 800), Some(0)),
+            El::new("AXSlider", "", Rect::new(400, 768, 800, 786), Some(6)),
+            El::new("AXButton", "", Rect::new(580, 730, 620, 760), Some(6)),
+        ];
+        els.extend((0..20).map(|k| El::new("AXRow", "", Rect::new(100, 152 + 28 * k, 300, 180 + 28 * k), Some(3))));
+        for (k, e) in els.iter_mut().enumerate() {
+            e.id = k as u64;
+        }
+        let found = spots(&els, &WINDOW, Find { fields: true, edges: true, by_hand: true });
+        let at = |id: &str| found.iter().find(|s| s.id == format!("edge{id}")).map(|s| (s.y, s.by_hand));
+        // The picture is free, and the slider's track right of the button; the bar is by hand (the list reaches down to it).
+        assert_eq!((at("4"), at("6+0"), at("7+216")), (Some((300, false)), Some((720, true)), Some((774, false))));
+        // The list is a line of its own; its rows are none, and the splitter isn't one.
+        assert!(found.iter().all(|s| s.y != 719 && s.y != 180), "{found:?}");
+        assert!(found.iter().any(|s| s.y == 152 && s.x1 < 300 && s.by_hand));
     }
 
     #[test]

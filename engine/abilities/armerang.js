@@ -13,7 +13,7 @@ import { looseArm, shoulder, screwIn } from './loosearm.js';
 const SPIN = 0.024;              // how fast it whirls (radians per ms)
 
 export default {
-  label: 'Throws his arm',
+  label: 'Arm throw',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
@@ -32,7 +32,7 @@ export default {
       // ...and lets go, arm and all.
       p.armR = 'none';
       arm = looseArm(me);
-      const at = shoulder(me), from = { x: at.x + dir * 4 * s, y: at.y - 2 * s }, aim = () => ({ x: mite.x, y: mite.y - 3 * mite.s });
+      const at = shoulder(me), from = { x: at.x + dir * 3 * s, y: at.y - 2 * s }, aim = () => ({ x: mite.x, y: mite.y - 3 * mite.s });
       let to = aim();
       const ms = clamp(Math.hypot(to.x - from.x, to.y - from.y) / s * 9, 220, 560), t0 = clockNow();
       const whirl = () => { arm.rot = dir * (clockNow() - t0) * SPIN; };

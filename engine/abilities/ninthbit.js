@@ -22,6 +22,7 @@ import { turnTo } from './jump.js';
 import { topAt } from './ontop.js';
 import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
+import { holding } from './footing.js';
 import { squish, turn, wobble } from './bounce.js';
 import { ALL, showBits } from './bitcells.js';
 
@@ -59,6 +60,7 @@ export async function ninthBit(gY, gB) {
   Y.pose.eyes = 'up';
   const seat = () => topAt(Y, side * 0.62);
   B.anchor = null; B.moving = true; B.dest = null;
+  holding(B, Y);
   try {
     await hopTo(seat, gB);
     setShape(B, 'normal', 'front');
@@ -78,7 +80,7 @@ export async function ninthBit(gY, gB) {
     shout.catch(() => {});
     Y.pose.eyes = 'wide';
     showBits(Y, 0, { white: ALL });
-    fx.burst(Y.x, Y.y - 8 * s, s, SPARK, 16, 12, 0, 500);
+    fx.burst(Y.x, Y.y - 5 * s, s, SPARK, 16, 12, 0, 500);
     squish(Y, -2);
     const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s;
     const land = clamp(Y.x + side * (Y.shapes.normal.bw / 2 + 16) * s, lo, hi), spot = { ledge: base, dx: land - q.x1, rest: 'stand' };
@@ -118,7 +120,7 @@ export async function ninthBit(gY, gB) {
 }
 
 export default {
-  label: 'Overflows with Bit as its ninth bit',
+  label: 'Bit on top',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

@@ -17,7 +17,7 @@ import { hopPose } from './bunnyhop.js';
 
 const STRAW = ['#F4D98A', '#E3BE5E', '#FFF0BE', '#CFA44A'];
 const CURLED = 0.06;             // how far down in it it lies curled up (of its height)
-const BASKET = { w: 21, h: 3, handle: 13 };
+const BASKET = { w: 17, h: 3, handle: 10 };
 const baskets = new WeakMap();
 
 // Straw flying up out of the basket.
@@ -29,7 +29,7 @@ function straw(b, n) {
 const jumpUp = (g, h, ms, fn = () => {}) => animate(ms, g, t => { g.me.jump = 4 * h * g.me.s * t * (1 - t); fn(t); }).then(() => { g.me.jump = 0; });
 
 export default {
-  label: 'Naps curled up in its basket',
+  label: 'Basket nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (1 - me.sink) * (me.shape.bh + me.shape.leg) * me.s + 2 * me.s }),
     async fallAsleep(g) {

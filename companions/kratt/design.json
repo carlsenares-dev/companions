@@ -1,0 +1,383 @@
+{
+  "id": "kratt",
+  "name": "Kratt",
+  "group": "Mythology",
+  "about": "The kratt of Estonian tales, a helper put together from a bucket, a broom, a rake and a few spoons. It must always have work. Give it some, and it stacks things up until nobody can see over the pile. Give it none, and it shakes, falls to pieces and puts itself together again, not always in the right order.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....hhhhhh....",
+      "..hh......hh..",
+      ".LLLLLLLLLLLL.",
+      ".eMMMMMMMMMMe.",
+      "..LKKKMMKKKD..",
+      "..LKKKMMKKKD..",
+      "..LKKKMMKKKD..",
+      "..LMMMMMMMMD..",
+      "...BBBBBBBB...",
+      "...LMMMMMMD...",
+      "......Ww......",
+      ".WWWRrRRrRWWw.",
+      "...YYYYYYYY...",
+      "...YyYYyYYy...",
+      "..YYyYYyYYyY..",
+      "..Y.yY.Yy.Yy.."
+    ],
+    "palette": {
+      "M": "#7F97AE", "L": "#A9BCCD", "D": "#566B82", "d": "#566B82", "B": "#4A5C72", "h": "#5C6B7C", "e": "#4A5C72", "K": "#1F1A24",
+      "W": "#A97442", "w": "#7E5230", "V": "#C99258", "v": "#9C6B3E", "R": "#C8413B", "r": "#F2D9A0", "Y": "#E6BE55", "y": "#BF9234",
+      "X": "#6E7480", "x": "#4B505B"
+    },
+    "main": "M",
+    "keep": [
+      "K",
+      "W",
+      "w",
+      "V",
+      "v",
+      "Y",
+      "y",
+      "R",
+      "r",
+      "X",
+      "x"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [4, 4],
+        [8, 4]
+      ],
+      "w": 2,
+      "h": 2,
+      "iris": "#FFA42E",
+      "white": "#FFF3B8"
+    },
+    "arms": {
+      "style": "block",
+      "row": 11,
+      "at": 4,
+      "width": 5,
+      "length": 7,
+      "sleeve": 5,
+      "art": [
+        "..W..",
+        "..W..",
+        "..W..",
+        "..W..",
+        "..W..",
+        "XXXXX",
+        "X.X.X"
+      ],
+      "artR": [
+        "..W..",
+        "..W..",
+        "..W..",
+        "..W..",
+        ".VVV.",
+        ".VVv.",
+        "..v.."
+      ],
+      "sideArt": [
+        "..W..",
+        "..W..",
+        "..W..",
+        "..W..",
+        ".VVV.",
+        ".VVv.",
+        "..v.."
+      ]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [3, 8],
+      "width": 3,
+      "length": 3,
+      "footRows": 1,
+      "art": [
+        ".W.",
+        ".W.",
+        "VVv"
+      ]
+    },
+    "head": {
+      "cols": [1, 12],
+      "top": 0
+    },
+    "clothesRow": 11,
+    "hat": {
+      "letters": [
+        "h"
+      ],
+      "head": {
+        "cols": [1, 12],
+        "top": 2
+      }
+    },
+    "mouths": [
+      [7, 7]
+    ],
+    "variants": {
+      "oh": {
+        "art": [
+          "....hhhhhh....",
+          "..hh......hh..",
+          ".LLLLLLLLLLLL.",
+          ".eMMMMMMMMMMe.",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LMMMKKMMMD..",
+          "...BBBBBBBB...",
+          "...LMMMMMMD...",
+          "......Ww......",
+          ".WWWRrRRrRWWw.",
+          "...YYYYYYYY...",
+          "...YyYYyYYy...",
+          "..YYyYYyYYyY..",
+          "..Y.yY.Yy.Yy.."
+        ]
+      },
+      "grin": {
+        "art": [
+          "....hhhhhh....",
+          "..hh......hh..",
+          ".LLLLLLLLLLLL.",
+          ".eMMMMMMMMMMe.",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LMMKKKKMMD..",
+          "...BBBBBBBB...",
+          "...LMMMMMMD...",
+          "......Ww......",
+          ".WWWRrRRrRWWw.",
+          "...YYYYYYYY...",
+          "...YyYYyYYy...",
+          "..YYyYYyYYyY..",
+          "..Y.yY.Yy.Yy.."
+        ]
+      },
+      "flat": {
+        "art": [
+          "....hhhhhh....",
+          "..hh......hh..",
+          ".LLLLLLLLLLLL.",
+          ".eMMMMMMMMMMe.",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LMMddddMMD..",
+          "...BBBBBBBB...",
+          "...LMMMMMMD...",
+          "......Ww......",
+          ".WWWRrRRrRWWw.",
+          "...YYYYYYYY...",
+          "...YyYYyYYy...",
+          "..YYyYYyYYyY..",
+          "..Y.yY.Yy.Yy.."
+        ]
+      },
+      "stowed": {
+        "art": [
+          "...Y.yY.Yy.Y..",
+          "..YyYYyYYyYY..",
+          "...YyYYyYYy...",
+          "...YYYYYYYY...",
+          "....RrRRrR....",
+          ".VV...Ww.X.X.X",
+          ".VVv..Ww.XXXXX",
+          "..W...Ww...W..",
+          "..W.V.Ww.V.W..",
+          ".LLLLLLLLLLLL.",
+          ".eMMMMMMMMMMe.",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "..LKKKMMKKKD..",
+          "...BBBBBBBB...",
+          "...LMMMMMMD..."
+        ],
+        "eyes": [
+          [4, 11],
+          [8, 11]
+        ],
+        "arms": false
+      }
+    },
+    "side": {
+      "art": [
+        "......hh......",
+        "......hh......",
+        ".LLLLLLLLLLLL.",
+        "..LMMMeeMMMD..",
+        "..LMMKMMKKKD..",
+        "..LMMKMMKKKD..",
+        "..LMMKMMKKKD..",
+        "..LMMMMMMMMD..",
+        "...BBBBBBBB...",
+        "...LMMMMMMD...",
+        "......Ww......",
+        "....RrRRrR....",
+        "...YYYYYYYY...",
+        "...YyYYyYYy...",
+        "..YYyYYyYYyY..",
+        "..Y.yY.Yy.Yy.."
+      ],
+      "eyes": [
+        [9, 4]
+      ],
+      "legs": [3, 7],
+      "armCol": 5,
+      "back": {
+        "col": 3,
+        "rows": [10, 14]
+      },
+      "head": {
+        "cols": [1, 12],
+        "top": 0
+      },
+      "hat": {
+        "head": {
+          "cols": [1, 12],
+          "top": 2
+        }
+      },
+      "mouths": [
+        [10, 7]
+      ],
+      "variants": {
+        "oh": {
+          "art": [
+            "......hh......",
+            "......hh......",
+            ".LLLLLLLLLLLL.",
+            "..LMMMeeMMMD..",
+            "..LMMKMMKKKD..",
+            "..LMMKMMKKKD..",
+            "..LMMKMMKKKD..",
+            "..LMMMMMKKMD..",
+            "...BBBBBBBB...",
+            "...LMMMMMMD...",
+            "......Ww......",
+            "....RrRRrR....",
+            "...YYYYYYYY...",
+            "...YyYYyYYy...",
+            "..YYyYYyYYyY..",
+            "..Y.yY.Yy.Yy.."
+          ]
+        },
+        "grin": {
+          "art": [
+            "......hh......",
+            "......hh......",
+            ".LLLLLLLLLLLL.",
+            "..LMMMeeMMMD..",
+            "..LMMKMMKKKD..",
+            "..LMMKMMKKKD..",
+            "..LMMKMMKKKD..",
+            "..LMMMMKKKKD..",
+            "...BBBBBBBB...",
+            "...LMMMMMMD...",
+            "......Ww......",
+            "....RrRRrR....",
+            "...YYYYYYYY...",
+            "...YyYYyYYy...",
+            "..YYyYYyYYyY..",
+            "..Y.yY.Yy.Yy.."
+          ]
+        },
+        "flat": {
+          "art": [
+            "......hh......",
+            "......hh......",
+            ".LLLLLLLLLLLL.",
+            "..LMMMeeMMMD..",
+            "..LMMKMMKKKD..",
+            "..LMMKMMKKKD..",
+            "..LMMKMMKKKD..",
+            "..LMMMMddddD..",
+            "...BBBBBBBB...",
+            "...LMMMMMMD...",
+            "......Ww......",
+            "....RrRRrR....",
+            "...YYYYYYYY...",
+            "...YyYYyYYy...",
+            "..YYyYYyYYyY..",
+            "..Y.yY.Yy.Yy.."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "loosespoon",
+    "travel": [
+      "firetail"
+    ],
+    "attack": "bucketcatch",
+    "sleep": "toolstand",
+    "pointer": "dustspointer",
+    "idle": [
+      "stackwork",
+      "fallapart",
+      "breadladder"
+    ]
+  },
+  "evil": {
+    "eyes": {
+      "iris": "#FF2A2A",
+      "white": "#FFD0C0"
+    }
+  },
+  "skins": {
+    "rusty": {
+      "label": "Rusty",
+      "colors": {
+        "M": "#B0683C", "L": "#D18E58", "D": "#7C4327", "d": "#7C4327", "B": "#5E3220", "h": "#6B4A3A", "e": "#5E3220", "R": "#5C7A4A",
+        "r": "#C9D29A", "Y": "#CDB27A", "y": "#9C8250", "W": "#8A6A4C", "w": "#654B34", "V": "#A98660", "v": "#7E6244"
+      },
+      "eyes": {
+        "iris": "#9BE35A",
+        "white": "#EEFFC8"
+      }
+    },
+    "plastic": {
+      "label": "Plastic",
+      "colors": {
+        "M": "#F0476B", "L": "#FF86A0", "D": "#BE2B50", "d": "#BE2B50", "B": "#FFFFFF", "h": "#FFFFFF", "e": "#BE2B50", "R": "#FFD23F",
+        "r": "#FFFFFF", "Y": "#35C6E8", "y": "#1E97BC", "W": "#FFD23F", "w": "#D9A71E", "V": "#5BD68A", "v": "#36A865", "X": "#7C5CFF",
+        "x": "#5A3FD6"
+      },
+      "eyes": {
+        "iris": "#FFE45C",
+        "white": "#FFFFFF"
+      }
+    },
+    "cornflower": {
+      "label": "Cornflower",
+      "colors": {
+        "M": "#F3F5FA", "L": "#FFFFFF", "D": "#C4CBDB", "d": "#C4CBDB", "B": "#2F6FD6", "h": "#23262E", "e": "#2F6FD6", "K": "#1B2A55",
+        "R": "#23262E", "r": "#5E9BFF", "Y": "#E9D79A", "y": "#C7AE66"
+      },
+      "eyes": {
+        "iris": "#6FB0FF",
+        "white": "#E3F0FF"
+      }
+    },
+    "embers": {
+      "label": "Burnt",
+      "colors": {
+        "M": "#3A343C", "L": "#574E58", "D": "#241F27", "d": "#FF7A2E", "B": "#FF7A2E", "h": "#574E58", "e": "#FF7A2E", "K": "#120E14",
+        "R": "#FF9A3D", "r": "#FFE08A", "Y": "#4A3A34", "y": "#D8501E", "W": "#3E2D27", "w": "#2A1E1B", "V": "#54403A", "v": "#D8501E",
+        "X": "#574E58", "x": "#3A343C"
+      },
+      "eyes": {
+        "iris": "#FF5A1F",
+        "white": "#FFE9A8"
+      }
+    }
+  }
+}

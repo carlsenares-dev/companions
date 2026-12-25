@@ -35,7 +35,7 @@ export async function uncurl(g) {
 }
 
 export default {
-  label: 'Sleeps curled up',
+  label: 'Curls up',
   sleep: {
     zeds: zedsOf,
     fallAsleep: curl,
