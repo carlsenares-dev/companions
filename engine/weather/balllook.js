@@ -63,6 +63,9 @@ export function markSquares(across, m, { marks }) {
   return squares;
 }
 
+// Where it falls in two: how far beside its middle that goes, so far down (0: its top, 1: its underside), as a share of its radius.
+export const crackAt = down => 0.1 * (Math.abs((down * 5) % 2 - 1) * 2 - 1);
+
 // The balls in the sizes there are now, for whoever draws one: disc(across, tall, left, top, angle) draws one of so many units across, `tall` fine pixels high (pressed it
 // is as much wider), its upper left corner there. `shows`: how much of its lumps does.
 const MOST = 14;                                         // so many pictures are kept of each kind
@@ -94,8 +97,8 @@ function createDiscs({ colors, mounds: { fine: m } }) {
 export function createBallLook(kind) {
   const { colors, mounds: { fine: m }, glints: { every, chance }, ball: { twinkles: often } } = kind, disc = discsFor(kind);
   // The ball with its middle at (x, y), r units large. Nothing of it shows above `sky` or below `ground` (it sinks away); `twinkles`: now and then it catches the light; `gold`: a gold sparkle on it, again
-  // and again: it is for the person. `shadow`: it lies there, 1: on something hard, 2: in snow.
-  return function draw(r, now, { x, y, angle, sky = -Infinity, ground = Infinity, twinkles = false, gold = false, shadow = 0 }) {
+  // and again: it is for the person. `shadow`: it lies there, 1: on something hard, 2: in snow. `press`: it gives by that share of how high it is, down onto its underside. `crack`: it is about to fall in two, so far down, and `splits`: so far beside its middle (of its radius).
+  return function draw(r, now, { x, y, angle, sky = -Infinity, ground = Infinity, twinkles = false, gold = false, shadow = 0, press = 0, crack = 0, splits = 0 }) {
     const { ctx, S } = env, half = drawnRadius(r), left = onPixels(x, half) - half, top = onPixels(y, half) - half, across = acrossOf(r);
     ctx.save();
     const from = Math.max(top - S, sky), to = Math.min(top + 2 * half + S, Math.round(ground));
@@ -105,7 +108,12 @@ export function createBallLook(kind) {
       ctx.fillRect(left + S, top + 2 * half - S / m, 2 * half - 2 * S, S / m);
       ctx.globalAlpha = 1;
     }
-    disc(across, across * m, left, top, angle);
+    const f = S / m, round = across * m, flat = Math.round(round * press);
+    disc(across, round - flat, left - flat * f / 2, top + flat * f, angle);
+    if (crack) {
+      ctx.fillStyle = colors.ball.rim[1];
+      for (let r = flat, n = round - flat; r < flat + n * crack; r++) ctx.fillRect(left + half + Math.round((splits + crackAt(r / round)) * half / f) * f, top + r * f, f, f);
+    }
     ctx.restore();
     if (twinkles) twinkle(ctx, left + half, top + half, half, S, now, sky);
     if (gold) sparkle(ctx, left + half, top + half, half, S, now, sky);

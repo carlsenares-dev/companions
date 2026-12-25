@@ -20,9 +20,9 @@ import { leanBack, kickHop } from '../abilities/snowballfight.js';
 import { stands } from './hits.js';
 import { eyeLine } from './reactions.js';
 
-// resting(): how long the person hasn't worked (runtime/README.md, Weather); not known, nobody throws one back. What this gives: that part of a reaction, throwsBack(g),
+// resting(): how long the person hasn't worked (runtime/README.md, Weather); not known, nobody throws one back. free(): nobody throws one at anybody else just now; until then it is held out. What this gives: that part of a reaction, throwsBack(g),
 // and gives(g, its), what holdOut in offers.js calls `throws`.
-export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
+export function createThrowBack({ kind, ball, offers, resting = () => 0, free = () => true }) {
   const own = kind.back;
   let last = -Infinity;                                  // when somebody on this page threw one back
 
@@ -53,13 +53,13 @@ export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
     const { me } = g, p = me.pose, to = aim(me);
     if (!to) return false;
     keeps(low ? atFeet : inHand);
-    if (to.close || !ball.reaches(to.x, to.y)) return true;
+    if (to.close || !free() || !ball.reaches(to.x, to.y)) return true;
     // Back as far as it goes, and a moment longer: here it comes.
     const look = everyFrame(g, () => watches(me, pointerAt()));
     if (!low) p[arm] = 'up';
     await leanBack(look, to.dir, own.winds, own.leans);
     await wait(own.stays, look);
-    const at = aim(me), goes = !!at && !at.close && ball.lob(at.x, at.y);
+    const at = aim(me), goes = !!at && !at.close && free() && ball.lob(at.x, at.y, me);
     if (!goes) {
       if (!low) p[arm] = 'hold';
       await animate(own.winds / 2, g, t => { me.rot = -to.dir * own.leans * (1 - easeOut(t)); });

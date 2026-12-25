@@ -85,14 +85,14 @@ export const takesOne = (me, ledge = me.anchor && baseOf(me.anchor)) => x => (le
 // The throw's first half: he bends down and scoops up snow, and pats it round between his hands. Where
 // snow lies (the weather's: engine/weather/) it's a little less then. The snowball, held there (`units`: how much of
 // that snow is in it; `takes(x)`: takes it there and says how much it got). `gathers`: how it gets the snow another way (nothing lies
-// there), with its hands empty.
-export async function scoop(g, takes = takesOne(g.me), gathers = null) {
+// there), with its hands empty. `looks()`: where its eyes are meanwhile, if not on what it does.
+export async function scoop(g, takes = takesOne(g.me), gathers = null, looks = () => 'down') {
   const me = g.me, p = me.pose, s = me.s;
   let ball = null;
   try {
     // He bends down and scoops up snow...
     setShape(me, 'normal', 'front');
-    p.eyes = 'down';
+    p.eyes = looks();
     Object.assign(p, { grip: EMPTY });                       // (whatever he carries, put away)
     if (gathers) await gathers();
     else {
@@ -106,7 +106,7 @@ export async function scoop(g, takes = takesOne(g.me), gathers = null) {
     setShape(me, 'normal', 'front');
     // ...and pats it round between his hands.
     const between = () => { const a = handPoint(me, 'L'), b = handPoint(me, 'R'); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - s }; };
-    Object.assign(p, { armsFront: true, armL: -0.7, armR: -0.7, eyes: 'down' });
+    Object.assign(p, { armsFront: true, armL: -0.7, armR: -0.7, eyes: looks() });
     ball = Object.assign(snowballProp(me, { size: 0, held: between }), { units });
     for (let k = 0; k < 3; k++) {
       await animate(140, g, t => { p.armL = p.armR = -0.7 + 0.25 * Math.sin(Math.PI * t); });

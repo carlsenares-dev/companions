@@ -209,7 +209,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!events.has(name)) events.set(name, new Set());
       events.get(name).add(fn); return () => events.get(name)?.delete(fn);
     };
-    let alive = options.alive ?? true, chatOpen = false, lastInput = clockNow(), lastKey = 0, typed = null;      // (typed: the last key a person pressed in a window the host knows)
+    let alive = options.alive ?? true, chatOpen = false, lastInput = clockNow(), lastKey = 0;
     const state = {
       alive: () => alive,
       chatOpen: () => chatOpen,
@@ -229,7 +229,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
       changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); }, gaveWay: () => { gaveWay = true; } });
     let gaveWay = false;                                       // ... for the input that is being answered
-    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, things: things.group, typed: () => typed && { ago: clockNow() - typed.at, owner: typed.owner },
+    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, things: things.group,
       hittable: me => strikes.hittable(me), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
@@ -489,10 +489,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else, or as `goes` says
-    // (not one at Still, visiting or in a Show me, nor one doing something with others itself: it stays).
+    // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays).
     acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
       for (const me of cast) {
-        if (players.includes(me) || me.held || me.sleeping || me.riding || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)) continue;
+        if (players.includes(me) || me.held || me.sleeping || me.riding || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
+          || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, g => goes(g));
       }
     };
@@ -511,9 +512,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return true;
     };
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
-    // list found, which is off hunting): any that are reachable and not in a duel. True when it starts.
+    // list found, which is off hunting): any that are reachable, not in a duel and not just hit by something. True when it starts.
     acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
-      const duel = duelOn(), ok = o => reachable(o) && !duel?.fighters.includes(o)
+      const duel = duelOn(), ok = o => reachable(o) && !duel?.fighters.includes(o) && !strikes.reacts(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
       runGroup([me, ...others], shared(others, script, alone));
@@ -841,7 +842,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function answer(e, now, did) {
       if (e.type === 'idle') { lastInput = now - e.ms; return; }
       if (e.type === 'out') { things.pointerAt(null); return; }   // it left this screen: no input
-      if (e.type === 'key') { lastKey = now; if (!e.guess && e.window != null) typed = { at: now, owner: e.window }; }
+      if (e.type === 'key') lastKey = now;
       const pt = { x: e.x, y: e.y };
       // (A move without a button down, and something is still in that pointer's hand: its release never got here.)
       if (e.type === 'move') { things.pointerAt(pt); if (e.pressed === false) gesture.finish(e.pointerId, 'cancel'); else gesture.move(e.pointerId, pt); }
@@ -1359,8 +1360,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
       if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     }
-    // "Let it snow now": a shower begins, if weather is on.
-    function startShower() { if (weather.on()) setOptions({ weather: { started: Date.now() } }); }
+    // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
+    function startShower({ ago = 0 } = {}) { if (weather.on()) setOptions({ weather: { started: weather.begins(ago) } }); }
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.

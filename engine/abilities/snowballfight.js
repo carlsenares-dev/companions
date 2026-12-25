@@ -15,7 +15,7 @@
 // Fights are paced for the whole page, whoever starts them: fightDue says whether one may begin, fight begins it.
 
 import { clockNow, later } from '../clock.js';
-import { wait, animate, clamp, rand } from '../core.js';
+import { wait, animate, clamp, isCurrent, rand } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -36,12 +36,19 @@ const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && o.anchor.rest !
   && !o.atHome && !o.dancing && !o.evil && Math.abs(o.x - me.x) < NEAR * me.s && Math.abs(o.x - me.x) > CLOSE * me.s
   && Math.abs(o.y - me.y) < 60 * me.s;
 
-// When the last fight on this page began, how many there were, and whether another may begin by itself (never, where nobody gets together).
+// When the last fight on this page began, how many there were, and whether another may begin by itself, so long `after` that one (never, where nobody gets together).
 let fought = -Infinity, begun = 0;
 export const fightsBegun = () => begun;
-export const fightDue = () => clockNow() - fought > AGAIN * gatherings().wait;
+export const fightDue = (after = AGAIN) => clockNow() - fought > after * gatherings().wait;
 // One begins (for two that are together already).
 export const fightBegins = () => { fought = clockNow(); begun++; };
+// The two that have one now, of whichever kind, or null: from when they agree on it. And one of theirs, does(), with both run tokens.
+let on = null;
+export const fighters = () => (on?.every(isCurrent) ? on.map(g => g.me) : null);
+export async function asFight(gs, does) {
+  on = gs;
+  try { return await does(); } finally { if (on === gs) on = null; }
+}
 
 // The nearest friend free for a fight with it (and that `fits`), if there is one.
 export const rival = (me, fits = () => true) => cast.filter(o => free(me, o) && fits(o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
@@ -49,6 +56,7 @@ export const rival = (me, fits = () => true) => cast.filter(o => free(me, o) && 
 // Begins a fight of the two, if the host lets them: true then, and the next one waits its time. `game`: which one, with both run tokens.
 export function fight(me, friend, { game = snowballFight } = {}) {
   if (!hooks.playWith?.(me, [friend], ([gG, gF]) => game(gG, gF))) return false;
+  on = [me, friend].map(one => ({ me: one, n: one.gen }));      // (what they did before has to end first)
   fightBegins();
   return true;
 }
@@ -66,12 +74,12 @@ export function onHead(me) {
 export const handless = me => armsKind((me.look?.design || me.design).body) === 'none';
 
 // Snow without hands: on its `side` (1 right, -1 left) it pushes some together beside its feet, a nudge at a time,
-// till it's a ball. That ball, lying there (`units`, `takes`: as scoop has them).
-export async function nudge(g, side, takes = takesOne(g.me)) {
+// till it's a ball. That ball, lying there (`units`, `takes`, `looks`: as scoop has them).
+export async function nudge(g, side, takes = takesOne(g.me), looks = () => (side > 0 ? 'right' : 'left')) {
   const me = g.me, p = me.pose, s = me.s, at = placeOn(me.anchor && baseOf(me.anchor), me.x + side * (me.shape.bw / 2 + 1) * s, me.y - 1.5 * s);
   let ball = null;
   setShape(me, 'normal', 'front');
-  p.eyes = side > 0 ? 'right' : 'left';
+  p.eyes = looks();
   me.rotAround = 'feet';
   try {
     for (let size = 0; size < 3; size++) {
@@ -178,7 +186,8 @@ export async function laugh(g, up = 12 * g.me.s) {
   me.pose.eyes = 'center';
 }
 
-export async function snowballFight(gG, gF) {
+export const snowballFight = (gG, gF) => asFight([gG, gF], () => hisFight(gG, gF));
+async function hisFight(gG, gF) {
   const G = gG.me, F = gF.me;
   setShape(G, 'normal', 'front');
   F.pose.eyes = 'center';
@@ -237,7 +246,8 @@ export default {
     // (While there is snow to play in, only so many: hooks.weather.)
     const me = g.me, due = !me.idle || (fightDue() && (hooks.weather?.mayFight?.() ?? true));
     if (!me.anchor) return;
-    const friend = due && rival(me);
+    // (One throw at a time on a page: not while somebody else throws in the snow, nor at whom that would spoil something for.)
+    const friend = due && !hooks.weather?.thrower?.() && rival(me, o => !hooks.weather?.apart?.(o));
     if (friend && (hooks.weather?.fights?.(me, friend) || fight(me, friend))) return;     // (in the snow: the game there)
     await practise(g);
   },

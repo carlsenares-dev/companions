@@ -10,7 +10,7 @@
 //   it moved with purpose (fast and straight, going somewhere): then every play stops at once, and
 //   none starts. A companion never goes where the pointer is (only beside it, keeping clear, so the
 //   pointer never ends up over it), so it never takes a click meant for what's under the pointer.
-//   (A few times in a snowfall a snowball bursts beside the tip of one that rests, with rules of its own: engine/weather/teasing.js.)
+//   (A few times in a snowfall a snowball bursts right beside its tip, with rules of its own: engine/weather/teasing.js.)
 //
 // The runtime feeds it every input signal (pointerInput); what it keeps is a few numbers and the
 // last two seconds of where the pointer went, so it costs nothing while nobody plays. Abilities use

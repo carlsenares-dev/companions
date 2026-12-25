@@ -176,14 +176,16 @@ export const standsInIt = me => uprightOn(me) && hooks.weather?.depthAt?.(baseOf
 
 // Whether the two could have a snowball fight where they are: both in the snow on the same surface, not right beside each other.
 export const inIt = (me, o) => sameSurface(me, o) && standsInIt(o) && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s;
-// Who would have one with it: the nearest one free there.
-export const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && inIt(me, o));
+// Who would have one with it: the nearest one free there. (Neither where that would spoil something, before a snowman that is being built: `apart` in index.js.)
+const apart = me => hooks.weather?.apart?.(me) ?? false;
+export const friendFor = me => (apart(me) ? undefined : rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && inIt(me, o) && !apart(o)));
 // Begins it, for somebody who has a friend already (the Snowman), if both play in the snow and stand in it like that. Whether it did.
 export const fights = (me, friend) => can(me, 'weather') && can(friend, 'weather') && standsInIt(me) && inIt(me, friend) && fight(me, friend, { game: snowFight });
 
-// When each may do something in the snow by itself again: now and then, not all the time while it lies there.
+// When each may do something in the snow by itself again: now and then, not all the time while it lies there. (After a fight a little sooner. The page has its next one after the shorter of the two at the earliest.)
 const again = new WeakMap();
-export const enough = me => again.set(me, clockNow() + rand(...SNOW_WEATHER.playing.again));
+export const fightsAgain = () => fightDue(SNOW_WEATHER.playing.rematch[0]);
+export const enough = (me, wait = SNOW_WEATHER.playing.again) => again.set(me, clockNow() + rand(...wait));
 export const had = me => clockNow() < again.get(me);
 
 // What only this one does in the snow: whether it has done it. (It says false where there is no room for it.)
@@ -203,11 +205,11 @@ export async function alone(g) {
 // there may be one now. builds(me, friend): how it would build a snowman (building.js), or null.
 export function thingsInSnow(me, share, fights, builds = () => null) {
   if (!standsInIt(me) || had(me)) return [];
-  const friend = friendFor(me), rival = fights && fightDue() && friend, snowman = builds(me, friend), part = share / (1 + !!rival + !!snowman);
+  const friend = friendFor(me), rival = fights && fightsAgain() && friend, snowman = builds(me, friend), part = share / (1 + !!rival + !!snowman);
   const byItself = g => { enough(me); return alone(g); };
   return [['weather', part, byItself, 1.3], ...(rival ? [['weather', part, g => {
-    if (!fight(me, rival, { game: snowFight })) return byItself(g);
-    enough(me); enough(rival);
+    if (hooks.weather.thrower?.() || !fight(me, rival, { game: snowFight })) return byItself(g);      // (one throw at a time)
+    for (const one of [me, rival]) enough(one, SNOW_WEATHER.playing.rematch);
   }, 2]] : []), ...(snowman ? [['weather', part, async g => {
     if (!await snowman(g)) return byItself(g);
     enough(me); if (friend) enough(friend);
@@ -237,17 +239,25 @@ async function firstSnow(g) {
 
 // Asked to (Show me): what only it does, if there is something and room for it; else now and then a snowman, where one can be built, or a fight if there is snow and somebody for it,
 // or a ball in the air. Its own and the ball also without any snow. First it goes where snow can lie, up onto a window, if there is such a place; falls(me): it is there now, and it has to snow
-// if it doesn't yet and none lies there.
-export async function playInSnow(g, falls = () => {}) {
+// if it doesn't yet and none lies there. `friend`: whoever a friend is needed for does it with that one, wherever it is. `what`: a 'fight' or a 'snowman' (goingup.js, plays), and nothing else: tells(reason)
+// hears why it can't be, and tells(null) when it begins.
+export async function playInSnow(g, falls = () => {}, { friend: named = null, what = null, tells = () => {} } = {}) {
   const { me } = g, { comes } = SNOW_WEATHER.playing;
-  for (const t0 = clockNow(); !hooks.weather?.mayLie && clockNow() - t0 < comes;) await tick(g);      // (switched on for this alone, the weather is there in a moment)
+  // (Switched on for this alone, the weather is there in a moment; one that was melting away hears of it then.)
+  for (const t0 = clockNow(); (!hooks.weather?.mayLie || hooks.weather.on?.() === false) && clockNow() - t0 < comes;) await tick(g);
+  if (what) { await hooks.weather?.plays?.(g, what, named, { falls, tells }); return; }
   const place = placeInSnow(me) ?? (aloft(me) ? spots.near(me) || spots.far(me) : null);   // (from up in the air down onto something first)
   if (place) await travelTo(place, g);
   falls(me);
   await firstSnow(g);
   const way = ownWay(me);
   if (way && await itsOwn(g, way)) return;
-  const friend = standsInIt(me) && friendFor(me), snowman = standsInIt(me) && chance(0.5) && hooks.weather.builds?.(me, friend, true);
+  if (named) {
+    for (const one of chance(0.5) ? ['snowman', 'fight'] : ['fight']) if (await hooks.weather?.plays?.(g, one, named, { falls, tells })) return;
+    await alone(g);
+    return;
+  }
+  const friend = standsInIt(me) && friendFor(me), snowman = standsInIt(me) && chance(0.5) && hooks.weather.builds?.(me, friend, 'any');
   if (snowman && await snowman(g)) return;
-  if (!friend || !fight(me, friend, { game: snowFight })) await alone(g);
+  if (!friend || hooks.weather.thrower?.() || !fight(me, friend, { game: snowFight })) await alone(g);
 }

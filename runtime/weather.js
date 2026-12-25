@@ -3,8 +3,9 @@
 // screen, and only called for a frame with somebody on it. Whatever goes wrong in there ends the weather until the choice
 // changes, and costs the companions nothing.
 import { cast } from '../engine/companion.js';
+import { clamp } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
-import { WEATHER_KINDS, WEATHER_OFTEN } from '../engine/weather-options.js';
+import { SHOWER_AGO, WEATHER_KINDS, WEATHER_OFTEN } from '../engine/weather-options.js';
 import { report } from './clock.js';
 
 // Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
@@ -17,7 +18,7 @@ const isWeather = kind => kind !== 'off' && WEATHER_KINDS.includes(kind);
 // `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me)` and `strike(me, reaction, failed)`
 // are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `failed(text)` hears that it
 // ended with an error.
-export function createWeatherSlot({ load, store, idle, resting, saving, typed = () => null, hinting = () => false, things, hittable, strike, failed: tell = () => {} }) {
+export function createWeatherSlot({ load, store, idle, resting, saving, hinting = () => false, things, hittable, strike, failed: tell = () => {} }) {
   // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
   const saved = {};
   for (const field in KEYS) saved[field] = store.get(KEYS[field]);
@@ -39,6 +40,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, typed = 
   let grabs = null, wentOff = null;          // its things; and what was switched off since it was told, as options
   let failed = false, stepped = null;        // stepped: the time of the frame it has stepped in
   let choice = 0;                            // counts the changes of the choice
+  let settling = null;                       // the shower whose snow is to be seen settling once it is told of that, by its `started`
 
   // Each field on its own. Switched on without a time, a shower begins now.
   function set(next) {
@@ -86,7 +88,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, typed = 
     const oops = e => (grabs === mine && it ? fail(e) : report(e));   // (it's on its way out, or not there yet: only said)
     const mine = grabs = things(oops);
     wentOff = null;
-    return make({ cast: () => cast, idle, resting, saving, typed, wallNow: () => Date.now(), report, hintDue, hintDone,
+    return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone,
       things: { add: thing => { if (on() && balls()) mine.add(thing); }, remove: mine.remove, open: mine.open, lets: mine.lets },
       hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
   }
@@ -102,6 +104,13 @@ export function createWeatherSlot({ load, store, idle, resting, saving, typed = 
       over() { if (!over && !--shows) { if (since !== null || !on()) told = false; since = null; } over = true; },
     };
   }
+  // When a shower that is asked for now begins, for its `started`: `ago` ms before this, and then its snow is to be seen settling. (That is said here only: whoever else hears of that `started`, another
+  // page or this one the next time, shows all of the snow at once.)
+  function begins(ago) {
+    const before = clamp(Number(ago) || 0, 0, SHOWER_AGO), started = Date.now() - before;
+    settling = before ? started : null;
+    return started;
+  }
   // Each frame, once the world was read and before anybody moves.
   function step(now) {
     if (it && !cast.length && !wanted()) end();        // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
@@ -114,7 +123,9 @@ export function createWeatherSlot({ load, store, idle, resting, saving, typed = 
         const missed = wentOff;
         told = true; wentOff = null;
         if (missed && on() && (missed.kind || balls())) it.set({ ...options(), ...missed });
-        it.set(asked());
+        const next = asked();
+        it.set(next, { settles: next.started === settling });
+        if (next.started === options().started) settling = null;      // (not while it only knows the shower of a Show me: once that is over it hears of the one that was asked for)
       }
       it.step(now);
       if (!wanted() && it.over()) end();
@@ -134,5 +145,5 @@ export function createWeatherSlot({ load, store, idle, resting, saving, typed = 
   const counts = () => it?.counts?.() ?? null;
   function destroy() { load = null; end(); }
 
-  return { on, options, set, show, step, draw, level, counts, code, destroy };
+  return { on, options, set, begins, show, step, draw, level, counts, code, destroy };
 }

@@ -33,6 +33,9 @@ export function createStrikes({ here, engaged, run, settle, mounted }) {
     : engaged(me) || duelOn()?.fighters.includes(me) || partyOn()?.host === me || me.hosting || me.dancing ? 'busy'
       : 'yes');
 
+  // Whether it is in the middle of a reaction. (A companion of its own that just wants to do something with it waits, then: only a person or another hit ends that.)
+  const reacts = me => !!open.get(me)?.some(({ gen }) => gen === me.gen);
+
   // Puts back what is open on it, but for the run `gen`.
   function putBack(me, gen) {
     const all = open.get(me);
@@ -95,5 +98,5 @@ export function createStrikes({ here, engaged, run, settle, mounted }) {
     open.set(me, [...open.get(me) ?? [], Object.assign(its, { gen: me.gen })]);
     return true;
   }
-  return { hittable, strike, putBack };
+  return { hittable, reacts, strike, putBack };
 }

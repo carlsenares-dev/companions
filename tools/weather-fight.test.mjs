@@ -8,12 +8,15 @@ import { leftOn } from './lib/left-on.mjs';
 import { randomFrom } from '../preview/gallery/random.js';
 import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
+import { arrive, baseOf } from '../engine/travel.js';
+import { airSpot } from '../engine/wander.js';
+import { fightsBegun } from '../engine/abilities/snowballfight.js';
 import { ability } from '../engine/abilities.js';
 import { EMPTY } from '../engine/abilities/weapons.js';
 import { drawFight, snowFight } from '../engine/weather/fight.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
-const SECOND = 1000, S = 4, TOP = 520, { fight: own, building } = SNOW_WEATHER;
+const SECOND = 1000, MINUTE = 60 * SECOND, S = 4, TOP = 520, { fight: own, building } = SNOW_WEATHER;
 building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 const WINDOW = [200, 1400, TOP], OTHER = [20, 180, 200, 400];
 let desk = null, start = 1e10, spots = {}, place = 'w0:top';
@@ -327,4 +330,185 @@ test('a snowball of the person that hits one of them bursts on it, sticks, and t
   assert.ok(it.over > 14 * SECOND, `it was over after ${it.over} ms`);
   await desk.play(3 * SECOND);
   for (const id of ['clawd', 'fox']) assert.deepEqual(leftOn(desk.me(id)), [], id);
+});
+
+// ---------- asked for by name (a Show me) ----------
+// A desktop where it has snowed for a while, and these stand far from each other and from any snow: at either end of the bottom of the screen.
+const APART = [60, 1540];
+async function page(who, { at = APART, snowed = 3 * MINUTE, windows = [WINDOW, OTHER], ...more } = {}) {
+  await closes();
+  desk = await snowballDesk(who, { windows, snow: false, lies: null, start: start += 1e8, ...more });
+  await desk.until(() => who.every(id => !desk.runtime.inspect.cast.includes(desk.me(id)) || desk.me(id).idle));
+  who.forEach((id, i) => { if (at[i] !== undefined) desk.world.place(id, 'floor', at[i]); });
+  desk.choose({ kind: 'snow', often: 'rarely', started: Date.now() - snowed, balls: false });
+  await desk.play(100);
+}
+// { answer, frames }: the Show me's answer once it is there.
+function asks(id, options) { const it = { answer: null }; desk.runtime.showMe.play(id, 'weather', options).then(answer => { it.answer = answer; }, error => { it.answer = error; }); return it; }
+const answers = async (id, options, most) => { const it = asks(id, options); await desk.until(() => it.answer, most); return it.answer; };
+const PLAYED = { played: true, reason: null }, no = reason => ({ played: false, reason });
+const here = me => desk.runtime.inspect.cast.includes(me) && !me.atHome, isOn = me => (me.anchor && !me.moving ? baseOf(me.anchor).id : null);
+// Whether both throw at each other, until it is over.
+async function sees(it, ...pair) {
+  const threw = new Set(), all = pair.map(desk.me), begun = fightsBegun();
+  await desk.until(() => { if (fightsBegun() > begun) for (const p of props) if (p.kind === 'snowball' && all.includes(p.owner)) threw.add(p.owner.design.id); return it.answer; }, 60 * SECOND);
+  return { fights: fightsBegun() - begun, threw: [...threw].sort() };
+}
+
+test('asked for a fight with a friend: from either end of the screen both go to the same snow and have it, whoever else is about, where the pointer is and however many there were', async () => {
+  for (const [a, b] of [['clawd', 'bit'], ['ghost', 'snail'], ['docker', 'cat']]) {
+    await page([a, b, 'duck', 'spark'], { at: [...APART, 500, 900] });
+    for (const id of ['duck', 'spark']) desk.world.place(id, 'w0:top', id === 'duck' ? 500 : 900);
+    desk.mouse.to({ x: 700, y: TOP - 40 });
+    for (let turn = 0; turn < 2; turn++) {
+      const it = asks(a, { with: b, what: 'fight' }), saw = await sees(it, a, b);
+      assert.deepEqual([it.answer, saw], [PLAYED, { fights: 1, threw: [a, b].sort() }], `${a} and ${b}, ${turn}`);
+      assert.deepEqual([a, b].map(desk.me).map(isOn), ['w0:top', 'w0:top']);
+      await desk.play(300);
+      assert.deepEqual([a, b].map(id => leftOn(desk.me(id))), [[], []]);
+    }
+  }
+});
+
+test('asked for a fight where there is only just room for two: somebody who stands in the middle steps aside, and the pointer there keeps nobody away', async () => {
+  await page(['clawd', 'bit', 'duck'], { windows: [[500, 820, TOP]] });
+  desk.world.place('duck', 'w0:top', 660);
+  desk.mouse.to({ x: 660, y: TOP - 30 });
+  const it = asks('clawd', { with: 'bit', what: 'fight' }), { fights, threw } = await sees(it, 'clawd', 'bit');
+  assert.deepEqual([it.answer, fights, threw], [PLAYED, 1, ['bit', 'clawd']]);
+  assert.notEqual(isOn(desk.me('duck')), 'w0:top');
+});
+
+test('asked for a fight, one that has a way of its own with snow has a fight all the same; without a friend it is with the nearest one that may', async () => {
+  await page(['cat', 'bit', 'clawd', 'duck'], { at: [60, 1540, 1200, 300] });
+  desk.runtime.setCompanion('duck', { activity: 'still' });
+  for (const what of ['fight', 'fight']) {
+    // (Up on the window: behind it, on the bottom of the screen, nobody stays. The second time from the same places.)
+    await desk.until(() => ['cat', 'bit', 'clawd', 'duck'].every(id => desk.me(id).idle), 30 * SECOND);
+    desk.world.place('cat', 'floor', 60); desk.world.place('bit', 'floor', 1540); desk.world.place('clawd', 'w0:top', 900); desk.world.place('duck', 'w0:top', 300);
+    const it = asks('cat', { what }), { fights, threw } = await sees(it, 'cat', 'clawd');
+    assert.deepEqual([it.answer, fights, threw], [PLAYED, 1, ['cat', 'clawd']]);
+  }
+});
+
+test('asked for a fight, both come from wherever they are: asleep, at home, on their way through the air, up in it, or not on the screen, to which they never belong then', async () => {
+  const HOME = { x: 1480, doorX: 1530, scale: 3 }, show = (id, key) => { desk.runtime.showMe.run(id, key); };
+  const FROM = {
+    asleep: async id => { show(id, 'nap'); await desk.until(() => desk.me(id).sleeping); },
+    'at home': async id => { show(id, 'home'); await desk.until(() => desk.me(id).atHome && desk.me(id).idle); },
+    'on its way': async id => { show(id, 'far'); await desk.until(() => desk.me(id).moving && desk.me(id).y < 700); },
+    'up in the air': async id => { arrive(desk.me(id), airSpot(desk.me(id), desk.me(id).x, 300)); await desk.play(100); },
+    'off the screen': async id => { desk.runtime.setOnScreen(id, false); await desk.play(100); },
+  };
+  for (const [from, goes] of Object.entries(FROM)) for (const who of [['ghost'], ['bee'], ['ghost', 'bee']]) {
+    await page(['ghost', 'bee', 'clawd'], { at: [60, 1300, 800], home: HOME });
+    for (const id of who) await goes(id);
+    const members = desk.runtime.getOptions().companions, it = asks('ghost', { with: 'bee', what: 'fight' }), { fights } = await sees(it, 'ghost', 'bee'), why = `${who}: ${from}`;
+    assert.deepEqual([it.answer, fights], [PLAYED, 1], why);
+    assert.deepEqual(desk.runtime.getOptions().companions, members, why);
+    if (from !== 'off the screen') continue;
+    await desk.until(() => who.every(id => !desk.runtime.inspect.cast.includes(desk.me(id))), 60 * SECOND);
+  }
+});
+
+test('asked for a fight that can\'t be: nothing else is done instead, and the answer says why', async () => {
+  const fight = { with: 'bit', what: 'fight' };
+  // Who can't be the friend.
+  await page(['clawd', 'bit']);
+  const begun = fightsBegun();
+  for (const [why, options] of [['itself', { with: 'clawd' }], ['nobody we know', { with: 'nobody' }], ['on another screen', { with: 'bit', elsewhere: ['bit'] }]]) assert.deepEqual(await answers('clawd', { what: 'fight', ...options }, SECOND), no('partner'), why);
+  desk.runtime.setCompanion('bit', { activity: 'still' });
+  assert.deepEqual(await answers('clawd', fight, SECOND), no('partner'), 'it keeps still');
+  assert.deepEqual(await answers('clawd', { what: 'fight' }, 20 * SECOND), no('partner'), 'nobody else is there');
+  desk.runtime.setCompanion('bit', { activity: null });
+  desk.runtime.setOnScreen('bit', false);
+  assert.deepEqual(await answers('clawd', { what: 'fight' }, 20 * SECOND), no('partner'), 'nobody is there');
+  // (It only visits, for somebody else.)
+  let visited = null;
+  desk.runtime.showMe.run('bit', 'lounge').then(did => { visited = did; });
+  await desk.until(() => desk.runtime.inspect.cast.includes(desk.me('bit')));
+  assert.deepEqual(await answers('clawd', fight, SECOND), no('partner'), 'it only visits');
+  assert.equal(desk.me('clawd').moving, false);
+  await desk.until(() => visited !== null, 60 * SECOND);
+  assert.ok(visited, 'and goes on with that');
+  // No edge is long enough for it, or none has any room for snow.
+  for (const windows of [[[700, 790, TOP]], [[200, 1400, 30]], []]) {
+    await page(['clawd', 'bit'], { windows });
+    assert.deepEqual(await answers('clawd', fight, 5 * SECOND), no('room'), JSON.stringify(windows));
+  }
+  assert.equal(fightsBegun(), begun);
+  // What nobody knows.
+  for (const [key, what] of [['weather', 'dance'], ['weather', ''], ['weather', 'constructor'], ['nap', 'fight']]) await assert.rejects(desk.runtime.showMe.play('clawd', key, { what }), /Unknown play/, `${key}, ${what}`);
+  await assert.rejects(desk.runtime.showMe.run('clawd', 'weather', { what: 'dance' }), /Unknown play/);
+});
+
+test('asked for a fight as it only begins to snow, or with the weather off: they wait for the first of it where they stand, and have it in that', async () => {
+  for (const off of [false, true]) {
+    await page(['clawd', 'bit'], { snowed: 0 });
+    if (off) { desk.choose({ kind: 'off' }); await desk.play(SECOND); }
+    const it = asks('clawd', { with: 'bit', what: 'fight' }), { fights, threw } = await sees(it, 'clawd', 'bit');
+    assert.deepEqual([it.answer, fights, threw], [PLAYED, 1, ['bit', 'clawd']], `off: ${off}`);
+    assert.equal(desk.runtime.getOptions().weather.kind, off ? 'off' : 'snow');
+  }
+});
+
+// Until when they are at what: on their way; there, just before; with the first ball in a hand; with one in the air; as one of them was hit.
+const MOMENTS = {
+  'on their way': () => ['clawd', 'bit'].some(id => desk.me(id).moving), 'one is there already': () => ['clawd', 'bit'].filter(id => isOn(desk.me(id)) === 'w0:top').length === 1,
+  'the first ball is made': () => [...props].some(p => p.kind === 'snowball' && p.held), 'one flies': () => [...props].some(p => p.kind === 'snowball' && !p.held), 'one was hit': () => [...props].some(p => p.kind === 'specks'),
+};
+const middleOf = id => { const { l, r, t, b } = desk.me(id).bbox; return { x: (l + r) / 2, y: (t + b) / 2 }; };
+const ENDS = {
+  async 'picked up'() { desk.mouse.press(middleOf('bit')); await desk.play(20); desk.mouse.to({ x: desk.mouse.at.x + 20, y: desk.mouse.at.y - 60 }); await desk.play(100); desk.mouse.up(); },
+  async 'the friend goes off'() { desk.runtime.setOnScreen('bit', false); await desk.play(40); },
+  async 'the window is closed'() { desk.let([[], OTHER]); await desk.play(40); },
+  async 'the weather is switched off'() { desk.choose({ kind: 'off' }); await desk.play(40); },      // (it snows on for as long as the Show me lasts)
+  async 'another Show me'() { asks('bit', { what: 'snowman' }); await desk.play(40); },
+};
+for (const [moment, isThere] of Object.entries(MOMENTS)) test(`asked for a fight, ended in the middle by whatever may: ${moment}`, async () => {
+  for (const [why, ends] of Object.entries(ENDS)) {
+    await page(['clawd', 'bit']);
+    const before = fightsBegun(), it = asks('clawd', { with: 'bit', what: 'fight' });
+    await desk.until(isThere, 30 * SECOND);
+    const begun = fightsBegun() > before;
+    await ends();
+    await desk.until(() => it.answer, 60 * SECOND);
+    // (Where they were only on their way and the window goes, or the snow, they may find another place, or none.)
+    if (why === 'another Show me') assert.deepEqual(it.answer, no('replaced'), why);
+    else if (begun || why === 'the weather is switched off') assert.deepEqual(it.answer, PLAYED, why);
+    else assert.ok(!it.answer.played && ['nothing', 'room', 'partner'].includes(it.answer.reason), `${why}: ${JSON.stringify(it.answer)}`);
+    // (At rest for a while: who is left behind a window goes on from there first.)
+    let since = null;
+    await desk.until(() => { since = ['clawd', 'bit'].map(desk.me).filter(here).every(me => me.idle) ? since ?? desk.world.now : null; return since !== null && desk.world.now - since >= 300; }, 60 * SECOND);
+    for (const me of ['clawd', 'bit'].map(desk.me).filter(here)) assert.deepEqual([leftOn(me), me.pose.armL, me.pose.armR, things()], [[], 'side', 'side', []], `${why}: ${me.design.id}`);
+  }
+  // The runtime goes.
+  await page(['clawd', 'bit']);
+  const it = asks('clawd', { with: 'bit', what: 'fight' });
+  await desk.until(isThere, 30 * SECOND);
+  const { world } = desk;
+  await closes();
+  assert.ok(it.answer, 'it answers'); assert.deepEqual(world.errors, []);
+});
+
+test('with a friend named and nothing else, whatever a friend is needed for is done with that one, wherever it is', async () => {
+  const did = { fight: 0, snowman: 0 };
+  for (let k = 0; k < 6; k++) {
+    await page(['clawd', 'bit', 'duck'], { seed: `named ${k}`, at: [60, 1540] });
+    desk.world.place('clawd', 'w0:top', 700); desk.world.place('duck', 'w0:top', 900);
+    const it = asks('clawd', { with: 'bit' }), { fights, threw } = await sees(it, 'clawd', 'bit', 'duck'), [man] = hooks.weather.snowmen().men;
+    assert.deepEqual(it.answer, PLAYED);
+    assert.ok(fights ? threw.join() === 'bit,clawd' && !man : man.who.map(me => me.design.id).sort().join() === 'bit,clawd', `${k}: ${fights}, ${threw}`);
+    did[fights ? 'fight' : 'snowman']++;
+  }
+  assert.ok(did.fight && did.snowman, JSON.stringify(did));
+});
+
+test('without a friend and without a name it is as it always was: the menu offers nobody for it, and what is asked for goes nowhere near all this', async () => {
+  await page(['clawd', 'bit'], { at: [800, 1000] });
+  const { showMe } = desk.runtime, { weather } = hooks, { plays } = weather;
+  assert.deepEqual([showMe.list('clawd').filter(({ key }) => key === 'weather'), showMe.partners('clawd', 'weather'), showMe.partner('clawd', 'weather')], [[{ key: 'weather', action: 'weather' }], [], null]);
+  weather.plays = () => assert.fail('nobody asked for that');
+  for (const options of [undefined, {}, { with: null, what: null }, { with: undefined }]) assert.deepEqual(await answers('clawd', options), PLAYED);
+  weather.plays = plays;
 });

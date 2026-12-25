@@ -255,6 +255,26 @@ test('one that only visits for a Show me is no friend for a fight', () => snowy(
   assert.equal(things('clawd').length, ONE);
 }));
 
+test('two that had a fight may have the next one 80 to 160 seconds later, each time after another while', () => snowy(['clawd', 'docker'], async ({ world, snow, things, me }) => {
+  world.place('clawd', 'window', 600); world.place('docker', 'window', 760);
+  await snow();
+  await lets(world, 4.2 * MINUTE);
+  const waits = [], offers = () => things('clawd').find(([, , act]) => /fight\(/.test(act))?.[2];
+  for (let k = 0; k < 3; k++) {
+    const fights = offers();
+    assert.ok(fights, `for the ${k + 1}th time`);
+    world.runtime.commands.run(me('clawd'), fights);
+    const from = world.now;
+    await world.play(100);
+    assert.equal(me('docker').idle, false);
+    await world.until(() => me('clawd').idle && me('docker').idle);
+    while (!offers() && world.now - from < 5 * MINUTE) { await world.play(1000); if ((world.now - from) % 30000 < 1000) await snow(); }
+    waits.push(world.now - from);
+  }
+  assert.deepEqual(playing.rematch, [80000, 160000]);
+  assert.ok(waits.every(ms => ms >= 80000 && ms <= 162000) && Math.max(...waits) - Math.min(...waits) > 2000, `after ${waits} ms`);
+}));
+
 test('at most four fights in a snowfall, and as many in the next one', () => snowy(['clawd', 'docker'], async ({ world, snow, things, me }) => {
   world.place('clawd', 'window', 600); world.place('docker', 'window', 760);
   let fights = 0;

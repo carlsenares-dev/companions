@@ -218,8 +218,11 @@ export async function stepAside(g) {
   const { me } = g;
   const up = aloft(me), spot = up ? null : placeAside(me);
   stays(me, up || !!spot);
-  if (spot) await travelTo(spot, g);
-  else if (up && can(me, 'wander') && canWander(me)) await flyAround(g);
+  if (!spot) { if (up && can(me, 'wander') && canWander(me)) await flyAround(g); return; }
+  // (Cut short on its way, by a snowball that hits it, say, it may stand over somebody still: then it can be asked again.)
+  const { staysUntil } = me;
+  let there = false;
+  try { await travelTo(spot, g); there = true; } finally { if (!there && me.staysUntil === staysUntil) me.staysUntil = 0; }
 }
 export function placeAside(me) {
   const a = me.anchor, ledge = a && baseOf(a), geo = ledge?.geom();
@@ -685,12 +688,14 @@ export async function goHome(g) {
   me.alpha = 0; me.atHome = true; me.anchor = null;
 }
 
+// (The door is past the end of the floor, and whoever rests there is taken for lost, which ends its run: follow in runtime/index.js. One under way isn't.)
 export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
   if (!home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
+  me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
   me.alpha = 1;
   await travelTo({ ledge: FLOOR, dx: castleDoorX() - 30 * env.S, rest: 'stand' }, g);

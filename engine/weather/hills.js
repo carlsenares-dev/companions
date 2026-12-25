@@ -132,6 +132,18 @@ export function aim(run, heap, units) {
   return sum;
 }
 
+// So many units more on a heap at once, already where they'd lie once it has settled: on each run as much of that as it has room for, and there where its hills lack the most. `add(c, units)` puts them down.
+export function fill(heap, more, add) {
+  const { h, trod, limit, runs } = heap;
+  const rooms = runs.map(run => { run.units = 0; for (let c = run.from; c < run.to; c++) run.units += h[c] + trod[c]; return Math.max(0, run.full - run.units); }), room = rooms.reduce((a, b) => a + b, 0);
+  runs.forEach((run, i) => {
+    if (!rooms[i]) return;
+    const comes = Math.min(1, more / room) * rooms[i], scale = (run.units += comes) / aim(run, heap, run.units);
+    const lacks = Array.from(run.goal, (tall, c) => Math.max(0, tall * scale - h[run.from + c] - trod[run.from + c])), all = lacks.reduce((a, b) => a + b, 0);
+    lacks.forEach((units, k) => { const c = run.from + k, here = Math.min(units * comes / all, limit[c] - h[c] - trod[c]); if (here > 0) add(c, here); });
+  });
+}
+
 // How different the hills of two heaps look, from 0: how far apart their highest places are, as a share of each edge, and 0.25 more for another number of hills.
 export function unlikeness(a, b) {
   const [[x, n], [y, m]] = [a, b].map(({ runs, n: wide }) => {

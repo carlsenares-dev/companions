@@ -35,7 +35,7 @@ test('after a hundred seconds of snow two on a window can build a snowman, and n
   for (const seed of ['a', 'b', 'c', 'd']) {
     await page(['clawd', 'bit'], { seed });
     desk.world.place('clawd', 'w0:top', 350); desk.world.place('bit', 'w0:top', 470);
-    const builds = () => hooks.weather.builds(desk.me('clawd'), desk.me('bit'), true);
+    const builds = () => hooks.weather.builds(desk.me('clawd'), desk.me('bit'), 'any');
     const from = desk.world.now;
     await desk.play(100);
     desk.world.pass(building.first - 4 * SECOND); await desk.play(200);

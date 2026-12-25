@@ -8,6 +8,7 @@ import { ids } from './lib/live.mjs';
 import { leftOn } from './lib/left-on.mjs';
 import { holdIdle } from '../engine/companion.js';
 import { hooks } from '../engine/hooks.js';
+import { fighters } from '../engine/abilities/snowballfight.js';
 import { pointerInput, pointerWas, resetPointer } from '../engine/pointer.js';
 import { props } from '../engine/stage.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
@@ -34,7 +35,8 @@ async function throwsAt(id = 'clawd', { r = own.size, takes = () => desk.grab(),
   assert.deepEqual(await takes(), { thing: 'snowball' });
   const { gen } = me(id);
   await desk.throwsAt(id, { r, ...more });
-  await desk.until(() => !ball(), 2 * SECOND);
+  assert.equal(ball().from, null, 'the person let go of it');
+  await desk.until(() => !ball(), 8 * SECOND);               // (a middle one may roll on with them first)
   assert.notEqual(me(id).gen, gen, `${id} takes notice of it`);
 }
 // Until its reaction is over: what came of it.
@@ -74,9 +76,22 @@ for (const r of [own.size, MIDDLE]) for (const every of [16, 100]) for (const fr
 test('it can be taken from there at once, without moving away first, and thrown again', async () => {
   await withSome({ clawd: 1000, bit: 500 });
   await throwsAt('clawd');
-  await desk.until(returns, 8 * SECOND); await lies();
+  await desk.until(returns, 8 * SECOND);
+  assert.equal(ball().from, me('clawd'), 'it is that one\'s then');
+  await lies();
   await desk.play(300);
   await throwsAt('bit', { from: 200, takes: () => desk.mouse.press() });
+});
+
+test('while two have a snowball fight it holds its ball out beside itself, and throws it only without that', async () => {
+  for (const fight of [true, false]) {
+    await withSome({ clawd: 1000, bit: 300, tux: 460 });
+    assert.deepEqual(await desk.grab(), { thing: 'snowball' });
+    if (fight) assert.ok(hooks.weather.fights(me('bit'), me('tux')));
+    await throwsAt('clawd', { takes: () => ({ thing: 'snowball' }) });
+    const { made, held, flew } = await goesOn();
+    assert.deepEqual([made, held, flew, !!fighters()], [true, fight, !fight, fight], `${fight}`);
+  }
 });
 
 test('it is aimed at where the pointer was a moment before it let go', async () => {

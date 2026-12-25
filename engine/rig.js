@@ -68,6 +68,7 @@ const FLAME = ['#FFE38A', '#FF9B3D', '#E5482F'];
 const METAL = { hi: '#E3E8EE', mid: '#B5BDC6', dark: '#8A939D', low: '#6B737C', nozzle: '#4A5058', strap: '#4A3B30' };
 const WHITE = '#FFFFFF';
 const OTHER_WAY = { left: 'right', right: 'left' };
+const TOGETHER = { L: 0, R: 0, legs: 0 };
 
 export function buildCompanion(design, p, now) {
   if (p.pack === 'jetOld') return legacyJetpack(p, now);
@@ -96,7 +97,9 @@ export function buildCompanion(design, p, now) {
   drawEyes(body.eyeStyle, worn, p, { put, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, lids: body.eyelids, inks: body.shutOn, ...(!p.glasses && body.fit?.eyesInside(put, L0, R0)) });
   // Arms attach at the body's edges, or `at` columns further in (so ears or a wide drawing can
   // stick out past them). Whose arm each one is: armsInView in arms.js.
-  const { shoulders } = body, AL = L0 + shoulders.L.inset[0], AR = R0 - shoulders.R.inset[1];
+  // (pose.apart: so many columns further out, and its legs so many rows further down, for one of whom something covers
+  // what is between: in a snowball its hands and feet stick out of that.)
+  const { shoulders } = body, apart = p.apart || TOGETHER, AL = L0 + shoulders.L.inset[0] - apart.L, AR = R0 - shoulders.R.inset[1] + apart.R;
 
   // What hangs from it ("hanging": careful.js), behind it and behind its limbs.
   const hanging = body.hangs === false ? [] : hangingLimbs(design.body, body, p, now, L0, top);
@@ -160,9 +163,9 @@ export function buildCompanion(design, p, now) {
 
   // Legs.
   const legPx = [];
-  const legArgs = { cols: body.legCols.map(c => L0 + c), bottom, leg, now, put: (c, r, tag = body.legTag) => { put(c, r, tag); legPx.push({ c, r }); } };
+  const legArgs = { cols: body.legCols.map(c => L0 + c), bottom: bottom + apart.legs, leg, now, put: (c, r, tag = body.legTag) => { put(c, r, tag); legPx.push({ c, r }); } };
   if (body.legs?.style === 'block') {
-    const splay = body.splay && { hipY: top + body.splay.hip + 0.5, reach: body.splay.reach };
+    const splay = body.splay && { hipY: top + body.splay.hip + 0.5, down: apart.legs, reach: body.splay.reach };
     // Side-on, legs can have a drawing of their own ("sideArt"), both pointing the same way (an elf's curly toes forward).
     const sideArt = side && body.legs.sideArt;
     limbs.push(...legLimbs(p, { ...legArgs, side, splay, w: body.legs.width || 2, foot: body.legs.foot ? '@feet' : '@legs', footRows: body.legs.footRows || 1,
@@ -721,9 +724,9 @@ function legLimbs(p, { cols, bottom, leg, now, side, w, foot, footRows, splay, a
     else if (mode === 'spread') angle = i < half ? 0.3 : -0.3;
     if (splay) {
       const reach = splay.reach[i % splay.reach.length];
-      n = Math.abs(reach); pivotY = splay.hipY;
+      n = Math.abs(reach); pivotY = splay.hipY + splay.down;
       const lift = mode === 'walk' ? 0.45 * Math.max(0, Math.sin((p.stride || 0) + (i % 2) * Math.PI)) : 0;   // half of them up, half down
-      angle += -Math.sign(reach) * (Math.acos(clamp(-pivotY / n, 0, 1)) + lift);
+      angle += -Math.sign(reach) * (Math.acos(clamp(-splay.hipY / n, 0, 1)) + lift);
     }
     const each = Array.isArray(art?.[0]), px = [], drawn = each ? art[i % art.length] : art, inks = grids?.[each ? `${key}.${i % art.length}` : key];
     for (let k = 0; k < n; k++) for (let j = 0; j < w; j++) {

@@ -70,6 +70,20 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     async aBall() { await desk.until(() => desk.ball()?.state === 'lying' && desk.boxes()); await desk.play(200); return desk.ball(); },      // (and nobody clicks sooner)
     // Takes it, the way a person does: from beside it, and not the moment it is there. (One that came to the pointer waits until that has left it.)
     async grab() { desk.mouse.to({ x: 5, y: 5 }); await desk.until(() => desk.boxes()); await desk.play(200); return desk.mouse.press(); },
+    // Another one, in the hand: rubbed together out of the snow at x (rub.js), for which there is as much of it there as that needs, and no hill.
+    async thin(x = 400, i = 0) {
+      const { S } = env;
+      for (let at = x - 20 * S; at < x + 36 * S; at += S) desk.take(at, Math.max(0, desk.depth(at, i) - SNOW_WEATHER.press.deep + 0.5), i);
+      await desk.play(1.2 * SNOW_WEATHER.press.every);
+    },
+    async rubs(x = 400, i = 0) { const { S } = env, y = windows[i][2] - 2 * S; await desk.mouse.moves([{ x, y: y - 60, ms: 100 }, { x, y, ms: 60 }, ...[1, 0, 1].map(k => ({ x: x + 16 * k * S, y, ms: 240 }))]); },
+    async another(x = 400, i = 0) {
+      await desk.until(() => !desk.ball()?.going);
+      await desk.thin(x, i);
+      await desk.rubs(x, i);
+      await desk.until(() => desk.ball()?.state === 'lying', 2000);
+      return desk.grab();
+    },
     // The snow on a window: how high it lies at x, all of it between two places (in columns times units), and taking some away.
     depth: (x, i = 0) => hooks.weather.depthAt(edge(i), x),
     snow(from = 0, to = 1600, i = 0) { let sum = 0; for (let x = from + 2; x < to; x += 4) sum += desk.depth(x, i); return sum; },

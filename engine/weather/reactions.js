@@ -1,5 +1,5 @@
 // How a companion takes it that something of the weather hits it, for any body: with humor, and never for long. Each is a reaction for the
-// runtime's `strike` (hits.js and bury.js start them) and hears of `it`: { kind, contact: how it was at the touch, dir: to which
+// runtime's `strike` (hits.js and bury.js start them; two more are in ride.js and stuck.js) and hears of `it`: { kind, contact: how it was at the touch, dir: to which
 // side it goes (1 right, -1 left), off(ms): the snow on it comes off, ducks: that this is once too often, back(g): it may throw one back, once it stands
 // upright on something again }. All it changes on its companion are things
 // the runtime puts back by itself, so there is no `finally` here. Where the host holds everybody still (holdIdle) nobody turns or jumps. What the system
@@ -119,6 +119,17 @@ export async function recovers(g, it) {
   else await dizzy(everyFrame(g, () => { p.eyes = ROUND[Math.floor((clockNow() - from) / 130) % 4]; }), ms);
   p.eyes = 'center';
   if (!still && !keepsStill(me) && chance(laughs)) await laugh(g);
+  if (me.anchor) applyRest(me, me.anchor);
+  await ducking(g, it);
+  await it.back?.(g);
+}
+// Or it isn't dizzy at all, and only shakes itself.
+export async function shakesOff(g, it, ms) {
+  const { me } = g, p = me.pose;
+  it.off(ms);
+  p.eyes = 'closed';
+  if (idleIsHeld()) await wait(ms, g); else await shake(g, ms);
+  p.eyes = 'center';
   if (me.anchor) applyRest(me, me.anchor);
   await ducking(g, it);
   await it.back?.(g);

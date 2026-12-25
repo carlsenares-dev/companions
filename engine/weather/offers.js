@@ -48,21 +48,36 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
   const radius = () => size * env.S;
   // Nobody makes one, and none is held out, in the hand or on its way. (One that lies there makes room.)
   const nobodyHas = () => !maker && (ball.now()?.state ?? 'lying') === 'lying';
-  // Whether a ball fits beside it on that side, held out and then on the ground: on the surface and the screen, and clear of the pointer.
-  function roomAt(me, side, p) {
-    const ledge = baseOf(me.anchor), g = ledge.geom(), R = radius(), { body } = me.look?.design || me.design, bare = handless(me);
-    if (!g || (!bare && armsKind(body) === 'block' && armOf(body.arms, side > 0 ? 'R' : 'L').missing)) return false;
-    const x = groundX(me, side), out = bare ? x : heldX(me, side), y = bare ? me.y - R : me.y - (me.shape.leg + me.shape.bh * 0.4) * me.s, clear = R + own.clear * env.S;
-    const inside = q => q >= R && q <= env.W - R;
-    return x > g.x1 && x < g.x2 && inside(x) && inside(out) && world.showsAt(ledge, x, g.y + 1) && !(p && (Math.hypot(p.x - out, p.y - y) < clear || Math.hypot(p.x - x, p.y - me.y + R) < clear));
+  // Where a ball is beside it on that side: held out, and then on the ground. (`at`: where it stands, { ledge, x, y }.)
+  const standing = me => ({ ledge: baseOf(me.anchor), x: me.x, y: me.y });
+  function ballsAt(me, side, { x, y }) {
+    const R = radius(), ground = { x: x + side * ((me.shape.bw / 2 + 1) * me.s + R), y: y - R };
+    return [handless(me) ? ground : { x: x + side * (Math.abs(spanOf(me)[side > 0 ? 1 : 0]) * me.s + 0.5 * R), y: y - (me.shape.leg + me.shape.bh * 0.4) * me.s }, ground];
   }
-  const groundX = (me, side) => me.x + side * ((me.shape.bw / 2 + 1) * me.s + radius());
-  const heldX = (me, side) => me.x + side * (Math.abs(spanOf(me)[side > 0 ? 1 : 0]) * me.s + 0.5 * radius());
-  // On the pointer's side if there is room, else on the other; 0: on neither.
+  const groundX = (me, side) => ballsAt(me, side, me)[1].x;
+  // Whether it fits there both times: on the surface and the screen, and clear of the pointer.
+  function roomAt(me, side, p, at = standing(me)) {
+    const { ledge } = at, g = ledge.geom(), R = radius(), { body } = me.look?.design || me.design;
+    if (!g || (!handless(me) && armsKind(body) === 'block' && armOf(body.arms, side > 0 ? 'R' : 'L').missing)) return false;
+    const balls = ballsAt(me, side, at), { x } = balls[1];
+    return x > g.x1 && x < g.x2 && balls.every(ball => ball.x >= R && ball.x <= env.W - R) && world.showsAt(ledge, x, g.y + 1) && !(p && balls.some(ball => Math.hypot(p.x - ball.x, p.y - ball.y) < R + own.clear * env.S));
+  }
+  // And whether it is in front of nobody else there, or so close that it nearly is.
+  function hidesNobody(me, side, at = standing(me)) {
+    const near = radius() + env.S, others = cast().filter(o => o !== me && !o.atHome && (o.bbox || o.anchor)).map(bodyHere);
+    return !ballsAt(me, side, at).some(({ x, y }) => others.some(({ l, r, t, b }) => x + near > l && x - near < r && y + near > t && y - near < b));
+  }
+  // The side for it, 0: neither. One where it hides nobody comes before the pointer's, and that before the other.
   function sideFor(me, p) {
-    const to = (p ? Math.sign(p.x - me.x) : Math.sign(me.face)) || 1;
-    return roomAt(me, to, p) ? to : roomAt(me, -to, p) ? -to : 0;
+    const to = (p ? Math.sign(p.x - me.x) : Math.sign(me.face)) || 1, sides = [to, -to].filter(side => roomAt(me, side, p));
+    return sides.find(side => hidesNobody(me, side)) ?? sides[0] ?? 0;
   }
+  // Those who can have it beside them, { me, side }: only if none of them can without hiding somebody, any of them.
+  function whoFor(p, free) {
+    const all = free.map(me => ({ me, side: sideFor(me, p) })).filter(({ side }) => side), best = all.filter(({ me, side }) => hidesNobody(me, side));
+    return best.length ? best : all;
+  }
+  const nearestTo = (p, all) => all.reduce((a, b) => (distanceTo(b.me, p) < distanceTo(a.me, p) ? b : a));
   const may = (me, airy = false) => can(me, 'weather') && !me.evil && (airy ? uprightOn(me) : standsInIt(me)) && (hooks.joins?.(me, null) ?? true);
   // The pointer is beside this one (not on it: the person may be about to pick it up).
   function beside(me, p) { const d = distanceTo(me, p); return d > clearOf(me) && d < own.near * me.s; }
@@ -89,11 +104,8 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
     if (state === 'inHand') { quiet = -Infinity; missed = 0; }
     if (used && (!p || !isNear(used, p) || at >= used.until)) used = null;
     if (restingFor() >= own.rests && wants(p)) {
-      let nearest = Infinity;
-      for (const me of cast()) if (asked.get(me) === frame - 1 && (beside(me, p) || lobsTo(me, p)) && distanceTo(me, p) < nearest && may(me)) {
-        const side = sideFor(me, p);
-        if (side) { nearest = distanceTo(me, p); turn = { me, side, first: false }; }
-      }
+      const all = whoFor(p, cast().filter(me => asked.get(me) === frame - 1 && (beside(me, p) || lobsTo(me, p)) && may(me)));
+      if (all.length) turn = { ...nearestTo(p, all), first: false };
     }
     if (!turn && began !== null && first !== began) firstOne(p, flaky);
   }
@@ -109,11 +121,9 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
       if (!enough && !airy) return;
       ready = at;
     }
-    const free = cast().filter(me => asked.get(me) === frame - 1 && may(me, airy) && sideFor(me, p));
-    if (free.length) {
-      const me = p ? free.reduce((a, b) => (distanceTo(b, p) < distanceTo(a, p) ? b : a)) : pick(free);
-      turn = { me, side: sideFor(me, p), first: true, airy };
-    } else if (!airy && (turn = goesUp(p))) return;
+    const free = whoFor(p, cast().filter(me => asked.get(me) === frame - 1 && may(me, airy)));
+    if (free.length) turn = { ...(p ? nearestTo(p, free) : pick(free)), first: true, airy };
+    else if (!airy && (turn = goesUp(p))) return;
     else if (at - ready >= own.waits) {
       const place = deepest();
       ready = null;
@@ -128,7 +138,9 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
     sought = at;
     const free = cast().filter(me => asked.get(me) === frame - 1 && can(me, 'weather') && !me.evil && !standsInIt(me) && (hooks.joins?.(me, null) ?? true));
     if (p) free.sort((a, b) => distanceTo(a, p) - distanceTo(b, p));
-    for (const me of free.slice(0, 2)) { const spot = goingUp.placeBeside(me, p); if (spot) return { me, first: true, spot }; }
+    // (There, too, not where the ball could only be in front of somebody, unless that is so everywhere.)
+    const clearAt = (me, at) => { const sides = [1, -1].filter(side => roomAt(me, side, p, at)); return !sides.length || sides.some(side => hidesNobody(me, side, at)); };
+    for (const me of free.slice(0, 2)) { const spot = goingUp.placeBeside(me, p, at => clearAt(me, at)); if (spot) return { me, first: true, spot }; }
     return null;
   }
   // Where the most snow lies on `columns` side by side that have `deep` units each: { heap, x, ways }, a little beside their middle, the ways it can roll there (from the left: 1) without coming from beyond the end
@@ -280,5 +292,5 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
     }
   }
 
-  return { step, notice, waits, nobodyHas, sideFor, holdOut };
+  return { step, notice, waits, nobodyHas, makes: me => maker?.me === me, sideFor, holdOut };
 }

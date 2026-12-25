@@ -178,17 +178,22 @@ test('the script has no weather, and something in its place with all the runtime
   assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
-  const standIn = async name => {
-    await writeFile(path.join(folder, 'it.mjs'), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`runtime/${name}.js`))]);
-    return import(`${pathToFileURL(path.join(folder, 'it.mjs'))}?${name}`);
-  };
   const gesture = { holds: () => false, busy: () => false }, me = { gen: 1 }, all = { gesture, shown: () => true, release() {}, changed() {}, here: () => false };
-  for (const [name, make, given, asked] of [
-    ['things', 'createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
-    ['strike', 'createStrikes', [all], [['hittable', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
-    ['work', 'createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
-  ]) {
-    const theirs = (await standIn(name))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
+  const compared = {
+    things: ['createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
+    strike: ['createStrikes', [all], [['hittable', me], ['reacts', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
+    work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
+  };
+  // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)
+  const elsewhere = ['weather', 'follow-own'], loaders = ['fights-source', 'paint-source'], replaced = [];
+  for (const [i, source] of map.sources.entries()) {
+    const name = source.match(/\/runtime\/([\w-]+)\.js$/)?.[1];
+    if (name && map.sourcesContent[i] !== await readFile(path.join(ROOT, 'runtime', `${name}.js`), 'utf8')) replaced.push(name);
+  }
+  assert.deepEqual(replaced.sort(), [...Object.keys(compared), ...elsewhere, ...loaders].sort(), 'every stand-in is compared with the real one: here, or in a test of its own');
+  for (const [name, [make, given, asked]] of Object.entries(compared)) {
+    await writeFile(path.join(folder, `${name}.mjs`), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`/runtime/${name}.js`))]);
+    const theirs = (await import(pathToFileURL(path.join(folder, `${name}.mjs`))))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
     assert.deepEqual(Object.keys(theirs).sort(), Object.keys(its).sort(), name);
     for (const [what, ...values] of asked) assert.deepEqual(theirs[what](...values), its[what](...values), `${name}.${what}`);
   }

@@ -37,7 +37,7 @@
 // A lump that has come down to toY is handed to land(), which leaves some of it there, and is gone.
 import { clamp, hash, lerp } from '../core.js';
 import { nextSnow, snowsUntil, beganAt, strengthAt } from './showers.js';
-import { hold, runAt, shape, slump, unlikeness } from './hills.js';
+import { fill, hold, runAt, shape, slump, unlikeness } from './hills.js';
 
 const FLOOR = 'floor', NOTHING = Object.freeze([]), NONE = Object.freeze([0, 0]);
 const TINY = 1e-6;                                       // (sums of fractions of a pixel aren't exact)
@@ -83,6 +83,25 @@ export function advance(field, wall, often, started) {
     settles(field, t, next); t = next;
   }
   field.at = wall;
+}
+// From now on no less lies on any edge than on the same one of `other`, a field of the same size: what is missing comes where its own hills lack the most.
+export function atLeast(field, other) {
+  const all = heap => { let units = 0; for (let c = 0; c < heap.n; c++) units += heap.h[c] + heap.trod[c]; return units; };
+  for (const heap of field.heaps.values()) {
+    if (heap.goneAt == null) shape(field, heap, skyOver(field, heap));      // (to where snow comes down now, whatever the windows did since it last snowed)
+    const its = other.heaps.get(heap.owner), missing = its && heap.goneAt == null ? all(its) - all(heap) : 0;
+    if (!(missing > 0)) continue;
+    // (Where nothing lies, or its hills can't hold that much, it takes the other's.)
+    if (heap.fall !== its.fall && (!heap.h.some(Boolean) || heap.runs.reduce((sum, { full }) => sum + full, 0) < all(its))) {
+      const aside = heap.first - its.first + Math.round((its.x0 - heap.x0) / field.S);
+      Object.assign(heap, { seed: its.seed, fall: its.fall, runs: [], hills: its.hills.map(hill => ({ ...hill, at: hill.at + aside })) });
+      shape(field, heap, skyOver(field, heap));
+    }
+    fill(heap, missing, (c, units) => {
+      if (!heap.h[c]) heap.got[c] = Math.min(other.fell, field.at);
+      setHeight(heap, c, heap.h[c] + units, heap.trod[c], true);
+    });
+  }
 }
 // So long all of it moves on toward its hills. (A heap whose snow is on its way there is looked at more often: `busy`.)
 function settles(field, from, to) {

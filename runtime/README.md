@@ -720,7 +720,7 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 `input.subscribe(handler)` returns an unsubscribe function. Signals are `move`, `down`, `up`,
 `cancel` (with `x`, `y`, `pointerId`), `key`, `activity` (the wheel, then with `{ wheel: true, x, y }`, or a press anywhere, right before its `down`), `idle` (with `ms`) and `out` (the
 pointer left this page or screen: none here until it moves again). A host that knows the whole computer's input can give `worked` with `idle`: ms since the last
-input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. One whose window the host knows can say so (`window`: its id among the occluders; `typedIn` of `createBrowserInput`): only then may a snowball come down on that window's edge while somebody types (Weather). A `move` also says what pointer
+input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). One to where the pointer is already
 (less than a pixel away, and no button changed) may come at any time: the pointer rests on, and that is no input. A `down` can say which `button` it is, as the browser counts them (0: the
 left one, or a touch); only a thing that gives way (below) treats another one differently. A
@@ -735,7 +735,7 @@ Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds ever
 companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
 button or purposeful move stops it at once. A touch can't hover, so touch moves start no play. Each
 signal updates a few numbers and a two-second trail, and resting companions do a few comparisons a
-frame: no extra frames are drawn while nobody plays. One thing comes closer to the pointer than a companion does: a snowball that bursts beside its tip (`engine/weather/teasing.js`), at most three times in a snowfall and only while the pointer rests and nobody works. Only the pointer's position is used, never what
+frame: no extra frames are drawn while nobody plays. One thing comes closer to the pointer than a companion does: a snowball that bursts right beside its tip, on its thrower's side (`engine/weather/teasing.js`), at most three times in a snowfall. It begins only with a pointer that rests while nobody works, and any work ends it at once; the pointer may move on meanwhile, and then it is missed. Only the pointer's position is used, never what
 is under it. The desktop app sends the cursor to the page of the monitor it's on (with `pressed`, and
 a press or release even without movement) and `out` to the others, so a pointer on another monitor
 is out of this one's reach.
@@ -894,7 +894,7 @@ they still decide themselves.
 - `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
-- `play(id, key, { with })` → a promise of `{ played, reason }` once the move is over. When it
+- `play(id, key, { with, what })` → a promise of `{ played, reason }` once the move is over. When it
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
@@ -910,7 +910,14 @@ they still decide themselves.
   never brought here; `puff: true`: visitors go in a puff instead of walking off (the website in
   Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
   its place with the companion's run token (the website's trip to a point its page chose).
-- `run(id, key, { with })` → the same, and only whether it played: true or false.
+  For `'weather'` alone there is `what`: `'fight'` (a snowball fight) or `'snowman'`. It is that or nothing, never something
+  else by chance, and any other word throws. With it `with` is who does it too, and with `with` alone it is chosen as ever,
+  but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:
+  they start from wherever they are and go to the same snow, whoever stands in the way there steps aside. One at Still, visiting or
+  evil is refused (`partner`). Without `with` a fight is with the nearest one that is free, and a snowman is built alone.
+  `room`: no edge has enough for it (or, for a snowman, one stands on each already); `nothing`: too little snow lies there, and enough
+  won't come within a quarter of a minute, or it was ended before it had begun.
+- `run(id, key, { with, what })` → the same, and only whether it played: true or false.
 
 A way to travel plays on any screen: to a window's or a box's edge where one shows, else somewhere
 else along the floor, always far enough away to see the trip. One that only goes down first goes
@@ -984,8 +991,13 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
   are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
 - `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
   kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
-- `balls`: whether there are snowballs for the person to throw, `true` (the default) or `false`. Any other saved value stays
-  saved and counts as `true`.
+  `startShower({ ago: 150000 })` sets it to so many ms ago (four minutes at most, a shower takes five), and what fell since then is seen settling within two
+  seconds, on top of what lies there; its flakes are all over the page within a fifth of a second, as many as in the middle of a shower. Only this page shows that, and only now: wherever else a `started` comes from (the first options, `setOptions`, another
+  page), all the snow of that shower lies there at once, as it does here with less motion or an idle held still.
+  Switched off and on again in the middle of a shower, as much lies there as on a page that begins at that moment; where some of the old snow still goes, that much is there
+  within the same two seconds, whoever asked for it.
+- `balls`: whether there are snowballs for the person to throw, `true` (the default) or `false`. Without them companions throw none at the pointer or at each
+  other either; their snowball fights stay. Any other saved value stays saved and counts as `true`.
 - `bottom`: whether snow comes to lie at the bottom of the screen, too, `true` or `false` (the default). Any other saved value
   stays saved and counts as `false`. Without it nothing holds snow down there: flakes fall on, and what falls off a window bursts on the
   floor. A snowball comes to lie there all the same, for as long as anywhere: it can be taken and thrown again, but takes no snow from the bare floor.
@@ -1001,7 +1013,8 @@ saves power now), `wallNow()` (the computer's time), `report(error)` (puts an er
 hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started, balls, bottom })`: right after it was made, and before the next step after each change. With the kind
+- `set({ kind, often, started, balls, bottom }, { settles })`: right after it was made, and before the next step after each change. `settles`:
+  what fell since `started` is to be seen settling (`startShower({ ago })`). With the kind
   `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
   on. Switched off and on again between two steps, either of them, it hears of both, in this order.
@@ -1022,24 +1035,36 @@ from the engine, as an ability does. What it returns is called in this order:
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 
-It also exports `playInSnow(g, falls)`, what the Show me `'weather'` plays with a companion's run token: what only this one does in
+It also exports `playInSnow(g, falls, asked)`, what the Show me `'weather'` plays with a companion's run token: what only this one does in
 the snow (`"weather"` in its moves), or a snowman, or a snowball fight when it stands in snow with somebody free for it, else
 a snowball thrown up. First the companion goes where snow can lie, up onto a window if it isn't in such a place, and says so with `falls(me)`.
 For a Show me it snows as long as that lasts, also with weather off (with weather on
 only from then on, and only when none lies there and it doesn't snow anyway). More flakes come down on that one companion than elsewhere (`engine/weather/above.js`), so
 that it soon stands in some, and it waits for that. That is not saved, and `getOptions().weather` stays what
 the person chose; with weather off `set` hears `'snow'` for it and then `'off'` again. Where none can come to lie on the whole page its own and the snowball play without.
+`asked` is `{ friend, what, tells }` of a Show me's `with` and `what`: with `what` it is just that (`plays` in `engine/weather/goingup.js`), and `tells(reason)` hears why it can't be,
+`tells(null)` that it begins.
 
 What companions do of their own accord comes from `hooks.weather` (`engine/acts.js` asks it, for one whose action `weather`
 is on): `notice(me)` gives a script or null while one rests, `things(me)` what it could do next, as entries of `nextThings`.
 `fights(me, friend)` begins a snowball fight between two that stand in the snow (`engine/weather/fight.js`) and says whether it
 has; one that is going on ends when `on()` says that the weather is off.
 `mayFight()` says whether the Snowman may begin one of his own: he has them all year round, but while there is snow to play in they count among the four of a snowfall.
+In between somebody who stands in the snow throws a ball at somebody else, up to 170 units away and on any edge (`engine/weather/throws.js`): half a minute to a minute after the last one, at the page's pace, and only when the person hasn't worked
+for 11 to 18 seconds. Only the thrower has a run for it. The other one goes on with what it does, also walking, and `host.hittable` is asked as it begins, as the ball leaves the hand and as it touches: with anything but `'yes'` the ball flies on, down to the next
+edge below, and leaves its snow there. A hit is the same as by a ball of the person's (`strike`), but is counted apart: it takes none of the person's hits away. The one it hit looks at who that was, and every second time throws one back, three
+balls to and fro at most. The way of a ball stays 20 units away from the pointer and never crosses a window that is in front of both; when the pointer comes near it in the air, it falls apart. While one is in the air `level()` is `'fast'`.
+Two that stand near each other in the same snow have a fight instead.
+One throw at a time on a page, whoever throws: `thrower()` is who has a ball for somebody just now (at somebody else, at the pointer, or in a fight), or null, and while there is one nobody else begins, nor while a fight that somebody
+chose waits to begin; that one begins when the ball that is on its way is down. Whoever the person hit holds its ball out then, and doesn't throw it back. `apart(me)`: whether nobody throws at that one, as it makes a ball for the person, builds a snowman or stands
+before one that is being built. `midst(me)`: whether it is in the middle of something by itself there (it makes or holds out a ball, throws, builds): then it isn't sent aside for others (`hooks.makeRoom`), nor is one that reacts to a hit.
+What the person's ball meets hears of the person (`from: null`), what a companion's meets who threw it (`hits.js`).
+`builds(me, friend, asked)` gives the script for a snowman that they can build where they stand, or null: `asked` is `true` where somebody chose it, `'any'` for a Show me by chance, else false.
 Whoever stands where no snow lies goes up onto an edge with some, alone or with a friend for a fight or a snowman (`engine/weather/goingup.js`), one such way at a time on the page.
 For a snowman two go where there is room for one, also when they stand in the snow already and there is none (`placesFor` in `building.js` lists the places of an edge). When there is none anywhere, nobody looks again for a while.
 `node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
-Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): two of them one of three balls, or of two where there isn't room for that, one alone one of two. How a body does that, `builders.js` asks of its drawing: where a ball
+Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): a big one of three balls, a small one of two, or a tiny one of two little balls, by chance and by the room there is, never the same twice in a row on a page; one alone builds a big one only when it gets the third ball up there. For somebody who chose it two build the largest there is room for, and one alone none that takes longer than a small one; that takes no turn of the others, and only where not even a tiny one fits the answer is `'room'`. No two that stand there are equally high. At most three of them stand on a page, one on an edge; but every second big one gets a tiny one beside it when it has stood there for two or three minutes, on an edge from 150 units on half of which stays free, by whoever is free, not while a play that somebody chose is on or waits for its snow, and that takes no turn of the snowfall (`bigOn` in `building.js`). What becomes of the one is nothing to the other. How a body does that, `builders.js` asks of its drawing: where a ball
 lies on its head, how close one comes to it, whether it holds a thing in a hand, its mouth or on its head. A new companion needs nothing for it; what says so in a design is `"head"`, `"mouths"`, `"beak"` or `"nose"`, `"arms"` and `"faces"`. While they do, all of it belongs to the
 snowman (`snowman.js`: the balls that are rolled and carried, the things for its face and its dress), and nothing to a companion, so it may end in any frame: with its head on it is finished and stands, before that it crumbles. What it is made of is
 taken from the lying snow and comes back when it falls apart: `ground.js` is the one place that takes it and puts it back. `manlook.js` draws it, and `gaze.js` says where its face looks: at the pointer when that comes within 250 points, its eyes first and its carrot after them, else at whoever stands about. It asks for no frames while it stands there or melts, and for
@@ -1066,7 +1091,7 @@ Where the snow is thinner than that, a person makes a snowball of their own by r
 and lies there like any other. While the pointer does that `level()` is `'fast'`; the strokes are read from where the pointer went, so a host that draws only a few frames while snow lies needs nothing else, as
 long as it reports the moves as they come. Going across the snow, along it once, or with a button down changes nothing.
 All that comes near the pointer (a ball held out or lobbed over beside it, one that bursts beside its tip) waits until the person hasn't worked for 3.5 seconds; the last kind never comes with less motion, nor from
-a companion whose `pointer` action the person has switched off. `host.typed()` gives `{ ago, owner }` of the last key whose window the host knew, or null.
+a companion whose `pointer` action the person has switched off.
 
 Abilities touch the lying snow through that: `hooks.weather?.depthAt?.(ledge, x)` says how many units (the person's
 art pixels) of it lie at x page pixels on a surface, `seenAt(ledge, x)` how many of them are drawn there (on the floor in
@@ -1092,6 +1117,11 @@ when somebody changes the choice or asks for a shower, and at the next start. Kn
 
 - An error in what companions call themselves (`hooks.weather`) counts as theirs, as in any other move.
 - What the module waits for by itself (a promise) it has to catch itself, and can `report`.
+
+**Whom a snowball hits** (`engine/weather/hits.js`) does something about it, by how large the ball is beside them (its radius in the companion's own pixels). Under 6: it flinches, and the ball bursts. From 6 to 11, thrown or dropped by the person: by turns for
+each companion, the first time the ball catches it, the next time it bowls it over, as every middle one of somebody else's does. Over 11 and thrown: the ball goes on over everybody and takes up to three of them along inside it (`ride.js`), each on a side of its own as long as none of their faces is over another; whoever there is no room for is bowled over. A ball that catches somebody closes round them, as large as they need, with a
+little snow of the edge, which is there again afterwards; what is only drawn never becomes snow. With a way to go (60 units a second sideways and 20 free units before it) it rolls on with them, else they are stuck in it for about two seconds (`stuck.js`) and break out. Whoever is in one sits in the middle of it, all under the snow but the face, in an opening that turns with them, and what is longer than the ball: hands, feet, ears, a tail (`inside.js`; where its mouth is a design says with `mouths`). It has no boxes: a press on the
+one in it is for the companion. Nobody waits for it to be over: whoever presses into the snow, rubs a ball together or lifts one off a snowman has theirs at once, and the companion is out. One that keeps still, sleeps or is held still, or on a page with less motion, isn't caught.
 
 **The hint** says how to throw a snowball, until somebody has. `host.hintDue()` is true until then, but not while the host's own hint
 (`hinting`) is still to come or being said. `host.hintDone()` is for every throw that counts: it saves `weather.hinted`, and
@@ -1122,6 +1152,8 @@ touches nobody. Otherwise it gives `true`, and what the companion was doing ends
    pose. With nothing under it, it falls (`fallDown`). One that was hanging goes on hanging with `keep: 'hanging'`, looking as it did, unless `start` let it go
    (`turnDown`, `letGo`). Then it goes on with its life; hanging awake, it lets go by itself after a few seconds.
 
+Until it is put back, companions leave it alone: `hooks.takeAlong` refuses it, as `playWith` does anyway. Another hit, a press or a Show me ends it like any other action.
+
 **`restore` is called exactly once for each `strike` that gave `true`,** also when `start` never got its turn, and never by the reaction itself: when it's over; or, if something
 else begins for it, before that is settled; or at once when it leaves the screen, fails or gets a new design; or when the runtime goes, before `destroy()`. What has to be put back belongs
 there and not in a `finally` in `start`, which may come later. The pose, the turn and what it put on the stage (`props` with it as the owner) need no putting back; `pose.swap`, `pose.form`
@@ -1132,7 +1164,7 @@ An error in `start` or `restore` is the module's: the weather is over, the compa
 
 The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
 
-`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-man.test.mjs` the snowman, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
+`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
 
 ## The settings menu
