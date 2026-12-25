@@ -17,7 +17,7 @@ export default {
     setShape(me, 'normal', 'front');
     await wait(150, g);
     // Where the spear meets the shield: the top of its rim, on the near side.
-    const rim = () => { const h = handPoint(me, 'L'); return { x: h.x + 2 * s, y: h.y - 2 * s }; };
+    const rim = () => { const h = handPoint(me, 'L'); return { x: h.x + 3 * s, y: h.y - 3 * s }; };
     // The spear held so it crosses the rim, from a fist turned `out`.
     const aimAt = out => {
       p.armR = out;

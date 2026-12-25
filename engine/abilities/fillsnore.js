@@ -45,7 +45,7 @@ export default {
       me.pose.variant = at > IN && at < IN + HELD ? 'oh' : null;
       if (n >= nap.breaths && at > IN + HELD) {
         nap.breaths = n + 1;
-        for (const [i, c] of [8, 10].entries()) fx.zed(me.x + (me.face < 0 ? -c : c) * me.s, me.y - (9 + 3 * i) * me.s, me.s);
+        for (const [i, c] of [9, 12].entries()) fx.zed(me.x + (me.face < 0 ? -c : c) * me.s, me.y - (11 + 3 * i) * me.s, me.s);
       }
     },
     zeds: () => false,

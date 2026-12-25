@@ -36,7 +36,7 @@ const blockDrop = {
     turn(me, 0);
     p.variant = 'grumpy';
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 13 * s, 500);
+    await miteTo(g, mite, me.x + dir * 16 * s, 500);
     me.moving = true;
     let depth = null;
     try {
@@ -44,7 +44,7 @@ const blockDrop = {
       await wait(160, g);
       squish(me, 0);
       // Up high over it, tumbling a whole turn...
-      const on = topOf(mite), x0 = me.x, y0 = me.y, over = on.x - mid, high = on.h + 18 * s;
+      const on = topOf(mite), x0 = me.x, y0 = me.y, over = on.x - mid, high = on.h + 22 * s;
       depth = depthProp(me);
       p.variant = 'flat';
       await animate(520, g, t => {
@@ -58,8 +58,8 @@ const blockDrop = {
       await wait(140, g);
       // ...and straight down on it: thump.
       await animate(170, g, t => { me.jump = lerp(high, on.h, t * t); squish(me, -1); });
-      squish(me, 3);
-      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: me.x + mid + side * 4 * s, y: me.y - on.h, vx: side * (7 + i * 4) * s,
+      squish(me, 4);
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: me.x + mid + side * 6 * s, y: me.y - on.h, vx: side * (7 + i * 4) * s,
         vy: -(1 + i) * s, g: 20 * s, life: 400, size: 0.8, color: DUST[i % DUST.length], shrink: true, fade: 0.9 });
       fx.burst(me.x + mid, me.y - on.h, s, mite.colors.slice(0, 2), 6, 7, 0, 300);
       mite.hit = 1;
@@ -67,8 +67,8 @@ const blockDrop = {
       mite.hit = 0;
       if (!mite.foe) killMite(mite);
       // Off it hops, back the way it came.
-      const lo = geo ? geo.x1 + 6 * s : -Infinity, hi = geo ? geo.x2 - 6 * s : Infinity;
-      const x1 = clamp(over - dir * 13 * s, lo, hi), down = arcHeight(on.h, 6 * s);
+      const lo = geo ? geo.x1 + 9 * s : -Infinity, hi = geo ? geo.x2 - 9 * s : Infinity;
+      const x1 = clamp(over - dir * 16 * s, lo, hi), down = arcHeight(on.h, 6 * s);
       p.eyes = 'center';
       p.variant = null;
       await animate(420, g, t => {
@@ -123,7 +123,7 @@ const voxelize = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 19 * s, 500);
+    await miteTo(g, mite, me.x + dir * 22 * s, 500);
     let cubes = null;
     try {
       // It stares, grumpy, and squashes down...

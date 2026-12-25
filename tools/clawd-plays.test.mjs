@@ -16,12 +16,13 @@ import { travelTo } from '../engine/travel.js';
 import { effective } from '../runtime/own.js';
 import { madeId, madeOf, momentsOf, paintedOf } from './lib/our-plays.mjs';
 
-const CLAWD = read('clawd'), MOMENTS = momentsOf(CLAWD), FILES = Object.values(MOMENTS), SHAPES = { front: CLAWD.shapes.normal, side: CLAWD.shapes.side }, EYE = CLAWD.colors.eye.toLowerCase();
-const picksOf = files => Object.fromEntries(files.filter(({ play }) => play.as !== 'idle').map(({ play }) => [play.as, play.id]));
+const CLAWD = read('clawd'), { dance: DANCE, ...MOMENTS } = momentsOf(CLAWD), FILES = [...Object.values(MOMENTS), DANCE], SHAPES = { front: CLAWD.shapes.normal, side: CLAWD.shapes.side }, EYE = CLAWD.colors.eye.toLowerCase();
+const picksOf = files => Object.fromEntries(files.filter(({ play }) => !['idle', 'dance'].includes(play.as)).map(({ play }) => [play.as, play.id]));
 const recolored = ({ colors, ...file }) => ({ ...file, colors: { ...colors, [Object.keys(colors)[0]]: '#13579b' } });
 const never = error => { throw error; };
-// The pictures of each that are on for the first time in a round: some are there twice.
-const FIRST = Object.fromEntries(effective(CLAWD, { animations: FILES, plays: picksOf(FILES) }, never).design.plays.map(({ as, steps }) => [as, steps.flatMap(([look], i) => (steps.findIndex(step => step[0] === look) === i ? [i] : []))]));
+// The pictures of each that are on for the first time in a round: some are there twice. (A dance is laid in beside the others, and nothing
+// plays one yet.)
+const FIRST = Object.fromEntries(effective(CLAWD, { animations: FILES, plays: picksOf(FILES) }, never).design.plays.filter(({ as }) => as !== 'dance').map(({ as, steps }) => [as, steps.flatMap(([look], i) => (steps.findIndex(step => step[0] === look) === i ? [i] : []))]));
 
 // ---------- one frame of him ----------
 // The number of the picture that is on, or -1. (looking: that is asked from here, and one that is broken doesn't throw then.)

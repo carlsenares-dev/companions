@@ -28,7 +28,7 @@ function flames(me, n, power = 1) {
 
 // Smoke billowing out from under it.
 function smoke(me, n) {
-  for (let k = 0; k < n; k++) fx.puff(me.x + rand(-4, 4) * me.s, me.y - rand(0, 2) * me.s, me.s);
+  for (let k = 0; k < n; k++) fx.puff(me.x + rand(-5, 5) * me.s, me.y - rand(0, 2) * me.s, me.s);
 }
 
 export default {

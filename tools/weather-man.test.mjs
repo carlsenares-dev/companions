@@ -634,9 +634,28 @@ test('all windows put away and back: it is back with its own; the same window op
   assert.deepEqual([men().men.length, it.shown], [1, false]);
   desk.let([[300, 1500, 600], OTHER]); await desk.play(100);
   assert.deepEqual([man() === it, it.shown, it.heap.y], [true, true, 600]);
+  await desk.play(2 * SECOND);                             // (one gone while the others only just come back is put away again)
   desk.let([[], OTHER]); await desk.play(12 * SECOND);
   assert.equal(men().men.length, 0);
   desk.let([[300, 1500, 600], OTHER]); await desk.play(500);
+  assert.equal(men().men.length, 0);
+});
+
+test('its window comes back small, out of the strip at the side of the screen, and grows to its size: it is there again as soon as there is edge under it', async () => {
+  const it = await stood(), { x, y } = it;
+  desk.let([[], []]); await desk.play(5 * SECOND);
+  for (let k = 0; k <= 30; k++) { const part = k / 30; desk.let([[200 * part, 268 + (1400 - 268) * part, 500 + (TOP - 500) * part].map(Math.round), OTHER]); await desk.world.frame(); assert.ok(man() === it && !it.wobble, `frame ${k}`); }
+  await desk.play(SECOND);
+  assert.deepEqual([man() === it, it.shown, men().air.length], [true, true, 0]);
+  assert.ok(near(it.x, x, 1.01) && near(it.y, y, 2 * S));
+  // It shows as well when the window then has the very size and place it was seen in before.
+  desk.let([[], []]); await desk.play(5 * SECOND);
+  for (const part of [1, 0.3, 1]) { desk.let([[200 * part, 268 + (1400 - 268) * part, 500 + (TOP - 500) * part].map(Math.round), OTHER]); await desk.play(100); }
+  await desk.play(SECOND);
+  assert.deepEqual([man() === it, it.shown], [true, true]);
+  // But one that stays small has no place for it.
+  desk.let([[], []]); await desk.play(5 * SECOND);
+  desk.let([[0, 268, 500], OTHER]); await desk.play(2 * SECOND);
   assert.equal(men().men.length, 0);
 });
 

@@ -25,7 +25,7 @@ const AGAIN = 3 * 60000;              // friends come at most once in this long 
 const MOST = 2;                       // at most this many sit on it
 const BIG = 18;                       // ...none bigger than this (its pixels, wide or tall)
 const BIRD = 7;                       // the room a bird needs on one that stands (its pixels)
-const SEATS = [-0.8, 0.6];            // where they sit: of its width from its middle toward its head (its back, its head)
+const SEATS = [-0.55, 0.2];           // where they sit: of its width from its middle toward its head (its back, its head)
 const APART = 2, OVER = 6;            // on one that stands they sit this far apart, and stick out past its sides by at most this much in all (its pixels)
 
 // Free to come: on screen and standing around (not moving, carried, asleep, at home, dancing or

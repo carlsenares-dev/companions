@@ -154,7 +154,7 @@ export function cubePixels(n, { top, front, edge = front, side, bottom, shine = 
 export function littleCube(me, n = 5) {
   const art = (me.look.design || me.design).body.art, { F, D, W } = cubeOf(me), main = me.design.body.main;
   const at = (c, r) => { const ch = art[r]?.[c]; return '@' + (ch && ch !== '.' ? ch : main); };
-  return cubePixels(n, { top: at(Math.round(W / 2), 1), front: at(Math.round(F / 2), D + F - 2), edge: at(0, D + F - 2), side: at(W - 2, D + Math.round(F / 2)),
+  return cubePixels(n, { top: at(Math.round(W / 2), 1), front: at(Math.round(F / 2), D + F - 3), edge: at(0, D + F - 3), side: at(W - 2, D + Math.round(F / 2)),
     bottom: at(Math.round(F / 2), D + F - 1) });
 }
 

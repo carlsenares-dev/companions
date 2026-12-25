@@ -32,7 +32,7 @@ export default {
     },
     async wakeUp(g) {
       g.me.nextBubble = 0;
-      await blow(g, { height: 6, ms: 450, rainbow: false });
+      await blow(g, { height: 8, ms: 450, rainbow: false });
     },
   },
 };

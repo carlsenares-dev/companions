@@ -19,10 +19,11 @@ const never = error => { throw error; };
 const SOME = ['bit', 'ares', 'jellyfish', 'bee', 'medusa', 'zeus', 'hamster', 'lisp-alien', 'cat', 'spider', 'clawd'];
 const KEYS = { walk: 'near', fly: 'far', sleep: 'nap', attack: 'pests:bug' };
 
-// It with one for each of its moments, all picked, on the floor in a skin. files: as momentsOf gives them.
+// It with one for each of its moments, all picked, on the floor in a skin. files: as momentsOf gives them. (The dance is laid in
+// beside them, and nothing plays one yet.)
 async function withAll(id, { skin, skins = [], more = {} } = {}) {
-  const base = read(id), files = momentsOf(base), plays = Object.fromEntries(Object.entries(files).filter(([as]) => as !== 'idle').map(([as, { play }]) => [as, play.id]));
-  const { design, gone, rests } = effective(base, { animations: Object.values(files), plays, skins, ...more }, never);
+  const base = read(id), { dance, ...files } = momentsOf(base), plays = Object.fromEntries(Object.entries(files).filter(([as]) => as !== 'idle').map(([as, { play }]) => [as, play.id]));
+  const { design, gone, rests } = effective(base, { animations: [...Object.values(files), dance], plays, skins, ...more }, never);
   assert.deepEqual([gone, rests], [[], []], id);
   const live = await startLive({ designs: { [id]: design }, options: { alive: false, gatherings: 'never', companions: [id] } });
   if (skin) live.runtime.setCompanion(id, { skin });

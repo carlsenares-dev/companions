@@ -28,7 +28,7 @@ export default {
         });
         me.jump = 0;
         p.legs = 'stand';
-        for (let j = 0; j < 5; j++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-5, 5) * s, vy: -rand(3, 8) * s, g: 40 * s,
+        for (let j = 0; j < 5; j++) fx.emit({ kind: 'square', x: me.x + rand(-8, 8) * s, y: me.y - s, vx: rand(-5, 5) * s, vy: -rand(3, 8) * s, g: 40 * s,
           life: rand(280, 460), size: rand(0.35, 0.6), color: pick(SNOW), fade: 1 });
         if (k === 1) { dir = -dir; setShape(me, 'side', 'side', dir); p.eyes = dir > 0 ? 'right' : 'left'; }
       }

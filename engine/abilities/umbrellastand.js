@@ -13,7 +13,7 @@ import * as fx from '../particles.js';
 
 const COLORS = { W: '#F7F5EE', w: '#DEDDD6', d: '#BDBFC0', B: '#3E6FB5', b: '#2C5190', k: '#4A5568' };
 // Its far rim (behind whoever's in it) and the rest, the middle of its foot on (0, 0).
-const BACK = sprite(['.kkkkkkkkk.', 'kkkkkkkkkkk'].join('\n'), COLORS, -5, -9);
+const BACK = sprite(['.kkkkkkkkk.', 'kkkkkkkkkkk'].join('\n'), COLORS, -5, -10);
 const FRONT = sprite([
   'BWWWWWWWWwB',
   '.WWWWWWWwd.',
@@ -21,8 +21,9 @@ const FRONT = sprite([
   '.WBBBWBBBd.',
   '.BWWWBWWwB.',
   '.WWWWWWWwd.',
+  '.WWWWWWWwd.',
   '.BBBBBBBbb.',
-].join('\n'), COLORS, -5, -7);
+].join('\n'), COLORS, -5, -8);
 const DEEP = 1;                  // its foot is this far above the ground in it, its pixels
 const LEAN = 0.09;               // how far it leans on the rim (radians)
 
@@ -32,8 +33,8 @@ function stand(me, x, y) {
   const part = px => now => {
     const ctx = env.ctx, X = st.x + st.rattle * s;
     ctx.save();
-    ctx.beginPath(); ctx.rect(X - 8 * s, st.y - 11 * s, 16 * s, 11 * s); ctx.clip();
-    blit(px, X - s / 2, st.y + 9 * s * (1 - st.grow), s, now, null);
+    ctx.beginPath(); ctx.rect(X - 8 * s, st.y - 12 * s, 16 * s, 12 * s); ctx.clip();
+    blit(px, X - s / 2, st.y + 10 * s * (1 - st.grow), s, now, null);
     ctx.restore();
   };
   st.draw = part(BACK); st.drawFront = part(FRONT);
@@ -44,7 +45,7 @@ function stand(me, x, y) {
 export default {
   label: 'Sleeps in an umbrella stand',
   sleep: {
-    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.leg + 11) * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.leg + 13) * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
       me.umbrellaStand = null;                                    // (from a nap that was cut short)
@@ -56,11 +57,11 @@ export default {
       st.dir = Math.random() < 0.5 ? -1 : 1;                      // the way it leans
       me.umbrellaStand = st;
       // A hop, furled at the top of it, as the stand comes up under it, and in it goes.
-      await animate(300, g, t => { me.jump = 13 * s * easeOut(t); st.grow = easeOut(Math.min(1, t * 1.3)); });
+      await animate(300, g, t => { me.jump = 15 * s * easeOut(t); st.grow = easeOut(Math.min(1, t * 1.3)); });
       p.variant = 'furled';
       await wait(90, g);
-      await animate(200, g, t => { me.jump = lerp(13, DEEP, t * t) * s; });
-      fx.burst(me.x, me.y - 7 * s, s, ['#FFFFFF', '#E4E9EE'], 5, 6, 0, 260);
+      await animate(200, g, t => { me.jump = lerp(15, DEEP, t * t) * s; });
+      fx.burst(me.x, me.y - 8 * s, s, ['#FFFFFF', '#E4E9EE'], 5, 6, 0, 260);
       await animate(420, g, t => { st.rattle = 0.7 * Math.sin(t * Math.PI * 6) * (1 - t); me.rot = st.dir * LEAN * easeOut(t) + 0.05 * Math.sin(t * Math.PI * 4) * (1 - t); });
       st.rattle = 0;
     },
@@ -77,10 +78,10 @@ export default {
       me.umbrellaStand = null;
       me.rot = 0;
       // Out it springs, the stand gone in a puff under it.
-      await animate(240, g, t => { me.jump = lerp(DEEP, 13, easeOut(t)) * s; });
+      await animate(240, g, t => { me.jump = lerp(DEEP, 15, easeOut(t)) * s; });
       if (st) { props.delete(st); fx.puff(st.x, st.y - 4 * s, s); }
       p.variant = null;
-      await animate(210, g, t => { me.jump = 13 * s * (1 - t * t); });
+      await animate(210, g, t => { me.jump = 15 * s * (1 - t * t); });
       me.jump = 0;
       pulse(me, 'squash');
       // A shake to get loose.

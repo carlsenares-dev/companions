@@ -28,7 +28,7 @@ export default {
     if (!me.anchor || me.anchor.rest === 'lean') return;
     setShape(me, 'normal', 'front');
     await wait(150, g);
-    const own = !painted(me), stuck = own ? await plantSpear(g, 8) : null, { bw, bh, leg } = me.shapes.normal, high = fitted(1, bh + leg, 19, 23);
+    const own = !painted(me), stuck = own ? await plantSpear(g, 10) : null, { bw, bh, leg } = me.shapes.normal, high = fitted(1, bh + leg, 19, 23);
     const k = Math.max(1, Math.round(s * 0.6));
     const w = { kind: 'wisp', owner: me, alpha: 1, x: 0, y: 0, size: 0, look: 'wisp', drawFront(now) {
       if (w.size <= 0) return;
@@ -74,7 +74,7 @@ export default {
       const times = [560, 480, 400, 340];
       for (let i = 0; i < times.length; i++) await toss(i % 2 ? 'L' : 'R', i % 2 ? 'R' : 'L', times[i], (16 - i * 2) * high);
       // It lets it circle its head, and follows it with its eyes.
-      const head = () => pointOf(me, own ? [5, 6] : [(bw - 1) / 2, bh * 0.4]);
+      const head = () => pointOf(me, own ? [6, 7] : [(bw - 1) / 2, bh * 0.4]);
       await animate(1800, g, t => {
         const c = head(), a = t * Math.PI * 4 + Math.PI / 2;
         w.x = c.x + Math.cos(a) * (bw / 2 + 4.5) * s; w.y = c.y + Math.sin(a) * 4 * s;

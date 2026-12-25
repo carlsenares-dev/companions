@@ -83,8 +83,8 @@ export default {
       const white = mixColor(look, 'white', clockNow());
       for (const b of t.bars) b.alpha = 0;
       t.pixel = { a: 1, glow: { color: white, a: 1 } };
-      fx.burst(me.x, me.y - 5 * s1, s1, [white, '#FFFFFF', color(0), color(1), color(2)], 14, 11, 0, 420);
-      fx.star(me.x + 6 * s1, me.y - 10 * s1, 420);
+      fx.burst(me.x, me.y - 8 * s1, s1, [white, '#FFFFFF', color(0), color(1), color(2)], 14, 11, 0, 420);
+      fx.star(me.x + 7 * s1, me.y - 15 * s1, 420);
       await animate(380, g, u => { t.pixel.glow.a = 1 - u; });
     } finally {
       t?.end();

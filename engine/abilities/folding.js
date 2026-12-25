@@ -34,7 +34,7 @@ export function bits(me, n = 4, up = 6) {
   const s = me.s, colors = paperOf(me);
   for (let i = 0; i < n; i++) {
     const side = i % 2 ? 1 : -1;
-    fx.emit({ kind: 'square', x: me.x + side * rand(6.5, 8.5) * s, y: me.y - me.jump - rand(1, up) * s, vx: side * rand(5, 11) * s, vy: -rand(1, 5) * s, g: 14 * s, life: rand(220, 340), size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
+    fx.emit({ kind: 'square', x: me.x + side * rand(8, 10) * s, y: me.y - me.jump - rand(1, up) * s, vx: side * rand(5, 11) * s, vy: -rand(1, 5) * s, g: 14 * s, life: rand(220, 340), size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
   }
 }
 

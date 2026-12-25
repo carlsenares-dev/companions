@@ -24,7 +24,7 @@ async function scoot(g, x, y, rot, min = 160) {
   await animate(Math.max(min, (dist / (SPEED * me.s)) * 1000), g, t => {
     middleTo(me, lerp(from.x, x, t), lerp(from.y, y, t));
     me.rot = lerp(r0, rot, easeInOut(t));
-    p.stride = stride + (dist * t) / (1.3 * me.s);
+    p.stride = stride + (dist * t) / (1.6 * me.s);
     p.armR = PUMP * Math.sin(p.stride);
   });
 }

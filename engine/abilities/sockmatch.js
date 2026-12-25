@@ -69,19 +69,19 @@ export async function match([g, gO]) {
     await wait(260, g);
     await say(g, 'Odd pair?', 700);
     p.eyes = q.eyes = 'closed';
-    fx.heart((me.x + o.x) / 2, me.y - 16 * s, s);
+    fx.heart((me.x + o.x) / 2, me.y - 19 * s, s);
     const both = happyHop(gO, 2);
     both.catch(() => {});
     await happyHop(g, 2);
     await both;
-    fx.heart(me.x, me.y - 17 * s, s);
-    fx.heart(o.x, me.y - 17 * s, s);
+    fx.heart(me.x, me.y - 20 * s, s);
+    fx.heart(o.x, me.y - 20 * s, s);
     await wait(500, g);
   } finally { p.eyes = q.eyes = 'center'; }
 }
 
 // The notice on its stick: `up` (0..1) of it is out of the ground.
-const WIDE = 21, TALL = 25, STICK = 4;
+const WIDE = 23, TALL = 29, STICK = 4;
 function noticeProp(me, x) {
   const N = { kind: 'notice', owner: me, up: 0, draw(now) {
     const ctx = env.ctx, s = me.s, X = Math.round(x - WIDE * s / 2), Y = Math.round(me.y - (TALL + STICK) * s * N.up);
@@ -119,7 +119,7 @@ async function notice(g) {
     p.eyes = 'down';
     await wait(700, g);
     look(me, room.side);
-    fx.heart(room.x, me.y - 31 * s, s);
+    fx.heart(room.x, me.y - 35 * s, s);
     await wait(600, g);
     await animate(320, g, t => { sign.up = lerp(1, 0, t); });
   } finally { props.delete(sign); p.eyes = 'center'; }

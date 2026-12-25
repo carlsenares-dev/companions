@@ -11,7 +11,7 @@ import { BANG } from '../props.js';
 import * as fx from '../particles.js';
 import { bagProp, splatter, ICING } from './pipingbag.js';
 
-const BITE = [8.5, 0.8];           // the middle of the bite, in his front drawing
+const BITE = [9.5, 1];             // the middle of the bite, in his front drawing
 const CRUMBS = ['#C47A3F', '#A35F2C', '#D99A5E'];
 const REACH = 2.75;                // his arm raised past his head, his hand over the bite
 
@@ -38,7 +38,7 @@ export default {
       crumbs(me);
       pulse(me, 'stretch');
       p.eyes = 'wide';
-      fx.emit({ kind: 'sprite', art: BANG, x: me.x - 3 * s, y: (me.bbox?.t ?? me.y - 14 * s) - 6 * s, vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
+      fx.emit({ kind: 'sprite', art: BANG, x: me.x - 3 * s, y: (me.bbox?.t ?? me.y - 18 * s) - 6 * s, vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
       await wait(600, g);
       // He feels for it...
       Object.assign(p, { armR: REACH, eyes: 'up' });

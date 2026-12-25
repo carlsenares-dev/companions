@@ -46,8 +46,8 @@ function placeBy(me, F) {
 function broomProp(me, dir) {
   const broom = { kind: 'broom', owner: me, held: null, drawFront(now) {
     const s = me.s, swing = broom.held ?? Math.round(Math.sin(now / 75) * 2), h = handPoint(me, 'R');
-    const x = Math.round((me.x + dir * (7 + swing) * s) / s) * s;
-    blit(BROOM, broom.held === null ? x : Math.round(h.x / s) * s, broom.held === null ? me.y : h.y + 4 * s, s, now, null);
+    const x = Math.round((me.x + dir * (8 + swing) * s) / s) * s;
+    blit(BROOM, broom.held === null ? x : Math.round(h.x / s) * s, broom.held === null ? me.y : h.y + 5 * s, s, now, null);
   } };
   props.add(broom);
   return broom;
@@ -61,7 +61,7 @@ async function sweeps(g, broom, dir, ms) {
     me.bob = Math.floor(now / 90) % 2 ? 0 : -Math.round(s * 0.5);
     if (now < next) return;
     next = now + 110;
-    fx.emit({ kind: 'square', x: me.x + dir * 8 * s, y: me.y - s, vx: dir * (3 + Math.random() * 7) * s, vy: -(2 + Math.random() * 6) * s, g: 18 * s, life: 340, size: 0.6, color: '#CFC8BC', fade: 1 });
+    fx.emit({ kind: 'square', x: me.x + dir * 9 * s, y: me.y - s, vx: dir * (3 + Math.random() * 7) * s, vy: -(2 + Math.random() * 6) * s, g: 18 * s, life: 340, size: 0.6, color: '#CFC8BC', fade: 1 });
   });
   me.bob = 0; broom.held = null;
 }

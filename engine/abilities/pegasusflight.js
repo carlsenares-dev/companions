@@ -16,16 +16,17 @@ import { surfaceBelow } from '../world.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
-import { ROOT, WING } from './pegasus.js';
+import { WING } from './pegasus.js';
 
 const SPEED = 50;              // his pixels per second on the air
-const ABOVE = 8;               // how high over the spot he comes before prancing down (his pixels)
+const ABOVE = 9;               // how high over the spot he comes before prancing down (his pixels)
 const STEPS = 2;               // springy steps down the air to land
 export const REST = 0;         // the wings' turn as his drawing has them: raised, swept back
 export const UP = 0.35;        // the top of a beat
 export const DOWN = -1.45;     // the bottom of a beat, swept down and back
 export const SPREAD = -0.55;   // held out wide, gliding
-const WITHERS = [4, 7];        // where that root sits in his side view (the near wing; the far one is 2 right, 1 up)
+const ROOT = [3, 10];          // the root of the summoned wing's drawing (its last row's middle)
+const WITHERS = [4, 12];       // where that root sits in his side view (the near wing; the far one is 2 right, 1 up)
 
 // The wing's pixels as his side view has it (mirrored: it sweeps back from his withers), in his
 // palette's letters so skins recolor it; the far wing a shade darker.
@@ -66,18 +67,18 @@ export function beat(w, now, ms = 300) {
   return ph;
 }
 
-// A white feather drifting down from his wings, rocking as it goes. (from: the place in the drawing it comes off, for others.)
-export function feather(me, from = WITHERS) {
-  const s = me.s, at = pointOf(me, from), [light, mid, dark] = wingColors(me), u = Math.max(1, Math.round(s * 0.6));
+// A white feather drifting down from his wings, rocking as it goes.
+export function feather(me) {
+  const s = me.s, at = pointOf(me, WITHERS), [light, mid, dark] = wingColors(me), u = Math.max(1, Math.round(s * 0.6));
   const art = [[0, 0, light], [1, 1, light], [1, 2, mid], [2, 3, dark]];
-  fx.emit({ kind: 'sprite', art, x: at.x - (me.face || 1) * rand(2, 5) * s, y: at.y - rand(2, 5) * s, vx: rand(-2, 2) * s, vy: rand(3, 5) * s,
+  fx.emit({ kind: 'sprite', art, x: at.x - (me.face || 1) * rand(3, 7) * s, y: at.y - rand(2, 6) * s, vx: rand(-2, 2) * s, vy: rand(3, 5) * s,
     life: rand(1400, 1900), scale: u, wobble: true, fade: 1 });
 }
 
 // Sparkles off his hooves, white and gold.
 export function hoofSparks(me, dir, n = 1) {
   const s = me.s, colors = ['#FFFFFF', '#FFF6B0', ...wingColors(me).slice(0, 1)];
-  for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(0, 1) * s, vx: -dir * rand(4, 10) * s, vy: rand(-1, 3) * s,
+  for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - rand(0, 1) * s, vx: -dir * rand(4, 10) * s, vy: rand(-1, 3) * s,
     life: rand(300, 520), size: rand(0.35, 0.6), color: pick(colors), shrink: true, fade: 0.9 });
 }
 
