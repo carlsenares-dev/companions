@@ -1,15 +1,11 @@
-// The big picture on top of a page: the companions it is about, alive. A page only leaves a place free (.little-place) and says what
-// is to be seen there; this lies over that place, whichever page is open, because what is in it would begin anew if it were
-// moved in the document or taken out.
-//
-// Alive it is a frame with a runtime of its own, which the host brings (`scene`: createScene in maker/scene-link.js). A host may
-// have none, and a frame can come late, never, or be lost. Then the same companions stand there in a still picture (still.js),
-// in which clothes and skins are tried on all the same, and the menu goes on. Only moves can't be shown then.
+// The big picture on top of a page: the companions it is about. A page only leaves a place free (.little-place) and says what is to be
+// seen there; this lies over that place, whichever page is open, because what is in it would begin anew if it were moved in the document.
+// Here they stand still, in which clothes and skins are tried on all the same.
 //
 //   const picture = createPicture(root, { scene, label, pick, nameOf })
-//   picture.put(place, wants)      after every change: the free place (null: this page has none) and what is to be seen (null:
-//                                  nothing now), as scene.show takes it, and `pick`: whether a click on one leads to its page
-//   picture.play(id, key, how)     a move: { played, reason }, as scene.play; reason 'still' when nothing can move in here
+//   picture.put(place, wants)      after every change: the free place (null: this page has none) and what is to be seen (null: nothing
+//                                  now): { scene, cast: [{ id, design, settings }], front, size, hidden, pick }
+//   picture.play(id, key, how)     a move: { played, reason }, reason 'still' when nothing can move in here
 //   picture.halt(), picture.snow(on)
 //   picture.shows(id, key)         false for the few moves that can't be seen in here
 //   picture.lives                  whether a move can be shown now
@@ -17,132 +13,42 @@
 //   picture.rest(on)               covered by something, or in the background
 //   picture.destroy()
 //
-//   root        what it is laid into, positioned, with the menu's custom properties (TOKENS)
+//   root        what it is laid into, positioned, with the menu's custom properties
 //   pick(id)    one of them was clicked. nameOf(id): what stands over one that the pointer is on
-//
-// Nothing in the frame can be clicked: a file dropped on it, a turn of the wheel or the keyboard after a click would be gone from
-// the menu. So this element takes the pointer, asks the frame who is there, and everything else goes on as on the page around it.
+import { lookFor } from '../../engine/skins.js';
 import { whenLost } from '../lost.js';
-import { createStill } from './still.js';
+import { pic } from './pics.js';
+import { draw, h } from './tree.js';
 
-const LATE = 1200;               // ms another scene may take to come until the still picture is shown for it
-const CLICK = 6;                 // how far a pointer moves in a click, at most
-const TOKENS = { color: ['stage', 'floor', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
-
-export function createPicture(root, { scene: createScene = null, label = '', pick = () => {}, nameOf = id => id } = {}) {
-  const make = (tag, name) => Object.assign(document.createElement(tag), { className: name });
-  const host = make('div', 'little away'), live = make('div', 'little-live'), floor = make('div', 'little-floor'), canvas = make('canvas', 'little-still'), sign = make('div', 'little-name'), probe = make('div', '');
+export function createPicture(root, { pick = () => {}, nameOf = id => id } = {}) {
+  const host = Object.assign(document.createElement('div'), { className: 'little away' });
   host.setAttribute('aria-hidden', 'true');                    // (whoever is there stands in the list and on the page, too)
-  sign.hidden = true; probe.hidden = true;
-  host.append(live, floor, canvas, sign, probe);
   root.append(host);
-  const still = createStill(canvas);
-  let place = null, wants = null, tokens = {};                 // the free place, what is to be seen there, and the look as it is now
-  let state = 'loading', missing = [], mode = 'still', isLate = false, late = 0;   // of the frame, and which of the two is seen: 'live', 'still' or for a moment 'changing', neither
-  let pressed = null;
+  let place = null, wants = null;
 
-  let scene = null;
-  try { scene = createScene?.(live, { label, onState: heard, onOver: over => { if (mode === 'live') tell(over.id ? over : null); } }) ?? null; } catch (e) { console.error(e); }   // (then there is none)
-  function heard(now) {
-    clearTimeout(late);
-    isLate = false;
-    ({ state, missing = [] } = now);
-    if (state === 'changing') late = setTimeout(() => { isLate = true; show(); }, LATE);
-    show();
-  }
-
-  // ---------- which of the two is seen ----------
-  const canLive = () => !!scene && !!wants && state !== 'loading' && !wants.cast.every(({ id }) => missing.includes(id));
-  function show() {
-    if (canLive() && state === 'shown') mode = 'live'; else if (!canLive() || isLate || mode === 'still') mode = 'still'; else mode = 'changing';
-    host.classList.toggle('away', !place || !wants);
-    host.classList.toggle('changing', mode === 'changing');
-    host.toggleAttribute('data-still', mode === 'still');
-    if (mode !== 'live') tell(null);
-    if (mode === 'still') draw();
-  }
-  function draw() {
-    if (!wants) return;
-    const { width, height } = host.getBoundingClientRect();
-    still.draw(wants, { width, height, floorHigh: Number.parseFloat(tokens['floor-high']) || 0, shade: tokens['stage-shade'], shelf: tokens.floor });
-  }
-
-  // ---------- where it lies ----------
   function lay() {
     const base = host.offsetParent;
     if (!place || !base) return;
-    const at = place.getBoundingClientRect(), from = base.getBoundingClientRect(), was = [host.style.width, host.style.height].join();
-    Object.assign(host.style, { left: `${at.left - from.left - base.clientLeft + base.scrollLeft}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
-    if (mode === 'still' && was !== [host.style.width, host.style.height].join()) draw();
+    const at = place.getBoundingClientRect(), from = base.getBoundingClientRect();
+    Object.assign(host.style, { left: `${at.left - from.left}px`, top: `${at.top - from.top}px`, width: `${at.width}px`, height: `${at.height}px` });
   }
-  const sizes = new ResizeObserver(lay);
+  // One alone is as large as fits, several as large as they are on the screen.
+  function show() {
+    host.classList.toggle('away', !place || !wants);
+    if (!place || !wants) return;
+    const { cast, size, hidden } = wants, high = Math.max(40, host.clientHeight - 56), wide = Math.min(high * 1.4, host.clientWidth / cast.length - 12);
+    draw(host, cast.map(({ id, design, settings }) => h('span', { key: id, class: `stands${hidden ? ' off' : ''}`, title: wants.pick ? nameOf(id) : null, onclick: () => { if (wants.pick) pick(id); } },
+      pic({ design }, { w: Math.floor(wide), h: high, look: lookFor(design, (settings.worn ?? settings).skin, settings.paint), outfit: settings.outfit, most: cast.length > 1 ? size : 8 }))));
+  }
+  const sizes = new ResizeObserver(() => { lay(); show(); }), unheard = whenLost(show);
   sizes.observe(root);
-  function put(where, next) {
-    if (where !== place) { if (place) sizes.unobserve(place); if (where) sizes.observe(where); place = where; }
-    wants = where ? next : null;
-    lay();
-    scene?.show(wants);
-    show();
-  }
-
-  // ---------- the pointer ----------
-  const inHere = ({ clientX, clientY }) => { const { left, top } = host.getBoundingClientRect(); return [clientX - left, clientY - top]; };
-  // Who the pointer is on says its name, where a click leads to its page.
-  function tell(over) {
-    const named = over && wants?.pick ? nameOf(over.id) : null;
-    host.classList.toggle('on-one', !!named);
-    sign.hidden = !named;
-    if (!named) return;
-    sign.textContent = named;
-    const { x, y, width } = over.box, half = sign.offsetWidth / 2 + 4;
-    Object.assign(sign.style, { left: `${Math.max(half, Math.min(x + width / 2, host.clientWidth - half))}px`, top: `${Math.max(sign.offsetHeight + 2, y - 3)}px` });
-  }
-  host.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return;                 // (a finger isn't over anything: it's gone when it lets go)
-    const at = inHere(event);
-    if (mode === 'still') tell(still.at(...at)); else scene.points(at);
-  });
-  host.addEventListener('pointerleave', () => { scene?.points(null); tell(null); });
-  host.addEventListener('pointerdown', event => { pressed = inHere(event); });
-  host.addEventListener('click', async event => {
-    const at = inHere(event), from = pressed ?? at;
-    pressed = null;
-    if (!wants?.pick || Math.hypot(at[0] - from[0], at[1] - from[1]) > CLICK) return;
-    const found = mode === 'still' ? still.at(...at) : await scene.at(at);
-    if (found && wants?.pick) pick(found.id);
-  });
-
-  // ---------- the look ----------
-  // The tokens as they come out here: one can be made of others, or be another in the dark.
-  function dress() {
-    const all = getComputedStyle(host), its = getComputedStyle(probe);
-    tokens = {};
-    for (const [side, names] of [['color', TOKENS.color], ['height', TOKENS.height]]) for (const name of names) {
-      if (!all.getPropertyValue(`--${name}`).trim()) continue;
-      probe.style[side] = `var(--${name})`;
-      tokens[name] = its[side];
-    }
-    scene?.dress(tokens);
-    if (mode === 'still') draw();
-  }
-  const isDark = matchMedia('(prefers-color-scheme: dark)'), unheard = whenLost(() => { if (mode === 'still') draw(); });
-  isDark.addEventListener('change', dress);
-  dress(); show();
 
   return {
-    put, dress,
-    async play(id, key, how) { return canLive() ? scene.play(id, key, how) : { played: false, reason: 'still' }; },
-    halt() { scene?.halt(); },
-    snow(on) { scene?.snow(on); },
-    shows: (id, key) => scene?.shows(id, key) ?? true,
-    get lives() { return canLive(); },
-    rest(on) { scene?.rest(on); },
-    destroy() {
-      clearTimeout(late);
-      isDark.removeEventListener('change', dress);
-      unheard(); sizes.disconnect();
-      scene?.destroy();
-      host.remove();
-    },
+    put(where, next) { if (where !== place) { if (place) sizes.unobserve(place); if (where) sizes.observe(where); place = where; } wants = where ? next : null; lay(); show(); },
+    play: async () => ({ played: false, reason: 'still' }),
+    halt() {}, snow() {}, dress() {}, rest() {},
+    shows: () => true,
+    lives: false,
+    destroy() { unheard(); sizes.disconnect(); host.remove(); },
   };
 }

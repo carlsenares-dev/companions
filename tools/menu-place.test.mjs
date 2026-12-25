@@ -1,0 +1,97 @@
+// Where somebody is in the menu and the way back (ui/menu/place.js).
+//   node --test tools/menu-place.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPlace } from '../ui/menu/place.js';
+
+const where = ({ page, id, tab, step, kind, query }) => ({ page, id, tab, step, kind, query });
+
+test('Back leads through every page to the first one, each as it was left', () => {
+  const place = createPlace();
+  place.go('add');
+  place.turn({ kind: 'animals', query: 'ca' });
+  const before = where(place);
+  place.into('one', { id: 'cat' }, { top: 340, focus: 'tile:cat' });
+  place.turn({ tab: 'moves' });
+  place.into('make', { step: { name: 'draw', of: 'cat' } }, { top: 12 });
+  assert.deepEqual(where(place), { page: 'make', id: null, tab: 'looks', step: { name: 'draw', of: 'cat' }, kind: 'all', query: '' });
+  assert.equal(place.back().top, 12);
+  assert.deepEqual([place.page, place.id, place.tab], ['one', 'cat', 'moves']);
+  const { top, focus } = place.back();
+  assert.deepEqual([where(place), top, focus, place.hasBack], [before, 340, 'tile:cat', false]);
+  assert.equal(place.back(), null);
+});
+
+test('the side bar begins a page anew, with nothing to go back to', () => {
+  const place = createPlace();
+  place.go('add');
+  place.turn({ kind: 'animals', query: 'ca' });
+  place.into('one', { id: 'cat' });
+  place.go('add');
+  assert.deepEqual(where(place), { page: 'add', id: null, tab: 'looks', step: null, kind: 'all', query: '' });
+  assert.equal(place.hasBack, false);
+});
+
+test('Back passes over the page of a companion that is gone', () => {
+  const place = createPlace();
+  place.go('add');
+  place.into('one', { id: 'my-000000000001' });
+  place.into('make', { step: { name: 'draw' } });
+  place.back(id => id !== 'my-000000000001');
+  assert.equal(place.page, 'add');
+});
+
+test('in a narrow window the side bar comes first, a page lies over it, and Back leads there at last', () => {
+  const place = createPlace();
+  assert.equal(place.isList, true);
+  place.go('settings');
+  assert.equal(place.isList, false);
+  place.into('clicks');
+  place.back();
+  assert.deepEqual([place.page, place.isList], ['settings', false]);
+  place.back();
+  assert.deepEqual([place.page, place.isList], ['settings', true]);
+});
+
+test('what is tried on and a small menu are over with the page and with the tab, a part that was opened stays open', () => {
+  const place = createPlace(), begin = () => { Object.assign(place, { trying: { id: 'bit', skin: 'gold' }, pop: 'level' }); };
+  place.fold('basics');
+  for (const go of [() => place.go('one', { id: 'bit' }), () => place.turn({ tab: 'moves' }), () => place.into('make'), () => place.back()]) {
+    begin(); go();
+    assert.deepEqual([place.trying, place.pop, place.isOpen('basics')], [null, null, true]);
+  }
+  place.fold('basics');
+  assert.equal(place.isOpen('basics'), false);
+});
+
+test('nobody in the side bar moves under the pointer: one that is switched off stays until the page is left', () => {
+  const place = createPlace();
+  assert.deepEqual(place.list(['bit', 'cat', 'neko']), ['bit', 'cat', 'neko']);
+  assert.deepEqual(place.list(['bit', 'neko']), ['bit', 'cat', 'neko']);
+  assert.deepEqual(place.list(['bit', 'neko', 'cat']), ['bit', 'cat', 'neko'], 'switched on again: where it was');
+  assert.deepEqual(place.list(['bit', 'neko', 'ares']), ['bit', 'cat', 'neko', 'ares']);
+  place.turn({ tab: 'moves' });
+  assert.equal(place.list(['neko']).length, 4, 'a tab is the same page');
+  place.go('settings');
+  assert.deepEqual(place.list(['neko']), ['neko']);
+});
+
+test('one that was just deleted keeps its place in the side bar for as long as it can be brought back', () => {
+  const place = createPlace();
+  place.list(['bit', 'my-000000000001', 'neko']);
+  place.go('everyone');
+  assert.deepEqual(place.list(['bit', 'neko'], ['my-000000000001']), ['bit', 'my-000000000001', 'neko']);
+  place.go('settings');
+  assert.deepEqual(place.list(['bit', 'neko']), ['bit', 'neko']);
+});
+
+test('what a page worked out holds until it is left', () => {
+  const place = createPlace();
+  let count = 0;
+  const ask = () => place.still('new', () => ++count);
+  assert.deepEqual([ask(), ask()], [1, 1]);
+  place.turn({ query: 'a' });
+  assert.equal(ask(), 1, 'also while somebody searches');
+  place.go('add');
+  assert.equal(ask(), 2);
+});
