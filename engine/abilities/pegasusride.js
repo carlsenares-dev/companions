@@ -22,8 +22,8 @@ import { takeOff, flyArc, touchDown, foldUp } from './pegasusflight.js';
 
 const AGAIN = 3 * 60000;                     // a ride at most once in this long (ms), at normal activity
 const PARTNERS = ['zeus', 'athena', 'hermes'];
-const WIDE = 18, TALL = 24;                  // a rider no bigger than this (its pixels)
-const SADDLE = [3, 11];                      // where the rider sits, in his side view
+const WIDE = 16, TALL = 21;                  // a rider no bigger than this (its pixels)
+const SADDLE = [3, 6];                       // where the rider sits, in his side view
 const ALONG = 40;                            // how far along the ride takes them (his pixels)
 const LIFT = 28;                             // how high the arc goes (his pixels)
 let rodeAt = -Infinity;                      // the last ride on this screen
@@ -53,7 +53,7 @@ export async function ride(gP, gR) {
     if (!sameSurface(P, R)) return;
     const base = baseOf(P.anchor), q = base.geom(), s = P.s;
     if (!q) return;
-    const lo = q.x1 + 15 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 15 * s;
+    const lo = q.x1 + 12 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 12 * s;
     if (hi <= lo) return;
     const dir = hi - P.x > P.x - lo ? 1 : -1;
     turnTo(P, dir); turnTo(R, dir);
@@ -94,7 +94,7 @@ export async function ride(gP, gR) {
     await travelTo(beside(P, -dir), gR, 'hop'); mounted = false;
     setShape(P, 'normal', 'front'); setShape(R, 'normal', 'front');
     P.pose.eyes = 'center';
-    fx.heart((P.x + R.x) / 2, P.y - 26 * s, s);
+    fx.heart((P.x + R.x) / 2, P.y - 19 * s, s);
     await wait(700, gP);
   } finally {
     foldUp(P, w);

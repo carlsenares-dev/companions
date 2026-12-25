@@ -32,7 +32,7 @@ function nodesBetween(me, a, b) {
     let best = null;
     for (const l of ledges) {
       const q = l.geom();
-      if (!q || q.at || x < q.x1 + 9 * s || x > q.x2 - 9 * s || q.y < top || q.y > bottom || !fits(me, l) || !visibleOn(l, x, q.y, s)) continue;
+      if (!q || q.at || x < q.x1 + 7 * s || x > q.x2 - 7 * s || q.y < top || q.y > bottom || !fits(me, l) || !visibleOn(l, x, q.y, s)) continue;
       if (!best || Math.abs(q.y - y) < Math.abs(best.q.y - y)) best = { l, q };
     }
     nodes.push(best ? { at: () => { const q = best.l.geom(); return q && { x: q.x1 + (x - best.q.x1), y: q.y }; } }
@@ -62,9 +62,9 @@ function routeProp(me, nodes) {
       if (!n.air || !prop.on) continue;
       const { x, y } = n.at(), blink = Math.max(0, 1 - (now - (prop.blinks.get(n) ?? -Infinity)) / 300);
       ctx.fillStyle = blink > 0 ? '#FFFFFF' : PAD[0];
-      ctx.fillRect(Math.round(x - 5 * s), Math.round(y), 10 * s, s);
+      ctx.fillRect(Math.round(x - 4 * s), Math.round(y), 8 * s, s);
       ctx.fillStyle = PAD[1];
-      ctx.fillRect(Math.round(x - 4 * s), Math.round(y + s), 8 * s, s);
+      ctx.fillRect(Math.round(x - 3 * s), Math.round(y + s), 6 * s, s);
       ctx.fillStyle = blink > 0.5 ? '#FFFFFF' : ink;
       ctx.fillRect(Math.round(x - s / 2), Math.round(y + s), s, s);
     }
@@ -79,7 +79,7 @@ function ripple(me, x, y) {
   const s = me.s, ink = me.look.color('@O', 0, 0, clockNow());
   for (let i = 0; i < 10; i++) {
     const a = Math.PI + (i / 9) * Math.PI;
-    fx.emit({ kind: 'square', x: x + Math.cos(a) * 4 * s, y: y + Math.sin(a) * s, vx: Math.cos(a) * 12 * s, vy: Math.sin(a) * 4 * s,
+    fx.emit({ kind: 'square', x: x + Math.cos(a) * 3 * s, y: y + Math.sin(a) * s, vx: Math.cos(a) * 12 * s, vy: Math.sin(a) * 4 * s,
       life: 280, size: 0.45, color: i % 2 ? ink : '#FFFFFF', shrink: true, fade: 0.9 });
   }
 }
@@ -112,8 +112,8 @@ async function hop(g, route, to, { quick = 1, lose = false, toScale = g.me.s } =
       me.alpha = Math.max(0, 1 - k) * (Math.floor(clockNow() / 60) % 2 ? 0.35 : 1);
       if (k >= 1) {
         trace.t1 = clockNow(); trace.upto = t;
-        route.lost = { x: p.x, y: p.y - 6 * s0 };
-        fx.burst(p.x, p.y - 5 * s0, s0, ['#FFFFFF', me.look.color('@O', 0, 0, clockNow())], 6, 5, 0, 260);
+        route.lost = { x: p.x, y: p.y - 5 * s0 };
+        fx.burst(p.x, p.y - 4 * s0, s0, ['#FFFFFF', me.look.color('@O', 0, 0, clockNow())], 6, 5, 0, 260);
         me.jump = 0;
         return false;
       }

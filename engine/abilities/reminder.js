@@ -75,7 +75,7 @@ export async function remind(gN, gF) {
   p.variant = null;
   await travelTo(beside(F, side), gN, 'hop');
   p.eyes = N.x > F.x ? 'left' : 'right';
-  fx.heart((N.x + F.x) / 2, Math.min(N.y, F.y) - 18 * N.s, N.s);
+  fx.heart((N.x + F.x) / 2, Math.min(N.y, F.y) - 15 * N.s, N.s);
   await wait(500, gN);
   p.eyes = 'center';
 }

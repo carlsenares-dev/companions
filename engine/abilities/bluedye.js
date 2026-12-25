@@ -21,7 +21,7 @@ export const UNDYED = { I: 'J', i: 'j', h: 'k', l: 'n', m: 'o', p: 'J', e: 'E' }
 export const DYED = { T: 'I', t: 'i' };                  // the tip of his tail, dyed for once
 const NONE = '#00000000', CROWN = new Set('cCr');
 // The same crown, straight, its middle at (0, 0).
-const ART = ['c.c.c', 'c.C.c', 'cCrcc', 'CCCCC'];
+const ART = ['c.c.c', 'cCrcc', 'CCCCC'];
 
 // Draws letters of him as others from now on: letterOf(letter, c, r) gives the one to draw, or null for
 // nothing. Only how he's drawn: his skin and his settings stay as they are. Returns what ends it.
@@ -49,7 +49,7 @@ export const topOf = o => (o.bbox ? aboveHead(o) || { x: (o.bbox.l + o.bbox.r) /
 
 // His crown on its own: at (x, y) on screen (its middle), turned by rot. `on`: a companion whose head it sits on.
 export function crownProp(me) {
-  const px = ART.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - 2, '@' + ch]])));
+  const px = ART.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - 1, '@' + ch]])));
   const crown = { kind: 'crown', owner: me, x: me.x, y: me.y, rot: 0, on: null, drawFront(now) {
     if (crown.on) { const q = crown.on(); if (!q) return; crown.x = q.x; crown.y = q.y; }
     drawTurned(px, crown.x, crown.y, me.s, crown.rot, undyed(me), now);
@@ -75,9 +75,9 @@ export function drawJackal(me, now, { x, y, s = me.s, face = 1, stride = 0, bob 
 }
 
 // Drops of dye flying off him.
-export function drops(me, n, power, letters = 'Iil', y = 8) {
+export function drops(me, n, power, letters = 'Iil', y = 7) {
   const s = me.s, own = undyed(me), now = clockNow();
-  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - rand(1, y) * s, vx: rand(-1, 1) * power * s, vy: -rand(0.3, 1) * power * s,
+  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(1, y) * s, vx: rand(-1, 1) * power * s, vy: -rand(0.3, 1) * power * s,
     g: 62 * s, life: rand(380, 720), size: rand(0.5, 1.1), color: own.color('@' + letters[i % letters.length], 0, 0, now), fade: 1 });
 }
 
@@ -95,7 +95,7 @@ export async function farHowl(g, side, ms = 1300) {
   const me = g.me, text = spoken('Awoooo...').toUpperCase(), t0 = clockNow();
   const far = { kind: 'farHowl', owner: me, drawFront(now) {
     const t = Math.min(1, (now - t0) / ms), u = Math.max(1, Math.floor(readable() * 0.4)), w = textWidth(text) * u;
-    const x = Math.max(4, Math.min(env.W - w - 4, me.x + side * 26 * me.s - w / 2)), y = Math.max(4, me.y - (31 + 3 * t) * me.s);
+    const x = Math.max(4, Math.min(env.W - w - 4, me.x + side * 22 * me.s - w / 2)), y = Math.max(4, me.y - (25 + 3 * t) * me.s);
     env.ctx.globalAlpha = Math.sin(Math.PI * t) * 0.9;
     [...text].forEach((ch, i) => { const k = textWidth(text.slice(0, i)) + (i ? 1 : 0); drawText(env.ctx, ch, x + k * u, y + Math.round(Math.sin(t * 9 - i * 0.9)) * u, u, '#6C74A8'); });
     env.ctx.globalAlpha = 1;

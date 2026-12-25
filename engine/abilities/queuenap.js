@@ -57,7 +57,7 @@ export default {
     },
     // It breathes, a row down and up.
     sleeping(me, now) { squish(me, Math.sin(now / 1500) > 0.2 ? 0 : 1); },
-    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 10 * me.s) + me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 8 * me.s) + me.s }),
     async wakeUp(g) {
       const me = g.me, nap = naps.get(me);
       naps.delete(me);

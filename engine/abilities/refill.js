@@ -20,20 +20,18 @@ const TILT = 0.75;                   // how far the pot tips to pour (radians)
 
 // An enamel coffee pot, its spout to the left, its middle at (0, 0).
 const POT = sprite(`
-......k......
-....lEEEe....
-...lEEEEEe...
-E..llllllehh.
-lE.EEEEEEe.hh
-.lEEEEEEEe..h
-..EEEEEEEe..h
-..lEEEEEEEehh
-..lEEEEEEEee.
-..EEEEEEEEee.
-..deeeeeeeed.
-`, { E: '#4F958C', l: '#86C4B6', e: '#38706B', d: '#28524F', h: '#2E3238', k: '#2E3238' }, -6, -5);
+.....k.....
+...lEEe....
+E.llllllhh.
+lE.EEEEe.hh
+.lEEEEEe..h
+..EEEEEe..h
+..lEEEEehh.
+..EEEEEEe..
+..deeeeed..
+`, { E: '#4F958C', l: '#86C4B6', e: '#38706B', d: '#28524F', h: '#2E3238', k: '#2E3238' }, -5, -4);
 const MIRRORED = POT.map(([c, r, t]) => [-c, r, t]);
-const SPOUT = [-6, -2.5];
+const SPOUT = [-5, -2];
 
 // The pot at (x, y), on the mug's right (side 1) or left, tipped `tilt` (0..1) toward it.
 function potProp(me, side) {
@@ -73,13 +71,13 @@ export default {
       await say(g, 'Brrr.', 1300);
       await wait(500, g);
       // A pot comes down beside it, tips, and pours.
-      const side = me.x > env.W - 34 * s ? -1 : 1;
+      const side = me.x > env.W - 28 * s ? -1 : 1;
       pot = potProp(me, side);
-      const over = () => { const b = brim(me); return { x: b.x + side * 9 * s, y: b.y - 13 * s }; };
-      await animate(650, g, t => { const o = over(), k = easeOut(t); pot.alpha = Math.min(1, t * 2); pot.x = o.x + side * 8 * s * (1 - k); pot.y = o.y - 16 * s * (1 - k); });
+      const over = () => { const b = brim(me); return { x: b.x + side * 7.5 * s, y: b.y - 11 * s }; };
+      await animate(650, g, t => { const o = over(), k = easeOut(t); pot.alpha = Math.min(1, t * 2); pot.x = o.x + side * 7 * s * (1 - k); pot.y = o.y - 14 * s * (1 - k); });
       p.eyes = 'up';
       await animate(380, g, t => { pot.tilt = easeInOut(t); });
-      pour = stream(me, t => { const a = pot.spout(), b = brim(me); return { x: lerp(a.x, b.x, Math.sqrt(t)), y: lerp(a.y, b.y, t) }; }, brew(me), { w: 1.6, front: true });
+      pour = stream(me, t => { const a = pot.spout(), b = brim(me); return { x: lerp(a.x, b.x, Math.sqrt(t)), y: lerp(a.y, b.y, t) }; }, brew(me), { w: 1.4, front: true });
       await animate(220, g, t => { pour.to = t; });
       p.variant = 'still'; p.eyes = 'wide';
       let next = 0;
@@ -93,10 +91,10 @@ export default {
       // Hot, full, happy; the pot goes its way.
       p.eyes = 'closed';
       const x0 = pot.x, y0 = pot.y;
-      await animate(550, g, t => { billow(me); pot.x = x0 + side * 8 * s * t * t; pot.y = y0 - 18 * s * t * t; pot.alpha = 1 - t * t; });
+      await animate(550, g, t => { billow(me); pot.x = x0 + side * 7 * s * t * t; pot.y = y0 - 15 * s * t * t; pot.alpha = 1 - t * t; });
       props.delete(pot); pot = null;
-      puffs(me, 8, { spread: 6, rise: 12 });
-      fx.heart(me.x, brim(me).y - 6 * s, s);
+      puffs(me, 7, { spread: 5, rise: 10 });
+      fx.heart(me.x, brim(me).y - 5 * s, s);
       p.variant = null;
       await happyHop(g, 2);
       await wait(300, g);

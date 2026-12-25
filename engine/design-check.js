@@ -63,9 +63,8 @@ export const NAMES = {
   items: ['drink', 'file', 'swordUp', 'swordDiag', 'swordForward', 'berries', 'disc'],     // props.js
   arms: ['side', 'down', 'hold', 'reach', 'up', 'head', 'crossed', 'forward'],             // rig.js
   actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer', 'weather',   // catalog.js
-    'nap', 'bed', 'party.host', 'party.join', 'fight.duel', 'fight.evil',
-    'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse',
-    'basketball.throw', 'basketball.catch'],                                               // (no switches any more: in "does" they pass and mean nothing)
+    'nap', 'bed', 'party.host', 'party.join', 'basketball.throw', 'basketball.catch', 'fight.duel', 'fight.evil',
+    'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse'],
 };
 const LIMBS = ['arms', 'hands', 'legs', 'feet', 'armsR', 'handsR'];   // the colors of limbs, beside the letters (arms.js: the right arm's own)
 
@@ -307,7 +306,7 @@ const ARM = {
 const REST = either(RADIANS, oneOf(NAMES.arms)), ONE_ARM = object({ row: ROW, ...ARM, rest: REST });
 const ARMS = object({
   row: need(ROW), style: oneOf(['block', 'none']), ...ARM, swing: number(0, 4), rest: REST, right: part(ONE_ARM), only: part(oneOf(['left', 'right'])), side: part(ONE_ARM),
-  art: part(LIMB_ART), artR: part(LIMB_ART), sideArt: part(LIMB_ART), grip: part(itemName), gripL: part(itemName), wrist: RADIANS, wristL: RADIANS, wristSide: RADIANS, upright: flag,
+  art: part(LIMB_ART), artR: part(LIMB_ART), sideArt: part(LIMB_ART), grip: part(itemName), gripL: part(itemName), wrist: RADIANS, wristL: RADIANS, wristSide: RADIANS, upright: flag, layer: ours(oneOf(['front'])),
 }, { then: fitArms });
 const LEGS = object({
   style: oneOf(['block', 'none']), cols: LEG_PLACES, width: whole(1, 8), length: whole(0, 16), color, foot: color, footRows: whole(1, 4),

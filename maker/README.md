@@ -30,7 +30,6 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |
 | `own-skins.js` | `createSkins`: somebody's own skins for a companion that is there already: colored, kept, put on, changed and deleted |
 | `own-animations.js` | `createAnimations`: the same for somebody's own animations: made, kept, picked for a moment or switched on, changed and deleted |
-| `carry-plays.js` | `openCarry`: what somebody colors on the companion once it has animations, carried into their pictures (below) |
 | `kept-things.js` | what is the same for all that somebody makes for such a companion: files, unfinished changes, names and every Undo |
 | `choices.js` | what is chosen of it: put on, picked or switched on, saved, and taken back when it couldn't be saved |
 | `file-name.js` | `fileNameFor(kind, name)`: what the file is called that somebody saves of what they made |
@@ -160,40 +159,9 @@ else if (next !== source && hasRoom(next, name, source)) history.push(next);    
 - They are in the source, in `plays` (at most `MOST.plays`), each as it was painted, in the letters of `colors`. `follows` says what a letter in their pictures was on the companion (a letter of `colors`, or a limb), one map for all of them: in a skin a picture has the color of that. What somebody painted there square by square goes along ([`engine/play-paint.js`](../engine/play-paint.js)): a square of a picture that is one of the companion as it stands, only moved, looks in each skin as that one does. In an animation that began with a ready one it's known which square that is (`readyPictures` in `beginnings.js`), also once somebody colored a few squares anew; in any other it's guessed from the colors. `build` lays those that are picked into the design (walk, fly, sleep, attack, now and then, in this order). One that has no place in it stays in the source, and what the companion does by itself plays there. `plays` in what `build` gives has one `{ id, why }` for each of these; what `why` means, and what somebody sees after each change of the drawing, is at the top of `plans/plays.js`.
 - `picks` says which is played: the animation's id in the place of a move's name, in `walk`, `fly`, `sleep` and `attack`, and in the list of `idle`. `pickMove(source, 'idle', id)` lets one join what the companion does now and then, `pickMove(source, as, null)` goes back to what it does by itself. `pickPlay(source, id, on)` does both for the moment an animation is for: put on it plays, taken off the companion does what it did before, and nothing at all only where somebody took everything else off too.
 - `keepPlay` takes in all that `createPlayWork(…).result().out` says in one step: a new animation, or the one with that id changed. Only the colors in its pictures come in, and a letter that is taken here gets another one. `removePlay(source, id)` takes it out with its picks and with the colors only it had, `renamePlay(source, id, name)` changes its name.
-- Nothing somebody paints on the companion later changes the pictures by itself. Only a color does, as it is the same one: `changeColor` and `mergeColors`. For the rest there is `carry-plays.js`, when they want it there too.
+- Nothing somebody paints on the companion later changes the pictures. Only a color does, as it is the same one: `changeColor` and `mergeColors`.
 - Skins and animations share the room in the file, and none makes way for another: `hasRoom` refuses whatever comes last.
 - An older version that doesn't know `plays` in a source treats such a file as one from a newer version, as with `skins`.
-
-### What was colored later, in the pictures too
-
-```js
-import { openCarry } from './maker/carry-plays.js';
-
-const carry = openCarry(before, { build });                        // before: the companion as it was, with its animations
-const answer = carry.look(after, 8, id => begunOn.get(id));        // at most 8 ms at a time: undefined while there is more to do
-if (answer?.source) offer(answer.squares, () => history.push(answer.source));   // one step, and then `before` is that source
-```
-
-- Ask the same `carry` after every step, always with the newest source: where each square of the companion is in each picture is worked out once. `answer.none` says why there is nothing to offer, `plays` which pictures change, and in which something stays out and why. Everything it goes by is at the top of the file.
-- An animation that was begun since `before`, or begun anew, is held against the companion it was begun on: `begunOn` has the source of the step that did it (it can be `after`), and nothing for all others. So it gets what was colored since then, and stands where it stood. One that nobody names stays as it is, and what it lacks is "unsure".
-- What somebody did in a picture is never changed, and an animation in which a stroke is already, in at least one picture, doesn't get it again: so what was moved or erased there stays like that.
-- `node --test tools/carry-plays.test.mjs` holds it against a beginning: a companion that is colored first and gets its animation then should have the same pictures as one that got it before.
-
-Its limits:
-  - A side made from the front gets what was colored, and else stays as it is. (Its body, its eyes and its limbs can move by a column or two with a stroke.) What was colored beside an eye is beside it there too, so between two eyes there can be less of it.
-  - A ready arm or leg goes further out with a wider body or a tail, and ready legs go down with what is colored under the body, unless something is in the way there. One that lies over the body stays where it was, and so does one that is partly hidden. What was colored lies over it then.
-  - Of several rows that are alike nobody can say which one is missing in a picture. A stripe can be one row higher or lower there than a beginning would have it, and what was colored on the row that is missing isn't in that picture.
-  - What was colored on an arm goes along with that arm: where it's raised, it isn't beside the body.
-  - What hangs on something that moves by itself in a picture, and touches it nowhere there, stays out of that picture.
-  - Marking eyes, arms or legs in another place, another kind of body and another side are more than a stroke: then there is nothing to offer. (Once the companion is as it was again, there is.)
-  - Where somebody moved half of a picture by a pixel, a stroke in rows of one color can be a pixel further on there.
-  - A picture that was turned over, or drawn anew as something else (a ball, the companion lying down), stays as it is: "unsure". Of a companion that is nearly all of one color, or has only a few squares, nobody can tell a ball of its size from it, and now and then not it lying on its side either, so there it can get a stroke in another place.
-  - A companion that looks to the other side in a picture counts as turned over in nearly half of them, and that picture stays as it is. So does one in which somebody gave the body another color by hand, or something lies over more than about a third of it, over its eyes, or over one side (a third of its width, in most).
-  - Of an animation somebody has changed a lot, or several times in between, a square or two can be off: in a handful of a thousand days by chance (`tools/carry-plays-outside-chance.test.mjs`).
-  - In the low pictures of a hop something small that is colored under the body can stay out ("unsure") where ready legs are in the way. In a picture where the shape "tall" got wider, its arm can be a column narrower.
-  - After it got wider and that was carried, painting over the whole body can leave a few squares of the old color on a side made from the front, beside an eye or an arm. A color changed in the palette leaves none.
-  - After a tail or a wider body the pictures go aside with the companion. When somebody has already shifted all of them by just that much, they stay: that was to mend it. (On purpose, it looks the same.) When they shifted only some of them, or by another number of columns, or also copied a picture or took one away, all of them go as far as the companion did on top of that. So can one, by a column, that they shifted while it didn't play because the companion's width was even by then and its own is odd.
-  - Asked again with the old `before` once everything is in, about one in a hundred gets something offered once more (feet that are a row shorter by then lose another). And with a later stroke that moves the companion's middle again, an animation can go aside a second time (three in ten of those tried). With the new source as `before` neither can be.
 
 ### Beginning with one of ours
 

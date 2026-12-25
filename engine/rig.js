@@ -347,6 +347,11 @@ function artBody(design, p, bw, bh, now) {
   // gives one as it's drawn; resetPose leaves it alone): Byte's cells going on and off, Beep's
   // battery bar running down.
   const swap = typeof p.swap === 'function' ? p.swap() : p.swap;
+  // Squares its moves lay over the drawing for now (pose.patch: { col, row, rows }, or a function like that of
+  // pose.swap; resetPose leaves it alone, too): rows of letters from that square of the drawing on, '.' where there
+  // is nothing. For what changes its outline, as letters drawn as others can't: Almost's number, which stands in the
+  // air. It is resized and mirrored with the drawing.
+  const patch = typeof p.patch === 'function' ? p.patch() : p.patch;
   // A light of its own that flickers ("flicker": { "every": ms, "frames": [{ letter: letter }, ...] }
   // in its body: a jack-o'-lantern's candle): every `every` ms a frame picked at random draws some
   // of its letters as others, in every look (an empty frame: as drawn). pose.swap goes over it.
@@ -361,7 +366,7 @@ function artBody(design, p, bw, bh, now) {
     const from = fit ? fit.rows.shown[r] : Math.min(SH - 1, Math.floor((r + 0.5) * SH / bh)), row = src[from], inks = grid?.[from];
     for (let c = 0; c < bw; c++) {
       const at = fit ? fit.cols.shown[c] : Math.min(SW - 1, Math.floor((c + 0.5) * SW / bw)), drawn = row[at];
-      let ch = drawn;
+      let ch = patch?.rows[from - patch.row]?.[at - patch.col] ?? drawn;
       if (ch === '.' || ch === ' ') continue;
       if (hatOff?.letters.includes(ch)) continue;
       if (turned?.[ch]) ch = turned[ch];
@@ -463,9 +468,9 @@ function evenPlaces(bw, bh, w, h) {
 export function squareAt(design, p, now, cell, size) {
   const { body } = design;
   if (body.fit === 'careful') {
-    // (Nobody sees this drawing: no letters are swapped for it, and no clock is read. Each square asked for
+    // (Nobody sees this drawing: no letters are swapped for it, nothing is laid over it, and no clock is read. Each square asked for
     // makes one, 0.02 ms for the largest drawing: a few in a frame are fine, hundreds aren't.)
-    const drawn = bodyNow(design, { ...p, swap: null, time: 0 }, now), { L0, top } = placeOf(p, drawn), [c, r] = carefulSquare(drawn, cell, size);
+    const drawn = bodyNow(design, { ...p, swap: null, patch: null, time: 0 }, now), { L0, top } = placeOf(p, drawn), [c, r] = carefulSquare(drawn, cell, size);
     return [isMirrored(body, p) ? -(L0 + c) : L0 + c, top + r];
   }
   const { bw, bh } = p, [col, row] = cell, [w, h] = size, x = -Math.floor(bw / 2) + (col + 0.5) * bw / w;
@@ -636,6 +641,7 @@ const armSwing = p => (p.legs === 'walk' ? -0.45 * Math.sin(p.stride || 0) : p.l
 
 // An arm that was drawn going up ("lift": arms.js) stays as it is at rest in every pose, only higher: turned, what it holds
 // would be upside down. (Down and folded it's as it is at rest.)
+// It is drawn behind the body, or over it with "layer": "front" in its design's arms (a panda's, black on its white belly).
 function armLimb(pose, which, { L0, R0, ar, width: w, length: n, sleeve, swing, at, layer, side, rest, lift, rows, inks, tag: own, handTag, front }) {
   if (pose === 'side' && rest) pose = rest;             // its own resting pose ("rest": "forward": held out in front)
   if (pose === 'none' || pose === 'back') return null;

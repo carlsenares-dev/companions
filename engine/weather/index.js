@@ -132,8 +132,7 @@ export function createWeather(host) {
     if (gap) { endFlakes(flakes); more.end(); above.end(); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
     look();
     // The lying snow, now and then: what it does in a frame nobody could see.
-    // (Once more as soon as a shower is over: until then the field takes what windows do for something that happens while it snows.)
-    const late = wall - field.at, due = gap || late < 0 || (!shower && late > 0 && field.fell === field.at) || late >= (shower || !on() || field.sinks || moves(field) ? steps.falling : steps.lying);
+    const late = wall - field.at, due = gap || late < 0 || late >= (shower || !on() || field.sinks || moves(field) ? steps.falling : steps.lying);
     if (due) { if (on()) upToNow(); else left = clear(field, wall); }
     if (on()) tread(prints, field, cast(), due);
     const still = idleIsHeld(), lumps = sync(field, world, now, gap);

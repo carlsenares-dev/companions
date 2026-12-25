@@ -27,7 +27,7 @@ export default {
         await wait(260, g);
         p.variant = 'loud'; p.pace = 4;
         rings = ringsProp(me, { dir: -dir, far: 26 });
-        sky = skyProp(me, { wide: 20, tall: 15 });
+        sky = skyProp(me, { wide: 18, tall: 13 });
         me.rotAround = 'feet';
         await animate(420, g, t => { me.rot = dir * 0.2 * t + 0.03 * Math.sin(clockNow() / 19); sky.big = Math.min(0.8, t); });
       });
@@ -48,7 +48,7 @@ export default {
         if (quiet) p.eyes = t > 0.4 ? 'down' : 'center'; else p.eyes = 'wide';
         sky.big = quiet ? lerp(0.75, 0.25, (t - 0.3) / 0.22) : t < 0.3 ? 0.8 : clamp(0.25 + (t - 0.52) * 5, 0, 0.85) * (t > 0.86 ? (1 - t) / 0.14 : 1);
         sky.fast = quiet ? 1 : 5;
-        if (!second && t >= 0.52) { second = true; fx.puff(me.x - dir * 6 * me.s, me.y - 9 * me.s, me.s); r0 = 0.05 * dir; }
+        if (!second && t >= 0.52) { second = true; fx.puff(me.x - dir * 6 * me.s, me.y - 7 * me.s, me.s); r0 = 0.05 * dir; }
       });
       rings.on = false;
       Object.assign(me, { x: end.x, y: end.y, s: s1 });

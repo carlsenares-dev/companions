@@ -17,7 +17,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
 import { strike, onFeet } from './catposes.js';
-import { lieOnShrine, riseFromShrine, shrineAt } from './shrinenap.js';
+import { lieOnShrine, riseFromShrine, shrineAt, EAR } from './shrinenap.js';
 import { sunOf, diskPx, rays } from './sunlight.js';
 import { glints } from './gilded.js';
 
@@ -51,7 +51,7 @@ async function keepWatch(g) {
     p.eyes = 'closed';
     await wait(160, g);
     p.eyes = 'center';
-    const ear = shrineAt(me, [16, 1]);
+    const ear = shrineAt(me, EAR);
     glints(ear.x, ear.y, me.s, 2, 1);
     await wait(1300, g);
     await riseFromShrine(g);
@@ -70,7 +70,7 @@ export async function guardians(gA, gB) {
     // Over beside her (on her surface, inside its ends), on the side he's on if there's room.
     const base = cat.anchor && baseOf(cat.anchor), q = base?.geom();
     if (!q) return;
-    const gap = (cat.shape.bw / 2 + 17) * cat.s, lo = q.x1 + 11 * me.s, hi = q.x2 - 11 * me.s;
+    const gap = (cat.shape.bw / 2 + 15) * cat.s, lo = q.x1 + 9 * me.s, hi = q.x2 - 9 * me.s;
     let side = Math.sign(me.x - cat.x) || 1;
     if (cat.x + side * gap < lo || cat.x + side * gap > hi) side = -side;
     const x = clamp(cat.x + side * gap, lo, hi);
@@ -89,9 +89,9 @@ export async function guardians(gA, gB) {
     sun = sunProp(me, mid().x, mid().y - 4 * me.s);
     await animate(1100, gA, t => {
       const m = mid(), k = easeOut(t);
-      Object.assign(sun, { x: m.x, y: lerp(m.y - 4 * me.s, m.y - 24 * me.s, k), alpha: Math.min(1, t * 2), k });
+      Object.assign(sun, { x: m.x, y: lerp(m.y - 4 * me.s, m.y - 20 * me.s, k), alpha: Math.min(1, t * 2), k });
     });
-    glints(me.x, me.y - 8 * me.s, me.s, 3, 4);
+    glints(me.x, me.y - 6 * me.s, me.s, 3, 4);
     glints(cat.x, cat.y - 8 * cat.s, cat.s, 3, 4);
     // They bask in it a moment, eyes shut.
     p.eyes = 'closed'; cp.eyes = 'closed';
