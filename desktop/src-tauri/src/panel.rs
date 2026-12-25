@@ -26,6 +26,8 @@ use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
 use crate::settings::Settings;
 use crate::system::Engine;
+use crate::updater::Real;
+use crate::updates::{Found, Updates};
 use crate::Parts;
 
 pub const LABEL: &str = "settings";
@@ -73,7 +75,7 @@ pub enum PanelEvent {
     Closing { ticket: u64, wait: u64 },
     /// Starting with the system was switched (from the tray).
     StartWithWindows { on: bool },
-    /// The tray's Pause, or its Resume.
+    /// Everyone was hidden, or shown again: from here or from the tray (`tray::set_hidden`).
     Paused { on: bool },
     /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
     FineScreen { on: bool },
@@ -124,6 +126,8 @@ pub const CLICK_HINT: &str = "Click me for settings";
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelConfig {
+    /// The app's version, as About says it.
+    version: String,
     store: BTreeMap<String, String>,
     /// Who is on screen, as of the number of `made`.
     cast: Vec<String>,
@@ -138,7 +142,7 @@ pub struct PanelConfig {
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
     saves_settings: bool,
-    /// The tray's Pause is on.
+    /// Everyone is hidden.
     paused: bool,
     start_with_windows: bool,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
@@ -296,7 +300,7 @@ impl Panel {
         self.send(PanelEvent::Failed(who));
     }
 
-    /// The tray's Pause was switched.
+    /// Everyone was hidden, or shown again.
     pub fn paused(&self, on: bool) {
         self.send(PanelEvent::Paused { on });
     }
@@ -787,6 +791,7 @@ pub async fn settings_attach(
         let _still = made.hold();
         let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
         PanelConfig {
+            version: window.app_handle().package_info().version.to_string(),
             store: settings.values(),
             cast: overlays.cast(),
             made: made.whole(),
@@ -948,6 +953,16 @@ pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>
         .map_err(|e| e.to_string())
 }
 
+/// The menu's Hide everyone (`on`) and Show everyone: the same as the tray's item, which then says the other. What
+/// it is to be and not a switch, so asking twice for the same is asking once.
+#[tauri::command]
+pub async fn set_hidden(window: WebviewWindow, on: bool) -> Result<(), String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    // Off the threads the pages' commands share: it waits for the UI thread.
+    tauri::async_runtime::spawn_blocking(move || crate::tray::set_hidden(&app, on)).await.map_err(|e| e.to_string())
+}
+
 /// The settings window's switch: returns whether the app starts with the system now.
 #[tauri::command]
 pub async fn set_start_with_windows(window: WebviewWindow, on: bool) -> Result<bool, String> {
@@ -969,6 +984,18 @@ pub async fn open_source(window: WebviewWindow, overlays: tauri::State<'_, Overl
     };
     overlays.logger()(serde_json::json!({ "kind": "panel", "source": page, "opened": opened.is_ok() && !stays_closed, "error": opened.as_ref().err() }));
     opened
+}
+
+/// The menu's "Check for updates": whether there is a newer version (`Updates::check`). It only looks: what is
+/// downloaded and installed, and when, stays with `updater.rs`.
+#[tauri::command]
+pub async fn check_for_updates(window: WebviewWindow) -> Result<Found, String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    // Off the threads the pages' commands share: it waits for the network.
+    tauri::async_runtime::spawn_blocking(move || app.try_state::<Updates<Real>>().map_or(Found::Unknown, |updates| updates.check()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The icon of an app in the list of apps companions have been in (`places::SEEN`), `size`

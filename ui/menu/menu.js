@@ -85,8 +85,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
-    showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
-    seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
     leavePage: id => { if (place.page === 'one' && place.id === id) goBack(); },
     opened, closed } });
 
@@ -152,14 +150,13 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     // Plays one of its moves in the big picture, or on the screen where that can't show it. The one that plays already is ended.
     // Resolves to { played, reason, inPicture } once it's over: runtime/showme.js has the reasons ('replaced' for one that was ended
     // here), inPicture says which of the two it was. isPlaying(id, key, how): whether that one is on. cannotShow(id, key): one of the
-    // few the living picture has no room for. design: another one that companion has in the picture for as long as it plays.
-    async play(id, key, how = {}, design = null) {
+    // few the living picture has no room for.
+    async play(id, key, how = {}) {
       const isAgain = does.isPlaying(id, key, how), isLive = picture.lives && picture.shows(id, key);
       if (playing && !playing.isLive && (isAgain || playing.id !== id)) endOnScreen(playing.id);
       stopPlaying();
       if (isAgain) { queue(); return { played: true, reason: null }; }
-      const mine = playing = { id, key, how, isLive, design };
-      attempt(putPicture);                   // (its design goes there before the move does)
+      const mine = playing = { id, key, how, isLive };
       queue();
       let answer;
       try { answer = isLive ? await picture.play(id, key, how) : await onTheScreen(id, key, how); } catch (error) { console.error(error); answer = { played: false, reason: 'failed' }; }
@@ -365,7 +362,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
     const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
-    picture.put(spot, spot && cast.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) } : null);
+    picture.put(spot, spot && cast.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: cast.map(({ id, settings: its }) => ({ id, design: all[id].design, settings: its ?? settingsOf(id) })) } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.

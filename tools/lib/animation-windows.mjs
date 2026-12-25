@@ -82,7 +82,6 @@ export const idFor = n => `my-${String(n).padStart(12, '0')}`;
 const MARK = 'z', colorOf = n => `#${n.toString(16).padStart(6, '0')}`;
 export const numberOf = it => (it?.colors?.[MARK] ? parseInt(it.colors[MARK].slice(1), 16) : null);
 function numbered(out, n) {
-  if (n === null) return out;
   if (out.colors[MARK]) return { ...out, colors: { ...out.colors, [MARK]: colorOf(n) } };
   const [first, ...rest] = out.play.pictures, r = first.art.findIndex(row => /[^.]/.test(row)), c = first.art[r].search(/[^.]/), row = first.art[r];
   const art = first.art.with(r, row.slice(0, c) + MARK + row.slice(c + 1));
@@ -92,8 +91,7 @@ function numbered(out, n) {
 const begun = new Map(), designs = new Map();
 export const designOf = id => { if (!designs.has(id)) designs.set(id, design(id)); return designs.get(id); };
 // What an editor gives (`out`) for an animation that somebody has just begun, with that number on it: { play, colors, follows, on }. The name in
-// it says nothing, as with the editor: that is told beside it. n: null leaves the number out (some of ours have all the colors there can be).
-// base: the companion as it is drawn, when that isn't as it's loaded today.
+// it says nothing, as with the editor: that is told beside it. base: the companion as it is drawn, when that isn't as it's loaded today.
 export function drawn(n, { companion = BIT, as = 'idle', id = idFor(1), way = 'still', base = designOf(companion) } = {}) {
   const text = `${companion} ${as} ${way}`, isUsual = base === designOf(companion);
   let out = isUsual ? begun.get(text) : null;

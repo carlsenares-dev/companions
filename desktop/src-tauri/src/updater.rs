@@ -562,6 +562,16 @@ mod tests {
     }
 
     #[test]
+    fn no_update_installs_on_its_own_while_everyone_is_hidden() {
+        // As the tray and the settings window do it (`tray::set_hidden`). The app would start again, and everyone be back.
+        let overlays = Overlays::new(overlay::Config::from_env());
+        for hidden in [false, true, false] {
+            overlays.set_paused(hidden, || ());
+            assert_eq!(is_quiet(&Moment { idle_ms: 3_600_000, ..overlays.moment() }, false, QUIET), !hidden);
+        }
+    }
+
+    #[test]
     fn plain_http_only_on_this_computer() {
         let t = |s: &str| transport(&Url::parse(s).unwrap());
         assert_eq!(t("https://example.com/latest.json"), Ok(false));

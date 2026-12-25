@@ -59,8 +59,9 @@ own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (unti
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
 once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:
-On macOS, Pictures on the desktop), per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
-once the switch is used), and where companions go: `desktop.places.icons`,
+On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
+`desktop.clickOpens` for all (`all` or `none`), else the companions of the first start (switches are `true` or `false`, set
+once the switch is used; an empty one is no choice), and where companions go: `desktop.places.icons`,
 `desktop.places.taskbar`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off), `desktop.apps.off` (the
 apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
@@ -182,6 +183,11 @@ Known limits of what is kept:
   (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more. Taken back to what
   the app has, it's nothing unsaved any more, whether the app takes that or not. (Of settings that aren't a companion's the page only
   knows that once one was chosen: before that, one that was refused and taken back still counts, and a closing window stays once.)
+- **Whose click opens the settings** (`app/store.js`): what was chosen for that companion (`desktop.clickOpens.<id>`), else what was
+  chosen for all (`desktop.clickOpens`), else the companions of the first start. Choosing for all empties the keys there are of
+  single ones, since a page can't take a key away; it needs one key for everybody, and holds for companions that come later. One
+  that is switched to what holds for all has no choice of its own any more. `store.opensFor` gives this to a menu, with a way to
+  have all of it at once and put it back (`saved`, `restore`).
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
@@ -195,6 +201,10 @@ Known limits of what is kept:
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
+  What only the app can set is there as plain data, too, for a menu that draws it itself (`app/menu-rows.js`;
+  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings) and
+  `settings`, the rows of this computer, where companions walk, how sharp they are drawn, and about the app, with its version and
+  "Check for updates". Each row says what is so when it's asked for, and one that has no use then isn't there.
   One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
   screen then), is still open and keeps its memory.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
@@ -402,7 +412,7 @@ Known limits of what is kept:
   if nobody was on it, and answers with `shown`: whether it played, and if not the runtime's word
   for why (`reason`; `error` when something went wrong), which the menu says and the debug log
   keeps. A visit leaves the app's list of who is on screen (`desktop.cast`) and the menu's On
-  screen as they were: the visitor leaves again once the move is over. While the tray's Pause, a
+  screen as they were: the visitor leaves again once the move is over. While everyone is hidden, or a
   locked screen or full screen pauses that overlay, it doesn't play (`paused`); paused on its way,
   it answers `paused` at once, and the companion goes on when the overlay resumes.
 - **Languages.** Like the system (WebView2 reports Windows' display language, WKWebView the
@@ -434,8 +444,10 @@ Known limits of what is kept:
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
   companion's stay on screen, and the answer (`wandered`) brings it back: an answer about one that was
   taken off or deleted meanwhile moves nobody, also when it is on screen again.
-- **The tray.** A click opens the settings; the menu has Settings…, Pause or Resume, Start with
-  Windows and Quit Companions. The settings window says when everyone is paused from there. Start with
+- **The tray.** A click opens the settings; the menu has Settings…, Hide everyone or Show everyone, Start with
+  Windows and Quit Companions. The settings window can hide everyone too (`set_hidden { on }`, which says how it is to be and
+  isn't a switch), and says so when they are; the tray's item and the window always know it from each other. It isn't kept:
+  after the next start everyone is there. Start with
   Windows (`autostart.rs`) is the current user's Run key, off until switched on; the tray and the window show the real state. On macOS it is the menu
   bar icon (Bit, colored by the system for light and dark menu bars); a click opens the menu,
   as with every menu bar icon, and the switch is Open at login: the app itself as a login item
@@ -456,7 +468,7 @@ Known limits of what is kept:
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
-  The tray's Pause wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
+  Hiding everyone wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
   `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
@@ -657,7 +669,7 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 - On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
   saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
   companions are decides most of the cost (the activity level in the settings).
-- The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
+- Hiding everyone, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
   all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
@@ -1221,7 +1233,7 @@ location, Apple events to other apps).
   `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
-  there, the settings window is closed, not paused from the tray, not locked), at Quit (the app
+  there, the settings window is closed, nobody has hidden everyone, not locked), at Quit (the app
   then stays closed), or from the tray's "Install update", shown while one waits. The installer
   runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
   saved first and kept, Start with Windows too, and the next start removes the downloaded
@@ -1229,6 +1241,11 @@ location, Apple events to other apps).
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
+- **Asking for a newer version** (`check_for_updates`, the settings window's alone, `Updates::check`). It asks `latest.json` and
+  answers with one word: `newest`, `newer` or `unknown` (no answer within 20 seconds, or a newer one that never comes to
+  this copy, since it isn't an installed one). Nothing else happens: no download begins, and one that
+  waits or is under way isn't touched. One question at a time, and whoever asks again meanwhile or within ten seconds of the
+  answer gets the same one.
 - **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
   for days, and the app goes on looking every four hours meanwhile. Before any install, an update
   that `latest.json` named more than five minutes ago is looked up there once more: still the same
@@ -1462,7 +1479,7 @@ Environment variables, all off by default:
   app starts. The app people install never takes commands.
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
-  the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
+  the open settings window's page), `pause` is the tray's Hide everyone, or Show everyone while they are hidden,
   and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say. `quit` is the tray's, so it can be held:
   then the log says `{"kind":"panel","says_first":…,"held":"quit"}`. `{"do":"stall","ms":15000}` keeps nothing for that long: what
   is asked for meanwhile about companions, skins, animations and drawings somebody made is done and answered after it, as with
@@ -1540,7 +1557,7 @@ and the check says how much memory it had. It judges positions, never pixels.
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
 stands on the screen; it is there again after a restart, with its name and looks; a name still being
-typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
+typed when the window closes, or when the app quits, is saved; hiding everyone stops them, showing them lets them go on, and the settings
 window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
 next start; and a change made just before Quit is saved. In the
 editor every animation to pick gets its picture, and one that is picked there ("Chases tail", for
@@ -1555,7 +1572,7 @@ be tried by hand.
 
 The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
 is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
-then, and slows its page's timers. A Pause made meanwhile has to be in the first picture it draws again; from
+then, and slows its page's timers. That everyone was hidden meanwhile has to be in the first picture it draws again; from
 the tray it has to come to the front; a name typed before has to be saved when it closes; and what can't be
 saved then has to be named there, in front, but without taking the keyboard or pulling anyone out of full
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
@@ -2028,7 +2045,10 @@ is still and in one that keeps changing, which may cost twice as much at most.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
   `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
-- `app/store.js`: every page's view of the settings store.
+- `app/menu-rows.js`: what only the app can set, as plain data for a menu that draws it (tested in `tests/menu-rows.test.mjs`, and
+  on the real page in `tests/menu-host.test.mjs`).
+- `app/store.js`: every page's view of the settings store (tested in `tests/store.test.mjs`; whose click opens the settings in
+  `tests/clicks.test.mjs`).
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`); `app/tracked.js`: somebody's skins and

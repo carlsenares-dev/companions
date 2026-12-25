@@ -439,7 +439,6 @@ export function createMadeMenu(ctx) {
       deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
     card: (me, coloring) => madeCard(cardOf(coloring), me),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
-    download,                                // (text, file): a file that this page gives away itself, for a host that saves none
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {
       if (state.opening) return;
