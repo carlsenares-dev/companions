@@ -2,7 +2,6 @@
   "id": "capybara",
   "name": "Yuzu",
   "group": "Critters",
-  "kind": "capybara",
   "about": "Yuzu, the calmest creature alive: a round, warm brown capybara with a big blunt nose, tiny ears and sleepy eyes. It ambles along slowly and drifts anywhere far in its swim ring on a lazy river. It soaks in a little hot spring with a yuzu on its head, lets birds and friends sit on it, grazes, nods off on its feet, and sleeps anywhere, instantly, like a loaf with a bubble at its nose. A pest that lands on it is ignored, then gently tipped off; in a duel it gives a slow, firm nudge. With Pebble the otter about, they hold hands in the hot spring.",
   "body": {
     "kind": "art",

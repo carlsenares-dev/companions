@@ -10,7 +10,7 @@ import { env, wait, animate, rand, pick, clamp, easeOut } from '../core.js';
 import { setShape, pulse, aboveHead } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { cloud } from './cloud.js';
+import { cloud } from './lightning.js';
 
 const CLOUD = ['#FFFFFF', '#F6EEF8', '#DED0EA', '#C2B1D8'];   // a soft cloud with a blush of lilac
 const STARS = ['#FFFFFF', '#FFF6C8', '#FFE58A'];

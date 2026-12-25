@@ -2,7 +2,6 @@
   "id": "lag",
   "name": "Lag",
   "group": "Originals",
-  "kind": "glitch",
   "about": "Lag is always a moment behind, and half of it is still loading. A faint copy of it, always on time, walks ahead; Lag gets stuck under a little loading ring and jumps after it. It says hello when you've already left, answers a question half a minute later, and hits before it swings. It sleeps buffering.",
   "body": {
     "kind": "art",

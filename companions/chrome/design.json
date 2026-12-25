@@ -2,7 +2,6 @@
   "id": "chrome",
   "name": "Chromie",
   "group": "Apps",
-  "kind": "browser",
   "about": "Chrome, brought to life. It rolls instead of walking, and is curious about everything at once: it opens one tab after the other and hardly ever closes one, guesses what is still loading, and skips through the air like a flat stone. In a hat and dark glasses it is nobody at all.",
   "body": {
     "kind": "art",

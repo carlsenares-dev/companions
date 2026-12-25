@@ -2,7 +2,6 @@
   "id": "cactus",
   "name": "Prickle",
   "group": "Objects",
-  "kind": "cactus",
   "about": "A round little cactus in a terracotta pot, with rosy cheeks and a pink flower on her head. Prickle has no legs, so she hops along, pot and all, or lets the desert wind blow her somewhere else. A rain shower makes her happy. Now and then a little bat visits the flower, as bats do with cacti.",
   "body": {
     "kind": "art",

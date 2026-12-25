@@ -49,7 +49,7 @@ const PAIRS = [['bit', 'chrome'], ['clawd', 'cerberus'], ['snowman', 'jack-o-lan
 
 test('the time every attack takes is known, so that it can be answered', async () => {
   await loadAbilities(designs);
-  const wanted = new Set(ids.flatMap(id => { const style = attackStyle(designs[id]); return ability(style)?.moves?.filter(m => m.duel !== 0).map(m => `${style}.${m.id}`) ?? [style]; }));   // (duel 0: never in one)
+  const wanted = new Set(ids.flatMap(id => { const style = attackStyle(designs[id]); return ability(style)?.moves?.map(m => `${style}.${m.id}`) ?? [style]; }));
   assert.deepEqual([...wanted].filter(name => !TIMES[name]), [], 'node tools/fights/times.mjs --write');
   for (const [name, [first, all]] of Object.entries(TIMES)) assert.ok(first > 0 && all >= first, name);
 });

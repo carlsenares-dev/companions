@@ -2,7 +2,6 @@
   "id": "steam",
   "name": "Steam",
   "group": "Apps",
-  "kind": "games app",
   "about": "Steam, brought to life: the white piston on a deep blue disc. It chuffs and rolls, unlocks achievements with friends, finds enormous discounts and watches downloads before going Snooze for a nap.",
   "body": {
     "kind": "art",

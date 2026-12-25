@@ -2,7 +2,6 @@
   "id": "camelia",
   "name": "Camelia",
   "group": "Mascots",
-  "kind": "butterfly",
   "about": "The butterfly of the Raku programming language has a round yellow face, a pink smile and bright swirls on her black wings. She never walks, she flutters. She changes the color of her wings whenever she likes. Pests get a beam from her wings and turn into a little butterfly, or now and then a flower.",
   "body": {
     "kind": "art",

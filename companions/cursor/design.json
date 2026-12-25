@@ -2,7 +2,6 @@
   "id": "cursor",
   "name": "Cursor",
   "group": "Originals",
-  "kind": "mouse pointer",
   "about": "Cursor, the mouse pointer come alive: the white arrow you know, lit on one side and shaded on the other, with big friendly eyes. It glides along with pointer trails behind it, warps across the screen in a flash or rides a drag-select box, and plays tag with your own pointer when it idles nearby: it shadows it with its tip always on it, taps it (\"Tag!\") and dashes off, and you can chase it. It turns into the other pointer shapes as it goes: the hand to wave, the I-beam to write a line, the resize arrows to stretch itself, the link hand to click on friends (they hop with hearts) or to pick a small one up and set it gently back. It clicks pests away, double-clicks them or drags them into the bin, and sleeps as the hourglass, busy, until it's \"Ready!\". Its own looks: Retro, Sketch, Aero and Neon.",
   "body": {
     "kind": "art",

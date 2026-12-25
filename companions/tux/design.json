@@ -2,7 +2,6 @@
   "id": "tux",
   "name": "Tux",
   "group": "Mascots",
-  "kind": "penguin",
   "about": "Tux, the Linux penguin, in evening dress down to its big yellow feet, which its belly hides from it. It waddles, belly-slides and drifts over on an ice floe, starts up line by line, serves dinner, hatches eggs, catches fish and preens. It slaps and pecks bugs and naps on its belly.",
   "body": {
     "kind": "art",

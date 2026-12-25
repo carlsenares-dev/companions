@@ -2,7 +2,6 @@
   "id": "clippy",
   "name": "Clippy",
   "group": "Apps",
-  "kind": "paperclip",
   "about": "Clippy, the Office assistant: a paperclip with big eyes and busy eyebrows that wants to help so badly that it bends over backwards for it, and then can't get back into shape. It asks if you'd like help, holds sheets together, makes a stool for a friend, and gets about by paper plane or magnet.",
   "body": {
     "kind": "art",

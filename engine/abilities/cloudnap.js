@@ -12,7 +12,7 @@ import { setShape, snapShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { EMPTY, weaponOf, itemProp, onSurface } from './weapons.js';
-import { cloud, WHITE_CLOUD, STORM_CLOUD } from './cloud.js';
+import { cloud, WHITE_CLOUD, STORM_CLOUD } from './lightning.js';
 
 const HIGH = 3;                 // how high it floats in its cloud, its pixels
 const QUIET = 16000;            // how long its storm takes to quiet down and drift apart, ms

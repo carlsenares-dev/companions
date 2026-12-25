@@ -2,7 +2,6 @@
   "id": "unread",
   "name": "Unread",
   "group": "Originals",
-  "kind": "notification",
   "about": "Unread is a little notification badge who worries. Its number creeps up, it frets, and then it breathes out and counts back down to nothing at all. It likes to sit at the top right corner of a friend, sweeps what it can't face under a rug, marks bugs as read, and sleeps with do not disturb on.",
   "shapes": {
     "normal": [13, 12, 2],

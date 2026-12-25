@@ -63,9 +63,8 @@ function fits(el, selector) {
 
 // ---------- elements ----------
 const camel = key => key.replace(/-(\w)/g, (_, ch) => ch.toUpperCase()), dashed = key => key.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`);
-const styleOf = () => ({ setProperty(key, value) { this[key] = String(value); }, removeProperty(key) { delete this[key]; }, getPropertyValue(key) { return this[key] ?? ''; } });
-const after = node => { const all = node.parentNode?.childNodes ?? []; return all[all.indexOf(node) + 1] ?? null; };
-class Text { nodeType = 3; constructor(text) { this.textContent = text; } get nextSibling() { return after(this); } remove() { this.parentNode?.replaceChildren(...this.parentNode.childNodes.filter(one => one !== this)); } }
+const styleOf = () => ({ setProperty(key, value) { this[key] = value; }, getPropertyValue(key) { return this[key] ?? ''; } });
+class Text { nodeType = 3; constructor(text) { this.textContent = text; } remove() { this.parentNode?.replaceChildren(...this.parentNode.childNodes.filter(one => one !== this)); } }
 class Element extends Target {
   nodeType = 1; parentNode = null; childNodes = []; attributes = new Map(); style = styleOf(); scrollTop = 0; box = [0, 0, 0, 0]; tabIndex = -1;
   constructor(tag) { super(); this.tag = tag; if (['button', 'input'].includes(tag)) this.tabIndex = 0; if (tag === 'input') { this.value = ''; this.files = []; } }
@@ -75,7 +74,6 @@ class Element extends Target {
   get children() { return this.childNodes.filter(one => one.nodeType === 1); }
   get firstChild() { return this.childNodes[0] ?? null; }
   get lastChild() { return this.childNodes.at(-1) ?? null; }
-  get nextSibling() { return after(this); }
   get isConnected() { return this.getRootNode() === document; }
   getRootNode() { let up = this; while (up.parentNode) up = up.parentNode; return up; }
   getAttribute(key) { return this.attributes.get(key) ?? null; }

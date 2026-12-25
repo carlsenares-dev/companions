@@ -159,6 +159,8 @@ pub use self::macos::pointer_at;
 pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_one_picture, Access};
 
 mod covered;
+#[cfg(test)]
+mod follow;
 pub mod installed;
 #[cfg(any(windows, test))]
 mod long;

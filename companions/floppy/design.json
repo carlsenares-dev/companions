@@ -2,7 +2,6 @@
   "id": "floppy",
   "name": "Clack",
   "group": "Objects",
-  "kind": "floppy disk",
   "about": "A disk from when 1.44 megabytes was a lot, with a label for a face and a shutter it can't leave alone: click, clack. Clack saves you exactly where you stand, and if you walk off, it loads you, and there you are again. It saves itself, too, before it tries anything. Everything it saves is final. Then final 2.",
   "body": {
     "kind": "art",

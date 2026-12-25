@@ -272,30 +272,6 @@ test('weather from another page reaches the runtime as stored, always with its t
   assert.deepEqual(sent, []);
 });
 
-test('what another page switched for everyone reaches the runtime whole, and is never sent back', async () => {
-  const { s, sent } = store(), told = [];
-  // (The runtime saves what it is given, as in runtime/index.js.)
-  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('events', JSON.stringify(next.events)); } });
-  s.apply('events', '{"parties":false,"evil":true}');
-  s.apply('events', '{"parties":false,"evil":true}');
-  s.apply('events', '{}');
-  assert.deepEqual(told, [{ events: { parties: false, evil: true } }, { events: {} }]);
-  await settle();
-  assert.deepEqual(sent, []);
-});
-
-test('how often they get together, chosen on another page, reaches the runtime under its own name, and is never sent back', async () => {
-  const { s, sent } = store(), told = [];
-  // (The runtime saves what it is given, as in runtime/index.js.)
-  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('together', next.gatherings); } });
-  s.apply('together', 'rarely');
-  s.apply('together', 'rarely');
-  s.apply('gatherings', 'often');                              // (of an old version)
-  assert.deepEqual(told, [{ gatherings: 'rarely' }]);
-  await settle();
-  assert.deepEqual(sent, []);
-});
-
 test('saved values win over the default, and a change from another page applies at once', async () => {
   const { s, sent } = store({ [CLICK_OPENS + 'clawd']: 'false', [CLICK_OPENS + 'zeus']: 'true' });
   assert.equal(s.opensSettings('clawd'), false);

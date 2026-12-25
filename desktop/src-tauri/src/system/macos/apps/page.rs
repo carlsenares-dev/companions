@@ -10,12 +10,14 @@
 //! around it shows. WebKit says nothing when a page scrolls, so a few of its elements are looked at
 //! again and again (`Watched`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
+#[cfg(test)]
+use super::super::super::covered::said;
 use super::super::super::covered::Answer;
 use super::super::super::spots::{backoff, Part, Role};
 use super::super::super::{Engine, Rect};
@@ -126,13 +128,22 @@ const UP: usize = 12;
 
 /// What the app says is at a point: which of the page's elements (`known`: their ids and which of the `parts` they are)
 /// it is or lies in, and its frame. None: nothing that was read. One call, and one more for each element that wasn't.
-/// (WebKit says of an SVG picture what is in it: `picture`.)
-pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], x: i32, y: i32) -> Result<Option<Answer>, AXError> {
+///
+/// Of an SVG picture WebKit doesn't say that it is there: it goes on to what is in the picture. Safari knows nothing of that and
+/// says what holds the whole page, its scroll area; at anything else on a page it never does (`svg`). Other apps' views tell of
+/// the document inside the picture, which nothing holds (`picture`). `photos`: the pictures that were at a point themselves, so
+/// they are none of these; new ones are added.
+pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], photos: &mut HashSet<u64>, x: i32, y: i32) -> Result<Option<Answer>, AXError> {
     let Some(mut el) = app.at(x, y)? else { return Ok(None) };
     let (mut its, mut document) = (None, None);
+    #[cfg(test)]
+    said::passed(None);
     for _ in 0..UP {
         if let Some(&part) = known.get(&ax::hash(&el)) {
-            return Ok(Some(Answer { part, rect: its.unwrap_or(parts[part].rect) }));
+            if its.is_none() && parts[part].role == Role::Image {
+                photos.insert(parts[part].id);
+            }
+            return Ok(Some(its.map_or(Answer::of(parts, part), |rect| Answer { part, rect, named: false })));
         }
         let v = match ax::attrs(&el, &[Name::Position, Name::Size, Name::Parent, Name::Role]) {
             Ok(v) => v,
@@ -140,31 +151,43 @@ pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part],
             Err(_) => return Ok(None), // gone meanwhile
         };
         let own = ax::frame(v[0].as_deref(), v[1].as_deref());
-        if ax::string(v[3].as_deref()) == "AXWebArea" {
+        #[cfg(test)]
+        said::passed(Some(format!("{} {own:?}", ax::string(v[3].as_deref()))));
+        let role = ax::string(v[3].as_deref());
+        if its.is_none() && role == "AXScrollArea" && own.zip(parts.first()).is_some_and(|(r, page)| r.contains(&page.rect)) {
+            return Ok(Some(svg(parts, photos, x, y)));
+        }
+        if role == "AXWebArea" {
             document = own;
         }
         let Some(rect) = its.or(own) else { return Ok(None) };
         its = Some(rect);
         let Some(holder) = v[2].as_deref().and_then(ax::element) else {
-            return Ok(document.and_then(|d| picture(parts, x, y, &d)).map(|part| Answer { part, rect: parts[part].rect }));
+            return Ok(document.and_then(|d| picture(parts, photos, x, y, Some(&d))).map(|part| Answer::of(parts, part)));
         };
         el = holder;
     }
     Ok(None)
 }
 
-/// The picture of the page that such a document at a point is in: one that nothing holds, whose frame is right in its size but
-/// not in its place, as WebKit tells it of an SVG picture. The last one there of that size (where it reaches the edge of what
-/// shows of the page, as much of it as shows). None: a picture the page doesn't tell of (one without a description), or one
-/// drawn larger or smaller than its document is.
-fn picture(parts: &[Part], x: i32, y: i32, document: &Rect) -> Option<usize> {
+/// What is at a point where an SVG picture is that the app says nothing else about: the last one there, or if the page tells of
+/// none, something in the page that it doesn't tell of.
+fn svg(parts: &[Part], photos: &HashSet<u64>, x: i32, y: i32) -> Answer {
+    Answer::of(parts, picture(parts, photos, x, y, None).unwrap_or(0))
+}
+
+/// The SVG picture of the page that is at a point: the last one there. `document`: the frame of the document in it, as far as
+/// the app tells, which is right in its size but not in its place; then the last one of that size (where it reaches the edge of
+/// what shows of the page, as much of it as shows). None: a picture the page doesn't tell of (one without a description), or
+/// one whose document has another size (cropped, with room around it, or the same file is elsewhere in the page in another size).
+fn picture(parts: &[Part], photos: &HashSet<u64>, x: i32, y: i32, document: Option<&Rect>) -> Option<usize> {
     let page = parts.first()?.rect;
     let there = |r: &Rect| r.left <= x && x < r.right && r.top <= y && y < r.bottom;
     let same = |shown: i32, whole: i32, cut: bool| (shown - whole).abs() < MOVED || (cut && shown < whole);
     let of = |r: &Rect| {
-        same(r.width(), document.width(), r.left <= page.left || r.right >= page.right) && same(r.height(), document.height(), r.top <= page.top || r.bottom >= page.bottom)
+        document.is_none_or(|d| same(r.width(), d.width(), r.left <= page.left || r.right >= page.right) && same(r.height(), d.height(), r.top <= page.top || r.bottom >= page.bottom))
     };
-    parts.iter().rposition(|p| p.shown() && p.role == Role::Image && there(&p.rect) && of(&p.rect))
+    parts.iter().rposition(|p| p.shown() && p.role == Role::Image && !photos.contains(&p.id) && there(&p.rect) && of(&p.rect))
 }
 
 /// The read stopped in the middle: what holds the last element may hold more.
@@ -387,7 +410,7 @@ mod tests {
         ];
         let parts = super::super::controls::parts(&els, &WINDOW);
         // Its place is that of no picture; only the size tells.
-        let of = |x: i32, y: i32, w: i32, h: i32| picture(&parts, x, y, &Rect::new(4100, 60, 4100 + w, 60 + h)).map(|k| parts[k].rect);
+        let of = |x: i32, y: i32, w: i32, h: i32| picture(&parts, &HashSet::new(), x, y, Some(&Rect::new(4100, 60, 4100 + w, 60 + h))).map(|k| parts[k].rect);
         assert_eq!(of(250, 210, 180, 180), Some(Rect::new(200, 200, 380, 380)));
         assert_eq!(of(250, 210, 400, 400), Some(Rect::new(150, 150, 550, 550)));
         assert_eq!(of(750, 210, 181, 180), Some(Rect::new(700, 200, 880, 380)), "but for a rounding");
@@ -395,6 +418,23 @@ mod tests {
         assert_eq!((of(250, 710, 180, 180), of(250, 710, 190, 180)), (Some(Rect::new(200, 700, 380, 800)), None));
         // An icon the page doesn't tell of, over a picture or beside all of them; one drawn at another size.
         assert_eq!((of(250, 210, 24, 24), of(620, 210, 180, 180), of(750, 210, 90, 90)), (None, None, None));
+    }
+
+    #[test]
+    fn an_svg_picture_the_app_says_nothing_about_is_the_last_one_there_that_is_no_photo() {
+        let (first, over) = (Rect::new(200, 200, 380, 380), Rect::new(150, 150, 550, 550));
+        let els: Vec<El> = [("AXWebArea", WINDOW, None), ("AXImage", first, Some(0)), ("AXImage", over, Some(0)), ("AXImage", Rect::new(700, 200, 880, 380), Some(0))]
+            .into_iter()
+            .enumerate()
+            .map(|(k, (role, r, parent))| El { id: k as u64, ..el(role, r, parent) })
+            .collect();
+        let parts = super::super::controls::parts(&els, &WINDOW);
+        let at = |photos: &[u64], x: i32| svg(&parts, &photos.iter().copied().collect(), x, 210).part;
+        assert_eq!((at(&[], 250), at(&[], 750)), (2, 3));
+        // The cover is a photo, which says so itself: it isn't what is there.
+        assert_eq!(at(&[2], 250), 1);
+        // None the page tells of, or only a photo: something the page doesn't tell of lies there, over the photo.
+        assert_eq!((at(&[], 620), at(&[3], 750)), (0, 0));
     }
 
     #[test]

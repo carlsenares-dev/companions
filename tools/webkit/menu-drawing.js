@@ -3,7 +3,7 @@
 // so closing one, opening it again and two at once are what they are; they share what the browser keeps.
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { markOf, newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js');
-const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/preview/menu-here.js');
+const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/ui/panel.js');
 const { check, keyOf, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
 const draftOf = id => sourceOf(id)?.front.art.join('/') ?? '';
 const drawingOf = (me, id) => me.made.drawing(id)?.source.front.art.join('/') ?? '';

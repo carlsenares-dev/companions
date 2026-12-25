@@ -2,7 +2,6 @@
   "id": "tardigrade",
   "name": "Tun",
   "group": "Critters",
-  "kind": "water bear",
   "about": "Tun, a chubby water bear with eight stubby legs, whom nothing can upset. A meteor, a block of ice, lightning, a while in space: it blinks and plods on, very slowly. Pests bounce off its belly. To sleep, or to drift far on the wind, it dries up into a tiny barrel, and one drop of water brings it back.",
   "body": {
     "kind": "art",

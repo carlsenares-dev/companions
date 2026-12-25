@@ -2,7 +2,6 @@
   "id": "neko",
   "name": "Neko",
   "group": "Classics",
-  "kind": "cat",
   "about": "Neko, the little white desktop cat from late-1980s Japanese PCs and the Mac, who chased the mouse pointer around the screen. Here it chases yours: when the pointer idles or wanders slowly it wakes with a start and runs after it, leaping from window to window, and once it's there it sits, washes its face, scratches behind its ear, yawns and falls asleep beside it until the pointer moves again. When the pointer is beyond the edge of where it can go, it sharpens its claws on the edge. It keeps out of the way while you work, and on its own it washes, scratches, yawns, pounces on pests and naps curled up. Its own coats: Calico, Tora (the orange tabby of the old oneko) and Grey.",
   "body": {
     "kind": "art",

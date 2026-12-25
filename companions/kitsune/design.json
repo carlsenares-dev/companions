@@ -2,7 +2,6 @@
   "id": "kitsune",
   "name": "Kitsune",
   "group": "Mythology",
-  "kind": "magic fox",
   "about": "The Kitsune, the magical fox of Japanese folklore and messenger of the rice god Inari: white, with red markings like a shrine fox mask, a red bib and a fan of fluffy tails tipped with gold (a kitsune grows one every hundred years, up to nine). It trots along lightly, and for far trips it vanishes in foxfire: the little pale flames float off in a line like a fox's wedding procession, and it appears among them again where they stop. Now and then it fans out all nine tails to show them off, keeps a little vermilion shrine gate with a glowing jewel at its chest like the stone foxes of Inari, and plays the leaf trick on a friend: a leaf on its head, a puff of smoke, and there are two of the friend, until its tails give it away (alone, it hides as a bush, tails and all). Pests get foxfire flung at them, one flame after another, and it fights the same way. It sleeps lying in its tails. Its own looks: Tenko (the heavenly fox), Genko (the lucky black fox), Autumn (a red fox) and Spirit.",
   "body": {
     "kind": "art",

@@ -4,7 +4,7 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { attackMoves, possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
@@ -150,8 +150,8 @@ export function createPlayer(rt) {
     await to(g, down, way);
     if (!down && air) await fallDown(g);       // (its place went away while it was up there)
   }
-  // A pest of a kind turns up beside it. attack: the one it fights it with, else what it would do now.
-  const pest = (type, attack = null) => g => (g.me.anchor ? acts.pestFight(g, g.me.anchor, type, attack) : null);
+  // A pest of a kind turns up beside it.
+  const pest = type => g => (g.me.anchor ? acts.pestFight(g, g.me.anchor, type) : null);
   // A nap of NAP ms, its own way (a click wakes it, as always).
   async function nap(g, bed) {
     const me = g.me, until = clockNow() + NAP;
@@ -215,8 +215,6 @@ export function createPlayer(rt) {
     const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
     if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
-    const attack = attackMoves(me.design).find(({ id }) => id === key);
-    if (attack) return pest('bug', acts.oneOf([attack.move]));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
     if (isPlayName(key) && !plays()) return rests;
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
@@ -231,7 +229,6 @@ export function createPlayer(rt) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
       case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
-      case 'fight.ultra': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
@@ -284,8 +281,8 @@ export function createPlayer(rt) {
   // Whether one that was named for the snow plays along: who plays in it and joins in with others, wherever it is.
   const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
   // One that is asked for, once everything it needs is here (showme.js): { me, partner (its id, or null), key, what (the
-  // snow's), turn, before, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
-  async function play({ me, partner: partnerId, key, what = null, turn, before, puff = false, step = null, ended = () => false }) {
+  // snow's), turn, before, puff, step }. Answers as play() there does, or with a bare false when one of them isn't there any more.
+  async function play({ me, partner: partnerId, key, what = null, turn, before, puff = false, step = null }) {
     const { id } = me.design;
     if (key === 'weather') {
       snow ??= await rt.weather();
@@ -296,7 +293,7 @@ export function createPlayer(rt) {
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
     const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
-    if (ended() || [me, partner].some(m => m && newer(m))) return no('replaced');
+    if ([me, partner].some(m => m && newer(m))) return no('replaced');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)

@@ -82,9 +82,6 @@ export const LOOK = {
   filter: ['all', 'on'],
   density: ['comfortable', 'compact'],
   columns: ['2', '1'],
-  // (of ui/menu/: a companion's moves as tiles or in groups, and the plain colors as dots or as pictures)
-  moves: ['tiles', 'groups'],
-  dots: ['dots', 'pictures'],
 };
 export function readLook(runtime) {
   return Object.fromEntries(Object.entries(LOOK).map(([key, choices]) => {
