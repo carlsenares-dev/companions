@@ -1,6 +1,6 @@
 // Whether the places in a page follow a panel that opens over it and closes again, from what the finder told meanwhile.
 // `history`: [{ after, places }], the places as they were from `after` ms on, the first one from before (0). A place:
-// { x1, x2, y, byHand, hidden }, `hidden` when the open panel covers it.
+// { x1, x2, y, byHand, line, hidden }: `line` names the line it is on, `hidden` when the open panel covers it.
 
 const since = (history, ok) => {
   let k = history.length;
@@ -18,11 +18,12 @@ export const opened = history => ({
   safe: since(history, one => !chosen(one).length), gone: since(history, one => !hidden(one).length),
 });
 
-// While it is open: of the places that companions chose themselves before, those it leaves free, and how many of these they
-// choose now. (For a moment none: something came, so nobody is sure of any line until it was asked for again.)
+// While it is open: of the lines that companions chose themselves before, those it leaves free, and on how many of these they
+// choose a place now. That may be another stretch of the line: what is in the panel can be in the way above the old one. (For a
+// moment none: something came, so nobody is sure of any line until it was asked for again.)
 export const left = (before, { places }) => {
-  const all = before.filter(b => !b.hidden && !b.byHand);
-  return { all: all.length, chosen: all.filter(b => again(b, places)).length };
+  const all = [...new Set(before.filter(b => !b.hidden && !b.byHand).map(b => b.line))];
+  return { all: all.length, chosen: all.filter(line => places.some(p => p.line === line && !p.byHand)).length };
 };
 
 // It closed. `back`: since when all it had hidden of these places (`before`, as they were before it opened) are there

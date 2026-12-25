@@ -4,6 +4,7 @@
 use super::super::display::Icons;
 use super::*;
 use crate::system::covered::{browser::Browser, said, Answer};
+use crate::system::spots::{line_of, AppsPace};
 use crate::system::{Desktop, Edge, Hold, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -750,7 +751,10 @@ fn from_token(token: &[u8]) -> ax::Element {
 /// nothing covers what it has).
 fn one_window() -> Option<(Looker, Snapshot, AppWindow)> {
     ax::set_default_timeout();
-    let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, AppsControl::default());
+    // (As large as the app's companions are at first, or `COMPANIONS_SIZE`.)
+    let control = AppsControl::default();
+    control.set_size(std::env::var("COMPANIONS_SIZE").ok().and_then(|s| s.parse().ok()).unwrap_or(3.0));
+    let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, control);
     let mut snap = super::super::snapshot();
     if let Ok(which) = std::env::var("COMPANIONS_AX_WINDOW") {
         let window = match which.parse::<u32>() {
@@ -899,7 +903,7 @@ fn live_apps() {
 /// Looks into a window that shows a page (`one_window`) for `COMPANIONS_WATCH_SECONDS` (default 60) as the finder does,
 /// what lies over its lines included, and prints a line whenever its page's places change: the milliseconds, the page's
 /// size, how many milliseconds late the browser's answers are, and of each place where it begins and ends, how far down the
-/// page it is and whether it is by hand alone. Not those that are only a guess: nobody says they are on a line. And every
+/// page it is, whether it is by hand alone, and which line it is on. Not those that are only a guess: nobody says they are on a line. And every
 /// second what the asking took (`asking`): the passes and how long one was, the questions what is at a point, how long one
 /// was and the slowest, and the other calls, all in milliseconds. And what the page was asked and said (`said`), with where the
 /// page is on the screen (`view`).
@@ -928,7 +932,8 @@ fn live_places_of_a_page() {
         }
         if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
             let on = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 1 && c.y < view.bottom);
-            let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, !c.free())).collect();
+            let line = |c: &Spot| line_of(&c.id).map(|(id, side)| format!("{id} {side:?}")).unwrap_or_default();
+            let places: Vec<(i32, i32, i32, bool, String)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, !c.free(), line(c))).collect();
             for line in said::take() {
                 println!("said {} ms: {line}", start.elapsed().as_millis());
             }
