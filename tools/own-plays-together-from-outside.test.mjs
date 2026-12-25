@@ -69,7 +69,7 @@ const throwing = { throws: true };
 
 // ---------- in a duel ----------
 // (Bit and the snowman have an attack of several moves, and keep those in a duel: engine/fights.js.)
-for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'bit']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(), fight = (seed, what = `seed ${seed}`) => stand([one, other], async (live, A, B) => {
+for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'cactus'], ['clawd', 'bit']]) test(`${one} and ${other} in a duel: it comes to its own end, whatever becomes of the animations of either of them`, async () => { const blows = new Set(); await forSeeds((seed, what) => stand([one, other], async (live, A, B) => {
   const { runtime, step } = live, storms = [one, other].map(id => changes(live, id, seed)), random = randomFrom(seedOf(`duel ${seed}`));
   await step(seed);
   runtime.commands.startDuel(seed % 2 ? A : B, seed % 2 ? B : A);
@@ -83,26 +83,15 @@ for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'c
   }
   assert.ok(duel.over && !duel.result?.off, `${what}: it was decided: ${JSON.stringify(duel.result && Object.keys(duel.result))}`);
   await atLast(live, [one, other], storms, what);
-}, throwing);
-await forSeeds(fight);
-// (One with a single attack of its own keeps that for a special moment: not in every duel.)
-for (let seed = SEEDS + 1; !blows.has('attack') && seed <= SEEDS + 12; seed++) await fight(seed);
-assert.ok(blows.has('attack'), `they fought in their pictures, too: ${[...blows]}`); });
+}, throwing)); assert.ok(blows.has('attack'), `they fought in their pictures, too: ${[...blows]}`); });
 
 test('in a duel one blow with a broken animation comes to nothing, and it goes on fighting its own way', () => stand(['dog', 'duck'], async (live, dog, duck) => {
   const files = markedMoments(read('dog'));
   give(live, 'dog', files);
-  const whole = live.broken('dog', files.attack.play.id, 'drawn');
-  // (Its own attack comes after a plain blow or two, and not in a duel it loses before that.)
-  let duel, gen;
-  for (let i = 0; i < 6 && !live.errors.length; i++) {
-    assert.ok(await live.until(() => dog.idle && duck.idle, 3000));
-    live.runtime.commands.startDuel(dog, duck);
-    assert.ok(await live.until(() => duelOn()));
-    [duel, gen] = [duelOn(), dog.gen];
-    await live.until(() => live.errors.length || duelOn() !== duel, 6000);
-  }
-  assert.ok(live.errors.length, 'it fights in its pictures');
+  live.runtime.commands.startDuel(dog, duck);
+  assert.ok(await live.until(() => live.seen().some(mark => mark.startsWith('attack')), 3000), 'it fights in its pictures');
+  const duel = duelOn(), whole = live.broken('dog', files.attack.play.id, 'drawn'), { gen } = dog;
+  assert.ok(await live.until(() => live.errors.length));
   assert.deepEqual([live.rests('dog'), duelOn() === duel, dog.gen === gen, live.cast.includes(dog), live.failed()], [{ [files.attack.play.id]: 'wrong' }, true, true, true, []]);
   await live.step();
   assert.deepEqual(live.seen(), []);
