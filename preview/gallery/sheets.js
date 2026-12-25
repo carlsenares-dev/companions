@@ -3217,9 +3217,11 @@ function moreTravelStrips(design) {
   }));
 }
 
-// A row for each thing of its own it does now and then while it rests (the capybara grazing).
+// A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
+// boxes, a game's obstacles): so many times as large a world.
+const ROOMY = { onemorebox: 2, dinogame: 2 };
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
-  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8,
+  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
 }));
 
@@ -3302,7 +3304,7 @@ async function movesSheet(design) {
     return row;
   };
   const strips = [...MOVES.map(rowFor),
-    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, k));
+    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, Math.max(k, st.roomy ?? 1)));
   const n = 6, cellW = Math.max(...strips.map(st => st.w * st.S)), cellH = Math.max(...strips.map(st => st.h * st.S));
   const sheet = makeSheet({
     file: `${folder(design)}/moves.png`, group: groupOf(design), title: `${design.name}: moves`,

@@ -8,7 +8,7 @@ const nothing = () => {}, gradient = () => ({ addColorStop: nothing });
 const context = new Proxy({ canvas: {}, createLinearGradient: gradient, createRadialGradient: gradient,
   measureText: () => ({ width: 0 }), getImageData: () => ({ data: [] }) },
   { get: (known, name) => known[name] ?? nothing, set: () => true });
-const canvas = () => ({ style: {}, width: 0, height: 0, getContext: () => context });
+const canvas = () => ({ style: {}, width: 0, height: 0, getContext: () => context, addEventListener: nothing });
 globalThis.document = { createElement: canvas, addEventListener: nothing };
 globalThis.window = globalThis;
 globalThis.devicePixelRatio = 1;

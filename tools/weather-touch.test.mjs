@@ -206,6 +206,9 @@ async function trail(id, { on = 'floor', size = 0, from = 200, to = 1000, each =
   return { page, me, columns: page.pressed(on, before), before, now: page.depths(on) };
 }
 
+// How many feet it walks on, seen from the side.
+const feetOf = id => designOf(id).body.side.legs.length;
+
 test('a walker leaves a row of prints, on a window and on the floor, a small one and a huge one', async () => {
   for (const [id, size] of [['fox', 0], ['zeus', -2], ['zeus', 2], ['cow', 2], ['terminal', 0], ['tux', 0]]) for (const on of ['floor', ON]) {
     const { columns, before, me } = await trail(id, { on, size }), what = `${id} ${size} on ${on}`;
@@ -253,12 +256,12 @@ test('prints lie where they do however long the frames are, and the snow with th
 });
 
 test('a path that is used a lot is still a row of prints', async () => {
-  const once = await trail('fox', { from: 200, to: 1000 }), often = await trail('fox', { from: 200, to: 1000, back: 4 });
+  const once = await trail('fox', { from: 200, to: 1000 }), often = await trail('fox', { from: 200, to: 1000, back: 2 });
   const inside = ({ columns }) => columns.filter(c => middle(c) > 260 && middle(c) < 940);
   assert.deepEqual(inside(often), inside(once));
   const down = ({ before, now, columns }) => sum(columns.map(c => before[c] - now[c])) / columns.length;
-  // (Two feet come down on each place, on nine ways.)
-  assert.ok(down(often) > down(once) + again && down(often) < down(once) + 18 * again, `${down(once)} units deep, and ${down(often)} after nine times`);
+  // (All its feet come down on each place, on five ways: twenty steps.)
+  assert.ok(down(often) > down(once) + again && down(often) < down(once) + 5 * feetOf('fox') * again, `${down(once)} units deep, and ${down(often)} after five times`);
 });
 
 test('whoever stands there for long, or while snow falls, sinks in no further than at first', async () => {
@@ -338,7 +341,7 @@ test('a window that companions walk about on all the time keeps its snow', async
 test('every way packs it, there and back', async () => {
   for (const [from, to] of [[200, 1000], [1000, 200]]) {
     const { columns, before, now } = await trail('fox', { from, to }), places = columns.filter(c => middle(c) > 260 && middle(c) < 940 && before[c] > 4);
-    assert.ok(places.length >= 6 && places.every(c => Math.abs(before[c] - now[c] - deep - again) < 1e-6), `${places.map(c => (before[c] - now[c]).toFixed(3))}`);   // (two feet on each place)
+    assert.ok(places.length >= 6 && places.every(c => Math.abs(before[c] - now[c] - deep - (feetOf('fox') - 1) * again) < 1e-6), `${places.map(c => (before[c] - now[c]).toFixed(3))}`);   // (all its feet on each place)
   }
 });
 

@@ -124,6 +124,12 @@ function maySit(me, spot) {
   return !busyIn({ l: Math.min(g.x1, legs.l), r: Math.max(g.x2, legs.r), t: Math.floor(g.y), b: legs.b });
 }
 
+// Whoever is about to sleep standing on an edge sits down on it. On the floor they stay as they are, also at its end, where the ledge they have is the wall. Whether they do.
+export function sitsToSleep(me) {
+  if (me.anchor?.rest !== 'stand' || baseOf(me.anchor) === FLOOR) return false;
+  me.anchor.rest = 'sit'; applyRest(me, me.anchor);
+  return true;
+}
 export function applyRest(me, spot) {
   if (sits(spot.rest) && !maySit(me, spot)) spot.rest = 'stand';
   if (spot.ledge.kind === 'air') spot.rest = 'air';         // up in the air it only hovers (wander.js)
