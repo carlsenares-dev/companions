@@ -956,7 +956,7 @@ impl Looker {
         let page = seen.page.get_or_insert_with(Page::default);
         let moving = page.scroll.moving(now, cadence.page_quiet);
         let every = if moving.is_some() || self.control.anyone_in(&area.view) { GLANCE } else { GLANCE_IDLE };
-        if !page.watched.is_empty() && due(page.glanced, every * factor(self.control.pace()), now) {
+        if !page.watched.is_empty() && due(page.glanced, every * self.control.pace().factor(), now) {
             page.glanced = Some(now);
             match page::glance(&mut page.watched) {
                 Ok(glance) => page.saw(glance, now, cadence.page_quiet),
@@ -1021,6 +1021,7 @@ impl Looker {
             return;
         }
         let known: HashMap<u64, usize> = page.parts.iter().enumerate().map(|(i, p)| (p.id, i)).collect();
+        page.cover.slower = self.control.pace().factor();
         let mut changed = false;
         while started.elapsed() < ASKING {
             let Some(point) = page.cover.next(&page.parts, &seen.controls, &bodies, measure.unit, Instant::now()) else { break };
@@ -1034,6 +1035,7 @@ impl Looker {
             };
             changed |= page.cover.hear(point, &page.parts, &bodies, answer, Instant::now());
         }
+        page.changed |= std::mem::take(&mut page.cover.stirred);
         if changed {
             page.cover.mark(&mut page.parts);
         }
@@ -1237,7 +1239,7 @@ impl Looker {
     /// Desktop icons, while they are in sight.
     fn desktop(&mut self, snapshot: &Snapshot, cadence: &Cadence, started: Instant) {
         let now = Instant::now();
-        if self.in_sight.check(snapshot, DESKTOP_GATE * factor(self.control.pace()), now, super::display::desktop_icons) {
+        if self.in_sight.check(snapshot, DESKTOP_GATE * self.control.pace().factor(), now, super::display::desktop_icons) {
             self.desktop_looked = None;
         }
         if !self.in_sight.shown && !icons_always() {
@@ -1298,9 +1300,8 @@ impl Looker {
         if !poke && !due(dock.looked, every(dock.state), now) {
             return;
         }
-        let screens: Vec<Rect> = snapshot.monitors.iter().map(|m| m.bounds).collect();
         self.stats.dock_looks += 1;
-        if let Err(e) = dock.look(&screens) {
+        if let Err(e) = dock.look(bar, &snapshot.monitors) {
             self.stats.failures += 1;
             dock.state = Shows::Hidden;
             if !ax::timed_out(e) && ax::pid_of(dock::BUNDLE) != Some(dock.pid) {
@@ -1381,15 +1382,6 @@ fn find(parts: AppParts, depth: Depth) -> Find {
 
 fn due(last: Option<Instant>, every: Duration, now: Instant) -> bool {
     last.is_none_or(|t| now.duration_since(t) >= every)
-}
-
-/// How much slower than on the mains: 2 on battery, 3 with energy saver (as `Cadence::at`).
-fn factor(pace: AppsPace) -> u32 {
-    match pace {
-        AppsPace::Battery => 2,
-        AppsPace::Saver => 3,
-        AppsPace::Off | AppsPace::Mains => 1,
-    }
 }
 
 /// Test switch `COMPANIONS_DEBUG_APPS_ICONS=always`: read the desktop's icons even where they

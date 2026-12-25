@@ -29,6 +29,17 @@ pub enum AppsPace {
     Saver,
 }
 
+impl AppsPace {
+    /// How many times slower than on the mains: 2 on battery, 3 with energy saver.
+    pub fn factor(self) -> u32 {
+        match self {
+            AppsPace::Battery => 2,
+            AppsPace::Saver => 3,
+            AppsPace::Off | AppsPace::Mains => 1,
+        }
+    }
+}
+
 /// What draws the web content of a program.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -452,12 +463,10 @@ const MAINS: Cadence = Cadence {
 impl Cadence {
     /// None: nothing is looked at.
     pub fn at(pace: AppsPace) -> Option<Cadence> {
-        let k = match pace {
-            AppsPace::Off => return None,
-            AppsPace::Mains => 1,
-            AppsPace::Battery => 2,
-            AppsPace::Saver => 3,
-        };
+        if pace == AppsPace::Off {
+            return None;
+        }
+        let k = pace.factor();
         let m = MAINS;
         Some(Cadence {
             front_controls: m.front_controls * k,

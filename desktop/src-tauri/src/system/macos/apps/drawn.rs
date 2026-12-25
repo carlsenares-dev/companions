@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButton};
 
-use super::super::super::{Edge, Rect, Taskbar};
+use super::super::super::{Edge, Monitor, Rect, Taskbar};
 use super::dock::{Dock, Shows};
 use super::{ax, trusted, DOCK_ID, S};
 
@@ -140,14 +140,15 @@ fn point(x: f64, y: f64) {
 }
 
 /// The Dock after it has started, as soon as it has been the way it should be for a while.
-fn dock_when(screen: &Rect, is: impl Fn(Shows) -> bool) -> Dock {
+fn dock_when(monitor: &Monitor, hides: bool, is: impl Fn(Shows) -> bool) -> Dock {
+    let bar = Taskbar { id: DOCK_ID, monitor: monitor.id.clone(), bounds: Rect::default(), edge: Edge::Bottom, auto_hide: hides, z: 0 };
     let (started, mut dock, mut since) = (Instant::now(), None::<Dock>, None);
     loop {
         std::thread::sleep(Duration::from_millis(100));
         if dock.is_none() {
             dock = ax::pid_of(super::dock::BUNDLE).map(Dock::new);
         }
-        let state = dock.as_mut().and_then(|d| d.look(&[*screen]).ok());
+        let state = dock.as_mut().and_then(|d| d.look(&bar, std::slice::from_ref(monitor)).ok());
         if state.is_none() {
             dock = None; // (It has just started, or is about to end.)
         }
@@ -173,12 +174,13 @@ fn live_dock_as_drawn() {
         std::thread::sleep(Duration::from_secs(3));
     };
     let main = |snap: &super::Snapshot| snap.monitors.iter().find(|m| m.primary).expect("a screen").clone();
-    let screen = main(&super::super::snapshot()).bounds;
+    let monitor = main(&super::super::snapshot());
+    let screen = monitor.bounds;
     let middle = ((screen.left + screen.right) as f64 / 2.0, (screen.top + screen.bottom) as f64 / 2.0);
 
     restart(true);
     point(middle.0, middle.1);
-    dock_when(&screen, |s| s == Shows::Hidden);
+    dock_when(&monitor, true, |s| s == Shows::Hidden);
     let (without, again) = (Picture::taken(&screen), Picture::taken(&screen));
     let all = without.rgba.len() / 4;
     let other = share(0..all, |k| without.apart((k % without.width, k / without.width), &again, (k % again.width, k / again.width)) > GLASS);
@@ -191,10 +193,10 @@ fn live_dock_as_drawn() {
             point(middle.0, middle.1);
         } else {
             // To the left end of where it comes up.
-            let at = dock_when(&screen, |s| s == Shows::Hidden).frame().expect("its list");
+            let at = dock_when(&monitor, true, |s| s == Shows::Hidden).frame().expect("its list");
             point(at.left as f64 + 12.0, screen.bottom as f64 - 1.0);
         }
-        let dock = dock_when(&screen, |s| matches!(s, Shows::Shown(_)));
+        let dock = dock_when(&monitor, hides, |s| matches!(s, Shows::Shown(_)));
         let with = Picture::taken(&screen);
         let snap = super::super::snapshot();
         let bar = snap.taskbars.iter().find(|t| t.id == DOCK_ID).expect("the Dock's bar");
