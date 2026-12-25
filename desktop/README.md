@@ -1998,6 +1998,8 @@ the page and closed again while the finder reads it. Three seconds after it open
 closed (Safari: 20) all are back; how long the browser took for a question is printed. `tests/lines/costs.mjs` measures there what
 companions sitting in a page cost: the calls a second with 1, 4 and 8 of them, on mains and on battery, in a page of 25 pictures that
 is still and in one that keeps changing, which may cost twice as much at most.
+On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
+panel opens and closes by itself (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question.
 
 ## Layout
 

@@ -1451,6 +1451,46 @@ mod tests {
         }
     }
 
+    /// The page and the verdict of the check in a real browser (`follow`), on the made-up one: nothing to say about places that
+    /// follow, and something about those that stay whatever opens, go late or don't come back.
+    #[test]
+    fn the_check_in_a_browser_lets_through_only_places_that_follow() {
+        use super::super::follow::{self, Place, Told};
+        let role = |kind| match kind {
+            "field" => Role::Field,
+            "button" => Role::Button,
+            _ => Role::Image,
+        };
+        let mut parts = vec![(Role::Document, None, [0, 0, 1000, 800])];
+        parts.extend(follow::THINGS.iter().map(|(kind, r)| (role(*kind), Some(0), [r.left, r.top, r.right, r.bottom])));
+        let mut f = Finder::new(page(&parts));
+        let mut told: [Told; 3] = Default::default();
+        for (k, ms) in [follow::CLOSED, follow::OPEN, follow::AFTER].into_iter().enumerate() {
+            let places = |f: &Finder| f.sure().map(|s| Place { x1: s.x1, x2: s.x2, y: s.y, free: s.free() }).collect::<Vec<_>>();
+            told[k].push((0, places(&f)));
+            f.panel = (k == 1).then_some(follow::PANEL);
+            f.things = follow::IN_PANEL.iter().map(|(_, r)| *r).collect();
+            for after in (50..=ms).step_by(50) {
+                f.passes(50);
+                if told[k].last().is_none_or(|(_, last)| *last != places(&f)) {
+                    told[k].push((after, places(&f)));
+                }
+            }
+        }
+        let (seen, wrong) = follow::verdict(&told);
+        assert!(wrong.is_empty(), "{wrong:?}: {seen:#?}");
+        let wrong = |change: &dyn Fn(&mut [Told; 3])| {
+            let mut told = told.clone();
+            change(&mut told);
+            follow::verdict(&told).1.len()
+        };
+        let known = told[0].last().unwrap().1.clone();
+        assert_eq!(wrong(&|t| t[1] = vec![(0, known.clone())]), 2, "they stay while it is open");
+        assert_eq!(wrong(&|t| t[1].iter_mut().skip(1).for_each(|(after, _)| *after += 3000)), 1, "they go late");
+        assert!(wrong(&|t| t[2].truncate(1)) > 0, "they don't come back");
+        assert!(wrong(&|t| t[0] = vec![(0, Vec::new())]) > 0, "there were none");
+    }
+
     #[test]
     fn a_panel_over_one_end_of_the_lines_leaves_all_of_them_whole_once_it_closes() {
         let mut f = Finder::new(wall());
