@@ -59,7 +59,7 @@ export default {
         }
         puddle.r = 7 * easeOut(Math.min(1, t * 1.6)); puddle.x = under().x;
         if (Math.random() < 0.25) drops(me, under().x + rand(-6, 6) * s, ground, water, { n: 1, speed: 8 });
-        if (Math.random() < 0.06) fx.emit({ kind: 'square', x: me.x + rand(-14, 14) * s, y: me.y - rand(4, 16) * s, vx: 40 * s, life: 260, size: 0.4, color: '#FFFFFF', fade: 0.6 });   // a gust
+        if (Math.random() < 0.06) fx.emit({ kind: 'square', x: me.x + rand(-14, 14) * s, y: me.y - rand(3, 12) * s, vx: 40 * s, life: 260, size: 0.4, color: '#FFFFFF', fade: 0.6 });   // a gust
         me.rot = Math.sin(t * 30) * 0.01;
       });
       me.rot = 0;

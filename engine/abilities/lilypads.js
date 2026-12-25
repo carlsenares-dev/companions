@@ -11,8 +11,8 @@ import { LOOKS } from './pond.js';
 import { leap } from './froghop.js';
 import { plainLook } from './ownlook.js';
 
-const APART = 21;                 // how far apart the pads are, about, its pixels
-const SEAT = 17;                  // how wide one the pads are made for, its pixels: a wider one gets bigger pads
+const APART = 18;                 // how far apart the pads are, about, its pixels
+const SEAT = 15;                  // how wide one the pads are made for, its pixels: a wider one gets bigger pads
 const WATER = LOOKS.pond.water;
 const COLORS = { L: '#A6E070', G: '#5DB84A', g: '#3F8F3A', W: WATER[2], w: WATER[1], P: '#FF9EC2', p: '#F06A9E', Y: '#FFE07A' };
 const PAD = ['...LLLLLLL.....', '.LLGGGGGGG.GLL.', 'GGGGGGGGGG.GGGG', '.gggggggggggg..', '..wWWWwWWWWw...', '....WWWWWW.....'];

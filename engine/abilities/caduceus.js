@@ -17,10 +17,10 @@ async function coils(g, mite) {
   p.grip = 'caduceus';
   let ribbon = null;
   try {
-    await animate(260, g, t => holdAt(me, 0.6 * t, lerp(carryAngle(me), -0.3, t)));
+    await animate(260, g, t => holdAt(me, 1.4 * t, lerp(carryAngle(me), 0.5, t)));
     await wait(200, g);
     const h = fist(me), target = { x: mite.x, y: mite.y - 2 * (mite.s || s) };
-    ribbon = { kind: 'heraldSnakes', owner: me, x: h.x, y: h.y - 10 * s, coil: 0, alpha: 1, drawFront(now) {
+    ribbon = { kind: 'heraldSnakes', owner: me, x: h.x + dir * 2.5 * s, y: h.y - 4.5 * s, coil: 0, alpha: 1, drawFront(now) {
       const ctx = env.ctx, k = Math.max(1, Math.round(s * 0.55));
       for (let snake = 0; snake < 2; snake++) {
         for (let i = 0; i < 18; i++) {
@@ -40,7 +40,7 @@ async function coils(g, mite) {
     sparkle(me, target.x, target.y, 10, 6);
     killMite(mite);
     await animate(320, g, t => { ribbon.coil = 1 - t * 0.6; ribbon.alpha = 1 - t; });
-    await animate(220, g, t => holdAt(me, 0.6 * (1 - t), lerp(-0.3, carryAngle(me), t)));
+    await animate(220, g, t => holdAt(me, 1.4 * (1 - t), lerp(0.5, carryAngle(me), t)));
   } finally {
     if (ribbon) props.delete(ribbon);
     Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });

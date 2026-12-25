@@ -24,31 +24,31 @@ const voyage = me => ({ x, y, s, now, k }) => {
   const ctx = env.ctx, u = Math.max(1, Math.round(s * 0.5)), X = Math.round(x), Y = Math.round(y), a = ctx.globalAlpha;
   ctx.globalAlpha = a * k;
   for (let i = 0; i < 9; i++) {
-    const c = Math.round((hash(i, 3, 1) - 0.5) * 20 * s), r = Math.round((hash(i, 5, 2) * 7 - 7.5) * s);
-    if (Math.hypot(c / (11 * s), r / (8 * s)) > 1 || Math.sin(now / 500 + i * 2) < -0.4) continue;
+    const c = Math.round((hash(i, 3, 1) - 0.5) * 17 * s), r = Math.round((hash(i, 5, 2) * 6 - 6.5) * s);
+    if (Math.hypot(c / (9.5 * s), r / (7 * s)) > 1 || Math.sin(now / 500 + i * 2) < -0.4) continue;
     ctx.fillStyle = i % 3 ? '#FFFFFF' : '#FFE58A';
     ctx.fillRect(X + c, Y + r, u, u);
   }
   for (let i = 0; i < 4; i++) {
-    const t = (now / 1900 + i * 0.27) % 1, c = Math.round((hash(i, 7, Math.floor(now / 1900 + i * 0.27)) - 0.5) * 15 * s), r = Math.round((t * 11 - 7) * s);
+    const t = (now / 1900 + i * 0.27) % 1, c = Math.round((hash(i, 7, Math.floor(now / 1900 + i * 0.27)) - 0.5) * 13 * s), r = Math.round((t * 9.5 - 6) * s);
     ctx.fillStyle = Math.floor(now / 120 + i) % 3 ? '#F6CF52' : '#FFF6C0';
     ctx.fillRect(X + c, Y + r, u, 2 * u);
   }
   const ship = itemOf(me, 'ship'), sway = Math.sin(now / 620);
   if (ship) {
     ctx.save();
-    ctx.translate(X + Math.round(Math.sin(now / 2300) * 2 * s), Y + Math.round((5.2 + 0.4 * Math.cos(now / 620)) * s));
+    ctx.translate(X + Math.round(Math.sin(now / 2300) * 1.5 * s), Y + Math.round((4.6 + 0.4 * Math.cos(now / 620)) * s));
     ctx.rotate(0.07 * sway);
     blit(ship.px, 0, 0, u, now, me.look);
     ctx.restore();
   }
   // The sea in front, two rows of waves, as wide as the dream is there.
   for (let j = 0; j < 3; j++) {
-    const half = [10.5, 9.5, 8][j] * s;
+    const half = [9, 8, 6.5][j] * s;
     for (let c = -half; c < half; c += u) {
       const lift = Math.round(Math.sin(c / (1.6 * s) + now / (j % 2 ? 380 : -460) + j * 2) * 0.5) * u;
       ctx.fillStyle = lift < 0 ? WAVES[1] : WAVES[j === 1 ? 0 : 2 * (j > 1)];
-      ctx.fillRect(X + Math.round(c), Y + Math.round((4.6 + j * 1.1) * s) + (j ? 0 : lift), u, Math.ceil(1.2 * s) + (j ? 0 : -lift));
+      ctx.fillRect(X + Math.round(c), Y + Math.round((4 + j) * s) + (j ? 0 : lift), u, Math.ceil(1.2 * s) + (j ? 0 : -lift));
     }
   }
   ctx.globalAlpha = a;
@@ -65,7 +65,7 @@ export default {
       nap.cushion = { kind: 'cushion', owner: me, draw(now) {
         const art = itemOf(me, 'pillow');
         if (!art || nap.grow <= 0) return;
-        const ctx = env.ctx, half = Math.round(16 * me.s * nap.grow);
+        const ctx = env.ctx, half = Math.round(13 * me.s * nap.grow);
         ctx.save();
         ctx.translate(Math.round(me.x), Math.round(me.y));
         ctx.beginPath(); ctx.rect(-half, -12 * me.s, 2 * half, 24 * me.s); ctx.clip();      // (it rolls out to both sides)
@@ -89,8 +89,8 @@ export default {
       }
       await animate(260, g, t => { me.jump = (SOFT - Math.sin(Math.PI * t)) * s; });
       await wait(420, g);
-      const crown = () => bodyPoint(me, [11, -1]);
-      nap.dream = dreamProp(me, { head: crown, mood: 'night', scene: voyage(me), size: 1.05 });
+      const crown = () => bodyPoint(me, [8, -1]);
+      nap.dream = dreamProp(me, { head: crown, mood: 'night', scene: voyage(me), size: 0.9 });
       nap.at = clockNow();
     },
     sleeping(me, now) {

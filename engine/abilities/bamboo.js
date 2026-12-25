@@ -12,7 +12,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 
 const CANE = { light: '#A6D66F', mid: '#7CC75E', dark: '#46964A' };
-const TALL = 15;                 // the stick, its pixels
+const TALL = 12;                 // the stick, its pixels
 const BITE = 3;                  // eaten in one go
 
 // The stick, `n` pixels of it, its bottom end at (0, 0): two wide, a dark ring at every joint, a leaf
@@ -50,7 +50,7 @@ export default {
     try {
       p.eyes = 'up';
       await animate(260, g, t => { stick.up = easeOut(t); });
-      fx.star(me.x + 3 * s, me.y - 20 * s, 380);
+      fx.star(me.x + 3 * s, me.y - 16 * s, 380);
       await wait(380, g);
       p.eyes = 'center';
       while (stick.n > 0) {

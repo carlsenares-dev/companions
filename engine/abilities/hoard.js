@@ -27,19 +27,18 @@ const TREASURE = {
 const art = rows => sprite(rows.join('\n'), TREASURE, -Math.floor(rows[0].length / 2), -rows.length);
 // The pile, from the ground up (each row a little narrower).
 const PILE = [
-  '.....PPp.....',
-  '....yYRYy.U..',
-  '..yYWYryYyUu.',
-  '.YoyYEYWyYoY.',
-  'yYWyYeyYyRYyo',
+  '....PPp....',
+  '..yYRYy.U..',
+  '.YoEYWyYUu.',
+  'yYWyeYyRYyo',
 ];
 const PILE_PX = art(PILE);
 const HEAP = PILE.length;                              // how high it is, its pixels
 // Shiny things on their own: a coin, a gem, the button.
 const FINDS = [art(['.Y.', 'YWY', '.y.']), art(['.R.', 'RWr', '.r.']), art(['.U.', 'UWu', '.u.']), art(['PP', 'pP'])];
 const SPARKLE = ['#FFFFFF', '#FFF4BF', '#F7CF4E'];
-const FAR = 24;                                        // how far off something shiny turns up, its pixels
-const PILE_AT = 11;                                    // where its pile comes out, on its other side
+const FAR = 22;                                        // how far off something shiny turns up, its pixels
+const PILE_AT = 9;                                     // where its pile comes out, on its other side
 const CLINK = ['#FFF4BF', '#FFFFFF'];
 
 // The pile on `ledge` at x: it heaps up from the ground (p.grown, 0 to 1), glinting now and then.
@@ -149,7 +148,7 @@ export default {
       await wait(800, g);
       p.variant = null;
       // Over it patters, and picks it up in its mouth.
-      await travelTo({ ledge: base, dx: at - side * 9 * s - geo.x1, rest: 'stand' }, g, 'walk');
+      await travelTo({ ledge: base, dx: at - side * 8 * s - geo.x1, rest: 'stand' }, g, 'walk');
       turnTo(me, side);
       me.rotAround = 'feet';
       await animate(200, g, t => { me.rot = side * 0.18 * Math.sin(Math.PI * t); });
@@ -170,7 +169,7 @@ export default {
       // A happy hug for its hoard.
       setShape(me, 'normal', 'front');
       p.eyes = 'closed';
-      for (let k = 0; k < 2; k++) { pulse(me, 'squash'); fx.heart(me.x + rand(-3, 3) * s, me.y - 14 * s, s); await wait(450, g); }
+      for (let k = 0; k < 2; k++) { pulse(me, 'squash'); fx.heart(me.x + rand(-3, 3) * s, me.y - 13 * s, s); await wait(450, g); }
       await wait(500, g);
       p.eyes = 'center';
       await tuckAway(g, pile);
@@ -184,7 +183,7 @@ export default {
   },
   sleep: {
     zeds: me => {
-      const top = cellPoint(me, [12, 0]);
+      const top = cellPoint(me, [10, 0]);
       return { x: top.x, y: top.y - 2 * me.s };
     },
     async fallAsleep(g) {
@@ -214,10 +213,10 @@ export default {
       pulse(me, 'sideSquash');
       await wait(250, g);
       const h = me.jump, x0 = me.x, geo = base?.geom();
-      const room = d => !geo || (x0 + d * 10 * s < geo.x2 - 6 * s && x0 + d * 10 * s > geo.x1 + 6 * s);
+      const room = d => !geo || (x0 + d * 9 * s < geo.x2 - 6 * s && x0 + d * 9 * s > geo.x1 + 6 * s);
       const dir = room(me.face) ? me.face : -me.face;
       if (dir !== me.face) { turnTo(me, dir); await wait(150, g); }
-      await animate(320, g, t => { me.jump = h * (1 - t) + 4 * 2.5 * s * t * (1 - t); me.x = x0 + dir * 10 * s * t; });
+      await animate(320, g, t => { me.jump = h * (1 - t) + 4 * 2.5 * s * t * (1 - t); me.x = x0 + dir * 9 * s * t; });
       me.jump = 0;
       if (geo) arrive(me, { ledge: base, dx: me.x - geo.x1, rest: 'stand' });
       // A big yawn, and a tiny flame comes out with it.

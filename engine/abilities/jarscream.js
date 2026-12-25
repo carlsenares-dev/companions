@@ -23,7 +23,7 @@ import { skyProp, skyTo, blow, ringsProp, askew } from './skywaves.js';
 
 const AGAIN = 7 * 60000;         // with a friend at most once in this long (ms), at normal activity, whichever of its moves it was
 const NEAR = 70, FAR = 9;        // how far off a friend may stand (its pixels), how far it's blown away (its own)
-const WIDE = 7, TALL = 9;        // the jar
+const WIDE = 7, TALL = 8;        // the jar
 const GLASS = '#BFE0EA', EDGE = '#7FAFC0', LID = ['#E5B84B', '#B98420'];
 const IN = ['#E9702B', '#F6A83C', '#FBD265', '#3F6CA8'];
 
@@ -44,7 +44,7 @@ function jarProp(me, at) {
       const k = Math.floor(r * 0.8 + 1.4 * Math.sin(now / 130 + r * 0.8)) & 3, off = Math.sin(now / 90 + r * 1.1);
       if (r / (TALL - 3) < o.full) box(l + 1 + Math.max(0, off), -2 - r, WIDE - 2 - Math.abs(off), 1, IN[k]);
     }
-    if (o.full > 0.5) { box(-1.5, -6, 1, 1, '#FFFFFF'); box(0.5, -6, 1, 1, '#FFFFFF'); box(-1, -4.5, 2, 2 + 0.6 * Math.sin(now / 60), '#4B2A22'); }
+    if (o.full > 0.5) { box(-1.5, -5.5, 1, 1, '#FFFFFF'); box(0.5, -5.5, 1, 1, '#FFFFFF'); box(-1, -4, 2, 2 + 0.6 * Math.sin(now / 60), '#4B2A22'); }
     box(l, -TALL + 1, 1, TALL - 1, EDGE); box(-l - 1, -TALL + 1, 1, TALL - 1, EDGE); box(l + 1, -1, WIDE - 2, 1, EDGE); box(l + 1, -TALL, WIDE - 2, 1, EDGE);
     box(l + 1.5, -TALL + 2, 0.7, 3, '#FFFFFF');
     if (!o.open || o.lid) { ctx.translate(0, (-TALL - o.lid) * s); ctx.rotate(o.turn); box(l + 0.5, -1.2, WIDE - 1, 1.4, LID[0]); box(l + 0.5, -0.2, WIDE - 1, 0.6, LID[1]); }
@@ -73,7 +73,7 @@ export async function bottled([g, fF]) {
     await animate(500, g, t => { me.rot = 0.035 * t * Math.sin(clockNow() / 19); });
     me.rot = 0;
     // It holds the jar to its mouth, and in it goes.
-    const mouth = () => ({ x: me.x + 0.5 * s, y: me.y - me.jump - 4 * s });
+    const mouth = () => ({ x: me.x + 0.5 * s, y: me.y - me.jump - 2 * s });
     let m = 0;
     jar = jarProp(me, () => { const a = mouth(), b = spotX(); return { x: lerp(a.x, b.x, m), y: lerp(a.y, b.y, m) - 4 * 5 * s * m * (1 - m) }; });
     p.variant = 'loud'; p.pace = 4;
@@ -114,7 +114,7 @@ export async function bottled([g, fF]) {
     // Out it comes, all of it.
     const from = () => { const q = spotX(); return { x: q.x, y: q.y - TALL * s }; }, foot = F ? footing(F) : footing(me), who = F || me, gone = F ? side : -dir;
     jar.open = true;
-    sky = skyProp(me, { at: from, wide: 23, tall: 17 });
+    sky = skyProp(me, { at: from, wide: 20, tall: 15 });
     rings = ringsProp(me, { from });
     who.pose.eyes = F ? 'closed' : 'wide'; if (!F) p.variant = 'loud';
     const t0 = clockNow();

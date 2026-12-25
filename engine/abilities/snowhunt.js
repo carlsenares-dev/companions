@@ -18,12 +18,13 @@ import { tilt } from './headtilt.js';
 import { snowOn, snowUnder, onHead } from './insnow.js';
 import { drift, dive, kick, wriggleOut, shake, settleDown, snowBurst } from './snowdive.js';
 
-const AHEAD = 24;                // how far off the snow is, its pixels
+const AHEAD = 20;                // how far off the snow is, its pixels
+const WIDE = 14;                 // and how wide
 const art = (rows, colors) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - Math.floor(row.length / 2), r, colors[ch]]])));
 // What it finds, hanging from its mouth at (0, 0).
 const FINDS = [
-  art(['.WWW.', '.wWw.', '.RRR.', 'RRRRR', 'RRRRR', 'r.RRR', '..rr.'], { R: '#3E8ED0', r: '#2C6CA6', W: '#FFFFFF', w: '#D9E4EE' }),   // a mitten
-  art(['.RRR.', '.WWW.', '.RRR.', '.WWW.', '.RRRR', '..WWW'], { R: '#3FA66B', W: '#F2B632' }),                                    // a sock
+  art(['.WWW.', '.RRR.', 'RRRRR', 'RRRRR', 'r.RRR', '..rr.'], { R: '#3E8ED0', r: '#2C6CA6', W: '#FFFFFF' }),   // a mitten
+  art(['.WWW.', '.RRR.', '.WWW.', '.RRRR', '..WWW'], { R: '#3FA66B', W: '#F2B632' }),                                    // a sock
   art(['..Y..', '..Y..', 'YYHYY', '.YYY.', '.Y.Y.'], { Y: '#FFC93C', H: '#FFF3B0' }),                                             // a star
 ];
 
@@ -68,7 +69,7 @@ export default {
     const far = dir * to(dir), there = snow.at(me.x + far), heap = snow.heap(me.x + far);
     let on = null, kept = 0;
     try {
-      if (heap) await animate(380, g, t => { heap.w = 17 * easeOut(t); });
+      if (heap) await animate(380, g, t => { heap.w = WIDE * easeOut(t); });
       await listen(g, dir, there, [250, 400, 350]);
       onFeet(me, dir);
       await animate(380, g, t => { p.tail = 0.15 * Math.sin(t * 10); });
@@ -76,16 +77,16 @@ export default {
         const { x, y } = there();
         snow.wades(3);
         snowBurst(x, y, s, 18);
-        snow.fling(snow.dig(x - 5 * s, x + 5 * s, { most: 0.7 }), x, { far: [6, 13] });
+        snow.fling(snow.dig(x - 4 * s, x + 4 * s, { most: 0.7 }), x, { far: [6, 13] });
       } });
       await kick(g, 1250);
       // And up it comes, with all of that on it.
-      kept = snow.dig(me.x - 6 * s, me.x + 6 * s, { to: 1.2 });
+      kept = snow.dig(me.x - 5 * s, me.x + 5 * s, { to: 1.2 });
       snow.wades(1);
-      on = snowOn(me, () => { const nose = cellPoint(me, (me.view === 'side' ? me.design.body.side : me.design.body).nose); return [onHead(me, 9), [NOSE, nose.x, nose.y - 2 * s]]; });
+      on = snowOn(me, () => { const nose = cellPoint(me, (me.view === 'side' ? me.design.body.side : me.design.body).nose); return [onHead(me, 7), [NOSE, nose.x, nose.y - 2 * s]]; });
       const out = wriggleOut(g);
       out.catch(() => {});
-      if (heap) await animate(300, g, t => { heap.w = 17 * (1 - t); });
+      if (heap) await animate(300, g, t => { heap.w = WIDE * (1 - t); });
       await out;
       setShape(me, 'normal', 'front');
       p.eyes = 'center';
@@ -95,7 +96,7 @@ export default {
       p.eyes = 'up';
       await wait(520, g);
       props.delete(on);
-      snow.fling(kept, me.x, { y: me.y - 11 * s, n: 14, high: [2, 7] });
+      snow.fling(kept, me.x, { y: me.y - 9 * s, n: 14, high: [2, 7] });
       await shake(g, 520);
     } finally {
       p.nod = p.stride = 0;
@@ -112,13 +113,13 @@ export default {
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q) return;
-    const lo = q.x1 + 11 * s, hi = (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 11 * s;
+    const lo = q.x1 + 9 * s, hi = (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 9 * s;
     const dir = [me.face, -me.face].find(d => me.x + d * AHEAD * s >= lo && me.x + d * AHEAD * s <= hi) || (me.x - lo > hi - me.x ? -1 : 1);
     const x = clamp(me.x + dir * AHEAD * s, lo, hi), heap = drift(me, x, me.y);
     let find = null;
     me.moving = true;
     try {
-      await animate(420, g, t => { heap.w = 17 * easeOut(t); });
+      await animate(420, g, t => { heap.w = WIDE * easeOut(t); });
       // It listens.
       await listen(g, dir, () => ({ x, y: me.y }), [400, 700, 650]);
       // Quite still, and up.
@@ -129,7 +130,7 @@ export default {
       const star = chance(0.25);
       find = findProp(me, star ? FINDS[2] : pick(FINDS.slice(0, 2)));
       await wriggleOut(g);
-      const flat = animate(500, g, t => { heap.w = 17 * (1 - t); });
+      const flat = animate(500, g, t => { heap.w = WIDE * (1 - t); });
       flat.catch(() => {});
       await shake(g);
       await flat;
@@ -142,7 +143,7 @@ export default {
       }
       setShape(me, 'side', 'side', -dir);
       await wait(900, g);
-      fx.puff(me.x - dir * 9 * s, me.y - 3 * s, s, '#FFFFFF');
+      fx.puff(me.x - dir * 8 * s, me.y - 3 * s, s, '#FFFFFF');
       props.delete(find);
       await wait(350, g);
     } finally {

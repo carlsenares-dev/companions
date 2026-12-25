@@ -22,7 +22,7 @@ const munch = {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1;
     if (mite.foe) return scratchflurry.attack(g, mite);           // (nobody gets eaten in a duel)
     let held = null;
-    await miteTo(g, mite, me.x + dir * 16 * s, 800);
+    await miteTo(g, mite, me.x + dir * 15 * s, 800);
     if (!mite.alive) return;
     turnTo(me, dir);
     p.eyes = dir > 0 ? 'right' : 'left';
@@ -72,7 +72,7 @@ const munch = {
         pulse(me, 'squash');
         await animate(160, g, t => { p.armR = -0.6 * (1 - t); });
       }
-      fx.heart(me.x, me.y - 16 * s, s);
+      fx.heart(me.x, me.y - 14 * s, s);
       await wait(400, g);
     } finally {
       if (held) { mite.draw = held; mite.drawFront = null; }

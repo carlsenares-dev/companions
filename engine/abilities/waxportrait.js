@@ -37,7 +37,7 @@ export async function portrait([g, gF]) {
     p.eyes = F ? to : 'down'; await wait(420, g);
     p.eyes = 'closed'; q.mouth = 'smile';
     // Everything it has runs together...
-    q.aim = (b, i) => (i === 0 ? { x: MID, y: 10.8, r: 4 } : { x: MID + [0, 0, -2, 2, 0][i], y: 10 + (i === 1 ? 5 : 0), r: 2 });
+    q.aim = (b, i) => (i === 0 ? { x: MID, y: 7.6, r: 3 } : { x: MID + [0, 0, -1.4, 1.4, 0][i], y: 7.4 + (i === 1 ? 3.5 : 0), r: 1.4 });
     await wait(900, g);
     // ...and there they are.
     q.shape = likeness(F || me);
@@ -53,7 +53,7 @@ export async function portrait([g, gF]) {
     await animate(1500, g, t => { q.shape.melt = 0.42 * t; });
     if (F) f.eyes = 'wide';
     await animate(1500, g, t => { q.shape.melt = 0.42 + 0.58 * t * t; if (F && t > 0.6) f.eyes = 'down'; });
-    q.aim = (b, i) => (i === 0 ? { x: MID, y: 12.6, r: 3.2, w: 1.35 } : { x: MID + [0, 0, -4, 4, 0][i], y: i === 1 ? 16 : 14.4, r: 1.8 });
+    q.aim = (b, i) => (i === 0 ? { x: MID, y: 8.4, r: 2.5, w: 1.35 } : { x: MID + [0, 0, -2.6, 2.6, 0][i], y: i === 1 ? 11.4 : 10.4, r: 1.3 });
     p.eyes = 'closed'; q.mouth = 'flat';
     await animate(700, g, t => { q.k = 1 - t; });
     // Its eyes come up out of it.
@@ -64,7 +64,7 @@ export async function portrait([g, gF]) {
       f.eyes = from; await wait(700, gF);
       f.eyes = 'closed'; await wait(300, gF);
       f.eyes = 'center';
-      fx.heart(me.x, me.y - 20 * s, s);
+      fx.heart(me.x, me.y - 16 * s, s);
     } else await wait(500, g);
     p.eyes = 'center';
     await drifting(g, q, 800);

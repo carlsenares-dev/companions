@@ -18,7 +18,7 @@ import { inkAt, inked } from '../ink.js';
 const SHELL = 'shell';                                      // its own shell: no form at all
 export const HOMES = [SHELL, 'cup', 'dice', 'can', 'cottage'];
 export const TREASURE = 'gold';                             // a golden shell, a rare find
-export const HOME_W = 13, HOME_H = 11;                      // every home's size, its pixels
+export const HOME_W = 11, HOME_H = 9;                      // every home's size, its pixels
 export const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export const homeOf = me => (me.pose.form && me.pose.form !== 'bare' ? me.pose.form : SHELL);
@@ -117,7 +117,7 @@ export function homeProp(me, home, x, y, { front = false, px = homePx(me, home) 
 }
 
 // It drops in from above and bounces once.
-export async function dropIn(g, o, { from = 26, ms = 380 } = {}) {
+export async function dropIn(g, o, { from = 23, ms = 380 } = {}) {
   const y = o.y, h = from * o.s;
   await animate(ms, g, t => { o.y = y - h * (1 - t * t); o.alpha = Math.min(1, t * 3); });
   dust(g.me, o.x, y);
@@ -129,14 +129,14 @@ export async function dropIn(g, o, { from = 26, ms = 380 } = {}) {
 export function vanish(me, o) {
   if (!o || !props.has(o)) return;
   props.delete(o);
-  fx.puff(o.x, o.y - 4 * me.s, me.s);
+  fx.puff(o.x, o.y - 3 * me.s, me.s);
 }
 
 // ---------- getting about in the middle of a move ----------
 // Where it stands: its surface and how far along it it may go, or null.
 export function roomOf(me) {
   const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, q = base?.geom();
-  return q ? { base, lo: q.x1 + 9 * me.s, hi: (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 9 * me.s } : null;
+  return q ? { base, lo: q.x1 + 8 * me.s, hi: (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 8 * me.s } : null;
 }
 // A small hop along it to x; its spot goes along.
 export async function hopOver(g, x) {

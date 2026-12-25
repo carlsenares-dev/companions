@@ -104,7 +104,7 @@ export default {
       f.n = days;
       Object.assign(p, { variant: 'joy', armL: 'up', armR: 'up' });
       setShape(me, 'normal');
-      confetti(me.x, me.y - 10 * s, s, 14);
+      confetti(me.x, me.y - 8 * s, s, 14);
       await happyHop(g, 2);
       await wait(700, g);
       Object.assign(p, { variant: null, armL: 'side', armR: 'side' });

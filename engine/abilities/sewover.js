@@ -9,7 +9,7 @@ import * as fx from '../particles.js';
 import { placeOn } from './footing.js';
 import { drawNeedle, drawSeam, drawThread, lookOf, THREAD } from './sewparts.js';
 
-const HAND = 9;                  // how high over the ground the seam goes (his pixels)
+const HAND = 7;                  // how high over the ground the seam goes (his pixels)
 
 export default {
   label: 'Sews two places together',
@@ -19,7 +19,7 @@ export default {
     if (!end) return;
     const there = () => (end = spotPoint(me, spot) || end), dir = Math.sign(end.x - me.x) || 1;
     // The seam's two ends: his hand here, and the same place there. sewn: how far it goes; undone: how far it's gone again.
-    const a = () => { const q = here(); return { x: q.x + dir * 6 * s0, y: q.y - HAND * s0 }; }, b = () => { const q = there(); return { x: q.x, y: q.y - HAND * s1 }; };
+    const a = () => { const q = here(); return { x: q.x + dir * 5 * s0, y: q.y - HAND * s0 }; }, b = () => { const q = there(); return { x: q.x, y: q.y - HAND * s1 }; };
     const seam = { kind: 'seam', owner: me, sewn: 0, undone: 0, needle: true, tail: null, drawFront(now) {
       const A = a(), B = b();
       drawSeam(me, A, B, seam.undone, seam.sewn, now);
@@ -27,7 +27,7 @@ export default {
       if (seam.tail) drawThread(me, seam.tail(), tip, now, seam.slack);
       if (seam.needle) drawNeedle(me, tip.x, tip.y, Math.atan2(B.x - A.x, A.y - B.y), now);
     }, slack: 0 };
-    const hand = () => ({ x: me.x + dir * 7 * s0, y: me.y - (HAND - 1) * s0 });
+    const hand = () => ({ x: me.x + dir * 5.5 * s0, y: me.y - (HAND - 1) * s0 });
     try {
       setShape(me, 'normal', 'front');
       p.eyes = dir > 0 ? 'right' : 'left';
@@ -69,7 +69,7 @@ export default {
     pulse(me, 'squash');
     await wait(160, g);
     // The end of the thread, bitten off.
-    const rest = { kind: 'thread', owner: me, k: 0, drawFront(now) { const x = me.x + dir * 3 * me.s, y = me.y - 7 * me.s; drawThread(me, { x, y: y + rest.k * 6 * me.s }, { x: x + dir * 2 * me.s, y: y + (3 + rest.k * 4) * me.s }, now); } };
+    const rest = { kind: 'thread', owner: me, k: 0, drawFront(now) { const x = me.x + dir * 2 * me.s, y = me.y - 6 * me.s; drawThread(me, { x, y: y + rest.k * 5 * me.s }, { x: x + dir * 2 * me.s, y: y + (3 + rest.k * 3) * me.s }, now); } };
     props.add(rest);
     try {
       p.eyes = 'down'; await wait(170, g);

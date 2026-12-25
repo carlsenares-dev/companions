@@ -290,7 +290,9 @@ test('by name: Dewdrop, Bobbin, Bloop, Marigold, Polly, the Snowman', () => {
 });
 
 test('an eye with an arm over its corner blinks in every picture too', () => {
-  const it = oursIn('robot', 'side'), { lies } = it, stands = cellsOf(it.figure.art), eye = new Set(placed(it.figure, it.figure.parts.eyes.flat()).map(String));
+  // (Beep with its arm further to the front than it has it.)
+  const beep = byId('robot'), held = { ...beep, body: { ...beep.body, side: { ...beep.body.side, armCol: 3 } } };
+  const it = stood(held, 'side', airborne(held)), { lies } = it, stands = cellsOf(it.figure.art), eye = new Set(placed(it.figure, it.figure.parts.eyes.flat()).map(String));
   assert.equal([...lies].filter(at => !eye.has(at)).length, 1);
   each(it, (play, way, as) => {
     if (as === 'sleep' || as === 'attack') return;
@@ -366,7 +368,7 @@ test('a hat goes along as high as they hop, whoever it is: a flat head too, and 
   const arms = { style: 'block', width: 1, length: 6, row: 5, at: 1, color: COLORS.L, hand: COLORS.L }, waves = stood(body(Array(8).fill('KKKKKKKK'), { arms }), 'front', false);
   assert.deepEqual(withHeads(waves.begin('wave'), waves.figure, headOn(waves.figure, waves.design, 'front')).pictures.map(at => at.head.top), [0, 0, 0, 0, 0, 0]);
   const { figure, design, begin: of } = oursIn('frog');
-  assert.deepEqual(withHeads(of('hop'), figure, headOn(figure, design, 'front')).pictures.map(one => one.head.top), [4, 5, 3, 2, 3, 5]);
+  assert.deepEqual(withHeads(of('hop'), figure, headOn(figure, design, 'front')).pictures.map(one => one.head.top), [3, 4, 2, 1, 2, 4]);
 });
 
 test('a hat where the head isn\'t found: on top of the largest piece', () => {
@@ -426,7 +428,7 @@ test('one round longer than its moment may take gets shorter, all pictures in pr
 test('for a moment its pictures can\'t be used for, it says so', () => {
   // Polly's hop needs two rows more than her main drawing has: flying has no room for those.
   const { of, begin: from } = oursIn('bee'), hop = named(from('hop'));
-  assert.deepEqual([hop.pictures[0].art.length, byId('bee').body.art.length], [17, 15]);
+  assert.deepEqual([hop.pictures[0].art.length, byId('bee').body.art.length], [15, 13]);
   assert.deepEqual(retimed(hop, { ...of, as: 'fly' }), { play: null, less: [], why: 'size' });
   assert.deepEqual(retimed(hop, { ...of, as: 'walk' }), { play: null, less: [], why: 'kind' });
   assert.deepEqual(retimed(ONE, { ...FOUR, as: 'fly' }), { play: null, less: [], why: 'kind' });

@@ -22,7 +22,7 @@ const WOOD = { a: '#E05A44', b: '#C23B2E', c: '#8E2420', g: '#F2B630' };
 // The sill seen from its end, on two feet: (0, 0) at its middle on the ground.
 const SILL = sprite('aaaaaa\nbgbbgb\nbbbbbb\nbbbbbc\n.cccc.', WOOD, -3, -5);
 const HIGH = 5;                      // its height, his pixels
-const NEAR = 10, FAR = 21;           // from where he stands to the sill, and to where he comes down
+const NEAR = 9, FAR = 18;            // from where he stands to the sill, and to where he comes down
 const QUARTER = Math.PI / 2;
 const STARS = ['#FFE27A', '#FFFFFF'];
 
@@ -34,7 +34,7 @@ export async function overSill(g, room) {
   // Into it with his toes, and back: how high he got, his pixels.
   const bonk = async over => {
     await stiffJump(g, { x: bonkX, y: me.y }, { over, ms: 170 + over * 14 });
-    fx.burst(me.x + side * 6 * s, me.y - 4 * s, s, STARS, 5, 7, 0, 260);
+    fx.burst(me.x + side * 5 * s, me.y - 4 * s, s, STARS, 5, 7, 0, 260);
     await animate(130, g, t => { me.x = lerp(bonkX, x0, t); me.rot = -side * 0.12 * Math.sin(Math.PI * t); });
     me.rot = 0;
     await quiver(g, 0.07, 420);
@@ -55,7 +55,7 @@ export async function overSill(g, room) {
     await bonk(4);
     await wait(300, g);
     // Once more, with a run-up.
-    for (const over of [4, 8, 13]) { await stiffJump(g, { x: x0, y: me.y }, { over, ms: 150 + over * 20 }); dip(me, 0.4); await wait(60, g); dip(me, 0); }
+    for (const over of [4, 8, 12]) { await stiffJump(g, { x: x0, y: me.y }, { over, ms: 150 + over * 20 }); dip(me, 0.4); await wait(60, g); dip(me, 0); }
     // Up, tipping forward, and down across it on his belly.
     const y = me.y, off = (me.shapes.side.bh / 2 + me.shapes.side.leg) * s, belly = (me.shapes.side.bw / 2) * s;
     const mid = (x, up, rot) => { me.x = x; me.y = y - up + off; me.rot = side * rot; };   // his middle, that high up
