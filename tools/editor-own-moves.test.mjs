@@ -239,11 +239,11 @@ test('of the newest one is only the draft that is it: not while that can\'t be s
 
 test('one that was picked and isn\'t any more says why on the way back, as when it\'s used', () => {
   const was = kept({ ...bit, picks: { idle: FULL } }, 'sleep', 9), { draft } = drawing(was), idle = animated(bit, 'idle', 9);
-  assert.deepEqual([was.picks.sleep, draft.back()], [playId(9), { source: was, says: null, begun: false }]);
+  assert.deepEqual([was.picks.sleep, draft.back()], [playId(9), { source: was, says: null }]);
   draft.take(idle, null);
   assert.deepEqual([draft.back().says, draft.used().says, draft.back().source === draft.now(), draft.now().picks], ['twelve', 'twelve', true, { idle: FULL }]);
   draft.take({ play: was.plays[0], colors: was.colors, follows: was.follows ?? {} }, null);
-  assert.deepEqual(draft.back(), { source: was, says: null, begun: false }, 'and nothing once it is again');
+  assert.deepEqual(draft.back(), { source: was, says: null }, 'and nothing once it is again');
   // It was off all the while.
   const off = drawing({ ...was, picks: { idle: FULL } }); off.draft.take(idle, null);
   assert.equal(off.draft.back().says, null);

@@ -19,14 +19,14 @@ export async function ruffle(g) {
   me.rotAround = 'feet';
   await animate(420, g, t => { me.rot = 0.07 * Math.sin(t * Math.PI * 6) * (1 - t); });
   me.rot = 0;
-  if (chance(0.5)) looseFeather(me, me.x - me.face * 2 * me.s, me.y - 9 * me.s);
+  if (chance(0.5)) looseFeather(me, me.x - me.face * 2 * me.s, me.y - me.shape.bh * 0.6 * me.s);
 }
 
 export default {
   label: 'Sleeps on one leg',
   sleep: {
     // Its z's rise from where its head is tucked in.
-    zeds: me => { const at = pointOf(me, [4, 3]); return { x: at.x + me.face * me.s, y: at.y - 2 * me.s }; },
+    zeds: me => { const at = pointOf(me, [4, (me.design.body.side.variants.tucked.head?.top ?? 2) + 1]); return { x: at.x + me.face * me.s, y: at.y - 2 * me.s }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       Object.assign(p, { armL: 'side', armR: 'side' });           // (its wings down after the stretch)

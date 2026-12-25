@@ -22,43 +22,38 @@ import { boltTip } from './thunderbolt.js';
 // with a sheen k and shade j), its eye E and nose n, and its mane (M, m) and tail (T, t), which
 // shine with the lightning.
 const BODY = [
-  '................MM.kk..',
-  '..............MMMkKKk..',
-  '.............MMMkKKKKK.',
-  '............MMmkKKEKKKK',
-  '...........MMmkKKK..KKn',
-  '.tT.......MMmkKKK....Kk',
-  'TTTkkkkkkkkkKKKK.......',
-  'TtkKKKKKKKKKKKKK.......',
-  'TtkjKKKKKKKKKKKK.......',
-  '.tkjjjjjKKKKKKK........',
-  '..jjjjjjjjjjjjj........',
-  '...jjjjjjjjjjj.........',
+  '............MM.k..',
+  '..........MMMkKKk.',
+  '.........MMmKKEKKK',
+  '........MMmKKK.KKn',
+  '.tT....MMmKKK...Kk',
+  'TTTkkkkkkKKKK.....',
+  'TtkKKKKKKKKKK.....',
+  'TtkjjjjKKKKK......',
+  '.t.jjjjjjjjj......',
 ];
-const MID = [11, 7];                                       // its middle, where it's placed and turns
-const HIPS = [[3.5, 11.5], [4.5, 11.5], [12.5, 11.5], [13.5, 11.5]];   // where each leg turns (hind far, hind near, fore far, fore near)
-const LEG = 5;                                             // its legs' length; the last pixel is its shining hoof
-const WITHERS = [10.5, 5.5];                               // where its wings join
-// A wing pointing up from its root (its last row's middle), feathers along its back edge.
+const MID = [9, 5];                                        // its middle, where it's placed and turns
+const HIPS = [[3.5, 8.5], [4.5, 8.5], [10, 8.5], [11, 8.5]];   // where each leg turns (hind far, hind near, fore far, fore near)
+const LEG = 4;                                             // its legs' length; the last pixel is its shining hoof
+const WITHERS = [8.5, 4.5];                                // where its wings join
+// A wing pointing up from its root (its last row's second pixel), feathers along its back edge.
 export const WING = [
-  '......W',
-  '.....WW',
-  '....WWw',
-  '...WWwW',
-  '..WWwWv',
-  '.WWwWwv',
-  'WWwWwv.',
-  'WWWwv..',
-  'WWWv...',
-  '.WWv...',
-  '..Wv...',
+  '....W',
+  '...WW',
+  '..WWw',
+  '.WWwW',
+  'WWwWv',
+  'WWWwv',
+  'WWwv.',
+  '.Wv..',
 ];
+export const ROOT = [1, 7];
 const COAT = { K: '#FFFFFF', k: '#E4E9F2', j: '#C3CBDA', E: '#1E2433', n: '#F2B8A8', W: '#FFFFFF', w: '#D6DDEA', v: '#AEB8CC' };
 const FAR = { K: '#D3D9E5', k: '#C3CBDA', j: '#A9B2C4', W: '#DCE2EC', w: '#BCC5D6', v: '#98A3B9' };
-const SPAN = { l: -16, r: 16, t: -22, b: 12 };             // what's drawn lies within these, its pixels around its middle
+const SPAN = { l: -13, r: 13, t: -16, b: 9 };              // what's drawn lies within these, its pixels around its middle
 
 const px = (rows, colors, [c0, r0]) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - c0, r - r0, colors[ch]]])));
-const WING_PX = { near: px(WING, COAT, [3, 10]), far: px(WING, FAR, [3, 10]) };
+const WING_PX = { near: px(WING, COAT, ROOT), far: px(WING, FAR, ROOT) };
 
 // The horse facing right, its middle at (x, y), into the current canvas: the far wing and legs,
 // its body, the near legs and wing. h: { phase (gallop), wing (the wings' turn), rear (0..1: its
@@ -93,7 +88,7 @@ function pegasusProp(me, fire) {
     h.phase += dt * 14;
     h.wing = -0.45 - 0.75 * (0.5 + 0.5 * Math.sin(now / 95));          // its wings beating, from raised to swept down
     if (Math.random() < 0.5) {                                          // its hooves and mane shed sparks of lightning
-      fx.emit({ kind: 'square', x: h.x + rand(-6, 6) * s, y: h.y + rand(2, 9) * s, vx: -h.dir * rand(4, 10) * s, vy: rand(-2, 3) * s, life: rand(200, 360), size: rand(0.35, 0.6), color: fire[Math.floor(rand(0, 4))], shrink: true, fade: 1 });
+      fx.emit({ kind: 'square', x: h.x + rand(-5, 5) * s, y: h.y + rand(2, 7) * s, vx: -h.dir * rand(4, 10) * s, vy: rand(-2, 3) * s, life: rand(200, 360), size: rand(0.35, 0.6), color: fire[Math.floor(rand(0, 4))], shrink: true, fade: 1 });
     }
     const w = (SPAN.r - SPAN.l) * s, hh = (SPAN.b - SPAN.t) * s;
     spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(hh * dpr);
@@ -129,7 +124,7 @@ export default {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = lightningOf(me), tempo = g.tempo ?? 1, a0 = carryAngle(me);
     const ground = () => groundOf(mite);
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y - 1.5 * s) });
-    const over = () => ({ x: mite.x - dir * 3 * s, y: Math.max(14 * s, ground() - 26 * s) });   // where it rears, over the pest
+    const over = () => ({ x: mite.x - dir * 3 * s, y: Math.max(12 * s, ground() - 22 * s) });   // where it rears, over the pest
     setShape(me, 'side', 'side', dir);
     await wait(160, g);
     let h = null, charge = null;
@@ -154,7 +149,7 @@ export default {
       });
       h.dir = Math.sign(mite.x - h.x) || h.dir;
       // It rears, lightning gathering on its hooves...
-      charge = crackle(me, () => hooves(h), { r: 3.5, every: 50, colors, sparks: 0.8 });
+      charge = crackle(me, () => hooves(h), { r: 3, every: 50, colors, sparks: 0.8 });
       await animate(560, g, t => { const q = over(); h.x = q.x; h.y = q.y + Math.sin(t * Math.PI) * -3 * s; h.rear = easeOut(Math.min(1, t * 1.6)); h.pitch = -0.45 * h.rear; });
       // ...and stamps down on the air: lightning crashes from its hooves onto the pest.
       await animate(120, g, t => { h.pitch = lerp(-0.45, 0.12, t * t); h.rear = 1 - t; });

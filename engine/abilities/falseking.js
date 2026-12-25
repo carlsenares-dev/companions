@@ -27,14 +27,14 @@ import { crownProp, crowned, topOf, redyed, noCrown, howlRings, farHowl, pose, o
 
 const AGAIN = 4 * 60000;         // with friends at most once in this long (ms), at normal activity
 const NEAR = 110, MOST = 2;      // how far off friends may stand (its pixels), and how many come
-const UP = 4;                    // how high his cushion is
-const CUSHION = sprite(['y.RRRRRRRRRRRRR.y', '.RrRRRRRRRRRRRRR.', '.RRRRRRRRRRRRRdR.', 'y.ddddddddddddd.y'].join('\n'), { R: '#C8324A', r: '#EE6A74', d: '#8E1F38', y: '#F6C343' }, -8, -4);
+const UP = 3;                    // how high his cushion is
+const CUSHION = sprite(['y.RRRRRRRRRRR.y', '.RrRRRRRRRRRdR.', 'y.ddddddddddd.y'].join('\n'), { R: '#C8324A', r: '#EE6A74', d: '#8E1F38', y: '#F6C343' }, -7, -3);
 
 // Where a friend stands to bow: on `side` of him, in front of his cushion, or null where there's no room.
 function place(me, F, side) {
   const base = baseOf(me.anchor), q = base.geom(), s = F.s;
   if (!q || q.at) return null;
-  const x = me.x + side * (10 * me.s + (F.shapes.normal.bw / 2 + 7) * s), half = (F.shapes.normal.bw / 2 + 2) * s;
+  const x = me.x + side * (9 * me.s + (F.shapes.normal.bw / 2 + 6) * s), half = (F.shapes.normal.bw / 2 + 2) * s;
   return x - half >= q.x1 && x + half <= (base === FLOOR ? castleLeft() : q.x2) ? { ledge: base, dx: x - q.x1, rest: 'stand' } : null;
 }
 // Down with the head, toward `dir`, and up again.
@@ -62,7 +62,7 @@ async function reign([g, ...friends]) {
     pose(me, 'throne');
     p.eyes = 'closed';
     await wait(450, g);
-    fx.star(me.x + 2 * s, me.y - 25 * s, 480);
+    fx.star(me.x + 2 * s, me.y - 20 * s, 480);
     p.eyes = 'center';
     if (friends.length) {
       await Promise.all([say(g, 'Bow to your king!', 1100), all(async (f, i) => {
@@ -99,8 +99,8 @@ async function reign([g, ...friends]) {
       crown = crownProp(me); bare = redyed(me, noCrown);
       const from = headTop(me), F = friends[0]?.me;
       crown.x = from.x; crown.y = from.y;
-      const goal = () => { const q = F && topOf(F); return q ? { x: q.x, y: q.y - s } : { x: me.x + side * 15 * s, y: me.y - 2 * s }; };
-      const fly = animate(1150, g, t => { const q = goal(); crown.x = lerp(from.x, q.x, t); crown.y = lerp(from.y, q.y, t) - 4 * 17 * s * t * (1 - t); crown.rot = side * Math.PI * 4 * easeOut(t); });
+      const goal = () => { const q = F && topOf(F); return q ? { x: q.x, y: q.y - s } : { x: me.x + side * 12 * s, y: me.y - 2 * s }; };
+      const fly = animate(1150, g, t => { const q = goal(); crown.x = lerp(from.x, q.x, t); crown.y = lerp(from.y, q.y, t) - 4 * 14 * s * t * (1 - t); crown.rot = side * Math.PI * 4 * easeOut(t); });
       fly.catch(() => {});
       fly.then(() => { if (F && crown) { crown.rot = 0; crown.on = goal; F.pose.eyes = 'up'; pulse(F, 'squash'); } }, () => {});
     }
@@ -116,12 +116,12 @@ async function reign([g, ...friends]) {
     if (!friends.length) {
       // And far away somebody answers him.
       await farHowl(g, side, 1200);
-      fx.heart(me.x + side * 4 * s, me.y - 22 * s, s);
+      fx.heart(me.x + side * 4 * s, me.y - 19 * s, s);
       await howls(3);
       await wait(300, g);
     }
     // Oh.
-    if (crown && !friends.length) { crown.x = me.x + side * 15 * s; crown.y = me.y - 2 * s; crown.rot = 0; }
+    if (crown && !friends.length) { crown.x = me.x + side * 12 * s; crown.y = me.y - 2 * s; crown.rot = 0; }
     pose(me, 'throne'); p.eyes = friends.length ? (side > 0 ? 'right' : 'left') : 'left';
     look(at);
     await wait(900, g);

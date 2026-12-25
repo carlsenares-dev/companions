@@ -19,7 +19,7 @@ import { friendNow } from './bitride.js';
 import { sunProp, dusk } from './apollosun.js';
 
 const AGAIN = 3 * 60000;         // at most once in this long (ms), at normal activity
-const HIGH = 24, LOW = 9;        // the sun's and the moon's middles when up and when down, from their feet
+const HIGH = 18, LOW = 9;        // the sun's and the moon's middles when up and when down, from their feet
 const DIM = 0.25;                // how far dusk dims them
 
 // Dusk on someone, k (0..1) of the way.
@@ -39,7 +39,7 @@ export async function sunAndMoon(gA, gT) {
     if (now < next) return;
     next = now + rand(300, 600);
     const o = Math.random() < 0.5 ? A : T;
-    glint(T, o.x + rand(-24, 24) * s, o.y - rand(26, 40) * s, { color: moonOf(T)[0], arm: 1, life: rand(600, 900) });
+    glint(T, o.x + rand(-20, 20) * s, o.y - rand(20, 32) * s, { color: moonOf(T)[0], arm: 1, life: rand(600, 900) });
   };
   try {
     // His sun is there; they raise a hand.
