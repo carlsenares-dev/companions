@@ -6,7 +6,7 @@ import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { alongEdge } from '../engine/edges.js';
-import { initWorld, discoverLedges, sameLine, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
+import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
 import { boxesLeft, coveredAt, cut, cutOff, drawnIn, hiding, leavesAll, lookBehind, unseen } from '../engine/cover.js';
@@ -244,6 +244,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (me.put).
     const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, discoverLedges({ byHand: !!me.put }), undefined, l => ok(me, l));
 
+    function toNewName(me) {
+      const spot = newName(me.anchor);
+      if (spot === me.anchor) return;
+      me.anchor = spot;
+      if (me.put) me.put = spot.ledge;
+    }
+
     // A new action first settles the companion's old one: it stops where it walks, or comes down from where it is in the
     // air (run), and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
     // `hanging`: one that hangs by its feet goes on hanging, looking as it does (strike.js sees to its look).
@@ -263,7 +270,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         arrive(me, spotUnder(me, under(me)));
       }
       resetPose(me);
-      if (me.anchor) { me.s = spotScale(me, me.anchor); applyRest(me, me.anchor); } else setShape(me, 'normal');   // (its size may have been changed while it moved)
+      if (me.anchor) { toNewName(me); me.s = spotScale(me, me.anchor); applyRest(me, me.anchor); } else setShape(me, 'normal');   // (its size may have been changed while it moved)
       snapShape(me);
       Object.assign(me, { jump: 0, bob: 0, chute: 0, sink: 0, think: false, typing: false, alpha: me.atHome ? 0 : 1 });
       me.pose.stride = 0;
@@ -573,36 +580,40 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const groundGone = me => me.moving && me.alpha > 0
       && ((me.dest && !me.dest.back && placeGone(me, me.dest)) || (me.along && !me.along.geom()) || (me.anchor && !baseOf(me.anchor).geom()));
 
-    // Where it is going to an edge that isn't told any more, but one of the same window is there now (sameLine): it goes on to that place, as
-    // long as that is still free. True when it does. `aims`: where that edge was in the last frame (its window may have been dragged on the way).
-    const aims = new WeakMap();
+    // An edge that isn't told any more, but one of the same window is there now (sameLine): what a companion does with it goes on on that (goOnAs in
+    // world.js), as long as that is still free where it matters. First where it is going, also while it is out of sight, or its own place, when it
+    // moves about on that (windup.js). `aims`: where that edge was in the last frame (its window may have been dragged on the way).
+    // (With its old name it is the same handle, of which another part is left.)
+    const goesOn = (place, now, x1) => { if (now === place.ledge) place.dx += x1 - now.x1; else place.ledge.goOnAs(now, x1); };
+    const aims = new WeakMap(), aimOf = me => (me.moving ? me.dest ?? me.anchor : null);
     function aimAt(me) {
-      const ledge = me.moving && me.dest?.ledge, g = ledge?.kind === 'edge' && ledge.geom();
+      const ledge = aimOf(me)?.ledge, g = ledge?.kind === 'edge' && ledge.geom();
       if (g) aims.set(me, { ledge, x1: g.x1, y: g.y });
     }
     function keepsGoal(me) {
-      const to = me.dest, was = to?.ledge;
-      if (was?.kind !== 'edge' || to.back || !placeGone(me, to)) return false;
-      const aim = aims.get(me), at = aim?.ledge === was ? aim : was, x = at.x1 + to.dx, now = sameLine(was, x, at.y);
-      if (!now || now.byHand) return false;
-      Object.assign(to, { ledge: now, dx: x - now.x1 });
-      return true;
+      const to = aimOf(me), was = to?.ledge;
+      if (was?.kind !== 'edge' || to.back || !placeGone(me, to)) return;
+      const aim = aims.get(me), at = aim?.ledge === was ? aim : was, now = sameLine(was, at.x1 + to.dx, at.y);
+      if (now && (!now.byHand || to === me.anchor)) goesOn(to, now, at.x1);
     }
-    const lostGround = me => groundGone(me) && (!keepsGoal(me) || groundGone(me));
-
-    // Where the edge it stands or walks on isn't told any more, but one of the same window is under its feet (sameLine): it stays on that, and a
-    // walk ends there. True when it did.
-    function keepsLine(me) {
-      const spot = me.moving ? null : me.anchor, was = spot ? spot.ledge : me.along;
-      if (was?.kind !== 'edge' || (spot ? spotPoint(me, spot) : !lostGround(me))) return false;
-      const now = sameLine(was, me.x, me.y);
-      if (!now) return false;
-      if (me.put === was.id) me.put = now.id;
-      const on = { ledge: now, dx: me.x - now.x1 };
-      if (spot) { Object.assign(spot, on); return true; }
-      Object.assign(me, { anchor: { ...on, rest: 'stand' }, dest: null, along: null });
+    // Then what it stands on or moves along, where its feet are. A walk to a place that is gone ends there. `stood`: where that edge was in the
+    // last frame (goAlong).
+    function keepsLine(me, stood) {
+      const { along } = me, spot = me.moving ? null : me.anchor;
+      if (spot?.ledge.kind === 'edge' && !spotPoint(me, spot)) {
+        const now = sameLine(spot.ledge, me.x, me.y);
+        if (now) goesOn(spot, now, me.x - spot.dx);
+      }
+      if (along?.kind !== 'edge') return;
+      if (!along.geom()) {
+        const at = stood?.base === along ? stood : along, now = sameLine(along, me.x, at.y);
+        if (now) along.goOnAs(now, at.x1);
+      }
+      const on = groundGone(me) && along.geom() && sameLine(along, me.x, me.y);
+      if (!on) return;
+      const ledge = along.goesOnAs?.ledge === on ? along.goOnAs(on, along.geom().x1) : on;   // (by the name that its move has)
+      Object.assign(me, { anchor: { ledge, dx: me.x - ledge.geom().x1, rest: 'stand' }, dest: null, along: null });
       run(me, async () => {});
-      return true;
     }
 
     // Whether the floor jumped since the last frame while the screen stayed the same (a Dock that came
@@ -662,7 +673,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (me.held || me.atHome) { me.win = null; return; }
       fallOn(me, now, !options.ride);                          // (a page scrolls under a trip: that is no window coming under it)
-      keepsLine(me);
+      keepsGoal(me);
+      keepsLine(me, was);
+      if (me.idle && me.anchor && !me.moving && !me.sleeping && me.atIt !== me.gen) toNewName(me);   // (in the middle of nothing)
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
       const pt = resting ? spotPoint(me, me.anchor) : null;
       // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
@@ -671,7 +684,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // under something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
       // or is lifted onto it from where it is (fallDown does both), if companions move at all just now.
       const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
-      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || lostGround(me) || offFloor || tooHigh(me)) {
+      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || groundGone(me) || offFloor || tooHigh(me)) {
         const previous = me.anchor || me.dest, up = hang ? null : overTop.placeOn(me);
         if (hang) letGo(me); else me.anchor = null;
         me.y -= me.jump;                                       // (in the middle of a hop)

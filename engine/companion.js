@@ -182,10 +182,10 @@ export function hatAbove(me, own = false) {
   const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)
   return !chosen ? Math.max(hat, high) : hatted === undefined ? hat : Math.max(hatted + hat, high);
 }
-// Where a person put it by hand it may stay, whatever it covers (me.put: that surface's id).
+// Where a person put it by hand it may stay, whatever it covers (me.put: that surface).
 export const fits = (me, ledge, s = spotScale(me, { ledge })) => {
   const room = ledge.geom()?.room;
-  return (room == null || room >= heightOf(me, s) || me.put === ledge.id) && clearsTop(me, ledge, s);
+  return (room == null || room >= heightOf(me, s) || me.put?.id === ledge.id) && clearsTop(me, ledge, s);
 };
 // Whether it would still fit there with something else on its head (the nightcap, before it puts that on).
 export function fitsWearing(me, ledge, head) {
@@ -308,7 +308,7 @@ export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
 // It's at a spot now, and stays there.
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
-  if (baseOf(spot).id !== me.put) me.put = null;
+  if (baseOf(spot).id !== me.put?.id) me.put = null;
   me.moving = me.steady = false; me.dest = null; me.anchor = spot;
   me.s = spotScale(me, spot);
   const pt = spotPoint(me, spot);

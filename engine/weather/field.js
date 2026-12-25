@@ -380,12 +380,13 @@ function topsOf(field, world, surfaces) {
     const { ownerId: owner, x1, x2, y, room } = ledge, win = mayBeTop(ledge) && world.windowList().find(w => w.id === owner);
     if (!win || win.t !== y || win.r <= win.l || win.b <= win.t) continue;
     const piece = { x1, x2, room: Math.min(y - sky, room ?? Infinity) };
-    if (tops.has(owner)) tops.get(owner).pieces.push(piece);
-    else tops.set(owner, { owner, ledge, y, from: ledge.from ?? x1, pieces: [piece], win });
+    const to = ledge.to ?? x2, top = tops.get(owner);          // (where the whole edge ends: its last piece knows)
+    if (top) { top.pieces.push(piece); top.to = Math.max(top.to, to); }
+    else tops.set(owner, { owner, ledge, y, from: ledge.from ?? x1, to, pieces: [piece], win });
   }
   for (const top of tops.values()) {
     top.pieces.sort((a, b) => a.x1 - b.x1);
-    top.x1 = top.pieces[0].x1; top.x2 = top.pieces.at(-1).x2; top.to = Math.max(top.x2, top.ledge.to ?? 0);
+    top.x1 = top.pieces[0].x1; top.x2 = top.pieces.at(-1).x2;
     top.sides = [clamp(top.x1 - top.win.l, 0, 2 * field.S), clamp(top.win.r - top.x2, 0, 2 * field.S)];
   }
   return tops;

@@ -77,6 +77,11 @@ test('the long random run closes windows under whoever walks, and sees a move th
   });
 });
 
+test('the long random run gives lines other names in the middle of moves, and nobody falls or leaps for it', async () => {
+  const lines = [], got = await soak(E, { names: ['clock', 'leprechaun'], moves: ['windup', 'near', 'far', 'rainbowslide'], kinds: ['renamed'], times: 3 }, line => lines.push(line));
+  assert.deepEqual([got.bad, got.cuts >= 12], [0, true], lines.join('\n'));
+});
+
 test('a run nobody cuts short says who loses the ground although nothing closed', async () => {
   const nowhere = { ledge: { id: 'nowhere', kind: 'edge', geom: () => null }, dx: 0, rest: 'stand' };
   const lost = async g => { Object.assign(g.me, { moving: true, dest: nowhere, anchor: null }); try { await wait(300, g); } finally { g.me.moving = false; } };

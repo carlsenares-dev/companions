@@ -180,6 +180,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   }
   const buildsOn = (id, on) => { if (now(id).rev !== on) throw refused('changed', now(id)); };
   const commands = {
+    accessibility_state: () => app.config?.accessibility ?? null,   // (the settings window asks every second)
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
     draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },

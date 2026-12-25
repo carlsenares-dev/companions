@@ -368,7 +368,7 @@ export async function sleep(g, awake, how) {
   // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
   const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
   const own = play ? plays.sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
-  try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; }
+  try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; g.me.nextPicture = Infinity; }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
@@ -416,7 +416,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
     }
   }
   // Waking up: the cap goes up (or it comes back out), a blink, a stretch, and the bed goes away.
-  me.sleeping = false; p.breath = false; me.bob = 0;
+  me.sleeping = false; p.breath = false; me.bob = 0; me.nextPicture = Infinity;
   if (own) await own.wakeUp(g);
   if (nightcap) { p.armR = 'up'; await wait(250, g); p.capDown = false; }
   p.eyes = 'closed'; await wait(300, g);

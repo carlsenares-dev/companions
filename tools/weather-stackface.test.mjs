@@ -224,6 +224,35 @@ test('nobody comes while the pointer is within 30 units of it, nor while the per
   await gets(man, 90 * SECOND);
 });
 
+test('its window is dragged while somebody is on the way with a present, and then it stops: it stays where it is on that window', async () => {
+  for (const [dx, dy] of [[5, 0], [-3, 0], [2, 4]]) {
+    await snowy({ who: ['clawd'], windows: [[200, 1400, TOP, 860]] });
+    const { world } = desk, me = desk.me('clawd');
+    world.place('clawd', 'w0:top', 300);
+    await desk.play(300);
+    const man = await desk.stack(700, [10, 8, 6]);
+    desk.mouse.to({ x: 5, y: 5 });
+    world.place('clawd', 'w0:top', 300);
+    desk.rests('clawd');
+    await desk.until(() => man.gift && me.along, 90 * SECOND);
+    await desk.play(100);
+    let x = 0, y = 0, last = me.x;
+    const looks = async (n, moves) => {
+      for (let k = 0; k < n; k++) {
+        if (moves) { x += dx; y += dy; desk.let([[200 + x, 1400 + x, TOP + y, 860 + y]]); }
+        await world.frame(16);
+        assert.ok(Math.abs(me.x - x - last) < 12 && me.y === TOP + y, `dragged by ${x}, ${y}: from ${last} to ${me.x - x}, ${me.y - y}`);
+        last = me.x - x;
+      }
+    };
+    await looks(12, true);
+    assert.ok(me.moving, 'still on its way');
+    desk.mouse.to({ x: man.x + 30, y: man.y - 60 });
+    await looks(60, false);
+    assert.deepEqual([man.gift, me.moving, me.anchor?.ledge.ownerId], [null, false, 'w0']);
+  }
+});
+
 test('taken apart, what it was given falls beside it, is gone in a while, and it gets nothing more', async () => {
   const man = await due();
   await gets(man);

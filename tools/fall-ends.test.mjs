@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { design, startLive } from './live-runtime.mjs';
 import { discoverLedges, FLOOR } from '../engine/world.js';
 import { fallDown, travelTo } from '../engine/travel.js';
+import { applyRest } from '../engine/companion.js';
 import { ownTravel } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 
@@ -172,6 +173,32 @@ test('snowman, sled: the window he slides down to is closed on his way there: he
     assert.ok(rests() && ['high', 'below', 'floor'].includes(on()) && me.alpha === 1 && runtime.inspect.cast.includes(me), `closed after ${gone} frames: on ${on()}`);
   });
 });
+
+test('unicorn, rainbowchute: the window it slides down to is closed: it never leaps aside to what is there now', async () => {
+  for (let gone = 50; gone < 76; gone += 2) await above('unicorn', 'rainbowchute', [{ ...GOAL, l: 850, t: 520, r: 1180, b: 700 }, { id: 'below', z: 1, l: 60, t: 700, r: 840, b: 790 }], async ({ me, runtime, put, frames, rests, on }) => {
+    runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'goal:top'), dx: 200, rest: 'stand' }, g, 'rainbowchute'));
+    await frames(gone);
+    put(GOAL, true);
+    await frames(5);
+    await frames(900, () => {}, rests);
+    assert.ok(['high', 'below', 'floor'].includes(on()) && me.alpha === 1, `closed after ${gone} frames: on ${on()}`);
+  });
+});
+
+// Getting up takes a moment, and its window may be dragged off just then.
+for (const rest of ['sit', 'lounge']) test(`clawd, at rest (${rest}), sets out just as its window is dragged: it goes along while it gets up`, () => above('clawd', 'parachute', [], async ({ me, runtime, put, step, rests }) => {
+  Object.assign(me.anchor, { rest }); applyRest(me, me.anchor);
+  await step(9);
+  const off = me.x - HIGH.l;
+  runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'high:top'), dx: off + 50, rest: 'stand' }, g, 'walk'));
+  for (let k = 1; k <= 5; k++) {
+    put({ ...HIGH, l: HIGH.l + 14 * k, r: HIGH.r + 14 * k, t: HIGH.t + 6 * k, b: HIGH.b + 6 * k });
+    await step();
+    assert.ok(me.moving && Math.abs(me.x - HIGH.l - 14 * k - off) <= 1 && me.y === HIGH.t + 6 * k, `in frame ${k} it is ${me.x - HIGH.l - 14 * k - off}, ${me.y - HIGH.t - 6 * k} off`);
+  }
+  await step(200);
+  assert.ok(rests() && me.y === HIGH.t + 30);
+}));
 
 // A bar that hides itself (a Dock, a taskbar), as a host sees it on its way up and down: every third frame or so.
 const FLOOR_Y = 798, bar = t => ({ surfaces: t ? [{ id: 'dock:top', ownerId: 'dock', kind: 'bar', x1: 300, x2: 900, y: t, weight: 0 }] : [], occluders: t ? [{ id: 'dock', z: 9, l: 300, t, r: 900, b: 800 }] : [] });

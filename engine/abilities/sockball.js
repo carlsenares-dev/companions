@@ -7,6 +7,7 @@
 import { env, wait, clamp } from '../core.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
+import { changesBy, setTo } from '../changes.js';
 import * as fx from '../particles.js';
 import { drawCopy } from './superposition.js';
 import { wear } from './inchworm.js';
@@ -15,6 +16,7 @@ const ROLL = ['roll1', 'roll2', 'ball'];
 const BREATH = 3400;                   // ms, in and out
 const DREAM = 9000, SHOWN = 4200;      // ms from one dream to the next, and how long it lasts
 const CLOUD = [10, 14, 18, 20, 20, 22, 22, 22, 20, 20, 16, 10];   // how wide each row of the cloud is (cells of two small pixels)
+const breathes = now => Math.sin(now * 2 * Math.PI / BREATH) > 0.2;
 const dreams = new WeakMap();
 
 // The dream: two dots going up to a cloud, and in it the pair.
@@ -34,6 +36,7 @@ function dreamProp(me) {
       drawCopy(me, now, { x: Math.round(x) - side * 8 * u, y: Math.round(y - 5 * u - hop(k)), s: u, alpha: fade, pose: { variant: null, eyes: 'closed' }, shape: { ...me.shapes.normal, view: 'front', face: side } });
     }
   } };
+  changesBy(D, now => setTo(t => (t % DREAM < SHOWN ? t : breathes(t)), now));
   props.add(D);
   return D;
 }
@@ -57,7 +60,7 @@ export default {
     sleeping(me, now) {
       const { bw, bh, leg } = me.shapes.ball, dream = dreams.get(me), at = now % DREAM;
       me.pose.variant = 'ball';
-      me.shape = { bw, bh: bh + (Math.sin(now * 2 * Math.PI / BREATH) > 0.2 ? 1 : 0), leg };
+      me.shape = { bw, bh: bh + (breathes(now) ? 1 : 0), leg };
       me.target = { ...me.shape, view: me.view, face: me.face };
       if (dream) dream.t = at < SHOWN ? at / SHOWN : 0;
     },

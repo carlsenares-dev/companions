@@ -93,7 +93,32 @@ export const overIn = ({ x, y, width, height }) => !!current.over?.some(w => ove
 // The handle of a surface.
 export function ledgeOf(g) {
   const { id } = g;
-  return Object.assign(handleOf(handles, id, () => ({ geom: () => geometry.get(id) || null })), g);
+  return Object.assign(handleOf(handles, id, () => makeLedge(id)), g);
+}
+function makeLedge(id) {
+  const ledge = {
+    geom() {
+      const g = geometry.get(id), on = ledge.goesOnAs;
+      if (g && on) Object.assign(ledge, { goesOnAs: null, id });   // (its old name is back)
+      if (g || !on) return g || null;
+      const now = on.ledge.geom();
+      return now && { ...now, x1: now.x1 + on.by };
+    },
+    // Its line is told by another name now (sameLine): whoever is in the middle of a move that has this handle keeps it, and it says where the
+    // new one is, until the move is over (newName). `x1`: where the line began by its old name. It goes on from there, so that what is so
+    // far from its x1 stays where it is, whoever worked that out.
+    goOnAs(now, x1) {
+      now.goesOnAs = null;
+      return Object.assign(ledge, now, { geom, goOnAs, goesOnAs: { ledge: now, by: x1 - now.x1 }, x1 });
+    },
+  };
+  const { geom, goOnAs } = ledge;
+  return ledge;
+}
+// The same spot on the handle that its line has now.
+export function newName(spot) {
+  const on = spot.ledge.geom() && spot.ledge.goesOnAs;
+  return on ? newName({ ...spot, ledge: on.ledge, dx: spot.dx + on.by }) : spot;
 }
 // `again: false`: as the last refreshWorld() found them (in the frame loop, which has just had the world look).
 // A host can offer surfaces where a companion covers something (`byHand`: a line of an app with text right above it). Nobody goes

@@ -3,8 +3,9 @@
 // (seen-canvas.mjs). Import it before the engine.
 //
 //   const seen = await watch({ designs: { bit }, asleep: ['bit'], awake: [], seconds: 60 });
-//   seen.frames: [{ t, level, why, props, parts }]   parts: a Map of who looks another than in the picture before to how
-//                                                    (differ in seen-canvas.mjs): a prop, 'body', 'z' (over sleepers) or 'effects'
+//   seen.frames: [{ t, level, why, props, says, parts }]   says: the `redraw` of each prop then. parts: a Map of who looks another than in
+//                                                    the picture before to how (differ in seen-canvas.mjs): a prop, 'body', 'z' (over
+//                                                    sleepers) or 'effects'
 //
 // steady: draws 30 a second whatever is on screen, to see when a picture really changes. (level and why are still the app's.)
 // night: from lying down to having got up again, with `seconds` of sleep.
@@ -119,7 +120,7 @@ export async function watch({ designs, asleep = [], awake = [], life = false, se
     runtime.on('frame', now => {
       drawnAt = now;
       const after = apart(canvas.ctx.list);
-      if (frames) frames.push({ t: now, ...plan, props: [...stage.props].filter(p => p !== last), parts: changes(before, after), asleep: runtime.inspect.cast.filter(me => me.sleeping).length });
+      if (frames) frames.push({ t: now, ...plan, props: [...stage.props].filter(p => p !== last), says: new Map([...stage.props].map(p => [p, p.redraw])), parts: changes(before, after), asleep: runtime.inspect.cast.filter(me => me.sleeping).length });
       before = after;
       look?.(now, canvas.ctx.list, runtime.inspect.cast);
     });
@@ -154,18 +155,31 @@ export async function watch({ designs, asleep = [], awake = [], life = false, se
 }
 
 // Where things with a `redraw` change more than they say, while the app goes by a resting level: one that is still, at all
-// (nobody's body does either: it isn't that they move with it), any other as often in a second as the calm level draws.
-const OFTEN = RATES.mains.calm;
+// (nobody's body does either: it isn't that they move with it), any other as often in a second as the calm level draws;
+// one that says when it looks another next (changesBy in engine/changes.js) so often in a row, however slowly.
+const OFTEN = RATES.mains.calm, SETTLED = 150;
 export function late(frames) {
   const out = [], times = new Map();
   for (const [i, f] of frames.entries()) for (const part of f.parts.keys()) {
-    if (!part.redraw || !frames[i - 1]?.props.includes(part) || (f.level !== 'still' && f.level !== 'calm')) continue;
-    if (part.redraw === 'still') { if (!f.parts.has('body')) out.push({ t: f.t, part, level: f.level }); continue; }
-    const lately = [...(times.get(part) ?? []).filter(t => f.t - t < 1000), f.t];
-    times.set(part, lately);
+    const says = f.says.get(part), tells = Boolean(part.picture), key = tells ? part.kind : part;
+    if (!says || !frames[i - 1]?.props.includes(part)) continue;
+    if (f.level !== 'still' && f.level !== 'calm') { if (tells) times.delete(key); continue; }
+    if (says === 'still') { if (!f.parts.has('body')) out.push({ t: f.t, part, level: f.level }); continue; }
+    const lately = [...(times.get(key) ?? []).filter(t => tells || f.t - t < 1000), f.t];
+    times.set(key, lately);
     if (lately.length >= OFTEN) out.push({ t: f.t, part, level: f.level });
   }
   return out;
+}
+
+// The frames that came sooner than a calm one would and showed nothing new but the z's, though nothing had just changed either
+// (then it is drawn on for a moment: SETTLE_MS in desktop/app/pacing.js).
+export function forNothing(frames) {
+  let changed = -Infinity;
+  return frames.filter((f, i) => {
+    if ([...f.parts.keys()].some(part => part !== 'z')) { changed = f.t; return false; }
+    return i > 0 && f.t - frames[i - 1].t < 750 / OFTEN && f.t - changed > SETTLED;
+  });
 }
 
 // What one companion has with it that says less than it shows, in a night from lying down to getting up and a while of doing

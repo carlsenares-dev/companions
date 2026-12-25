@@ -50,8 +50,9 @@ import { goesUpright, wayFor } from './ways-seen.js';
 // enough to tell where a round ends, and short enough to wait for the next.)
 export const REST = 700;
 const BUG = 30, HURRY = 0.25;                                  // of its pixels beside it: what a bug needs to turn up (spawnPest). And how much of the usual time it takes for that here
-const HIGH = [4, 22], CLEAR = 4;                               // how far up those go, in its pixels, and what stays free above it
-const SWINGS = { beeline: 6 };                                 // the ways that go that far past both ends to the side, in its pixels
+const HIGH = [4, 22], CLEAR = 4, SWAYS = 4;                     // how far up those go, in its pixels, what stays free above it, and how far from the ends they are up there: some sway
+const SWINGS = { beeline: 6 };                                 // the ways that swing that far past where they begin and end, in its pixels
+const STEP = 8;                                                // so little aside, in its pixels, isn't flown: it drifts there, seen from the front (SHORT in waft.js and starfloat.js)
 const SEEN = 4, SHARE = 0.25;                                  // the room there is ahead for a picture to begin with: so many of its pixels of a walk, or that much of the way there and back
 const LOOKS = 1500, ENOUGH = 0.25;                             // ms a flight gets to show a picture, and how much of it has to show them, before it's tried the other way
 
@@ -173,13 +174,17 @@ const ROUND = {
   },
 
   async fly(g, play, at, goesOn) {
-    const c = g.me, way = wayOf(c, play), ground = FLOOR.geom().y, [left, right] = ends(c), past = (SWINGS[way] ?? 0) * c.s;
+    const c = g.me, way = wayOf(c, play), ground = FLOOR.geom().y, [x1, x2] = ends(c), past = (SWINGS[way] ?? 0) * c.s, left = x1 + past, right = x2 - past;
     if (!way) return 'unseen';
     const high = highest(c, play, at);
-    if (high < (at.up ? HIGH[0] : 0) || (!at.up && right - left - 2 * past < c.s)) return 'room';
-    const there = () => (at.way > 0 ? right - past : left + past), ahead = Math.abs(there() - c.x);
-    if (ahead < 1 || (!at.up && tooNear(c, ahead, (right - left) * SHARE))) at.way = -at.way;
-    const spot = !at.up ? onFloor(there()) : ground - c.y > 2 ? onFloor(c.x) : airSpot(c, c.x, ground - high * c.s);
+    if (high < (at.up ? HIGH[0] : 0) || (!at.up && right - left < c.s)) return 'room';
+    // One that is nearer to an end than it can begin there goes that little way first. The pictures begin with that already.
+    const begin = clamp(c.x, left, right), first = !at.up && Math.abs(begin - c.x) > c.s / 2;
+    // The last step can't be seen from the side. (Never more than half of the way: from there it's no nearer to the other end.)
+    const there = () => (at.way > 0 ? right : left), ahead = Math.abs(there() - c.x), step = play.view === 'side' ? Math.min(STEP * c.s, (right - left) / 2) : 1;
+    if (first) at.way = Math.sign(begin - c.x); else if (!at.up && (ahead <= step || tooNear(c, ahead, (right - left) * SHARE))) at.way = -at.way;
+    const over = clamp(c.x, Math.min(x1 + SWAYS * c.s, (x1 + x2) / 2), Math.max(x2 - SWAYS * c.s, (x1 + x2) / 2));
+    const spot = first ? onFloor(begin) : !at.up ? onFloor(there()) : ground - c.y > 2 ? onFloor(over) : airSpot(c, over, ground - high * c.s);
     if (goesOn) { atOnce(g); if (!at.up) turned(c, c.view, at.way); }
     c.playFrom ??= { ms: at.flew };
     const from = c.playFrom.ms ?? startOf(play, c.playFrom), until = clockNow() + LOOKS, shown = watch(c, play);
@@ -188,9 +193,10 @@ const ROUND = {
       c.anchor = null;
     } finally {
       const { on, all, ms } = shown();
-      at.flown.push([on, all]);
+      if (!first) at.flown.push([on, all]);
       at.flew = (from + ms) % roundMs(play);
     }
+    if (first) return;
     if (!at.up) at.way = -at.way;
     if (at.enough || !plays(c, play)) return;
     // Whether its pictures can be seen this way. Straight up and down that takes both: down one can look otherwise than up.

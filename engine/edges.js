@@ -58,7 +58,8 @@ export function piecesUnder(ledge, l, r) {
   return g ? [...geometry.values()].filter(q => edgeOf(q) === edgeOf(g) && q.x1 < r && q.x2 > l).map(ledgeOf) : [ledge];
 }
 // A surface for a move along it: its x1 stays where it is on the edge, so what is so far from there now is so all the way, whichever piece it is
-// on, and its x2 is where the whole edge ends. pieceAt(x) is the surface itself, the piece of it that is at x now.
+// on, and its x2 is where the whole edge ends. pieceAt(x) is the surface itself, the piece of it that is at x now. (One that has another
+// name now goes on as that does: goOnAs in world.js.)
 export function alongEdge(ledge) {
   const g = ledge !== FLOOR && geometry.get(ledge.id);
   if (!g || ledge.pieceAt) return ledge;
@@ -66,8 +67,8 @@ export function alongEdge(ledge) {
   return Object.assign(Object.create(ledge), {
     geom() {
       const now = pieceAt(edge, env.W);
-      return now && { ...(geometry.get(ledge.id) ?? now), x1: beginOf(now) + off, x2: now.x2 };
+      return !now ? ledge.geom() : { ...(geometry.get(ledge.id) ?? now), x1: beginOf(now) + off, x2: now.x2 };
     },
-    pieceAt: x => ledgeOf(pieceAt(edge, x)),
+    pieceAt(x) { const now = pieceAt(edge, x); return now ? ledgeOf(now) : ledge; },
   });
 }

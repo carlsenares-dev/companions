@@ -12,7 +12,8 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { clockNow } from '../engine/clock.js';
 import * as fx from '../engine/particles.js';
 import { props } from '../engine/stage.js';
-import { discoverLedges } from '../engine/world.js';
+import { arrive, marginOn } from '../engine/companion.js';
+import { FLOOR, discoverLedges } from '../engine/world.js';
 import { layPlays } from '../engine/lay-plays.js';
 import { build } from '../maker/plans/free.js';
 import { REST } from '../maker/stage-loop.js';
@@ -245,7 +246,7 @@ test('... and a walk goes on in the direction it had, also at the end of the flo
     await shown(put(animated(design('bit'), ['walk', { change: play => dotted(play, n) }])));
     await step(20);
     const { x, face: now } = seen.at(-1);
-    if (x > fit().floor.x1 + 70 && x < fit().floor.x2 - 70) assert.equal(now, face, `${n}`);
+    if (x > fit().floor.x1 + 90 && x < fit().floor.x2 - 90) assert.equal(now, face, `${n}`);
   }
   assert.ok(new Set(seen.filter(f => f.look !== null).map(f => f.face)).size === 2, 'and it still turned at the ends');
 });
@@ -501,6 +502,76 @@ for (const [what, having] of KINDS.filter(([what]) => what === 'flying aside' ||
       assert.equal(Math.sign(fresh.at(-1).x - fresh[0].x), way, `${n}: it goes where it looks`);
     }
     assert.ok(others > 3, `${others} of them went the other way`);
+  });
+}
+
+// A bee swings out to both sides of where she begins and ends a flight, so she can't do that at the very end of the floor. (far: from
+// there, in her pixels.)
+for (const [end, side] of [['left', 1], ['right', -1]]) {
+  test(`flying, a bee at the ${end} end of the floor: she stays in the picture, and nothing of her way is left out`, async t => {
+    const having = n => animated(design('bee'), ['fly', { view: 'side', way: 'still', change: five(n) }]);
+    for (const size of SIZES) for (const far of [0, 3, 5.1]) await t.test(`${size.join('x')}, ${far} from it`, async t => {
+      const { loop, seen, step, put, shown, until, me, fit } = await staged(t, having(0), size), c = me(), { floor } = fit();
+      const x = (side > 0 ? floor.x1 : floor.x2) + side * (marginOn(c, floor, c.s) + far * c.s);
+      arrive(c, { ledge: FLOOR, dx: x - floor.x1, rest: 'stand' });
+      await step(2);
+      assert.equal(await loop(MY), 'played');
+      near(seen.find(f => f.look !== null).x, x, 1.5 * c.s, 'she begins where she stood');
+      await step(250);
+      assert.ok(new Set(seen.map(f => f.face)).size === 2 && stretches(seen, f => f.x > (floor.x1 + floor.x2) / 2).length > 2, 'there and back');
+      inside(seen, size);
+      // Newer designs, while she is at that end again.
+      for (let n = 1; n <= 12; n++) {
+        await until(() => side * (seen.at(-1).x - x) < (12 - far) * c.s, 400);
+        await step(n % 4);
+        const last = seen.at(-1);
+        seen.length = 0;
+        await shown(put(having(n), { id: MY, picture: CHANGED }));
+        await step(35);
+        inside(seen, size);
+        const fresh = seen.filter(f => f.me !== last.me).slice(0, 8);
+        assert.deepEqual([new Set(fresh.map(f => f.look)), new Set(fresh.map(f => f.face)).size], [new Set([CHANGED]), 1], `${n}: with its picture at once, and it looks where it goes`);
+        near(fresh[0].x, last.x, 5 * c.s, `${n}: where it was`);
+      }
+    });
+  });
+}
+
+// Those that go straight up sway on the way, some of them further than they stand from the edge of the picture.
+for (const [who, d] of flights.filter(([, , upright]) => upright)) {
+  test(`flying up and down, ${who}: from the very ends of the floor, too, it stays in the picture`, async t => {
+    for (const size of SIZES) for (const side of [1, -1]) await t.test(`${size.join('x')}, ${side > 0 ? 'left' : 'right'}`, async t => {
+      const { loop, seen, step, me, fit } = await staged(t, d, size), c = me(), { floor } = fit(), x = (side > 0 ? floor.x1 : floor.x2) + side * marginOn(c, floor, c.s);
+      arrive(c, { ledge: FLOOR, dx: x - floor.x1, rest: 'stand' });
+      await step(2);
+      assert.equal(await loop(MY), 'played');
+      await step(500);
+      assert.ok(Math.max(...seen.map(f => f.up)) >= 4, 'it flies');
+      inside(seen, size);
+    });
+  });
+}
+
+// So little of its way is left that it would drift there, facing you and without a picture: it turns back instead.
+for (const [what, having] of KINDS.filter(([what]) => what === 'flying aside' || what === 'swimming')) {
+  test(`${what}: a newer design that comes just before the end of its way has a picture at once, too`, async t => {
+    const { loop, seen, put, shown, step, until, me, fit } = await staged(t, having(0)), { floor } = fit(), ends = new Set();
+    assert.equal(await loop(MY), 'played');
+    const left = ({ me: c, x, face }) => (face > 0 ? floor.x2 - x : x - floor.x1) / c.s - marginOn(c, floor, c.s) / c.s;
+    for (let n = 1; n <= 12; n++) {
+      const near = 1 + n % 7;
+      assert.ok(await until(() => { const f = seen.at(-1); return f?.look !== null && left(f) > 0.3 && left(f) < near; }, 900), `${n}: it gets there`);
+      const { me: old, face } = seen.at(-1);
+      ends.add(face);
+      seen.length = 0;
+      await shown(put(having(n)));
+      await step(12);
+      const fresh = seen.filter(f => f.me !== old);
+      assert.ok(fresh.length >= 10 && fresh.every(f => f.look !== null), `${n}, ${near} before the end: ${fresh.map(f => f.look)}`);
+      assert.ok(me().s === old.s);
+      await step(60);
+    }
+    assert.equal(ends.size, 2, 'at both ends');
   });
 }
 

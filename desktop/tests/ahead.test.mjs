@@ -3,6 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAhead, LAG, SETTLES, STOPS } from '../app/ahead.js';
+import { env } from '../../engine/core.js';
+import * as engineWorld from '../../engine/world.js';
+import { createField, setBottom, sync } from '../../engine/weather/field.js';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
+import { edgesOf } from '../../tools/lib/cut-edges.mjs';
 
 const W = 1500, LOOK = 1000 / 60;
 const win = (l, t, r, b, id = 'win:1') => ({ id, z: 2, l, t, r, b });
@@ -60,6 +65,40 @@ test('an edge in pieces: its own ends go, those at a camera notch and at the sid
   assert.deepEqual([on.surfaces[0].x1, on.surfaces[0].from], [-6 + 1.5 * LAG, undefined]);
   const { world: off } = told([1000, at(-60)], [1020, at(-90)]);
   assert.deepEqual(off.surfaces.map(s => s.id), ['win:1:top', 'win:1:1:top'], 'nothing is left on the other side of it');
+});
+
+test('an edge whose end goes past the notch ends there on the piece before it', () => {
+  const at = r => world([win(100, 50, r, 300)], [
+    { id: 'win:1:top', ownerId: 'win:1', kind: 'edge', x1: 104, x2: 700, y: 50, inside: true },
+    { id: 'win:1:1:top', ownerId: 'win:1', kind: 'edge', x1: 800, x2: r - 4, y: 50, from: 104, edge: 'win:1:top', inside: true }]);
+  for (const [first, second, ends] of [[840, 830, [[104, 700], [800, 826 - LAG / 2]]], [820, 810, [[104, 700]]], [900, 810, [[104, 806 - 4.5 * LAG]]]]) {
+    const { world: w } = told([1000, at(first)], [1020, at(second)]);
+    assert.deepEqual(w.surfaces.map(s => [s.x1, s.x2]), ends, `from ${first} to ${second}`);
+  }
+});
+
+test('the snow on a window keeps its place while that is dragged along under a camera notch and out over the sides', () => {
+  const NOTCH = [660, 33, 850], WIDE = 1512, HIGH = 900, S = 5;
+  for (const [l, r] of [[300, 1300], [300, 800], [60, 1460]]) for (const pace of [-22, -14, -8, 8, 14, 22]) {
+    const ahead = createAhead(2), at = x => ({ viewport: { width: WIDE, height: HIGH, dpr: 2 }, ceiling: 33, floor: { x1: 0, x2: WIDE, y: HIGH - 6, z: 2, weight: 1.2 },
+      surfaces: edgesOf({ id: 'win:a', l: l + x, t: 200, r: r + x }, { W: WIDE, notch: NOTCH }), occluders: [{ id: 'win:a', z: 1, l: Math.max(0, l + x), t: 200, r: Math.min(WIDE, r + x), b: 700 }] });
+    let snap = at(0), now = 100;
+    Object.assign(env, { S, W: WIDE, H: HIGH });
+    engineWorld.initWorld({ snapshot: () => snap });
+    const field = createField(SNOW_WEATHER, S, WIDE, HIGH, Date.UTC(2026, 11, 22));
+    setBottom(field, true);
+    sync(field, engineWorld, now, false);
+    // Where the heap's columns begin, from where the window's edge does.
+    const place = () => { const heap = field.heaps.get('win:a'), [first] = snap.surfaces.filter(s => s.ownerId === 'win:a').sort((a, b) => a.x1 - b.x1); return heap.x0 - heap.first * S - (first.from ?? first.x1); };
+    const from = place();
+    for (let x = pace; Math.abs(x) < 1500; x += pace) {
+      snap = ahead(at(x), now += 16).world;
+      if (!snap.surfaces.some(s => s.ownerId === 'win:a')) break;
+      engineWorld.refreshWorld();
+      sync(field, engineWorld, now, false);
+      assert.ok(Math.abs(place() - from) <= 1, `${l} to ${r}, ${pace} px a look, at ${x}: ${place() - from} px off its place`);
+    }
+  }
 });
 
 test('where it goes out over a side of the screen its edge ends there, and says how far it goes on', () => {

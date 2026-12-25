@@ -6,6 +6,7 @@
 
 import { env, rand, hash, animate, easeOut } from '../core.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import * as fx from '../particles.js';
 import { coinPx } from './goldcoin.js';
 import { SPARKS } from './gilded.js';
@@ -23,19 +24,26 @@ export function heapProp(owner, ledge, x, s) {
   const q = ledge.geom();
   const { bw, bh } = owner.shapes.normal, half = Math.max(HALF, Math.round(bw * 0.9 - 5)), high = Math.max(HIGH, Math.round(bh * 0.35));
   const heap = { kind: 'coinHeap', redraw: 'drift', half, high, owner, ledge, dx: q ? x - q.x1 : 0, x, y: q ? q.y : owner.y, s, level: 0, alpha: 1, seed: Math.floor(rand(1, 999)) };
+  const rows = () => Math.round(heap.high * heap.level), wide = r => Math.round(heap.half * (0.45 + 0.55 * heap.level) * Math.sqrt(1 - (r / rows()) ** 2));
+  const glints = (c, r, now) => hash(c + 40, r + Math.floor(now / 130) * 3, heap.seed) < 0.012;
   heap.draw = now => {
-    const h = Math.round(heap.high * heap.level), half = heap.half * (0.45 + 0.55 * heap.level), ctx = env.ctx;
+    const h = rows(), ctx = env.ctx;
     if (h <= 0) return;
-    const X = Math.round(heap.x - s / 2), Y = Math.round(heap.y), k = Math.floor(now / 130);
+    const X = Math.round(heap.x - s / 2), Y = Math.round(heap.y);
     for (let r = 0; r < h; r++) {                        // r rows up from the ground
-      const w = Math.round(half * Math.sqrt(1 - (r / h) ** 2));
+      const w = wide(r);
       for (let c = -w; c <= w; c++) {
-        const edge = Math.abs(c) >= w - (r < h - 1 ? 0 : 1), glint = hash(c + 40, r + k * 3, heap.seed) < 0.012;
-        ctx.fillStyle = glint ? '#FFFFFF' : r === 0 ? DEEP : edge ? SHADE : COIN[(((c + 2 * r) % 4) + 4) % 4];
+        const edge = Math.abs(c) >= w - (r < h - 1 ? 0 : 1);
+        ctx.fillStyle = glints(c, r, now) ? '#FFFFFF' : r === 0 ? DEEP : edge ? SHADE : COIN[(((c + 2 * r) % 4) + 4) % 4];
         ctx.fillRect(X + c * s, Y - (r + 1) * s, s, s);
       }
     }
   };
+  changesBy(heap, now => {
+    let shine = '';
+    for (let r = 0; r < rows(); r++) for (let c = -wide(r); c <= wide(r); c++) if (glints(c, r, now)) shine += `${c},${r} `;
+    return shine;
+  });
   props.add(heap);
   return heap;
 }

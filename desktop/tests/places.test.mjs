@@ -34,6 +34,7 @@ test('where companions go, with and without the permission', { timeout: 120000 }
     [STRINGS.placeIconsMac, true], [STRINGS.placeDock, true], [STRINGS.placeApps, true], [STRINGS.placeByHand, true],
     ['Mail', true], [STRINGS.itsPages, true], ['Chat', false],
   ]);
+  await sleep(1300);                                           // (it has asked for the permission once more)
   for (const key of ['pages:com.example.mail', 'app:com.example.chat', 'place:byHand']) await click(key);
   await sleep(300);
   assert.deepEqual([kept.store[APPS_PAGES_OFF], kept.store[APPS_PAGES], kept.store[PLACES.byHand]], ['["com.example.mail"]', '["com.example.chat"]', 'false']);

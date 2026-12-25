@@ -97,12 +97,14 @@ export function createAhead(dpr = 1) {
 // The surfaces with those on windows that go somewhere gone there, too: a window's top edge (or its pieces, engine/edges.js) as its two sides go, what
 // is inside a window as its left side does. An end that isn't the window's own stays: the screen's side, or a camera notch between two pieces.
 function along(surfaces, moves, width) {
-  const lasts = new Map(surfaces.map(s => [s.edge ?? s.id, s.id]));                         // edge -> its last piece
+  const lasts = new Map(surfaces.map(s => [s.edge ?? s.id, s]));                            // edge -> its last piece
   return surfaces.flatMap(s => {
     const move = moves.get(s.ownerId);
     if (!move) return [s];
     const { goes } = move, edge = s.y === move.top, from = (s.from ?? s.x1) + goes.l, to = (s.to ?? s.x2) + (edge ? goes.r : goes.l);
-    const last = lasts.get(s.edge ?? s.id) === s.id, x1 = Math.max(from, s.from == null ? 0 : s.x1), x2 = last ? Math.min(to, s.to == null ? width : s.x2) : s.x2;
+    // (Where the window ends may be on the piece before the last one by then.)
+    const end = lasts.get(s.edge ?? s.id), last = end === s, ends = (end.to ?? end.x2) + (edge ? goes.r : goes.l);
+    const x1 = Math.max(from, s.from == null ? 0 : s.x1), x2 = last ? Math.min(to, s.to == null ? width : s.x2) : Math.min(s.x2, ends);
     if (x2 <= x1) return [];
     const { pill } = s;
     return [{ ...s, x1, x2, y: s.y + goes.t, ...(goes.t && { told: s.y }), from: from < x1 ? from : undefined, to: to > x2 && (last || s.to != null) ? to : undefined,

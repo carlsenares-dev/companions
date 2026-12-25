@@ -49,9 +49,12 @@ export async function drifting(g, q, ms = 700) {
   giveBack(q);
 }
 
+// What its glass would show at a time that comes, as a text.
+export const waxAt = (q, now) => Object.values(drawn({ ...q, blobs: q.blobs.map(b => ({ ...b })) }, now)).join('');
+
 // The letters of its glass, read as it's drawn.
-function drawn(q) {
-  const { me } = q, now = clockNow(), own = drift(now), ease = 1 - Math.exp(-Math.min(400, now - q.at) / q.ms);
+function drawn(q, now = clockNow()) {
+  const { me } = q, own = drift(now), ease = 1 - Math.exp(-Math.min(400, now - q.at) / q.ms);
   q.at = now;
   for (let i = 0; i < Math.max(own.length, q.more ?? 0); i++) {
     const to = q.aim(own[i], i, now) || own[i], b = q.blobs[i] ??= { ...to };
