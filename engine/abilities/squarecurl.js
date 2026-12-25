@@ -11,9 +11,9 @@ import { asLine, corners, headOver, into, spot, turnedNow } from './snakeline.js
 const MS = 105;                  // a square
 const EACH = 420;                // how long the light stays in one
 // Where its squares lie then, from its tail to its head (its pixels from its feet; the one behind its head is under it),
-// and the way round to there: down to the ground (from the top of it, at `x`), and up and over.
+// and the way round to there.
 const LIES = [[-3.5, -1.5], [0.5, -1.5], [4.5, -1.5], [4.5, -5.5], [4.5, -9.5], [0.5, -9.5], [-1.5, -5.5]];
-const ROUND = x => [[x, -9.5], [x, -1.5], [4.5, -1.5], [4.5, -9.5], [0.5, -9.5]];
+const ROUND = [[-7.5, -9.5], [-7.5, -1.5], [4.5, -1.5], [4.5, -9.5], [0.5, -9.5]];
 const WAVE = ['a', 'b', 'c', 'd', 'e', 'd', 'c', 'b'];
 
 function lie(me) {
@@ -46,9 +46,8 @@ export default {
       p.eyes = 'down'; await wait(420, g);
       p.eyes = 'closed'; await wait(300, g);
       if (me.anchor) await round(g, null, async (line, here) => {
-        // (Two squares on it goes down, so that its head is on the ground before its tail leaves it.)
-        const at = ([x, y]) => spot(here, x, y, s), [x0, x1] = turnedNow(me) ? [-1.5, -7.5] : [2.5, -3.5];
-        await line.go(g, [...corners([[x0, -9.5], ...ROUND(x1)].map(at), s), at(LIES.at(-1))], MS);
+        const at = ([x, y]) => spot(here, x, y, s);
+        await line.go(g, [...corners([at([turnedNow(me) ? -1.5 : 2.5, -9.5]), ...ROUND.map(at)], s), at(LIES.at(-1))], MS);
         line.eyes = 'down'; await wait(260, g);
       });
       lie(me);

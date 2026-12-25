@@ -12,8 +12,8 @@
 //! web engines' windows (Firefox, Thunderbird, old MSHTML views) not at all.
 //!
 //! Web pages (Chromium's: Chrome, Edge, Electron, CEF, WebView2) are told apart before any UI
-//! Automation call (`controls::Web`) and read until the user switches that program's page off:
-//! only while its window is the one in front, only its visible part, on change and at
+//! Automation call (`controls::Web`) and never read, unless the user switched that program's page
+//! on: then only while its window is the one in front, only its visible part, on change and at
 //! most once a second, never while it scrolls (`page.rs`, `spots::page_step`). Its spots are kept
 //! apart (`Found::pages`), so they are gone from the very next snapshot when the window goes
 //! behind another or the page is switched off; no call goes into the page from then on.
@@ -26,7 +26,7 @@
 //! - `uia.rs`: the automation object, elements as cached, visible lines, programs.
 //! - `controls.rs`: what each control is for the shared rules (`spots::window_spots`: fields and
 //!   every other free edge); a browser's own controls; web content.
-//! - `page.rs`: a web page's visible part, while it is on.
+//! - `page.rs`: a web page's visible part, when switched on.
 //! - `icons.rs`: desktop icons. `taskbar.rs`: the taskbar's search box.
 //! - `exe_icon.rs`: a program's own icon, for the settings window's list of apps.
 //! - `start_menu.rs`: the installed apps and their icons, for the settings window. (Nothing of the finder's.)
@@ -1154,7 +1154,7 @@ mod tests {
     }
 
     #[test]
-    fn a_page_shows_only_while_it_is_on_and_its_window_is_in_front() {
+    fn a_page_shows_only_while_switched_on_and_its_window_is_in_front() {
         let win = |id: u64, z: u32, left: i32| AppWindow { id, pid: id as u32, owner: "x.exe".into(), class: String::new(), bounds: Rect::new(left, 0, left + 800, 600), z };
         // Chrome (window 1): its address bar alone, or with its page read the address bar and a
         // picture on the page. Discord (window 2): only its page.
@@ -1169,9 +1169,9 @@ mod tests {
         // Discord moved since it was read: its spots move with it.
         let snapshot = Snapshot { windows: vec![win(2, 2, 100), win(1, 1, 0)], ..Snapshot::default() };
         let ids = |front: Option<u64>, rules: &SpotRules| placed(&found, &snapshot, front, rules).into_iter().map(|s| (s.id, s.x1)).collect::<Vec<_>>();
-        let (on, off) = (SpotRules::default(), SpotRules::default().with_pages_off(["discord.exe", "chrome.exe"]));
+        let on = SpotRules::default().with_pages(["discord.exe", "chrome.exe"]);
         // Pages off: Chrome's address bar only, whatever is in front.
-        assert_eq!(ids(Some(2), &off), [("field1".to_string(), 10)]);
+        assert_eq!(ids(Some(2), &SpotRules::default()), [("field1".to_string(), 10)]);
         // Discord in front, its page on: its page's spots (moved with it), Chrome's own.
         assert_eq!(ids(Some(2), &on), [("fieldc".to_string(), 110), ("field1".to_string(), 10)]);
         // Chrome in front: its spots with its page, in place of its own (its address bar's the

@@ -36,12 +36,10 @@ export function straight(a, b, s) {
 // A way through these corners, from its first place (left out) to its last.
 export const corners = (list, s) => list.slice(1).flatMap((b, k) => straight(list[k], b, s));
 // From where it stands off to one side (dir), clear of its own squares, and down to the ground (or, high: not down).
-// Down it goes two squares on, on either side: its head is on the ground before its tail leaves it.
 export const EXIT = dir => (dir > 0 ? 10.5 : -9.5);
 export function outOf(me, at, dir, high = false) {
-  const s = me.s, x0 = flip(2.5, turnedNow(me)), x1 = EXIT(dir), down = x0 + 2 * CELL * dir;
-  const way = high ? [[x1, -9.5]] : [[down, -9.5], [down, LOW], [x1, LOW]];
-  return corners([[x0, -9.5], ...way].map(([x, y]) => spot(at, x, y, s)), s);
+  const s = me.s, x0 = flip(2.5, turnedNow(me)), x1 = EXIT(dir);
+  return corners([spot(at, x0, -9.5, s), spot(at, x1, -9.5, s), ...(high ? [] : [spot(at, x1, LOW, s)])], s);
 }
 // The last part of a way: along the ground from the place `from`, going dir, and up into how it stands at at().
 export function into(from, at, dir, s) {

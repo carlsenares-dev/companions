@@ -37,7 +37,6 @@
     "eyes": { "style": "bead", "at": [[1, 4], [5, 4]], "color": "#251848" },
     "arms": { "style": "none", "row": 6 },
     "legs": { "style": "none", "length": 0 },
-    "clothesRow": 8,
     "head": { "cols": [1, 8], "top": 1 },
     "variants": {
       "flat": {

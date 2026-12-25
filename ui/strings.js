@@ -4,6 +4,7 @@
 // is an object of plural forms (engine/i18n.js). The names of things companions have and do (their
 // actions, skins, outfits, groups, behavior levels) are content: ui/content.js.
 import { tr } from '../engine/i18n.js';
+import { TEXTS } from './menu/texts/index.js';
 
 export const STRINGS = {
   appName: 'Companions',
@@ -478,7 +479,6 @@ export const STRINGS = {
   'access.on': 'On',
   'access.ask': 'macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.',
   'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
-  'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
   'access.given': 'Companions sit on icons, boxes and the ends of lines. They only look at where things are on screen, never at what they say.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',
@@ -1077,6 +1077,9 @@ export const STRINGS = {
   'editor.pose.talking': 'Talking',
   'editor.pose.peeking': 'Peeking',
   'editor.pose.roaring': 'Roaring',
+
+  // the pages of ui/menu/, each with its own
+  ...TEXTS,
 };
 
 // A menu text in the current language.
