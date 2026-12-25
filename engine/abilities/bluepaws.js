@@ -35,7 +35,7 @@ function trailOn(me, ledge) {
 }
 
 export default {
-  label: 'Walks like a king and leaves blue paw prints',
+  label: 'Paw prints',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();    // already there

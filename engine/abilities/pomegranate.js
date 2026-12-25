@@ -23,7 +23,7 @@ const PETALS = ['#FFB3C6', '#FFFFFF', '#FF8AA8'];
 const SEEDS = 6;
 
 export default {
-  label: 'Eats a pomegranate',
+  label: 'Eats fruit',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me);
     if (!me.anchor || me.anchor.rest === 'lean') return;

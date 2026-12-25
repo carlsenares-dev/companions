@@ -249,7 +249,7 @@ pub fn run() {
                 return Ok(());
             }
             // macOS: a while after the companions appear, one offers the Accessibility permission
-            // (spots inside apps), once and only while it isn't given.
+            // (spots inside apps), only while it isn't given: once, and once more for each time it is lost.
             #[cfg(target_os = "macos")]
             if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()).filter(|_| !overlays.stays_behind()) {
                 overlays.offer_once(offer);

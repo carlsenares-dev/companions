@@ -31,7 +31,7 @@ function lineProp(me, text, dir) {
 }
 
 export default {
-  label: 'Writes a line',
+  label: 'Writes',
   async idle(g) {
     const me = g.me, s = me.s, text = spoken(pick(LINES));
     // It writes toward the side with more room (on what it stands on, else on the screen).

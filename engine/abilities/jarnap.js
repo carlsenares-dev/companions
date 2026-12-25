@@ -26,7 +26,7 @@ async function twist(g, jar, n) {
 }
 
 export default {
-  label: 'Sleeps curled up in a jar',
+  label: 'Jar nap',
   sleep: {
     zeds(me) {
       const jar = jars.get(me);

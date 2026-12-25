@@ -311,7 +311,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#4A2A14", "lid": "@s" }
     },
     "selene": {
-      "label": "Selene",
+      "label": "Moon goddess",
       "colors": {
         "H": "#C6CEEA",
         "h": "#7A86B4",
@@ -420,7 +420,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#4A64C8", "lid": "@h" }
     },
     "winter": {
-      "label": "Winter Huntress",
+      "label": "Winter",
       "colors": {
         "B": "#F2F6FB",
         "b": "#C3D2E2",
@@ -538,7 +538,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#2A6A9A", "lid": "@s" }
     },
     "golden": {
-      "label": "Golden Huntress",
+      "label": "Golden hunter",
       "colors": {
         "H": "#F2C14A",
         "h": "#B8861C",

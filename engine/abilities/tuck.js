@@ -9,7 +9,7 @@ import { setShape, snapShape } from '../companion.js';
 const DOWN = 0.35;               // how far the claws come down before they tuck in (radians out from hanging)
 
 export default {
-  label: 'Tucks in to sleep',
+  label: 'Crab nap',
   sleep: {
     // Its z's rise from the top of its shell.
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - (me.shape.bh + me.shape.leg) * me.s }),

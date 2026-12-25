@@ -61,7 +61,7 @@ async function listen(g, dir, at, [first, one, other]) {
 const NOSE = art(['.W.', 'WWw'], { W: '#FFFFFF', w: '#E6EFFA' });       // snow on its nose
 
 export default {
-  label: 'Hunts under the snow',
+  label: 'Hunts in snow',
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, to = d => snow.room(d, AHEAD * s);
     const dir = snow && [face, -face].find(d => to(d) >= 10 * s && (!snow.lies || snow.deep(me.x + d * to(d)) >= 1));

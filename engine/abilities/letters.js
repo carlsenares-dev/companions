@@ -191,7 +191,7 @@ async function getMail(g) {
 }
 
 export default {
-  label: 'Delivers letters',
+  label: 'Brings letters',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

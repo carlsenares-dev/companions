@@ -12,7 +12,7 @@ import { wisps } from './woolcloud.js';
 const GAP = 12;                  // where it lands beside the pest, its pixels from it
 
 export default {
-  label: 'Counts it out',
+  label: 'Count to 3',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
     let dir = Math.sign(mite.x - me.x) || 1;

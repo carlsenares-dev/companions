@@ -26,7 +26,7 @@ function swirl(me, colors) {
 }
 
 export default {
-  label: 'Gloops it up',
+  label: 'Swallow',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, find = findOf(me);
     standHere(me);

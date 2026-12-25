@@ -3,6 +3,7 @@
 
 use super::super::display::Icons;
 use super::*;
+use crate::system::covered::{surely, Answer};
 use crate::system::{Desktop, Edge, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -218,7 +219,7 @@ fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
     let mut seen = Seen { parts: controls::parts(&own, &bounds), looked: Some(Instant::now()), looks: 9, ..Seen::new(11, bounds, Depth::All) };
     seen.area = Some(Area { element: gone.clone(), id: 7, index: 1, view: bounds });
     seen.page = Some(Page { parts: controls::parts(&page, &bounds), read: Some(Instant::now()), ..Page::default() });
-    seen.places(Measure { unit: 1.0, size: 3.0 }, &program, Find { fields: true, edges: true, by_hand: true });
+    seen.places(Measure { unit: 1.0, size: 3.0 }, &program, Find { fields: true, edges: true, by_hand: true }, &[]);
     let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, text: false, ..AppParts::ALL }, AppsControl::default());
     looker.apps.insert(11, App { web, element: Application::new(i32::MAX as u32), ..App::new(11, program.clone()) });
     looker.programs.insert(11, program);
@@ -248,8 +249,9 @@ fn a_page_is_read_only_in_front_and_while_it_is_on() {
     assert_eq!(read(webkit, SpotRules::default(), true).0, 1);
     assert_eq!(read(webkit, SpotRules::default(), false), (0, 0));
     assert_eq!(read(webkit, SpotRules::default().with_pages_off(app), true), (0, 0));
-    assert_eq!(read(chromium, SpotRules::default(), true), (0, 0));
-    assert_eq!(read(chromium, SpotRules::default().with_pages(app), true).0, 1);
+    assert_eq!(read(chromium, SpotRules::default(), true).0, 1);
+    assert_eq!(read(chromium, SpotRules::default(), false), (0, 0));
+    assert_eq!(read(chromium, SpotRules::default().with_pages_off(app), true), (0, 0));
     assert_eq!(read(Web::Gecko, SpotRules::default().with_pages(app), true), (0, 0));
 }
 
@@ -287,8 +289,8 @@ fn a_window_that_chromium_draws_is_walked_for_its_own_fields_alone_while_its_pag
         assert!(looker.seen[&5].looked.is_some());
         looker.seen[&5].depth
     };
-    let (chromium, on) = (Web::Chromium { browser: true }, SpotRules::default().with_pages(["com.example.mail"]));
-    assert_eq!((depth(chromium, SpotRules::default()), depth(chromium, on)), (Depth::Fields, Depth::All));
+    let (chromium, off) = (Web::Chromium { browser: true }, SpotRules::default().with_pages_off(["com.example.mail"]));
+    assert_eq!((depth(chromium, off), depth(chromium, SpotRules::default())), (Depth::Fields, Depth::All));
     assert_eq!((depth(Web::WebKit, SpotRules::default()), depth(Web::Gecko, SpotRules::default())), (Depth::All, Depth::Fields));
 }
 
@@ -302,9 +304,9 @@ fn without_page(web: Web, rules: SpotRules) -> (Looker, AppWindow, Snapshot) {
     (looker, window, snap)
 }
 
-/// The rules with the pages of these windows' app switched on.
+/// The rules with the pages of these windows' app on, as they are where nobody chose.
 fn its_pages_on() -> SpotRules {
-    SpotRules::default().with_pages(["com.example.mail"])
+    SpotRules::default()
 }
 
 #[test]
@@ -349,10 +351,10 @@ fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_place
     ];
     (seen.parts, seen.web, seen.area) = (controls::parts(&own, &bounds), 1, Some(Area { element: ax::some_element(i32::MAX as u32), id: 7, index: 2, view }));
     seen.page = Some(Page { parts: controls::parts(&page, &view), read: Some(Instant::now()), ..Page::default() });
-    seen.places(Measure { unit: 1.0, size: 3.0 }, &looker.apps[&11].program, Find { fields: true, edges: true, by_hand: true });
+    seen.places(Measure { unit: 1.0, size: 3.0 }, &looker.apps[&11].program, Find { fields: true, edges: true, by_hand: true }, &[]);
     let lines: HashSet<i32> = looker.seen[&5].controls.iter().map(|c| c.y - view.top).collect();
-    // The search field, the picture, the line above the list, the bar at the bottom, the song's progress.
-    assert!([20, 90, 400, 550, 617].iter().all(|y| lines.contains(y)), "{lines:?}");
+    // The search field, the picture, the bar at the bottom, the song's progress; nothing is drawn around the list.
+    assert!([20, 90, 550, 617].iter().all(|y| lines.contains(y)) && !lines.contains(&400), "{lines:?}");
     // While it has one nothing more is asked; without it, at once (it was hidden for a while).
     looker.apps.get_mut(&11).unwrap().asking.long_ago();
     assert_eq!((pass(&mut looker), looker.seen[&5].asked), (1, false));
@@ -376,10 +378,10 @@ fn no_app_is_asked_for_its_pages_unless_they_are_on_and_shown_in_front() {
     let (chromium, on) = (Web::Chromium { browser: true }, its_pages_on);
     let as_it_is = |_: &mut Looker, _: &mut Snapshot| {};
     assert_eq!([Web::Chromium { browser: true }, Web::Chromium { browser: false }].map(|web| asked(web, on(), &as_it_is)), [1, 1]);
-    // Its switch untouched, off, or the whole app off; another app's on.
+    // Switched on by name, or another app's off: the same. Its own off, or the whole app: never.
     let app = ["com.example.mail"];
-    for rules in [SpotRules::default(), SpotRules::default().with_pages_off(app), SpotRules::new(true, true, true, app).with_pages(app), SpotRules::default().with_pages(["com.example.chat"])] {
-        assert_eq!(asked(chromium, rules.clone(), &as_it_is), 0, "{rules:?}");
+    for (rules, asks) in [(SpotRules::default().with_pages(app), 1), (SpotRules::default().with_pages_off(["com.example.chat"]), 1), (SpotRules::default().with_pages_off(app), 0), (SpotRules::new(true, true, true, app).with_pages(app), 0)] {
+        assert_eq!(asked(chromium, rules.clone(), &as_it_is), asks, "{rules:?}");
     }
     assert_eq!([Web::Gecko, Web::WebKit].map(|web| asked(web, on(), &as_it_is)), [0, 0]);
     // Behind another window, not read yet, read for its fields alone, or while its app is left alone.
@@ -483,15 +485,15 @@ fn a_page_gives_places_while_it_is_read_and_moves_with_its_window() {
     let mut seen = Seen { parts: controls::parts(&own, &window), ..Seen::new(11, window, Depth::All) };
     seen.area = Some(Area { element: ax::some_element(11), id: 7, index: 3, view });
     let picture = |s: &Seen| s.controls.iter().filter(|c| c.x1 >= 200).map(|c| (c.x1 / 100, c.y)).collect::<Vec<_>>();
-    seen.places(measure, &program, find);
+    seen.places(measure, &program, find, &[]);
     assert_eq!(picture(&seen), [], "not read: kept free as a whole");
     seen.page = Some(Page { parts: controls::parts(&page, &view), ..Page::default() });
-    seen.places(measure, &program, find);
+    seen.places(measure, &program, find, &[]);
     assert_eq!(picture(&seen), [(3, 400)]);
     // The window is dragged: the same places with it, also when they are worked out again.
     seen.go_to(&Rect::new(150, 130, 1150, 830));
     assert_eq!(picture(&seen), [(3, 430)]);
-    seen.places(measure, &program, find);
+    seen.places(measure, &program, find, &[]);
     assert_eq!((picture(&seen), seen.area.as_ref().map(|a| a.view)), (vec![(3, 430)], Some(Rect::new(150, 182, 1150, 830))));
     // Another window comes in front: the page's places go, the window's own stay.
     let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
@@ -757,7 +759,7 @@ fn print_places(s: &Seen) {
 }
 
 /// `COMPANIONS_AX_WINDOW=<process id>` of an app of Chromium's that was just started and shows a page
-/// (a test browser, hidden): it isn't asked for its pages before their switch is on, then once, and
+/// (a test browser, hidden): it isn't asked for its pages while their switch is off, then once, and
 /// its page has places a few seconds later.
 #[test]
 #[ignore]
@@ -780,9 +782,8 @@ fn live_pages_are_asked_for_once() {
         println!("{:>6} ms: asked {} times, {} web areas, its page after {first:?} ms", start.elapsed().as_millis(), looker.stats.asks, looker.seen[&w.id].web);
         (looker.stats.asks, first.is_some())
     };
-    assert_eq!(look(SpotRules::default(), 4), (0, false));
-    assert_eq!(look(SpotRules::default().with_pages_off(app.clone()), 3), (0, false));
-    assert_eq!(look(SpotRules::default().with_pages(app), 20), (1, true));
+    assert_eq!(look(SpotRules::default().with_pages_off(app), 5), (0, false));
+    assert_eq!(look(SpotRules::default(), 20), (1, true));
 }
 
 /// Looks into the window in front (or `COMPANIONS_AX_WINDOW`: `one_window`) for
@@ -869,4 +870,189 @@ fn live_apps() {
     drop(watcher);
     let used = cpu() - cpu_before;
     println!("CPU {:.1} ms in {seconds} s = {:.3} % of a core", used.as_secs_f64() * 1e3, used.as_secs_f64() * 100.0 / seconds as f64);
+}
+
+/// Looks into a window that shows a page (`one_window`) for `COMPANIONS_WATCH_SECONDS` (default 60) as the finder does,
+/// what lies over its lines included, and prints a line whenever its page's places change: the milliseconds, the page's
+/// size, and of each place where it begins and ends, how far down the page it is and whether it is by hand alone.
+/// desktop/tests/lines/live.mjs reads that. No names, no texts.
+#[test]
+#[ignore]
+fn live_places_of_a_page() {
+    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    println!("trusted {}", trusted());
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    let (start, mut last) = (Instant::now(), None);
+    while start.elapsed().as_secs() < seconds {
+        objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+        if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
+            let on = seen.controls.iter().filter(|c| c.y > view.top + 1 && c.y < view.bottom);
+            let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, c.by_hand)).collect();
+            if last.as_ref() != Some(&places) {
+                let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "places": places });
+                println!("places {told}");
+                last = Some(places);
+            }
+        }
+        std::thread::sleep(TICK);
+    }
+}
+
+// ---------- the bench for places in web pages (desktop/tests/lines/) ----------
+
+/// An element of a page as `desktop/tests/lines/tree.mjs` says macOS would tell it.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct Told {
+    role: String,
+    subrole: String,
+    rect: [i32; 4],
+    parent: Option<usize>,
+    whole: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct TestPage {
+    view: [i32; 4],
+    size: f64,
+    els: Vec<Told>,
+    points: TestPoints,
+}
+
+/// What really lies at the page's points: of every row of pixels which element, and for how many columns `step` wide.
+#[derive(serde::Deserialize)]
+struct TestPoints {
+    step: i32,
+    rows: Vec<Vec<(usize, i32)>>,
+}
+
+/// A page of Chromium's that is asked what is at its points: it answers from its elements' frames, or with what it found
+/// last when that is there too, until it was left alone twice for a moment.
+struct Asked<'a> {
+    page: &'a TestPage,
+    last: Option<usize>,
+    /// The point it looks at, and how often it was left alone since.
+    looking: Option<((i32, i32), u32)>,
+    asks: u32,
+}
+
+impl Asked<'_> {
+    fn at(&mut self, x: i32, y: i32) -> Option<Answer> {
+        let (els, inside) = (&self.page.els, |r: &[i32; 4]| r[0] <= x && x < r[2] && r[1] <= y && y < r[3]);
+        // In a part's children, the last first: the deepest that has the point in it, else the first such child itself.
+        fn guess(els: &[Told], i: usize, inside: &dyn Fn(&[i32; 4]) -> bool) -> usize {
+            let mut direct = None;
+            for k in (0..els.len()).rev().filter(|&k| els[k].parent == Some(i) && inside(&els[k].rect)) {
+                let deep = guess(els, k, inside);
+                if deep != k {
+                    return deep;
+                }
+                direct = direct.or(Some(k));
+            }
+            direct.unwrap_or(i)
+        }
+        self.asks += 1;
+        if self.looking.is_none_or(|(at, _)| at != (x, y)) {
+            self.looking = Some(((x, y), 0));
+        }
+        let part = self.last.filter(|&k| inside(&els[k].rect)).unwrap_or_else(|| guess(els, 0, &inside));
+        Some(Answer { part, rect: rect_of(&els[part].rect) })
+    }
+
+    fn pause(&mut self) {
+        let Some(((x, y), times)) = &mut self.looking else { return };
+        *times += 1;
+        if *times < 2 {
+            return;
+        }
+        let (x, y) = (*x, *y);
+        let mut column = x / self.page.points.step;
+        self.last = self.page.points.rows.get(y as usize).and_then(|row| {
+            row.iter().find(|(_, times)| {
+                column -= times;
+                column < 0
+            })
+        }).map(|(k, _)| *k);
+    }
+}
+
+fn rect_of(r: &[i32; 4]) -> Rect {
+    Rect::new(r[0], r[1], r[2], r[3])
+}
+
+/// The places in the pages of the file `COMPANIONS_PAGES` (a list of `TestPage`), as the finder would offer them in a
+/// browser's window with a toolbar above the page, written to the file `COMPANIONS_PLACES`.
+#[test]
+#[ignore]
+fn places_of_pages() {
+    let file = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} names a file"));
+    let pages: Vec<TestPage> = serde_json::from_slice(&std::fs::read(file("COMPANIONS_PAGES")).unwrap()).unwrap();
+    let places: Vec<Vec<Spot>> = pages.iter().map(places_of).collect();
+    std::fs::write(file("COMPANIONS_PLACES"), serde_json::to_vec(&places).unwrap()).unwrap();
+}
+
+fn places_of(page: &TestPage) -> Vec<Spot> {
+    const TOOLBAR: i32 = 88;
+    let view = rect_of(&page.view);
+    let window = Rect { top: view.top - TOOLBAR, ..view };
+    let els: Vec<controls::El> = page
+        .els
+        .iter()
+        .enumerate()
+        .map(|(k, e)| {
+            let read = if e.whole { controls::Read::Whole } else { controls::Read::Part };
+            controls::El { read, id: k as u64 + 100, ..controls::El::new(&e.role, &e.subrole, rect_of(&e.rect), e.parent) }
+        })
+        .collect();
+    let own = [("AXWindow", window, None), ("AXToolbar", Rect { bottom: view.top, ..window }, Some(0)), ("AXWebArea", view, Some(0))];
+    let own: Vec<controls::El> = own.map(|(role, r, parent)| controls::El::new(role, "", r, parent)).into();
+    let mut seen = Seen::new(1, window, Depth::All);
+    seen.parts = controls::parts(&own, &window);
+    seen.area = Some(Area { element: ax::some_element(1), id: 0, index: 2, view });
+    seen.page = Some(Page { parts: controls::parts(&els, &view), ..Page::default() });
+    let program = Program { bundle: "com.example.browser".into(), name: "Browser".into(), path: Default::default() };
+    let (measure, find, mut now) = (Measure { unit: 1.0, size: page.size }, find(AppParts::ALL, Depth::All), Instant::now());
+    seen.places(measure, &program, find, &[]);
+    let asked = std::cell::RefCell::new(Asked { page, last: None, looking: None, asks: 0 });
+    for _ in 0..1000 {
+        let of = seen.page.as_mut().unwrap();
+        let Some(point) = of.cover.next(&of.parts, &seen.controls, &[], 1.0, now) else { break };
+        let answer = surely(|| Ok::<_, ()>(asked.borrow_mut().at(point.x, point.y)), || asked.borrow_mut().pause(), |a| of.cover.hides(&point, &of.parts, a)).unwrap();
+        now += Duration::from_millis(30);
+        if of.cover.hear(point, &of.parts, &[], answer, now) {
+            of.cover.mark(&mut of.parts);
+            seen.places(measure, &program, find, &[]);
+        }
+    }
+    if std::env::var("COMPANIONS_ASKS").is_ok() {
+        println!("{} asks for {} places", asked.borrow().asks, seen.controls.len());
+    }
+    choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default())
+}
+
+/// `COMPANIONS_AX_WINDOW=<process id>` of an app of Chromium's that shows a page (`one_window`): the page's elements as
+/// they are read, written to the file `COMPANIONS_ELEMENTS` in the bench's form, to compare with what `tree.mjs` makes
+/// of the same page. No names, no texts.
+#[test]
+#[ignore]
+fn live_page() {
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    for _ in 0..100 {
+        objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+        if looker.seen.get(&w.id).is_some_and(|s| s.area.is_some()) {
+            break;
+        }
+        std::thread::sleep(TICK);
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    let area = looker.seen[&w.id].area.clone().expect("a page");
+    let els = page::read(&area.element, area.view).unwrap();
+    let told: Vec<Told> = els
+        .iter()
+        .map(|e| {
+            let r = e.rect.map(|r| shift(&r, -area.view.left, -area.view.top)).unwrap_or_default();
+            Told { role: e.role.clone(), subrole: e.subrole.clone(), rect: [r.left, r.top, r.right, r.bottom], parent: e.parent, whole: e.read == controls::Read::Whole }
+        })
+        .collect();
+    std::fs::write(std::env::var("COMPANIONS_ELEMENTS").unwrap(), serde_json::to_vec(&told).unwrap()).unwrap();
+    println!("{} elements in {:?}", told.len(), area.view);
 }

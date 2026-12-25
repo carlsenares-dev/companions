@@ -30,7 +30,7 @@ function page(me) {
 }
 
 export default {
-  label: 'Saves it as final, and again',
+  label: 'Final version',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -98,7 +98,7 @@ async function pebbles(g) {
 }
 
 export default {
-  label: 'Sees colors nobody else sees',
+  label: 'Secret colors',
   async idle(g) {
     const me = g.me;
     standHere(me);

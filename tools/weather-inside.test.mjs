@@ -67,7 +67,8 @@ function faceOf({ design }) {
   const mouth = mouths.toSorted((a, b) => Math.abs(L0 + a[0] - mid) - Math.abs(L0 + b[0] - mid))[0];
   // (Looking the other way it's drawn mirrored.)
   const turned = design.body.faces === 'right' && desk.me(design.id).face < 0;
-  return [...mine, ...(mouth ? [[turned ? -1 - L0 - mouth[0] : L0 + mouth[0], top + mouth[1]]] : [])];
+  // (A mouth two rows high has its middle between them: there it is as much one color as the other, so its lower square is looked at.)
+  return [...mine, ...(mouth ? [[turned ? -1 - L0 - mouth[0] : L0 + mouth[0], top + Math.round(mouth[1])]] : [])];
 }
 const onScreen = (me, [c, r]) => { const cos = Math.cos(me.rot), sin = Math.sin(me.rot); return [Math.round(me.x) + ((c + 0.5) * cos - (r + 0.5) * sin) * me.s, Math.round(me.y - me.jump) + ((c + 0.5) * sin + (r + 0.5) * cos) * me.s]; };
 // How many squares of its face are hidden in the frame that is there now: another color is on top there than when it is drawn alone.

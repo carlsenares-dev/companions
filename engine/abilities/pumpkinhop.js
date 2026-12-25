@@ -27,7 +27,7 @@ export async function rock(g, dir, amount = 0.1, ms = 260) {
 }
 
 export default {
-  label: 'Hops along',
+  label: 'Hops',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

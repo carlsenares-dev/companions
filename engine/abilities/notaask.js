@@ -151,7 +151,7 @@ export async function checkItself(g) {
 }
 
 export default {
-  label: 'Asks whether you are a robot',
+  label: 'Robot test',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -30,7 +30,7 @@ const stepAt = ms => {
 };
 
 export default {
-  label: 'Gets stuck, then catches up',
+  label: 'Gets stuck',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

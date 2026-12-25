@@ -560,7 +560,7 @@ pub struct Hint {
     pub tray: &'static str,
 }
 
-/// What a companion on the primary monitor offers once, `after_ms` after the companions appear
+/// What a companion on the primary monitor offers once in a run, `after_ms` after the companions appear
 /// (macOS: the Accessibility permission, `macos/accessibility.rs`; none elsewhere). A click on it
 /// while it says so opens the settings window at `part`. The page asks the app again when the
 /// moment comes (`offer_accessibility`), so it is never said once it's no longer wanted.

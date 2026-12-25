@@ -10,7 +10,7 @@ import * as fx from '../particles.js';
 
 const naps = new WeakMap();
 export default {
-  label: 'Saves its page and dozes',
+  label: 'Page nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

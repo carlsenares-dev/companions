@@ -16,7 +16,7 @@ import { slam } from './warleap.js';
 const ONTO = 8;                  // where it lands: its middle this far short of the pest, its pixels
 
 export default {
-  label: 'Pounces through fire',
+  label: 'Hell jump',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, fire = fireOf(me);
     setShape(me, 'side', 'side', dir);

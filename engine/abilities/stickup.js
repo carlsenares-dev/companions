@@ -41,7 +41,7 @@ function above(me) {
 }
 
 export default {
-  label: 'Sticks itself up under things',
+  label: 'Hangs down',
   hangs: true,                                  // (the gallery gives it something to hang from)
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;

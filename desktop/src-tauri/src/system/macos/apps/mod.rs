@@ -47,6 +47,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFRetained, CFRunLoop, CFRunLoopRunResult, CFRunLoopTimer};
 
+use super::super::covered::{surely, Cover};
 use super::super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, AppsControl, AppsPace, Cadence, Find,
     Measure, PageStep, Part, Scroll, SpotRules,
@@ -88,6 +89,10 @@ const DESKTOP_GATE: Duration = Duration::from_millis(500);
 /// else. The pace of the mains, as above.
 const GLANCE: Duration = Duration::from_millis(250);
 const GLANCE_IDLE: Duration = Duration::from_secs(1);
+/// How long a pass asks a page what lies over its lines, and the pause between two questions for one point (the page
+/// looks meanwhile: `covered::surely`).
+const ASKING: Duration = Duration::from_millis(40);
+const PAUSE: Duration = Duration::from_millis(10);
 /// How often the permission is asked.
 const TRUST_EVERY: Duration = Duration::from_secs(1);
 /// Running apps (the Dock, Finder) are looked for again at most this often while not found.
@@ -488,6 +493,7 @@ impl Seen {
             for w in &mut p.watched {
                 w.at = shift(&w.at, dx, dy);
             }
+            p.cover.shift(dx, dy);
         }
     }
 
@@ -509,8 +515,9 @@ impl Seen {
         (1..=soon).contains(&self.looks) && due(self.looked, SETTLE, now)
     }
 
-    /// The places among its elements and those of its page.
-    fn places(&mut self, m: Measure, program: &Program, find: Find) {
+    /// The places among its elements and those of its page. `bodies`: where companions are; the place of a page one of
+    /// them is on doesn't go at once (`Cover::keep`).
+    fn places(&mut self, m: Measure, program: &Program, find: Find, bodies: &[Rect]) {
         let page = self.page.as_ref().map(|p| &p.parts).filter(|p| !p.is_empty());
         let joined = self.area.as_ref().zip(page).map(|(a, page)| {
             // The page takes the place of the web area, which is kept free as a whole otherwise.
@@ -518,7 +525,12 @@ impl Seen {
             own[a.index].hidden = true;
             join_page(&own, page, own[a.index].parent.unwrap_or(0))
         });
-        self.controls = window_spots(joined.as_ref().unwrap_or(&self.parts), &self.at, m, (&program.bundle, &program.name), find);
+        let now = window_spots(joined.as_ref().unwrap_or(&self.parts), &self.at, m, (&program.bundle, &program.name), find);
+        let was = std::mem::replace(&mut self.controls, now);
+        // (Not while it scrolls: they are somewhere else then.)
+        if let Some(p) = self.page.as_mut().filter(|p| p.read.is_some()) {
+            p.keeps = p.cover.keep(&was, &mut self.controls, bodies, Instant::now());
+        }
     }
 }
 
@@ -557,6 +569,9 @@ struct Page {
     glanced: Option<Instant>,
     scroll: Scroll,
     changed: bool,
+    /// What lies over its lines; whether a place stays only for whoever is on it.
+    cover: Cover,
+    keeps: bool,
     cost: Cost,
 }
 
@@ -850,7 +865,7 @@ impl Looker {
             let Some(app) = self.apps.get(&seen.pid) else { continue };
             if Some(*id) != front || !app.pages_on(&self.rules) {
                 seen.page = None;
-                seen.places(measure, &app.program, find(self.parts, seen.depth));
+                seen.places(measure, &app.program, find(self.parts, seen.depth), &[]);
             }
         }
     }
@@ -894,7 +909,7 @@ impl Looker {
         self.page(w, front, still && !resized, cadence);
     }
 
-    /// Asks an app of Chromium's to tell of its pages: only while they are switched on, and when its
+    /// Asks an app of Chromium's to tell of its pages: only while they are on, and when its
     /// window in front was read and has none. (What nobody watches isn't looked at: `step`.)
     fn ask(&mut self, w: &AppWindow) {
         let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
@@ -931,7 +946,7 @@ impl Looker {
         let (measure, find) = (Measure { unit: 1.0, size: self.size }, find(self.parts, seen.depth));
         let Some(area) = area else {
             if seen.page.take().is_some() {
-                seen.places(measure, &app.program, find);
+                seen.places(measure, &app.program, find, &[]);
             }
             return;
         };
@@ -949,7 +964,7 @@ impl Looker {
                 Err(_) => {
                     app.strike();
                     seen.page = None;
-                    return seen.places(measure, &app.program, find);
+                    return seen.places(measure, &app.program, find, &[]);
                 }
             }
         }
@@ -958,8 +973,11 @@ impl Looker {
         // One that takes long to read is read less often.
         let changed = page.changed && since.is_some_and(|d| d >= page.cost.time * 10);
         match page_step(true, since, changed, page.scroll.moving(now, cadence.page_quiet), cadence) {
-            PageStep::Off | PageStep::Keep => return,
-            PageStep::Read if self.dock_first || page.rest_until.is_some_and(|t| now < t) => return,
+            PageStep::Off => return,
+            // (The Dock may be on its way just now: that is looked at first, and nothing is asked of a page.)
+            PageStep::Keep | PageStep::Read if self.dock_first => return,
+            PageStep::Keep => return self.uncover(w, measure, find),
+            PageStep::Read if page.rest_until.is_some_and(|t| now < t) => return,
             PageStep::Scrolling if page.parts.is_empty() => return,
             PageStep::Scrolling => {
                 page.parts.clear();
@@ -976,7 +994,11 @@ impl Looker {
                         page.strikes = 0;
                         page.misses = if els.len() > 1 { 0 } else { page.misses.saturating_add(1) };
                         page.watched = page::to_watch(&els);
-                        page.parts = if els.len() > 1 { controls::parts(&els, &area.view) } else { Vec::new() };
+                        let was = std::mem::replace(&mut page.parts, if els.len() > 1 { controls::parts(&els, &area.view) } else { Vec::new() });
+                        let same = |(a, b): (&Part, &Part)| a.id == b.id && a.rect == b.rect;
+                        let changed = was.len() != page.parts.len() || !was.iter().zip(&page.parts).all(same);
+                        page.cover.read(&page.parts, changed);
+                        page.cover.mark(&mut page.parts);
                     }
                     Err(e) if ax::timed_out(e) => return page.strike(now),
                     // Another page is there now: the window's next look finds it.
@@ -986,7 +1008,38 @@ impl Looker {
                 }
             }
         }
-        seen.places(measure, &app.program, find);
+        seen.places(measure, &app.program, find, &self.control.bodies());
+        self.uncover(w, measure, find);
+    }
+
+    /// Asks the page what lies over the lines of its places (`covered`): a few points each pass, first where somebody is.
+    fn uncover(&mut self, w: &AppWindow, measure: Measure, find: Find) {
+        let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
+        let Some(page) = seen.page.as_mut().filter(|p| !p.parts.is_empty()) else { return };
+        let (started, bodies) = (Instant::now(), self.control.bodies());
+        if page.rest_until.is_some_and(|t| started < t) {
+            return;
+        }
+        let known: HashMap<u64, usize> = page.parts.iter().enumerate().map(|(i, p)| (p.id, i)).collect();
+        let mut changed = false;
+        while started.elapsed() < ASKING {
+            let Some(point) = page.cover.next(&page.parts, &seen.controls, &bodies, measure.unit, Instant::now()) else { break };
+            let ask = || page::at(&app.element, &known, point.x, point.y);
+            let answer = match surely(ask, || thread::sleep(PAUSE), |a| page.cover.hides(&point, &page.parts, a)) {
+                Err(e) if ax::timed_out(e) => {
+                    page.strike(started);
+                    break;
+                }
+                other => other.unwrap_or(None),
+            };
+            changed |= page.cover.hear(point, &page.parts, &bodies, answer, Instant::now());
+        }
+        if changed {
+            page.cover.mark(&mut page.parts);
+        }
+        if changed || page.keeps {
+            seen.places(measure, &app.program, find, &bodies);
+        }
     }
 
     /// The window's elements in one walk: its fields, its free edges and its text views. A walk that
@@ -1081,7 +1134,7 @@ impl Looker {
             seen.page = None;
         }
         seen.area = area;
-        seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find);
+        seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find, &self.control.bodies());
         let mut docs = Vec::new();
         if parts.text && !text::terminal(&app.program.bundle) {
             for (i, shown) in controls::documents(&walk.els, &w.bounds, S) {

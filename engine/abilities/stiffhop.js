@@ -70,7 +70,7 @@ export async function stiffJump(g, target, { over = HEIGHT, ms = null, toScale =
 const settle = (g, ms, k = 0.3) => animate(ms, g, t => { dip(g.me, k * Math.sin(Math.PI * t)); });
 
 export default {
-  label: 'Hops along, stiff as a board',
+  label: 'Stiff jumps',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me;
     let geo = ledge.geom();

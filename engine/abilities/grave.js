@@ -32,7 +32,7 @@ function flip(me, k) {
 }
 
 export default {
-  label: 'Sleeps on its back',
+  label: 'Sleeps on back',
   sleep: {
     // Its z's rise from its head, on the right.
     zeds: me => (isLong(me) ? { x: me.x + (me.shape.bw * 0.35) * me.s, y: me.y - (me.shape.bh + 1) * me.s }

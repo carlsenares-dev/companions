@@ -140,6 +140,20 @@ impl Application {
         attr(&self.0, Name::Children).map(|v| elements(Some(&v)))
     }
 
+    /// What of the app is at this point of the screen; None: nothing. Only of an app whose page is read: Chromium looks
+    /// for it in its pages.
+    pub fn at(&self, x: i32, y: i32) -> Result<Option<Element>, AXError> {
+        let mut out: *const AXUIElement = std::ptr::null();
+        // SAFETY: `out` is a live local; the element follows the Create rule.
+        let e = counted(|| unsafe { self.0.copy_element_at_position(x as f32 + 0.5, y as f32 + 0.5, NonNull::from(&mut out)) });
+        match e {
+            // SAFETY: as above.
+            AXError::Success => Ok(NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) })),
+            AXError::NoValue => Ok(None),
+            e => Err(e),
+        }
+    }
+
     /// Asks for its role, which makes Chromium tell of its pages from then on, until it quits
     /// (Electron the same). Nothing is set in the app, and what it answers doesn't matter.
     pub fn ask_for_pages(&self) -> Result<(), AXError> {

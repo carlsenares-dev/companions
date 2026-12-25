@@ -228,7 +228,7 @@ export async function calm([gJ, gM]) {
 }
 
 export default {
-  label: 'Loses his paper slip',
+  label: 'Loses paper',
   partners: ['sticky-note'],
   async idle(g) {
     const me = g.me;

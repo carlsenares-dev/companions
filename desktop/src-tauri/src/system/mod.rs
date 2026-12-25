@@ -158,6 +158,7 @@ pub use self::macos::pointer_at;
 #[allow(unused_imports)]
 pub use self::macos::trusted;
 
+mod covered;
 pub mod installed;
 mod picture;
 pub mod spots;
@@ -287,7 +288,7 @@ impl Snapshot {
 }
 
 /// A window that shows web content (a browser, an app made with Electron, CEF or WebView2), told
-/// apart before anything in it is read. Its program's page can be switched on
+/// apart before anything in it is read. Its program's page has a switch of its own
 /// (`SpotRules::page_on`), and the app is listed in the settings once such a window was in front,
 /// even before companions have been in it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

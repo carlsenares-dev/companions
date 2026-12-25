@@ -56,7 +56,7 @@ function put(sp, x, y, dir, s, now) {
 }
 
 export default {
-  label: 'The Trojan Horse',
+  label: 'Trojan horse',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, a0 = carryAngle(me);

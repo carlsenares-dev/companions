@@ -1,13 +1,14 @@
-//! A web page inside a window of a Mac app, read only while it is switched on (`SpotRules::page_on`)
+//! A web page inside a window of a Mac app, read only while it is on (`SpotRules::page_on`)
 //! and its window is in front (`spots::page_step` decides when; `mod.rs` drives it): the visible
 //! part of WebKit's pages, in Safari and in every app that shows some of the web (a mail). What is
 //! asked is what the walk asks (roles, subroles, frames), and whose child each element is. Chromium
 //! tells of its pages only once it was asked to (`Asking`).
 //!
 //! One call gives the elements on screen, in the page's order (`ax::on_screen`); one more for each
-//! of them, at most `ELEMENTS` and for at most `TIME`. The web area's own frame is that of the whole
-//! page, however far it is scrolled: what shows is what the scroll area around it shows. WebKit says
-//! nothing when a page scrolls, so a few of its elements are looked at again and again (`Watched`).
+//! of them, at most `ELEMENTS` (the first ones and the `LAST`) and for at most `TIME`. The web area's own
+//! frame is that of the whole page, however far it is scrolled: what shows is what the scroll area
+//! around it shows. WebKit says nothing when a page scrolls, so a few of its elements are looked at
+//! again and again (`Watched`).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -15,13 +16,18 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
+use super::super::super::covered::Answer;
 use super::super::super::spots::backoff;
 use super::super::super::{Engine, Rect};
-use super::ax::{self, Element, Name};
+use super::ax::{self, Application, Element, Name};
 use super::controls::{view, El, Read};
 
 /// Elements one read takes in, at most, and the time it may take; the rest is left unread.
 pub(super) const ELEMENTS: usize = 300;
+/// So many of them are the page's last ones: a bar along its bottom (a player's) comes after everything else.
+pub(super) const LAST: usize = 60;
+/// More on screen than this aren't even counted.
+const MOST: usize = 1500;
 const TIME: Duration = Duration::from_millis(200);
 /// What an element moved by at least when its page scrolled (not a rounding).
 const MOVED: i32 = 2;
@@ -70,14 +76,20 @@ fn shows(els: &[El], window: &Rect) -> Vec<(usize, Rect)> {
 /// answer.
 pub(super) fn read(area: &Element, view: Rect) -> Result<Vec<El>, AXError> {
     let started = Instant::now();
-    let found = ax::on_screen(area, ELEMENTS)?;
-    let mut all = found.len() < ELEMENTS;
+    let found = ax::on_screen(area, MOST)?;
+    let left_out = left_out(found.len());
     let mut els = vec![El { role: "AXWebArea".into(), subrole: String::new(), rect: Some(view), parent: None, read: Read::Whole, id: ax::hash(area), element: Some(area.clone()) }];
     let mut at: HashMap<u64, usize> = HashMap::from([(els[0].id, 0)]);
-    for el in found {
-        if started.elapsed() > TIME {
-            all = false;
+    for (k, el) in found.into_iter().enumerate() {
+        let late = started.elapsed() > TIME;
+        if late || k == left_out.start && !left_out.is_empty() {
+            cut(&mut els);
+        }
+        if late {
             break;
+        }
+        if left_out.contains(&k) {
+            continue;
         }
         let v = match ax::attrs(&el, &[Name::Role, Name::Subrole, Name::Position, Name::Size, Name::Parent]) {
             Ok(v) => v,
@@ -101,10 +113,41 @@ pub(super) fn read(area: &Element, view: Rect) -> Result<Vec<El>, AXError> {
             element: Some(el),
         });
     }
-    if !all {
-        cut(&mut els);
-    }
     Ok(els)
+}
+
+/// Of so many elements on screen, those that aren't read.
+fn left_out(found: usize) -> std::ops::Range<usize> {
+    if found <= ELEMENTS { found..found } else { ELEMENTS - LAST..found - LAST }
+}
+
+/// So far up from what lies at a point its holders are asked for, until one of them was read.
+const UP: usize = 12;
+
+/// What the app says is at a point: which of the page's elements (`parts`: their ids and which they are) it is or lies
+/// in, and its frame. None: nothing that was read. One call, and one more for each element that wasn't.
+pub(super) fn at(app: &Application, parts: &HashMap<u64, usize>, x: i32, y: i32) -> Result<Option<Answer>, AXError> {
+    let Some(mut el) = app.at(x, y)? else { return Ok(None) };
+    let mut its = None;
+    for _ in 0..UP {
+        let known = parts.get(&ax::hash(&el)).copied();
+        if let (Some(part), Some(rect)) = (known, its) {
+            return Ok(Some(Answer { part, rect }));
+        }
+        let v = match ax::attrs(&el, &[Name::Position, Name::Size, Name::Parent]) {
+            Ok(v) => v,
+            Err(e) if ax::timed_out(e) => return Err(e),
+            Err(_) => return Ok(None), // gone meanwhile
+        };
+        let Some(rect) = its.or(ax::frame(v[0].as_deref(), v[1].as_deref())) else { return Ok(None) };
+        if let Some(part) = known {
+            return Ok(Some(Answer { part, rect }));
+        }
+        its = Some(rect);
+        let Some(holder) = v[2].as_deref().and_then(ax::element) else { return Ok(None) };
+        el = holder;
+    }
+    Ok(None)
 }
 
 /// The read stopped in the middle: what holds the last element may hold more.
@@ -324,6 +367,12 @@ mod tests {
         ];
         cut(&mut els);
         assert_eq!(els.iter().map(|e| e.read).collect::<Vec<_>>(), [Read::Part, Read::Whole, Read::Part, Read::Whole]);
+    }
+
+    #[test]
+    fn a_page_with_more_on_screen_than_is_read_gives_its_first_and_its_last_elements() {
+        assert!(left_out(0).is_empty() && left_out(300).is_empty());
+        assert_eq!((left_out(301), left_out(1000)), (240..241, 240..940));
     }
 
     #[test]

@@ -34,7 +34,10 @@ pub(super) struct Uia {
     /// A window's whole control view in one call: references kept (documents' text is read
     /// later), the text pattern and the few properties that say what a control is.
     pub tree: IUIAutomationCacheRequest,
-    /// One element at a time, as `tree` caches it (walking a browser's own controls).
+    /// One element at a time, for walking a browser's own controls (and whatever else is a window of
+    /// Chromium's): as `tree`, but nothing about text. That question, put to something in a page, is the
+    /// last of four that Electron takes for a screen reader, and editors work another way then. The walk
+    /// stops before a page, so this only makes sure (README, "What an app made with Electron says").
     pub one: IUIAutomationCacheRequest,
     /// The desktop's icons: the list view's children, rectangles only.
     pub icons: IUIAutomationCacheRequest,
@@ -43,6 +46,8 @@ pub(super) struct Uia {
     /// and a password, and the automation id (only matched: a search box). No class names (a
     /// page's are long and say more than needed), no text pattern.
     pub page: IUIAutomationCacheRequest,
+    /// The same, and with each element what is right in it, in the same call: what a link or a button holds.
+    pub page_with: IUIAutomationCacheRequest,
     /// Elements on screen (a page's children worth reading), and a page's document.
     pub onscreen: IUIAutomationCondition,
     pub document: IUIAutomationCondition,
@@ -56,25 +61,25 @@ impl Uia {
             let _ = a2.SetConnectionTimeout(CALL_TIMEOUT_MS);
             let _ = a2.SetTransactionTimeout(CALL_TIMEOUT_MS);
         }
-        let tree = automation.CreateCacheRequest().ok()?;
+        let one = automation.CreateCacheRequest().ok()?;
         for p in [
             UIA_ControlTypePropertyId,
             UIA_BoundingRectanglePropertyId,
             UIA_IsOffscreenPropertyId,
             UIA_IsPasswordPropertyId,
-            UIA_IsTextPatternAvailablePropertyId,
             UIA_ClassNamePropertyId,
             UIA_AutomationIdPropertyId,
             UIA_RuntimeIdPropertyId,
             UIA_FrameworkIdPropertyId,
         ] {
-            tree.AddProperty(p).ok()?;
+            one.AddProperty(p).ok()?;
         }
+        one.SetTreeScope(TreeScope_Element).ok()?;
+        one.SetTreeFilter(&automation.ControlViewCondition().ok()?).ok()?;
+        let tree = one.Clone().ok()?;
+        tree.AddProperty(UIA_IsTextPatternAvailablePropertyId).ok()?;
         tree.AddPattern(UIA_TextPatternId).ok()?;
         tree.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Descendants.0)).ok()?;
-        tree.SetTreeFilter(&automation.ControlViewCondition().ok()?).ok()?;
-        let one = tree.Clone().ok()?;
-        one.SetTreeScope(TreeScope_Element).ok()?;
         let icons = automation.CreateCacheRequest().ok()?;
         icons.AddProperty(UIA_BoundingRectanglePropertyId).ok()?;
         icons.AddProperty(UIA_IsOffscreenPropertyId).ok()?;
@@ -94,9 +99,11 @@ impl Uia {
         }
         page.SetTreeScope(TreeScope_Element).ok()?;
         page.SetTreeFilter(&automation.ControlViewCondition().ok()?).ok()?;
+        let page_with = page.Clone().ok()?;
+        page_with.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Children.0)).ok()?;
         let onscreen = automation.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false)).ok()?;
         let document = automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_DocumentControlTypeId.0)).ok()?;
-        Some(Uia { automation, tree, one, icons, walker, page, onscreen, document })
+        Some(Uia { automation, tree, one, icons, walker, page, page_with, onscreen, document })
     }
 }
 
@@ -108,6 +115,7 @@ pub(super) struct El {
     pub parent: Option<usize>,
     pub offscreen: bool,
     pub password: bool,
+    /// Its text can be read as lines (`tree`'s request only: false where nothing about text was asked).
     pub has_text: bool,
     /// A search or address box, by the names its program gives the control.
     pub searchy: bool,

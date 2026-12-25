@@ -14,7 +14,7 @@ const TEETH = '#DDE1E8', GAP = '#4A4038', PULL = '#F4F6FA', DUST = ['#E9E2D8', '
 const SIZES = [[9, 8], [7, 6]];                        // after the one zip, after the other (its pixels)
 
 export default {
-  label: 'Zips itself up and goes',
+  label: 'Zip parcel',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, normal = me.shapes.normal;
     let end = spotPoint(me, spot);

@@ -55,7 +55,7 @@ export function landed(me) {
 }
 
 export default {
-  label: 'Swings on his thread',
+  label: 'Web swing',
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

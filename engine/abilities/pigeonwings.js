@@ -45,7 +45,7 @@ export function clap(me) {
 export const headroom = (me, most) => clamp(me.y - (ceiling() ?? 0) - (me.shapes.normal.bh + me.shapes.normal.leg + 5) * me.s, 0, most * me.s);
 
 export default {
-  label: 'Flies, her wings clapping',
+  label: 'Claps wings',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

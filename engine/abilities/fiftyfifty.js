@@ -97,7 +97,7 @@ export async function guess(g, lucky = chance(0.5), first = chance(0.5) ? 1 : -1
 }
 
 export default {
-  label: 'Has to guess: fifty-fifty',
+  label: 'Fifty-fifty',
   async idle(g) {
     const me = g.me;
     standHere(me);

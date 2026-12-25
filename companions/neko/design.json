@@ -318,14 +318,14 @@
   },
   "skins": {
     "calico": {
-      "label": "Calico",
+      "label": "Three colors",
       "colors": {
         "A": "#E8964A",
         "B": "#3A3438"
       }
     },
     "tora": {
-      "label": "Tora",
+      "label": "Tiger",
       "colors": {
         "W": "#F2B261",
         "w": "#DE9A4A",

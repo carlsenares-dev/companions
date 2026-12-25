@@ -11,7 +11,7 @@ import { light, sputter, smoke, flare } from './candlelight.js';
 import { shiver } from './scared.js';
 
 export default {
-  label: 'Its candle gutters',
+  label: 'Weak candle',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

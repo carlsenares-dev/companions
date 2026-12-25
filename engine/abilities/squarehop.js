@@ -6,7 +6,7 @@ import { CELL } from './snakeline.js';
 const MS = 42;                   // a square
 
 export default {
-  label: 'Hops in right angles',
+  label: 'Square jump',
   async hop(target, g, toScale) {
     const me = g.me, p = me.pose, s = me.s, step = CELL * s, x0 = me.x, y0 = me.y, end = target();
     if (!end) return false;
