@@ -31,7 +31,8 @@ export function initWorld(world) {
 export function refreshWorld() {
   if (!provider) return;
   current = provider.snapshot();
-  geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, ...s, s: s.s ?? s.scale }]));
+  // (A handle takes over all of this: `byHand` goes away again, too.)
+  geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, ...s, s: s.s ?? s.scale }]));
   newWorld(geometry);
 }
 export const home = () => current.home || null;
@@ -122,7 +123,8 @@ export function newName(spot) {
 }
 // `again: false`: as the last refreshWorld() found them (in the frame loop, which has just had the world look).
 // A host can offer surfaces where a companion covers something (`byHand`: a line of an app with text right above it). Nobody goes
-// there on its own, and nothing lands there; only a person puts somebody there (fallDown in travel.js), which asks for them.
+// there on its own, and nothing lands there; only a person puts somebody there (fallDown in travel.js), which asks for them, and who
+// is there already or on the way isn't sent off (ledgesFor in companion.js).
 export function discoverLedges({ again = true, byHand = false } = {}) {
   if (again) refreshWorld();
   const list = [];

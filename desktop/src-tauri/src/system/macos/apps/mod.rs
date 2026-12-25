@@ -49,8 +49,8 @@ use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFR
 
 use super::super::covered::Cover;
 use super::super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, AppsControl, AppsPace, Cadence, Find,
-    Measure, PageStep, Part, Scroll, SpotRules,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, AppsPace, Cadence,
+    Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use super::DOCK_ID;
@@ -567,6 +567,9 @@ struct Page {
     glanced: Option<Instant>,
     scroll: Scroll,
     changed: bool,
+    /// What moved is read whatever it costs; other changes in it so often (`READS`).
+    jumped: bool,
+    reads: Allowance,
     /// What lies over its lines; whether a place stays only for whoever is on it.
     cover: Cover,
     keeps: bool,
@@ -586,6 +589,7 @@ impl Page {
     fn saw(&mut self, glance: Glance, now: Instant, quiet: Duration) {
         if glance == Glance::Moved {
             self.scroll.heard(now, quiet);
+            self.jumped = true;
         }
         self.changed |= glance != Glance::Still;
     }
@@ -972,7 +976,8 @@ impl Looker {
         // One that told nothing may still be building it: asked again soon.
         let since = page.read.map(|t| now.duration_since(t)).filter(|d| page::again(page.misses).is_none_or(|soon| *d < soon));
         // One that takes long to read is read less often.
-        let changed = page.changed && since.is_some_and(|d| d >= page.cost.time * 10);
+        let may = page.jumped || page.reads.left(READS, self.control.pace().factor(), now);
+        let changed = page.changed && may && since.is_some_and(|d| d >= page.cost.time * 10);
         match page_step(true, since, changed, page.scroll.moving(now, cadence.page_quiet), cadence) {
             PageStep::Off => return,
             // (The Dock may be on its way just now: that is looked at first, and nothing is asked of a page.)
@@ -983,10 +988,14 @@ impl Looker {
             PageStep::Scrolling => {
                 page.parts.clear();
                 page.read = None;
+                page.cover.scrolled();
             }
             PageStep::Read => {
                 self.stats.pages += 1;
-                (page.read, page.changed, page.glanced) = (Some(now), false, Some(now));
+                if since.is_some_and(|d| d < cadence.page_poll) && !page.jumped {
+                    page.reads.spend();
+                }
+                (page.read, page.changed, page.jumped, page.glanced) = (Some(now), false, false, Some(now));
                 let before = ax::tally();
                 match page::read(&area.element, area.view) {
                     Ok(els) => {

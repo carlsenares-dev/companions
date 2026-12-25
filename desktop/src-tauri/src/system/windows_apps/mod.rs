@@ -58,8 +58,8 @@ use ::windows::Win32::UI::Accessibility::{
 
 use super::covered::Cover;
 use super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, AppsControl, Cadence, Find,
-    Measure, PageStep, Part, Scroll, SpotRules,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
+    Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
@@ -380,6 +380,9 @@ struct Page {
     read: Option<Instant>,
     changed: bool,
     scroll: Scroll,
+    /// What moved is read whatever it costs; other changes in it so often (`READS`).
+    jumped: bool,
+    reads_left: Allowance,
     /// The spots of the last read, where the window was then (a browser's own among them); None
     /// while there is none to show (not found yet, scrolling, failed): the window's own then.
     at: Rect,
@@ -730,6 +733,7 @@ impl Looker {
             page.changed |= nudge.changed || nudge.scrolled;
             if nudge.scrolled {
                 page.scroll.heard(now, cadence.page_quiet);
+                page.jumped = true;
                 if page.scroll.moving(now, cadence.page_quiet) == Some(true) {
                     page.spots = None;
                 }
@@ -768,15 +772,25 @@ impl Looker {
         let page = seen.page.get_or_insert_with(Page::default);
         // A window that changed size has none of its spots shown (`placed`): read it again soon.
         if page.spots.is_some() && (page.at.width() != w.bounds.width() || page.at.height() != w.bounds.height()) {
-            page.changed = true;
+            (page.changed, page.jumped) = (true, true);
         }
         // While the document isn't there yet, look for it again when due, more rarely each time.
         let retry = page.doc.is_none() && page.find_at.is_some_and(|t| now >= t);
-        let since = |t: Option<Instant>| t.map(|t| now.saturating_duration_since(t));
-        match page_step(true, since(page.read), page.changed || retry, page.scroll.moving(now, cadence.page_quiet), cadence) {
+        let since = page.read.map(|t| now.saturating_duration_since(t));
+        let may = page.jumped || page.reads_left.left(READS, self.control.pace().factor(), now);
+        match page_step(true, since, (page.changed && may) || retry, page.scroll.moving(now, cadence.page_quiet), cadence) {
             PageStep::Off | PageStep::Keep => {}
-            PageStep::Scrolling => page.spots = None,
-            PageStep::Read => self.read_page(w, now, cadence),
+            PageStep::Scrolling => {
+                page.spots = None;
+                page.cover.scrolled();
+            }
+            PageStep::Read => {
+                if since.is_some_and(|d| d < cadence.page_poll) && !page.jumped && !retry {
+                    page.reads_left.spend();
+                }
+                page.jumped = false;
+                self.read_page(w, now, cadence);
+            }
         }
         self.uncover(w);
     }
@@ -842,7 +856,7 @@ impl Looker {
             match page::read(&self.uia, &doc, &w.bounds) {
                 Ok(Some(read)) => {
                     calls += read.calls;
-                    let was = std::mem::replace(&mut page.parts, controls::parts(&read.els));
+                    let was = std::mem::replace(&mut page.parts, controls::parts(&read.els, unit_of(&w.bounds) / DEFAULT_SIZE));
                     let same = |(a, b): (&Part, &Part)| a.id == b.id && a.rect == b.rect;
                     let changed = was.len() != page.parts.len() || !was.iter().zip(&page.parts).all(same);
                     page.cover.read(&page.parts, changed);
@@ -950,7 +964,7 @@ impl Looker {
         // Fields, and every other free edge, but not in a browser: its page isn't read here, so
         // what lies under its toolbar is unknown (with its page read, `read_page` finds them).
         let find = Find { fields: parts.controls, edges: parts.edges && !browser, by_hand: true };
-        let own = controls::parts(&els);
+        let own = controls::parts(&els, measure.unit);
         seen.controls = if find.fields || find.edges { window_spots(&own, &w.bounds, measure, (&seen.app.exe, &seen.app.name), find) } else { Vec::new() };
         if browser {
             seen.browser = true;

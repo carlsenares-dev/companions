@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
-use super::super::super::spots::{Part, Role, Shows};
+use super::super::super::spots::{Covered, Part, Role, ONE_LINE};
 use super::super::super::{Rect, DEFAULT_SIZE};
 use super::ax::{self, Element, Name};
 
@@ -36,8 +36,6 @@ const LINE: i32 = 2;
 /// A text area up to this tall is a box to type into (a chat's), not a document. (As tall as a
 /// field may be for the shared rules.)
 const TEXT_BOX: i32 = 64;
-/// A line of words alone is lower than this, without the room that a box leaves around it.
-const ONE_LINE: i32 = 28;
 
 /// How far the walk goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,7 +258,7 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
                 text: role == Role::Document,
                 id: e.id,
                 page: false,
-                shows: Shows::default(),
+                covered: Covered::default(),
             }
         })
         .collect()

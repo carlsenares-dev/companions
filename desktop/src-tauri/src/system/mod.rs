@@ -396,6 +396,9 @@ pub enum SpotKind {
     /// `x1..x2` at `y`, the part where nothing would be covered; `room` the free height above;
     /// `stand_only` when legs hanging over the edge would cover what is right under it.
     Edge,
+    /// An edge nobody can say is drawn (a page's box that may only hold others): as `Edge`, and always `by_hand`, but only
+    /// for who is let go right at it.
+    Guess,
     /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
     /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
     #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
@@ -513,6 +516,9 @@ pub struct Surface {
     /// Only for who is put there (`Spot::by_hand`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub by_hand: bool,
+    /// Of those only for who is let go so close to it, in the engine's pixels (`SpotKind::Guess`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub near: Option<f64>,
     /// The program it belongs to (`Spot::app`), for the log and per-app switches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
@@ -546,6 +552,7 @@ impl Surface {
             pill: None,
             wall_side: None,
             by_hand: false,
+            near: None,
             app: None,
         }
     }
@@ -715,11 +722,12 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         }
         let id = format!("{owner}:{}", spot.id);
         let mut s = match spot.kind {
-            SpotKind::Edge => {
+            SpotKind::Edge | SpotKind::Guess => {
                 let ends = [x(spot.x1), x(spot.x2)];
                 let Some(mut s) = Surface::edge(format!("{id}:top"), owner, ends, width, y(spot.y), spot.weight) else { continue };
                 s.sit = spot.stand_only.then_some(false);
                 s.by_hand = spot.by_hand;
+                s.near = (spot.kind == SpotKind::Guess).then_some(spots::NEAR_BY);
                 s
             }
             SpotKind::Bar => {

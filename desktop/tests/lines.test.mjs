@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodePng } from '../../web/test/png.mjs';
+import { closed, opened } from './lines/follow.mjs';
 import { linesIn, longLines, seenAlong } from './lines/lines.mjs';
 import { counts, measure } from './lines/measure.mjs';
 import { encodePng } from './lines/png.mjs';
@@ -54,10 +55,25 @@ test('places are told apart by whether they are on a line, and lines by whether 
   const places = [{ id: 'a', x1: 110, x2: 490, y: 200, byHand: false }, { id: 'b', x1: 110, x2: 490, y: 400, byHand: true }];
   const found = measure({ view: [0, 0, 1000, 600] }, p, places, 3);
   assert.deepEqual(found.places.map(one => one.seen), [true, false]);
-  assert.deepEqual(counts(found), { free: [1, 1], hand: [0, 1], lines: [1, 4] });
+  assert.deepEqual(counts(found), { free: [1, 1], hand: [0, 1], guess: [0, 0], lines: [1, 4] });
 });
 
 test('a picture is written as a PNG that reads as the same picture', () => {
   const p = picture(7, 5, [[1, 1, 4, 3, [1, 2, 3]]]), again = decodePng(encodePng(p));
   assert.deepEqual([again.width, again.height, Buffer.from(again.data).equals(Buffer.from(p.data))], [7, 5, true]);
+});
+
+test('places follow a panel when nobody chooses what it hides soon after, and all of them come back', () => {
+  const place = (y, more) => ({ x1: 10, x2: 90, y, byHand: false, hidden: true, ...more }), hand = { byHand: true }, stays = place(300, { hidden: false });
+  const before = [place(100), place(200, hand), stays];
+  // Noticed after 700 ms: by hand from then on, and gone one after the other.
+  const history = [{ after: 0, places: before }, { after: 700, places: [place(100, hand), place(200, hand), { ...stays, ...hand }] }, { after: 1500, places: [place(200, hand), stays] }, { after: 2600, places: [stays] }];
+  assert.deepEqual(opened(history), { hides: 2, noticed: 700, safe: 700, gone: 2600 });
+  // One is chosen again for a moment: only from then on nobody does. To the end: never.
+  assert.equal(opened([...history.slice(0, 3), { after: 3100, places: [place(100), stays] }, history[3]].map((h, i) => ({ ...h, after: [0, 700, 1500, 3100, 4000][i] }))).safe, 4000);
+  assert.deepEqual(opened(history.slice(0, 1)), { hides: 2, noticed: null, safe: null, gone: null });
+  // It closes: a place is back when it is what it was, also if it begins a little further on.
+  const back = [{ after: 0, places: [stays] }, { after: 900, places: [place(100, hand), stays] }, { after: 1800, places: [place(100, { x1: 20 }), stays] }, { after: 2500, places: before }];
+  assert.deepEqual(closed(before, back), { noticed: 1800, back: 2500 });
+  assert.deepEqual(closed(before, back.slice(0, 3)), { noticed: 1800, back: null });
 });

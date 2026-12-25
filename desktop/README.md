@@ -727,19 +727,34 @@ its kind and its frame tell that a line is drawn there (`Tree::draws` in `system
 Everything else in a page has none. What is no page (a browser's toolbar, an ordinary window) goes by the rules above.
 
 **What lies over a page** (`system/covered.rs`): a page doesn't tell that one of its parts hides another, and may not tell
-of the panel that does. So the page is asked what is at a point, just inside the lines of the places it has, three
-points a line and a few more where one of them is covered. A browser answers at once with a guess, from the frames of its
+of the panel that does. So the page is asked what is at a point, just inside the lines of the places it has: a line's
+middle and its ends, one point where what covers it tells that it reaches from end to end, and some ten at most where something
+covers a part of it, until it is known where a stretch long enough for the smallest companion shows. A browser answers at once with a guess, from the frames of its
 parts or with what it found last, and looks meanwhile; what it finds only the next question gets, and only the one it was
 asked last. So one point is asked at a time, again with every pass (50 ms apart meanwhile), until its answer has stayed the
 same for as long as the browser needs at most; nothing waits in between. How long that is shows where an answer changes while
 it is asked: a line's turn in the round (below) begins beside the line, where something else is. Until that is known it is
 0.16 seconds. No answer, or one that is no part of the page (our own overlay on Windows), changes nothing. What is known is
-kept. Of a line that shows only in part, that part is the place. Nothing tells of a panel that opens or closes, so half a
+kept. Of a line that shows only in part, each part long enough is a place: a button over the middle of a picture leaves both
+sides of it.
+
+What is at a point isn't always what is seen there: a picture that takes no clicks answers with what holds it, and a card
+under one clear link with the link. That is told from a panel the page doesn't tell of like this. A link or button over the
+whole of a part, smaller than half the page and with nothing in it, and a card that holds the part and little else, cover
+nothing. Where a larger holder answers for a part that was never there itself, up to two things beside it that people read or
+click are asked for, in two directions: when they are there, no panel lies over them and the part takes no clicks; when they
+aren't, or there is none within 80 points, it counts as covered (a place on nothing is worse than a line without one).
+
+Nothing tells of a panel that opens or closes, so half a
 second after the last question one line is asked for again, each in its turn and never one beside the last; is the answer
 another than before, all the others are asked for at once, those that say the same as before twice, and the page is read
 again. When that was in vain (only that one line had changed) it isn't done again for five seconds. The line somebody is on
-is asked for again every quarter of a second, and at once when they arrive, so nobody stays on one that was covered while
-nobody looked. On battery all of this goes at half the pace. Something over it for less than two seconds (a menu) leaves them where
+is asked for again every half a second, and at once when they arrive, so nobody stays on one that was covered while
+nobody looked. With more than five of them it is ten such questions a second for all of them together, and after three in a row
+another line has its turn, so the rest of the page is followed as well. A page that changes by itself all the time (a counter, a
+video's time) is read again and asked about its other lines only so often: six reads and 300 questions at once, then a read every
+five seconds and 1.5 questions a second (`Allowance`), so it costs at most about twice what a still one does. One that is
+scrolled or jumps is always read again. On battery all of this goes at half the pace. Something over it for less than two seconds (a menu) leaves them where
 they are, and so does a read that misses it; nobody new goes there meanwhile.
 
 Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the

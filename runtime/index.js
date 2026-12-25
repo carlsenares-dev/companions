@@ -2,7 +2,7 @@
 import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
-import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { alongEdge, comesAndGoes } from '../engine/edges.js';
@@ -241,8 +241,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (me.put).
-    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, discoverLedges({ byHand: !!me.put }), undefined, l => ok(me, l));
+    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (ledgesFor).
+    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, ledgesFor(me), undefined, l => ok(me, l));
 
     function toNewName(me) {
       const spot = newName(me.anchor);

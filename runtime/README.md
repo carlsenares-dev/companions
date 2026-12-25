@@ -628,9 +628,14 @@ starting at `x1`), lands there when it falls onto it, and doesn't stroll along i
 `byHand: true` on a surface says that a companion covers something there (a bar of an app with text right above
 it). Nobody goes there on its own, walks over it, lands on it in a fall or gets snow on it: `discoverLedges()`
 leaves it out. Only a person puts somebody there, by letting go of it above or across it, and then it stays until
-it goes somewhere else by itself or the surface goes away (`me.put` in `engine/companion.js`). With `byHand: true`
+it goes somewhere else by itself or the surface goes away (`me.put` in `engine/companion.js`). A surface can become one
+and stop being one at any time: whoever is on it stays, and whoever is on the way there goes on (`ledgesFor`). With `byHand: true`
 on the snapshot itself the same goes for every surface that has too little `room` for whoever is let go there;
 without it that one falls past, as in any other fall.
+
+`near: 8` beside `byHand: true` says that the host isn't sure that anything is drawn there (a box of a web page that may
+only hold others). It takes only whoever is let go with their feet that many pixels from it at most; everybody else falls
+past.
 
 A host can tell an edge in pieces, and only as far as it is on the screen (the desktop does: around a camera
 notch, and at the screen's left side). Then `from` is where the whole edge begins, on every piece where that

@@ -8,8 +8,11 @@ const SPAN = 18, BODY = 7;
 // A line is seen when this much of the stretch has one.
 const ENOUGH = 0.7;
 
+// (The live check asks for the same picture several times a second.)
+const known = new WeakMap(), linesOf = picture => known.get(picture) ?? known.set(picture, linesIn(picture)).get(picture);
+
 export function measure(page, picture, places, size) {
-  const lines = linesIn(picture), [left, top, right, bottom] = page.view;
+  const lines = linesOf(picture), [left, top, right, bottom] = page.view;
   // (The top of the page itself is the end of the browser's toolbar: it isn't in the picture.)
   const inside = places.filter(p => p.y > top + 1 && p.y < bottom && p.x2 > left && p.x1 < right);
   const judged = inside.map(p => ({ ...p, seen: seenAlong(lines, p.x1, p.x2, p.y) >= ENOUGH }));
@@ -18,9 +21,12 @@ export function measure(page, picture, places, size) {
   return { places: judged, lines: long.map(l => ({ ...l, has: judged.some(p => has(l, p)) })), seenAt: (x1, x2, y) => seenAlong(lines, x1, x2, y) >= ENOUGH };
 }
 
+// A place only for who is let go right at it, since nobody can say that anything is drawn there.
+export const guessed = p => p.kind === 'guess';
+
 export const counts = ({ places, lines }) => {
   const of = list => [list.filter(p => p.seen).length, list.length];
-  return { free: of(places.filter(p => !p.byHand)), hand: of(places.filter(p => p.byHand)), lines: [lines.filter(l => l.has).length, lines.length] };
+  return { free: of(places.filter(p => !p.byHand)), hand: of(places.filter(p => p.byHand && !guessed(p))), guess: of(places.filter(guessed)), lines: [lines.filter(l => l.has).length, lines.length] };
 };
 
 // The page with what was found: places on a line green, the others red (free ones thick, those by hand thin), and the
@@ -34,6 +40,7 @@ export function drawn(picture, { places, lines }, drops = []) {
   for (const l of lines) if (!l.has) box(l.x1, l.y, l.x2, l.y + 2, [30, 80, 255]);
   for (const p of places) {
     const color = p.seen ? [0, 150, 40] : [230, 0, 0], thick = p.byHand ? 2 : 5;
+    if (guessed(p)) { for (let x = p.x1; x < p.x2; x += 12) box(x, p.y - 2, x + 4, p.y, color); continue; }
     box(p.x1, p.y - thick, p.x2, p.y, color);
     for (const x of [p.x1, p.x2 - 2]) box(x, p.y - 8, x + 2, p.y, color);
   }

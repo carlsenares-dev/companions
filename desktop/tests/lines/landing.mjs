@@ -14,6 +14,8 @@ const { createRuntime } = await import('../../../runtime/index.js');
 const { baseOf, fallDown } = await import('../../../engine/travel.js');
 const design = JSON.parse(readFileSync(new URL('../../../companions/bit/design.json', import.meta.url), 'utf8'));
 
+// As near to a line that is only a guess somebody has to be let go (system/spots.rs, NEAR_BY).
+const NEAR = 8;
 // The browser's window over the whole screen, its toolbar above the page.
 const ABOVE = 88 + 33;
 
@@ -22,15 +24,22 @@ function world({ view: [left, top, right, bottom] }, places) {
   return {
     viewport: { width, height, dpr: 2 }, ceiling: 33, floor: { x1: 0, x2: width, y: height, z: 9, weight: 0.4 }, byHand: true,
     surfaces: places.map(p => ({ id: `win:1:${p.id}:top`, ownerId: 'win:1', kind: 'edge', x1: Math.max(0, p.x1 - left), x2: Math.min(width, p.x2 - left), y: y(p.y), weight: p.weight, room: p.room,
-      ...(p.standOnly && { sit: false }), ...(p.byHand && { byHand: true }) })),
+      ...(p.standOnly && { sit: false }), ...(p.byHand && { byHand: true }), ...(p.kind === 'guess' && { near: Number(process.env.COMPANIONS_NEAR ?? NEAR) }) })),
     occluders: [{ id: 'win:1', z: 1, l: 0, t: 33, r: width, b: height }],
   };
 }
 
-// For every point of the grid `{ x, y, on, x1, x2, to }` (the feet as they are let go): the place it lands on, the stretch of
+// The points of a grid all over the page.
+function grid([left, top, right, bottom], [across, down] = [50, 30]) {
+  const points = [];
+  for (let y = top + down; y < bottom; y += down) for (let x = left + across; x < right; x += across) points.push({ x, y });
+  return points;
+}
+
+// For each of these points `{ x, y, on, x1, x2, to }` (the feet as they are let go): the place it lands on, the stretch of
 // its line under its feet and how high that is; `on` null: past all of them, on the floor.
-export async function landings(page, places, size, step = [50, 30]) {
-  const current = world(page, places), [left, top, right, bottom] = page.view, out = [];
+export async function landings(page, places, size, points = grid(page.view)) {
+  const current = world(page, places), [left, top] = page.view, out = [];
   let frame = null, now = 0;
   const rt = await createRuntime({
     canvas: canvas(), designs: { bit: design }, world: { snapshot: () => current, subscribe: () => nothing }, input: { subscribe: () => nothing },
@@ -40,7 +49,7 @@ export async function landings(page, places, size, step = [50, 30]) {
   try {
     rt.start(); now += 33; frame?.();
     const [me] = rt.inspect.cast, half = 5 * me.s;
-    for (let y = top + step[1]; y < bottom; y += step[1]) for (let x = left + step[0]; x < right; x += step[0]) {
+    for (const { x, y } of points) {
       Object.assign(me, { x: x - left, y: y - top + ABOVE, anchor: null, moving: false, jump: 0 });
       let to;
       // (A run begins once the one before it, which this ends, has cleaned up.)

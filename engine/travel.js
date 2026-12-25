@@ -4,7 +4,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still, stoppable, isCurrent } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
 import { hiddenOn } from './cover.js';
@@ -305,9 +305,11 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 // body, between its head and its feet, if that is nearer than the next one below. Then it gets up onto it.
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
 export async function fallDown(g, { dropped = false, byHand = false } = {}) {
-  const me = g.me, s = me.s, ledges = discoverLedges({ byHand });
+  const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
-  const lands = l => (byHand ? goesByHand : landsOn)(me, l) && ((takes(me, l, me.x) && !hiddenOn(me, l, downOn(l))) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
+  // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
+  const aimedAt = l => l.near === undefined || Math.abs(l.geom().y - me.y) <= l.near;
+  const lands = l => aimedAt(l) && (byHand ? goesByHand : landsOn)(me, l) && ((takes(me, l, me.x) && !hiddenOn(me, l, downOn(l))) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
   me.put = null;
   // (Near an end it moves in from there: hidden there isn't seen either.)
   const downOn = l => { const g = l.geom(); return g.x1 + spotUnder(me, { ledge: l, g }).dx; };
@@ -367,8 +369,8 @@ async function comeDown(way, goal, g, from, last) {
   else { if (fall.cut) await touchDown(g); arrive(me, me.dest); }
   return null;
 }
-// (With the one a person puts it on, where it covers something; no other of that kind catches it.)
-const edgesNow = me => new Map(discoverLedges({ again: false, byHand: !!me.put }).filter(l => !l.byHand || l.id === me.put?.id).map(l => [l, l.geom()]));
+// (With the one a person puts it on, or that it was going to; no other that is by hand only catches it.)
+const edgesNow = me => new Map(ledgesFor(me, { again: false }).map(l => [l, l.geom()]));
 
 // Whether its place on a surface is gone: the surface, or the part it is on. (A wall to lean on can be gone for a moment while a window is
 // resized: the surface below it counts then.) And whether a surface is so high up that its whole body wouldn't show there any more.

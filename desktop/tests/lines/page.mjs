@@ -44,7 +44,7 @@ async function pointsOf(send, of, [, , width, height]) {
 }
 
 // Opens `url`, waits until it is quiet, runs `then` in it (a dialog closed, scrolled) and records it.
-export async function record(cdp, url, { name = url, then = null, settle = 300, view = VIEW, system } = {}) {
+export async function record(cdp, url, { name = url, then = null, settle = 300, view = VIEW, system, most } = {}) {
   const page = await openTarget(cdp), { send } = page;
   try {
     await send('Emulation.setDeviceMetricsOverride', { width: view[2], height: view[3], deviceScaleFactor: 1, mobile: false });
@@ -54,13 +54,13 @@ export async function record(cdp, url, { name = url, then = null, settle = 300, 
     await Promise.race([loaded, sleep(20000)]);
     await sleep(settle);
     if (then) { await send('Runtime.evaluate', { expression: then, awaitPromise: true }); await sleep(settle); }
-    return await look(send, name, { view, system });
+    return await look(send, name, { view, system, most });
   } finally { await page.close(); }
 }
 
 // The page as it is now.
-export async function look(send, name, { view = VIEW, system } = {}) {
-  const { els, of } = await elements(send, view, { system });
+export async function look(send, name, { view = VIEW, system, most } = {}) {
+  const { els, of } = await elements(send, view, { system, most });
   const { data } = await send('Page.captureScreenshot', { format: 'png' });
   return { name, view, els, png: data, points: await pointsOf(send, of, view) };
 }

@@ -352,7 +352,8 @@ fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_place
     (seen.parts, seen.web, seen.area) = (controls::parts(&own, &bounds), 1, Some(Area { element: ax::some_element(i32::MAX as u32), id: 7, index: 2, view }));
     seen.page = Some(Page { parts: controls::parts(&page, &view), read: Some(Instant::now()), ..Page::default() });
     seen.places(Measure { unit: 1.0, size: 3.0 }, &looker.apps[&11].program, Find { fields: true, edges: true, by_hand: true }, &[]);
-    let lines: HashSet<i32> = looker.seen[&5].controls.iter().map(|c| c.y - view.top).collect();
+    let sure = looker.seen[&5].controls.iter().filter(|c| c.kind != SpotKind::Guess);
+    let lines: HashSet<i32> = sure.map(|c| c.y - view.top).collect();
     // The search field, the picture, the bar at the bottom, the song's progress; nothing is drawn around the list.
     assert!([20, 90, 550, 617].iter().all(|y| lines.contains(y)) && !lines.contains(&400), "{lines:?}");
     // While it has one nothing more is asked; without it, at once (it was hidden for a while).
@@ -875,7 +876,9 @@ fn live_apps() {
 /// Looks into a window that shows a page (`one_window`) for `COMPANIONS_WATCH_SECONDS` (default 60) as the finder does,
 /// what lies over its lines included, and prints a line whenever its page's places change: the milliseconds, the page's
 /// size, how many milliseconds late the browser's answers are, and of each place where it begins and ends, how far down the
-/// page it is and whether it is by hand alone.
+/// page it is and whether it is by hand alone. Not those that are only a guess: nobody says they are on a line. And every
+/// second what the asking took (`asking`): the passes and how long one was, the questions what is at a point, how long one
+/// was and the slowest, and the other calls, all in milliseconds.
 /// desktop/tests/lines/live.mjs reads that. No names, no texts.
 #[test]
 #[ignore]
@@ -884,11 +887,22 @@ fn live_places_of_a_page() {
     println!("trusted {}", trusted());
     let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
     let (start, mut last) = (Instant::now(), None);
+    let (mut passes, mut busy, mut said, mut before) = (0u32, Duration::ZERO, Instant::now(), ax::tally());
+    ax::take_at();
     while start.elapsed().as_secs() < seconds {
         let pass = Instant::now();
         objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+        (passes, busy) = (passes + 1, busy + pass.elapsed());
+        if said.elapsed().as_secs() >= 1 {
+            let ((asked, took, slowest), all) = (ax::take_at(), ax::tally());
+            let ms = |d: Duration, n: u32| d.as_secs_f64() * 1e3 / n.max(1) as f64;
+            let others = (all.0 - before.0 - asked, (all.1 - before.1).saturating_sub(took));
+            let told = serde_json::json!({ "passes": passes, "pass": ms(busy, passes), "asked": asked, "each": ms(took, asked), "slowest": ms(slowest, 1), "others": others.0, "other": ms(others.1, others.0), "reads": looker.stats.pages });
+            println!("asking {told}");
+            (passes, busy, said, before) = (0, Duration::ZERO, Instant::now(), all);
+        }
         if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
-            let on = seen.controls.iter().filter(|c| c.y > view.top + 1 && c.y < view.bottom);
+            let on = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 1 && c.y < view.bottom);
             let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, c.by_hand)).collect();
             if last.as_ref() != Some(&places) {
                 let late = seen.page.as_ref().and_then(|p| p.cover.lateness()).map(|d| d.as_millis() as u64);
@@ -898,6 +912,50 @@ fn live_places_of_a_page() {
             }
         }
         std::thread::sleep(looker.tick().saturating_sub(pass.elapsed()));
+    }
+}
+
+/// What looking into a window's page (`one_window`) costs with 1, 4 and 8 companions on its lines, on mains and on
+/// battery: for each `COMPANIONS_WATCH_SECONDS` (default 60), once the page is known. Prints the calls to the browser and
+/// the milliseconds in them, both a second, and how often the page was read. desktop/tests/lines/costs.mjs reads that.
+#[test]
+#[ignore]
+fn live_costs_of_a_page() {
+    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    println!("trusted {}", trusted());
+    let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
+    let look = |looker: &mut Looker, seconds: u64| {
+        let start = Instant::now();
+        while start.elapsed().as_secs() < seconds {
+            let pass = Instant::now();
+            objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
+            std::thread::sleep(looker.tick().saturating_sub(pass.elapsed()));
+        }
+    };
+    for (pace, name) in [(AppsPace::Mains, "mains"), (AppsPace::Battery, "battery")] {
+        for sitting in [1, 4, 8] {
+            looker.control.set_pace(pace);
+            looker.control.set_bodies(Vec::new());
+            look(&mut looker, 15);
+            let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) else { return println!("no page") };
+            let mut lines: Vec<&Spot> = seen.controls.iter().filter(|c| c.kind != SpotKind::Guess && c.y > view.top + 30 && c.y < view.bottom).collect();
+            lines.sort_by_key(|c| (c.y, c.x1));
+            lines.dedup_by_key(|c| c.y);
+            if lines.len() < sitting {
+                return println!("only {} lines", lines.len());
+            }
+            let on = (0..sitting).map(|k| lines[k * lines.len() / sitting]);
+            let bodies = on.map(|c| Rect::new((c.x1 + c.x2) / 2 - 12, c.y - 30, (c.x1 + c.x2) / 2 + 12, c.y)).collect();
+            looker.control.set_bodies(bodies);
+            look(&mut looker, 5);
+            let (before, reads) = (ax::tally(), looker.stats.pages);
+            look(&mut looker, seconds);
+            let (after, each) = (ax::tally(), seconds as f64);
+            let (calls, ms) = ((after.0 - before.0) as f64 / each, (after.1 - before.1).as_secs_f64() * 1e3 / each);
+            let elements = looker.seen.get(&w.id).and_then(|s| s.page.as_ref()).map_or(0, |p| p.parts.len());
+            let told = serde_json::json!({ "pace": name, "sitting": sitting, "calls": calls, "ms": ms, "reads": looker.stats.pages - reads, "elements": elements, "seconds": seconds });
+            println!("cost {told}");
+        }
     }
 }
 

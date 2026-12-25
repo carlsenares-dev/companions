@@ -303,6 +303,13 @@ pub const MAX_BARS: usize = 2;
 /// Lines by hand (`Spot::by_hand`) on one window: a person looks for the line, not the app, so
 /// there are many more of them.
 pub const MAX_BY_HAND: usize = 40;
+/// Lines that are only a guess (`SpotKind::Guess`) on one window.
+pub const MAX_GUESSES: usize = 80;
+/// Who is let go this close to such a line sits on it (in the engine's pixels). Closer, people who aim at a line miss it;
+/// from further away more of those who don't aim at one end up on a line nobody sees.
+pub const NEAR_BY: f64 = 8.0;
+/// In a page, a line of words alone is lower than this, without the room that a box leaves around it.
+pub const ONE_LINE: i32 = 28;
 /// The desktop's icons are all kept: somebody who lets go of a companion above one expects it to
 /// land there. The limit is for a desktop that is full of them several times over.
 pub const MAX_DESKTOP_ICONS: usize = 200;
@@ -328,6 +335,7 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
             (On::Taskbar(_), SpotKind::Edge) => MAX_ICONS,
             (_, SpotKind::Edge) => MAX_EDGES,
             (_, SpotKind::Line) => MAX_LINES,
+            (_, SpotKind::Guess) => 0, // (always by hand)
             (_, SpotKind::Bar) => MAX_BARS,
         };
         if members.len() > cap {
@@ -353,12 +361,13 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
             keep[i] = true;
         }
     }
-    let mut by_hand: HashMap<On, usize> = HashMap::new();
+    let mut by_hand: HashMap<(On, bool), usize> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
         if s.by_hand && rules.keeps(s) {
-            let n = by_hand.entry(s.on).or_default();
+            let guess = s.kind == SpotKind::Guess;
+            let n = by_hand.entry((s.on, guess)).or_default();
             *n += 1;
-            keep[i] = *n <= MAX_BY_HAND;
+            keep[i] = *n <= if guess { MAX_GUESSES } else { MAX_BY_HAND };
         }
     }
     spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect()
@@ -369,6 +378,7 @@ fn kind_key(kind: SpotKind) -> u8 {
         SpotKind::Edge => 0,
         SpotKind::Bar => 1,
         SpotKind::Line => 2,
+        SpotKind::Guess => 3,
     }
 }
 
@@ -517,6 +527,31 @@ pub fn page_step(on_and_front: bool, since_read: Option<Duration>, changed: bool
         None => PageStep::Read,
         Some(d) if d >= cadence.page_poll || (changed && d >= cadence.page_every) => PageStep::Read,
         Some(_) => PageStep::Keep,
+    }
+}
+
+/// Reads of a page because something in it changed: so many soon after each other, then one every few seconds. A page that
+/// keeps changing by itself costs about twice what one does that is still. (One that jumped is read all the same: its lines
+/// are somewhere else now.)
+pub const READS: (f64, f64) = (6.0, 0.2);
+
+/// What may be done so many times at once, and so many times a second in the long run.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Allowance {
+    spent: f64,
+    at: Option<std::time::Instant>,
+}
+
+impl Allowance {
+    /// Whether there is some left of this many at once and this many a second, on a pace so many times slower.
+    pub fn left(&mut self, (most, a_second): (f64, f64), slower: u32, now: std::time::Instant) -> bool {
+        let since = self.at.map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f64());
+        (self.spent, self.at) = ((self.spent - since * a_second / slower.max(1) as f64).max(0.0), Some(now));
+        self.spent + 1.0 <= most
+    }
+
+    pub fn spend(&mut self) {
+        self.spent += 1.0;
     }
 }
 
@@ -817,15 +852,15 @@ pub struct Part {
     /// A part of a web page (`join_page`): most of its boxes are drawn nowhere, so only what surely
     /// is has places (`Tree::drawn`).
     pub page: bool,
-    /// How much of its lines shows, where the page said that something lies over the rest (`covered`).
-    pub shows: Shows,
+    /// What of its lines something lies over, as far as the page was asked (`covered`).
+    pub covered: Covered,
 }
 
-/// The stretch of a part's top and of its bottom that shows; None: all of it, as far as is known.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Shows {
-    pub top: Option<(i32, i32)>,
-    pub bottom: Option<(i32, i32)>,
+/// The stretches of a part's top and of its bottom that are covered, from left to right.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Covered {
+    pub top: Vec<(i32, i32)>,
+    pub bottom: Vec<(i32, i32)>,
 }
 
 impl Part {
@@ -1211,17 +1246,17 @@ fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec
             others.push(Rect::new(shown.left, top - 1, shown.right, top));
         }
         let inset = m.px(INSET);
-        let (from, to) = within(e.shows.top, shown.left + inset, shown.right - inset);
-        let Some((a, b, room)) = free(from, to, shown.top, m.s(), 0.0, m.cap(), &others, window) else { continue };
+        others.extend(over(&e.covered.top, shown.top));
+        let Some((a, b, room)) = free(shown.left + inset, shown.right - inset, shown.top, m.s(), 0.0, m.cap(), &others, window) else { continue };
         let weight = if e.search { WEIGHT_SEARCH } else { WEIGHT_FIELD };
         spots.push(edge(stretch_id(field_id(e), shown.left + inset, a, window), a, b, shown.top, room, true, weight, app));
     }
     spots
 }
 
-/// The part of a line from `x1` to `x2` that shows.
-fn within(shows: Option<(i32, i32)>, x1: i32, x2: i32) -> (i32, i32) {
-    shows.map_or((x1, x2), |(a, b)| (a.max(x1), b.min(x2)))
+/// The covered stretches of a line at `y`, as frames that nobody may stand in.
+fn over(covered: &[(i32, i32)], y: i32) -> impl Iterator<Item = Rect> + '_ {
+    covered.iter().map(move |&(a, b)| Rect::new(a, y - 1, b, y + 1))
 }
 
 /// A box to type into as tall as one, not a whole page of text.
@@ -1244,6 +1279,11 @@ fn foot_id(e: &Part) -> String {
     format!("foot{:x}", e.id)
 }
 
+/// A line of a page's part that is only a guess.
+fn near_id(e: &Part, side: Side) -> String {
+    format!("near{}{:x}", if side == Side::Top { "" } else { "foot" }, e.id)
+}
+
 /// Which line of a part a place is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
@@ -1256,6 +1296,7 @@ pub type Line = (u64, Side);
 
 /// The line a place's id tells of; None: not one of an element's lines.
 pub fn line_of(id: &str) -> Option<Line> {
+    let id = id.strip_prefix("near").map_or_else(|| id.to_string(), |rest| if rest.starts_with("foot") { rest.to_string() } else { format!("edge{rest}") });
     let (hex, side) = match (id.strip_prefix("edge").or(id.strip_prefix("field")), id.strip_prefix("foot")) {
         (Some(hex), _) => (hex, Side::Top),
         (_, Some(hex)) => (hex, Side::Bottom),
@@ -1384,6 +1425,8 @@ const BOTTOM: f64 = 0.5;
 /// Lines closer than this to each other are one line for a person who puts a companion there; a
 /// line this close to the window's top is that top.
 const APART: f64 = 6.0;
+/// A page's box lower than this is mostly a line of words: not even a guess.
+const LOW: f64 = 24.0;
 /// Left out at both ends of an edge (rounded corners).
 pub const INSET: f64 = 4.0;
 
@@ -1483,8 +1526,8 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<
             }
         }
         let inset = inset(e, m);
-        let (from, to) = within(e.shows.top, r.left + inset, r.right - inset);
-        let Some((a, b, room)) = free(from, to, y, s, 0.0, m.cap(), &cuts, window) else { continue };
+        cuts.extend(over(&e.covered.top, y));
+        let Some((a, b, room)) = free(r.left + inset, r.right - inset, y, s, 0.0, m.cap(), &cuts, window) else { continue };
         // Legs over the edge would cover what is right under it: the label of a button or a row,
         // the text at the top of a box, a bar's controls.
         let legs = y + m.legs();
@@ -1535,7 +1578,7 @@ fn by_length(width: i32, s: f64) -> f64 {
 fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find, free: &[Spot]) -> Vec<Spot> {
     struct Line {
         id: String,
-        /// Where the line begins, and the stretch of it that shows.
+        /// The stretch of it that shows, and where the line itself begins.
         from: i32,
         x1: i32,
         x2: i32,
@@ -1588,18 +1631,20 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
         let inset = inset(e, m);
         let (from, to) = ((rect.left + inset).max(window.left), (rect.right - inset).min(window.right));
         let id = if e.role == Role::Field { field_id(e) } else { edge_id(e) };
-        let mut line = |id: String, y: i32, shows: Option<(i32, i32)>, weight: f64| {
-            let (x1, x2) = within(shows, from, to);
-            if long(x2 - x1) && y >= window.top + apart && y <= window.bottom - apart {
-                lines.push(Line { id, from, x1, x2, y, drawn, weight: weight * by_length(x2 - x1, m.s()) });
+        let mut line = |id: String, y: i32, covered: &[(i32, i32)], weight: f64| {
+            let shows = covered.iter().fold(vec![(from as f64, to as f64)], |left, &(a, b)| without(&left, a as f64, b as f64));
+            for (x1, x2) in shows.into_iter().map(|(a, b)| (a as i32, b as i32)) {
+                if long(x2 - x1) && y >= window.top + apart && y <= window.bottom - apart {
+                    lines.push(Line { id: id.clone(), from, x1, x2, y, drawn, weight: weight * by_length(x2 - x1, m.s()) });
+                }
             }
         };
         // What a page draws has a bottom too: a person sees that line as well as the top one.
         if e.page && !matches!(e.role, Role::Track | Role::Line | Role::Document) {
-            line(foot_id(e), rect.bottom, e.shows.bottom, if only_bottom { weight } else { weight * BOTTOM });
+            line(foot_id(e), rect.bottom, &e.covered.bottom, if only_bottom { weight } else { weight * BOTTOM });
         }
         if !only_bottom {
-            line(id, rect.top, e.shows.top, weight);
+            line(id, rect.top, &e.covered.top, weight);
         }
     }
     lines.sort_by_key(|l| (!l.drawn, l.x1 - l.x2));
@@ -1624,7 +1669,53 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
     }
     out.sort_by(|p, q| q.0.total_cmp(&p.0));
     out.truncate(MAX_BY_HAND);
-    out.into_iter().map(|(_, s)| s).collect()
+    let mut out: Vec<Spot> = out.into_iter().map(|(_, s)| s).collect();
+    if find.edges {
+        let taken = free.iter().chain(&out).map(|s| (s.y, s.x1, s.x2)).collect();
+        out.extend(guesses(tree, window, m, app, taken));
+    }
+    out
+}
+
+/// A page's edges that may be drawn or not, for all its frame tells: the tops and bottoms of its other boxes, rows, buttons
+/// and pictures, with none closer than `APART` to a line that is `taken` or to each other. About every third is a line
+/// people see. Only for who is let go right at one (`SpotKind::Guess`): somebody who aims at a line lands on it, and
+/// somebody who doesn't falls past.
+fn guesses(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), mut taken: Vec<(i32, i32, i32)>) -> Vec<Spot> {
+    let (parts, apart, inset) = (tree.parts, m.px(APART), m.px(INSET));
+    let mut lines: Vec<(f64, String, i32, i32, i32, &[(i32, i32)])> = Vec::new();
+    for (i, e) in parts.iter().enumerate() {
+        let kind = match e.role {
+            Role::Item | Role::Button | Role::Image | Role::Field => 2.0,
+            Role::Document if e.parent.is_some() => 2.0, // (a box to write in, higher than a field)
+            Role::Container | Role::Bar | Role::Control => 1.0,
+            _ => continue,
+        };
+        if !e.page || !e.shown() || e.password || tree.drawn[i].is_some() || e.rect.height() < m.px(LOW) {
+            continue;
+        }
+        let (from, to) = ((e.rect.left + inset).max(window.left), (e.rect.right - inset).min(window.right));
+        let weight = kind * by_length(to - from, m.s());
+        lines.push((weight, near_id(e, Side::Top), from, to, e.rect.top, &e.covered.top));
+        lines.push((weight, near_id(e, Side::Bottom), from, to, e.rect.bottom, &e.covered.bottom));
+    }
+    lines.sort_by(|p, q| q.0.total_cmp(&p.0));
+    let mut out = Vec::new();
+    for (_, id, from, to, y, covered) in lines {
+        if y < window.top + apart || y > window.bottom - apart {
+            continue;
+        }
+        let near = taken.iter().filter(|(at, ..)| (at - y).abs() < apart).map(|&(_, a, b)| (a, b));
+        let pieces = near.chain(covered.iter().copied()).fold(vec![(from as f64, to as f64)], |left, (a, b)| without(&left, a as f64, b as f64));
+        for (a, b) in pieces {
+            let (a, b) = (a as i32, b as i32);
+            if (b - a) as f64 >= MIN_SPAN * m.s() && out.len() < MAX_GUESSES {
+                taken.push((y, a, b));
+                out.push(Spot { kind: SpotKind::Guess, by_hand: true, ..edge(format!("{id}+{}", a - from), a, b, y, 0, true, 0.0, app) });
+            }
+        }
+    }
+    out
 }
 
 /// Two edges on one line (a box and a box inside it, a field and its box).
@@ -1848,7 +1939,7 @@ mod tests {
                 text: false,
                 id: i as u64,
                 page: false,
-                shows: Shows::default(),
+                covered: Covered::default(),
             })
             .collect()
     }
@@ -2067,7 +2158,7 @@ mod tests {
         // A box whose top is 40 px above anything it holds: no line there.
         assert!(by_id(&spots, "edge4").is_none());
         // Kept within MAX_EDGES per window by `choose`, like every other edge.
-        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, shows: Shows::default() })
+        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, covered: Covered::default() })
             .chain((0..9).map(|k| Part {
                 role: Image,
                 rect: Rect::new(10 + 110 * k, 300, 110 + 110 * k, 400),
@@ -2078,7 +2169,7 @@ mod tests {
                 text: false,
                 id: k as u64 + 1,
                 page: false,
-                shows: Shows::default(),
+                covered: Covered::default(),
             }))
             .collect();
         let found: Vec<Spot> = spots_of(&many).into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
@@ -2583,21 +2674,88 @@ mod tests {
     // ---------- what is drawn in a page ----------
 
     /// The places in a page 1000 by 800, its document first in `parts`: the lines somebody can be put on, as
-    /// (y, from, to), free and by hand alike, for a companion 60 wide.
+    /// (y, from, to), free and by hand alike, for a companion 60 wide. Without those that are only a guess.
     fn page_lines(parts: &[(Role, Option<usize>, [i32; 4])]) -> Vec<(i32, i32, i32)> {
         lines_in(&join_page(&[], &window(parts), 0))
     }
 
     fn lines_in(parts: &[Part]) -> Vec<(i32, i32, i32)> {
-        let find = Find { fields: true, edges: true, by_hand: true };
-        let spots = window_spots(parts, &Rect::new(0, 0, 1000, 800), Measure { unit: 1.0, size: 3.0 }, ("app", "App"), find);
-        let mut lines: Vec<_> = spots.iter().map(|s| (s.y, s.x1, s.x2)).collect();
+        lines_of(parts, |s| s.kind != SpotKind::Guess)
+    }
+
+    /// Those of a page that are only a guess.
+    fn guesses_in(parts: &[(Role, Option<usize>, [i32; 4])]) -> Vec<(i32, i32, i32)> {
+        lines_of(&join_page(&[], &window(parts), 0), |s| s.kind == SpotKind::Guess)
+    }
+
+    fn lines_of(parts: &[Part], which: fn(&Spot) -> bool) -> Vec<(i32, i32, i32)> {
+        let mut lines: Vec<_> = spots_in(parts).into_iter().filter(which).map(|s| (s.y, s.x1, s.x2)).collect();
         lines.sort();
         lines.dedup();
         lines
     }
 
+    fn spots_in(parts: &[Part]) -> Vec<Spot> {
+        let find = Find { fields: true, edges: true, by_hand: true };
+        window_spots(parts, &Rect::new(0, 0, 1000, 800), Measure { unit: 1.0, size: 3.0 }, ("app", "App"), find)
+    }
+
     const PAGE: (Role, Option<usize>, [i32; 4]) = (Role::Document, None, [0, 0, 1000, 800]);
+
+    #[test]
+    fn a_pages_edges_nobody_can_say_are_drawn_are_there_for_who_is_let_go_at_them() {
+        use Role::*;
+        let page = [
+            PAGE,
+            (Container, Some(0), [100, 100, 900, 500]), // a column as large as what it holds
+            (Label, Some(1), [100, 100, 700, 300]),
+            (Image, Some(1), [100, 304, 500, 500]), // a picture, which is drawn: its bottom is the column's
+            (Container, Some(0), [100, 520, 900, 540]), // a line of words
+            (Label, Some(4), [100, 520, 700, 540]),
+            (Button, Some(0), [600, 600, 900, 640]), // a button alone, its bottom 4 above the next box's
+            (Container, Some(0), [560, 644, 960, 700]),
+            (Label, Some(7), [560, 644, 700, 700]),
+        ];
+        assert_eq!(page_lines(&page), [(304, 104, 496), (500, 104, 496)]);
+        // The column's top, and of its bottom what the picture leaves; not the words' box; of two lines that close
+        // together each its own stretch.
+        assert_eq!(guesses_in(&page), [(100, 104, 896), (500, 496, 896), (600, 604, 896), (640, 604, 896), (644, 896, 956), (700, 564, 956)]);
+        let parts = join_page(&[], &window(&page), 0);
+        let guesses: Vec<Spot> = spots_in(&parts).into_iter().filter(|s| s.kind == SpotKind::Guess).collect();
+        assert!(guesses.iter().all(|s| s.by_hand && s.weight == 0.0), "nobody goes there on their own");
+        assert!(guesses.iter().all(|s| s.id.starts_with("near") && line_of(&s.id).is_some_and(|l| parts.iter().any(|p| p.id == l.0))));
+        // Nothing of a password field, nor of an app's own window, whose boxes tell what is drawn.
+        let mut hidden = parts.clone();
+        hidden[6].password = true;
+        assert!(spots_in(&hidden).iter().all(|s| s.y != 600));
+        assert!(spots_in(&window(&page)).iter().all(|s| s.kind != SpotKind::Guess));
+    }
+
+    #[test]
+    fn what_covers_a_guessed_line_takes_it_there_too() {
+        let mut parts = join_page(&[], &window(&[PAGE, (Role::Button, Some(0), [100, 300, 700, 400])]), 0);
+        parts[1].covered = Covered { top: vec![(340, 460)], bottom: vec![(100, 700)] };
+        assert_eq!(lines_of(&parts, |s| s.kind == SpotKind::Guess), [(300, 104, 340), (300, 460, 696)]);
+    }
+
+    #[test]
+    fn a_window_keeps_eighty_guessed_lines_beside_the_forty_by_hand() {
+        let mut page = vec![PAGE];
+        // Rows of words down the page, eight side by side.
+        for k in 0..160 {
+            let (x, y) = (10 + 120 * (k % 8), 20 + 38 * (k / 8));
+            page.push((Role::Container, Some(0), [x, y, x + 120, y + 30]));
+            page.push((Role::Label, Some(page.len() - 1), [x, y, x + 100, y + 30]));
+        }
+        let guesses: Vec<Spot> = spots_in(&join_page(&[], &window(&page), 0)).into_iter().filter(|s| s.kind == SpotKind::Guess).map(|s| Spot { on: On::Window(1), ..s }).collect();
+        assert_eq!(guesses.len(), MAX_GUESSES);
+        let lines = (0..60).map(|k| Spot { by_hand: true, on: On::Window(1), ..edge(format!("edge{k:x}+0"), 0, 100, 10 * k, 0, true, 0.0, ("app", "App")) });
+        let all: Vec<Spot> = lines.chain(guesses.clone()).collect();
+        let kept = choose(all.clone(), &SpotRules::default());
+        assert_eq!(kept.iter().filter(|s| s.kind == SpotKind::Guess).count(), MAX_GUESSES);
+        assert_eq!(kept.len(), MAX_BY_HAND + MAX_GUESSES);
+        assert!(choose(all, &SpotRules::default().with_by_hand(false)).is_empty());
+    }
 
     #[test]
     fn a_page_gives_its_pictures_with_their_bottoms_but_no_box_that_only_holds_others() {
@@ -2768,8 +2926,11 @@ mod tests {
     fn what_covers_a_pages_line_takes_its_places_there() {
         use Role::*;
         let mut parts = join_page(&[], &window(&[PAGE, (Image, Some(0), [100, 300, 700, 600])]), 0);
-        parts[1].shows = Shows { top: Some((400, 700)), bottom: Some((100, 100)) };
+        parts[1].covered = Covered { top: vec![(100, 400)], bottom: vec![(100, 700)] };
         assert_eq!(lines_in(&parts), [(300, 400, 696)]);
+        // Something over its middle: a place on each side of it.
+        parts[1].covered.top = vec![(340, 460)];
+        assert_eq!(lines_in(&parts), [(300, 104, 340), (300, 460, 696)]);
     }
 
     #[test]
@@ -2781,10 +2942,26 @@ mod tests {
     }
 
     #[test]
+    fn an_allowance_is_used_up_at_once_and_comes_back_slowly() {
+        let (t, mut a) = (std::time::Instant::now(), Allowance::default());
+        let at = |s: u64| t + Duration::from_secs(s);
+        let mut take = |s: u64, slower: u32| {
+            let left = a.left((3.0, 0.5), slower, at(s));
+            left.then(|| a.spend()).is_some()
+        };
+        assert_eq!([take(0, 1), take(0, 1), take(0, 1), take(0, 1)], [true, true, true, false]);
+        assert_eq!([take(1, 1), take(2, 1), take(2, 1)], [false, true, false]);
+        // Slower on battery, and never more than all of it.
+        assert_eq!([take(4, 2), take(6, 2), take(6, 2)], [false, true, false]);
+        assert_eq!((0..5).filter(|_| take(1000, 1)).count(), 3);
+    }
+
+    #[test]
     fn a_places_id_tells_its_line() {
         assert_eq!(line_of("edge1f+40"), Some((31, Side::Top)));
         assert_eq!(line_of("fielda"), Some((10, Side::Top)));
         assert_eq!(line_of("footb+0"), Some((11, Side::Bottom)));
+        assert_eq!((line_of("near1f+40"), line_of("nearfootb+0")), (Some((31, Side::Top)), Some((11, Side::Bottom))));
         assert_eq!((line_of("win7:top"), line_of("line3")), (None, None));
     }
 }

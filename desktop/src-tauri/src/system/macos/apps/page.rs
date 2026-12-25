@@ -23,7 +23,7 @@ use super::ax::{self, Application, Element, Name};
 use super::controls::{view, El, Read};
 
 /// Elements one read takes in, at most, and the time it may take; the rest is left unread.
-pub(super) const ELEMENTS: usize = 300;
+pub(super) const ELEMENTS: usize = 900;
 /// So many of them are the page's last ones: a bar along its bottom (a player's) comes after everything else.
 pub(super) const LAST: usize = 60;
 /// More on screen than this aren't even counted.
@@ -367,8 +367,8 @@ mod tests {
 
     #[test]
     fn a_page_with_more_on_screen_than_is_read_gives_its_first_and_its_last_elements() {
-        assert!(left_out(0).is_empty() && left_out(300).is_empty());
-        assert_eq!((left_out(301), left_out(1000)), (240..241, 240..940));
+        assert!(left_out(0).is_empty() && left_out(900).is_empty());
+        assert_eq!((left_out(901), left_out(1500)), (840..841, 840..1440));
     }
 
     #[test]

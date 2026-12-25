@@ -21,7 +21,7 @@ const LEAVES = new Set(['AXImage', 'AXSlider', 'AXProgressIndicator', 'AXLevelIn
 // Left out: what it holds hangs from what holds it.
 const LEFT_OUT = new Set(['rowgroup']);
 // So many elements the app takes in at most, and so many of them are the page's last ones (`page.rs`: ELEMENTS, LAST).
-const ELEMENTS = 300, LAST = 60;
+const ELEMENTS = 900, LAST = 60;
 
 const property = (node, name) => node.properties?.find(p => p.name === name)?.value?.value;
 
@@ -76,7 +76,7 @@ async function trees(send) {
 }
 
 // The page's elements on screen: `{ role, subrole, rect: [left, top, right, bottom], parent, whole }`, the page itself first.
-export async function elements(send, view, { system = 'mac' } = {}) {
+export async function elements(send, view, { system = 'mac', most = ELEMENTS } = {}) {
   const [{ all, top }, drawn] = [await trees(send), await layout(send, view)];
   const byDom = new Map(), roots = new Map();
   for (const n of all.values()) {
@@ -107,7 +107,7 @@ export async function elements(send, view, { system = 'mac' } = {}) {
     }
   };
   visit(roots.get(top), null);
-  const read = system === 'windows' ? levels(els) : some(els);
+  const read = system === 'windows' ? levels(els, most) : some(els, most);
   // The element any node of the page belongs to: its own, or the nearest that holds it.
   const known = k => { while (!read.at.has(k)) k = els[k].parent; return read.at.get(k); };
   const of = dom => { for (let d = dom; d !== null && d !== undefined; d = drawn.get(d)?.parent) if (index.has(d)) return known(index.get(d)); return 0; };
@@ -116,8 +116,8 @@ export async function elements(send, view, { system = 'mac' } = {}) {
 
 // What the app takes in of a page with more than that on screen: the first and the last ones. One whose parent isn't
 // among them hangs from the page, and what holds the last one before the gap wasn't read whole.
-function some(els) {
-  const found = els.length - 1, out = found > ELEMENTS ? [ELEMENTS - LAST, found - LAST] : [found, found];
+export function some(els, most = ELEMENTS) {
+  const found = els.length - 1, out = found > most ? [most - LAST, found - LAST] : [found, found];
   const at = new Map([[0, 0]]), read = [els[0]];
   els.forEach((e, k) => {
     if (k === 0) return;
@@ -131,11 +131,11 @@ function some(els) {
 
 // The same on Windows (windows_apps/page.rs): level by level from the page down, until it has that many. What still holds
 // some then wasn't read whole.
-function levels(els) {
+function levels(els, most) {
   const kids = els.map(() => []), at = new Map([[0, 0]]), read = [els[0]], queue = [0];
   els.forEach((e, k) => { if (k) kids[e.parent].push(k); });
   for (const holder of queue) for (const k of kids[holder]) {
-    if (read.length >= ELEMENTS) { read[at.get(holder)].whole = false; break; }
+    if (read.length >= most) { read[at.get(holder)].whole = false; break; }
     at.set(k, read.length);
     read.push({ ...els[k], parent: at.get(holder) });
     queue.push(k);
