@@ -51,6 +51,17 @@ export function withBundle(html, attributes = {}, src = '/web/dist/companions.mi
 
 // ---------- the browser ----------
 const PROFILE = `companions-web-${process.pid}-`;   // (whose browser it is: several checks can run on one computer)
+const isThere = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// A check that was killed leaves its profile behind, some 13 MB. Those are removed: whose process is gone, and that are
+// older than an hour. `folder` is where to look (the tests' own).
+export async function clearProfiles(folder = os.tmpdir()) {
+  for (const name of await fsp.readdir(folder).catch(() => [])) {
+    const pid = Number(/^companions-web-(\d+)-[^-]+$/.exec(name)?.[1]), where = path.join(folder, name);
+    if (!pid || isThere(pid)) continue;
+    const made = await fsp.stat(where).catch(() => null);
+    if (made?.isDirectory() && Date.now() - made.mtimeMs > 3600000) await fsp.rm(where, { recursive: true, force: true }).catch(() => {});
+  }
+}
 // Starts a headless browser with a fresh profile and connects to it. close() quits it and removes
 // the profile. COMPANIONS_NO_SANDBOX=1 adds the no-sandbox flag (only for restricted test runners).
 // `more`: further flags (tools/soak/scroll.mjs draws frames as fast as they come).
@@ -59,6 +70,7 @@ const PROFILE = `companions-web-${process.pid}-`;   // (whose browser it is: sev
 // Without sound, like every test browser: what a page plays would come out of the speakers of whoever sits at this computer.
 // (--mute-audio alone still opens the speakers, and plays silence; --disable-audio-output doesn't, and a page's sound clock runs on.)
 export async function launchBrowser({ more = [] } = {}) {
+  await clearProfiles();
   const profile = await fsp.mkdtemp(path.join(os.tmpdir(), PROFILE));
   const args = ['--headless=new', '--mute-audio', '--disable-audio-output', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
     '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', ...more, 'about:blank'];

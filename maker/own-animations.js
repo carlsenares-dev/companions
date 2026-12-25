@@ -10,9 +10,9 @@
 // kept-things.js, which does all of this for skins and animations alike. In here is what only an animation has.
 //
 // ---------- when it plays ----------
-// There are five moments (`as`): "walk", "fly", "sleep" and "attack" have one each, which is picked (null: what the companion does by itself),
-// and those for now and then ("idle") have a switch each, on at the start. All of that are choices (choices.js): what somebody
-// chose last counts, for each moment by itself, and a choice that couldn't be saved is taken back.
+// There are six moments (`as`, engine/play-moments.js): "walk", "fly", "sleep" and "attack" have one each, which is picked (null: what the
+// companion does by itself), and those for now and then ("idle") and the dances ("dance") have a switch each, on at the start. All of that
+// are choices (choices.js): what somebody chose last counts, for each moment by itself, and a choice that couldn't be saved is taken back.
 // The moment of an animation can change in the editor. "Use it" picks it for the new one then, and where it was picked before the companion does
 // what it does by itself again. All of that is one choice.
 // One that is picked and deleted stays picked, so it plays again as soon as it's back. The same with a switch that is off.
@@ -20,10 +20,10 @@
 // Being picked isn't yet playing. The runtime lets one rest that can't play now, and says why (runtime/own.js): "redrawn" (we have drawn the companion
 // anew), "kind", "size", "empty", "room" (there is only room for so many pictures) or "wrong" (it threw). One that rests is kept, picked,
 // opened, changed and deleted like any other. What a menu has to say of that is in these three, wherever something is chosen:
-//   on       whether it's picked for its moment, or switched on. (It comes from the settings: a new one for now and then is on as soon as it's there.)
+//   on       whether it's picked for its moment, or switched on. (It comes from the settings: a new one with a switch is on as soon as it's there.)
 //   why      why it couldn't play even so, or null
-//   pushed   [{ id, name }], the others that have no room beside it any more. (Which of those for now and then rests goes by their ids, so a new one
-//            can push out another one, or rest itself.)
+//   pushed   [{ id, name }], the others that have no room beside it any more. (Which of those with a switch rests goes by their ids, so a new one
+//            can push out another one, or rest itself. A dance goes after all those for now and then that are on.)
 //
 // One that rests because we have drawn the companion anew isn't lost: opened, looked at, changed where it must be, and used, it's one for the
 // companion as it is today (onToday in engine/own-play.js), and plays. Only `use` does that. Its draft and its name say nothing about it.
@@ -47,6 +47,7 @@ import { animationWork, cleanName, isMadeId } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { writeAnimation } from '../engine/own-file.js';
 import { onToday, restsIn } from '../engine/own-play.js';
+import { PICKED, isSwitched } from '../engine/play-moments.js';
 import { bindMade } from '../runtime/made.js';
 import { pushedOut } from '../runtime/own.js';
 import { skinName } from '../ui/content.js';
@@ -54,7 +55,6 @@ import { t } from '../ui/strings.js';
 import { switchOf } from './choices.js';
 import { keepThings, ourPlace, refuseWith, say } from './kept-things.js';
 
-const MOMENTS = ['walk', 'fly', 'sleep', 'attack'], IDLE = 'idle';
 const partsOf = ({ colors, follows, on, play }) => ({ colors, follows, on, play });
 // The one in a file, or in a draft's source: the same object each time, since what is worked out for one is kept with it.
 const parts = new WeakMap();
@@ -110,12 +110,12 @@ export function createAnimations({ runtime, made, drafts, host }) {
   }
 
   // ---------- which ones are on ----------
-  const slotOf = (id, { play }) => (play.as === IDLE ? switchOf(id, play.id) : play.as);
-  const isOn = (id, its) => choices.valueOf(id, slotOf(id, its)) === (its.play.as === IDLE ? true : its.play.id);
+  const slotOf = (id, { play }) => (isSwitched(play.as) ? switchOf(id, play.id) : play.as);
+  const isOn = (id, its) => choices.valueOf(id, slotOf(id, its)) === (isSwitched(its.play.as) ? true : its.play.id);
   // What turns this one on: picked for its moment and for no other one, or switched on.
   function turnsOn(id, { play }, one) {
     const slot = slotOf(id, { play: { ...play, id: one } });
-    return [[slot, play.as === IDLE ? true : one], ...MOMENTS.filter(as => as !== slot && choices.valueOf(id, as) === one).map(as => [as, null, true])];
+    return [[slot, isSwitched(play.as) ? true : one], ...PICKED.filter(as => as !== slot && choices.valueOf(id, as) === one).map(as => [as, null, true])];
   }
 
   const kept = keepThings({ runtime, made, drafts, host, places: [place], kind: {
@@ -128,7 +128,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
     },
     inPlaceOf(id, old, by, since) {
       const as = get(id, by)?.thing.play.as, switches = [old, by].map(one => switchOf(id, one));
-      if (as !== IDLE) return as && choices.valueOf(id, as) === old ? [[as, by]] : [];
+      if (!isSwitched(as)) return as && choices.valueOf(id, as) === old ? [[as, by]] : [];
       // Its switch is as the old one's. What somebody clicks for either of them meanwhile counts, the last click of all.
       const [was, is] = switches.map(slot => choices.valueOf(id, slot)), [its, mine] = switches.map(slot => choices.numberOf(id, slot));
       return was === is || mine > Math.max(its, since) ? [] : [[switches[1], was]];
@@ -202,25 +202,25 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // moment: one of the four that have one each. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
   // on: false when something else was chosen while this was being saved.
   const pick = answering(async (id, moment, animation) => {
-    if (canHave(id) === false || (animation === null && !MOMENTS.includes(moment))) return refuse('gone');
+    if (canHave(id) === false || (animation === null && !PICKED.includes(moment))) return refuse('gone');
     const number = choices.press(id);
     await ready;
     await place.prepare(id);
     if (!all[id]) return refuse('gone');
-    const no = animation === null ? null : cannot(id, animation, ({ play }) => play.as === moment && MOMENTS.includes(moment));
+    const no = animation === null ? null : cannot(id, animation, ({ play }) => play.as === moment && PICKED.includes(moment));
     if (no) return no;
     const was = stateOf(id), how = await choices.choose(id, number, [[moment, animation]]);
     if (how?.[moment] === 'refused') return refuse('not-saved');
     return { id: animation, ...(animation === null ? { on: choices.valueOf(id, moment) === null, why: null, pushed: [] } : nowOn(id, animation, was)) };
   });
-  // The switch of one for now and then.
+  // The switch of one for now and then, or of a dance.
   const turn = answering(async (id, animation, on) => {
     if (canHave(id) === false) return refuse('gone');
     const number = choices.press(id);
     await ready;
     await place.prepare(id);
     if (!all[id]) return refuse('gone');
-    const no = cannot(id, animation, ({ play }) => play.as === IDLE);
+    const no = cannot(id, animation, ({ play }) => isSwitched(play.as));
     if (no) return no;
     const slot = switchOf(id, animation), was = stateOf(id), how = await choices.choose(id, number, [[slot, !!on]]);
     return how?.[slot] === 'refused' ? refuse('not-saved') : { id: animation, ...nowOn(id, animation, was) };
@@ -241,7 +241,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
     await ready;
     await place.prepare(id);
     const was = stateNow(id), its = was && get(id, old)?.thing, without = one => was.them.filter(({ play }) => play.id !== one);
-    // (The new one is there already, and one for now and then takes room as soon as it is. Before: that's how it was without it.)
+    // (The new one is there already, and one with a switch takes room as soon as it is. Before: that's how it was without it.)
     const roomless = its && isOn(id, its) ? besideThem(id, its, { ...was, them: without(by), roomless: [] }).pushed.map(one => one.id) : [];
     const answer = await kept.replace(id, old, by, since);
     return answer.refused ? answer : { ...answer, ...nowOn(id, by, was && { ...was, them: without(old), roomless }) };
@@ -272,7 +272,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
       return { id: one, name, as, on, rests: isHere ? rests.get(one) ?? (on ? null : whyAlone(id, thing)) : null, notIn: isHere ? restsIn(design, view).map(key => skinName(design, key)) : null, draft: !!draft, locked: locked || !!draft?.locked };
     });
     const unused = [...its].map(([one, { name, locked, source }]) => ({ id: one, name, as: source?.play.as ?? null, locked, animation: source && partsOf(source) }));
-    const picked = isHere ? MOMENTS.map(moment => [moment, choices.valueOf(id, moment)]).filter(([, one]) => one) : [];
+    const picked = isHere ? PICKED.map(moment => [moment, choices.valueOf(id, moment)]).filter(([, one]) => one) : [];
     const missing = picked.flatMap(([moment, one]) => {
       const there = animations.find(other => other.id === one);
       return there?.as === moment ? [] : [{ moment, id: one, name: there?.name ?? its.get(one)?.name ?? kept.nameOf(id, one), why: there ? 'moment' : 'gone' }];
@@ -284,7 +284,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
   const animations = {
     ready, canHave,
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
-    whose: () => kept.whose(list, id => MOMENTS.some(as => choices.valueOf(id, as))),
+    whose: () => kept.whose(list, id => PICKED.some(as => choices.valueOf(id, as))),
     noMore: id => (canHave(id) === false ? null : place.noMore(id)),
     list, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
   };

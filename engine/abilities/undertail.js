@@ -6,8 +6,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, wait } from '../core.js';
-import { applyRest, setShape, snapShape, pulse } from '../companion.js';
-import { FLOOR } from '../world.js';
+import { setShape, snapShape, pulse, sitsToSleep } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
@@ -38,7 +37,7 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, curl = me.design.body.variants?.curl;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       if (!curl) return;
       if (!p.sit) for (const dir of [1, -1]) { turnTo(me, dir); await wait(260, g); }   // round once, to make its bed
       await flick(g);

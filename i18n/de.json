@@ -306,6 +306,8 @@
   "menu.motionHiddenHint": "Weg von der Seite, bis du sie zurückholst",
   "menu.loading": "Wird geladen …",
   "menu.loadFailed": "Die Begleiter konnten nicht geladen werden.",
+  "menu.editor.when.dance": "Tänze",
+  "menu.editor.play.beginDance": "Das macht es auf Partys, im Takt der Musik. Klick eins an und ändere es dann Bild für Bild.",
   "group.Yours": "Eigene",
   "group.Originals": "Originale",
   "group.Critters": "Tierchen",

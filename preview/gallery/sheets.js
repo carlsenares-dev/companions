@@ -185,6 +185,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -701,6 +702,19 @@ async function snowfallsSheet(designs) {
     inCell(sheet.ctx, cell, o.show);
     drawText(sheet.ctx, label, cell.x + 5, cell.y + 8, SMALL, look.ink);
   }, { ...SNOWY, ...look, dark: look.window, S, w, h, floor: 129, started });
+  return sheet;
+}
+// What lies behind a window in front, as that goes: after the shower, and in the middle of one.
+async function snowCoveredSheet(designs) {
+  const desk = { ...SNOWY, S: 3, w: 156, h: 66, floor: 70 }, SECOND = 1000, MINUTE = 60 * SECOND, a = [8, 32, 148, 62], c = [58, 0, 104, 52], rows = [['After the\nshower', 6 * MINUTE], ['While it\nsnows', 2.5 * MINUTE]], cols = ['a window in front', 'it is closed', 'two minutes later'];
+  const sheet = makeSheet({ file: 'weather-snow-covered.png', group: 'Weather', title: 'Snow behind a window', rows: rows.length, cols: cols.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: rows.map(([label]) => label),
+    about: 'Behind a window in front no snow comes to lie. Under a dry sky it stays that way when that window is gone: the snow beside it stays where it is, and no more grows. While it snows the bare place fills up slowly.' });
+  for (const [r, [label, ms]] of rows.entries()) await snowScene(designs, `snow-covered:${label}`, { a, c }, [['fox', 'a', 122]], async o => {
+    const shows = k => { const cell = sheet.open(r, k); inCell(sheet.ctx, cell, o.show); drawText(sheet.ctx, cols[k], cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
+    await o.pass(ms); await o.play(20 * SECOND); shows(0);
+    o.windows = { a }; await o.play(100); shows(1);
+    await o.pass(2 * MINUTE); shows(2);
+  }, desk);
   return sheet;
 }
 // The trails that walkers leave in it: on a window and on the floor, a small one, a huge one, one that has no feet and one that floats.
@@ -3187,6 +3201,19 @@ function danceStrips(designs) {
   }));
 }
 
+// Dances somebody made (danceIn in plays.js), as the editor begins them, beside somebody without one: from the front, from the side,
+// and a wide one close to its neighbor.
+const DANCES_MADE = [['clawd', 'wave', 'front', 'bit'], ['dog', 'hop', 'side', 'duck'], ['docker', 'breathe', 'side', 'clawd']];
+const danceMadeStrip = {
+  ...ACT, id: 'dance-made', title: 'Dances somebody made', w: 56, h: 34, ms: 8 * (60000 / BPM), frames: 18, wrap: 9, start: ['floor', 17], cast: [...new Set(DANCES_MADE.flatMap(([id, , , friend]) => [id, friend]))],
+  about: 'Two bars, one a line. The left one has a dance somebody made: a ready move first, then that one, its pictures on the beat. The right one has none and dances ready moves.',
+  rows: ds => DANCES_MADE.map(([id, way, view, friend]) => {
+    const { design } = effective(ds[id], { animations: [madeOf(ds[id], way, 'dance', { view })] }, error => { throw error; });
+    return { design, label: `${design.name}\nbeside\n${ds[friend].name}`, with: [{ design: ds[friend], start: ['floor', 41] }] };
+  }),
+  run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
+};
+
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
@@ -3204,9 +3231,11 @@ function moreTravelStrips(design) {
   }));
 }
 
-// A row for each thing of its own it does now and then while it rests (the capybara grazing).
+// A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
+// boxes, a game's obstacles): so many times as large a world.
+const ROOMY = { onemorebox: 2, dinogame: 2 };
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
-  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8,
+  ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
 }));
 
@@ -3289,7 +3318,7 @@ async function movesSheet(design) {
     return row;
   };
   const strips = [...MOVES.map(rowFor),
-    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, k));
+    ...moreTravelStrips(design), ...attackStrips(design), ...idleStrips(design), canByDefault(design, 'pointer') && pointerStrip].filter(Boolean).map(st => zoomed(st, Math.max(k, st.roomy ?? 1)));
   const n = 6, cellW = Math.max(...strips.map(st => st.w * st.S)), cellH = Math.max(...strips.map(st => st.h * st.S));
   const sheet = makeSheet({
     file: `${folder(design)}/moves.png`, group: groupOf(design), title: `${design.name}: moves`,
@@ -3340,8 +3369,8 @@ function sizeSheet(design, refs) {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -3385,6 +3414,7 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => pestsSheet());
   await add(() => weatherSheet(designs));
   await add(() => snowfallsSheet(designs));
+  await add(() => snowCoveredSheet(designs));
   await add(() => footprintsSheet(designs));
   await add(() => snowCapsSheet(designs));
   await add(() => snowballOfferSheet(designs));
@@ -3398,6 +3428,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

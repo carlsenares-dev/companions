@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { limbColors } from '../engine/arms.js';
+import { headOn } from '../engine/beginnings.js';
 import { laidFlat, standsAtRest } from '../engine/at-rest.js';
 import { laidOver, layPlays, withoutPlays } from '../engine/lay-plays.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
@@ -25,7 +26,7 @@ const ours = read('companions/index.json').map(id => read(`companions/${id}/desi
 const made = Array.from({ length: Number(process.env.DRAWINGS) || 200 }, (_, seed) => (seed % 2 ? anySource : anyWalker)(seed)).flatMap((source, seed) => { const { design } = build(source); return design ? [{ design, source, seed }] : []; });
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const idOf = n => `my-${String(n).padStart(12, '0')}`, ONE = idOf(1);
-const FIELDS = { idle: { times: 1 }, walk: { stride: 3 }, attack: { hit: 0 }, sleep: {}, fly: {} };
+const FIELDS = { idle: { times: 1 }, walk: { stride: 3 }, attack: { hit: 0 }, sleep: {}, fly: {}, dance: {} };
 // Pictures as a play the check of files has nothing to say about.
 function play(arts, letters, { as = 'idle', view = 'front', id = ONE, ...more } = {}) {
   const got = cleanPlay({ id, name: 'Test', as, view, ...FIELDS[as], pictures: arts.map(art => (Array.isArray(art) ? { art, ms: 200 } : { ms: 200, ...art })), ...more }, letters);
@@ -307,9 +308,11 @@ test('a clock\'s hands stay on its face in a picture in which it hops or leans, 
 
 test('all of ours: their eyes, a hat, clothes and what a skin adds go with the body, too', () => {
   const noon = new Date(2026, 0, 1, 12).getTime();
-  const stiff = [];
+  const stiff = [], beep = ours.find(({ id }) => id === 'robot');
+  // (And Beep with its arm further to the front than it has it: over the corner of its eye.)
+  const held = { ...beep, id: 'held', body: { ...beep.body, side: { ...beep.body.side, armCol: 3 } } };
   let seen = 0;
-  for (const design of ours) for (const view of VIEWS) {
+  for (const design of [...ours, held]) for (const view of VIEWS) {
     const { art, colors, follows } = standingFigure(design, view) || {};
     if (!art || Math.max(art.length, art[0].length) + 2 * ROOM > 48) continue;
     const { design: laid, left } = layPlays(design, [play(PLACES.map(by => moving(art, by)), colors, { view })], { colors, follows });
@@ -327,7 +330,7 @@ test('all of ours: their eyes, a hat, clothes and what a skin adds go with the b
       PLACES.forEach((by, i) => assert.equal(differ(at(i), shift(first, by)), 0, `${design.id} ${view} ${JSON.stringify(pose)} ${by}`));
     }
   }
-  assert.deepEqual(stiff, []);                                    // (one with an arm over its eye would be)
+  assert.deepEqual(stiff, ['held side']);                         // (its eye is part of the picture: an arm lies over it)
   assert.ok(seen > 150, String(seen));
 });
 
@@ -429,12 +432,14 @@ test('where its body isn\'t as it stands, a hat sits on top of what is drawn, in
   const heap = (w, ch, high = 6) => Array.from({ length: high }, (_, r) => Array.from({ length: w }, (_, c) => { const x = (c + 0.5 - w / 2) / (w / 2), y = (high - r - 0.5) / high; return x * x + y * y > 1.02 ? '.' : r === 3 && Math.abs(c + 0.5 - w / 2) > 1 && Math.abs(c + 0.5 - w / 2) < 4 ? 'x' : ch; }).join(''));
   const over = [];
   const sits = (laid, art, name) => {
-    const top = art.findIndex(row => /[^.]/.test(row)) - art.length + 1, brim = puts(laid, 0, { head: 'tophat' }), low = Math.max(...rowsOf(brim)), cols = colsOf(new Map([...brim].filter(([at]) => at.endsWith(`,${low}`)))), first = art.find(row => /[^.]/.test(row)), left = Math.floor(first.length / 2);
+    const top = art.findIndex(row => /[^.]/.test(row)) - art.length + 1, hat = puts(laid, 0, { head: 'tophat' }), low = Math.max(...rowsOf(hat)), cols = colsOf(new Map([...hat].filter(([at]) => at.endsWith(`,${low}`)))), first = art.find(row => /[^.]/.test(row)), left = Math.floor(first.length / 2);
     assert.ok(low >= top - 1, `${name}: ${top - 1 - low} rows above it`);
-    // (Now and then a heap has the color of its body where that is, so it is taken for it and wears the hat as low as that does.)
-    if ({ ...laid.body.variants, ...laid.body.side?.variants }[`${ONE}-0`].moved) { over.push(name); return; }
+    const brim = (Math.min(...cols) + Math.max(...cols)) / 2, off = brim - ((first.search(/[^.]/) + first.search(/\.*$/) - 1) / 2 - left), deep = art.filter((row, r) => r - art.length + 1 <= low && /[^.]/.test(row[Math.round(brim) + left] ?? '.')).length;
+    assert.ok(deep <= 1, `${name}: ${deep} rows inside it`);
+    // (Now and then a heap has the color of its body where that is, so it is taken for it and wears the hat where that does: a
+    // row lower, or where it slopes. How often: below.)
+    if ({ ...laid.body.variants, ...laid.body.side?.variants }[`${ONE}-0`].moved) { if (deep || Math.abs(off) > 1) over.push(name); return; }
     assert.equal(low, top - 1, `${name}: right on top`);
-    const off = (Math.min(...cols) + Math.max(...cols)) / 2 - ((first.search(/[^.]/) + first.search(/\.*$/) - 1) / 2 - left);
     assert.ok(Math.abs(off) <= 1, `${name}: ${off} beside the middle`);
   };
   let seen = 0, bare = 0;
@@ -450,13 +455,32 @@ test('where its body isn\'t as it stands, a hat sits on top of what is drawn, in
       if (!(view === 'side' ? design.body.side : design.body).head) bare++;
     }
   }
-  assert.ok(seen > 500 && bare > 11 && over.length < seen / 10, `${seen}, ${bare}, ${over.join(', ')}`);
+  assert.ok(seen > 500 && bare > 11 && over.length < seen / 20, `${seen}, ${bare}, ${over.join(', ')}`);
   // Another shape altogether, in a frame with room above it: Glyph as a question mark.
   const { art, letters } = { art: ['..............', '..............', '....xxxxxx....', '...xx....xx...', '.........xx...', '........xx....', '.......xx.....', '......xx......', '..............', '......xx......'], letters: { x: '#101010' } }, { design: asks } = layPlays(byId('glyph'), [play([art], letters)], { colors: letters });
   sits(asks, art, 'glyph');
+  // Beep on its head, its feet up: nothing sits in the middle of it, where its head is as it stands.
+  const beep = byId('robot'), { art: stands, colors } = standingFigure(beep, 'front');
+  sits(layPlays(beep, [play([[...stands].reverse()], colors)], { colors }).design, [...stands].reverse(), 'robot');
   // A head somebody marked stays where it is.
   const marked = layPlays(byId('mail'), [play([{ art: heap(14, 'm'), head: { cols: [1, 3], top: 2 } }], { m: '#3088e8', x: '#101010' })], { colors: { m: '#3088e8', x: '#101010' } }).design;
   assert.deepEqual(looksIn(marked)[`${ONE}-0`].head, { cols: [1, 3], top: 2 });
+});
+
+test('with something painted on its head it is still found where it went', () => {
+  let seen = 0;
+  for (const design of ours) for (const view of VIEWS) {
+    const stands = standingFigure(design, view);
+    if (!stands || Math.max(stands.art.length, stands.art[0].length) + 2 * ROOM > 48) continue;
+    // A party hat of its own, as wide as its head.
+    const { cols: [from, to], top } = headOn(stands, design, view), by = [2, -3], all = { ...stands.colors, x: '#e0a010' };
+    const hat = moving(stands.art, by).map((row, r) => [...row].map((ch, c) => { const [hc, hr] = [c - ROOM - by[0], r - 2 * ROOM - by[1]]; return hc >= from && hc <= to && hr < top && hr >= top - 3 ? 'x' : ch; }).join(''));
+    const { design: laid, left } = layPlays(design, [play([hat], all, { view })], { colors: all, follows: stands.follows });
+    if (left.length) continue;                                                       // (too many looks of its own)
+    assert.deepEqual(picturesOf(laid, view)[0].moved, by, `${design.id} ${view}`);
+    seen++;
+  }
+  assert.ok(seen > 150, String(seen));
 });
 
 test('a picture that is there twice, also in two animations, is looked at once', () => {
@@ -695,7 +719,7 @@ test('one of ours that has more than the check lets anybody have: only the pictu
   const colors = { b: '#abcdef' };
   for (const id of ['ares', 'slime', 'medusa', 'goldfish', 'duck', 'jellyfish', 'cupid']) {
     const design = frozen(byId(id)), w = design.body.art[0].length, h = design.body.art.length, floats = ['jellyfish', 'cupid'].includes(id), pair = (w, h) => [Array(h).fill('b'.repeat(w)), Array(h).fill(`${'b'.repeat(w - 1)}.`)];
-    const plays = ['walk', 'fly', 'idle'].map((as, k) => play(pair(w, h), colors, { as, id: idOf(k) })), { design: laid, left } = layPlays(design, plays, { colors });
+    const plays = ['walk', 'fly', 'idle', 'dance'].map((as, k) => play(pair(w, h), colors, { as, id: idOf(k) })), { design: laid, left } = layPlays(design, plays, { colors });
     assert.deepEqual(left, [{ id: idOf(floats ? 0 : 1), why: 'kind' }], id);
     const { plays: _, body, ...rest } = laid, { body: own, ...others } = design;
     assert.deepEqual([rest, body.art, Object.keys(own.variants || {})], [others, own.art, Object.keys(body.variants).filter(name => !isPicture(name))]);
@@ -718,7 +742,7 @@ test('heaps of plays by chance: the check takes the design without a word, the s
     const letters = Object.keys(colors);
     if (!letters.length) continue;
     const plays = Array.from({ length: pick([1, 2, 3, 17]) }, (_, k) => {
-      const as = pick(['idle', 'idle', 'idle', 'walk', 'fly', 'sleep', 'attack']), view = pick(VIEWS), main = (view === 'side' ? design.body.side?.art : design.body.art) ?? ['KKKK'], stand = stands[view]?.art;
+      const as = pick(['idle', 'dance', 'idle', 'walk', 'fly', 'sleep', 'attack']), view = pick(VIEWS), main = (view === 'side' ? design.body.side?.art : design.body.art) ?? ['KKKK'], stand = stands[view]?.art;
       const w = as === 'fly' && chance(0.8) ? main[0].length : Math.max(4, Math.min(48, pick([main[0].length, main[0].length + 2, 47, 48, whole(4, 24)]))), h = as === 'fly' && chance(0.8) ? main.length : pick([main.length, 48, whole(2, 24)]), holes = pick([0, 0.4, 0.99]);
       // (Noise, or the standing one a little moved, with a few squares painted over.)
       const picture = () => { const cells = Array.from({ length: h }, () => Array.from({ length: w }, () => (stand && holes || chance(holes) ? '.' : pick(letters)))), left = Math.floor(w / 2) - Math.floor((stand?.[0].length ?? 0) / 2) + whole(-2, 2), top = h - (stand?.length ?? 0) - whole(0, 2);

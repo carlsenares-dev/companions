@@ -342,15 +342,15 @@ test('it falls off one that is hit by snow, also when that one does nothing abou
 // ---------- how it goes by itself ----------
 test('after the shower it lies a while longer and then melts, one column after the other', async () => {
   const { lies: after, melts } = kind;
-  await winter(['slonik']);
+  await winter(['nota-bot']);                              // (broad, so that there is much to melt)
   await snowNow();
   await pass(showerAt(wall, 'rarely', wall).end - wall);
-  const all = cap('slonik').length, were = fx.count(), clock = wall;
+  const all = cap('nota-bot').length, were = fx.count(), clock = wall;
   assert.ok(all > 20);
-  while (cap('slonik').length === all) { await pass(SECOND); assert.ok(wall - clock <= after + melts / 2); }
+  while (cap('nota-bot').length === all) { await pass(SECOND); assert.ok(wall - clock <= after + melts / 2); }
   assert.ok(wall - clock >= after, `after ${(wall - clock) / 1000} s`);
   let most = 0, before = all;
-  for (const began = wall; cap('slonik').length;) { await pass(SECOND); assert.ok(wall - began <= melts + SECOND, 'all of it has melted'); const n = cap('slonik').length; assert.ok(n <= before); most = Math.max(most, before - n); before = n; }
+  for (const began = wall; cap('nota-bot').length;) { await pass(SECOND); assert.ok(wall - began <= melts + SECOND, 'all of it has melted'); const n = cap('nota-bot').length; assert.ok(n <= before); most = Math.max(most, before - n); before = n; }
   assert.ok(most <= all / 4, `${most} of ${all} at once`);
   assert.equal(fx.count(), were, 'nothing falls');
 });

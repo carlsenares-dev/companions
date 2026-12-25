@@ -3,7 +3,7 @@
 // runtime/README.md says is asked ("Skins and animations somebody made for a companion"), and only what can be seen: which picture
 // is on the canvas in each frame (tools/lib/marked-plays.mjs marks them), where the companion is, how it stands there afterwards.
 //   node --test tools/own-plays-running-from-outside.test.mjs         (WHO=dog,snowman for others, or WHO=all; EACH=3: only so many frames of each)
-import { WIDE, markedMoments, marked, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
+import { WIDE, isSwitched, markedMoments, marked, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,13 +19,14 @@ const other = file => ({ ...file, play: { ...file.play, id: madeId(11), name: 'A
 const old = (seen, as) => seen.filter(mark => mark.startsWith(`${as} 1.`));
 
 // What can happen to the one that plays. next: what somebody sees when that moment comes again: 'none' of them, version 1 or 2.
+// picked: only where one is picked.
 const HAPPENS = {
   'its file goes': { does: (live, id, { files, as }) => live.runtime.setOwn(id, { animations: Object.values(files).filter(({ play }) => play.as !== as) }), next: 'none' },
   'all files go': { does: (live, id) => live.runtime.setOwn(id, { animations: [] }), next: 'none' },
   'its pictures are changed': { does: (live, id, { files, second, as }) => live.runtime.setOwn(id, { animations: Object.values({ ...files, [as]: second[as] }) }), next: 2 },
   'it gets another name': { does: (live, id, { files, as }) => live.runtime.setOwn(id, { animations: Object.values({ ...files, [as]: renamed(files[as]) }) }), next: 1, goesOn: true },
-  'it isn\'t picked any more': { does: (live, id, { files, as }) => { const { [as]: gone, ...plays } = picksOf(files); live.runtime.setCompanion(id, { plays }); }, next: 'none', not: ['idle'] },
-  'another one is picked': { does: (live, id, { files, as }) => live.runtime.setCompanion(id, { plays: { ...picksOf(files), [as]: madeId(11) } }), next: 2, not: ['idle'] },
+  'it isn\'t picked any more': { does: (live, id, { files, as }) => { const { [as]: gone, ...plays } = picksOf(files); live.runtime.setCompanion(id, { plays }); }, next: 'none', picked: true },
+  'another one is picked': { does: (live, id, { files, as }) => live.runtime.setCompanion(id, { plays: { ...picksOf(files), [as]: madeId(11) } }), next: 2, picked: true },
   'it throws when it is asked': { does: (live, id, { files, as }) => live.broken(id, files[as].play.id, 'asked'), next: 'none', throws: true },
   'it throws when it is drawn': { does: (live, id, { files, as }) => live.broken(id, files[as].play.id, 'drawn'), next: 'none', throws: true },
 };
@@ -36,7 +37,7 @@ async function during(id, as, happens, at, { by = 110, itself = false } = {}) {
   return stand([id], async (live, me) => {
     const { runtime, step } = live, before = live.looksLike(me), seen = [], ways = [], asleep = [], pest = { killed: 0, came: 0 };
     if (!itself) {
-      runtime.setOwn(id, { animations: [...Object.values(files), ...(as === 'idle' ? [] : [other(second[as])])] });
+      runtime.setOwn(id, { animations: [...Object.values(files), ...(isSwitched(as) ? [] : [other(second[as])])] });
       runtime.setCompanion(id, { plays: picksOf(files) });
       assert.deepEqual(live.rests(id), {}, 'all of them can play');
     }
@@ -77,14 +78,14 @@ function moments({ seen, frames }) {
 }
 
 for (const id of WHO) for (const as of Object.keys(markedMoments(read(id)))) {
-  test(`${id}, ${{ walk: 'walking', fly: 'flying', sleep: 'asleep', attack: 'with a bug', idle: 'now and then' }[as]}: whatever becomes of its animation in the middle, it goes on by itself and stands as ever`, async () => {
-    const whole = await during(id, as), itself = as === 'idle' ? null : await during(id, as, undefined, undefined, { itself: true }), wrong = [];
+  test(`${id}, ${{ walk: 'walking', fly: 'flying', sleep: 'asleep', attack: 'with a bug', idle: 'now and then', dance: 'dancing' }[as]}: whatever becomes of its animation in the middle, it goes on by itself and stands as ever`, async () => {
+    const whole = await during(id, as), itself = isSwitched(as) ? null : await during(id, as, undefined, undefined, { itself: true }), wrong = [];
     assert.deepEqual([whole.over, whole.errors, whole.after], [true, [], whole.before]);
     assert.ok(whole.seen.some(marks => marks.length) || id === 'docker', 'its pictures are seen');
     if (as === 'attack') assert.deepEqual([whole.pest, itself.pest], [{ killed: 1, came: 1 }, { killed: 1, came: 1 }]);
     const fastest = Math.max(whole.most, itself?.most ?? 0) + 0.6;
-    for (const [happens, { next, not, throws, goesOn }] of Object.entries(HAPPENS)) {
-      if (not?.includes(as)) continue;
+    for (const [happens, { next, picked, throws, goesOn }] of Object.entries(HAPPENS)) {
+      if (picked && isSwitched(as)) continue;
       for (const at of moments(whole)) {
         const got = await during(id, as, happens, at), says = [], say = (fine, what) => { if (!fine) says.push(what); };
         // Seen, frame by frame.
@@ -95,7 +96,7 @@ for (const id of WHO) for (const as of Object.keys(markedMoments(read(id)))) {
         say(!strange.length, `pictures of another moment: ${strange}`);
         // What it did. (Taken away before it began at all, there is nothing to show.)
         // (One that throws before its first picture: nothing came of it either, whatever the answer calls that.)
-        const nothing = as === 'idle' && at === 0 && next === 'none', early = nothing && throws;
+        const nothing = isSwitched(as) && at === 0 && next === 'none', early = nothing && throws;
         if (early) say(got.over && got.answer?.reason !== 'failed', `came to ${JSON.stringify(got.answer)}`);
         else if (nothing) say(got.answer?.reason === 'unknown', `came to ${JSON.stringify(got.answer)}`);
         else say(got.over && JSON.stringify(got.answer) === JSON.stringify(whole.answer), `came to ${got.over} ${JSON.stringify(got.answer)}, not ${JSON.stringify(whole.answer)}`);
@@ -113,10 +114,10 @@ for (const id of WHO) for (const as of Object.keys(markedMoments(read(id)))) {
         say(throws ? got.errorsAtLast.length === 1 : !got.errorsAtLast.length, `${got.errorsAtLast.length} errors: ${got.errorsAtLast.map(String)}`);
         if (throws && got.errors.length) say(got.rests[got.files[as].play.id] === 'wrong', `rests: ${JSON.stringify(got.rests)}`);
         if (throws) say(got.restsAtLast[got.files[as].play.id] === 'wrong', `rests at last: ${JSON.stringify(got.restsAtLast)}`);
-        if (throws) say(as === 'idle' || got.picks[as] === got.files[as].play.id, 'it isn\'t picked any more');
+        if (throws) say(isSwitched(as) || got.picks[as] === got.files[as].play.id, 'it isn\'t picked any more');
         // And once more. (One that throws only when it is asked again is asked then for the first time.)
         const { again } = got, versions = [...new Set(again.marks.map(mark => Number(mark.split(' ')[1].split('.')[0])))];
-        const expected = as === 'idle' && (happens === 'its file goes' || happens === 'all files go') ? 'unknown' : null;
+        const expected = isSwitched(as) && (happens === 'its file goes' || happens === 'all files go') ? 'unknown' : null;
         if (expected) say(again.answer?.reason === expected, `asked again: ${JSON.stringify(again.answer)}`); else if (!throws) say(again.over && (as === 'walk' || again.answer.played), `asked again: ${JSON.stringify(again.answer)}`);
         if (whole.seen.some(marks => marks.length)) say(String(versions) === (next === 'none' ? '' : String(next)) || (throws && got.errorsAtLast.length > got.errors.length), `seen the next time: ${again.marks}`);
         if (as === 'walk') say(Math.abs(again.x - again.goal) < 1.5, `the next time it's at ${again.x}, not ${again.goal}`);

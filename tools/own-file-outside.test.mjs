@@ -114,9 +114,9 @@ for (const key of ['back', 'front.', 'front@02x1', 'front@2X1', `front.${'a'.rep
 }
 
 const rejects = (...values) => values.map(value => [value, refuse]);
-variants('play moment', readPlay, play(), ['as'], rejects('jump', 7, drop), playPayload);
+variants('play moment', readPlay, play(), ['as'], [['dance'], ...rejects('jump', 7, drop)], playPayload);
 variants('play view', readPlay, play(), ['view'], [['front'], ['side'], ...rejects('left', 7, drop)], playPayload);
-for (const as of ['sleep', 'attack', 'idle', 'walk', 'fly']) {
+for (const as of ['sleep', 'attack', 'idle', 'walk', 'fly', 'dance']) {
   const minimum = ['walk', 'fly'].includes(as) ? 2 : 1, pictures = n => copies(n, () => picture());
   variants(`${as} picture count`, readPlay, play(as), ['pictures'], [[pictures(minimum)], [pictures(24)], ...rejects(pictures(minimum - 1), pictures(25), {})], playPayload);
 }
@@ -128,13 +128,13 @@ variants('picture time', readPlay, play(), ['pictures', 0, 'ms'], [[80], [5000],
 variants('walk stride', readPlay, play('walk'), ['stride'], [[2], [2.5], [96], ...rejects(1, 97, huge, '2', drop)], playPayload);
 variants('idle rounds', readPlay, play('idle'), ['times'], [[1], [20], ...rejects(0, 21, 1.5, '1', drop)], playPayload);
 variants('attack hit', readPlay, play('attack', [picture(), picture()]), ['hit'], [[0], [1], ...rejects(-1, 2, 0.5, '0', drop)], playPayload);
-for (const key of ['stride', 'times', 'hit']) variants(`sleep has no ${key}`, readPlay, play(), [key], [[2, drop]], playPayload);
+for (const as of ['sleep', 'dance']) for (const key of ['stride', 'times', 'hit']) variants(`${as} has no ${key}`, readPlay, play(as), [key], [[2, drop]], playPayload);
 variants('play back', readPlay, play(), ['back'], [[true], [false, drop], [1, drop]], playPayload);
 variants('picture head', readPlay, play(), ['pictures', 0, 'head'], [[{ cols: [0, 1], top: 0 }],
   [{ cols: [-1, 2], top: 0 }, { cols: [0, 1], top: 0 }], ...[{ cols: [0, 1], top: 1 }, { cols: [0.5, 1], top: 0 }, { cols: [1, 0], top: 0 }, 7].map(badDrawing)], playPayload);
-for (const [as, times] of [['attack', 1], ['idle', 2]]) {
-  const base = { ...play(as, copies(3, () => picture(2500))), back: true, ...(as === 'idle' && { times }) };
-  variants(`${as} duration counts the middle picture twice`, readPlay, base, ['pictures', 1, 'ms'], [[2500], [2501, refuse], ['2500', refuse]], playPayload);
+for (const [as, ms, times] of [['attack', 2500], ['idle', 2500, 2], ['dance', 2000]]) {
+  const base = { ...play(as, copies(3, () => picture(ms))), back: true, ...(as === 'idle' && { times }) };
+  variants(`${as} duration counts the middle picture twice`, readPlay, base, ['pictures', 1, 'ms'], [[ms], [ms + 1, refuse], [`${ms}`, refuse]], playPayload);
 }
 
 variants('animation colors', cleanAnimation, animation, ['colors'], [[{ A: solid, B: alpha, C: 7, AB: solid }, { A: solid }], ...rejects([], drop)]);
@@ -218,7 +218,7 @@ function sample(n, pick) {
   const sourceSkin = { ...base, name: `Paint ${n}`, palette: { B: color(), A: alpha }, colors: { B: color() },
     drawings: { [field]: { on: grid(width, height), ink: grid(width, height, 'a') }, [`${field}.shy`]: { on: art(), plain: true } } };
   const animationFile = { ...animation, colors: { B: color(), A: color() }, on: { view: field, art: art(), palette: sourceSkin.palette },
-    play: { ...play(['walk', 'fly', 'sleep', 'attack', 'idle'][n % 5], copies(count, () => ({ ...picture(80 + pick(240), art()),
+    play: { ...play(['walk', 'fly', 'sleep', 'attack', 'idle', 'dance'][n % 6], copies(count, () => ({ ...picture(80 + pick(240), art()),
       head: { cols: [0, width - 1], top: pick(height) } }))), name: `Move ${n}`, view: field, ...(n % 3 && { back: true }) } };
   return { sourceSkin, fileSkin: { ...sourceSkin, from }, animationFile };
 }

@@ -253,7 +253,7 @@ async function cutOff(id, as, { what = null, at = null, skin = 'original', files
 for (const id of WHO) for (const skin of ['original', PAINTED]) test(`${id}, ${skin === 'original' ? 'as it is' : 'painted'}: cut off in any picture of its animations it is as without any at once, and in every frame that shows none`, async () => {
   const files = markedMoments(read(id)), base = frozen(effective(frozen(read(id)), { skins: [painted(id)] }).design), wrong = [];
   let bare = 0;
-  assert.deepEqual(Object.keys(files).sort(), ['attack', 'idle', 'sleep', 'walk']);
+  assert.deepEqual(Object.keys(files).sort(), ['attack', 'dance', 'idle', 'sleep', 'walk']);
   for (const as of Object.keys(files)) {
     const whole = await cutOff(id, as, { skin, files, base, most: 900 }), shown = whole.seen.map(String), says = (what, at, { bad }) => { if (bad.length) wrong.push(`${as}, ${what ?? 'to its end'}${at === null ? '' : ` in ${shown[at]}`}: ${bad.length} frames, ${bad[0]}`); };
     says(null, null, whole);
