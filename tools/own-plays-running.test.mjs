@@ -20,7 +20,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { madeId, momentsOf, paintedOf } from './lib/our-plays.mjs';
 
 const OPTIONS = { alive: false, gatherings: 'never', size: 3 }, KEYS = { sleep: 'nap', attack: 'pests:bug' };
-const picksOf = files => Object.fromEntries(files.filter(({ play }) => !['idle', 'dance'].includes(play.as)).map(({ play }) => [play.as, play.id]));
+const picksOf = files => Object.fromEntries(files.filter(({ play }) => play.as !== 'idle').map(({ play }) => [play.as, play.id]));
 // The same with another color, and with another name.
 const recolored = ({ colors, ...file }) => ({ ...file, colors: { ...colors, [Object.keys(colors)[0]]: '#13579b' } });
 const renamed = (file, name = 'Another name') => ({ ...file, play: { ...file.play, name } });

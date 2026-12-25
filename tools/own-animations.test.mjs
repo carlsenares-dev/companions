@@ -5,7 +5,7 @@
 import { colored, crossing, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIX, inPlay, inPlayDraft, madeId, moved, sixes, whichPlay } from './lib/play-windows.mjs';
+import { FIVE, inPlay, inPlayDraft, madeId, moved, sixes, whichPlay } from './lib/play-windows.mjs';
 import { design } from './live-runtime.mjs';
 import { animationWork, readDraft, readKept, skinWork, writeDraft } from '../engine/made-file.js';
 import { writeAnimation } from '../engine/own-file.js';
@@ -188,17 +188,17 @@ test('the editor never gets the others: one more than has room is kept all the s
 });
 
 // ---------- picked and switched on ----------
-test('"Use it" chooses it for its moment, for each of the six, and the one before stays kept', async () => {
+test('"Use it" chooses it for its moment, for each of the five, and the one before stays kept', async () => {
   const at = await begun(), { world, animations, row } = at, first = {}, second = {};
-  for (const [i, as] of SIX.entries()) first[as] = await made(at, 1 + i, as);
-  const { idle, dance, ...plays } = first;
+  for (const [i, as] of FIVE.entries()) first[as] = await made(at, 1 + i, as);
+  const { idle, ...plays } = first;
   assert.deepEqual(setIn(world), { plays, does: {} });
-  assert.deepEqual(SIX.map(as => [row(first[as]).on, row(first[as]).rests]), SIX.map(as => [true, as === 'fly' ? 'kind' : null]), 'Bit never flies: that one is picked, and rests');
-  for (const [i, as] of SIX.entries()) second[as] = await made(at, 11 + i, as);
-  const { idle: other, dance: another, ...others } = second;
+  assert.deepEqual(FIVE.map(as => [row(first[as]).on, row(first[as]).rests]), FIVE.map(as => [true, as === 'fly' ? 'kind' : null]), 'Bit never flies: that one is picked, and rests');
+  for (const [i, as] of FIVE.entries()) second[as] = await made(at, 11 + i, as);
+  const { idle: other, ...others } = second;
   assert.deepEqual(setIn(world), { plays: others, does: {} });
-  assert.deepEqual([SIX.map(as => row(first[as]).on), SIX.map(as => row(second[as]).on)], [[false, false, false, false, true, true], [true, true, true, true, true, true]], 'those for now and then and the dances are all on');
-  assert.equal(world.files.made.size, 12);
+  assert.deepEqual([FIVE.map(as => row(first[as]).on), FIVE.map(as => row(second[as]).on)], [[false, false, false, false, true], [true, true, true, true, true]], 'those for now and then are all on');
+  assert.equal(world.files.made.size, 10);
 });
 
 test('pick: what somebody clicks counts for that moment alone, and null is what the companion does by itself', async () => {
@@ -721,7 +721,7 @@ test('"Use it" of one that was drawn anew makes it one for today also when the d
 
 test('onToday: the same one where nothing differs, or where its pictures don\'t go with today\'s drawing; never a letter that isn\'t there', () => {
   const { design: today, gone } = drawnAnew(BIT);
-  for (const as of SIX) assert.equal(onToday(moved(1, A, as), BIT)?.on.art.length, moved(1, A, as).on.art.length);
+  for (const as of FIVE) assert.equal(onToday(moved(1, A, as), BIT)?.on.art.length, moved(1, A, as).on.art.length);
   const its = moved(1, A), now = onToday(its, today);
   assert.equal(onToday(now, today), now);
   assert.deepEqual([now.play, now.colors, Object.hasOwn(now.on.palette, gone)], [its.play, its.colors, false]);

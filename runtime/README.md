@@ -138,6 +138,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
   a supplied `does` object replaces the overrides (`does: {}` restores action defaults). So does `plays`: which animations
   somebody made it walks, flies, sleeps and fights a bug with (Skins and animations somebody made, below).
+  A saved `basketball.throw` or `basketball.catch` in `does` (switches once) is kept as it is and changes nothing.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
   `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
@@ -879,12 +880,13 @@ they still decide themselves.
 - `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
   (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
   `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
-  action `pests`, `'fight.duel'`, `'fight.evil'`), the games
-  (`'party.host'`, `'party.join'`, `'basketball.throw'`, `'basketball.catch'`), and those that
-  belong to no action (`action: null`): `'near'` and `'far'`, and where the world has a home
-  `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  action `pests`, `'fight.duel'`, `'fight.evil'`), parties
+  (`'party.host'`, `'party.join'`), and those that
+  belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
+  (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
+  where the world has a home `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
-  duel's foe, a catcher for its shots, a shooter for its catches, a host for the party it joins.
+  duel's foe, one that catches what it throws, one that throws to it, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
   for the actions that depend on them, its abilities: a host that brings companions later readies
   its moves first, as for its switches).

@@ -15,7 +15,7 @@ const KINDS = ['skins', 'animations'], PEBBLE = idFor(7001), kindIn = what => (w
 const fileFor = (what, n, id, { name = 'Sunset', companion = BIT, as = 'sleep' } = {}) => (what === 'skins' ? skinFile(n, id, name, companion) : fileOf(n, { id, name, companion, as }));
 const opens = (window, what, companion, id) => window[what].open(companion, { [what === 'skins' ? 'skin' : 'animation']: id });
 const change = (what, opened, n, companion) => (what === 'skins' ? colored(n, opened.id, { companion }) : later(inEditor(opened), n));
-const chooses = (window, what, companion, id, as = 'sleep') => (what === 'skins' ? window.skins.wear(companion, id) : ['idle', 'dance'].includes(as) ? window.animations.turn(companion, id, true) : window.animations.pick(companion, as, id));
+const chooses = (window, what, companion, id, as = 'sleep') => (what === 'skins' ? window.skins.wear(companion, id) : as === 'idle' ? window.animations.turn(companion, id, true) : window.animations.pick(companion, as, id));
 
 // Everything somebody has: the files, what is unfinished of each (whatever it lies under), what is chosen, and what the lists say.
 const unfinished = w => [...w.drafts().values()].map(text => { const { name, source } = readDraft(text); return `${source.id} ${name} ${source.plan === 'skin' ? numberOfSkin(source.skin, source.for) : inDraft(text)?.number}`; }).sort();
@@ -243,10 +243,10 @@ for (let seed = FROM; seed < FROM + RUNS; seed++) both(`Whatever is deleted and 
   let window = await finish(w.open());
   const things = [];
   for (let n = 1; n <= 14; n++) {
-    const what = chance(0.5) ? 'skins' : 'animations', companion = [BIT, CLAWD, JELLY][Math.floor(random() * 3)], as = ['sleep', 'attack', 'idle', 'dance'][Math.floor(random() * 4)], id = idFor(n), its = { what, companion, as, id, name: `Nr ${n}` };
+    const what = chance(0.5) ? 'skins' : 'animations', companion = [BIT, CLAWD, JELLY][Math.floor(random() * 3)], as = ['sleep', 'attack', 'idle'][Math.floor(random() * 3)], id = idFor(n), its = { what, companion, as, id, name: `Nr ${n}` };
     accepted(await finish(window.made.takeIn(fileFor(what, n, id, its))), id);
     if (chance(0.4)) accepted(await finish(chooses(window, what, companion, id, as)), id);
-    else if (what === 'animations' && ['idle', 'dance'].includes(as) && chance(0.5)) accepted(await finish(window.animations.turn(companion, id, false)), id);
+    else if (what === 'animations' && as === 'idle' && chance(0.5)) accepted(await finish(window.animations.turn(companion, id, false)), id);
     if (chance(0.4)) { its.isChanged = true; const opened = accepted(await finish(opens(window, what, companion, id)), id); accepted(await finish(window[what].keep(companion, id, change(what, opened, 100 + n, companion), its.name)), id); }
     things.push(its);
   }

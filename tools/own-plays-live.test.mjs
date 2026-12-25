@@ -21,7 +21,7 @@ const KEYS = { walk: 'near', fly: 'far', sleep: 'nap', attack: 'pests:bug' };
 
 // It with one for each of its moments, all picked, on the floor in a skin. files: as momentsOf gives them.
 async function withAll(id, { skin, skins = [], more = {} } = {}) {
-  const base = read(id), files = momentsOf(base), plays = Object.fromEntries(Object.entries(files).filter(([as]) => !['idle', 'dance'].includes(as)).map(([as, { play }]) => [as, play.id]));
+  const base = read(id), files = momentsOf(base), plays = Object.fromEntries(Object.entries(files).filter(([as]) => as !== 'idle').map(([as, { play }]) => [as, play.id]));
   const { design, gone, rests } = effective(base, { animations: Object.values(files), plays, skins, ...more }, never);
   assert.deepEqual([gone, rests], [[], []], id);
   const live = await startLive({ designs: { [id]: design }, options: { alive: false, gatherings: 'never', companions: [id] } });

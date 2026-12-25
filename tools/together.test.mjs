@@ -5,8 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, designs } from './lib/live.mjs';
 import { ability } from '../engine/abilities.js';
-import { basketball } from '../engine/together.js';
-import { spotScale, scaleOf } from '../engine/companion.js';
+import { basketball, partyOn } from '../engine/together.js';
+import { handPoint, spotScale, scaleOf } from '../engine/companion.js';
+import { armsSeen } from '../engine/arms.js';
+import { spawnBabies } from '../engine/acts.js';
+import { menuOf, switchable } from '../ui/actions.js';
+import { can, possible } from '../engine/catalog.js';
 
 const LONG = { id: 'window', kind: 'edge', x1: 60, x2: 1840, y: 500 };
 
@@ -29,6 +33,9 @@ async function together(id, key, friends, ms, { surfaces = [LONG], at = [900, 64
   await world.play(ms);
   return { world, me, others };
 }
+
+// The file there is on the screen in file basketball, or none.
+const fileIn = world => [...world.runtime.inspect.props].find(p => p.kind === 'file');
 
 // Two at a time: what one does ends when the other is picked up, wherever in it they are. (Last: where they start.)
 const PAIRS = [
@@ -82,15 +89,15 @@ test('whoever is on its way to a friend that is picked up stops where it is', as
 
 // The same in a Show me, when the friend it was kept for is taken off the screen.
 test('a Show me that ends early leaves the other where it is', async () => {
-  const world = await live(['bit', 'explorer'], { surfaces: [LONG], width: 1900, seed: 'thrower gone' });
+  const world = await live(['clawd', 'explorer'], { surfaces: [LONG], width: 1900, seed: 'thrower gone' });
   try {
     await world.play(1500);
-    world.place('bit', LONG.id, 640); world.place('explorer', LONG.id, 660);
+    world.place('clawd', LONG.id, 640); world.place('explorer', LONG.id, 660);
     await world.play(300);
-    const me = world.me('explorer'), shown = world.runtime.showMe.play('bit', 'basketball.throw', { with: 'explorer' });
+    const me = world.me('explorer'), shown = world.runtime.showMe.play('clawd', 'basketball.throw', { with: 'explorer' });
     for (let waited = 0; !(me.moving && me.dest) && waited < 9000; waited += 16) await world.play(16);
     assert.ok(me.moving && me.dest, 'the catcher should be on its way into position');
-    world.runtime.setOnScreen('bit', false);
+    world.runtime.setOnScreen('clawd', false);
     for (let k = 0, x = me.x; k < 120; k++, x = me.x) {
       await world.play(16);
       assert.ok(Math.abs(me.x - x) < 8 * me.s, `it jumped from ${x} to ${me.x}`);
@@ -103,14 +110,14 @@ test('a Show me that ends early leaves the other where it is', async () => {
 
 // No catcher, no game: the thrower doesn't go on throwing by itself.
 test('file basketball is over soon after its catcher is picked up', async () => {
-  const world = await live(['bit', 'explorer'], { surfaces: [LONG], width: 1900, seed: 'catcher gone' });
+  const world = await live(['clawd', 'explorer'], { surfaces: [LONG], width: 1900, seed: 'catcher gone' });
   try {
     await world.play(1500);
-    world.place('bit', LONG.id, 500); world.place('explorer', LONG.id, 900);
+    world.place('clawd', LONG.id, 500); world.place('explorer', LONG.id, 900);
     await world.play(300);
-    const me = world.me('bit'), f = world.me('explorer');
+    const me = world.me('clawd'), f = world.me('explorer');
     world.runtime.commands.runPair(me, f, basketball);
-    await world.until(() => me.pose.hold === 'file', 9000);
+    await world.until(() => fileIn(world), 9000);
     assert.equal(me.running, f.running, 'they should be playing');
     world.pickUp('explorer');
     await world.play(1500);
@@ -202,3 +209,202 @@ test('asked for by Show me, an own thing is done with the friend that was kept f
     } finally { await world.close(); }
   }
 });
+
+// ---------- file basketball, now and then ----------
+// These on a screen with a life of their own, nobody fighting. `turn(ms)`: it's file basketball's turn from now on; the answer is
+// who throws and who catches, or null when nobody has begun by then.
+async function games(t, ids, more = {}) {
+  const world = await live(ids, { surfaces: [LONG], width: 1900, alive: true, seed: ids.join(), ...more }), { runtime } = world, { inspect, commands, showMe } = runtime;
+  t.after(() => world.close());
+  Object.assign(inspect.clocks, { fightDue: Infinity, evilDue: Infinity, playDue: Infinity });
+  await world.play(1500);
+  const calm = async () => { for (const id of ids) commands.run(world.me(id), async () => {}); await world.play(100); };
+  return { world, runtime, showMe, me: world.me, calm,
+    async turn(ms = 20000) {
+      Object.assign(inspect.clocks, { played: 'party', play: 0, playDue: 0 });
+      for (const end = world.now + ms; world.now < end && !fileIn(world);) await world.play(50, 50);
+      inspect.clocks.playDue = Infinity;
+      const file = fileIn(world);
+      return file ? [file.owner.design.id, inspect.cast.find(o => o !== file.owner && o.running === file.owner.running)?.design.id] : null;
+    } };
+}
+
+test('whoever has an arm throws to one that opens up, without anybody switching it on', async t => {
+  const own = structuredClone(designs.terminal), mine = 'my-000000000001', { runtime, turn, world } = await games(t, ['explorer']);
+  delete own.does;
+  assert.equal(await turn(3000), null, 'nobody is there to throw');
+  await runtime.addDesign({ ...own, id: mine });
+  await runtime.setOnScreen(mine, true);
+  assert.deepEqual(await turn(), [mine, 'explorer']);
+  assert.deepEqual(world.errors, []);
+});
+
+test('nobody throws without arms, nor without one that catches', async t => {
+  const { runtime, turn, world } = await games(t, ['bit', 'explorer', 'terminal']);
+  await runtime.setOnScreen('terminal', false);
+  assert.equal(await turn(10000), null, 'Bit has no arms');
+  await runtime.setOnScreen('terminal', true);
+  assert.deepEqual(await turn(), ['terminal', 'explorer']);
+  await runtime.setOnScreen('explorer', false);
+  await world.play(3000);
+  assert.equal(await turn(10000), null, 'nobody catches');
+  assert.deepEqual(world.errors, []);
+});
+
+test('one at Still takes no part', async t => {
+  const { runtime, turn, world, calm } = await games(t, ['explorer', 'terminal']);
+  for (const id of ['terminal', 'explorer']) {
+    runtime.setCompanion(id, { activity: 'still' });
+    assert.equal(await turn(10000), null, `${id} at Still`);
+    runtime.setCompanion(id, { activity: null });
+  }
+  await calm();
+  assert.deepEqual(await turn(), ['terminal', 'explorer']);
+  assert.deepEqual(world.errors, []);
+});
+
+test('one with babies takes no part either', async t => {
+  const { runtime, turn, world, me, calm } = await games(t, ['explorer', 'clawd']);
+  runtime.setCompanion('clawd', { does: { 'party.host': false } });
+  runtime.commands.run(me('clawd'), spawnBabies);
+  await world.until(() => me('clawd').babies.length > 1);
+  assert.equal(await turn(10000), null);
+  me('clawd').babies.length = 0;
+  await calm();
+  assert.deepEqual(await turn(), ['clawd', 'explorer']);
+  assert.deepEqual(world.errors, []);
+});
+
+test('one that is only here for a Show me takes no part in another game', async t => {
+  const { runtime, showMe, turn, world, me } = await games(t, ['clawd', 'terminal', 'recycle-bin']);
+  await runtime.setOnScreen('recycle-bin', false);
+  await world.play(2000);
+  showMe.run('clawd', 'basketball.throw', { with: 'recycle-bin' });
+  await world.until(() => me('recycle-bin').running && me('recycle-bin').running === me('clawd').running);
+  runtime.inspect.clocks.play = runtime.inspect.clocks.playDue = 0;
+  let others = false;
+  const over = await world.until(() => { others ||= me('terminal').running && me('terminal').running === me('recycle-bin').running; return !runtime.inspect.cast.includes(me('recycle-bin')); });
+  assert.deepEqual([over > 5000, others], [true, false], 'Termi waits its turn, and there is nobody to throw to any more');
+  await runtime.setOnScreen('clawd', false);
+  await runtime.setOnScreen('recycle-bin', true);
+  assert.deepEqual(await turn(), ['terminal', 'recycle-bin']);
+  assert.deepEqual(world.errors, []);
+});
+
+// They were switches once. What somebody chose there is nobody's to delete, and it counts for nothing.
+test('an old "off" for throwing or catching changes nothing, and stays as it was saved', async t => {
+  const old = { terminal: { 'basketball.throw': false }, explorer: { 'basketball.catch': false, 'basketball.throw': true } };
+  const saved = new Map(Object.entries(old).map(([id, does]) => [`companion.${id}`, JSON.stringify({ does: { ...does, nap: false } })]));
+  const { runtime, turn, world, me } = await games(t, ['explorer', 'terminal'], { storage: { get: key => saved.get(key) ?? null, set: (key, value) => { saved.set(key, value); } } });
+  assert.deepEqual([can(me('terminal'), 'basketball.throw'), can(me('explorer'), 'basketball.catch'), can(me('terminal'), 'nap')], [true, true, false]);
+  assert.deepEqual(await turn(), ['terminal', 'explorer']);
+  for (const id of ['terminal', 'explorer']) {
+    runtime.setCompanion(id, { skin: 'red' });
+    assert.deepEqual(runtime.getCompanion(id).does, { ...old[id], nap: false });
+  }
+  await world.play(3000);
+  for (const id of ['terminal', 'explorer']) {
+    const { skin, does } = JSON.parse(saved.get(`companion.${id}`));
+    assert.deepEqual([skin, does], ['red', { ...old[id], nap: false }], id);
+  }
+});
+
+test('it is one row in the menu, without a switch, and one Show me: throwing, or catching without arms', async t => {
+  const { showMe, me } = await games(t, ['terminal', 'explorer', 'kasa-obake', 'bit'], { alive: false });
+  for (const [id, key] of [['terminal', 'basketball.throw'], ['explorer', 'basketball.throw'], ['kasa-obake', 'basketball.catch'], ['bit', null]]) {
+    const keys = showMe.list(id), ours = keys.filter(k => k.key.startsWith('basketball')), { rows } = menuOf(me(id), keys).find(group => group.key === 'games');
+    assert.deepEqual(ours, key ? [{ key, action: null, partner: true }] : [], id);
+    assert.deepEqual(rows.filter(r => r.keys.some(k => k.key.startsWith('basketball'))).map(({ always, label, keys }) => [always, label, keys.map(k => k.key)]), key ? [[true, 'Plays file basketball', [key]]] : [], id);
+    assert.ok(!switchable({ rows }).some(r => r.id.startsWith('basketball')), id);
+  }
+});
+
+for (const [id, key, friend, roles] of [['terminal', 'basketball.throw', 'recycle-bin', ['terminal', 'recycle-bin']], ['kasa-obake', 'basketball.catch', 'terminal', ['terminal', 'kasa-obake']]]) {
+  test(`Show me (${id}): with nobody else on screen its partner comes over, and leaves again`, async t => {
+    const { runtime, showMe, world } = await games(t, [id, friend, 'bit'], { alive: false });
+    for (const other of [friend, 'bit']) await runtime.setOnScreen(other, false);
+    await world.play(2000);
+    let file = null;
+    const shown = showMe.play(id, key);
+    await world.until(() => (file ??= fileIn(world)));
+    assert.deepEqual([file.owner.design.id, runtime.inspect.cast.map(c => c.design.id).sort()], [roles[0], [...roles].sort()]);
+    let answer = null;
+    shown.then(a => { answer = a; });
+    await world.until(() => answer);
+    assert.equal(answer.played, true);
+    await world.until(() => runtime.inspect.cast.length === 1, 20000);
+    assert.deepEqual(world.errors, []);
+  });
+}
+
+test('Show me: with nobody anywhere who catches, it says so', async t => {
+  const { showMe, world } = await games(t, ['terminal', 'bit'], { alive: false });
+  let answer = null;
+  showMe.play('terminal', 'basketball.throw').then(a => { answer = a; });
+  await world.until(() => answer, 5000);
+  assert.deepEqual([answer.played, answer.reason, fileIn(world)], [false, 'partner', undefined]);
+});
+
+// Three hours at the usual activity, a quarter of a second at a time, with one that throws parties and everybody throwing.
+test('over a long time there are no more games than parties, and about four an hour of each', async t => {
+  const HOURS = 3, { world, runtime } = await games(t, ['clawd', 'explorer', 'terminal', 'duke']), { clocks } = runtime.inspect, begun = [];
+  clocks.playDue = 60000;
+  let was = null;
+  for (const end = world.now + HOURS * 3600000; world.now < end;) {
+    await world.play(2000, 250);
+    world.touch();                                               // (somebody is there: they don't all nap)
+    const now = partyOn() ? 'party' : fileIn(world) ? 'ball' : null;
+    if (now && now !== was && !(now === 'ball' && begun.at(-1)?.[0] === 'ball' && world.now - begun.at(-1)[1] < 60000)) begun.push([now, world.now]);
+    if (now) was = now; else if (begun.length && world.now - begun.at(-1)[1] > 60000) was = null;
+  }
+  const count = kind => begun.filter(([k]) => k === kind).length, parties = count('party'), balls = count('ball');
+  const said = `${balls} games and ${parties} parties: ${begun.map(([kind, at]) => `${kind} ${Math.round((at - begun[0][1]) / 60000)}`).join(', ')}; now ${JSON.stringify(clocks)} ${world.errors.slice(0, 2)}`;
+  t.diagnostic(said);
+  assert.ok(balls <= parties, said);
+  assert.ok(balls >= 2.5 * HOURS && balls <= 4.5 * HOURS, said);
+});
+
+test('without anybody who throws parties a game comes only every other time', async t => {
+  const { world, runtime } = await games(t, ['explorer', 'terminal'], { alive: true }), { clocks } = runtime.inspect, turns = [];
+  for (let k = 0; k < 4; k++) {
+    Object.assign(clocks, { play: 0, playDue: 0 });
+    await world.until(() => clocks.playDue > 0, 30000);
+    turns.push(clocks.played);
+    await world.play(1000);
+    if (clocks.played === 'party') assert.equal(fileIn(world), undefined);
+    await world.until(() => runtime.inspect.cast.every(me => me.idle || !me.running) && !fileIn(world), 60000);
+  }
+  assert.deepEqual(turns, ['ball', 'party', 'ball', 'party']);
+});
+
+// ---------- the throw ----------
+// Until it flies the file is in the hand of an arm of its own that can be seen, as large as it draws things itself.
+const oneArmed = only => { const d = structuredClone(designs.duke); d.body.arms = { ...d.body.arms, only }; return d; };
+for (const [what, id, change, size, at, arm] of [
+  ['drawn arms', 'clawd', null, 0, 1200, 'R'], ['drawn arms, to the left', 'clawd', null, 0, 500, 'L'], ['a very small one', 'terminal', null, -2, 1200, 'R'], ['a very large one', 'terminal', null, 2, 1200, 'R'],
+  ['one whose front looks to a side', 'dino', null, 0, 500, 'R'], ['one that carries a thing', 'leprechaun', null, 0, 1200, 'R'],
+  ['only a right arm, to the left', 'duke', oneArmed('right'), 0, 500, 'R'], ['only a left arm, to the right', 'duke', oneArmed('left'), 0, 1200, 'R'], ['only a left arm, to the left', 'duke', oneArmed('left'), 0, 500, 'L']]) {
+  test(`the throw: ${what}`, async t => {
+    const { world, runtime, me } = await games(t, ['explorer', ...(change ? [] : [id])], { alive: false });
+    if (change) { await runtime.addDesign({ ...change, id }); await runtime.setOnScreen(id, true); await world.play(1500); }
+    const thrower = me(id);
+    if (size) runtime.setCompanion(id, { size });
+    world.place(id, 'window', 850); world.place('explorer', 'window', at);
+    await world.play(300);
+    runtime.commands.runPair(thrower, me('explorer'), basketball);
+    await world.until(() => fileIn(world), 9000);
+    const file = fileIn(world), key = `arm${arm}`;
+    for (const end = world.now + 250; world.now < end;) {
+      await world.frame();
+      const hand = handPoint(thrower, arm);
+      assert.deepEqual([thrower.pose[key], file.x, file.y, file.s, thrower.pose.grip], ['hold', hand.x, hand.y, thrower.s, 'none']);
+    }
+    const turned = thrower.view === 'side';
+    assert.ok(turned ? thrower.face === Math.sign(at - 850) : armsSeen(thrower.design.body).includes(arm), 'an arm that is there');
+    await world.until(() => thrower.pose[key] === 'reach', 3000);
+    await world.until(() => file.y < handPoint(thrower, arm).y - 8 * thrower.s, 3000);
+    await world.until(() => thrower.idle, 90000);
+    assert.deepEqual([thrower.pose.grip, thrower.view, thrower.pose[key]], [null, 'front', 'side']);
+    assert.deepEqual(world.errors, []);
+  });
+}
