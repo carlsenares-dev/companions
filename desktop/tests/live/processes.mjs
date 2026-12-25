@@ -1,6 +1,7 @@
 // The processes of a running app and what each of them uses: its own and those of its web views. The live test wants
-// their processor time (app.mjs), the long run also their memory (long.mjs). What the system says is asked for at the
-// end of this file; what is made of it is above that, and has tests without an app (tests/live-long.test.mjs).
+// their processor time (app.mjs) and whether a closed window's goes (checks.mjs), the long run also their memory over
+// hours (long.mjs). What the system says is asked for at the end of this file; what is made of it is above that, and has
+// tests without an app (tests/live-long.test.mjs).
 //
 // Each one: { pid, key, kind, seconds, exact, memory, resident, handles }, on Windows also cycles
 //   key       tells it from a later one with the same number

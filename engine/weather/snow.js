@@ -56,8 +56,8 @@ export const SNOW_WEATHER = {
 
   // A window that moves more than `nudge` page pixels shakes off `shaken` of its snow, once until it has stood still for `still`; of what
   // is left, a column under `least` units is gone. The snow of a closed one hangs in the air for `hangs` before it falls. Of windows
-  // that are away (another Space, minimized) at most `away` keep their snow.
-  windows: { nudge: 1, shaken: 0.7, still: 500, least: 0.5, hangs: 250, away: 40 },
+  // that are away (another Space, minimized) at most `away` keep their snow. One that comes back has `back` to grow to its size, and shakes nothing off.
+  windows: { nudge: 1, shaken: 0.7, still: 500, back: 1000, least: 0.5, hangs: 250, away: 40 },
 
   // What falls off a window: at most `most` lumps per heap, each from `wide` columns or more, with `gravity` in units per second squared. One
   // leaves `leaves` of its snow where it lands, spread over the columns around it like this.
@@ -171,6 +171,9 @@ export const SNOW_WEATHER = {
   // No flakes (the snow comes down all the same, by lots) when nobody has touched the computer for `idle`, with more than `companions` on the page, or when
   // its frames take longer than `slow` on average over `over` (then until the shower ends). A big snowfall goes on as an ordinary shower first.
   without: { idle: 10 * MINUTE, companions: 20, slow: 12, over: 2 * SECOND },
+  // Nor when there is nothing to see of it: that takes `share` of the page's columns, each with an edge that snow comes down on or with `free` of its height not behind a window. Then nothing
+  // comes down either, so no snow lies there afterwards that nobody saw fall. The first moments of a snowfall that somebody asked for (`asked`) have their flakes even so.
+  open: { share: 0.02, free: 0.1, asked: 15 * SECOND },
 
   // A shower wakes one that naps, if somebody was there within `there`. Each companion notices the snow once, from a moment of its own within
   // `within` after the first flake that can be seen, until `until` after it.

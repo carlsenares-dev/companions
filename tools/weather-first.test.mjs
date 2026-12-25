@@ -7,7 +7,7 @@ import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
-const S = 4, SECOND = 1000, { offers, building } = SNOW_WEATHER, WINDOWS = [[60, 760, 520, 800], [820, 1540, 380, 700]], FULL = [[0, 1600, 0, 880]];                        // (down to the floor, on which companions stand)
+const S = 4, SECOND = 1000, { offers, building } = SNOW_WEATHER, WINDOWS = [[60, 760, 520, 800], [820, 1540, 380, 700]], FULL = [[0, 1600, 0, 880]], HALF = [[0, 800, 0, 880]];                        // (down to the floor, on which companions stand)
 building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); });
@@ -48,7 +48,7 @@ test('after a hundred seconds of snow two on a window can build a snowman, and n
 });
 
 test('where no edge can hold any snow somebody makes a ball of the flakes it catches, after half a minute of snow and once in a snowfall', async () => {
-  await page(['clawd', 'duck'], { windows: FULL, snow: false, alive: true });
+  await page(['clawd', 'duck'], { windows: HALF, snow: false, alive: true });
   desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
   await desk.play(500); desk.world.touch();
   const from = desk.world.now;
@@ -64,8 +64,19 @@ test('where no edge can hold any snow somebody makes a ball of the flakes it cat
   assert.equal(again, 0, 'no second one of that kind');
 });
 
+test('behind windows that leave nothing to see of the snow nobody catches a flake, makes a ball or gets snow on its head', async () => {
+  await page(['clawd', 'duck'], { windows: FULL, snow: false, alive: true });
+  desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
+  await desk.play(500); desk.world.touch();
+  desk.snows({ bottom: false });
+  await desk.play(20 * SECOND);                            // (its first moments are seen, whatever is in front)
+  let most = 0;
+  for (const end = desk.world.now + 150 * SECOND; desk.world.now < end;) { await desk.play(1000); desk.world.touch(); assert.equal(desk.ball(), null); for (const id of ['clawd', 'duck']) most = Math.max(most, hooks.weather.cap(desk.me(id)).length); }
+  assert.equal(most, 0);
+});
+
 test('where only a tiny window can hold any, and never enough, somebody makes it of flakes, too, after a minute and a half', async () => {
-  await page(['clawd', 'duck'], { windows: [...FULL, [780, 820, 400, 480]], snow: false, alive: true });
+  await page(['clawd', 'duck'], { windows: [...HALF, [780, 820, 400, 480]], snow: false, alive: true });
   desk.world.place('clawd', 'floor', 400); desk.world.place('duck', 'floor', 1100);
   await desk.play(500); desk.world.touch();
   const from = desk.world.now;

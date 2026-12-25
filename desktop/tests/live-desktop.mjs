@@ -50,7 +50,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   const ticks = (t = time) => Math.round((t + 5000) * (system === 'macOS' ? 1e6 : 1e4));
 
   // ---------- windows ----------
-  const open = new Map(), texts = new Map();   // key -> frame, and the text in it: { lines, top: the first that shows, scrolls }
+  const open = new Map(), openedAt = new Map(), texts = new Map();   // key -> frame, when it was opened, and the text in it: { lines, top: the first that shows, scrolls }
   let stack = [], wholeScreen = null, keyboard = null;   // every window's key, the front one last; the full-screen one's; the one that is typed in
   const front = key => { stack = [...stack.filter(k => k !== key), key]; };
   // On macOS a full-screen window is on a Space of its own: either it is on the screen, or all others are.
@@ -89,7 +89,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
   const windows = {
-    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
+    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); openedAt.set(w.key, time); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
     async hasKeyboard(w) { return keyboard === w.key; },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
     async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); app.pointed(); } },
@@ -249,8 +249,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const forSnow = () => sky.spent.falling * (is('snow costs too much') ? 0.1 : 0.02) + sky.spent.lying * (is('lying snow costs something') ? 0.02 : 0);
     const inMemory = () => (sky.on && is('snow takes memory') ? 20 : 0) + (is('snow leaves memory behind') ? 40 * sky.falls : 0);
 
-    // Its processes: the app, the web views' shared ones, the overlay's page, and one for each settings window, which
-    // macOS keeps for half an hour after that is closed. Memory goes up in minutes and comes down at once, as a page's does.
+    // Its processes: the app, the web views' shared ones, the overlay's page, and one for each settings window. On macOS that
+    // one goes a moment after the window is closed, and in the measurements only half an hour later: they have to allow for
+    // one that stays. Memory goes up in minutes and comes down at once, as a page's does.
     const pages = [], MB = 1e6, HOUR = 3600000;
     function processes() {
       const t = time - t0, hour = t / HOUR, used = share => (t - (is('works on while paused') ? 0 : rested + (halted ? time - haltedAt : 0))) / 1000 * share;
@@ -261,7 +262,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const crashed = is('its page crashes') && hour > 1;
       return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
         of('page', 130 + saw + more + (measures ? cast.length : 0) + inMemory(), crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : measures ? slow * (rests ? 0.004 : 0.02) * cast.length : 0.1) + forSnow() + 2, crashed ? 'page again' : 'page'),
-        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < HOUR / 2)).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
+        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < (hours || measures ? HOUR / 2 : 1500))).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
     }
     const the = { log, exit: null, pid: 1, processes, async end() { savers.length = 0; }, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
@@ -349,6 +350,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const manUnder = () => inSnow.find(man => partsOfMan(man).some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom));
     // A hill on the front window's upper edge, some time after the snow began: two boxes, one on top of the other, and the edge stays free.
     const snowsFrom = time;
+    // A window that came long after the snow began has too little on it for a ball.
+    const isBare = () => (openedAt.get(stack.at(-1)) ?? 0) - snowsFrom > 60000;
     function hillParts() {
       const f = open.get(stack.at(-1));
       if (!f || !snowOn || time - snowsFrom < 20000 || is('no hill takes a press')) return [];
@@ -370,9 +373,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     // Snow lies all along a window, and on the floor in the middle only.
     const snowAt = (x, y) => y < FLOOR.y || (x > 0.2 * W && x < 0.8 * W && !is('no snow lies on the floor'));
-    function makesOne() {
+    function makesOne(anywhere = false) {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
-      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
+      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || (!anywhere && (far < 15 || far > 78)) || is('no ball ever comes') || (given && is('only one ball ever comes')) || isBare()) return;
       given++;
       const f = open.get(stack.at(-1));
       if (f && (is('every odd ball rolls together on the window') && given % 2 || is('every even ball rolls together on the window') && given % 2 === 0)) {
@@ -745,7 +748,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('settings stay in the world')) ghost = own;
       own = null;
       minimized = false;
-      if (hours || measures) pages.at(-1).closed = time;
+      if (pages.length) pages.at(-1).closed = time;
       shown.view = 'one';
       say({ kind: 'panel', closed: true });
       the.changed();
@@ -773,13 +776,15 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'go' && c) {
         const s = what.to === 'floor' ? FLOOR : world.surfaces.find(x => x.ownerId === what.to);
         say({ kind: 'go', id: what.id, to: what.to, found: Boolean(s) });
-        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800 });
+        // (It sees the pointer as it gets there, and goes down to that with the first ball.)
+        const downAgain = !given && c.id === 'robot' && is('off again at once with the first ball') && { then: () => trip(c, FLOOR, { then: () => makesOne(true) }) };
+        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800, ...(s !== FLOOR && downAgain) });
       }
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
         own = keyboard = OWN.key;
-        if (hours || measures) pages.push({ closed: null });
+        if (!is('its page has no process of its own')) pages.push({ closed: null });
         front(own);
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment

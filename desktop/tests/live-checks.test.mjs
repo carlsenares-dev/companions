@@ -109,6 +109,19 @@ test("a Show me from the settings window counts only when the window's page got 
   only(deaf.failed, 'Show me in the settings window');
   assert.match(deaf.failed[0].detail, /never got an answer/);
 });
+test('a settings window that is closed gives the memory of its page back: only a process that stays fails', async () => {
+  const ENDS = 'the process of its page ends', windows = (wrong, system) => run(wrong, { only: ['windows'], system });
+  const good = await windows([]);
+  only(good.failed); only(good.open);
+  assert.match(good.one(ENDS).detail, /^90 MB, gone [12] s after it closed$/);
+  const stays = await windows(['closed windows stay']);
+  only(stays.failed, ENDS);
+  assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
+  const shared = await windows(['its page has no process of its own']);
+  only(shared.failed); only(shared.open, ENDS);
+  // (All pages of the app are in one there, which stays.)
+  assert.equal((await windows(['closed windows stay'], 'Windows')).one(ENDS), undefined);
+});
 
 // ---------- what isn't saved when the window closes or the app quits ----------
 const unsaved = wrong => run([].concat(wrong), { only: ['unsaved'] });
@@ -583,6 +596,11 @@ test('each thing that can go wrong with a snowball fails its own check, and no o
     only(r.open, ...open);
     assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 210, `${wrong}: it takes less than three and a half minutes`);
   }
+});
+
+test('one that is sent up into the snow and goes down again at once with the first ball: that ball will do', async () => {
+  const r = await snowing('off again at once with the first ball');
+  only(r.failed); only(r.open);
 });
 
 test('what goes wrong with every ball, or after it, fails wherever it matters', async () => {
