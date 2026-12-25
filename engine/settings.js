@@ -21,6 +21,9 @@
 // meanwhile the companion wears "original", its parachute the color of what it wears ("match"). wornOf says what it wears
 // (runtime/follow-own.js asks it again when such a skin comes or goes).
 //
+// activity and does are what was chosen, too: what it goes by is in me.activity and me.does, where a page can have laid
+// something of its own over them for a while (goBy; forNow in the runtime). That is never among its settings.
+//
 // plays is which animation somebody made it has for walking, flying, sleeping and a bug, by its id. A moment that isn't in it:
 // what it does by itself. It's always there, {} too, and replaced as a whole, so taking one out reaches the other pages.
 // Those for now and then are switches in `does`, under the name of the move (playName in play-pictures.js), on at the start.
@@ -58,8 +61,18 @@ export function wornOf({ design, chosen }) {
 
 export function settingsOf(me) {
   const head = 'restoreHead' in me ? me.restoreHead : me.outfit.head;     // not the nightcap it sleeps in
-  return { skin: me.chosen.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute, color: me.chosen.chute },
-    ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...me.does } };
+  return { skin: me.chosen.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.chosen.activity, parachute: { ...me.parachute, color: me.chosen.chute },
+    ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...me.chosen.does } };
+}
+
+// The same companion as the person set it up, for can() and keepsStill(): what a menu shows and changes, whatever a page wants
+// of it for now (goBy).
+export const asChosen = ({ design, chosen }) => ({ design, activity: chosen?.activity ?? null, does: chosen?.does });
+
+// What it goes by from now on: what was chosen, and over it what a page wants of it for now, { activity, does }, either or both.
+export function goBy(me, now = {}) {
+  me.activity = now.activity === undefined ? me.chosen.activity : now.activity;
+  me.does = { ...me.chosen.does, ...now.does };
 }
 
 // It and its little ones in this look from now on.
@@ -82,7 +95,7 @@ export function applySettings(me, s = {}) {
   me.outfit = outfit;
   me.size = String(s.size) in SIZES ? Number(s.size) : 0;
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
-  me.activity = Object.hasOwn(OWN_LEVELS, s.activity) ? s.activity : null;
+  me.chosen.activity = Object.hasOwn(OWN_LEVELS, s.activity) ? s.activity : null;
   me.parachute = { color: worn.chute, pattern: CHUTE_PATTERNS[pattern] ? pattern : 'plain' };
   if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
@@ -90,6 +103,7 @@ export function applySettings(me, s = {}) {
   // the animations that aren't here, the last ones first: a choice goes to the end.)
   const actions = new Set(actionsFor(design).map(a => a.id)), own = `${design.id}.`;
   let room = MOST_OFF;
-  me.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(([id, on]) => (actions.has(id) ? typeof on === 'boolean' && on !== canByDefault(design, id)
+  me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(([id, on]) => (actions.has(id) ? typeof on === 'boolean' && on !== canByDefault(design, id)
     : on === false && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0)).reverse());
+  goBy(me);
 }

@@ -7,7 +7,8 @@
 // and goes through its act(). Only what goes on with the open thing itself is beside them: nudge, confirm, reach ...
 //
 //   const work = createWork({ source, name }, { kept, changed, release, clipboard, built, carry })
-//   kept(about)      a step was kept: { source, name }, the same object for as long as it's in the history
+//   kept(about)      a step was kept: { source, name }, the same object for as long as it's in the history. Where all the pictures of an animation were
+//                    made in that step there is also begun, its id
 //   changed(what)    something else is to be shown: 'picture' (only the grid), 'color' (that and the colors) or everything
 //   release()        the pointer that is held is to be left alone until it's pressed again; true when there was one
 //   clipboard        { piece }: what was copied last (pieceOf in selection.js), the same object for every drawing it's to hold for
@@ -58,11 +59,11 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
 
   // (False when the files have no room for it.)
-  function keep(what, called = now().name) {
+  function keep(what, called = now().name, begun = null) {
     const next = what === now().source ? what : settled(what);
     if (next === now().source && called === now().name) return true;
     if (!hasRoom(next, called, now().source)) { say({ at: 'top', key: 'fileFull' }); return false; }
-    history.push({ source: next, name: called });
+    history.push({ source: next, name: called, ...(begun && { begun }) });
     kept(now());
     return true;
   }
@@ -391,9 +392,10 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     },
     removeOwn(id) { keep(removePlay(now().source, id)); },
     // Back from drawing one, which is a screen of its own (play-visit.js). All of that is this one step, and none when nothing is
-    // different. used: it's to be played now; says: why it isn't picked although it was to be (play-draft.js).
-    visited({ source, id, used = false, says = null }) {
-      if (!keep(source)) return;
+    // different. used: it's to be played now; says: why it isn't picked although it was to be (play-draft.js). begun: whether all of
+    // its pictures were made there.
+    visited({ source, id, used = false, says = null, begun = false }) {
+      if (!keep(source, now().name, begun ? id : null)) return;
       const play = source.plays?.find(one => one.id === id);
       if (!play || !placesOf(source.kind).includes(play.as)) return;
       moment = play.as;

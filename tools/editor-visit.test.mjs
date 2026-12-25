@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MADE_MOVES } from '../engine/made-moves.js';
 import { textsWith } from '../maker/editor/kit.js';
+import { createPlayDraft } from '../maker/editor/play-draft.js';
+import { createPlayWork } from '../maker/editor/play-work.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, keepPlay } from '../maker/source.js';
@@ -74,6 +76,37 @@ test('too large for the file, and then one that can’t be shown: whoever wants 
   empty();
   // (The first Escape only gives up what is selected.)
   for (const leave of [...ways, ways[1]]) { leave(); await until(() => says()); assert.deepEqual([says(), visits.isOpen(), back.length], [why, true, 0]); }
+});
+
+test('whoever is back says whether all of its pictures were made in there, and the companion\'s step knows it', async t => {
+  // A new one. (That one is told as soon as it's begun.)
+  const fresh = visit(t, bit, null); click(fresh.at('begin:still')); await until(() => fresh.told.length); fresh.ways[0]();
+  // One that only got another picture, and one nobody touched.
+  const more = visit(t, sleeps(bit), id); more.add(); more.ways[0]();
+  const same = visit(t, sleeps(bit), id); same.ways[0]();
+  assert.deepEqual([fresh, more, same].map(({ back: [{ begun }] }) => begun), [true, false, false]);
+  for (const [{ back: [got] }, from] of [[fresh, bit], [more, sleeps(bit)]]) {
+    const kept = [], work = createWork({ source: from, name: 'Bo' }, { kept: about => kept.push(about) });
+    work.visited(got); work.rename('Bobo');
+    assert.deepEqual(kept.map(({ begun }) => begun), [got.begun ? got.id : undefined, undefined], 'of that step only');
+  }
+});
+
+test('its pictures made anew: known as long as that step is, and of the draft that stays', () => {
+  const design = build(bit, { name: 'Bo' }).design, { play, colors, follows } = animated(bit, 'sleep', 1), inIt = { design, colors, follows, reserved: Object.keys(colors), as: 'sleep', name: 'Nap', id };
+  const work = createPlayWork({ ...inIt, play }), says = () => !!work.result().out.begun, [way] = work.ways();
+  assert.equal(says(), false);
+  work.add(); assert.equal(says(), false);
+  work.anew(); work.begin(way.id); assert.equal(says(), true);
+  work.add(); assert.equal(says(), true, 'and whatever is done after that');
+  work.undo(); work.undo(); assert.equal(says(), false);
+  work.redo(); assert.equal(says(), true);
+  // What can't be shown isn't what stays.
+  const start = sleeps(bit), draft = createPlayDraft({ source: start, name: 'Bo', id, tell() {} }), was = animated(bit, 'sleep', 1, { squares: 3 }), { begun, ...edited } = was;
+  assert.deepEqual([begun, draft.back().begun], [true, false]);
+  draft.take(edited, null); assert.deepEqual([draft.back().begun, draft.used().begun], [false, false]);
+  draft.take(was, null); assert.deepEqual([draft.back().begun, draft.used().begun], [true, true]);
+  draft.take(edited, null); draft.take(null, 'empty'); assert.equal(draft.back().begun, false);
 });
 
 test('a host may close all of it while it’s told the last step, once the companion is back', async () => {

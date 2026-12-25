@@ -16,7 +16,7 @@ const ASKED = 'only when asked for';                         // (no word for how
 // The world of one monitor as the desktop hands it in (to_world_in in desktop/src-tauri/src/system/mod.rs): the windows from the back to the front
 // as { id: [left, top, right, bottom] }, clipped to the page; a taskbar at the bottom or none, or a Dock, which only lifts the
 // floor; a camera notch [left, bottom, right]. Or that of preview/world.js, which has a castle and says nothing of a floor.
-function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle } = {}) {
+function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead } = {}) {
   const surfaces = [], occluders = [], front = Object.keys(windows).length + 1;
   Object.entries(windows).forEach(([name, [l, t, r, b]], i) => {
     const id = `win:${name}`, x1 = Math.max(0, l + INSET), x2 = Math.min(W, r - INSET), edge = { ownerId: id, kind: 'edge', y: t, weight: 2 };
@@ -25,7 +25,7 @@ function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots 
       const room = t - notch[1];
       surfaces.push({ ...edge, id: `${id}:top`, x1, x2: notch[0], inside: true }, { ...edge, id: `${id}:1:top`, x1: notch[0], x2: notch[2], room }, { ...edge, id: `${id}:2:top`, x1: notch[2], x2, inside: true });
     } else if (t >= 0) surfaces.push({ ...edge, id: `${id}:top`, x1, x2 });
-    occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b) });
+    occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
   });
   const y = H - Math.max(bar, dock + 6);
   if (bar) occluders.push({ id: 'taskbar:1', z: front, l: 0, t: y + 2, r: W, b: H });
@@ -820,4 +820,19 @@ test('where a lump lands it leaves half of its snow, as much as fits, and only n
   assert.equal(sum(p.heap('b').h), 0);
   p.to({ a: A, c: [1100, 450, 1300, 700] });                 // (gone, and what lay on it hangs)
   assert.equal(land(p.field, { ...to, x: 1050 }), false);
+});
+
+// The desktop says of a window that moves where it will be by the time this is on the screen (`ahead`: desktop/app/ahead.js).
+test('snow behind a window that moves is hidden as far as it will be in a moment, and is there again when that one stands still elsewhere', () => {
+  const back = [100, 300, 1100, 900], front = [500, 200, 700, 800], p = page({ back, front }), shown = () => { const { show, veiled } = p.heap('back'); return Array.from(show).filter((on, c) => on && !veiled[c]).length; };
+  const there = () => Array.from(p.heap('back').show).filter(Boolean).length;
+  lay(p.field, { units: 4 });
+  const all = sum(Array.from(p.heap('back').h)), before = shown();
+  assert.ok(all > 0);
+  p.to({ back, front }, { ahead: { 'win:front': { l: 500, t: 200, r: 800, b: 800 } } });
+  assert.equal(before - shown(), 100 / S, 'hidden 100 px ahead');
+  assert.equal(there(), before, 'but there still, for what lies or stands on it');
+  p.to({ back, front }, { ahead: null });
+  assert.equal(shown(), before, 'though no window is anywhere else now');
+  near(sum(Array.from(p.heap('back').h)), all, 1e-6, 'none of it is gone:');
 });

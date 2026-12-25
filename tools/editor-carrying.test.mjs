@@ -100,6 +100,86 @@ test('an animation that was made after the nose has it already', () => {
   assert.deepEqual([other.says(), isIn(other.now(), RED, 1)], [{ n: 1, all: 2, isDone: true, left: 0, first: playId(1) }, true]);
 });
 
+// The pictures of one of its animations, as they look, and how wide they are.
+const looks = (source, n = 1) => source.plays.find(({ id }) => id === playId(n)).pictures.map(({ art }) => art.map(row => [...row].map(ch => source.colors[ch] ?? ch).join(' ')).join('\n'));
+const wide = (source, n = 1) => source.plays.find(({ id }) => id === playId(n)).pictures.map(({ art }) => art[0].length);
+// What somebody gets who opens the companion as it was in that step, colors the same and presses: it's all held against that step then.
+function alone(source, ...strokes) { const me = somebody(source); for (const stroke of strokes) me.color(...stroke); me.rest(); me.work.carry(); return me.now(); }
+const TAIL = [[0, 8], [0, 7]];                                 // (beside the arm, so the companion is wider with it: only where one side is done at a time)
+
+test('each animation is held against the companion it was begun on, also after Undo past that and Redo', () => {
+  const me = somebody(one), { work } = me;
+  me.color(RED, NOSE); me.rest();
+  work.visited({ source: withPlay(me.now(), 2, 'sleep'), id: playId(2), begun: true });
+  assert.deepEqual(me.rest(), { n: 1, all: 2 }, 'the second one has the nose');
+  const begun = me.now();
+  me.color(PINK, POCKET);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 }, 'and nobody has the pocket');
+  work.carry();
+  const all = me.now();
+  assert.deepEqual([me.says(), isIn(all, RED, 1), isIn(all, PINK, 1), isIn(all, PINK, 2)], [{ n: 2, all: 2, isDone: true, left: 0, first: playId(1) }, true, true, true]);
+  assert.deepEqual(looks(all, 2), looks(alone(begun, [PINK, POCKET]), 2));
+  const said = [];
+  for (let i = 0; i < 4; i++) { work.undo(); said.push(me.rest()); }
+  for (let i = 0; i < 4; i++) { work.redo(); said.push(me.rest()); }
+  const [offered, second, first, done] = [{ n: 2, all: 2 }, { n: 1, all: 2 }, OFFER, { n: 2, all: 2, isDone: true, left: 0, first: playId(1) }];
+  assert.deepEqual(said, [offered, second, first, null, first, second, offered, done]);
+  // Another one begun from there, after an Undo to before the second.
+  for (let i = 0; i < 3; i++) work.undo();
+  me.color(BLUE, [5, 7]);
+  work.visited({ source: withPlay(me.now(), 3, 'sleep'), id: playId(3), begun: true });
+  const third = me.now();
+  me.color(PINK, POCKET);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
+  work.carry();
+  assert.deepEqual(looks(me.now(), 3), looks(alone(third, [PINK, POCKET]), 3));
+});
+
+test('one that was begun anew after a tail that wasn\'t carried has the tail, and goes nowhere by a press', () => {
+  const me = somebody(one), { work } = me;
+  work.mirror();
+  me.color(RED, ...TAIL);
+  assert.deepEqual(me.rest(), OFFER);
+  const { plays, picks, colors } = withPlay({ ...me.now(), plays: undefined, picks: person.picks });
+  work.visited({ source: { ...me.now(), plays, picks, colors }, id: playId(1), begun: true });
+  assert.equal(me.rest(), null, 'nothing is missing');
+  const begun = me.now(), before = wide(begun);
+  me.color(PINK, [3, 8]);
+  assert.deepEqual(me.rest(), OFFER);
+  work.carry();
+  assert.deepEqual([me.says(), isIn(me.now(), PINK), wide(me.now())], [DONE, true, before]);
+  assert.deepEqual(looks(me.now()), looks(withoutMirror(begun, [PINK, [3, 8]])));
+});
+function withoutMirror(source, stroke) { const me = somebody(source); me.work.mirror(); me.color(...stroke); me.rest(); me.work.carry(); return me.now(); }
+
+test('after a press everything counts from there: what was carried once isn\'t carried again with the next stroke', () => {
+  const me = somebody(one), { work } = me;
+  work.mirror();
+  me.color(RED, NOSE);
+  work.visited({ source: withPlay(me.now(), 2, 'sleep'), id: playId(2), begun: true });
+  me.color(RED, ...TAIL);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
+  work.carry();
+  const once = [1, 2].map(n => wide(me.now(), n)), pressed = me.now();
+  me.color(PINK, [3, 8]);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
+  work.carry();
+  assert.deepEqual([1, 2].map(n => wide(me.now(), n)), once);
+  assert.deepEqual([1, 2].map(n => looks(me.now(), n)), [1, 2].map(n => looks(withoutMirror(pressed, [PINK, [3, 8]]), n)));
+});
+
+test('a draft opened again with an animation that came after the companion was last used', () => {
+  // The first one is held against the companion as last used, the second one against the draft: what it had before that isn't known.
+  const nose = somebody(one); nose.color(RED, NOSE);
+  const draft = withPlay(nose.now(), 2, 'sleep'), me = somebody(draft, { used: one });
+  assert.deepEqual(me.rest(), { n: 1, all: 2 }, 'the nose, for the first one');
+  me.color(PINK, POCKET);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
+  me.work.carry();
+  assert.deepEqual([isIn(me.now(), RED, 1), isIn(me.now(), PINK, 1), isIn(me.now(), PINK, 2)], [true, true, true]);
+  assert.deepEqual(looks(me.now(), 2), looks(alone(draft, [PINK, POCKET]), 2));
+});
+
 test('without animations nothing is worked out, and none is left once the last one is gone', () => {
   const me = somebody(person);
   me.color(RED, NOSE); me.rest(); me.work.carry();
@@ -248,6 +328,16 @@ test('feet a row shorter, a press, opened again as a draft: nothing is offered, 
     draft.work.carry();
     assert.equal(draft.now(), was, name);
   }
+});
+
+test('a pattern put in with two presses, opened again as a draft: nothing is offered', () => {
+  const start = withPlay(withPlay(SHAPES.jellyfish), 2, 'fly'), me = somebody(start, { used: start }), DARK = '#1b2a40';
+  for (const squares of [[[9, 6], [10, 6], [8, 7], [11, 7]], [[5, 9], [14, 9], [6, 10], [13, 10], [7, 11], [12, 11]]]) {
+    me.color(DARK, ...squares);
+    assert.ok(me.rest()?.n, 'offered');
+    me.work.carry();
+  }
+  assert.equal(somebody(me.now(), { used: start }).rest(), null);
 });
 
 test('a draft whose animation was changed by hand is held against itself, one where a color became another as a whole is not', () => {

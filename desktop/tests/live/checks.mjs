@@ -23,6 +23,7 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 // the log says which one played. It is done on the spot, wherever there is a floor, and takes 5.4 s, always the same.
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
+const PAGE_ENDS = 30000;   // the longest the page process of a settings window that is closed may stay (ms)
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -70,7 +71,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   const page = () => ({ bounds: overlay().bounds, unit: app.log.last('page', e => e.overlay === label() && e.config)?.config.unit ?? 1 });
 
   // (Only what the log says after an answer counts from then on.)
-  const { until, ask, openSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
+  const { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
   const quit = async () => {
     askedToQuit ||= !app.exit;
     const held = await ends();
@@ -1088,6 +1089,24 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await fall(on, own);
       return on.join(', ');
     });
+    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
+    // (On Windows all pages of the app share one.)
+    if (system === 'macOS') await check('when the settings window is closed, the process of its page ends, and gives its memory back', async () => {
+      if (isOpen()) throw new NotTested('the one before is still open');
+      const pages = options => app.processes(options).filter(p => p.kind === 'page'), mb = list => `${u(list.reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6)} MB`;
+      const others = pages().map(p => p.key), its = list => list.filter(p => !others.includes(p.key));
+      await openSettings();
+      await sleep(3000);                     // (its page has drawn everything)
+      const had = its(pages({ closely: true }));
+      if (!had.length) throw new NotTested('the system names no process of its own for its page');
+      await closeSettings();
+      const from = now(), took = () => `${u((now() - from) / 1000)} s after it closed`;
+      while (its(pages()).length) {
+        if (now() - from > PAGE_ENDS) throw new Error(`the process of its page is still there ${took()}, with ${mb(its(pages({ closely: true })))}`);
+        await sleep(1000);
+      }
+      return `${mb(had)}, gone ${took()}`;
+    });
   });
 
   // ---------- the screen's edges ----------
@@ -1409,6 +1428,10 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
 
     try {
       if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
+        // (For the last check. Behind the test's window from the start: a window opened later has no snow on it yet, and nobody stands in any to make a ball.)
+        await openSettings();
+        await byHand({ do: 'press', on: 'appentry' });
+        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
         await apart();
         await openBehind(PLAYERS);
         const from = now(), b = await ballWithin(90000);
@@ -1580,12 +1603,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       });
       // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is behind the test's.
       await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
-        await openSettings();
-        await byHand({ do: 'press', on: 'appentry' });
-        await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
-        await home(TWO);
-        await openBehind(PLAYERS);
-        patience = 90000;                    // (no snow lies on that one yet)
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);
         const from = app.log.read();

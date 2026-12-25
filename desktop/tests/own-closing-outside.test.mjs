@@ -158,9 +158,7 @@ for (const name of NAMES) {
   scene(`When ${name} and the app can’t save it, the window stays and names it once, and goes the next time.`, async make => {
     for (const command of step.needs) {
       const it = await make([name]), { app, page } = it;
-      // (It says no only once the window is closing: what was refused before that was said where it was asked for.)
-      app.takes(command, 80);
-      app.fail[command] = true;
+      app.refuses(command);
       await go(it, [name]);
       assert.equal(await app.closeSettings(), false, `${command}: the window stays`);
       const text = await said(page);
@@ -288,8 +286,7 @@ for (const [what, prepare, ...choice] of [['wear', null, 'skins', 'wear', BIT, s
 for (const [kind, names] of [['skins', ['a skin is colored for the first time', 'a skin that is kept is colored on']], ['animations', ['an animation is colored for the first time', 'an animation that is kept is colored on']]]) {
   for (const [when, wait] of [['and is found full only now', 0], ['and was full already', 1500]]) scene(`When there is no room on the computer (${when}), the window that stays names both of two ${kind} with unfinished steps, and both are kept once there is room.`, async make => {
     const it = await make(names), { app } = it;
-    app.takes('draft_save', 80);
-    app.fail.draft_save = true;
+    if (wait) { app.takes('draft_save', 80); app.fail.draft_save = true; } else app.refuses('draft_save');
     await go(it, names);
     await sleep(wait);
     assert.equal(await app.closeSettings(), false);
@@ -316,8 +313,7 @@ scene('While the system’s window asks where the file of a skin or an animation
 // ---------- without a name ----------
 scene('One that nobody has named yet is called what it is when it can’t be saved: a skin, an animation, a companion.', async make => {
   const { app, page } = await make([]), ids = [(await call(page, 'skins', 'open', BIT)).id, (await call(page, 'animations', 'open', BIT, { as: 'idle' })).id];
-  app.takes('draft_save', 80);
-  app.fail.draft_save = true;
+  app.refuses('draft_save');
   await atOnce(page, [['skins', 'keep', BIT, ids[0], colored(1, ids[0], { name: '' }), ''], ['animations', 'keep', BIT, ids[1], drawn(2, { id: ids[1] }), ''], ['drafts', 'keep', newMadeId(), small(), '']]);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
@@ -326,8 +322,7 @@ scene('One that nobody has named yet is called what it is when it can’t be sav
 
 scene('A file with a skin or an animation that couldn’t be taken in is called by the name in it, or by what it is, and never a companion.', async make => {
   const names = ['the file of a skin is taken in', 'the file of an animation is taken in'], it = await make(names), { app, page } = it;
-  app.takes('made_save', 80);
-  app.fail.made_save = true;
+  app.refuses('made_save');
   await go(it, names);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
@@ -336,8 +331,7 @@ scene('A file with a skin or an animation that couldn’t be taken in is called 
 for (const [what, takes] of [['skin', { name: 'Dusk' }], ['animation', { name: 'Tiptoe', as: 'walk' }]]) scene(`A new ${what} that was colored, and is used at once, is called by the name it was given when it can’t be saved.`, async make => {
   const { app, page } = await make([]), its = {};
   await begin(page, its, takes);
-  app.takes('made_save', 80);
-  app.fail.made_save = true;
+  app.refuses('made_save');
   await atOnce(page, [keep(its, 503), use(its, 503)]);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
@@ -356,8 +350,7 @@ scene('The unfinished steps at a drawing, a skin and an animation are all kept w
 });
 scene('Of the unfinished steps at a drawing, a skin and an animation the window names each once when none can be kept, and all are kept once there is room.', async make => {
   const it = await make(UNFINISHED), { app, page } = it;
-  app.takes('draft_save', 80);
-  app.fail.draft_save = true;
+  app.refuses('draft_save');
   app.code = 'too-many';
   await go(it, UNFINISHED);
   assert.equal(await app.closeSettings(), false);
@@ -394,8 +387,7 @@ for (let n = FROM; n < FROM + MANY; n++) scene(`Whatever somebody does at once, 
   const names = free(shuffled(NAMES)).slice(0, 2 + Math.floor(random() * 6)), no = random() < 0.6 ? shuffled(COMMANDS).slice(0, 1 + Math.floor(random() * 2)) : [], it = await make(names), { app, page } = it;
   t.diagnostic(`${n}: ${names.join('; ')}. no: ${no.join(', ') || 'nothing'}`);
   for (const command of COMMANDS) if (!no.includes(command) && random() < 0.7) { const most = random() < 0.2 ? 900 : 120; app.takes(command, () => Math.floor(random() * most)); }
-  // (It says no only once the window is closing: what was refused before that was said where it was asked for.)
-  for (const command of no) { app.takes(command, () => 60 + Math.floor(random() * 120)); app.fail[command] = true; }
+  for (const command of no) app.refuses(command, () => 60 + Math.floor(random() * 120));
   app.eventsLate = random() < 0.4;
   app.code = ['write-failed', 'too-many', 'too-much'][Math.floor(random() * 3)];
   await go(it, names);

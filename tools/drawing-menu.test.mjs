@@ -189,7 +189,7 @@ test('the editor hears whether the companion plays with the pointer: its own swi
   const m = start(t);
   await m.open();
   assert.equal(m.isOn('pointer'), false, 'as it is at first');
-  m.worn['my-1'].does = { pointer: true };
+  m.worn['my-1'].chosen = { does: { pointer: true } };        // (as the person set it, whatever a page wants for now)
   assert.equal(m.isOn('pointer'), true);
   await m.menu.draw();
   assert.equal(m.isOn('pointer'), false);

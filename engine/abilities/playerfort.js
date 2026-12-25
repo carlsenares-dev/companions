@@ -15,7 +15,8 @@
 
 import { clockNow } from '../clock.js';
 import { env, animate, wait, clamp, lerp, rand, easeInOut, easeOut } from '../core.js';
-import { cast, setShape, pulse } from '../companion.js';
+import { cast, bodyAt, setShape, pulse } from '../companion.js';
+import { freeBeside, closestIn } from '../apart.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
 import { FLOOR, restsOnFloor, visibleOn, showsAt } from '../world.js';
@@ -53,19 +54,19 @@ export function roomFor(me, left, right, tall, mates = []) {
   if ((q.room != null && q.room < tall * s) || q.y < tall * s) return null;
   const lo = Math.max(q.x1, 0) + left * s, hi = Math.min(q.x2, env.W) - right * s;
   if (hi < lo) return null;
-  const taken = neighbours(me, q.y, mates).map(([a, b]) => [a - right * s, b + left * s]);
-  const good = x => x >= lo && x <= hi && Math.abs(x - me.x) <= STROLL * s && !taken.some(([a, b]) => x > a && x < b)
+  const free = freeBeside(me, { but: mates, boxOf, over: -1 })(lo, hi, q.y, s, { l: -left * s, r: right * s, t: q.y - tall * s, b: q.y });
+  const good = x => Math.abs(x - me.x) <= STROLL * s
     && (base !== FLOOR || restsOnFloor(x - left * s, x + right * s)) && visibleOn(base, x, q.y, s)
     && [1 - left, 0, right - 1].every(d => showsAt(base, x + d * s, q.y - tall * s + s));
-  const x = [clamp(me.x, lo, hi), lo, hi, ...taken.flat()].filter(good).sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x))[0];
-  return x === undefined ? null : { ledge: base, x };
+  const x = closestIn(free.flatMap(([a, b]) => [clamp(me.x, a, b), a, b]).filter(good).map(at => [at, at]), me.x);
+  return x === null ? null : { ledge: base, x };
 }
 export const fortSpot = me => roomFor(me, HALF, HALF, TALL);
-// The stretches of its surface where others are, [from, to] on screen: a fort of theirs as wide as it
-// is, a sleeper with something round it (a bed, a box) wider than itself.
-function neighbours(me, y, mates) {
-  const by = cast.filter(o => o !== me && !mates.includes(o) && o.alpha > 0.5 && !o.held && Math.abs(o.y - y) < TALL * me.s);
-  return by.map(o => { const w = (forts.has(o) ? HALF : o.shapes.normal.bw / 2 + (o.sleeping ? 7 : 3)) * o.s; return [o.x - w, o.x + w]; });
+// The room somebody else takes: a fort of theirs as wide as it is, a sleeper with something round it (a bed, a box) wider
+// than itself.
+function boxOf(o, x, y, s, rest) {
+  const box = bodyAt(o, x, y, s, rest), out = forts.has(o) ? Math.max(0, HALF * s - (box.r - x)) : o.sleeping ? 4 * s : 0;
+  return { ...box, l: box.l - out, r: box.r + out };
 }
 // Someone asleep close by: it looks over whether they've woken up.
 const sleeperBy = me => cast.find(o => o !== me && o.sleeping && Math.abs(o.x - me.x) < 60 * me.s && Math.abs(o.y - me.y) < 12 * me.s);

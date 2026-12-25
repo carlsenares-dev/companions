@@ -5,7 +5,8 @@ import { happyHop } from '../engine/acts.js';
 import { keepsStill } from '../engine/activity.js';
 import { can, ownTravel } from '../engine/catalog.js';
 import { clockNow } from '../engine/clock.js';
-import { arrive, bodyAt, cast, fits, marginOn, onScreen, pulse, snapShape, spotPoint, spotScale, takesPlace } from '../engine/companion.js';
+import { freeBeside } from '../engine/apart.js';
+import { arrive, bodyAt, cast, fits, marginOn, onScreen, pulse, snapShape, spotPoint, spotScale } from '../engine/companion.js';
 import { clamp, env } from '../engine/core.js';
 import { duelOn } from '../engine/duel.js';
 import * as fx from '../engine/particles.js';
@@ -36,8 +37,7 @@ function spotAt(page, me, { el, x, rest }) {
     const spot = { ledge, dx: at - g.x1, rest }, s = spotScale(me, spot), half = marginOn(me, g, s);
     const [lo, hi] = onScreen(me, s, g.x1 + half, g.x2 - half);
     if (g.x2 - g.x1 < 2 * half || at < lo - 0.5 || at > hi + 0.5 || busyIn(bodyAt(me, at, g.y, s)) || !visibleOn(ledge, at, g.y, s)) continue;
-    const others = cast.filter(o => o !== me && takesPlace(o)).flatMap(o => [o, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
-    if (others.every(o => Math.hypot(o.x - at, o.y - g.y) >= 20 * s)) return spot;
+    if (freeBeside(me)(at, at, g.y, s).length) return spot;
   }
   return null;
 }

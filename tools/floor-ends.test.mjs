@@ -44,7 +44,7 @@ for (const some of groups) test(`at both ends of a surface: ${some.join(', ')}`,
     for (let k = 0; k < 4; k++) {
       world.place(id, surface, x);
       let there = false;
-      world.runtime.commands.run(me, async g => { await shuffle(g); there = true; });
+      world.runtime.commands.run(me, async g => { alone(id, some, world); await shuffle(g); there = true; });
       await world.until(() => there);
       whole(me.x, `a short walk at ${x} on ${surface}`);
     }

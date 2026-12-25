@@ -22,6 +22,7 @@ import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
+import { createAhead, STOPS } from './ahead.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { toRegions } from './regions.js';
 import { createLease } from './lease.js';
@@ -75,9 +76,14 @@ const world = {
   snapshot: () => current,
   subscribe(changed) { watchers.add(changed); return () => watchers.delete(changed); },
 };
+const ahead = createAhead();
+let stands = null;   // the timer for when the last window that moved stands still
 function setWorld(next) {
-  current = fit(next);
+  const occluders = ahead(next.occluders ?? [], performance.now());
+  current = fit({ ...next, occluders });
   for (const changed of watchers) changed();
+  clearTimeout(stands);
+  stands = occluders.some(o => o.ahead) ? setTimeout(() => { setWorld(next); if (snowLies()) pacer.boost(WORLD_BOOST, 'active'); }, STOPS + 5) : null;
 }
 
 // ---------- input ----------
@@ -129,9 +135,11 @@ const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: ()
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
-// ... and at the active rate for this long after windows moved, while a thing that gives way (runtime/things.js) has a box.
+// ... and for this long after windows moved: at the active rate while a thing that gives way (runtime/things.js) has a box, and at
+// the fast one while snow can be seen. It lies on one window and behind another, and every frame that comes late shows it in front of that one.
 const WORLD_BOOST = 150;
 let givesWay = false;
+const snowLies = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0;
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
@@ -375,11 +383,11 @@ async function hostEvent(event) {
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
     case 'world': {
-      const windows = () => givesWay && JSON.stringify([current.occluders, current.over]), before = windows();
+      const lies = snowLies(), windows = () => (givesWay || lies) && JSON.stringify([current.occluders.map(({ ahead: _, ...o }) => o), current.over]), before = windows();
       timing?.worldCame(); setWorld(event.world);
       // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now.
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
-      if (windows() !== before) pacer.boost(WORLD_BOOST, 'active');
+      if (windows() !== before) pacer.boost(WORLD_BOOST, lies ? 'fast' : 'active');
       break;
     }
     case 'idle':

@@ -143,7 +143,8 @@ test('on one that sleeps a third row comes', async () => {
 });
 
 // ---------- on whom ----------
-const HOUSE = { x: 1300, doorX: 1340, scale: 3 }, UNDER = { id: 'under', ownerId: null, x1: 100, x2: 900, y: 200, room: 600, scale: 4 };
+// (The floor ends at the house: it stands to the right of all of them.)
+const HOUSE = { x: 2000, doorX: 2040, scale: 3 }, UNDER = { id: 'under', ownerId: null, x1: 100, x2: 900, y: 200, room: 600, scale: 4 };
 // (A window far to the right, with a line of text in it.)
 const ROOF = { surfaces: [{ id: 'roof:top', ownerId: 'roof', kind: 'edge', x1: 1950, x2: 2070, y: 300 }, { id: 'text', ownerId: 'roof', kind: 'text', x1: 1950, x2: 2070, y: 400 }],
   occluders: [{ id: 'roof', z: 1, l: 1950, t: 300, r: 2070, b: 700 }] };

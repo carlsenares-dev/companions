@@ -6,10 +6,11 @@
 //   draft.take(out, why)     what play-editor.js's onChange says. Gives what the host answers. Where the companion can't have that, it's a
 //                            promise that fails with { problem }
 //   draft.now()              the companion as it is with it: what the host was told last, and what stays when somebody goes back
-//   draft.back()             { source, says }: that, and why it isn't picked any more although it was: "twelve", as below. Else null
+//   draft.back()             { source, says, begun }: that, and why it isn't picked any more although it was: "twelve", as below. Else null.
+//                            begun: whether all of its pictures were made since somebody came (play-work.js)
 //   draft.problem()          why nobody can go back with it as it is, or null: "colors" (no letter is left for one of its colors) or "file"
 //                            (its files have no room for it)
-//   draft.used(out)          { source, says, problem }: the companion with it, picked for its moment. out: as play-editor.js's now() gives it,
+//   draft.used(out)          { source, says, problem, begun }: the companion with it, picked for its moment. out: as play-editor.js's now() gives it,
 //                            for one that was only opened: of that nothing was said. says: null, or why it's in there and not picked: "twelve" (there are as many for now and then as there can be) or "fileFull" (there's room for
 //                            it, but not for playing it, which takes twice as much). With a problem it can't be used as it is
 //   draft.isTold()           whether the host was told anything
@@ -44,8 +45,8 @@ export function createPlayDraft({ source: start, name, id, tell }) {
   const saysOf = got => (got.picked || got.problem ? null : 'twelve');
   function used(out = null) {
     const its = newest ?? out, got = withIt(its, true), asItWas = withIt(its, wasPicked);
-    if (got.problem === 'file' && !asItWas.problem) return { source: asItWas.source, says: 'fileFull', problem: null };
-    return { source: got.source, says: its && saysOf(got), problem: got.problem };
+    if (got.problem === 'file' && !asItWas.problem) return { source: asItWas.source, says: 'fileFull', problem: null, begun: !!its?.begun };
+    return { source: got.source, says: its && saysOf(got), problem: got.problem, begun: !!its?.begun };
   }
 
   return {
@@ -64,6 +65,6 @@ export function createPlayDraft({ source: start, name, id, tell }) {
       return refused();
     },
     now: () => now, problem: () => problem, used, isTold: () => isTold, isNewest: () => !problem && !isBehind,
-    back: () => ({ source: now, says: wasPicked && newest ? saysOf(withIt(newest, true)) : null }),
+    back: () => ({ source: now, says: wasPicked && newest ? saysOf(withIt(newest, true)) : null, begun: !!newest?.begun }),
   };
 }

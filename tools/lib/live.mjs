@@ -96,15 +96,19 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       return now - from;
     },
     me: id => runtime.inspect.all[id],
+    // What the person does, as a host tells it: { type: 'activity' }, say.
+    send: event => send(event),
     // Puts one down on a surface ('floor' or its id) at screen x, at rest.
     place(id, surface, x) {
       const me = world.me(id), ledge = discoverLedges().find(l => l.id === surface), q = ledge.geom();
       arrive(me, { ledge, dx: x - q.x1, rest: 'stand' });
       snapShape(me);
     },
-    // The person picks one up where it's drawn. What comes back lets it go again.
+    // The person picks one up in the middle of what shows of it (one dug in shows above the ground only). What comes
+    // back lets it go again.
     pickUp(id) {
-      const { l, r, t, b } = world.me(id).bbox, at = { x: (l + r) / 2, y: (t + b) / 2 };
+      const me = world.me(id), { l, r, t } = me.bbox, b = me.sink > 0 ? Math.min(me.bbox.b, me.y) : me.bbox.b;
+      const at = { x: (l + r) / 2, y: (t + b) / 2 };
       if (!send({ type: 'down', pointerId: 1, ...at })) throw new Error(`Nobody to pick up where ${id} is`);
       send({ type: 'move', pointerId: 1, x: at.x + 20, y: at.y - 60 });
       return () => { send({ type: 'up', pointerId: 1 }); };

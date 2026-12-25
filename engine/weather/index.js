@@ -144,7 +144,7 @@ export function createWeather(host) {
     }
     gaze.begins();
     men.step(at, wall, field, { on: on(), gap, still, flaky: falling() ? began : null, wet: !!shower });
-    if (balls()) { ball.step(at, field); press.step(at, field); if (still) rub.clear(); else rub.step(field); offers.step(at, field, shower && began); }
+    if (balls()) { ball.step(at, field); press.step(at, field); if (still) rub.clear(); else rub.step(field); offers.step(at, field, shower && began, !unseen()); }
     stacks?.step(at, field, dt, { still, takes: balls() });
     fall(still, dt);
     if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
@@ -214,7 +214,10 @@ export function createWeather(host) {
     above.step(field, windows, dt, now, sky, on());
   }
   // It snows, but no flakes are made for it: they would cost the battery or a page that is busy enough, or there is nobody to see them.
-  const spared = () => saving() || idle() > without.idle || cast().length > without.companions || pace.slow === began;
+  // Where windows leave nothing to see of it there are none either, and none lie on anybody or get caught, but for the first moments of a snowfall somebody asked for: that one is an answer.
+  const unseen = () => !field.open && !(shower?.start === chosen.started && wall - chosen.started < kind.open.asked);
+  const spared = () => saving() || idle() > without.idle || cast().length > without.companions || pace.slow === began
+    || unseen();
 
   // The time from the start of a step to the end of what is drawn last, over a while. (Written down at the next step: a frame can be drawn twice.)
   function measure() {
@@ -270,7 +273,7 @@ export function createWeather(host) {
   };
   const drawFeet = () => {
     if (!field) return;
-    if (on()) caps.draw(cast(), wall, shower !== null, inside);
+    if (on()) caps.draw(cast(), wall, shower !== null && !unseen(), inside);
     drawFeetRow(field, cast(), deepIn);
   };
   function drawFront(now) {

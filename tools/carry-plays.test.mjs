@@ -1,5 +1,5 @@
 // What somebody colors on a companion that has animations goes into their pictures too (maker/carry-plays.js).
-//   node --test tools/carry-plays.test.mjs        RUNS=500 for more companions by chance, SEED=1000 for others (or node tools/carry-plays.test.mjs 500 1000). EVERY=1 holds every stroke and
+//   node --test tools/carry-plays.test.mjs        RUNS=500 for more companions by chance, SEED=1000 for others (or node tools/carry-plays.test.mjs 500 1000). EVERY=1, or the word every, holds every stroke and
 //                                                 every beginning on every companion there is against what a beginning would give (a minute or two)
 import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
@@ -16,17 +16,21 @@ import { openCarry } from '../maker/carry-plays.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
 import { foundAgain } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
-import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
+import { restingOn } from '../maker/plans/plays.js';
+import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, pickedOf, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
 import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
-import { animated, flat, given, lettersOf, playId } from './lib/made-plays.mjs';
+import * as outside from './lib/carry-outside.mjs';
+import { animated, flat, given, heaviest, lettersOf, playId } from './lib/made-plays.mjs';
 import { coloredFor, skinId } from './lib/made-skins.mjs';
 import { SECOND, STROKE, anyStroke, everybody, strokesOn } from './lib/strokes.mjs';
 
-const [runs, seed] = process.argv.slice(2).map(Number), RUNS = Number(process.env.RUNS) || runs || 120, SEED = Number(process.env.SEED) || seed || 0;
+const [runs, seed] = process.argv.slice(2).map(Number), RUNS = Number(process.env.RUNS) || runs || 120, SEED = Number(process.env.SEED) || seed || 0, EVERY = process.env.EVERY || process.argv.includes('every');
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 const RED = STROKE, PINK = SECOND, ANEW = '#0badf0';
-const made = source => build(source, { name: 'Pebble' }), carried = (before, after) => openCarry(before, { build }).look(after);
+// begun: what openCarry is told of animations begun since `before` (on: those ids on that source).
+const made = source => build(source, { name: 'Pebble' }), carried = (before, after, begun) => openCarry(before, { build }).look(after, Infinity, begun);
+const on = (source, ...ids) => id => (ids.includes(id) ? source : undefined);
 
 // A person from the front: a shirt with sleeves, trousers, shoes. What is seen from the side is made of that.
 const PERSON = ['...HHHHHH...', '..HHHHHHHH..', '..HSSSSSSH..', '..SSKSSKSS..', '..SSKSSKSS..', '...SSSSSS...', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.SSRRRRRRSS.', '...TTTTTT...', '...TT..TT...', '...TT..TT...', '...OO..OO...'];
@@ -112,7 +116,7 @@ test('another kind of body and back again is the same companion', () => {
   const kinds = new Set();
   let trips = 0;
   everybody().forEach(([name, make], n) => {
-    const plain = !name.startsWith('a copy') || n % 6 === 0 || process.env.EVERY ? make() : null;
+    const plain = !name.startsWith('a copy') || n % 6 === 0 || EVERY ? make() : null;
     if (!plain) return;
     const before = begun(plain, 'hop'), { nose } = strokesOn(before, 'front'), straight = nose && carried(before, nose);
     if (!straight?.source) return;
@@ -559,7 +563,7 @@ function beside(before, after, view, way, isErased) {
   if (!was.begun || was.begun.pictures.length !== is.begun?.pictures.length) return null;
   const put = keepPlay(after, { play: { id: playId(1), name: 'One', ...was.begun }, colors: was.stands.colors, follows: was.stands.follows });
   if (put.problem) return null;
-  const answer = carried(before, put.source), now = answer.source ?? put.source, flies = was.begun.as === 'fly', colorsOf = ({ colors }) => ch => colors[ch], isStroke = color => color === STROKE || color === SECOND;
+  const begunOn = on(before, playId(1)), answer = carried(before, put.source, begunOn), now = answer.source ?? put.source, flies = was.begun.as === 'fly', colorsOf = ({ colors }) => ch => colors[ch], isStroke = color => color === STROKE || color === SECOND;
   const rest = nearestTo(onGround(was.stands.art, colorsOf(was.stands)), onGround(is.stands.art, colorsOf(is.stands))), done = new Set(differing(rest, onGround(is.stands.art, colorsOf(is.stands))).map(at => onGround(is.stands.art, colorsOf(is.stands)).get(at)));
   const states = was.begun.pictures.map(({ art }, i) => {
     const truth = onGround(is.begun.pictures[i].art, colorsOf(is.stands), flies ? -is.stands.under : 0), plain = nearestTo(onGround(art, colorsOf(was.stands), flies ? -was.stands.under : 0), truth);
@@ -567,7 +571,7 @@ function beside(before, after, view, way, isErased) {
     const ours = nearestTo(onGround(now.plays[0].pictures[i].art, colorsOf(now), flies && answer.source ? -is.stands.under : 0), truth), wrong = differing(ours, truth), old = nearestTo(plain, ours);
     return !wrong.length ? 'exact' : wrong.some(at => ours.get(at) !== old.get(at)) ? 'odd' : isErased || wrong.some(at => isStroke(truth.get(at))) ? 'lacking' : 'stroke';
   });
-  return { states: states.filter(Boolean), answer, source: put.source };
+  return { states: states.filter(Boolean), answer, again: () => carried(before, answer.source, begunOn) };
 }
 
 test('every companion there is, as a copy, with strokes: its pictures are as a beginning would have made them', t => {
@@ -578,14 +582,14 @@ test('every companion there is, as a copy, with strokes: its pictures are as a b
     if (!source) continue;
     n++;
     for (const painted of ['front', 'side']) {
-      const strokes = Object.entries(strokesOn(source, painted)), some = process.env.EVERY ? strokes : [0, 3].map(k => strokes[(n + k + (painted === 'side' ? 1 : 0)) % strokes.length]).filter(Boolean);
+      const strokes = Object.entries(strokesOn(source, painted)), some = EVERY ? strokes : [0, 3].map(k => strokes[(n + k + (painted === 'side' ? 1 : 0)) % strokes.length]).filter(Boolean);
       some.forEach(([stroke, after], k) => {
-        for (const view of painted === 'front' && !viewOf(source, 'side') && !source.faces ? ['front', 'side'] : [painted]) for (const way of process.env.EVERY ? ways : [ways[(n + k) % ways.length]]) {
+        for (const view of painted === 'front' && !viewOf(source, 'side') && !source.faces ? ['front', 'side'] : [painted]) for (const way of EVERY ? ways : [ways[(n + k) % ways.length]]) {
           // (What is colored beside an eye moves the eyes of such a side. A test of its own holds that against the eyes: see below.)
           if (view !== painted && /blush|glasses/.test(stroke)) continue;
           const got = beside(source, after, view, way, /gone|hole/.test(stroke)), its = view === painted ? count.drawn : count.made;
           for (const state of got?.states ?? []) its[state]++;
-          if (got?.answer.source) { asked++; if (!carried(source, got.answer.source).none) names.again.push(`${name} ${stroke} ${painted}→${view} ${way}`); }
+          if (got?.answer.source) { asked++; if (!got.again().none) names.again.push(`${name} ${stroke} ${painted}→${view} ${way}`); }
           for (const state of ['odd', 'lacking']) if (got?.states.includes(state)) names[state].push(`${name} ${stroke} ${painted}→${view} ${way}`);
         }
       });
@@ -704,10 +708,236 @@ test('an animation begun after a tail or a wider body gets only what is new sinc
     // (Its arm stands one further out then.)
     'one more column': paint(paint(paint(roomy, 'front', [[8, 3]], '#ee00aa'), 'front', wider, '#ee00aa'), 'front', [[10, 3]], '#884400'),
   })) {
-    const later = begun(larger, 'hop', { n: 2 }), after = paint(later, 'front', [[4, 2], [5, 2]], RED), { source } = carried(first, after);
+    const later = begun(larger, 'hop', { n: 2 }), after = paint(later, 'front', [[4, 2], [5, 2]], RED), { source } = carried(first, after, on(later, playId(2)));
     const [was, now] = [after, source].map(of => of.plays.at(-1).pictures.map(({ art }) => art));
     assert.notDeepEqual(now, was, `${what}: the nose is in it`);
     now.forEach((art, i) => assert.deepEqual(art.map((row, r) => [...row].map((ch, c) => (source.colors[ch] === RED ? was[i][r][c] : ch)).join('')), was[i], `${what}, picture ${i}: nothing but the nose is another`));
+  }
+});
+test('an animation begun in between, after a tail, stands where the companion does when something larger that touches the tail goes in', () => {
+  // (Only a small part of that one thing is in its pictures already.)
+  const first = outside.begun(outside.person('a painted one'), { way: 'hop', n: 1 }), second = outside.begun(strokesOn(first.source, 'front').tail, { way: 'hop', n: 2 }), after = strokesOn(second.source, 'front').stripe;
+  const { source } = carried(first.source, after, on(second.source, second.book.id)), whites = squares => Math.min(...[...squares].filter(([, color]) => color === '#ffffff').map(([spot]) => Number(spot.split(',')[0])));
+  const { design } = made(source), stands = whites(outside.rest(design, 'front'));
+  for (const { book } of [first, second]) for (const i of [0, 1, 2]) assert.equal(whites(outside.playedOf(design, book.id)[i]), stands, `${book.id}, picture ${i}`);
+});
+test('an animation that somebody moved aside in all of its pictures stays aside, with what is new in it', () => {
+  for (const by of [-2, 2]) {
+    const moved = outside.begun(outside.person('a painted one'), { way: 'hop', does: hand => { for (let i = 0; i < hand.count(); i++) { const spots = [...hand.squares(i).keys()].map(outside.place), [cs, rs] = [0, 1].map(k => spots.map(q => q[k])); hand.work.more('sides'); hand.work.more('sides'); hand.lift(i, [`${Math.min(...cs)},${Math.min(...rs)}`, `${Math.max(...cs)},${Math.max(...rs)}`], [by, 0]); } } });
+    const eyes = of => outside.picturesOf(of, moved.book.id).map(squares => Math.min(...[...squares].filter(([, color]) => color === '#ffffff').map(([spot]) => outside.place(spot)[0]))), after = strokesOn(moved.source, 'front').nose;
+    assert.deepEqual(eyes(carried(moved.source, after).source), eyes(moved.source), `by ${by}`);
+  }
+});
+// ---------- where an animation stands, and what it has: held against the companion it was begun on ----------
+// The painted one of the outside tests, as only its eyes have white: how many columns further to the right than at rest those are in each picture.
+const painted = outside.person('a painted one');
+function asideOf(source, id) {
+  const { design } = made(source), first = squares => Math.min(...[...squares].filter(([, color]) => color === '#ffffff').map(([spot]) => outside.place(spot)[0])), still = first(outside.rest(design, 'front'));
+  return outside.playedOf(design, id).map(squares => first(squares) - still);
+}
+// What somebody does by hand: each picture goes so many columns to the right, the last number for all that are left.
+const aside = (...by) => hand => {
+  for (let n = Math.max(...by.map(Math.abs)); n > 0; n--) hand.work.more('sides');
+  for (let i = 0; i < hand.count(); i++) {
+    const spots = [...hand.squares(i).keys()].map(outside.place), [cs, rs] = [0, 1].map(k => spots.map(q => q[k])), more = by[Math.min(i, by.length - 1)];
+    if (more) assert.ok(hand.lift(i, [`${Math.min(...cs)},${Math.min(...rs)}`, `${Math.max(...cs)},${Math.max(...rs)}`], [more, 0]));
+  }
+};
+const hop = (source, n, does) => outside.begun(source, { way: 'hop', n, does }), six = (...by) => Array.from({ length: 6 }, (_, i) => by[Math.min(i, by.length - 1)]);
+const colorsOf = (source, id) => new Set(outside.picturesOf(source, id).flatMap(squares => [...squares.values()]));
+const TINT = '#2266ee', BY = [[0, 2], [0, 1], [0, 0, 2], [2], [-2]];
+// A tail of so many squares, to the left when it's less than none. (With an even number its drawing gets odd, and an animation from before plays only once it has the tail.)
+const tailed = (source, long) => {
+  const { art } = source.front, row = art.length - 4, [from, to] = [art[row].search(/[^.]/), art[row].trimEnd().replace(/\.+$/, '').length], first = long < 0 ? from + long : to;
+  const [left, right] = [Math.max(0, -first), Math.max(0, first + Math.abs(long) - art[0].length)];
+  return paint(resize(source, 'front', { left, right }), 'front', Array.from({ length: Math.abs(long) }, (_, i) => [first + left + i, row]), RED);
+};
+// All of it in another color.
+const recolored = source => paint(source, 'front', source.front.art.flatMap((row, r) => [...row].flatMap((ch, c) => (source.colors[ch] === RED ? [[c, r]] : []))), TINT);
+
+test('what somebody shifted by hand stays shifted, by as much in each picture, also where they colored a part of it by hand', () => {
+  for (const by of BY) {
+    const { source: before, book } = hop(painted, 1, aside(...by)), nose = strokesOn(before, 'front').nose, its = carried(before, nose);
+    assert.deepEqual(asideOf(before, book.id), six(...by));
+    assert.deepEqual([asideOf(its.source, book.id), its.plays[0].pictures.length], [six(...by), 6], `${by}: a nose`);
+    // The nose by hand in its first picture, and then cheeks.
+    const squares = outside.differing(outside.rest(made(before).design, 'front'), outside.rest(made(nose).design, 'front')), cheeks = strokesOn(nose, 'front').cheeks;
+    const { source: after } = outside.wentOn(cheeks, book, hand => hand.color(0, hand.at(0, squares), RED)), answer = carried(before, after);
+    assert.deepEqual(answer.plays[0].pictures.map(({ i }) => i), [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(asideOf(answer.source, book.id), six(...by), `${by}: the nose by hand, and cheeks`);
+  }
+});
+test('one that was begun after a tail and shifted by hand stays where it is, and the one from before goes to the companion', () => {
+  for (const by of BY) for (const long of [2, 1, -3]) {
+    const { source: before } = hop(painted, 1), { source } = hop(tailed(before, long), 2, aside(...by)), answer = carried(before, strokesOn(source, 'front').stripe, on(source, playId(2)));
+    assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(...by)], `${by}, and a tail of ${long}`);
+    assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6), `${by}, and a tail of ${long}`);
+  }
+});
+test('a tail or a wider body that got another color once an animation was begun on it is recolored there, and nothing goes aside', () => {
+  for (const [what, larger] of [['wider', source => strokesOn(source, 'front').wider], ['a tail', source => tailed(source, 3)]]) {
+    const { source: before } = hop(painted, 1), { source } = hop(larger(before), 2), after = frozen(strokesOn(recolored(source), 'front').nose), answer = carried(before, after, on(source, playId(2)));
+    assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(0)], what);
+    assert.deepEqual(answer.plays.map(({ pictures, left }) => [pictures.length, left]), [[6, []], [6, []]], what);
+    const stands = [...outside.rest(made(after).design, 'front').values()];
+    for (const n of [1, 2]) for (const color of [RED, TINT]) assert.deepEqual(countOf(answer.source, color, n), six(stands.filter(one => one === color).length), `${what}, animation ${n}: ${color}`);
+    assertSame(before, after, answer, what);
+    // Nobody says when it was begun: it stays as it is, and that is said.
+    const alone = carried(before, after);
+    assert.equal(alone.source.plays[1], after.plays[1]);
+    assert.deepEqual(alone.source.plays[0], answer.source.plays[0]);
+    assert.deepEqual([alone.plays[1].pictures, alone.plays[1].left.filter(({ why }) => why === 'unsure').map(({ i }) => i)], [[], [0, 1, 2, 3, 4, 5]], what);
+    assertSame(before, after, alone, `${what}, and nobody says when`);
+  }
+});
+test('one that somebody shifted by hand to where the companion stands by now stays there, and gets what is new', () => {
+  for (const [long, by] of [[3, -2], [5, -3], [-3, 2], [-5, 3]]) for (const isNose of [false, true]) {
+    // (One from before, and one begun in between. In one picture they erased some squares of its foot, too.)
+    const { source: before, book } = hop(painted, 1), second = hop(strokesOn(before, 'front').cheeks, 2), mended = hand => { aside(by)(hand); hand.erase(2, [...hand.squares(2).keys()].filter(spot => outside.place(spot)[1] > -2).slice(0, 3)); };
+    const { source: shifted } = outside.wentOn(outside.wentOn(tailed(second.source, long), book, mended).source, second.book, mended), after = isNose ? strokesOn(shifted, 'front').nose : shifted, answer = carried(before, after, on(second.source, playId(2)));
+    assert.deepEqual([1, 2].map(n => asideOf(after, playId(n))), [six(0), six(0)]);
+    assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(0)], `a tail of ${long}${isNose ? ', and a nose' : ''}`);
+    assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6) && [1, 2].every(n => colorsOf(answer.source, playId(n)).has(RED)));
+  }
+});
+test('asked again with the companion as it was before that, nothing goes aside a second time', () => {
+  for (const long of [2, 3, -2, -3]) {
+    // (The second one was begun in between.)
+    const { source: before } = hop(painted, 1), { source } = hop(strokesOn(before, 'front').cheeks, 2), begun = on(source, playId(2)), { source: done } = carried(before, tailed(source, long), begun);
+    assert.deepEqual(carried(before, done, begun), { none: 'same' }, `a tail of ${long}`);
+    const answer = carried(before, strokesOn(done, 'front').nose, begun);
+    assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(0)], `a tail of ${long}, and a nose`);
+    assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6), `a tail of ${long}`);
+  }
+});
+test('one that was begun anew after its body got wider is held against the companion it was begun on then', () => {
+  const { source: before } = hop(painted, 1), { source } = hop(strokesOn(before, 'front').wider, 1), after = strokesOn(recolored(source), 'front').nose, answer = carried(before, after, on(source, playId(1)));
+  assert.equal(source.plays.length, 1);
+  assert.deepEqual([asideOf(answer.source, playId(1)), answer.plays[0].left], [six(0), []]);
+  assert.ok([RED, TINT].every(color => colorsOf(answer.source, playId(1)).has(color)));
+});
+test('one that flies, and a walk on a side made from the front, begun after a tail: only what was colored since then is another', () => {
+  for (const [who, way, as] of [['one that floats', 'breathe', 'fly'], ['one with ready parts', 'step', 'walk']]) for (const long of [2, 3, -2, -3]) {
+    const o = { way, as, view: 'side' }, before = outside.begun(outside.person(who), { ...o, n: 1 }).source, { source } = outside.begun(tailed(before, long), { ...o, n: 2 }), after = strokesOn(recolored(source), 'front').stripe, answer = carried(before, after, on(source, playId(2)));
+    const [was, now] = [after, answer.source].map(of => outside.picturesOf(of, playId(2))), others = was.flatMap((squares, i) => outside.differing(squares, now[i]).map(spot => now[i].get(spot)));
+    assert.ok(others.length && others.every(color => color === RED || color === TINT), `${who}, a tail of ${long}: ${[...new Set(others)]}`);
+    assert.ok(!(made(answer.source).plays ?? []).some(({ id }) => id === playId(2)), `${who}, a tail of ${long}: it plays`);
+  }
+});
+test('what is taken back once an animation was begun with it goes out of that one, too', () => {
+  const { source: before } = hop(painted, 1), { source } = hop(strokesOn(before, 'front').nose, 2), after = frozen({ ...source, front: before.front }), answer = carried(before, after, on(source, playId(2)));
+  assert.deepEqual(answer.plays.map(({ id, pictures }) => [id, pictures.length]), [[playId(2), 6]]);
+  assert.ok(colorsOf(after, playId(2)).has(RED) && !colorsOf(answer.source, playId(2)).has(RED));
+  assertSame(before, after, answer, 'taken back');
+});
+test('one that was begun in this very step lacks nothing, and its companion is built once', () => {
+  let built = 0;
+  const counted = (...given) => { built++; return build(...given); }, { source: before } = hop(painted, 1), { source: after } = hop(tailed(before, 3), 2);
+  assert.deepEqual(openCarry(painted, { build: counted }).look(after, Infinity, () => after), { none: 'same' });
+  assert.equal(built, 2, 'the one before and the one now');
+  assert.deepEqual(carried(before, after, on(after, playId(2))).plays.map(({ id }) => id), [playId(1)]);
+  // (Nobody said when, but it has all of it.)
+  assert.deepEqual(carried(before, after).plays.map(({ id }) => id), [playId(1)]);
+});
+test('begun on another kind of body it stays as it is, and the others get what is new', () => {
+  const { source: before } = hop(painted, 1), { source } = hop(asKind(before, 'noLegs'), 2), after = strokesOn(asKind(source, 'legs'), 'front').nose, answer = carried(before, after, on(source, playId(2)));
+  assert.deepEqual(answer.plays.map(({ id, pictures, left }) => [id, pictures.length, left.map(({ why, squares }) => `${why} ${squares}`)]), [[playId(1), 6, []], [playId(2), 0, six('unsure 2')]]);
+  assert.equal(answer.source.plays[1], after.plays[1]);
+});
+test('one carry asked for one step after another, each with its own beginnings, answers as a new one does', () => {
+  // The second animation is begun after a tail. Undo as far as before that, and the same id is begun after something else.
+  const { source: before } = hop(painted, 1), { source: one } = hop(tailed(before, 3), 2), { source: other } = hop(tailed(before, -4), 2, aside(2));
+  const steps = [[tailed(before, 3)], [strokesOn(recolored(one), 'front').nose, on(one, playId(2))], [strokesOn(recolored(other), 'front').nose, on(other, playId(2))], [one, on(one, playId(2))], [strokesOn(one, 'front').stripe, on(one, playId(2))]];
+  const carry = openCarry(before, { build }), answers = steps.map(step => carried(before, ...step));
+  for (const [k, i] of [0, 1, 2, 1, 3, 0, 4, 2, 3].entries()) {
+    const [after, begun] = steps[i];
+    for (let n = 0; n < k; n++) carry.look(steps[(i + 1) % 5][0], 0, steps[(i + 1) % 5][1]);       // (dropped halfway)
+    assert.ok(outside.alike(outside.ask(carry, after, k % 2 ? 0 : Infinity, begun), answers[i]), `question ${k}, step ${i}`);
+  }
+});
+test('a dozen animations begun on a dozen companions: each of those is built once, one in a piece, and kept as long as it is asked about', t => {
+  let built = 0;
+  const { source: before } = hop(painted, 1), begun = new Map(), carry = openCarry(before, { build: (...given) => { built++; return build(...given); } });
+  let source = before;
+  const spots = [[4, 1], [6, 1], [9, 1], [3, 2], [6, 2], [10, 2], [6, 5], [4, 6], [10, 6], [2, 9], [11, 9]];
+  for (const [k, spot] of spots.entries()) { source = hop(paint(source, 'front', [spot], `#${k + 10}40a0`), k + 2).source; begun.set(playId(k + 2), source); }
+  const ask = after => {
+    const pieces = [], from = built;
+    for (let answer; !answer;) { const [was, at] = [built, performance.now()]; answer = carry.look(after, 0, id => begun.get(id)); pieces.push([built - was, performance.now() - at]); if (answer) return { answer, pieces, built: built - from }; }
+  };
+  const first = strokesOn(source, 'front').cheeks, one = ask(first), next = ask(strokesOn(first, 'front').nose);
+  assert.deepEqual(one.answer.plays.map(({ pictures }) => pictures.length), Array(12).fill(6));
+  // (Two more each, for which of them play: as they are, and with all of it.)
+  assert.deepEqual([one.built, next.built], [12 + 1 + 2, 1 + 2]);
+  assert.ok([one, next].every(({ pieces }) => pieces.every(([n]) => n <= 1)));
+  t.diagnostic(`${[one, next].map(({ pieces }) => `${pieces.length} pieces, the longest ${Math.max(...pieces.map(([, ms]) => ms)).toFixed(0)} ms, all ${pieces.reduce((sum, [, ms]) => sum + ms, 0).toFixed(0)} ms`).join('; ')}`);
+  // Undo as far as before all of them, and Redo: nothing was kept of those in between.
+  ask(strokesOn(before, 'front').nose);
+  assert.equal(ask(first).built, one.built - 1);
+});
+
+test('an animation that plays never rests because of what goes into it: then it stays as it was, and says "size"', () => {
+  const rests = source => build(source, { name: 'Pebble' }).plays.map(({ id }) => id), o = { way: 'breathe', as: 'fly', view: 'side' }, all = source => ({ ...strokesOn(source, 'front'), ...outside.grown(source, 'front') });
+  // One that flies, in a drawing that got larger before it was begun, and gets another stroke now.
+  for (const [who, one, other] of [['one that floats', 'a tail to the right', 'stripe'], ['the shape jellyfish', 'wider', 'a tail to the right']]) {
+    const start = outside.PEOPLE.includes(who) ? outside.person(who) : everybody().find(([name]) => name === who)[1](), first = outside.begun(start, { ...o, n: 1 }), second = outside.begun(all(first.source)[one], { ...o, n: 2 }), after = all(second.source)[other];
+    assert.ok(!rests(after).includes(playId(2)), who);
+    assert.ok(!rests(carried(first.source, after, on(second.source, playId(2))).source).includes(playId(2)), who);
+  }
+  // As much as a companion can have at all, and then a horn of twelve rows and a tail: larger pictures have no room then.
+  const { source: before } = heaviest(), high = resize(before, 'front', { left: 6, top: 12, right: 0, bottom: 0 }), { art } = high.front, top = art.findIndex(row => /[^.]/.test(row)), left = Math.min(...art.map(row => row.search(/[^.]/)).filter(c => c >= 0));
+  const horn = Array.from({ length: 12 }, (_, i) => [left + 3, top - 1 - i]), tail = Array.from({ length: 6 }, (_, i) => [left - 1 - i, top + 6]);
+  let stay = 0;
+  for (const squares of [horn, [...horn, ...tail]]) {
+    const after = paint(high, 'front', squares, RED), answer = carried(before, after), had = rests(after);
+    if (answer.source) assert.deepEqual(rests(answer.source).filter(id => !had.includes(id)), []);
+    for (const { id, pictures, left: out } of answer.plays ?? []) if (!pictures.length) { assert.equal(answer.source.plays.find(one => one.id === id), after.plays.find(one => one.id === id)); if (out.some(({ why }) => why === 'size')) stay++; }
+  }
+  assert.ok(stay > 0);
+});
+test('which animations rest is asked in pieces, and the answer is that of the build', () => {
+  const { source: full } = heaviest(), flying = outside.begun(outside.person('one that floats'), { way: 'breathe', as: 'fly', view: 'side', n: 1 }).source, taller = strokesOn(flying, 'front').horn;
+  for (const [about, source, rest] of [['as much as there can be', full, false], ['it flies in a drawing that is taller by now', taller, true]]) {
+    // (A copy, so nothing is known of it yet.)
+    const its = structuredClone(source), { plays, ...others } = its, all = restingOn(made(others).design, its);
+    let n = 0, one;
+    while (!(one = all.next()).done) n++;
+    assert.equal(n, pickedOf(its).length, about);
+    assert.deepEqual(one.value, made(structuredClone(source)).plays, about);
+    assert.equal(one.value.length > 0, rest, about);
+  }
+});
+test('a ball in the companion\'s color, or it lying on its side, gets nothing', () => {
+  const shapes = new Map(everybody()), ball = (hand, i, large) => {
+    const colors = [...hand.squares(i).values()].map(({ color }) => color), most = colors.toSorted((a, b) => colors.filter(one => one === b).length - colors.filter(one => one === a).length)[0], R = Math.sqrt(colors.length * large / Math.PI), at = Array.from({ length: 2 * Math.ceil(R) }, (_, k) => k - Math.ceil(R));
+    hand.anew(i, new Map(at.flatMap(c => at.filter(r => (c + 0.5) ** 2 + (r + 0.5) ** 2 <= R * R).map(r => [`${c},${r - Math.floor(R)}`, most]))));
+  };
+  const lying = (hand, i) => { const all = [...hand.squares(i)].map(([spot, { color }]) => [...outside.place(spot), color]), last = Math.max(...all.map(([c]) => c)); hand.anew(i, new Map(all.map(([c, r, color]) => [`${-r - 6},${c - last}`, color]))); };
+  for (const who of ['the shape round', 'the shape tall', 'the shape blob', 'a painted one', 'a copy of ghost']) for (const [what, does] of [...[0.8, 1, 1.15].map(large => [`a ball ${large} times as large`, (hand, i) => ball(hand, i, large)]), ['it lying on its side', lying]]) {
+    const start = outside.PEOPLE.includes(who) ? outside.person(who) : shapes.get(who)(), { source, book } = outside.begun(start, { way: 'hop', does: hand => does(hand, 2) }), all = strokesOn(source, 'front');
+    for (const stroke of ['nose', 'cheeks', 'stripe', 'horn'].filter(one => all[one])) {
+      const answer = carried(source, all[stroke]), its = answer.plays?.find(({ id }) => id === book.id);
+      assert.ok(!its?.pictures.some(({ i }) => i === 2), `${who}, ${what}, ${stroke}`);
+      if (its) assert.ok(its.pictures.length > 2, `${who}, ${what}, ${stroke}: the other pictures get it`);
+    }
+  }
+});
+test('a picture is still the companion where it jumps high or far aside, something large lies over it, or it sinks into the ground', () => {
+  const shapes = new Map(everybody()), boxOf = (hand, i) => { const all = [...hand.squares(i).keys()].map(outside.place), [cs, rs] = [0, 1].map(k => all.map(q => q[k])); return { left: Math.min(...cs), right: Math.max(...cs), top: Math.min(...rs), low: Math.max(...rs) }; };
+  const further = by => (hand, i) => { for (let k = 0; k < 30; k++) for (const side of ['sides', 'top']) hand.work.more(side); const { left, right, top, low } = boxOf(hand, i); assert.ok(hand.lift(i, [`${left},${top}`, `${right},${low}`], by)); };
+  const lower = (hand, i, share) => { const { top, low } = boxOf(hand, i), rows = Math.round((low - top + 1) * share); return { rows, squares: [...hand.squares(i).keys()].filter(spot => outside.place(spot)[1] > low - rows) }; };
+  const deeds = {
+    'jumps up 22 rows': further([0, -22]),
+    'is 14 columns aside': further([14, 0]),
+    'something lies over its lower quarter': (hand, i) => hand.color(i, lower(hand, i, 0.25).squares, '#8844cc'),
+    'is a quarter in the ground': (hand, i) => { const { rows, squares } = lower(hand, i, 0.25); hand.erase(i, squares); const { left, right, top, low } = boxOf(hand, i); assert.ok(hand.lift(i, [`${left},${top}`, `${right},${low}`], [0, rows])); },
+  };
+  for (const who of ['a painted one', 'the shape blob', 'the shape tall', 'a copy of glyph', 'a copy of bit']) for (const [what, does] of Object.entries(deeds)) {
+    const start = outside.PEOPLE.includes(who) ? outside.person(who) : shapes.get(who)(), { source, book } = outside.begun(start, { way: 'hop', does: hand => does(hand, 1) }), all = strokesOn(source, 'front');
+    // (Where something lies over the place of a nose there is nothing to say of that picture.)
+    const its = stroke => carried(source, all[stroke]).plays.find(({ id }) => id === book.id);
+    for (const stroke of ['nose', 'horn'].filter(one => all[one])) assert.ok(!its(stroke).left.some(({ i, why }) => i === 1 && why === 'unsure'), `${who}, ${what}, ${stroke}`);
+    if (all.horn) assert.ok(its('horn').pictures.some(({ i }) => i === 1), `${who}, ${what}`);
   }
 });
 test('what somebody drew into a picture stays on the body where it was, also when that got taller over long wide legs', () => {

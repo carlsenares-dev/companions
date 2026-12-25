@@ -3,7 +3,7 @@
 // (editor.js) only says when there is time for that, and shows what comes.
 //
 //   const carrying = createCarrying({ first, used, build, later, isFree, changed })
-//   first             the step the editor begins with. A step is { source, ... }, the same object for as long as it's in the history (work.js)
+//   first             the step the editor begins with. A step is { source, begun, ... }, the same object for as long as it's in the history (work.js)
 //   used              the source the companion was last used with, or null
 //   build             the build step (../plans/free.js)
 //   later(does)       does that after a short break, and gives what calls it off
@@ -31,14 +31,17 @@
 //   - "different" from each: the older one stays, and the step's own source is the newer one. So what is colored after its eyes were marked elsewhere
 //     is offered again, and so is everything once somebody has tried another kind of body and is back.
 //   - Anything else changes nothing.
+// A base also knows which animations were begun since, or begun anew, and in which step: such a one is held against the companion as it was then. In the
+// first step that is each one the source it was last used with doesn't have.
 //
 // Known limits. (For all of them there is each animation's own editor, which colors a place in all of its pictures at once.)
 //   - What was colored and used without the press isn't offered later.
-//   - What was colored after a press, or after one of its animations was changed by hand, isn't offered any more once the draft was closed.
+//   - Once a draft was closed, what was colored in it after a press isn't offered any more, and nothing is when one of its animations was changed by
+//     hand or a color was made the same as another one it has.
 //   - What was colored and not carried isn't offered any more once its eyes, arms or legs are marked elsewhere for good, or it has another kind of
-//     body. What is colored after that is.
-//   - In a draft whose first animation came after the companion was last used, or that was never used, what was colored before the draft was
-//     opened again isn't offered.
+//     body. What is colored after that is, until the draft is closed.
+//   - For an animation that came after the companion was last used, what was colored before the draft was opened again isn't offered. Nor for any of one
+//     that was never used.
 //   - It's all or nothing. Nothing is ever colored without the press.
 //   - Somebody very fast with the largest companion and a dozen animations is ahead of it, and a press then takes a few seconds.
 //   - What touches something that wasn't carried is one thing with it: a hat that wasn't, a second animation made with that hat, and then a feather
@@ -49,24 +52,32 @@ const PIECE = 8;                                               // ms it works at
 const SAID = ['unsure', 'colors', 'size'];                     // why something stayed out that is said. (What somebody colored differently there is meant like that.)
 const hasPlays = ({ plays }) => !!plays?.length;
 // Whether each animation that both have is drawn the same in both: the same letters (a color that was changed as a whole is another one in the
-// pictures too, without a press), or the same colors (letters can be given anew).
+// pictures too, without a press; made the same as another one it has the other one's letter), or the same colors (letters can be given anew).
 function untouched(source, used) {
   const drawn = ({ art }, colors) => art.map(row => [...row].map(ch => (colors ? colors[ch] ?? ch : ch)).join()).join('/');
   const same = (a, b) => a.length === b.length && (a.every((one, i) => drawn(one) === drawn(b[i])) || a.every((one, i) => drawn(one, source.colors) === drawn(b[i], used.colors)));
   return source.plays.every(({ id, pictures }) => same(pictures, used.plays.find(one => one.id === id)?.pictures ?? pictures));
 }
 
+// A base: { source, since }. since: id -> the source of the step in which that animation was begun after it. passed: the base for the step after, with what
+// was begun in that one: an animation nobody knew before, or the one the step says all pictures of were made in it.
+const baseOf = source => ({ source, since: new Map() });
+function passed(base, { source, begun }) {
+  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => id === begun || !isKnown(id));
+  return news.length ? { source: base.source, since: new Map([...base.since, ...news.map(({ id }) => [id, source])]) } : base;
+}
+
 export function createCarrying({ first, used = null, build, later, ms = PIECE, isFree = () => true, changed = () => {} }) {
-  // What is known of a step: { source, before, bases, at, says }. before: the same of the step it came after, until that has its answer. Only then
-  // the bases are known. at: which of them is asked. says: as says() gives it, undefined without an answer.
-  const steps = new WeakMap(), carries = new Map();            // (carries: a base -> what openCarry gave for it)
+  // What is known of a step: { source, begun, before, bases, at, says }. before: the same of the step it came after, until that has its answer. Only then
+  // the bases are known, { source, since } each. at: which of them is asked. says: as says() gives it, undefined without an answer.
+  const steps = new WeakMap(), carries = new Map();            // (carries: the source of a base -> what openCarry gave for it)
   let now = null, said = null, pressed = null, stop = null, gone = false;   // pressed: the answer that is being kept; stop: calls off the next piece
 
-  function begin(source) {
-    const one = { source, before: null, bases: [], at: 0, says: undefined };
+  function begin({ source, begun = null }) {
+    const one = { source, begun, before: null, bases: [], at: 0, says: undefined };
     if (!hasPlays(source)) one.says = null;
-    else if (!now) one.bases = [used && hasPlays(used) && untouched(source, used) ? used : source];
-    else if (pressed || !hasPlays(now.source)) Object.assign(one, { bases: [source], says: pressed && done(source, pressed) });
+    else if (!now) one.bases = [passed(baseOf(used && hasPlays(used) && untouched(source, used) ? used : source), one)];
+    else if (pressed || !hasPlays(now.source)) Object.assign(one, { bases: [baseOf(source)], says: pressed && done(source, pressed) });
     else one.before = now;
     return one;
   }
@@ -75,29 +86,29 @@ export function createCarrying({ first, used = null, build, later, ms = PIECE, i
     return { n: into.length, all: source.plays.length, isDone: true, left: left.reduce((sum, n) => sum + n, 0), first: into[0].id };
   }
   function kept(about) {
-    if (!steps.has(about)) steps.set(about, begin(about.source));
+    if (!steps.has(about)) steps.set(about, begin(about));
     now = steps.get(about);
     if (now.says !== undefined) { said = now.says; only(now.bases); }
   }
 
   // ---------- asking ----------
   function ask(base, source, limit) {
-    if (base === source) return { none: 'same' };
-    if (!carries.has(base)) carries.set(base, openCarry(base, { build }));
-    try { return carries.get(base).look(source, limit); }
-    catch (error) { console.error(error); carries.delete(base); return { none: 'nowhere' }; }   // (nobody is kept from coloring by that)
+    if (base.source === source) return { none: 'same' };
+    if (!carries.has(base.source)) carries.set(base.source, openCarry(base.source, { build }));
+    try { return carries.get(base.source).look(source, limit, id => base.since.get(id)); }
+    catch (error) { console.error(error); carries.delete(base.source); return { none: 'nowhere' }; }   // (nobody is kept from coloring by that)
   }
-  const only = bases => { for (const base of [...carries.keys()]) if (!bases.includes(base)) carries.delete(base); };
+  const only = bases => { for (const source of [...carries.keys()]) if (!bases.some(base => base.source === source)) carries.delete(source); };
   // One piece of it. True once the step that is there now has its answer.
   function look(limit) {
     if (now.says !== undefined) return true;
     let one = now;
     while (one.before && one.before.says === undefined) one = one.before;
-    if (one.before) Object.assign(one, { bases: one.before.bases, before: null });
+    if (one.before) Object.assign(one, { bases: one.before.bases.map(base => passed(base, one)), before: null });
     const { source, bases, at } = one, answer = ask(bases[at], source, limit);
     if (!answer) return false;
     if (answer.none === 'different' && at < bases.length - 1) { one.at++; return false; }
-    if (answer.none === 'same') one.bases = [...bases.slice(0, at), source]; else if (answer.none === 'different') one.bases = [bases[0], source];
+    if (answer.none === 'same') one.bases = [...bases.slice(0, at), baseOf(source)]; else if (answer.none === 'different') one.bases = [bases[0], baseOf(source)];
     one.says = answer.source ? { n: answer.plays.filter(({ pictures }) => pictures.length).length, all: source.plays.length } : null;
     only(one.bases);
     if (one !== now) return false;

@@ -7,6 +7,7 @@
 import { can } from '../engine/catalog.js';
 import { newMadeId } from '../engine/made-name.js';
 import { makeCompanion } from '../engine/companion.js';
+import { asChosen } from '../engine/settings.js';
 import { t } from './strings.js';
 import { afterPaint, h, icon, note } from './dom.js';
 import { lazyPicture } from './portrait.js';
@@ -46,7 +47,7 @@ export function createDrawingMenu(ctx) {
   const mine = visits.add({
     what: 'source',
     open: (v, on) => {
-      const { source, begins, name } = v.opensWith, editor = ctx.open(v.el, { source, begins, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action), ...on });
+      const { source, begins, name } = v.opensWith, editor = ctx.open(v.el, { source, begins, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(asChosen(runtime.inspect.all[v.id] ?? NEW), action), ...on });
       v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
       return editor;
     },

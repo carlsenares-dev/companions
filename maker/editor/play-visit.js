@@ -14,7 +14,7 @@
 //   built(about)     what the build step makes of it
 //   tell(about)      tells the host of a draft, and gives its answer. No step of the companion's
 //   hide(on)         it can't be seen from now on, or can be again: whatever moves there rests
-//   back({ source, id, used, says, isTold, from })      somebody is through with it. source: the companion with it, the very one from the
+//   back({ source, id, used, says, begun, isTold, from })      somebody is through with it. source: the companion with it, the very one from the
 //                    beginning when nothing is different. The rest is for visited in work.js; isTold: the host was told of drafts meanwhile
 //
 // What the host is told, and what stays on every way out, is in play-draft.js. Back and "Use it" stay here for as long as the
@@ -74,10 +74,10 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     for (const [el, left, top] of scrolled) { el.scrollLeft = left; el.scrollTop = top; }
     hide(false);
   }
-  function through(mine, { source, used = false, says = null }) {
+  function through(mine, { source, used = false, says = null, begun = false }) {
     const { id, from, draft } = mine;
     shut(mine);
-    back({ source, id, used, says, isTold: draft.isTold(), from });
+    back({ source, id, used, says, begun, isTold: draft.isTold(), from });
   }
   // (While "Use it" is under way it goes back by itself in a moment, and with everything there is.)
   function goBack(mine) {
@@ -87,8 +87,8 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     if (!mine.draft.problem()) through(mine, mine.draft.back());
   }
   function use(mine) {
-    const { out } = mine.editor.now(), { source, says, problem } = mine.draft.used(out);   // (what was colored since it was pressed is part of it, as far as it can be shown)
-    if (!problem && visit === mine) through(mine, { source, used: true, says });
+    const { out } = mine.editor.now(), { source, says, problem, begun } = mine.draft.used(out);   // (what was colored since it was pressed is part of it, as far as it can be shown)
+    if (!problem && visit === mine) through(mine, { source, used: true, says, begun });
   }
 
   return {
