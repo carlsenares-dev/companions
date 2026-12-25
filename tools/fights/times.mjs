@@ -3,9 +3,10 @@
 //   node tools/fights/times.mjs            prints them as that file has them
 import { live, designs, ids } from '../lib/live.mjs';
 const { attackOnce, rangeOf } = await import('../../engine/fights.js');
-const { ability } = await import('../../engine/abilities.js');
+const { ability, loadAbilities } = await import('../../engine/abilities.js');
 const { attackStyle } = await import('../../engine/catalog.js');
 const S = 6, times = {};
+await loadAbilities(designs);
 for (const id of ids) {
   const foe = id === 'bit' ? 'chrome' : 'bit', style = attackStyle(designs[id]);
   for (const move of ability(style)?.moves?.map(m => m.id) ?? [null]) {
