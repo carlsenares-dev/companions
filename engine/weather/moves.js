@@ -16,7 +16,7 @@ import { ability } from '../abilities.js';
 import { clockNow } from '../clock.js';
 import { env, pick, tick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
 import { handPoint, setShape, pulse, standHere } from '../companion.js';
-import { armOf, armsKind, armsSeen, soleArm } from '../arms.js';
+import { armOf, armsKind, soleArm } from '../arms.js';
 import { props } from '../stage.js';
 import { hooks, findSpots, happyHop, lookAround, spots } from '../acts.js';
 import { can } from '../catalog.js';
@@ -125,11 +125,13 @@ function freeHand(me, body, side) {
   const { arms = {} } = body, p = me.pose, full = p.hold || p.grip ? p.holdArm || 'R' : null;
   if (side) return full || arms.grip || arms.gripL || !AT_HAND.has(p.armR) ? null : 'R';
   const reach = me.s * (me.shape.bw / 2 + (arms.style === 'block' ? arms.length ?? 4 : 3));
-  const free = armsSeen(body).filter(which => {
+  const free = ['L', 'R'].filter(which => {
     if (which === 'L' ? me.x - reach < 0 : me.x + reach > env.W) return false;
     // (One arm alone holds whatever is held, and does what the missing one is told to.)
     const pose = arms.only ? soleArm(p, which).pose : p['arm' + which], holds = arms.only ? full || arms.grip : which === full || arms[which === 'L' ? 'gripL' : 'grip'];
-    return !holds && AT_HAND.has(pose);
+    if (holds || !AT_HAND.has(pose)) return false;
+    const { missing, rows } = arms.style === 'block' ? armOf(arms, which) : { missing: arms.only && arms.only[0].toUpperCase() !== which };
+    return !missing && (!rows || rows.some(row => /[^. ]/.test(row)));      // (one can be drawn with nothing: the Lisp alien's left)
   });
   return free.length < 2 ? free[0] ?? null : chance(0.5) ? 'L' : 'R';
 }

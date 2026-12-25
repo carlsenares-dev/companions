@@ -5,7 +5,7 @@
 import { colored, inDraft, inSkin, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIVE, inPlay, inPlayDraft, madeId, moved } from './lib/play-windows.mjs';
+import { MOMENTS, inPlay, inPlayDraft, madeId, moved } from './lib/play-windows.mjs';
 import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
 import { readKept } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
@@ -58,10 +58,10 @@ each('one row for each, with its name, whose it is, when it plays and all of its
   assert.deepEqual((await rows(next)).map(({ id }) => id), [B]);
 });
 
-for (const as of FIVE) each(`one for ${as} says so, and one that is off stays off`, async ({ files, rows, value }) => {
+for (const as of MOMENTS) each(`one for ${as} says so, and one that is off stays off`, async ({ files, rows, value }) => {
   const window = await files(textOf('animations', 1, A, 'Dance', { as })), { animations } = window;
   assert.equal(value(1, A, as).play.as, as);
-  if (as === 'idle') await animations.turn('bit', A, false);
+  if (as === 'idle' || as === 'dance') await animations.turn('bit', A, false);
   await animations.remove('bit', A);
   const [row] = await rows(window);
   assert.equal(row.source.play.as, as);

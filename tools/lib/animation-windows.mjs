@@ -7,7 +7,7 @@
 //   const window = await world.start();        // { runtime, host, made, drafts, skins, animations, asked, hook, closed, close }
 //   world.files.made, world.files.drafts       // what is on the disk: Map id -> text
 //   world.chosen('bit', 'walk')                // what the app has as chosen there: 'walk', 'fly', 'sleep' and 'attack': an id or null;
-//                                              // 'skin'; an id: whether that one for now and then is switched on
+//                                              // 'skin'; an id: whether that one for now and then, or that dance, is switched on
 //   window.chosen('bit', 'walk')               // the same as this window has it
 //   world.draftsOf('bit', id)                  // the drafts about that animation: [{ draft, name, was, source, text }]
 //
@@ -71,7 +71,8 @@ export function moduleTest(file, name, options, run) {
 // One that walks, and one that flies. (ANIMATION_OF=clawd, or the third argument of a script: another one that walks. He is a block the engine draws by itself.)
 export const BIT = process.env.ANIMATION_OF || process.argv[4] || 'bit', JELLY = 'jellyfish';
 export const PICKED = ['walk', 'fly', 'sleep', 'attack'];      // the moments with one animation each
-export const MOMENTS = [...PICKED, 'idle'];
+const SWITCHED = ['idle', 'dance'];                            // those with any number of them, each with a switch
+export const MOMENTS = [...PICKED, ...SWITCHED], isSwitched = as => SWITCHED.includes(as);
 // A companion that has that moment.
 export const whoHas = as => (as === 'fly' ? JELLY : BIT);
 export const idFor = n => `my-${String(n).padStart(12, '0')}`;
@@ -206,7 +207,7 @@ export function animationWindows({ hook = go => go(), tells = give => give(), di
     // (Worked out only for whoever asks: a test has many changes nobody looks at.)
     const tellOwn = id => emit('change', { type: 'own', id, get again() { return laidIn(id).again; }, get gone() { return laidIn(id).gone; }, get rests() { return laidIn(id).rests; } });
     const add = (id, its) => { base.set(id, its); touch(id); all[id] = { get design() { return laidIn(id).design; } }; };
-    const wants = id => { const { animations = [] } = own.get(id) ?? {}, value = valueOf(id); return animations.map(({ play }) => slotIn(value, id, play.as === 'idle' ? play.id : play.as)).join(); };
+    const wants = id => { const { animations = [] } = own.get(id) ?? {}, value = valueOf(id); return animations.map(({ play }) => slotIn(value, id, isSwitched(play.as) ? play.id : play.as)).join(); };
     // Seen at once.
     function put(id, next) {
       const old = valueOf(id), before = wants(id);
@@ -283,7 +284,7 @@ export function animationWindows({ hook = go => go(), tells = give => give(), di
     window.chosen = (id, slot) => slotIn(valueOf(id), id, slot);
     window.valueOf = id => clone(valueOf(id));
     // What the companion plays now: the ids, by the moment (for now and then: all that are switched on).
-    window.playing = (id, as) => (laidIn(id).design.plays ?? []).filter(play => play.as === as && slotIn(valueOf(id), id, as === 'idle' ? play.id : as) !== false).map(play => play.id);
+    window.playing = (id, as) => (laidIn(id).design.plays ?? []).filter(play => play.as === as && slotIn(valueOf(id), id, isSwitched(as) ? play.id : as) !== false).map(play => play.id);
     window.close = () => {
       if (window.closed) return;
       window.closed = true;

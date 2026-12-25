@@ -11,7 +11,7 @@
 //   draft.problem()          why nobody can go back with it as it is, or null: "colors" (no letter is left for one of its colors) or "file"
 //                            (its files have no room for it)
 //   draft.used(out)          { source, says, problem, begun }: the companion with it, picked for its moment. out: as play-editor.js's now() gives it,
-//                            for one that was only opened: of that nothing was said. says: null, or why it's in there and not picked: "twelve" (there are as many for now and then as there can be) or "fileFull" (there's room for
+//                            for one that was only opened: of that nothing was said. says: null, or why it's in there and not picked: "twelve" (there are as many for now and then, or as many dances, as there can be) or "fileFull" (there's room for
 //                            it, but not for playing it, which takes twice as much). With a problem it can't be used as it is
 //   draft.isTold()           whether the host was told anything
 //   draft.isNewest()         whether that is what take() heard of last, and it can stay so. Not while that can't be shown: the host has an
@@ -41,7 +41,7 @@ export function createPlayDraft({ source: start, name, id, tell }) {
   }
 
   const refused = () => Promise.reject(Object.assign(new Error(problem), { problem }));
-  // Why one that was to be picked isn't. (Only for now and then somebody else can have its place.)
+  // Why one that was to be picked isn't. (Only for now and then, and to dance, others can have all the places.)
   const saysOf = got => (got.picked || got.problem ? null : 'twelve');
   function used(out = null) {
     const its = newest ?? out, got = withIt(its, true), asItWas = withIt(its, wasPicked);
