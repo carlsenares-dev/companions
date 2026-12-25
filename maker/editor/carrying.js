@@ -63,7 +63,7 @@ function untouched(source, used) {
 // was begun in that one: an animation nobody knew before, or the one the step says all pictures of were made in it.
 const baseOf = source => ({ source, since: new Map() });
 function passed(base, { source, begun }) {
-  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => id === begun || !isKnown(id));
+  const isKnown = id => base.since.has(id) || !!base.source.plays?.some(one => one.id === id), news = source.plays.filter(({ id }) => !isKnown(id));
   return news.length ? { source: base.source, since: new Map([...base.since, ...news.map(({ id }) => [id, source])]) } : base;
 }
 
@@ -95,7 +95,7 @@ export function createCarrying({ first, used = null, build, later, ms = PIECE, i
   function ask(base, source, limit) {
     if (base.source === source) return { none: 'same' };
     if (!carries.has(base.source)) carries.set(base.source, openCarry(base.source, { build }));
-    try { return carries.get(base.source).look(source, limit); }
+    try { return carries.get(base.source).look(source, limit, id => base.since.get(id)); }
     catch (error) { console.error(error); carries.delete(base.source); return { none: 'nowhere' }; }   // (nobody is kept from coloring by that)
   }
   const only = bases => { for (const source of [...carries.keys()]) if (!bases.some(base => base.source === source)) carries.delete(source); };
