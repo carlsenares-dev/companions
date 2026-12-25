@@ -352,13 +352,14 @@ test('over a long time there are no more games than parties, and about four an h
   let was = null;
   for (const end = world.now + HOURS * 3600000; world.now < end;) {
     await world.play(2000, 250);
-    if (Math.random() < 0.03) world.touch();                    // (somebody is there: they don't all nap)
+    world.touch();                                               // (somebody is there: they don't all nap)
     const now = partyOn() ? 'party' : fileIn(world) ? 'ball' : null;
     if (now && now !== was && !(now === 'ball' && begun.at(-1)?.[0] === 'ball' && world.now - begun.at(-1)[1] < 60000)) begun.push([now, world.now]);
     if (now) was = now; else if (begun.length && world.now - begun.at(-1)[1] > 60000) was = null;
   }
   const count = kind => begun.filter(([k]) => k === kind).length, parties = count('party'), balls = count('ball');
-  const said = `${balls} games and ${parties} parties: ${begun.map(([kind, at]) => `${kind} ${Math.round((at - begun[0][1]) / 60000)}`).join(', ')}; now ${JSON.stringify(clocks)} ${JSON.stringify([!!partyOn(), runtime.inspect.cast.map(o => [o.design.id, o.idle, o.sleeping, o.dancing])])} ${world.errors.slice(0, 2)}`;
+  const said = `${balls} games and ${parties} parties: ${begun.map(([kind, at]) => `${kind} ${Math.round((at - begun[0][1]) / 60000)}`).join(', ')}; now ${JSON.stringify(clocks)} ${world.errors.slice(0, 2)}`;
+  t.diagnostic(said);
   assert.ok(balls <= parties, said);
   assert.ok(balls >= 2.5 * HOURS && balls <= 4.5 * HOURS, said);
 });
