@@ -325,6 +325,21 @@ test('who walks along a line that is by hand only from now on stops where it is,
   assert.deepEqual([line.byHand, me.put], [false, null]);
 });
 
+test('a line comes back that nobody knows yet is free: who is let go there is on it at once, and stays once it is', async t => {
+  const d = await desktop(t, ['bit'], doubted(true)), [me] = d.cast;
+  await d.run(500);
+  for (const off of [0, -30]) {
+    // The page scrolled, and its lines are told again.
+    d.show({ ...withLines(false), byHand: true });
+    await d.run(300);
+    d.show(doubted(true));
+    assert.equal(await drop(d, me, 700, 700 + off), 'win:0:edge3:top', `feet ${off} px below it`);
+    d.show(doubted(false));
+    await d.run(3000);
+    assert.deepEqual([standsOn(me), me.y], ['win:0:edge3:top', 700]);
+  }
+});
+
 test('it leaves a line it was put on by itself after a while, and falls when the line goes away', async t => {
   const d = await desktop(t, ['bit'], withLines()), [me] = d.cast;
   await d.run(500);
