@@ -11,7 +11,7 @@ await E.loadAbilities(E.designs);
 // Who, its move, how it's cut short and when (ms into the move), the seed and who is there.
 const CASES = [
   ['elf', 'far', 'window', [730, 1480], 2, 'its window closes under the pogo stick', ['santa', 'clawd', 'duck']],
-  ['chicken', 'fight.duel', 'friendwin', [8490], 1, 'it is stopped while the other flies'],
+  ['chicken', 'fight.duel', 'friendwin', [6540, 6650], 1, 'it is stopped while the other flies'],
   ['robot', 'bitride', 'window', [1060], 5, 'Bit loses its place as the robot comes over', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'clicked', [840, 3950, 4000, 4050], 1, 'it is called away before Bit is there, and as Bit looks at it', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'friendwin', [4910, 7870], 5, 'the window goes while it stands on Bit', ['bit', 'clawd', 'duck']],
@@ -24,7 +24,7 @@ const CASES = [
   ['baku', 'dreameat', 'picked', [230], 5, 'it is picked up while the friend yawns'],
   ['tardigrade', 'hitchhike', 'clicked', [1070], 5, 'it is called away before its lift is there'],
   ['cursor', 'clickfriend', 'window', [310], 5, 'the friend falls before it is clicked'],
-  ['capybara', 'company', 'friendwin', [8100, 8200], 5, 'the window goes as its friends climb down'],
+  ['capybara', 'company', 'friendwin', [8500, 8600], 5, 'the window goes as its friends climb down'],
   ['capybara', 'company', 'clicked', [6000], 1, 'it is called away with a friend on its back', ['duck', 'clawd']],
   ['voxel', 'voxelstack', 'friendclicked', [3000], 1, 'the friend it stands on is called away', ['duck']],
   ['voxel', 'voxelstack', 'clicked', [3000], 1, 'it is called away on the friend\'s head', ['duck']],

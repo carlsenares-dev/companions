@@ -12,8 +12,8 @@ const SIDE = 6;                                                // empty columns 
 // Where the mouth of each one with two eyes is, read from its picture, in its body's own squares. Those that aren't here have none, a
 // beak or a snout.
 const MOUTHS = {
-  bit: [6, 8, 7, 8], spark: [6, 9, 8, 10], robot: [5, 9, 7, 10], byte: [8, 5, 10, 5], cursor: [4, 11, 5, 11], 'sticky-note': [4, 6, 6, 7],
-  usb: [3, 10, 6, 11], qubit: [6, 8, 7, 8], packet: [5, 7, 6, 7], voxel: [3, 7, 4, 7], glyph: [6, 6, 7, 6], corner: [7, 7, 8, 7], dog: [5, 7, 7, 7],
+  bit: [6, 8, 7, 8], spark: [6, 9, 8, 10], robot: [4, 8, 5, 8], byte: [8, 5, 10, 5], cursor: [4, 11, 5, 11], 'sticky-note': [4, 6, 6, 7],
+  usb: [3, 10, 6, 11], qubit: [6, 8, 7, 8], packet: [5, 7, 6, 7], voxel: [3, 7, 4, 7], glyph: [5, 5, 6, 5], corner: [5, 6, 6, 6], dog: [5, 7, 7, 7],
   cat: [5, 8, 7, 8], fox: [6, 10, 6, 10], raccoon: [5, 8, 7, 8], sloth: [3, 7, 8, 8], panda: [3, 7, 8, 8], 'red-panda': [4, 8, 8, 9],
   pig: [5, 9, 6, 9], cow: [5, 9, 7, 9], sheep: [6, 8, 6, 8], frog: [2, 5, 10, 6], bee: [6, 6, 8, 7], tardigrade: [6, 6, 6, 6],
   octopus: [5, 7, 6, 7], 'hermit-crab': [5, 11, 7, 12], jellyfish: [6, 7, 6, 7], axolotl: [6, 6, 12, 7], bat: [6, 9, 7, 9], ghost: [6, 7, 6, 7],

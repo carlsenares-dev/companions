@@ -4,7 +4,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { open, close, bring, runsOf, Cancelled, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
+import { open, close, bring, designOf, runsOf, Cancelled, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { lay, evenDrifts } from './lib/snow-lays.mjs';
 import { createField, setBottom, melt, sync, advance, heapOn, depthAt, ageAt, press, take, put } from '../engine/weather/field.js';
@@ -219,7 +219,9 @@ test('a walker leaves a row of prints, on a window and on the floor, a small one
 });
 
 test('a big one leaves bigger prints further apart than a small one', async () => {
-  const [small, big] = [await trail('zeus', { size: -2 }), await trail('zeus', { size: 2 })].map(({ columns }) => runsOf(columns).filter(([a]) => a > 100 && a < 200));
+  // (One with broad feet: with narrow ones a small one's prints are as wide as the narrowest there are.)
+  assert.ok(designOf('tux').body.legs.width > 3);
+  const [small, big] = [await trail('tux', { size: -2 }), await trail('tux', { size: 2 })].map(({ columns }) => runsOf(columns).filter(([a]) => a > 100 && a < 200));
   const width = runs => sum(runs.map(([a, b]) => b - a)) / runs.length;
   assert.ok(width(big) > 1.5 * width(small) && small.length > 1.5 * big.length, `${width(small)} and ${width(big)}, ${small.length} and ${big.length}`);
 });
@@ -286,6 +288,13 @@ test('a few minutes after it snowed no picture of the lying snow is made any mor
   on.map(page.depths).forEach((now, i) => now.forEach((h, c) => assert.ok(Math.abs(h - lies[i][c]) < 0.05, `${h}, then ${lies[i][c]} on ${on[i]} at ${c}`)));
   const stand = all.slice(0, 5).filter((me, i) => lies[i % 3].some((h, c) => h < full[i % 3][c] - 0.3 && Math.abs(middle(c) - me.x) < reach(me)));
   assert.ok(stand.length >= 3, `${stand.map(me => me.design.id)} stand in their prints`);
+});
+
+test('a trace of snow nobody could see makes no picture of it, the last of it that shows does', () => {
+  const { field, heap } = lying({ a: A }), a = heap('a');
+  // (The snow goes down to a bare stretch, over which a trace of it creeps on.)
+  const after = (left, now) => { a.h.fill(0, 60, 80); a.trod.fill(0, 60, 80); a.h[70] = left; a.dirty = a.waits = false; if (now) take(field, a, a.x0 + 70.5 * S, 1); else put(field, a, a.x0 + 70.5 * S, 1e-12, T0); return a.dirty; };
+  assert.deepEqual([[8e-18, true], [0.2, true], [0, false], [8e-18, false]].map(([left, now]) => after(left, now)), [false, true, false, false]);
 });
 
 test('a print fills up in a few steps one can see, all of them on a heap at once, and not while somebody stands in it', () => {

@@ -99,7 +99,7 @@ export async function asciiByte(gG, gY) {
     fx.burst(Y.x, Y.y - 8 * s, s, ['#FFFFFF', '#E9F8FF', '#FFE38A'], 12, 10, 0, 420);
     await wait(160, gY);
     showBits(Y, ALL);
-    fx.heart((G.x + Y.x) / 2, Math.min(G.y, Y.y) - 18 * s, s);
+    fx.heart((G.x + Y.x) / 2, Math.min(G.y, Y.y) - 16 * s, s);
     await Promise.allSettled([happyHop(gG, 1), happyHop(gY, 1)]);
     await wait(300, gG);
     await flipTo(gG, 'A');

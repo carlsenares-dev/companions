@@ -82,7 +82,7 @@ export async function giveRide(gR, gB) {
   turnTo(B, Math.sign(R.x - B.x) || 1);
   R.pose.eyes = R.x > B.x ? 'left' : 'right';
   R.pose.variant = 'happy';
-  fx.heart((R.x + B.x) / 2, Math.min(R.y, B.y) - 20 * s, s);
+  fx.heart((R.x + B.x) / 2, Math.min(R.y, B.y) - 17 * s, s);
   await wait(900, gR);
   R.pose.variant = null;
   R.pose.eyes = 'center';
