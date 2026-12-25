@@ -64,11 +64,11 @@ const KINDS = { dot: ['K'], 'two high': ['K', 'K'], 'two wide': ['KK'], '2x2': [
   'white beside': ['WK'], 'white and corner': ['WW', 'WK'], 'white 2x3': ['WW', 'WK', 'WK'], 'pupil in the middle': ['WWW', 'WKW', 'WWW'], 'pupil at the edge': ['WWW', 'WKK', 'WKK'], 'round white': ['.WW.', 'WKKW', 'WKKW', '.WW.'], 'round, pupil low': ['.WW.', 'WWWW', 'WKKW', '.KK.'], 'round, pupil aside': ['.WW.', 'WWKK', 'WWKK', '.WW.'], 'round dark': ['.KK.', 'KKKK', 'KKKK', '.KK.'],
   'outlined': ['KKKK', 'KWIK', 'KIIK', 'KKKK'], 'outlined, round': ['.KK.', 'KWIK', 'KIIK', '.KK.'], 'iris': ['WIW', 'WKW', 'WIW'], 'iris and pupil': ['WII', 'WIK', 'WII'], 'lash': ['KKK', 'WIK', 'WIK'], 'lash over it': ['KKKK', '.WI.', '.II.'], 'two colors': ['II', 'KK'], 'three rows': ['KK', 'II', 'WW'], 'large white': ['WWWW', 'WWKK', 'WWKK', 'WWWW'] };
 let seed = 7; const chance = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; }, whole = (a, b) => a + Math.floor(chance() * (b - a + 1));
-const made = [];
-for (const [kind, rows] of Object.entries(KINDS)) for (let n = 0; n < 60; n++) {
+const made = [], atEdge = [];
+for (const [into, first] of [[made, 1], [atEdge, 0]]) for (const [kind, rows] of Object.entries(KINDS)) for (let n = 0; n < 60; n++) {
   const size = [9, 10, 12, 14, 16, 20, 26, 34][n % 8], w = size + whole(-1, 2), h = size + whole(-2, 3), ew = rows[0].length, eh = rows.length, cells = Array.from({ length: h + 4 }, () => Array(w + 4).fill('.'));
   if (2 * ew + 3 > w || eh + 4 > h) continue;
-  const put = (c, r, ch) => { if (cells[r + 1]?.[c + 2] !== undefined) cells[r + 1][c + 2] = ch; }, round = n % 3, shade = chance() < 0.6, x0 = whole(1, Math.floor((w - 2 * ew - 1) / 2)), r0 = whole(1, Math.max(1, Math.floor(h / 2) - eh)), both = [[x0, r0], [w - x0 - ew, r0]], mirrored = chance() < 0.5;
+  const put = (c, r, ch) => { if (cells[r + 1]?.[c + 2] !== undefined) cells[r + 1][c + 2] = ch; }, round = n % 3, shade = chance() < 0.6, x0 = first ? whole(1, Math.floor((w - 2 * ew - 1) / 2)) : 0, r0 = whole(1, Math.max(1, Math.floor(h / 2) - eh)), both = [[x0, r0], [w - x0 - ew, r0]], mirrored = chance() < 0.5;
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const corner = Math.min(c, w - 1 - c) + Math.min(r, h - 1 - r); if (corner >= round) put(c, r, shade && (c === w - 1 || r === h - 1) ? 'D' : 'B'); }
   if (chance() < 0.4) for (let c = 0; c < w; c++) for (let r = 0; r <= (c % 3 === 1 ? 1 : 0); r++) if (Math.min(c, w - 1 - c) + r >= round) put(c, r, 'H');                          // hair
   if (chance() < 0.4) for (let r = h - Math.ceil(h / 4) - 1; r < h - 1; r++) for (let c = Math.floor(w / 3); c < w - Math.floor(w / 3); c++) put(c, r, 'L');                                  // a belly
@@ -76,10 +76,10 @@ for (const [kind, rows] of Object.entries(KINDS)) for (let n = 0; n < 60; n++) {
   if (chance() < 0.7) { const y = r0 + eh + 1, wide = (w % 2) + 2 * whole(1, 1), c = (w - wide) / 2; for (let k = 0; k < wide; k++) put(c + k, y, chance() < 0.0 ? 'M' : n % 2 ? 'K' : 'M'); }       // a mouth
   if (chance() < 0.5) for (const c of [1, w - 3]) for (const r of [h, h + 1]) for (const k of [0, 1]) put(c + k, r, 'F');                                                                         // feet
   both.forEach(([c, r], i) => rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') put(c + (i && mirrored ? ew - 1 - x : x), r + y, ch); })));
-  made.push({ id: `${kind} ${n}`, kind, large: size > 16, art: cells.map(row => row.join('')), eyes: both.map(([c, r]) => [c + 2, r + 1, c + 1 + ew, r + eh]) });
+  into.push({ id: `${kind} ${n}`, kind, large: size > 16, art: cells.map(row => row.join('')), eyes: both.map(([c, r]) => [c + 2, r + 1, c + 1 + ew, r + eh]) });
 }
 // Of every colored square of both eyes: how many give both of them, each within one square, and exactly.
-function drawn(g) {
+function drawn(g, made) {
   const all = { small: [0, 0, 0, 0], large: [0, 0, 0, 0] }, kinds = {};
   for (const { kind, large, art, eyes } of made) for (const [a, b, c, d] of eyes) for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) {
     const { got, off } = judge(g, art, eyes, [x, y]), inside = KINDS[kind][y - b]?.[x - a]; if (inside === undefined || !SOLIDS.has(art[y][x])) continue;
@@ -104,7 +104,7 @@ async function variant(n, changes) { let own = text; for (const [a, b] of change
 const spot = (n, grows) => [['const SPOT = 12;', `const SPOT = ${n};`], ...(grows ? [['small }, from)', 'small }, from, most = SPOT)'], ['2 * SPOT', '2 * most'], ['spot.size > SPOT', 'spot.size > most'], ['canBe(drawing, next)', `canBe(drawing, next, ${grows})`]] : [])];
 const again = ["SPOT) return false;\n  }\n  return true;", "SPOT) return false;\n  }\n  return count.get(ch) > spot.size;"], bare = ['if (!SOLID(squares[next]) || spot.size', 'if (spot.size'];
 const tries = { now: null, 'as it will be': [] };
-const before = {}, MADE = made.filter((_, i) => i % 2 === 0), DETAILS = ['now', 'as it will be'];
+const before = {}, MADE = made.filter((_, i) => i % 2 === 0), DETAILS = [];
 let n = 0;
 for (const [name, changes] of Object.entries(tries)) {
   console.log(`##### ${name}`); const g = changes ? await variant(n++, changes) : now;
@@ -113,7 +113,8 @@ for (const [name, changes] of Object.entries(tries)) {
     const bare = list => list.map(x => x.replace('!', '')), more = bare(t.wrong).filter(x => !bare(before[s].wrong).includes(x)), besides = t.besideSure.filter(x => !before[s].besideSure.includes(x));
     if (s !== 'made') console.log(`    wrong: ${t.wrong.join(' ')}; new wrong: ${more.join(', ')}; new beside: ${besides.length} ${besides.slice(0, 6).join(', ')}; gone beside: ${before[s].besideSure.filter(x => !t.besideSure.includes(x)).length}`);
   }
-  const { all, kinds } = drawn(g); console.log(`painted, up to 16 wide ${share(all.small)}`); { const { small, large } = oneEyed(g); console.log(`one eye, up to 16 wide ${small[0]}: could ${small[1]}, within one ${small[2]}; larger ${large[0]}: could ${large[1]}, within one ${large[2]}`); }
+  { const { small, large } = drawn(g, atEdge).all; console.log(`painted at the edge, up to 16 wide ${share(small)}; larger ${share(large)}`); }
+  const { all, kinds } = drawn(g, made); console.log(`painted, up to 16 wide ${share(all.small)}`); { const { small, large } = oneEyed(g); console.log(`one eye, up to 16 wide ${small[0]}: could ${small[1]}, within one ${small[2]}; larger ${large[0]}: could ${large[1]}, within one ${large[2]}`); }
   console.log(`painted, larger ${share(all.large)}`); if (DETAILS.includes(name)) console.log(Object.entries(kinds).map(([k, t]) => `    ${k} ${share(t)}`).join('\n'));
 }
 console.log('##### what stays wrong');
