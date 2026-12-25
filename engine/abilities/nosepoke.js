@@ -13,7 +13,7 @@ import { longNose, pop, sideOn, chips } from './longnose.js';
 const FAR = 26, NEAR = 11;       // how far off he likes them (his pixels)
 
 export default {
-  label: 'Pokes it with his nose',
+  label: 'Nose poke',
   range: 'far',
   reach: 8,
   async attack(g, mite) {

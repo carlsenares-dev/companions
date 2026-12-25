@@ -35,7 +35,7 @@ function gumProp(me, held) {
 const sideOf = dir => (dir > 0 ? ['armR', 'R'] : ['armL', 'L']);
 
 const gumdrop = {
-  label: 'Throws a gumdrop',
+  label: 'Candy throw',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, [arm, hand] = sideOf(dir);
     let gum = null;
@@ -80,7 +80,7 @@ const gumdrop = {
 };
 
 const icing = {
-  label: 'Squirts icing',
+  label: 'Icing shot',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, [arm, hand] = sideOf(dir);
     const target = () => ({ x: mite.x, y: mite.y - 2 * s });
@@ -135,7 +135,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Gumdrops and icing',
+  label: 'Candy attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

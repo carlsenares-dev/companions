@@ -200,7 +200,7 @@ export async function stir(g) {
 }
 
 export default {
-  label: 'Her season turns',
+  label: 'New season',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

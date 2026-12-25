@@ -1,4 +1,4 @@
-//! A web page inside a window of a Mac app, read only while it is switched on (`SpotRules::page_on`)
+//! A web page inside a window of a Mac app, read only while it is on (`SpotRules::page_on`)
 //! and its window is in front (`spots::page_step` decides when; `mod.rs` drives it): the visible
 //! part of WebKit's pages, in Safari and in every app that shows some of the web (a mail). What is
 //! asked is what the walk asks (roles, subroles, frames), and whose child each element is. Chromium

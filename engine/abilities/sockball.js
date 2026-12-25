@@ -42,7 +42,7 @@ function dreamProp(me) {
 }
 
 export default {
-  label: 'Rolls up into a ball of sock',
+  label: 'Sock ball',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

@@ -8,7 +8,7 @@ import { props } from '../stage.js';
 import { aerial, duck, ringProp } from './notaparts.js';
 
 export default {
-  label: 'Waits until it is asleep',
+  label: 'Waits for sleep',
   sleep: {
     zeds: () => false,
     async fallAsleep(g) {

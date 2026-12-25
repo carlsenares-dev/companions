@@ -44,7 +44,7 @@ export async function writeWithClippy(gW, gC) {
 }
 
 export default {
-  label: 'Writes a letter with Clippy',
+  label: 'Clippy helps',
   partners: ['clippy'],
   async idle(g) {
     const me = g.me;

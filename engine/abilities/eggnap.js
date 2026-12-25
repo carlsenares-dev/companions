@@ -39,7 +39,7 @@ function eggProp(me) {
 }
 
 export default {
-  label: 'Sleeps curled up in an egg',
+  label: 'Egg nap',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - (2 * R + 1) * me.s }),
     async fallAsleep(g) {

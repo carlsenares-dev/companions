@@ -11,7 +11,7 @@ const BREATH = 3600;                 // ms from one breath out to the next
 const lastBreath = new WeakMap();
 
 export default {
-  label: 'Its steam stops',
+  label: 'Steam stops',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

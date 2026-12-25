@@ -52,7 +52,7 @@ function drawLittle(me, m, t, X, Y, little, now) {
 }
 
 export default {
-  label: 'Splits into little ones',
+  label: 'Splits up',
   async idle(g) {
     const me = g.me, s = me.s, base = me.anchor && me.anchor.rest !== 'lean' ? baseOf(me.anchor) : null, q = base?.geom();
     if (!q || q.x2 - q.x1 < 44 * s) return;

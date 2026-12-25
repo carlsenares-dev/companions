@@ -14,7 +14,7 @@ import { MID } from './waxblobs.js';
 const R = 1.65;                  // how big each half is
 
 export default {
-  label: 'Loses sight of its other eye',
+  label: 'Eyes apart',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

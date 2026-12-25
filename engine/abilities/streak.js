@@ -86,7 +86,7 @@ export function flareUp(me, f) {
 }
 
 export default {
-  label: 'Shows off its streak',
+  label: 'Shows streak',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, days = streakDays();
     standHere(me);

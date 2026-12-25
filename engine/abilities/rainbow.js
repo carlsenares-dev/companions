@@ -43,7 +43,7 @@ function rainbowProp(me) {
 }
 
 export default {
-  label: 'Paints a rainbow',
+  label: 'Paints rainbow',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;

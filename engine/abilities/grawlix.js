@@ -71,7 +71,7 @@ const mark = mite => (mite.foe ? { x: mite.x, y: mite.y } : { x: mite.x, y: mite
 const SHOTS = 6;
 
 export default {
-  label: 'Insults it until it drops',
+  label: 'Rude words',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

@@ -36,7 +36,7 @@ const HEAP = [[-12, -6, 0, 6, 12], [-9, -3, 3, 9], [-10, -5, 0, 5, 10], [-7, -2,
 const COUNTS = [1, 2, 5, 11, 24, 48, 87, 140, 233, 377, 610, 999];
 
 export default {
-  label: 'Is buried in post',
+  label: 'Too much mail',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

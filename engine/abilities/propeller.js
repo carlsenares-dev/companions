@@ -31,7 +31,7 @@ function draft(me) {
 }
 
 export default {
-  label: 'Whirs down on a propeller',
+  label: 'Propeller',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

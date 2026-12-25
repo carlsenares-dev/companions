@@ -93,7 +93,7 @@ export async function askedNicely([g, f]) {
 }
 
 export default {
-  label: 'Turns its back until it\'s asked nicely',
+  label: 'Turns around',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -59,7 +59,7 @@ function flurry(me) {
 }
 
 export default {
-  label: 'Turns into a snow globe',
+  label: 'Snow globe',
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g);
     if (!snow) return false;

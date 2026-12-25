@@ -62,7 +62,7 @@ async function comeUndone(g) {
 }
 
 export default {
-  label: 'Folds itself into something else',
+  label: 'New shape',
   fall: g => comeUndone(g),
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;

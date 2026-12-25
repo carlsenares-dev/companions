@@ -39,7 +39,7 @@ function driveAt(me, at) {
 }
 
 export default {
-  label: 'Goes in one drive and comes out of another',
+  label: 'Disk drive',
   async travel(spot, g) {
     const me = g.me, p = me.pose, here = { x: me.x, y: me.y };
     let end = spotPoint(me, spot), next = 0;

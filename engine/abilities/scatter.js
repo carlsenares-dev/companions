@@ -16,7 +16,7 @@ const ROWS = 520;                // ms from the top row leaving to the bottom ro
 const JITTER = 70;               // ms each pixel of a row may leave later than its row
 
 export default {
-  label: 'Scatters into pixels',
+  label: 'Pixel cloud',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

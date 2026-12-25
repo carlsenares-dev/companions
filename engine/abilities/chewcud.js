@@ -10,7 +10,7 @@ import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 
 export default {
-  label: 'Chews the cud',
+  label: 'Chews',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

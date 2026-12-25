@@ -48,7 +48,7 @@ function streamProp(me, at) {
 }
 
 export default {
-  label: 'Pours itself over',
+  label: 'Pours over',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     if (!spotPoint(me, spot)) return;

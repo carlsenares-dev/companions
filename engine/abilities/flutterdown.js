@@ -23,7 +23,7 @@ function feather(me, x, y) {
 }
 
 export default {
-  label: 'Drifts down like a feather',
+  label: 'Floats down',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

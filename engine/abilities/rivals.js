@@ -167,7 +167,7 @@ async function drill(g) {
 }
 
 export default {
-  label: 'Spars with Ares, or drills',
+  label: 'Fights Ares',
   async idle(g) {
     const me = g.me, ares = cast.find(o => o.design.id === 'ares' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;

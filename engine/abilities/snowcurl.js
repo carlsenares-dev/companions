@@ -48,7 +48,7 @@ function coverProp(me) {
 }
 
 export default {
-  label: 'Curls up under its tail in the snow',
+  label: 'Snow nap',
   sleep: {
     zeds: me => ({ x: me.x + me.face * 3 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {

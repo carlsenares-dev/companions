@@ -69,7 +69,7 @@ export async function swap(g, from, to, angle) {
 }
 
 export default {
-  label: 'Swings a double axe',
+  label: 'Double axe',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, spear = weaponOf(me), fire = fireOf(me);
     if (!itemPx(me, AXE).length) return;

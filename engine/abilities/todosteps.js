@@ -46,7 +46,7 @@ function drawLine(line, now) {
 }
 
 export default {
-  label: 'Works its way up its list',
+  label: 'To-do stairs',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
