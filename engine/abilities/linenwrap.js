@@ -1,22 +1,22 @@
 // Wrapping a pest in linen like a mummy (Anubis, god of embalming): he flicks his hand and a strip
 // of linen flies out to it and winds round and round it from the feet up, until a little mummy
 // stands there with two eyes peeking out. It wobbles, hops, topples over and crumbles to dust. From
-// afar, so in a duel he keeps his distance; there the linen winds round the other from top to toe, only its
-// eyes look out, and it hops about as a mummy until the linen bursts.
+// afar, so in a duel he keeps his distance; there the linen winds round the other up to its chin and
+// holds it still a moment while it wriggles, and then bursts off as the blow lands.
 //
 // wrapProp() is a mummy's wrapping over anything, for his other moves too.
 
 import { env, wait, animate, lerp, rand, pick, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
-import { standHere } from '../acts.js';
+import { standHere, killMite } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { groundOf } from './weapons.js';
-import { grab, has, homeOf, peeking, put, sizeOf, throwOut } from './caught.js';
 
 export const LINEN = ['#F6F0DF', '#E6DCC4', '#D2C6A8', '#B5A786'];
 const DUST = ['#E8D3A0', '#D2B47A', '#B89660', ...LINEN.slice(1, 3)];
 const PEST = { w: 6, h: 7 };               // the mummy a pest makes, in its pixels
+const HOLD = 650;                          // how long the other stays wrapped up in a duel
 
 // The wrapping as pixels [col, row, color], its bottom middle at (0, 0): w by h, wound up to `level`
 // (0..1) from the bottom, its top corners rounded, with diagonal seams; eyes peek out of a pest's.
@@ -36,16 +36,16 @@ function wrapPx(w, h, level, eyes) {
 // A mummy's wrapping as a prop in front of everyone: `at()` gives its bottom middle and pixel size
 // { x, y, k } every frame; w by h of those pixels, wound up to o.level, tipped over by o.rot (about
 // the bottom corner it falls toward), jiggling while o.shake; o.strip is a linen strip still being
-// wound on from a point { x, y } (its hand), or null; o.tip where it ends while it's still flying.
+// wound on from a point { x, y } (its hand), or null.
 export function wrapProp(owner, at, w, h, { eyes = false } = {}) {
-  const o = { kind: 'linen', owner, at, w, h, eyes, level: 0, rot: 0, shake: 0, strip: null, tip: null, alpha: 1 };
+  const o = { kind: 'linen', owner, at, w, h, eyes, level: 0, rot: 0, shake: 0, strip: null, alpha: 1 };
   o.drawFront = now => {
     const { x, y, k } = o.at(), ctx = env.ctx, a = ctx.globalAlpha;
     ctx.globalAlpha = a * o.alpha;
     // The strip from the hand to where it's winding on, rippling as it goes.
     if (o.strip && o.level < 1) {
       const from = o.strip, side = Math.sin(now / 60) > 0 ? 1 : -1;
-      const to = o.tip || { x: x + side * (w / 2) * k, y: y - Math.max(1, Math.ceil(o.level * h)) * k + k / 2 };
+      const to = { x: x + side * (w / 2) * k, y: y - Math.max(1, Math.ceil(o.level * h)) * k + k / 2 };
       const n = Math.max(2, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / k));
       for (let i = 0; i <= n; i++) {
         const t = i / n, ripple = Math.sin(t * 9 - now / 50) * k * 0.6 * Math.sin(Math.PI * t);
@@ -80,11 +80,12 @@ export default {
     standHere(me);
     setShape(me, 'normal', 'front');
     p.eyes = dir > 0 ? 'right' : 'left';
-    // A pest's mummy is its own size; the other's is as big as that one.
-    const { w, h } = foe ? sizeOf(foe) : PEST;
+    // A pest's mummy is its own size; the other's covers it up to the chin.
+    const w = foe ? Math.max(5, foe.shape.bw) : PEST.w;
+    const h = foe ? Math.max(5, Math.round((foe.shape.bh + foe.shape.leg) * 0.6)) : PEST.h;
     // (In a duel, on the other itself while it's held; where it was aimed while it's not there.)
     const at = () => (foe && mite.mode !== 'off' ? { x: foe.x, y: foe.y, k: foe.s } : { x: mite.x, y: foe ? mite.y : groundOf(mite), k: foe ? foe.s : mite.s });
-    let wrap = null, face = null;
+    let wrap = null;
     try {
       // A flick of the hand...
       p[key] = 'up';
@@ -99,14 +100,14 @@ export default {
       wrap.level = 0.01;
       await animate(clamp(far * 9, 160, 360), g, t => {
         const q = hand(), k = easeOut(t), there = at();
-        if (foe) { wrap.strip = q; wrap.level = 0; wrap.tip = { x: lerp(q.x, mite.x, k), y: lerp(q.y, mite.y, k) }; return; }
         wrap.strip = { x: lerp(there.x, q.x, k), y: lerp(there.y - 2 * there.k, q.y, k) };
       });
       // ...and winds round and round it, from the feet up.
-      if (foe) mite.still = grab(mite);
-      if (foe && !has(mite)) { props.delete(wrap); wrap = null; scraps(mite.x, mite.y, s, 6); p.eyes = 'wide'; await wait(240, g); return; }
-      if (foe) { wrap.tip = null; face = peeking(me, mite); }
-      await animate(foe ? 360 : 760, g, t => {
+      if (foe) {
+        mite.hit = 1;
+        if (mite.mode === 'on') { mite.still = true; mite.x = mite.x; }
+      }
+      await animate(foe ? 520 : 760, g, t => {
         wrap.strip = hand();
         wrap.level = Math.max(0.01, easeInOut(t));
         if (Math.random() < 0.25) { const q = at(); fx.emit({ kind: 'square', x: q.x + rand(-w / 2, w / 2) * q.k, y: q.y - wrap.level * h * q.k, vx: rand(-4, 4) * q.k, vy: rand(-5, -1) * q.k, life: 320, size: 0.5, color: pick(LINEN), shrink: true }); }
@@ -115,22 +116,15 @@ export default {
       wrap.strip = null;
       p[key] = 'side';
       if (foe) {
-        // A mummy, and it doesn't care to be one: it struggles, and hops about.
-        const home = homeOf(mite), s0 = mite.s;
-        wrap.shake = 0;
-        await animate(200, g, t => { put(mite, { x: home().x + Math.round(Math.sin(t * 5 * Math.PI)) * s0, y: home().y }); });
-        for (const way of [-1, 1, 0]) {
-          const x0 = foe.x - home().x;
-          await animate(150, g, t => { put(mite, { x: home().x + lerp(x0, way * 3 * s0, t), y: home().y - Math.round(Math.sin(Math.PI * t) * 4) * s0 }); });
-        }
-        // Off it flies.
+        // Wrapped up to its chin, held still, wriggling...
+        if (mite.mode === 'off') { wrap.alpha = 0.6; await wait(120, g); }
+        else { wrap.shake = 1; await wait(HOLD, g); wrap.shake = 0; }
+        mite.hit = 0;
+        // ...until the linen bursts off as the blow lands.
         const q = at();
         props.delete(wrap); wrap = null;
-        props.delete(face);
-        scraps(q.x, q.y - (h / 2) * q.k, q.k, 22);
-        mite.still = false;
-        await throwOut(g, mite, home, { ms: 300, high: 6 });
-        mite.down();
+        scraps(q.x, q.y - (h / 2) * q.k, q.k, 16);
+        killMite(mite);
       } else {
         // A little mummy stands there. It wobbles, hops, topples over...
         mite.alive = false; props.delete(mite);
@@ -155,9 +149,8 @@ export default {
       }
     } finally {
       if (wrap) props.delete(wrap);
-      if (face) props.delete(face);
       Object.assign(p, { [key]: 'side', eyes: 'center' });
     }
-    await wait(foe ? 60 : 150, g);
+    await wait(150, g);
   },
 };

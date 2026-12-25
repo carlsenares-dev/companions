@@ -1,5 +1,5 @@
 // Select a bad cell, then Delete. Snapshot the aim: a moving duelist can dodge the selection.
-import { env, wait, animate, onPixel } from '../core.js';
+import { env, wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
 import { props } from '../stage.js';
@@ -21,7 +21,7 @@ export default {
     const half=foe?(foe.shapes.normal.bw/2+2)*foe.s:6*s;
     let open=0,cleared=false,fade=1;
     const cell={kind:'excelBadCell',owner:me,drawFront(){
-      const ctx=env.ctx,u=unitOf(s),box={l:onPixel(x-half),t:onPixel(y-h),r:onPixel(x+half),b:onPixel(y+s)};
+      const ctx=env.ctx,u=unitOf(s),box={l:x-half,t:y-h,r:x+half,b:y+s};
       ctx.save();ctx.globalAlpha*=open*fade;
       ctx.fillStyle=cleared?PALE:'#DCF1E344';ctx.fillRect(box.l,box.t,box.r-box.l,box.b-box.t);
       selection(ctx,box,u,GREEN);

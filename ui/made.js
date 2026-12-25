@@ -346,7 +346,7 @@ export function createMadeMenu(ctx) {
     const isGone = () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over;
     ctx.did?.({ name: t('frame.delete', { name }), untouched: isBack => (isBack ? !!all[id] : isGone()), back: () => bringBack(id), again: () => takeAway(id, name) });
     ctx.leavePage(id);                       // (to the row with Undo)
-    if (byKey) ctx.goTo(`undo:${id}`);       // (from wherever the end of its page has put it)
+    if (byKey) ctx.focus(`undo:${id}`);
   });
   function offerBack(gone) {
     const { id, name, failed, over } = gone;

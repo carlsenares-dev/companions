@@ -1,7 +1,7 @@
 // Sherlock Holmes's lens, held up before something: a big round glass in front of everybody, and what is under it is seen
 // larger in it. For his moves (footprints, deduce, burningglass). Not an ability itself.
 
-import { env, animate, easeOut, easeInOut, onPixel } from '../core.js';
+import { env, animate, easeOut, easeInOut } from '../core.js';
 import { handPoint, pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { EMPTY } from './weapons.js';
@@ -36,8 +36,7 @@ export function bigLens(me, at, show = () => {}) {
     o.show(ctx, now, LARGER);
     // The shine on it.
     ctx.fillStyle = SHINE; ctx.globalAlpha *= 0.85;
-    const at = onPixel(-0.62 * r * s);
-    ctx.fillRect(at, at, 2 * s, s); ctx.fillRect(at - s, at + s, s, 2 * s);
+    ctx.fillRect(-0.62 * r * s, -0.62 * r * s, 2 * s, s); ctx.fillRect(-0.62 * r * s - s, -0.62 * r * s + s, s, 2 * s);
     ctx.restore();
     // Its rim, in squares like everything else.
     const n = Math.ceil(r) + 1;

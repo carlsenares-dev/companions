@@ -48,14 +48,6 @@ function start(t, made = {}, more = {}) {
 }
 
 // ---------- files ----------
-test('what stands there while files are held over the menu is the same in front of the editor’s first question', async t => {
-  const { createAround } = await import('../ui/around.js'), container = new Node('div'), undo = createUndo({ container, redraw() {} });
-  const around = createAround({ runtime: { inspect: { all: {}, cast: [] }, getOptions: () => ({ companions: [], alive: true }), on: () => () => {} }, container, main: container, undo, focus: { lost() {}, goTo() {} }, redraw() {}, hold() {},
-    made: { on: () => () => {}, isMade: () => true }, drawing: { menu: () => ({ takesPicture: () => true, destroy() {} }) }, frame: {} });
-  t.after(() => { around.destroy(); undo.destroy(); });
-  assert.deepEqual(around.dropWords(), [words('made.dropNow'), words('made.dropNowSub')]);
-});
-
 test('one of several files is deleted again before the last is open: the others count, and the last one\'s page opens', async t => {
   const third = Promise.withResolvers();
   let n = 0;

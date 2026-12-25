@@ -55,14 +55,6 @@ test('light and dark have the same colors, so none is forgotten in one of them',
   for (const [name, value] of light) if (COLOR.test(value) && name !== '--paper') assert.ok(dark.has(name), `${name} is the same in the dark`);
 });
 
-test('on a touch screen no field somebody writes in has letters so small that an iPhone zooms in, whatever kind of field it is', () => {
-  const files = readdirSync(new URL('../ui/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js'));
-  const kinds = new Set(files.flatMap(file => [...readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8').matchAll(/type: '(text|search|email|number|url|tel|password)'/g)].map(([, kind]) => kind)));
-  const [, large] = /@media \(pointer: coarse\).*[{}]\s*([^{}]+?) \{ font-size: 16px; \}/.exec(PARTS.frame);
-  assert.ok(kinds.size > 1);
-  assert.deepEqual([...kinds].filter(kind => !large.includes(`[type="${kind}"]`)), []);
-});
-
 test('left and right are the beginning and the end of a line, so that it can be read from right to left', () => {
   const sided = Object.entries({ ...PARTS, picture }).flatMap(([name, text]) => bare(text).split('\n').filter(line => /(?:margin|padding|border)-(?:left|right)\b|text-align: (?:left|right)|(?<![-\w])(?:float|clear):/.test(line)
     || (/(?<![-\w])(?:left|right): /.test(line) && !/left: 50%|left: 0; right: 0|left: \d+px; right: \d+px/.test(line))).map(line => `${name}: ${line.trim()}`));

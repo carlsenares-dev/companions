@@ -11,8 +11,8 @@
 
 import { wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, snapShape, spotPoint, spotScale, pulse } from '../companion.js';
-import { arrive, hopTo, baseOf, groundFor } from '../travel.js';
-import { floorY } from '../world.js';
+import { arrive, hopTo, baseOf } from '../travel.js';
+import { floorY, surfaceBelow } from '../world.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { vineProp } from './vine.js';
@@ -244,7 +244,7 @@ export async function climbDown(g, spot = null) {
   hangLook(me);
   hangAt(me, top);
   if (!spot || !spotPoint(me, spot)) {
-    const below = groundFor(me, me.x, me.y + 1);
+    const below = surfaceBelow(me.x, me.y + 1);
     spot = { ledge: below.ledge, dx: clamp(me.x, below.g.x1, below.g.x2) - below.g.x1, rest: 'stand' };
   }
   const pair = pairOf(me, top);

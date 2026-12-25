@@ -82,6 +82,7 @@ export default `
 & .part > h2 { margin-bottom: var(--space-1); }
 & .line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--line-high); }
 & .line + .line, & .line + .grouprow, & .grouprow + .line { border-top: 1px solid var(--rule); }
+& .line + .grouprow { border-start-start-radius: 0; border-start-end-radius: 0; }       /* (or that line bends at its ends) */
 & .line > .name { min-width: 0; padding: var(--space-1) 0; line-height: 1.25; }
 & .line.inner { margin-inline-start: var(--indent); min-height: var(--line-low); }
 & .way { width: 100%; padding: var(--space-2) 0; text-align: start; }

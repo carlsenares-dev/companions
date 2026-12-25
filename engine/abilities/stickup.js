@@ -8,7 +8,8 @@
 import { clockNow } from '../clock.js';
 import { wait, animate, clamp, chance, pick } from '../core.js';
 import { spotPoint, fits } from '../companion.js';
-import { arrive, baseOf, groundFor } from '../travel.js';
+import { arrive, baseOf } from '../travel.js';
+import { surfaceBelow } from '../world.js';
 import { standHere, lookAround } from '../acts.js';
 import * as fx from '../particles.js';
 import { hangSpot } from './hang.js';
@@ -74,7 +75,7 @@ export default {
       Object.assign(me, { anchor: null, moving: true, x: at.x, y: at.y + me.shape.bh * s, jump: 0, rot: 0, rotAround: 'feet' });
     }
     // ...and down it flutters.
-    const below = groundFor(me, me.x, me.y + 1, l => fits(me, l)), q = below.g;
+    const below = surfaceBelow(me.x, me.y + 1, undefined, undefined, l => fits(me, l)), q = below.g;
     const land = { ledge: below.ledge, dx: clamp(me.x, q.x1 + 7 * s, Math.max(q.x1 + 7 * s, q.x2 - 7 * s)) - q.x1, rest: 'stand' };
     await flutterTo(land, g);
     if (spotPoint(me, land)) arrive(me, land);

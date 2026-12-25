@@ -2,17 +2,14 @@
 // drift over, and the pest nods off. A dark little cloud rises around it and lifts it off the
 // ground, still asleep, and the Baku sucks it up, cloud and pest and all. Gulp.
 //
-// In a duel the cloud closing round the other is the blow, and one that has got out of the way leaves it empty. The other
-// is too big to swallow: it wakes up stuck in the trunk, its head looking out, and is sneezed out again. (And once it has
-// nodded off, the rest goes quickly.)
+// In a duel the other one is too big to swallow: it's sneezed back out.
 
-import { wait, animate, lerp, clamp, rand, pick, easeInOut, paced } from '../core.js';
+import { wait, animate, lerp, clamp, rand, pick, easeInOut } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { dreamProp, suckUp, gulp, trunkTip } from './dreamparts.js';
-import { grab, has, homeOf, stuckIn, throwOut } from './caught.js';
 
 const SOFT = ['#C9D4FF', '#FFFFFF', '#FFF0B8'];
 
@@ -21,7 +18,7 @@ async function lullaby(g, mite) {
   const me = g.me, p = me.pose, s = me.s;
   p.variant = 'toot';
   let next = 0, zeds = 0;
-  await animate(mite.foe ? 850 : 950, g, t => {
+  await animate(950, g, t => {
     me.rot = me.face * 0.03 * Math.sin(t * Math.PI * 4);
     const now = clockNow();
     if (now < next) return;
@@ -38,12 +35,11 @@ async function lullaby(g, mite) {
 export default {
   label: 'Slurp',
   range: 'far',
-  async attack(g0, mite) {
-    let g = g0;
+  async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, foe = mite.foe || null;
-    let cloud = null, dozing = false, stuck = null, home = null;
+    let cloud = null, dozing = false;
     setShape(me, 'side', 'side', dir);
-    await wait(foe ? 100 : 220, g);
+    await wait(220, g);
     try {
       await lullaby(g, mite);
       const from = { x: mite.x, y: mite.y, s: mite.s };
@@ -53,54 +49,46 @@ export default {
       // Up it floats, fast asleep.
       const high = foe ? 7 : 9, x = from.x;
       if (!foe) mite.ledge = null;
-      else {
-        if (grab(mite)) { home = homeOf(mite); dozing = mite.still = true; }
-        g = paced(g0, 0.75);
-      }
-      await animate(foe ? 340 : 650, g, t => {
+      await animate(650, g, t => {
         cloud.k = Math.min(1, t * 1.4);
         const up = easeInOut(t) * high * s;
         mite.x = x; mite.y = from.y - up; at.y = from.y - deep - up;
-        if (foe && !has(mite)) return;
-        if (foe) { Object.assign(foe.pose, { eyes: 'sleep', armL: 'side', armR: 'side', legs: 'stand' }); at.x = foe.x; }
+        if (foe && mite.mode === 'held') { dozing = mite.still = true; Object.assign(foe.pose, { eyes: 'sleep', armL: 'side', armR: 'side', legs: 'stand' }); at.x = foe.x; }
         if (Math.random() < 0.04) fx.zed(mite.x, mite.y - 6 * s, s);
       });
-      if (foe && !has(mite)) {                                  // (nobody in it: it comes to nothing)
-        await animate(180, g, t => { cloud.k = 1 - t; });
-        setShape(me, 'normal', 'front');
-        return;
-      }
-      if (!foe) await animate(380, g, t => { mite.y = from.y - high * s + Math.sin(t * Math.PI * 2) * 0.6 * s; });
+      await animate(380, g, t => { mite.y = from.y - high * s + Math.sin(t * Math.PI * 2) * 0.6 * s; });
       const y = mite.y;
-      await suckUp(g, cloud, { ms: foe ? 480 * (g.tempo ?? 1) : 1000, up: 0.05, along: t => {
+      await suckUp(g, cloud, { ms: foe ? 900 : 1000, up: 0.05, along: t => {
         const u = clamp((t - 0.12) / 0.75, 0, 1), k = u * u, tip = trunkTip(me);
         mite.x = lerp(x, tip.x, k); mite.y = lerp(y, tip.y, k);
-        mite.s = Math.max(0.5, from.s * (1 - (foe ? 0.33 : 0.8) * k));
-        if (u < 1) return;
-        if (!foe) { mite.alpha = 0; return; }
-        if (has(mite)) stuck ??= stuckIn(me, mite, () => trunkTip(me), dir, Math.max(1, Math.round(from.s * 0.67)));
+        mite.s = Math.max(0.5, from.s * (1 - 0.8 * k));
+        if (u >= 1) mite.alpha = 0;
       } });
       cloud = null;
       if (foe) {
+        const caught = mite.mode === 'held';
+        mite.hit = 1;
         p.variant = 'inhale';
-        if (stuck) {
-          p.eyes = 'closed';
-          await animate(120, g, t => { stuck.deep = 0.5 + 0.5 * Math.sin(Math.PI * t); });
-          p.eyes = 'center';
-          const q = trunkTip(me);                             // Achoo!
-          props.delete(stuck);
+        await wait(260, g);
+        if (caught) {                                         // Achoo!
+          const q = trunkTip(me);
+          mite.alpha = 1;
           mite.still = false;
+          mite.ledge = null;                                  // (head over heels)
           fx.burst(q.x, q.y, s, ['#FFFFFF', ...SOFT, ...mite.colors], 10, 9, 0, 300);
-          await throwOut(g, mite, home, { from: { x: q.x + dir * 4 * s, y: q.y, s: stuck.s }, s: from.s, ms: 380, high: 6 });
-          mite.down();
-        } else await wait(260, g);
+          await animate(360, g, t => {
+            mite.s = lerp(from.s * 0.25, from.s, t);
+            mite.x = lerp(q.x, from.x + dir * 4 * s, t); mite.y = lerp(q.y, from.y, t) - Math.sin(Math.PI * t) * 4 * s;
+          });
+        }
+        mite.hit = 0;
       } else {
         mite.alive = false;
         props.delete(mite);
         await gulp(g);
       }
     } finally {
-      for (const prop of [cloud, stuck]) if (prop) props.delete(prop);
+      if (cloud) props.delete(cloud);
       if (dozing) { mite.still = false; foe.pose.eyes = 'center'; }
       me.rot = 0; p.variant = null; p.eyes = 'center';
     }

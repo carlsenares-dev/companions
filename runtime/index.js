@@ -2,10 +2,10 @@
 import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
-import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
-import { alongEdge, comesAndGoes } from '../engine/edges.js';
+import { alongEdge } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
@@ -15,7 +15,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, duelApart } from '../engine/duel.js';
+import { duelOn } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -241,8 +241,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (ledgesFor).
-    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, ledgesFor(me), undefined, l => ok(me, l));
+    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (me.put).
+    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, discoverLedges({ byHand: !!me.put }), undefined, l => ok(me, l));
 
     function toNewName(me) {
       const spot = newName(me.anchor);
@@ -701,8 +701,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       overTop.remember(me);
       if (!resting) return;
       const base = baseOf(me.anchor);
-      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way.)
-      const slides = me.anchor.slides || comesAndGoes(base), left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
+      // (With a bar that hides itself it goes up and down bit by bit: a host sees that only now and then on its way.)
+      const slides = me.anchor.slides || base.kind === 'bar', left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
       me.x = pt.x; me.y = overTop.level(me, Math.abs(left) < 0.5 ? pt.y : pt.y - left);
       if (slides && me.y === pt.y) me.anchor.slides = false;
       if (now > (me.nextVis || 0)) {
@@ -771,7 +771,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
       }
-      try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
+      try { moveApart(now); director(now); showMe.frame(now); } catch (e) { report(e); }
       lookBehind();
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
@@ -1259,7 +1259,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
-      env.W = view.width; env.H = view.height; env.dpr = view.dpr ?? null;
+      env.W = view.width; env.H = view.height;
       if (dpr !== density) { density = dpr; if (!Number.isInteger(size)) resize(); }
       const width = Math.round(env.W * dpr), height = Math.round(env.H * dpr);
       canvas.style.width = env.W + 'px'; canvas.style.height = env.H + 'px';
@@ -1321,7 +1321,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
         if (!Object.hasOwn(levels, next[key])) continue;
         pace[key] = next[key];
-        if (key === 'activity') store.set(key, next[key]);   // gatherings is the host's own: never saved
+        if (key === 'activity') store.set(key, next[key]); else if (!hostsPace) store.set('together', next[key]);
       }
       // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
       if (typeof next.events === 'object' && next.events) {
@@ -1358,11 +1358,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (next.weather) weather.set(next.weather);
       emit('change', { type: 'options' });
     }
-    // The screen's activity level: the host's, else the saved one. The gatherings level is only ever
-    // the host's (no menu offers it any more), so an old saved one doesn't linger unseen.
+    // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
+    // the host's alone, and what is chosen while it runs isn't saved. (It's saved as `together`: a `gatherings` of an old
+    // version was chosen long ago, in a menu that has been gone since, and nobody would know why.)
     const activitySaved = options.activity ?? store.get('activity', 'normal');
     pace.activity = Object.hasOwn(ACTIVITY, activitySaved) ? activitySaved : 'normal';
-    pace.gatherings = Object.hasOwn(GATHERINGS, options.gatherings) ? options.gatherings : 'normal';
+    const hostsPace = Object.hasOwn(GATHERINGS, options.gatherings), togetherSaved = store.get('together', 'normal');
+    pace.gatherings = hostsPace ? options.gatherings : Object.hasOwn(GATHERINGS, togetherSaved) ? togetherSaved : 'normal';
     let eventsSaved = null;
     try { eventsSaved = JSON.parse(store.get('events', 'null')); } catch { /* nobody switched any, as far as anybody knows */ }
     forAll.events = cleanEvents(options.events ?? eventsSaved);
@@ -1496,7 +1498,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
       env.ctx.clearRect(0, 0, env.W, env.H);
       emit('hitRegions', []); emit('destroy'); events.clear();
-      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
+      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
       if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
@@ -1519,7 +1521,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {
-    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
+    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
     for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     throw e;

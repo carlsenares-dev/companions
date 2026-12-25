@@ -29,9 +29,12 @@ export function view(given, asked, listed) {
 const EVERY = 1000;      // ms between asks while the window is open
 const POINT_OUT = 2400;  // ms the row is pointed out for
 
-// A permission's row in the element it is given: its title and what it says of it, "On" once it is given, and one button.
-// `text(key)`: its texts in the current language. (The row for the pictures on the desktop, pictures.js, is one too.)
-export function drawRow(root, text) {
+// `given`: whether the permission is given now, `before`: whether it ever was; `state()` asks the app
+// again (a promise of a boolean), `ask(open)` asks for the permission, or with `open` opens System
+// Settings there (a promise: whether macOS showed its dialog, null when it wasn't asked).
+// `text(key)`: a text of the row in the current language (title, on, ask, asked, again, given, allow,
+// open, change).
+export function mountAccess(root, { given, before = false, state, ask, text, changed = () => {}, report = console.error }) {
   root.innerHTML = `
     <div class="access-row">
       <div class="access-text">
@@ -41,29 +44,7 @@ export function drawRow(root, text) {
       <button type="button" class="small" data-ui="button"></button>
     </div>`;
   const part = name => root.querySelector(`[data-ui="${name}"]`);
-  const button = part('button');
-  return {
-    row: root.querySelector('.access-row'), button,
-    // `v`: see view. Without a button there is nothing to do now.
-    show(v) {
-      part('title').textContent = text('title');
-      part('on').textContent = text('on');
-      part('on').hidden = !v.on;
-      part('text').textContent = text(v.text);
-      button.hidden = !v.button;
-      if (v.button) button.textContent = text(v.button);
-      button.classList.toggle('quiet', v.quiet);
-    },
-  };
-}
-
-// `given`: whether the permission is given now, `before`: whether it ever was; `state()` asks the app
-// again (a promise of a boolean), `ask(open)` asks for the permission, or with `open` opens System
-// Settings there (a promise: whether macOS showed its dialog, null when it wasn't asked).
-// `text(key)`: a text of the row in the current language (title, on, ask, asked, again, given, allow,
-// open, change).
-export function mountAccess(root, { given, before = false, state, ask, text, changed = () => {}, report = console.error }) {
-  const { row, button, show: draw } = drawRow(root, text);
+  const row = root.querySelector('.access-row'), button = part('button');
   let asked = false, listed = before, told = null;
 
   function show(now) {
@@ -73,7 +54,13 @@ export function mountAccess(root, { given, before = false, state, ask, text, cha
       told = given;
       try { changed(given); } catch (e) { report(e); }
     }
-    draw(view(given, asked, listed));
+    const v = view(given, asked, listed);
+    part('title').textContent = text('title');
+    part('on').textContent = text('on');
+    part('on').hidden = !v.on;
+    part('text').textContent = text(v.text);
+    button.textContent = text(v.button);
+    button.classList.toggle('quiet', v.quiet);
   }
 
   button.addEventListener('click', () => {

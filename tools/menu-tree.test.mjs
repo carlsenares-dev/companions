@@ -74,41 +74,6 @@ test('a slider that is pulled stays under the finger while other changes arrive,
   assert.equal(slider.value, '4');
 });
 
-test('a field whose text changed elsewhere while the mouse was down in it says so once it is let go, though it still has the focus', () => {
-  const { put, find } = begin(), page = value => h('input', { type: 'text', key: 'name', value });
-  put(page('Moss'));
-  const field = find('input');
-  field.focus(); down = field;
-  assert.equal(put(page('Fern')), true);
-  assert.equal(field.value, 'Moss', 'nobody takes it out of the hand');
-  down = null;
-  put(page('Fern'));
-  assert.equal(field.value, 'Fern');
-  field.value = 'Fern and M';
-  put(page('Fern'));
-  assert.equal(field.value, 'Fern and M', 'what is written since stays');
-});
-
-test('one that can’t be drawn is missing, everything else is there, and the next drawing tries again', t => {
-  const { put, find, root } = begin(), told = t.mock.method(console, 'error', () => {}), no = () => { throw new Error('its picture is gone'); };
-  let works = true;
-  const fails = () => { if (!works) no(); return document.createElement('section'); };
-  const page = size => [h('p', { key: 'size' }, `Size ${size}`), part({ key: 'made', facts: [size], build: fails }), h('div', { key: 'row', class: 'row' }, h('canvas', { mark: `bit ${size}`, paint: () => { if (!works) no(); } }), h('button', {}, 'Bit')),
-    h('button', { key: 'last', 'aria-checked': String(size > 3) }, 'Large')];
-  put(page(3));
-  const [row, last] = [find('.row'), find('[aria-checked]')];
-  works = false;
-  for (const size of [4, 5]) {
-    put(page(size));
-    assert.deepEqual([root.textContent, find('section'), find('canvas'), find('.row') === row, last.getAttribute('aria-checked')], [`Size ${size}BitLarge`, null, null, true, 'true']);
-  }
-  assert.deepEqual([told.mock.callCount(), told.mock.calls[0].arguments[0].message], [4, 'its picture is gone']);
-  works = true;
-  put(page(5));
-  assert.deepEqual([!!find('section'), !!find('canvas'), find('.row') === row, find('[aria-checked]') === last], [true, true, true, true]);
-  assert.deepEqual(root.childNodes.map(node => node.tag), ['p', 'section', 'div', 'button'], 'in their order, and nothing is left of those that failed');
-});
-
 test('what somebody writes stays when something else changes, and goes when the page empties the field', () => {
   const { put, find } = begin(), page = (value, more = '') => [h('input', { type: 'text', key: 'name', value }), h('p', {}, more)];
   put(page('Pip'));

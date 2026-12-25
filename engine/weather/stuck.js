@@ -6,7 +6,8 @@
 import { env, tick, animate, clamp, lerp, easeInOut } from '../core.js';
 import { clockNow } from '../clock.js';
 import { arrive, landsOn, pulse, spotPoint } from '../companion.js';
-import { fallDown, groundFor, spotUnder } from '../travel.js';
+import { fallDown, spotUnder } from '../travel.js';
+import { surfaceBelow } from '../world.js';
 import { bowled, shakesOff } from './reactions.js';
 import { getsIn, getsUp } from './ride.js';
 import { crackAt, discsFor, drawnRadius, onPixels } from './balllook.js';
@@ -84,7 +85,7 @@ async function leapsOut(g, { kind: { caught: { stuck: { leaps, up, falls } } } }
   const { me } = g, p = me.pose, x0 = me.x, y0 = me.y;
   Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
   // (Its middle was in the middle of the ball: one that floats has the place of its feet under the edge then.)
-  const to = groundFor(me, x0, y0 + me.rig.top / 2 * me.s, ledge => landsOn(me, ledge)), spot = spotUnder(me, to);
+  const to = surfaceBelow(x0, y0 + me.rig.top / 2 * me.s, undefined, undefined, ledge => landsOn(me, ledge)), spot = spotUnder(me, to);
   if (to.g.y - y0 > falls * env.S) return;
   Object.assign(me, { moving: true, dest: spot, anchor: null, along: to.ledge });      // (along: behind the same windows as before and after, engine/cover.js)
   Object.assign(p, { eyes: 'wide', armL: 'up', armR: 'up', legs: 'spread' });
