@@ -761,7 +761,7 @@ const PARTS = {
     const right = card(); await me.key('Home'); const home = card(); await me.key('End');
     check('two tabs, and the arrow keys, Home and End open them', right.chosen === 'tab:moves' && right.body && !right.moves && home.chosen === 'tab:body' && !home.body && card().chosen === 'tab:moves' && me.on() === me.one(tab('moves')), { right, home });
     await until(() => me.one(`${sleep} small`).textContent);
-    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down to sleep; When a bug turns up: Stomps; Now and then: Plays peekaboo and 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
+    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down to sleep; When a bug turns up: Stomps; Now and then: Plays peekaboo and 2 more; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
     check('and no worker is there before a row is open', running.workers.size === 0 && !me.told.length);
 
     // The pictures.
@@ -1362,7 +1362,7 @@ const PARTS = {
         await me.click('[data-focus="known:arms"]'); await me.click('[data-focus="ready:arms:block"]'); look('arms that are added'); await me.click('[data-focus="both:arms"]'); look('one side alone'); await me.click('[data-focus="both:arms"]'); await me.key('z', { metaKey: true }); await me.key('b');
         await me.click('[data-focus="tool:select"]'); await me.stroke([[4, 10], [5, 12]]); await me.click('[data-focus="do:copy"]'); look('a selection'); await me.key('Escape'); look('something to paste');
         await me.click('[data-focus="tab:moves"]'); await until(() => me.one('[data-focus="moment:walk"] small').textContent); look('its animations');
-        for (const as of ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
+        for (const as of ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'pointer']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
         me.one('.ed-body').scrollTop = 0; await me.click('[data-focus="tab:body"]');
         await me.click('[data-focus="tool:size"]'); look('its size');
         for (let i = 0; i < 5; i++) await me.click('[data-edge="top"][data-way="less"]');

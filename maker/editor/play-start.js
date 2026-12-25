@@ -13,7 +13,6 @@ import { pictureAt, roundMs } from '../../engine/play-pictures.js';
 import { button, h, redraw } from './kit.js';
 import { drawPicture, seenPart } from './picture-row.js';
 
-const HOW = { idle: 'play.beginIdle', dance: 'play.beginDance' };   // when that is, for a moment whose name alone doesn't say it
 const REST = 700;                                              // ms between two turns, as the preview has it
 const roomIn = ({ clientWidth: wide, clientHeight: high }) => (wide >= 980 && high >= 660 ? [190, 168] : [wide < 460 ? 118 : 150, high < 440 ? 76 : high < 600 ? 104 : 132]);   // for one of them on a page of that size, in CSS pixels
 
@@ -95,7 +94,7 @@ export function createPlayStart(parent, { t, name, on }) {
     show({ ways, moments, as, views, view, says, goes }) {
       if (ways !== shown) { const had = tiles.contains(tiles.getRootNode().activeElement); shown = ways; make(ways); if (had) films[0]?.el.focus({ preventScroll: true }); }
       redraw(head, momentChoice(t, { moments, as }, on.moment), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }));
-      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : ways.length ? t(HOW[as] ?? 'play.beginHow') : t('play.cant', { name }))),
+      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : ways.length ? t(as === 'idle' ? 'play.beginIdle' : 'play.beginHow') : t('play.cant', { name }))),
         goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
     },
     focus() { (films[0]?.el ?? el.querySelector('button'))?.focus({ preventScroll: true }); },

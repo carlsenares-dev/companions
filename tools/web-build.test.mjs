@@ -1,11 +1,12 @@
 // What the website's build puts where (web/build.mjs): the shared script holds nothing that grows with each companion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { ability } from '../engine/abilities.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
 import { PLANS } from '../engine/plans.js';
@@ -14,6 +15,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
+const FIGHTS_MOST = 26000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -58,7 +60,20 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+});
+
+// (Everything a visitor's page gets when a duel is due. It may grow, but not unnoticed.)
+test('the fights, the plain blows with them, are a file of their own and stay small', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  spawnSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: 'ignore' });   // (whether the script itself keeps to its budget is another test's)
+  const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$/.test(name)), [], 'the script has none of it');
+  const parts = path.join(folder, 'companions'), [file] = (await readdir(parts)).filter(name => /^fights-.*\.js$/.test(name));
+  const text = await readFile(path.join(parts, file)), size = gzipSync(text).length;
+  assert.match(String(text), /Shoves it/);
+  assert.ok(size < FIGHTS_MOST, `${size} bytes gzip, ${FIGHTS_MOST} at the most`);
 });
 
 test('the script leaves out what only some companions or hosts need, and says so when skins somebody made are asked for', async t => {

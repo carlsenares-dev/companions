@@ -9,7 +9,7 @@ import { writeAnimation } from '../engine/own-file.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createMade } from '../maker/companions.js';
 import { createKept } from '../preview/kept.js';
-import { isSwitched, marked, markedMoments, stand } from './lib/marked-plays.mjs';
+import { marked, markedMoments, stand } from './lib/marked-plays.mjs';
 import { madeId, sixOf } from './lib/our-plays.mjs';
 
 const live = (name, run, timeout = 60000) => moduleTest(import.meta.url, name, { timeout }, run);
@@ -36,12 +36,12 @@ async function watched({ step, seen, begin, companion }, as, name) {
   return [...marks].sort();
 }
 
-for (const [companion, as] of [[BIT, 'walk'], [BIT, 'sleep'], [BIT, 'attack'], [BIT, 'idle'], [BIT, 'dance'], [JELLY, 'fly']]) live(`${companion}, ${as}: what is seen on the page is what was used, picked, deleted and brought back.`, async () => {
+for (const [companion, as] of [[BIT, 'walk'], [BIT, 'sleep'], [BIT, 'attack'], [BIT, 'idle'], [JELLY, 'fly']]) live(`${companion}, ${as}: what is seen on the page is what was used, picked, deleted and brought back.`, async () => {
   const host = newHost(), files = markedMoments(designOf(companion)), second = markedMoments(designOf(companion), 2)[as], { id } = files[as].play;
   await put(host, Object.values(files), companion);
   await page(async its => {
     const { animations } = its, see = () => watched(its, as, id);
-    if (!isSwitched(as)) {
+    if (as !== 'idle') {
       assert.deepEqual(await see(), [], 'nobody has picked it yet');
       accepted(await animations.pick(companion, as, id), id);
     }
@@ -49,7 +49,7 @@ for (const [companion, as] of [[BIT, 'walk'], [BIT, 'sleep'], [BIT, 'attack'], [
     accepted(await animations.open(companion, { animation: id }), id);
     const used = accepted(await animations.use(companion, id, { ...outOf(second), name: 'Mine' }), id);
     assert.deepEqual([used.on, used.why, used.pushed, await see()], [true, null, [], [`${as} 2`]]);
-    if (!isSwitched(as)) {
+    if (as !== 'idle') {
       assert.equal((await animations.pick(companion, as, null)).refused, undefined);
       assert.deepEqual(await see(), []);
       accepted(await animations.pick(companion, as, id), id);

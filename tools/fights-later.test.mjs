@@ -3,10 +3,12 @@
 // Run: node --test tools/fights-later.test.mjs
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startLive, design } from './live-runtime.mjs';
-import { answer as answerIn, pickUp as pickUpIn, sender as bringing, website } from './lib/comes-later.mjs';
 
 const { createFights } = await import('../runtime/fights.js');
 const { duelOn } = await import('../engine/duel.js');
@@ -20,13 +22,37 @@ console.warn = (...words) => { warnings.push(words.join(' ')); };
 afterEach(async () => { await live?.stop(); live = null; warnings = []; assert.equal(duelOn(), null); });
 process.on('exit', () => { console.warn = warn; });
 
-const sender = () => bringing(theFights), answer = shown => answerIn(live, shown), pickUp = id => pickUpIn(live, id);
+// A host's way to bring them: counts how often it's asked, and answers when it's told to.
+function sender() {
+  const asked = [], from = () => new Promise((resolve, reject) => { asked.push({ resolve, reject }); });
+  return { from, asked, arrive: () => asked.at(-1).resolve(theFights), fail: () => asked.at(-1).reject(new Error('404')) };
+}
 const start = async (ids, fights, more = {}) => {
   live = await startLive({ designs: Object.fromEntries(ids.map(id => [id, design(id)])), ...(fights && { fights }), ...more, options: { companions: ids, ...more.options } });
   return live;
 };
 // From now on a duel (or an evil spell) is due all the time, as it else is after half an hour (or two).
 const due = (...clocks) => { for (const name of clocks) live.runtime.inspect.clocks[name + 'Due'] = 0; };
+// What a Show me answered, or 'none' when it hasn't after a moment (it plays, say).
+async function answer(shown) {
+  let said = 'none';
+  shown.then(a => { said = a; });
+  await live.until(() => said !== 'none', 60);
+  return said;
+}
+// Picks it up as soon as it shows; the answer lets it go again.
+async function pickUp(id) {
+  let regions = [], at = null;
+  const off = live.runtime.on('hitRegions', list => { regions = list; });
+  const press = () => regions.find(r => r.id === id)?.parts.map(p => ({ x: p.x + p.width / 2, y: p.y + p.height / 2 }))
+    .find(p => live.input({ type: 'down', pointerId: 1, ...p }) === id);
+  assert.ok(await live.until(() => (at ??= press())));
+  off();
+  const there = { pointerId: 1, x: at.x + 20, y: at.y - 60 };
+  live.input({ type: 'move', ...there });
+  assert.ok(await live.until(() => live.all[id].held));
+  return () => live.input({ type: 'up', ...there });
+}
 const evil = { saved: { 'companion.duck': JSON.stringify({ does: { 'fight.evil': true, 'fight.duel': false } }) } };
 const peaceful = id => ({ [`companion.${id}`]: JSON.stringify({ does: { 'fight.duel': false } }) });
 
@@ -335,14 +361,29 @@ test('one that turned evil is itself again when Cupid shoots it', async () => {
 
 // ---------- the website's build ----------
 test('the website has one copy of the fights, in a file no companion brings, and everyone sees its duel', async t => {
-  const { parts, files, script, text, holding, takeModules } = await website(t);
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--out', path.join(folder, 'c.js')], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js'));
+  const script = await readFile(path.join(folder, 'c.js'), 'utf8'), text = new Map();
+  for (const name of files) text.set(name, await readFile(path.join(parts, name), 'utf8'));
+  // Which files hold a module of the repository: their source maps say.
+  const holding = async module => {
+    const found = [];
+    for (const file of ['c.js', ...files.map(name => 'companions/' + name)]) {
+      if (JSON.parse(await readFile(path.join(folder, file + '.map'), 'utf8')).sources.some(source => source.endsWith('/' + module))) found.push(file);
+    }
+    return found;
+  };
   const fightsFile = files.find(name => /^fights-[A-Z0-9]{8}\.js$/.test(name));
   assert.deepEqual(await holding('engine/fights.js'), ['companions/' + fightsFile]);
   assert.deepEqual(await holding('engine/duel.js'), ['c.js'], 'and who duels is known to the script alone');
   assert.ok(script.includes('fights,' + fightsFile.slice(-11, -3)), 'the script knows its name');
   assert.deepEqual(files.filter(name => name !== fightsFile && text.get(name).includes(fightsFile)), [], 'nobody else brings it');
-  // Its duel, in a runtime that has everything else from the start.
-  await takeModules();
+  // Its duel, in a runtime that has everything else from the start: the files take the engine from the script, here the real one.
+  const modules = globalThis[Symbol.for('companions.modules')] = {};
+  t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
+  for (const code of text.values()) for (const m of code.matchAll(/\?\.\["((?:engine|runtime)\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
   let brought = null;
   await start(['duck', 'bit'], async () => (brought = await import(pathToFileURL(path.join(parts, fightsFile)))));
   live.runtime.commands.startDuel(live.all.duck, live.all.bit);

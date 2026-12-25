@@ -7,6 +7,7 @@
 // land from afar (reach), and the mosaic is its big one (it costs the other two hits).
 
 import { env, wait, animate, lerp, clamp, hash, weighted } from '../core.js';
+import { clockNow } from '../clock.js';
 import { pointOf } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
 import { topOf } from '../pests.js';
@@ -75,19 +76,57 @@ const squashFlat = {
   },
 };
 
-// A pixel in flight, drawn in front of everyone: a square of `color` at (x, y), `s` big.
+// A pixel in flight, drawn in front of everyone: a square of `color` at (x, y), `s` big (a big one is lit from above).
 function pixelProp(me) {
   const pixels = [];
   const prop = { kind: 'flickedPixels', owner: me, pixels, drawFront(now) {
     const ctx = env.ctx;
     for (const q of pixels) {
       if (!q.flying) continue;
+      const x = Math.round(q.x - q.s / 2), y = Math.round(q.y - q.s / 2), e = me.s;
       ctx.fillStyle = q.color(now);
-      ctx.fillRect(Math.round(q.x - q.s / 2), Math.round(q.y - q.s / 2), q.s, q.s);
+      ctx.fillRect(x, y, q.s, q.s);
+      if (q.s < 3 * e) continue;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; ctx.fillRect(x, y, q.s, e);
+      ctx.fillStyle = 'rgba(0, 20, 60, 0.28)'; ctx.fillRect(x, y + q.s - e, q.s, e);
     }
   } };
   props.add(prop);
   return prop;
+}
+
+// In a duel the other has to see them come: a handful of big ones (CHUNK of its pixels each), the next on its way before the
+// one before it is there, so that they strike as one. Once the other is out of the way, those still flying fall down.
+const CHUNK = 4, NEXT = 120;
+async function handful(g, mite, shots, from) {
+  const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, flights = [], color = now => me.look.color('@main', 0, 0, now);
+  for (let k = 0; k < 3 && !mite.missed; k++) {
+    const a = from(), shot = { x: a.x, y: a.y, s: CHUNK * s, color, flying: true }, dist = Math.abs(mite.x - a.x) / s, up = clamp(dist * 0.25, 3, 9) * s;
+    shots.pixels.push(shot);
+    squish(me, -1);
+    const flight = animate(clamp(dist * 12, 260, 480), g, t => {
+      if (!shot.flying) return;
+      if (mite.missed) {
+        shot.flying = false;
+        fx.emit({ kind: 'square', x: shot.x, y: shot.y, vx: dir * 10 * s, vy: -6 * s, g: 110 * s, life: 420, size: CHUNK * s / env.S, color: color(clockNow()), shrink: true, fade: 1 });
+        return;
+      }
+      shot.x = lerp(a.x, mite.x, t);
+      shot.y = lerp(a.y, mite.y - 2 * mite.s, t) - Math.sin(Math.PI * t) * up;
+      fx.emit({ kind: 'square', x: shot.x - dir * CHUNK * s / 2, y: shot.y, life: 200, size: 1.6, color: SPARK[2], shrink: true, fade: 0.6 });
+    }).then(() => {
+      if (!shot.flying) return;
+      shot.flying = false;
+      mite.hit = 1; mite.hit = 0;
+      fx.burst(shot.x, shot.y, s, [...SPARK, ...mite.colors.slice(0, 2)], 10, 10, 0, 300);
+    });
+    flight.catch(() => {});                                       // (cut short: whoever waits for it below says so)
+    flights.push(flight);
+    await wait(NEXT / 2, g);
+    squish(me, 1);
+    await wait(NEXT / 2, g);
+  }
+  await Promise.all(flights);
 }
 
 // From afar: three of its pixels, flicked off its top corner one after another, each in a little
@@ -103,7 +142,8 @@ const flick = {
     try {
       squish(me, 1);
       await wait(200, g);
-      for (let k = 0; k < 3; k++) {
+      if (mite.foe) await handful(g, mite, shots, () => pointOf(me, [corner, 1]));
+      else for (let k = 0; k < 3; k++) {
         const from = pointOf(me, [corner, 1]), shot = { x: from.x, y: from.y, s, color, flying: true };
         shots.pixels.push(shot);
         squish(me, -1);
