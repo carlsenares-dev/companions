@@ -3,7 +3,7 @@
 
 use super::super::display::Icons;
 use super::*;
-use crate::system::covered::{surely, Answer};
+use crate::system::covered::{browser::Browser, Answer};
 use crate::system::{Desktop, Edge, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -874,7 +874,8 @@ fn live_apps() {
 
 /// Looks into a window that shows a page (`one_window`) for `COMPANIONS_WATCH_SECONDS` (default 60) as the finder does,
 /// what lies over its lines included, and prints a line whenever its page's places change: the milliseconds, the page's
-/// size, and of each place where it begins and ends, how far down the page it is and whether it is by hand alone.
+/// size, how many milliseconds late the browser's answers are, and of each place where it begins and ends, how far down the
+/// page it is and whether it is by hand alone.
 /// desktop/tests/lines/live.mjs reads that. No names, no texts.
 #[test]
 #[ignore]
@@ -884,17 +885,19 @@ fn live_places_of_a_page() {
     let Some((mut looker, snap, w)) = one_window() else { return println!("no window") };
     let (start, mut last) = (Instant::now(), None);
     while start.elapsed().as_secs() < seconds {
+        let pass = Instant::now();
         objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
         if let Some((seen, view)) = looker.seen.get(&w.id).and_then(|s| Some((s, s.area.as_ref()?.view))) {
             let on = seen.controls.iter().filter(|c| c.y > view.top + 1 && c.y < view.bottom);
             let places: Vec<(i32, i32, i32, bool)> = on.map(|c| (c.x1 - view.left, c.x2 - view.left, c.y - view.top, c.by_hand)).collect();
             if last.as_ref() != Some(&places) {
-                let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "places": places });
+                let late = seen.page.as_ref().and_then(|p| p.cover.lateness()).map(|d| d.as_millis() as u64);
+                let told = serde_json::json!({ "ms": start.elapsed().as_millis() as u64, "size": [view.width(), view.height()], "late": late, "places": places });
                 println!("places {told}");
                 last = Some(places);
             }
         }
-        std::thread::sleep(TICK);
+        std::thread::sleep(looker.tick().saturating_sub(pass.elapsed()));
     }
 }
 
@@ -925,54 +928,31 @@ struct TestPoints {
     rows: Vec<Vec<(usize, i32)>>,
 }
 
-/// A page of Chromium's that is asked what is at its points: it answers from its elements' frames, or with what it found
-/// last when that is there too, until it was left alone twice for a moment.
-struct Asked<'a> {
-    page: &'a TestPage,
-    last: Option<usize>,
-    /// The point it looks at, and how often it was left alone since.
-    looking: Option<((i32, i32), u32)>,
-    asks: u32,
+/// What Chromium takes to be at a point from its elements' frames alone: in a part's children, the last first, the deepest
+/// that has the point in it, else the first such child itself.
+fn guess(els: &[Told], i: usize, inside: &dyn Fn(&[i32; 4]) -> bool) -> usize {
+    let mut direct = None;
+    for k in (0..els.len()).rev().filter(|&k| els[k].parent == Some(i) && inside(&els[k].rect)) {
+        let deep = guess(els, k, inside);
+        if deep != k {
+            return deep;
+        }
+        direct = direct.or(Some(k));
+    }
+    direct.unwrap_or(i)
 }
 
-impl Asked<'_> {
-    fn at(&mut self, x: i32, y: i32) -> Option<Answer> {
-        let (els, inside) = (&self.page.els, |r: &[i32; 4]| r[0] <= x && x < r[2] && r[1] <= y && y < r[3]);
-        // In a part's children, the last first: the deepest that has the point in it, else the first such child itself.
-        fn guess(els: &[Told], i: usize, inside: &dyn Fn(&[i32; 4]) -> bool) -> usize {
-            let mut direct = None;
-            for k in (0..els.len()).rev().filter(|&k| els[k].parent == Some(i) && inside(&els[k].rect)) {
-                let deep = guess(els, k, inside);
-                if deep != k {
-                    return deep;
-                }
-                direct = direct.or(Some(k));
-            }
-            direct.unwrap_or(i)
-        }
-        self.asks += 1;
-        if self.looking.is_none_or(|(at, _)| at != (x, y)) {
-            self.looking = Some(((x, y), 0));
-        }
-        let part = self.last.filter(|&k| inside(&els[k].rect)).unwrap_or_else(|| guess(els, 0, &inside));
-        Some(Answer { part, rect: rect_of(&els[part].rect) })
-    }
-
-    fn pause(&mut self) {
-        let Some(((x, y), times)) = &mut self.looking else { return };
-        *times += 1;
-        if *times < 2 {
-            return;
-        }
-        let (x, y) = (*x, *y);
-        let mut column = x / self.page.points.step;
-        self.last = self.page.points.rows.get(y as usize).and_then(|row| {
-            row.iter().find(|(_, times)| {
-                column -= times;
-                column < 0
-            })
-        }).map(|(k, _)| *k);
-    }
+/// What a browser that shows this page says is at a point (`covered::browser`).
+fn said(browser: &mut Browser, page: &TestPage, (x, y): (i32, i32), now: Instant) -> Option<Answer> {
+    let answer = |part: usize| Answer { part, rect: rect_of(&page.els[part].rect) };
+    let mut column = x / page.points.step;
+    let is = page.points.rows.get(y as usize).and_then(|row| {
+        row.iter().find(|(_, times)| {
+            column -= times;
+            column < 0
+        })
+    });
+    browser.at((x, y), is.map(|(k, _)| answer(*k)), || Some(answer(guess(&page.els, 0, &|r| r[0] <= x && x < r[2] && r[1] <= y && y < r[3]))), now)
 }
 
 fn rect_of(r: &[i32; 4]) -> Rect {
@@ -1012,19 +992,26 @@ fn places_of(page: &TestPage) -> Vec<Spot> {
     let program = Program { bundle: "com.example.browser".into(), name: "Browser".into(), path: Default::default() };
     let (measure, find, mut now) = (Measure { unit: 1.0, size: page.size }, find(AppParts::ALL, Depth::All), Instant::now());
     seen.places(measure, &program, find, &[]);
-    let asked = std::cell::RefCell::new(Asked { page, last: None, looking: None, asks: 0 });
-    for _ in 0..1000 {
+    let late = std::env::var("COMPANIONS_LATE").ok().and_then(|ms| ms.parse().ok()).unwrap_or(5);
+    let (mut browser, began) = (Browser::new(Duration::from_millis(late)), now);
+    // (Until every line is known, and for a minute at most.)
+    while now - began < Duration::from_secs(60) {
         let of = seen.page.as_mut().unwrap();
-        let Some(point) = of.cover.next(&of.parts, &seen.controls, &[], 1.0, now) else { break };
-        let answer = surely(|| Ok::<_, ()>(asked.borrow_mut().at(point.x, point.y)), || asked.borrow_mut().pause(), |a| of.cover.hides(&point, &of.parts, a)).unwrap();
-        now += Duration::from_millis(30);
-        if of.cover.hear(point, &of.parts, &[], answer, now) {
+        let Some(point) = of.cover.next(&of.parts, &seen.controls, &[], 1.0, now) else {
+            if !of.cover.asking() {
+                break;
+            }
+            now += MIN_PASS;
+            continue;
+        };
+        let answer = said(&mut browser, page, (point.x, point.y), now);
+        if of.cover.hear(&of.parts, &[], answer, now) {
             of.cover.mark(&mut of.parts);
             seen.places(measure, &program, find, &[]);
         }
     }
     if std::env::var("COMPANIONS_ASKS").is_ok() {
-        println!("{} asks for {} places", asked.borrow().asks, seen.controls.len());
+        println!("asked {} times in {} ms for {} places", browser.asked, (now - began).as_millis(), seen.controls.len());
     }
     choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default())
 }

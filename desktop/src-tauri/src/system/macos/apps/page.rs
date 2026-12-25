@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 
 use super::super::super::covered::Answer;
-use super::super::super::spots::backoff;
+use super::super::super::spots::{backoff, Part};
 use super::super::super::{Engine, Rect};
 use super::ax::{self, Application, Element, Name};
 use super::controls::{view, El, Read};
@@ -124,15 +124,14 @@ fn left_out(found: usize) -> std::ops::Range<usize> {
 /// So far up from what lies at a point its holders are asked for, until one of them was read.
 const UP: usize = 12;
 
-/// What the app says is at a point: which of the page's elements (`parts`: their ids and which they are) it is or lies
-/// in, and its frame. None: nothing that was read. One call, and one more for each element that wasn't.
-pub(super) fn at(app: &Application, parts: &HashMap<u64, usize>, x: i32, y: i32) -> Result<Option<Answer>, AXError> {
+/// What the app says is at a point: which of the page's elements (`known`: their ids and which of the `parts` they are)
+/// it is or lies in, and its frame. None: nothing that was read. One call, and one more for each element that wasn't.
+pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], x: i32, y: i32) -> Result<Option<Answer>, AXError> {
     let Some(mut el) = app.at(x, y)? else { return Ok(None) };
     let mut its = None;
     for _ in 0..UP {
-        let known = parts.get(&ax::hash(&el)).copied();
-        if let (Some(part), Some(rect)) = (known, its) {
-            return Ok(Some(Answer { part, rect }));
+        if let Some(&part) = known.get(&ax::hash(&el)) {
+            return Ok(Some(Answer { part, rect: its.unwrap_or(parts[part].rect) }));
         }
         let v = match ax::attrs(&el, &[Name::Position, Name::Size, Name::Parent]) {
             Ok(v) => v,
@@ -140,9 +139,6 @@ pub(super) fn at(app: &Application, parts: &HashMap<u64, usize>, x: i32, y: i32)
             Err(_) => return Ok(None), // gone meanwhile
         };
         let Some(rect) = its.or(ax::frame(v[0].as_deref(), v[1].as_deref())) else { return Ok(None) };
-        if let Some(part) = known {
-            return Ok(Some(Answer { part, rect }));
-        }
         its = Some(rect);
         let Some(holder) = v[2].as_deref().and_then(ax::element) else { return Ok(None) };
         el = holder;

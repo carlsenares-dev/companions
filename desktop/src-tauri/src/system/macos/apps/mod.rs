@@ -47,7 +47,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFRetained, CFRunLoop, CFRunLoopRunResult, CFRunLoopTimer};
 
-use super::super::covered::{surely, Cover};
+use super::super::covered::Cover;
 use super::super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, AppsControl, AppsPace, Cadence, Find,
     Measure, PageStep, Part, Scroll, SpotRules,
@@ -89,10 +89,8 @@ const DESKTOP_GATE: Duration = Duration::from_millis(500);
 /// else. The pace of the mains, as above.
 const GLANCE: Duration = Duration::from_millis(250);
 const GLANCE_IDLE: Duration = Duration::from_secs(1);
-/// How long a pass asks a page what lies over its lines, and the pause between two questions for one point (the page
-/// looks meanwhile: `covered::surely`).
+/// How long a pass asks a page what lies over its lines.
 const ASKING: Duration = Duration::from_millis(40);
-const PAUSE: Duration = Duration::from_millis(10);
 /// How often the permission is asked.
 const TRUST_EVERY: Duration = Duration::from_secs(1);
 /// Running apps (the Dock, Finder) are looked for again at most this often while not found.
@@ -656,6 +654,8 @@ struct Looker {
     dock: Option<Dock>,
     dock_sought: Option<Instant>,
     dock_pace: dock::Pace,
+    /// Whether a page is asked what is at a point, and has the answer with the next pass (`covered`).
+    asking: bool,
     /// Whether the Dock is looked at with every pass, and whether what takes long waits for it.
     dock_close: bool,
     dock_first: bool,
@@ -688,6 +688,7 @@ impl Looker {
             dock: None,
             dock_sought: None,
             dock_pace: dock::Pace::default(),
+            asking: false,
             dock_close: false,
             dock_first: false,
             rules: SpotRules::default(),
@@ -703,7 +704,7 @@ impl Looker {
     fn tick(&self) -> Duration {
         if self.off {
             TICK_OFF
-        } else if self.dock_close {
+        } else if self.dock_close || (self.asking && self.control.pace().factor() == 1) {
             MIN_PASS
         } else {
             TICK
@@ -825,7 +826,7 @@ impl Looker {
         self.leave_pages(snapshot.foreground);
         let rules = self.rules.clone();
         // (First: it can be gone again before a window or a page is read.)
-        (self.dock_close, self.dock_first) = (false, false);
+        (self.dock_close, self.dock_first, self.asking) = (false, false, false);
         if self.parts.taskbar && rules.taskbar {
             self.dock(snapshot, heard, cadence);
         }
@@ -1025,16 +1026,16 @@ impl Looker {
         let mut changed = false;
         while started.elapsed() < ASKING {
             let Some(point) = page.cover.next(&page.parts, &seen.controls, &bodies, measure.unit, Instant::now()) else { break };
-            let ask = || page::at(&app.element, &known, point.x, point.y);
-            let answer = match surely(ask, || thread::sleep(PAUSE), |a| page.cover.hides(&point, &page.parts, a)) {
+            let answer = match page::at(&app.element, &known, &page.parts, point.x, point.y) {
                 Err(e) if ax::timed_out(e) => {
                     page.strike(started);
                     break;
                 }
                 other => other.unwrap_or(None),
             };
-            changed |= page.cover.hear(point, &page.parts, &bodies, answer, Instant::now());
+            changed |= page.cover.hear(&page.parts, &bodies, answer, Instant::now());
         }
+        self.asking = page.cover.asking();
         page.changed |= std::mem::take(&mut page.cover.stirred);
         if changed {
             page.cover.mark(&mut page.parts);

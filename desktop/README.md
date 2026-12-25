@@ -649,9 +649,9 @@ Besides window tops and the taskbar, companions find places inside apps:
 - **The Dock's icons** (macOS): they stand on top of an app, a folder, a document or the Bin,
   up to 16 of them spread along the Dock, while it shows. A Dock that hides itself has them once
   it has slid in and holds still. Whoever is on one goes down with the Dock and comes up with it again when it turns round
-  on its way; when the icon goes and the Dock stays, they are on the Dock then. macOS tells that a Dock along the bottom is about 6 points higher up
-  than it is drawn (measured on macOS 26 with one that hides itself and one that stays up), and that is put right for its top and its icons from macOS 26 on (`drawn` in
-  `macos/apps/dock.rs`). Hidden, it lies beyond the edge of its screen; a second screen there doesn't show it (`screens_of`). Known limit: for a Dock at a side of the screen this isn't measured, and it counts as
+  on its way; when the icon goes and the Dock stays, they are on the Dock then. macOS tells that such a Dock is about 6 points higher up
+  than it is drawn (seen on macOS 26 along the bottom of the screen), and that is put right for its top and its icons from macOS 26 on (`drawn` in
+  `macos/apps/dock.rs`). Hidden, it lies beyond the edge of its screen; a second screen there doesn't show it (`screens_of`). Known limit: for a Dock that stays up and for one at a side of the screen this isn't measured, and it counts as
   drawn where macOS says. `live_dock_as_drawn` lays both kinds along the bottom over a picture of the screen. It changes the Dock's settings
   and takes pictures, so it runs on a Mac of GitHub's only:
   `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_dock_as_drawn -f commit=<40 digits>`.
@@ -728,14 +728,18 @@ Everything else in a page has none. What is no page (a browser's toolbar, an ord
 
 **What lies over a page** (`system/covered.rs`): a page doesn't tell that one of its parts hides another, and may not tell
 of the panel that does. So the page is asked what is at a point, just inside the lines of the places it has, three
-points a line and a few more where one of them is covered. Chromium answers the first time with a guess: a point is asked
-three times with a pause of 10 ms between, the first two answers count for nothing, and one that hides a line is asked for
-once more and has to stay the same. No answer, or one that is no part of the page (our own overlay on Windows), hides
-nothing. That takes up to 40 ms a pass, and is kept. Of a line that shows only in part, that part is the place. Nothing tells
-of a panel that opens or closes, so once a second (on battery every two) one line is asked for again, each in its turn; is
-the answer another than before, all the others are asked for at once and the page is read again, but not more often than every
-five seconds. The line somebody is on is asked for again every quarter of a second, and at once when they arrive, so nobody
-stays on one that was covered while nobody looked. Something over it for less than two seconds (a menu) leaves them where
+points a line and a few more where one of them is covered. A browser answers at once with a guess, from the frames of its
+parts or with what it found last, and looks meanwhile; what it finds only the next question gets, and only the one it was
+asked last. So one point is asked at a time, again with every pass (50 ms apart meanwhile), until its answer has stayed the
+same for as long as the browser needs at most; nothing waits in between. How long that is shows where an answer changes while
+it is asked: a line's turn in the round (below) begins beside the line, where something else is. Until that is known it is
+0.16 seconds. No answer, or one that is no part of the page (our own overlay on Windows), changes nothing. What is known is
+kept. Of a line that shows only in part, that part is the place. Nothing tells of a panel that opens or closes, so half a
+second after the last question one line is asked for again, each in its turn and never one beside the last; is the answer
+another than before, all the others are asked for at once, those that say the same as before twice, and the page is read
+again. When that was in vain (only that one line had changed) it isn't done again for five seconds. The line somebody is on
+is asked for again every quarter of a second, and at once when they arrive, so nobody stays on one that was covered while
+nobody looked. On battery all of this goes at half the pace. Something over it for less than two seconds (a menu) leaves them where
 they are, and so does a read that misses it; nobody new goes there meanwhile.
 
 Known limits: a table without lines tells the same as one with them. A picture that is clear at its edges, or fades into the

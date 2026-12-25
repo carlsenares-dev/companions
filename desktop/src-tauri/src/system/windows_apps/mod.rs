@@ -56,7 +56,7 @@ use ::windows::Win32::UI::Accessibility::{
     UIA_TextPatternId,
 };
 
-use super::covered::{surely, Cover};
+use super::covered::Cover;
 use super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, AppsControl, Cadence, Find,
     Measure, PageStep, Part, Scroll, SpotRules,
@@ -85,10 +85,8 @@ const SLOW: Duration = Duration::from_millis(250);
 /// A window is looked at a second time this soon after its first look: a window that just
 /// opened may still be building what it shows.
 const SETTLE: Duration = Duration::from_secs(1);
-/// How long a wake-up asks a page what lies over its lines, and the pause between two questions for one point (the page
-/// looks meanwhile: `covered::surely`).
+/// How long a wake-up asks a page what lies over its lines.
 const ASKING: Duration = Duration::from_millis(40);
-const PAUSE: Duration = Duration::from_millis(10);
 /// Windows behind the foreground one that are looked into (those showing the most; two
 /// monitors often show four or five).
 const BACK_WINDOWS: usize = 5;
@@ -536,7 +534,9 @@ impl Looker {
             let (snapshot, nudged, scrolled) = {
                 let mut st = shared.lock();
                 if !st.stop && !st.woken && (st.nudged.is_empty() || self.off) {
-                    let tick = if self.off { TICK_OFF } else { TICK };
+                    // (A page that is asked what is at a point has the answer with the next pass: `covered`.)
+                    let asking = self.control.pace().factor() == 1 && self.seen.values().any(|s| s.page.as_ref().is_some_and(|p| p.cover.asking()));
+                    let tick = if self.off { TICK_OFF } else if asking { Duration::ZERO } else { TICK };
                     st = shared.wake.wait_timeout(st, tick).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
                 }
                 if st.stop {
@@ -794,11 +794,10 @@ impl Looker {
         while started.elapsed() < ASKING {
             let unit = unit_of(&w.bounds) / DEFAULT_SIZE;
             let Some(point) = page.cover.next(&page.parts, spots, &bodies, unit, Instant::now()) else { break };
-            let ask = || page::at(&self.uia, &known, point.x, point.y);
-            let answer = surely(ask, || thread::sleep(PAUSE), |a| page.cover.hides(&point, &page.parts, a));
+            let answer = page::at(&self.uia, &known, point.x, point.y);
             failed = answer.is_err();
-            changed |= page.cover.hear(point, &page.parts, &bodies, answer.unwrap_or(None), Instant::now());
-            page.calls = page.calls.saturating_add(2);
+            changed |= page.cover.hear(&page.parts, &bodies, answer.unwrap_or(None), Instant::now());
+            page.calls = page.calls.saturating_add(1);
             if failed {
                 break;
             }

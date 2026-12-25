@@ -17,10 +17,10 @@ import { measure } from './measure.mjs';
 import { pictureOf, record } from './page.mjs';
 
 const PAGES = fileURLToPath(new URL('./pages/', import.meta.url)), DESKTOP = fileURLToPath(new URL('../../', import.meta.url));
-// Within this time after the queue opened or closed the places have to follow, which nothing tells the finder: it asks one
-// line a second again (ROUND in src-tauri/src/system/covered.rs), then the others and the page itself. And which part of
-// the places has to be on a line then. At the start it gets to know the whole page first.
-const FOLLOWS = 8000, KNOWN = 20000, ENOUGH = 0.9;
+// Within this time after the queue opened or closed the places have to follow, which nothing tells the finder: it asks for
+// one line after the other again (ROUND in src-tauri/src/system/covered.rs), then for all others at once, and reads the
+// page. And which part of the places has to be on a line then. At the start it gets to know the whole page first.
+const FOLLOWS = 3000, KNOWN = 20000, ENOUGH = 0.9;
 // The page asks a few times a second which of its two looks it has.
 const FOLLOW = `<script>setInterval(async () => { const now = await (await fetch('/now')).text(); if (document.body.className !== now) document.body.className = now; }, 150);</script>`;
 
@@ -93,7 +93,7 @@ async function check(name, hidden) {
         await sleep(100);
         if (find.latest() !== told) { told = find.latest(); is = wrong(); after = told.at - from; console.log(`  after ${after} ms: ${is.places.length} places, ${is.right} on a line${is.out.length ? `; ${is.out.join(', ')}` : ''}`); }
       }
-      console.log(`${name}, queue ${now}${k > 1 ? ' again' : ''}: ${is.places.length} places, ${is.right} on a line${k ? is.out.length ? ', never right' : `, right after ${after} ms` : ''}`);
+      console.log(`${name}, queue ${now}${k > 1 ? ' again' : ''}: ${is.places.length} places, ${is.right} on a line${k ? is.out.length ? ', never right' : `, right after ${after} ms` : ''}; the browser's answers come up to ${find.latest().late ?? '?'} ms late`);
       for (const p of is.places) if (!p.seen) console.log(`  on none: ${p.x1} to ${p.x2}, ${p.y} down${p.byHand ? ', by hand' : ''}`);
       problems.push(...is.out.map(o => `queue ${now}${k > 1 ? ' again' : ''}: ${o}`));
       if (k && !is.out.length && after > FOLLOWS) problems.push(`queue ${now}${k > 1 ? ' again' : ''}: right only after ${after} ms`);
