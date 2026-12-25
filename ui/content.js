@@ -4,10 +4,8 @@
 //
 // The keys, for translators:
 //   companion.<id>.name        a companion's name                 companion.santa.name: Santa
-//   companion.<id>.kind        what it is, in a word or two, where  companion.ferris.kind: crab
-//                              its name doesn't say it
 //   companion.<id>.about       its description                    companion.santa.about: Santa Claus, round …
-//   group.<Group>              a group of companions               group.Critters: Animals
+//   group.<Group>              a group of companions               group.Critters: Critters
 //   action.<id>                an action from engine/catalog.js     action.nap: Naps while away
 //   ability.<name>             an ability's own label (its own ways  ability.sleigh: Flying sleigh
 //                              to travel and things to do, and how   ability.spook: Says boo
@@ -54,11 +52,7 @@ export const LEVELS = Object.keys(OWN_LEVELS);
 
 export const companionName = design => tr(`companion.${design.id}.name`, design.name);
 export const about = design => tr(`companion.${design.id}.about`, design.about || '');
-export const kindName = design => tr(`companion.${design.id}.kind`, design.kind || '');
-// (Two groups are called otherwise than they are in the designs.)
-const GROUPS = { Critters: 'Animals', Mythology: 'Myths' };
-export const groupInEnglish = group => GROUPS[group] ?? group;
-export const groupName = group => tr(`group.${group}`, groupInEnglish(group));
+export const groupName = group => tr(`group.${group}`, group);
 // An action from the catalog, or one of the design's own (an ability: its label).
 export const actionName = action => (action.own ? tr(`ability.${action.id}`, action.label) : tr(`action.${action.id}`, action.label));
 const styleName = (kind, name, builtIn) => (Object.hasOwn(builtIn, name) ? tr(`style.${kind}.${name}`, builtIn[name])

@@ -20,7 +20,8 @@ const NEW = { design: { body: {} } };        // one that is no companion yet, so
 //   copy: { of(design) (maker/copy.js: copyOf), offered(id) (whether it gives something for that one) } or nothing: then none is offered,
 //   made, runtime, undo (undo.js), redraw(), focus(key, …) as in made.js, show(id) opens a companion's page,
 //   opened(el) and closed(el, hadFocus): the panel puts the editor's place over the menu and takes it away again,
-//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js) }.
+//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js),
+//   did(change): something was discarded here, as in made.js }.
 export function createDrawingMenu(ctx) {
   const { drafts, made, runtime, undo, redraw } = ctx;
   const visits = createVisits(ctx), { during, tell } = visits;
@@ -139,38 +140,61 @@ export function createDrawingMenu(ctx) {
   // ---------- discarding ----------
   const discarding = new Set();              // ids: a second press on the same one asks for nothing
   async function discard(one, byKey) {
-    const { id } = one, name = one.name ?? unnamed();
+    const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const answer = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    const answer = await takeAway(its).finally(() => discarding.delete(id));
     if (answer.refused) {
       failed.set(id, answer.refused.text);
       undo.say(answer.refused.text);
       redraw();
       return;
     }
-    failed.delete(id);
-    ctx.deletedChanged?.();
-    offerBack({ ...one, name, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
+    did(its);
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
+  // Takes it away, with the Undo in its place.
+  async function takeAway(one) {
+    const { id, name } = one, answer = await during(drafts.discard(id));
+    if (answer.refused) return answer;
+    failed.delete(id);
+    ctx.deletedChanged?.();
+    offerBack({ ...one, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
+    return answer;
+  }
   function offerBack(one) {
-    const { id } = one;
-    gone.set(id, one);
-    undo.offer(`discard:${id}`, one.text, async () => {
-      const answer = await during(drafts.undoDiscard(id));
-      if (answer.refused) {
-        const over = answer.refused.code === 'gone';
-        if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
-        return false;
-      }
-      gone.delete(id);
-      failed.delete(id);
-      ctx.deletedChanged?.();
-      redraw();
-      ctx.focus(`continue:${answer.id}`);
-      return true;
-    }, { key: `undo:draft:${id}` });
+    gone.set(one.id, one);
+    undo.offer(`discard:${one.id}`, one.text, () => bringBack(one), { key: `undo:draft:${one.id}` });
+  }
+  // Gives the id it's back under, or null.
+  async function bringBack(one) {
+    const { id } = one, answer = await during(drafts.undoDiscard(id));
+    if (answer.refused) {
+      const over = answer.refused.code === 'gone';
+      if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
+      return null;
+    }
+    gone.delete(id);
+    failed.delete(id);
+    ctx.deletedChanged?.();
+    redraw();
+    ctx.focus(`continue:${answer.id}`);
+    return answer.id;
+  }
+  // The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. Redo discards it only as it came back: what
+  // was colored since stays.
+  function did(one) {
+    let its = one, was = null;               // was: what it looked like when it came back
+    const looks = () => JSON.stringify(find(its.id)?.source);
+    ctx.did?.({ name: t('made.discardOne', { name: one.name }), untouched: isBack => (isBack ? !!find(its.id) && looks() === was : gone.has(its.id) && !find(its.id)),
+      async back() {
+        const id = await bringBack(its);
+        if (id === null) return false;
+        its = { ...its, ...find(id), name: its.name, id };
+        was = looks();
+        return true;
+      },
+      again: () => takeAway(its) });
   }
   const goneOne = id => { const one = gone.get(id), offered = one && undo.offered(`discard:${id}`); return offered && !find(id) ? { ...one, offered, button: undo.beside(`discard:${id}`) } : null; };
 

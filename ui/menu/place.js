@@ -9,8 +9,7 @@
 //   trying    what is tried on, { id, skin } or { id, outfit } or { id, parachute }: seen in the big picture, and nothing is saved
 //   isList    in a narrow window: the side bar is what is seen, and the page lies behind it
 //
-// Everything a page can be left with is in the list of ways back: it comes again as it was, at the height it was scrolled to, and with what
-// it had worked out (still).
+// Everything a page can be left with is in the list of ways back: it comes again as it was, at the height it was scrolled to.
 const START = { page: 'everyone', id: null, tab: 'looks', step: null, kind: 'all', query: '' };
 const WHERE = Object.keys(START);
 
@@ -35,7 +34,7 @@ export function createPlace() {
     // To a page that belongs to this one: Back leads here again. from: { top, focus }, how far the page is scrolled and the control that
     // led there.
     into(page, more = {}, from = {}) {
-      way.push({ ...Object.fromEntries(WHERE.map(key => [key, place[key]])), ...from, kept });
+      way.push({ ...Object.fromEntries(WHERE.map(key => [key, place[key]])), ...from });
       leave();
       Object.assign(place, START, { page }, more, { isList: false });
     },
@@ -47,7 +46,6 @@ export function createPlace() {
         const was = way.pop();
         if (was.page === 'one' && !isThere(was.id)) continue;
         for (const key of WHERE) place[key] = was[key];
-        kept = was.kept;
         return was;
       }
       place.isList = true;
@@ -61,17 +59,18 @@ export function createPlace() {
     isOpen: key => folds.has(key),
     fold(key, open = !folds.has(key)) { if (open) folds.add(key); else folds.delete(key); },
 
-    // Something a page works out once and that mustn't change under the pointer: it's kept until the page is left, and there again when Back
-    // leads to it. (Who is new and who was used before, for example: whoever is put on the screen there stays where it stands.)
+    // Something a page works out once and that mustn't change under the pointer: it's kept until the page is left. (Who is new and who was
+    // used before, for example: whoever is put on the screen there stays where it stands.)
     still(key, make) {
       if (!kept.has(key)) kept.set(key, make());
       return kept.get(key);
     },
     // The same for the side bar: these ids are on the screen, in their order. One that was switched off, or that has its Undo there
-    // (`gone`), keeps its place until the page is left. The others come at the end.
-    list(on, gone = []) {
+    // (`gone`), keeps its place until the page is left; one that is being deleted (isGoing) until it's one of `gone`. The others come at the
+    // end. (So there can be some in it who aren't here any more.)
+    list(on, gone = [], isGoing = () => false) {
       const all = [...on, ...gone];
-      if (isLeft) listed = listed.filter(id => all.includes(id));
+      if (isLeft) listed = listed.filter(id => all.includes(id) || isGoing(id));
       isLeft = false;
       listed = [...listed, ...all.filter(id => !listed.includes(id))];
       return listed;

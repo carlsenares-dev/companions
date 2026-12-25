@@ -30,7 +30,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
   if (made && drawing) {
-    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, focus: lost,
+    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost,
       show: id => frame.show(id),
       settled: () => mine.finish(),
       tellScreen: mine.tellScreen,
@@ -94,8 +94,8 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     stopped(id, { last = false } = {}) { stopped.set(id, { last, elsewhere: true }); redraw(); },
     // What there is to say about the whole menu, the host's first.
     notices(theirs) { return [...theirs, ...maker?.notices(theirs) ?? [], ...mine?.notices(theirs) ?? []]; },
-    // What is said while files are held over it: what is asked for now, [in large, under it].
-    dropWords: () => [t('made.dropNow'), maker?.takesPicture() ? t('editor.picture.kinds') : t(hasApps ? 'made.dropNowSubApps' : 'made.dropNowSub')],
+    // What is said while files are held over it, [in large, under it].
+    dropWords: () => [t('made.dropNow'), t(hasApps ? 'made.dropNowSubApps' : 'made.dropNowSub')],
     // Files held over `on` and dropped there. With the editor's first question on the screen a picture is to begin with. Everything
     // else may be a player skin.
     drops: (on, over) => mine && takeDrops(on, {

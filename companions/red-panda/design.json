@@ -2,7 +2,6 @@
   "id": "red-panda",
   "name": "Maple",
   "group": "Critters",
-  "kind": "red panda",
   "about": "Maple, a rust-red red panda with a thick ringed tail, who is sure she looks terrifying. When something startles her, a leaf or her own tail, she stands up tall with both arms in the air, as red pandas do to look bigger. Nobody has ever been afraid. She rides bending bamboo, nibbles its leaves, and naps under her tail.",
   "body": {
     "kind": "art",

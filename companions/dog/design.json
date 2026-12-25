@@ -2,7 +2,6 @@
   "id": "dog",
   "name": "Barley",
   "group": "Critters",
-  "kind": "dog",
   "about": "All Barley wants is for somebody to throw its red ball. This golden, floppy-eared dog brings it to a friend's feet, sits and looks up at them. It brings it to your mouse pointer too: a little nudge throws it. It falls for the pretend throw every time. When it sleeps, its legs run after a ball in its dream.",
   "body": {
     "kind": "art",

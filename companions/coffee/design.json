@@ -2,7 +2,6 @@
   "id": "coffee",
   "name": "Mocha",
   "group": "Objects",
-  "kind": "coffee mug",
   "about": "Mocha is a round cream mug, full to the brim, with eyes that never open all the way before the second cup. The steam shows its mood and now and then draws you a picture. Its smell drifts across the screen and wakes whoever's asleep. Forget it for a while and it goes cold and grumpy, until a pot brings a refill.",
   "body": {
     "kind": "art",

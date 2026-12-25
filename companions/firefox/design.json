@@ -2,7 +2,6 @@
   "id": "firefox",
   "name": "Foxi",
   "group": "Apps",
-  "kind": "browser",
   "about": "Firefox, brought to life: a small round world with a fox made of fire wrapped round it. The fox keeps it warm, rolls it along in a blaze and blocks tracking cookies. But it's still a fox: it chases its tail, goes after sparks, kicks the world over there and catches it, and lies round cold friends like a scarf.",
   "body": {
     "kind": "art",

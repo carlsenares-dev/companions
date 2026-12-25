@@ -2,7 +2,6 @@
   "id": "scream",
   "name": "Skrik",
   "group": "Classics",
-  "kind": "the Scream",
   "about": "From the painting by Edvard Munch, where it has been standing on the same bridge since 1893. Everything startles it: a friend who says hi, a note that there is no news, itself. Then it screams, but without a sound, and the sky runs in waves and blows everybody askew. It is very sorry about it.",
   "body": {
     "kind": "art",

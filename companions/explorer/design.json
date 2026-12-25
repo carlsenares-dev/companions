@@ -2,7 +2,6 @@
   "id": "explorer",
   "name": "Foldi",
   "group": "Originals",
-  "kind": "folder",
   "about": "A folder, brought to life. There's room for everything in Foldi: files it catches, a lamp, a ladder, a giraffe, now and then a friend. Finding it again is another matter. It zips itself up to travel, and it files bugs under B.",
   "body": {
     "kind": "art",

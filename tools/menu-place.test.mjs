@@ -85,6 +85,17 @@ test('one that was just deleted keeps its place in the side bar for as long as i
   assert.deepEqual(place.list(['bit', 'neko']), ['bit', 'neko']);
 });
 
+test('one that is being deleted keeps its place until the answer comes, and is never put in the list for that', () => {
+  const place = createPlace(), mine = 'my-000000000001', isGoing = id => id === mine;
+  place.list(['bit', mine, 'neko']);
+  place.go('everyone');                                        // (it's gone already, and its Undo isn't there yet)
+  place.list(['bit', 'neko'], [], isGoing);
+  assert.deepEqual(place.list(['bit', 'neko'], [mine]), ['bit', mine, 'neko']);
+  const other = createPlace();
+  other.go('one', { id: mine });
+  assert.deepEqual(other.list(['bit', 'neko'], [], isGoing), ['bit', 'neko'], 'it wasn’t on the screen');
+});
+
 test('what a page worked out holds until it is left', () => {
   const place = createPlace();
   let count = 0;
@@ -94,16 +105,4 @@ test('what a page worked out holds until it is left', () => {
   assert.equal(ask(), 1, 'also while somebody searches');
   place.go('add');
   assert.equal(ask(), 2);
-});
-
-test('what a page worked out is there again when Back leads to it, and not on the page between', () => {
-  const place = createPlace(), ask = value => place.still('new', () => value);
-  place.go('add');
-  ask('of the first page');
-  place.into('one', { id: 'cat' });
-  assert.equal(ask('of the second'), 'of the second');
-  place.back();
-  assert.equal(ask('anew'), 'of the first page');
-  place.go('add');
-  assert.equal(ask('anew'), 'anew', 'from the side bar it begins anew');
 });

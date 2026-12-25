@@ -44,6 +44,7 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // Something of a companion's: set('bit', { skin: 'gold' }, 'Gold'). canBe(value): whether it can still be put back to that, if
     // there is more to ask than whether the companion and its skin are there.
     set(id, partial, what, { pull = null, canBe = () => true } = {}) {
+      if (!isIn(all, id)) return;            // (it went while somebody pressed)
       changing(named(id, what), { read: () => read(id, partial), write: value => write(id, value), canBe: value => isHere(id, value) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
@@ -61,7 +62,7 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     did(change) { history.add(change); redraw(); },
 
     async put(id, on) {
-      if (isOn(id) === on) return;
+      if (!isIn(all, id) || isOn(id) === on) return;
       const name = named(id, t(on ? 'onScreen' : 'notOnScreen'));
       if (await bring(id, on)) does.did({ name, back: () => bring(id, !on), again: () => bring(id, on), untouched: isBack => isIn(all, id) && isOn(id) === (isBack ? !on : on) });
     },

@@ -16,6 +16,13 @@
 //   value, checked        what is in a field now. While somebody has a hand on it, it's theirs (setTo)
 //   svg       its content as markup, only ever the menu's own (an icon)
 //   mark, paint(canvas)   a picture: painted anew when `mark`, a text that says what it shows, is another
+//
+// Whatever can't be made or drawn takes nobody else with it (attempt): only that isn't there, and the next drawing tries again.
+
+// Gives what make() does. When it fails, the console says why, and it's what instead() gives.
+export function attempt(make, instead = () => null) {
+  try { return make(); } catch (error) { console.error(error); return instead(); }
+}
 
 const isTree = child => typeof child === 'object';
 export const h = (tag, props, ...children) => ({ tag, props: props ?? {}, children: listOf(children) });
@@ -26,7 +33,7 @@ function listOf(children) {
   return list.map(child => (isTree(child) ? child : String(child)));
 }
 
-const drawn = new WeakMap();                 // node -> { tree, nodes, kinds, hears, facts }: what it was drawn from, and what is in it
+const drawn = new WeakMap();                 // node -> { tree, nodes, kinds, hears, facts, put }: what it was drawn from, what is in it, and what was put into its field last
 
 function hear(event) { return drawn.get(this)?.hears?.[event.type]?.call(this, event); }
 function listen(node, type, does) {
@@ -51,14 +58,19 @@ function dress(node, tree, was, now) {
     else node.setAttribute(name, value === true ? '' : String(value));
   }
   if (!('svg' in props)) fill(node, tree.children, now);
-  for (const name of ['value', 'checked']) if (name in props) setTo(node, name, props[name], was[name], now);
+  for (const name of ['value', 'checked']) if (name in props) setTo(node, name, props[name], now);
   if (props.paint && props.mark !== was.mark) props.paint(node);
 }
 // What is in a field is a person's as well. While they hold a slider it stays under their finger, and what they write stays until the page
-// itself wants something else there.
-function setTo(node, name, value, was, now) {
-  if (node[name] === value || (value === was && now.isTypedIn(node))) return;
-  if (now.isHeld(node)) now.waiting = true; else node[name] = value;
+// itself wants something else there: something else than was put there last, since while a hand was on it nothing was.
+function setTo(node, name, value, now) {
+  const put = drawn.get(node).put ??= {};
+  if (node[name] !== value) {
+    if (put[name] === value && now.isTypedIn(node)) return;
+    if (now.isHeld(node)) { now.waiting = true; return; }
+    node[name] = value;
+  }
+  put[name] = value;
 }
 
 function make(tree, now) {
@@ -93,7 +105,8 @@ function fill(parent, trees, now) {
   const mine = drawn.get(parent), old = mine.nodes, spare = new Map();
   old.forEach((node, i) => { const kind = mine.kinds[i]; if (kind === null) return; if (spare.has(kind)) spare.get(kind).push(node); else spare.set(kind, [node]); });
   mine.kinds = trees.map(kindOf);
-  mine.nodes = trees.map((tree, i) => { const node = spare.get(mine.kinds[i])?.shift(); return node ? goOn(node, tree, now) : make(tree, now); });
+  // (One that fails leaves an empty text, which is of no kind: nothing goes on as it.)
+  mine.nodes = trees.map((tree, i) => { const node = spare.get(mine.kinds[i])?.shift(); return attempt(() => (node ? goOn(node, tree, now) : make(tree, now)), () => { mine.kinds[i] = null; return document.createTextNode(''); }); });
   const stays = new Set(mine.nodes);
   // (One that somebody else made can stand in another place by now.)
   for (const node of old) if (!stays.has(node) && node.parentNode === parent) node.remove();

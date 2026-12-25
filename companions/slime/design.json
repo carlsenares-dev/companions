@@ -2,7 +2,6 @@
   "id": "slime",
   "name": "Dollop",
   "group": "Monsters",
-  "kind": "slime",
   "about": "Whatever people lose, Dollop slides over it sooner or later and keeps it safe in its tummy until they turn up. You can see right into this blob of raspberry goo: a rubber duck, a key, a button, a sock, a bone. \"Yours?\" Pests go round and round inside and come out as a burp.",
   "body": {
     "kind": "art",

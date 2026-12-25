@@ -2,7 +2,6 @@
   "id": "frog",
   "name": "Puddle",
   "group": "Critters",
-  "kind": "frog",
   "about": "Puddle takes its job as a weather frog very seriously. It climbs its little ladder to tell you what the weather will be, and it's wrong about half the time. It likes rain better anyway. It travels from lily pad to lily pad, and its tongue gets flies, pests and once in a while the bee (sorry!).",
   "body": {
     "kind": "art",

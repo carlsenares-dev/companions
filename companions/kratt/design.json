@@ -2,7 +2,6 @@
   "id": "kratt",
   "name": "Kratt",
   "group": "Mythology",
-  "kind": "bucket man",
   "about": "The kratt of Estonian tales, a helper put together from a bucket, a broom, a rake and a few spoons. It must always have work. Give it some, and it stacks things up until nobody can see over the pile. Give it none, and it shakes, falls to pieces and puts itself together again, not always in the right order.",
   "body": {
     "kind": "art",
