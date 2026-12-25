@@ -4,7 +4,6 @@
 //   w.throwAt('bit', 2);                       a small one from the left ({ dir: -1 }: from the right); 'stop' or 'through'. ({ thrown: true }: by the person)
 //   w.rollAt('bit', 13);                       the real ball, thrown by a person, rolls at it from the left along what it's on
 //   w.drop('bit', [4, 4, 4]);                  lumps of so many units that come down on it
-//   w.holdsOut('bit', 500, 380, 5);            the real ball, held out at x, y, so many units large, until the next one
 //   await w.live.step(30); ... await w.live.stop();
 import { startLive, design } from '../live-runtime.mjs';
 
@@ -45,7 +44,6 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
     const back = createThrowBack({ kind, ball, offers: createOffers({ kind, ball, cast, idle: given.idle, hint: () => false }), resting: given.resting });
     w.ball = () => ball.now();
     w.puts = (x, y, r, way) => { ball.clear(); ball.step(last, field); ball.offer({ at: () => ({ x, y }), r }); Object.assign(ball.now(), { offer: null, state: 'rolling', let: 'thrown', met: new Set(), ...way }); };
-    w.holdsOut = (id, x, y, r) => { ball.clear(); ball.step(last, field); const me = w.me(id); ball.offer({ g: { me, n: me.gen }, at: () => ({ x, y }), r, ready: true }); };
     w.clumps = createClumps(kind);
     const bury = createBury({ kind, cast: given.cast, hits: w.hits });
     return { set() {}, drawBehind() {}, drawFeet() {}, drawFront: ball.draw, destroy() {}, over: () => true, level: () => 'active',

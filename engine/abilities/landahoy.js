@@ -143,7 +143,7 @@ export async function voyage([g, gF]) {
     pulse(F, 'squash');
     await wait(180, gF);
     F.anchor = null; F.moving = true; F.dest = null;
-    riding = holding(F, me);
+    riding = holding(F);
     const [sea, seaF] = asLongAs([g, gF], riding);          // (the trip is over when somebody else puts the friend somewhere)
     await hopTo(() => lookout(me), seaF);
     const ride = () => { const at = lookout(me); F.x = at.x; F.y = at.y; F.rot = me.rot * 0.7; };

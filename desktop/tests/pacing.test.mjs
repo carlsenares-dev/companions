@@ -229,21 +229,6 @@ test('with many on screen only the hand gets the fast rate', () => {
   }
 });
 
-test('one that windows cover asks for nothing while it rests, nor does what it has with it, and on its way it does', () => {
-  let t = 0, hides = true;
-  const me = companion({ look: { fx: 'gold' }, babies: [{ c: companion({ dancing: true }) }], nextBlink: 5000 }), other = companion({ x: 600 });
-  const props = [{ owner: me, x: 1, y: 1 }, { me, x: 1, y: 1 }], level = createMotion({ inspect: { cast: [me, other], props }, hidden: one => one === me && hides, now: () => t, clock: () => t });
-  const at = ms => { t = ms; return level(); };
-  at(0);
-  for (let i = 1; i < 6; i++) { me.pose.eyes = i % 2 ? 'left' : 'right'; me.pose.blink = i === 4; props[0].x = i; assert.equal(at(SETTLE_MS + 40 * i), 'still'); assert.ok(level.due() > t + 1000, 'no blink, no step'); }
-  me.moving = true;
-  assert.equal(at(600), 'active');
-  me.moving = false;
-  assert.equal(at(700), 'still');
-  hides = false;
-  assert.equal(at(720), 'active');
-});
-
 test('moving skins, parties and effects keep it active', () => {
   const me = companion({ look: { fx: 'rainbow' } }), props = [];
   let flying = null;

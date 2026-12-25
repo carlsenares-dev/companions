@@ -10,87 +10,12 @@ import { setShape, pulse, handPoint } from '../companion.js';
 import { killMite, standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
-import snowball, { snowballProp, scoop, hurl, lob, splat, bigSnowball } from './snowball.js';
-
-// In a duel the other is far off, and a little snowball can't be seen from there: the same ball, as big as he can hold.
-const BIGGER = 2.6;              // its radius, his pixels
-function bigger(ball, me) {
-  const big = bigSnowball(me, { r: BIGGER });
-  props.delete(big);                                       // (only its drawing)
-  ball.drawFront = () => { const q = ball.held ? ball.held() : ball; Object.assign(big, { x: q.x, y: q.y + BIGGER * me.s, alpha: ball.alpha }); big.drawFront(); };
-  return ball;
-}
-// Where the snow falls that is left of it.
-const groundUnder = mite => ({ x: mite.x, y: mite.foe ? mite.foe.y : mite.y });
-
-// One scooped up, patted round and thrown.
-const single = {
-  label: snowball.label,
-  async attack(g, mite) {
-    if (!mite.foe) return snowball.attack(g, mite);
-    const me = g.me, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
-    let ball = null;
-    try {
-      ball = bigger(await scoop(g), me);
-      await hurl(g, ball, () => ({ x: mite.x, y: mite.y }), dir);
-      mite.hit = 1;
-      splat(ball.x, ball.y, me.s, { ground: groundUnder(mite), power: 1.2 });
-      props.delete(ball); ball = null;
-      killMite(mite);
-      await wait(250, g);
-    } finally {
-      if (ball) props.delete(ball);
-      Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', eyes: 'center', grip: null });
-    }
-  },
-};
-
-// A volley in a duel: the next one is on its way before the one before it is there, so that they strike as one. Once the other is
-// out of the way, those still flying fall down.
-async function barrage(g, mite) {
-  const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'armR' : 'armL', hand = dir > 0 ? 'R' : 'L', balls = [], flights = [];
-  // One of them on its way, until it strikes or the other is gone.
-  async function one(ball) {
-    const from = handPoint(me, hand), far = Math.abs(mite.x - from.x) / s, up = clamp(far * 0.15, 3, 8) * s;
-    let x = from.x, y = from.y, fell = 0;
-    ball.held = null;
-    await animate(clamp(far * 10, 240, 480), g, t => {
-      if (mite.missed) { if (!fell) { fell = t; ({ x, y } = ball); } const k = (t - fell) / (1 - fell || 1); Object.assign(ball, { x: x + dir * 5 * s * k, y: y + 12 * s * k * k, alpha: 1 - k }); return; }
-      ball.x = lerp(from.x, mite.x, t); ball.y = lerp(from.y, mite.y, t) - 4 * up * t * (1 - t);
-    });
-    props.delete(ball);
-    if (fell) return;
-    mite.hit = 1; mite.hit = 0;
-    splat(ball.x, ball.y, s, { power: 0.9, ground: mite.missed ? null : groundUnder(mite) });
-  }
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = dir > 0 ? 'right' : 'left';
-    for (let k = 0; k < 3 && !mite.missed; k++) {
-      p[arm] = 'up';
-      const ball = bigger(snowballProp(me, { held: () => handPoint(me, hand) }), me);
-      balls.push(ball);
-      await wait(k ? 90 : 240, g);
-      p[arm] = 'hold';
-      pulse(me, 'stretch');
-      const flight = one(ball);
-      flight.catch(() => {});                              // (cut short: whoever waits for it below says so)
-      flights.push(flight);
-      await wait(60, g);
-    }
-    await Promise.all(flights);
-    await wait(250, g);
-  } finally {
-    for (const ball of balls) props.delete(ball);
-    Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
-  }
-}
+import snowball, { snowballProp, lob, splat, bigSnowball } from './snowball.js';
 
 // A volley: three little snowballs, flicked one after another from the twig hand nearer the pest.
 const volley = {
   label: 'A volley of snowballs',
   async attack(g, mite) {
-    if (mite.foe) return barrage(g, mite);
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'armR' : 'armL', hand = dir > 0 ? 'R' : 'L';
     let ball = null;
     try {
@@ -183,7 +108,7 @@ const bigball = {
 
 // Each move: how likely it is on a pest, and in a duel.
 export const MOVES = [
-  { id: 'throw', move: single, pest: 3, duel: 1.2 },
+  { id: 'throw', move: snowball, pest: 3, duel: 1.2 },
   { id: 'volley', move: volley, pest: 2, duel: 1.6 },
   { id: 'bigball', move: bigball, pest: 2, duel: 1 },
 ];

@@ -24,7 +24,6 @@ import { clockNow } from '../clock.js';
 import { idleIsHeld } from '../companion.js';
 import { distanceFrom, meetsRound } from '../clickable.js';
 import * as world from '../world.js';
-import { boxesLeft, cut } from '../cover.js';
 import * as fx from '../particles.js';
 import { splat, SNOW } from '../abilities/snowball.js';
 import { columnAt, heapOn, take, press, put, shareOf } from './field.js';
@@ -620,7 +619,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     drawn.ground = sunk ? ball.y + radius() : Infinity; drawn.sky = sky();
     drawn.twinkles = state === 'lying' && !ball.going; drawn.gold = state === 'offered' && !ball.going;
     drawn.shadow = state !== 'lying' || sunk || ball.on.hangs ? 0 : ball.on.units >= 1 ? 2 : 1;
-    cut(state === 'offered' ? ball.offer.g.me.behind : null, () => look(ball.r, now, drawn));      // (held out, it is behind the windows that one is behind)
+    look(ball.r, now, drawn);
     if (drawn.shadow === 2 && ball.on.heap) drawFeetRow(field, inSnow(drawn, ball.on.heap.y));
   }
   // (It lies in the snow as whoever stands there: with the drift in front of it.)
@@ -634,7 +633,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       const list = boxesOn(r, x, y, top), free = on && on.ledge !== world.FLOOR && on.heap?.owner !== FLOOR;
       Object.assign(boxes, { of: ball, x, y, r, top, mark, list: free ? awayFrom(surfaceOf(on), list, kind.press.beside * env.unit, field.S) : list });
     }
-    return ball.offer ? boxesLeft(ball.offer.g.me, boxes.list) : boxes.list;      // (held out, it is cut there like whoever holds it: draw)
+    return boxes.list;
   }
 
   return {

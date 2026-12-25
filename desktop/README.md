@@ -586,11 +586,10 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   that says nothing gets 30, 15 beside its sleeping owner. `node tools/rest-pace.mjs` shows, for everybody asleep
   and awake at rest, how many frames are drawn, why, and how many of them show anything new; with `--check`
   it fails where something changes more often than it says.
-- While windows move and lying snow can be seen, or somebody is behind a window, 60 as well: that lies on one window and behind another, and a frame that
+- While windows move and lying snow can be seen, 60 as well: it lies on one window and behind another, and a frame that
   comes late shows it in front of that one. What is still too late then, a picture takes a moment to the screen, is hidden
-  ahead of the window that moves (`app/ahead.js`); one that jumped somewhere else hides what is behind it there, and nothing ahead. Where windows leave nothing to see of it, it snows without flakes and
+  ahead of the window that moves (`app/ahead.js`). Where windows leave nothing to see of it, it snows without flakes and
   asks for no frames (`open` in `engine/weather/snow.js`).
-- A companion that windows cover, all of it, asks for none while it rests, whatever it does there, and 30 on its way.
 - With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
   so many one is nearly always moving fast, and would have all of them drawn twice as often.
 - What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
@@ -606,14 +605,6 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
 
 ## What companions stand on
-
-The windows of the desktop lie over each other, and so they do for the companions (`layered` in the page's world, `runtime/README.md`,
-World provider): a window in front of the one a companion sits on covers the companion, too, up to its edge, and gets the clicks there. It is
-seen again when that window is moved away, minimized or closed, or its own comes to the front. The strips of a taskbar and of the Dock hide
-what is under them but cut nobody (`strips` in `app/overlay.js`): the Dock's is wider than the Dock. Known limits:
-- What an app keeps in front of all windows, a palette or a small player (`over`), covers nobody: a companion is drawn over it.
-- A window's rounded corners cut as square ones: there a companion ends a few pixels before the window begins.
-- Sparks and stars that fly off a companion aren't cut: they show in front of the window that covers it.
 
 Besides window tops and the taskbar, companions find places inside apps:
 

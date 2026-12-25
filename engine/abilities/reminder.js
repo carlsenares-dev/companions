@@ -17,7 +17,6 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { seat } from './hitchhike.js';
 import { free, beside, sameSurface } from './company.js';
-import { holding } from './footing.js';
 
 const AGAIN = 2.5 * 60000;           // at most once in this long (ms), at normal activity
 const CROOKED = 0.16;                // how crooked it sticks (radians)
@@ -35,7 +34,6 @@ export async function remind(gN, gF) {
   await wait(300, gN);
   // Up onto its head, and stuck there, a little crooked.
   N.anchor = null; N.moving = true; N.dest = null;
-  holding(N, F);
   if (!(await hopTo(() => seat(F), gN))) return;
   let stuck = true, ok = true;
   const ride = (async () => {

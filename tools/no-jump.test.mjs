@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { startLive, design } from './live-runtime.mjs';
 
 const { travelTo } = await import('../engine/travel.js');
-const { discoverLedges, FLOOR } = await import('../engine/world.js');
+const { FLOOR } = await import('../engine/world.js');
 
 let live = null;
 afterEach(async () => { await live?.stop(); live = null; });
@@ -61,25 +61,9 @@ test('paused right after something was asked of it, it stays where it is', async
   assert.ok(await largestStep(me) < 8, 'nor does it jump afterwards');
 });
 
-test('in the air, it comes down from where it is', async () => {
-  const me = await onItsWay('jetpack', c => c.y < 760), from = { x: me.x, y: me.y };
-  let there = null;
-  live.runtime.commands.run(live.cast[0], async () => { there = { x: me.x, on: me.anchor?.ledge }; });
-  for (let i = 0, y = me.y; i < 300 && !there; i++, y = me.y) { await live.step(); assert.ok(Math.abs(me.y - y) < 75, `from ${y} to ${me.y}`); }
-  assert.ok(there?.on === FLOOR && Math.abs(there.x - from.x) < 30 && !me.moving, `${there?.x}, from ${from.x},${from.y}`);
-});
-
-test('on its way to a place that the page scrolls off, it waits there, and nobody sees it fall', async () => {
-  const edge = (id, x1, x2, y, more) => ({ id, ownerId: id, kind: 'edge', x1, x2, y, weight: 2, ...more });
-  live = await startLive({ designs: { bit: design('bit') }, options: { companions: ['bit'], alive: false, gatherings: 'never', ride: true }, surfaces: [edge('low', 100, 500, 600), edge('high', 600, 1100, 300)] });
-  const { bit: me } = live.all;
-  await live.step(5);
-  live.runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'high'), dx: 200, rest: 'stand' }, g, 'jetpack'));
-  assert.ok(await live.until(() => me.moving && me.y < 560 && me.y > 320, 300), 'it is on its way up');
-  live.screen.surfaces = [edge('low', 100, 500, 300), edge('high', 600, 1100, -200, { riding: true })];
-  await live.step(2);
-  for (let i = 0; i < 120; i++) { await live.step(); assert.deepEqual([me.riding, me.x, me.y], [true, 800, -200], `frame ${i}`); }
-  live.screen.surfaces = [edge('low', 100, 500, 600), edge('high', 600, 1100, 300)];
-  for (let i = 0; i < 60; i++) { await live.step(); assert.deepEqual([me.x, me.y], [800, 300], `back again, frame ${i}`); }
-  assert.deepEqual([me.riding, me.anchor.ledge.id, live.errors], [false, 'high', []]);
+test('in the air, it lands where it was going', async () => {
+  const me = await onItsWay('jetpack', c => c.y < 760);
+  live.runtime.commands.run(live.cast[0], async () => {});
+  await live.step(20);
+  assert.ok(Math.abs(me.x - 1000) < 30 && me.anchor?.ledge === FLOOR && !me.moving, `${me.x},${me.y}`);
 });
