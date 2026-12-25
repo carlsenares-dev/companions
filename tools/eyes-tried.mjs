@@ -87,6 +87,15 @@ function drawn(g) {
   }
   return { all, kinds };
 }
+// The same with one eye: the other painted over. How many of its squares find it, and how many could be one.
+function oneEyed(g) {
+  const all = { small: [0, 0, 0], large: [0, 0, 0] };
+  for (const { kind, large, art, eyes: [[a, b, c, d], [a2, b2, c2, d2]] } of made) {
+    const one = art.map((row, y) => [...row].map((ch, x) => (y >= b2 && y <= d2 && x >= a2 && x <= c2 ? 'B' : ch)).join(''));
+    for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) { if (KINDS[kind][y - b]?.[x - a] === undefined || !SOLIDS.has(one[y][x])) continue; const t = all[large ? 'large' : 'small']; t[0]++; if (g.couldBeEye(one, [x, y])) t[1]++; if (judge(g, one, [[a, b, c, d]], [x, y]).off <= 1) t[2]++; }
+  }
+  return all;
+}
 const SOLIDS = new Set('KWI'), share = ([n, exact, near, bad]) => `${n}: ${(100 * exact / n).toFixed(0)} % exact, ${(100 * near / n).toFixed(0)} % within one, ${(100 * bad / n).toFixed(1)} % sure and wrong`;
 const BESIDE = made.filter((_, i) => i % 5 === 0);
 
@@ -94,8 +103,9 @@ const text = readFileSync(new URL('../maker/guess-new.js', import.meta.url), 'ut
 async function variant(n, changes) { let own = text; for (const [a, b] of changes) { if (!own.includes(a)) throw new Error(a); own = own.replaceAll(a, b); } const file = new URL(`../maker/guess-new-${n}.js`, import.meta.url); writeFileSync(file, own); return import(file.href); }
 const spot = (n, grows) => [['const SPOT = 12;', `const SPOT = ${n};`], ...(grows ? [['small }, from)', 'small }, from, most = SPOT)'], ['2 * SPOT', '2 * most'], ['spot.size > SPOT', 'spot.size > most'], ['canBe(drawing, next)', `canBe(drawing, next, ${grows})`]] : [])];
 const again = ["SPOT) return false;\n  }\n  return true;", "SPOT) return false;\n  }\n  return count.get(ch) > spot.size;"], bare = ['if (!SOLID(squares[next]) || spot.size', 'if (spot.size'];
-const tries = { now: null, 'as it will be': [], 'a second time': [again], 'a second time, spots 9': [...spot(9), again], 'a second time, 8 %': [again, ['SMALL = 0.08', 'SMALL = 0.06']] };
-const before = {}, MADE = made.filter((_, i) => i % 2 === 0), DETAILS = ['a second time'];
+const few = v => ['SMALL = 0.08', `SMALL = ${v}`];
+const tries = { now: null, 'few 7 %': [few(0.07)], 'few 6 %': [few(0.06)], 'few 5 %': [few(0.05)], 'few 4 %': [few(0.04)], 'few 6 %, spots 9': [few(0.06), ...spot(9)], 'few 6 %, spots 16': [few(0.06), ...spot(16)], 'few 6 %, a second time': [few(0.06), again], 'few 5 %, spots 16': [few(0.05), ...spot(16)] };
+const before = {}, MADE = made.filter((_, i) => i % 2 === 0), DETAILS = [];
 let n = 0;
 for (const [name, changes] of Object.entries(tries)) {
   console.log(`##### ${name}`); const g = changes ? await variant(n++, changes) : now;
@@ -104,7 +114,8 @@ for (const [name, changes] of Object.entries(tries)) {
     const bare = list => list.map(x => x.replace('!', '')), more = bare(t.wrong).filter(x => !bare(before[s].wrong).includes(x)), besides = t.besideSure.filter(x => !before[s].besideSure.includes(x));
     if (s !== 'made') console.log(`    wrong: ${t.wrong.join(' ')}; new wrong: ${more.join(', ')}; new beside: ${besides.length} ${besides.slice(0, 6).join(', ')}; gone beside: ${before[s].besideSure.filter(x => !t.besideSure.includes(x)).length}`);
   }
-  const { all, kinds } = drawn(g); console.log(`painted, up to 16 wide ${share(all.small)}`); console.log(`painted, larger ${share(all.large)}`); if (DETAILS.includes(name)) console.log(Object.entries(kinds).map(([k, t]) => `    ${k} ${share(t)}`).join('\n'));
+  const { all, kinds } = drawn(g); console.log(`painted, up to 16 wide ${share(all.small)}`); { const { small, large } = oneEyed(g); console.log(`one eye, up to 16 wide ${small[0]}: could ${small[1]}, within one ${small[2]}; larger ${large[0]}: could ${large[1]}, within one ${large[2]}`); }
+  console.log(`painted, larger ${share(all.large)}`); if (DETAILS.includes(name)) console.log(Object.entries(kinds).map(([k, t]) => `    ${k} ${share(t)}`).join('\n'));
 }
 console.log('##### what stays wrong');
 { const g = await variant('w', []); for (const { id, art, eyes } of [...A, ...(FINAL ? B : [])]) { if (!eyes.length) continue; const { boxes, off, got } = judge(g, art, eyes, tapOf(eyes)); if (off <= 1) continue; const [, r0, , r1] = eyes[0]; console.log(`${id}: ${JSON.stringify(boxes)}${got?.sure ? ' sure' : ''}, not ${JSON.stringify(eyes)}`); console.log(art.slice(Math.max(0, r0 - 4), r1 + 4).map(row => `      ${plain(row)}`).join('\n')); } }
