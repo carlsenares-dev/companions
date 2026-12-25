@@ -199,7 +199,7 @@ async function hopOnto(g, where) {
 }
 
 export default {
-  label: 'Rides fox',
+  label: 'Rides across on the fox',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: FOXES,
   async idle(g) {

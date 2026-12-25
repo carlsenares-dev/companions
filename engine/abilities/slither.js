@@ -28,7 +28,7 @@ export async function slitherOn(ledge, toX, g, opts = {}) {
 }
 
 export default {
-  label: 'Snake walk',
+  label: 'Slithers',
   async walk(ledge, toX, g, opts) {
     if (Math.abs(toX - g.me.x) < 0.5) return !!ledge.geom();    // already there
     return slitherOn(ledge, toX, g, opts);

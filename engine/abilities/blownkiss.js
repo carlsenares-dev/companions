@@ -92,7 +92,7 @@ export function kissFrom(lipsOf) {
 }
 
 export default {
-  label: 'Blown kiss',
+  label: 'Blows a kiss',
   range: 'far',
   attack: kissFrom(mouthOf),
 };

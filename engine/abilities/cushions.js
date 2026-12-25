@@ -42,7 +42,7 @@ function heap(me) {
 }
 
 export default {
-  label: 'Cushion nap',
+  label: 'Thinks on a heap of cushions',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - me.shape.bh * me.s }),
     async fallAsleep(g) {

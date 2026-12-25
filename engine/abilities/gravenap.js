@@ -83,7 +83,7 @@ function bits(me, x, n) {
 }
 
 export default {
-  label: 'Grave nap',
+  label: 'Under a blanket of turf',
   sleep: {
     // The z's rise from his face.
     zeds: me => ({ x: me.x - me.face * 4 * me.s, y: me.y - 10 * me.s }),

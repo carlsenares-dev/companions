@@ -94,7 +94,7 @@ export async function overSill(g, room) {
 }
 
 export default {
-  label: 'Door trouble',
+  label: 'Meets a doorsill',
   async idle(g) {
     const me = g.me;
     standHere(me);

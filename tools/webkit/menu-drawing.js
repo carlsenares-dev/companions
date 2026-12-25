@@ -3,7 +3,7 @@
 // so closing one, opening it again and two at once are what they are; they share what the browser keeps.
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { markOf, newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js');
-const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/ui/panel.js');
+const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/preview/menu-here.js');
 const { check, keyOf, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
 const draftOf = id => sourceOf(id)?.front.art.join('/') ?? '';
 const drawingOf = (me, id) => me.made.drawing(id)?.source.front.art.join('/') ?? '';
@@ -503,16 +503,16 @@ await part('its animations, in the smallest window', async () => {
   await me.click('move:sleep:dig'); await until(() => sourceOf(mine)?.picks.sleep === 'dig', 'the pick is in the draft');
   const said = now('sleep');
   me.key('Escape', {}, me.on('move:sleep:dig')); await pause(40);
-  check('a click picks one, and Escape closes the row before the editor', `${said}; ${me.focus()}`, said === 'Digs in' && me.focus() === 'moment:sleep' && !me.one('.ed-tile') && !!me.editor());
+  check('a click picks one, and Escape closes the row before the editor', `${said}; ${me.focus()}`, said === 'Digs into the ground' && me.focus() === 'moment:sleep' && !me.one('.ed-tile') && !!me.editor());
   await me.click('moment:pointer'); await until(() => me.on('move:pointer:nekochase'), 'its tiles');
   await me.click('move:pointer:nekochase'); await until(() => sourceOf(mine)?.picks.pointer === 'nekochase', 'the pick is in the draft');
   const off = me.one('.ed-known[data-part="pointer"] > .ed-words'), words = off.textContent, line = off.getBoundingClientRect();
-  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === '“Pointer play” is off. You can switch it on under “Pastimes” on its page.' && line.height > 0);
+  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === '“Plays with the pointer” is off. You can switch it on under “Pastimes” on its page.' && line.height > 0);
   me.key('Escape', {}, me.on('move:pointer:nekochase')); await pause(40);
   me.key('Escape'); await me.gone();
   await me.click(`continue:${mine}`); await until(() => me.one('.ed-paper'), 'the grid');
   await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
-  check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases pointer');
+  check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases the pointer');
   await me.click('back'); await me.drafts.discard(mine);
   me.close();
 });

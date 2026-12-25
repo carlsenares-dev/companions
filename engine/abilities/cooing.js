@@ -133,7 +133,7 @@ async function toYou(g) {
 }
 
 export default {
-  label: 'Pigeon dance',
+  label: 'Bows and coos',
   async idle(g) {
     const me = g.me;
     standHere(me);

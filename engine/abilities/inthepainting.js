@@ -56,7 +56,7 @@ function picture(me) {
 }
 
 export default {
-  label: 'Gold frame',
+  label: 'Is a painting',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

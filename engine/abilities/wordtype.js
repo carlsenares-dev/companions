@@ -9,7 +9,7 @@ import { LETTER } from './letters.js';
 import { pageProp, openPage, closePage, typePage } from './wordpage.js';
 
 export default {
-  label: 'Types letter',
+  label: 'Types a little letter',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

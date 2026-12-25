@@ -14,7 +14,7 @@ import { mouthOf } from './burp.js';
 
 
 export default {
-  label: 'Swallow',
+  label: 'Swallows it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();

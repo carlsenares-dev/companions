@@ -13,7 +13,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Box and sword',
+  label: 'A box of cushions or its sword',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

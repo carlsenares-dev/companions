@@ -24,7 +24,7 @@ const FLOATS = [0, 3, 1, 4, 2, 5];   // the containers side by side in the water
 const ABOVE = 0.0001;            // (me.sink above 0: it's cut off where the surface is)
 
 export default {
-  label: 'Dives through',
+  label: 'Dives in, and breaches over there',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, from = placeOn(start, x0, me.y);
     let end = spotPoint(me, spot);

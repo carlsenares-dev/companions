@@ -21,7 +21,7 @@ const QUIET = 16000;            // how long its storm takes to quiet down and dr
 const crown = me => me.y - me.jump - (me.shape.bh + 1) * me.s;
 
 export default {
-  label: 'Cloud nap',
+  label: 'Dozes on a cloud',
   sleep: {
     // Its z's rise from its crown, out of the little storm.
     zeds: me => ({ x: me.x + 4 * me.s, y: crown(me) - me.s }),

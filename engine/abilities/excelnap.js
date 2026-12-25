@@ -10,7 +10,7 @@ import { GREEN } from './excelparts.js';
 const naps=new WeakMap();
 const turn=(g,from,to,ms)=>animate(ms,g,t=>{const me=g.me;me.rot=lerp(from,to,easeInOut(t));me.jump=groundLift(me,me.rot)*me.s;});
 export default {
-  label:'Save and close',
+  label:'Saves and closes its workbook',
   sleep:{
     async fallAsleep(g){
       const me=g.me,p=me.pose;

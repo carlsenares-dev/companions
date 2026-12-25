@@ -18,7 +18,7 @@ function marker(me, at, dir) {
 }
 
 export default {
-  label: 'Shortcut',
+  label: 'Takes a shortcut at a crossroads',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

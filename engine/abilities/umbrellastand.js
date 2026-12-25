@@ -42,7 +42,7 @@ function stand(me, x, y) {
 }
 
 export default {
-  label: 'Umbrella stand',
+  label: 'Sleeps in an umbrella stand',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.leg + 11) * me.s }),
     async fallAsleep(g) {

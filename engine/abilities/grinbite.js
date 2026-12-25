@@ -13,7 +13,7 @@ import { footing } from './footing.js';
 import { inPieces, vanish, chatter, GRIN } from './vanishing.js';
 
 export default {
-  label: 'Grin bite',
+  label: 'The grin bites',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, quick = !!mite.foe;
     const base = me.anchor && baseOf(me.anchor), geo = () => base?.geom();

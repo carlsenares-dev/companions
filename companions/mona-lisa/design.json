@@ -5,14 +5,13 @@
  "about": "Leonardo painted her around 1503, and now she has come loose, frame and all. Her eyes follow your pointer everywhere, and she only smiles while nobody is looking: keep it still a moment. She walks out of one picture and into another, and paints portraits that all look a little like her. She was stolen once. She walked back.",
  "body": {
   "kind": "art",
-  "fit": "careful",
   "art": [
    "dGGGGGGGGGGGd",
    "G111HHHHH111g",
    "G11HHHhHHH21g",
    "G1HHhFFFhHH2g",
    "G2HpqFFFPQH2g",
-   "G2hrsFFFROh3g",
+   "G2HrsFFFROH3g",
    "G3HuvFfFUVH3g",
    "G4HhmFFFmhH5g",
    "G5HHFMNMFHH6g",
@@ -236,7 +235,7 @@
    }
   },
   "cleaned": {
-   "label": "Cleaned",
+   "label": "Freshly cleaned",
    "colors": {
     "1": "#9CCBE4",
     "2": "#7FB2CC",

@@ -178,7 +178,7 @@ async function handMirror(g) {
 }
 
 export default {
-  label: 'Fears mirrors',
+  label: 'Avoids mirrors (and Athena\'s shield)',
   async idle(g) {
     const me = g.me, athena = cast.find(o => o.design.id === 'athena' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;

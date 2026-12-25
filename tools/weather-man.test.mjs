@@ -342,7 +342,7 @@ test('where one is built and where it stands afterwards none of the snowballs th
   for (const end = desk.world.now + 60 * SECOND; desk.world.now < end; await desk.play(100)) assert.ok((desk.ball()?.state ?? 'offered') === 'offered', desk.ball()?.state);
 });
 
-test('with those who may and want to: not at Still, not with "Plays in snow" off, and the weight of playing is shared evenly, but for one on its own', async () => {
+test('with those who may and want to: not at Still, not with "Plays in the snow" off, and the weight of playing is shared evenly, but for one on its own', async () => {
   await snowy(['clawd', 'bit'], { size: null });
   const things = id => hooks.weather.things(desk.me(id)).map(([, share]) => share);
   assert.deepEqual(things('clawd'), Array(3).fill(playing.falling / 3));

@@ -4,7 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lands, field as snow, SNOW, heaps, env, forSeeds, between, beginning, someWindows, SECOND, MINUTE, ASKED, S } from './lib/snow-lands.mjs';
 import { hillAt, hillsOf, unlikeness } from '../engine/weather/hills.js';
-import { slopesOf } from '../engine/weather/ends.js';
 
 const { hills: own, heights, mounds } = SNOW, DESK = { a: [40, 150, 560, 260] }, WIDE = { w: 1500, h: 700 };
 const liesOn = heap => Array.from({ length: heap.n }, (_, c) => heap.h[c] + heap.trod[c]), sum = list => list.reduce((all, v) => all + v, 0), most = list => Math.max(...list);
@@ -32,7 +31,7 @@ function bumps(line, wide) {
 // How many hills an edge of n columns has at most.
 const hillsOn = n => 1 + own.more.filter(wide => n >= 0.9 * wide).length;
 
-test('settling moves snow and neither makes nor loses any, whatever was done to it (but for what goes over the end of an edge in lumps)', () => forSeeds('kept', 25, (random, seed) => {
+test('settling moves snow and neither makes nor loses any, whatever was done to it', () => forSeeds('kept', 25, (random, seed) => {
   const page = snowed({ a: [40, 150, 560, 260], b: [600, 200, 1400, 400] }, between(random, 20, 200) * SECOND, { at: beginning(seed), bottom: true });
   for (const heap of page.field.heaps.values()) {
     // Trodden on, dug in and heaped up, anywhere.
@@ -44,9 +43,8 @@ test('settling moves snow and neither makes nor loses any, whatever was done to 
   const before = new Map([...page.field.heaps].map(([owner, heap]) => [owner, sum(liesOn(heap))]));
   for (const each of [16, 250, 5000, 60000]) {
     dry(page, 3 * each, each);
-    for (const { off, units } of snow.goneOver(page.field)) before.set(off, before.get(off) - units);
     for (const [owner, heap] of page.field.heaps) {
-      const now = sum(liesOn(heap)) + sum((heap.slides ?? []).map(({ owed }) => owed)), was = before.get(owner);
+      const now = sum(liesOn(heap)), was = before.get(owner);
       assert.ok(Math.abs(now - was) <= 1e-9 * (1 + was), `${owner}: ${was} units, and ${now} after steps of ${each} ms`);
       for (let c = 0; c < heap.n; c++) assert.ok(heap.h[c] >= 0 && heap.trod[c] >= 0 && (heap.show[c] || heap.h[c] === 0), `${owner}, column ${c}: ${heap.h[c]} and ${heap.trod[c]}`);
     }
@@ -133,9 +131,8 @@ test('hills stay where they are while another window passes in front, and when t
 });
 
 // How much lower any column gets within `ms` than it is now. (Its snow stays with the edge: the numbers of its columns in the heap's pattern.)
-// (`but(heap, c)`: not on that column.)
-function sinks(page, ms, but = () => false) {
-  const lines = () => new Map([...page.field.heaps.values()].filter(heap => heap.goneAt == null).flatMap(heap => liesOn(heap).flatMap((high, c) => (but(heap, c) ? [] : [[`column ${heap.first + c} of ${heap.owner}`, high]])))), was = lines(), worst = { by: 0, says: '' };
+function sinks(page, ms) {
+  const lines = () => new Map([...page.field.heaps.values()].filter(heap => heap.goneAt == null).flatMap(heap => liesOn(heap).map((high, c) => [`column ${heap.first + c} of ${heap.owner}`, high]))), was = lines(), worst = { by: 0, says: '' };
   page.play(ms, 250, () => { for (const [at, high] of lines()) { const by = (was.get(at) ?? 0) - high; if (by > worst.by) Object.assign(worst, { by, says: `${at} had ${was.get(at).toFixed(2)} units, and has ${high.toFixed(2)}` }); } });
   return worst;
 }
@@ -159,8 +156,8 @@ test('nor does it sink when a window is closed or gets another size while it sno
   for (const what of ['closed', 'narrower', 'wider', 'behind another one']) {
     const page = lands(windows, { at, bottom: seed % 2 === 0 }).snow(at);
     page.play(ms, 250); page.see(all[what]); page.step(16);
-    // (About a unit of it was on its way to its hills yet. And where the window was cut off it slides over the end: tools/weather-ends.test.mjs.)
-    const slope = slopesOf(SNOW).rests.length, { by, says } = sinks(page, 40 * SECOND, ({ owner, n }, c) => what === 'narrower' && owner === 'w0' && c >= n - slope);
+    // (About a unit of it was on its way to its hills yet.)
+    const { by, says } = sinks(page, 40 * SECOND);
     assert.ok(by < 1.3, `the window ${what}: ${says}`);
   }
 }));

@@ -46,7 +46,7 @@ function gooOn(me, mite) {
 }
 
 export default {
-  label: 'Spit',
+  label: 'Spits',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;

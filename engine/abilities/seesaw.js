@@ -35,7 +35,7 @@ function roomOn(me, q, base, dir) {
 }
 
 export default {
-  label: 'Seesaw',
+  label: 'Is thrown over by itself',
   async travel(spot, g, start) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

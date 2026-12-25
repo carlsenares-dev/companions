@@ -73,7 +73,7 @@ export async function screwIn(g) {
 }
 
 export default {
-  label: 'Loses arm',
+  label: 'Waves until his arm comes off',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

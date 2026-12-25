@@ -25,7 +25,7 @@ const AFAR = 64;
 export const MOVES = [
   { id: 'thrust', move: thrust, near: 4, far: 1.5, duel: 0.5 },
   { id: 'shieldbash', move: shieldbash, near: 3, far: 2, duel: 1.2 },
-  { id: 'warcry', move: warcry, label: 'War cry', near: 2, far: 2.5, duel: 1.2 },
+  { id: 'warcry', move: warcry, near: 2, far: 2.5, duel: 1.2 },
   { id: 'spearthrow', move: spearthrow, near: 0.4, far: 3.5, duel: 2, reach: AFAR },
   { id: 'shieldthrow', move: shieldthrow, near: 1.5, far: 2.4, duel: 2, reach: AFAR },
   { id: 'firestorm', move: firestorm, near: 1.5, far: 2.2, duel: 2.5, reach: AFAR, power: 2 },
@@ -35,12 +35,12 @@ export const MOVES = [
 const FAR = 20;
 
 export default {
-  label: 'War weapons',
+  label: 'Spear, shield, fire and axe',
   range: 'near',
   moves: MOVES,
   // Each of its moves on its own, and the summons once with each creature (the gallery shows them
   // all on its moves sheet): [label, attack(g, mite)].
-  showcase: [...MOVES.filter(m => m.id !== 'summon').map(m => [m.label ?? m.move.label, m.move.attack]),
+  showcase: [...MOVES.filter(m => m.id !== 'summon').map(m => [m.move.label, m.move.attack]),
     ...CREATURES.map(([id, creature]) => [`Summons: ${creature.label}`, (g, mite) => summon.attack(g, mite, id)])],
   async attack(g, mite) {
     const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s;

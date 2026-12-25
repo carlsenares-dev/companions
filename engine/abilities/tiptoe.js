@@ -6,7 +6,7 @@ import { shift } from './shapeshift.js';
 import { bobWalk } from './patter.js';
 
 export default {
-  label: 'Vampire walk',
+  label: 'Tiptoes about as a vampire',
   async walk(ledge, toX, g, opts) {
     if (Math.abs(toX - g.me.x) < 0.5) return !!ledge.geom();    // already there
     await shift(g, 'vampire');

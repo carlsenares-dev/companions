@@ -82,7 +82,7 @@ export async function leapTo(spot, g, from) {
 }
 
 export default {
-  label: 'Flips down',
+  label: 'Somersaults down',
   down: true,
   travel: leapTo,
 };

@@ -17,7 +17,7 @@ const MARK = [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]].map(([c, r]) => [c, r, '#F
 const anger = (x, y, s) => fx.emit({ kind: 'sprite', art: MARK, x, y, vx: 0, vy: -3 * s, life: 520, scale: Math.max(1, Math.round(s * 0.6)) });
 
 export default {
-  label: 'Argues',
+  label: 'Squabbles and makes up',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -6,22 +6,17 @@
 //
 // Not given: what it is, in one plain sentence, and "Allow…", which asks macOS (its own dialog
 // the first time, else System Settings at the list). After that, until it is given: where to
-// switch it on, and a button that opens System Settings there. Where the list may have an entry that
-// is switched on and doesn't count (the permission was given before, macOS showed no dialog, or the
-// button is pressed again and it still isn't there), it also says what to do about that. Given: "On", and a link to change it there. It follows the
-// permission live: the app is asked about once a second while the window is open, and at once when
-// the window comes back to the front (from System Settings); `changed(given)` hears each change (and
-// the state at the start), so the section can follow.
+// switch it on, and a button that opens System Settings there. Given: "On", and a link to change
+// it there. It follows the permission live: the app is asked about once a second while the
+// window is open, and at once when the window comes back to the front (from System Settings);
+// `changed(given)` hears each change (and the state at the start), so the section can follow.
 
 export const PART = 'accessibility';   // the part a companion's offer opens the window at
 
-// What the row shows (the keys of its texts): given or not, whether its button was pressed since it was
-// last given while this window is open, and whether the list may have an entry that doesn't count
-// (`listed`). `open`: its button opens System Settings right away (else it asks macOS first, which
-// puts Companions on the list where it isn't).
-export function view(given, asked, listed) {
+// What the row shows (the keys of its texts), given or not and whether "Allow…" was pressed while
+// this window is open; `open`: its button opens System Settings right away (else it asks macOS first).
+export function view(given, asked) {
   if (given) return { on: true, text: 'given', button: 'change', quiet: true, open: true };
-  if (listed) return { on: false, text: 'again', button: 'open', quiet: false, open: asked };
   if (asked) return { on: false, text: 'asked', button: 'open', quiet: false, open: true };
   return { on: false, text: 'ask', button: 'allow', quiet: false, open: false };
 }
@@ -29,12 +24,11 @@ export function view(given, asked, listed) {
 const EVERY = 1000;      // ms between asks while the window is open
 const POINT_OUT = 2400;  // ms the row is pointed out for
 
-// `given`: whether the permission is given now, `before`: whether it ever was; `state()` asks the app
-// again (a promise of a boolean), `ask(open)` asks for the permission, or with `open` opens System
-// Settings there (a promise: whether macOS showed its dialog, null when it wasn't asked).
-// `text(key)`: a text of the row in the current language (title, on, ask, asked, again, given, allow,
+// `given`: whether the permission is given now; `state()` asks the app again (a promise of a
+// boolean), `ask(open)` asks for the permission, or with `open` opens System Settings there.
+// `text(key)`: a text of the row in the current language (title, on, ask, asked, given, allow,
 // open, change).
-export function mountAccess(root, { given, before = false, state, ask, text, changed = () => {}, report = console.error }) {
+export function mountAccess(root, { given, state, ask, text, changed = () => {}, report = console.error }) {
   root.innerHTML = `
     <div class="access-row">
       <div class="access-text">
@@ -45,16 +39,15 @@ export function mountAccess(root, { given, before = false, state, ask, text, cha
     </div>`;
   const part = name => root.querySelector(`[data-ui="${name}"]`);
   const row = root.querySelector('.access-row'), button = part('button');
-  let asked = false, listed = before, told = null;
+  let asked = false, told = null;
 
   function show(now) {
     given = Boolean(now);
-    if (given) { asked = false; listed = true; }               // (what the row says should it be lost)
     if (told !== given) {
       told = given;
       try { changed(given); } catch (e) { report(e); }
     }
-    const v = view(given, asked, listed);
+    const v = view(given, asked);
     part('title').textContent = text('title');
     part('on').textContent = text('on');
     part('on').hidden = !v.on;
@@ -64,10 +57,10 @@ export function mountAccess(root, { given, before = false, state, ask, text, cha
   }
 
   button.addEventListener('click', () => {
-    const { open } = view(given, asked, listed);
-    if (!given) { listed ||= asked; asked = true; }   // pressed again: switching it on didn't do it, or it wasn't found
+    const { open } = view(given, asked);
+    if (!given) asked = true;
     show(given);
-    ask(open).then(dialog => { if (dialog === false) { listed = true; show(given); } }).catch(report);
+    ask(open).catch(report);
   });
 
   // Live: about once a second, and at once when the window is back in front. One ask at a time.

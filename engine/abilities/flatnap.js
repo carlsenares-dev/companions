@@ -8,7 +8,7 @@ import { setShape } from '../companion.js';
 import { showLook } from './runner.js';
 
 export default {
-  label: 'Belly nap',
+  label: 'Naps lying flat',
   sleep: {
     // Its z's rise from its head, at its front end.
     zeds: me => ({ x: me.x + me.face * 6 * me.s, y: me.y - 8 * me.s }),

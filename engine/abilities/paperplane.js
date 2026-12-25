@@ -35,7 +35,7 @@ function paperProp(me, x, y, face) {
 }
 
 export default {
-  label: 'Paper plane',
+  label: 'Flies a paper plane',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

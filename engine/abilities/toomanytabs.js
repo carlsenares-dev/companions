@@ -48,7 +48,7 @@ function tabRow(me) {
 }
 
 export default {
-  label: 'Too many tabs',
+  label: 'Opens one more tab',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

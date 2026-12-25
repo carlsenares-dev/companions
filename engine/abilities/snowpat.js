@@ -23,7 +23,7 @@ function round(me, k) {
 }
 
 export default {
-  label: 'Gets rounder',
+  label: 'Pats snow onto himself',
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g);
     if (!snow) return false;

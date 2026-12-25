@@ -8,7 +8,7 @@ import { worksheet, selection, GRID, PALE } from './excelparts.js';
 const MOTIFS = [['.##.','####','####','.##.'], ['..#..','.###.','#####','.###.','..#..'], ['..#..','#####','.###.','#####','#...#']];
 const COLORS = ['#E7B637', '#6F8DDD', '#D979A3'];
 export default {
-  label: 'Finds pattern',
+  label: 'Finds the pattern with Flash Fill',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

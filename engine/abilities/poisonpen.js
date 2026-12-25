@@ -72,7 +72,7 @@ export async function writeOne(g) {
 }
 
 export default {
-  label: 'Writes insults',
+  label: 'Thinks up insults',
   async idle(g) {
     standHere(g.me);
     await writeOne(g);

@@ -22,7 +22,7 @@ function jaw(me, open) {
 }
 
 export default {
-  label: 'Bite',
+  label: 'Bites',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();

@@ -22,7 +22,7 @@ function stemTop(me) {
 }
 
 export default {
-  label: 'Bat visit',
+  label: 'A bat comes to visit',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

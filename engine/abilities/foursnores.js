@@ -13,7 +13,7 @@ const SNORES = [[0, 2], [1700, 1.4], [2900, 0.9], [3800, 0.45]];       // when e
 const naps = new WeakMap();                // companion -> { t0, n: which snore is next, lid }
 
 export default {
-  label: 'Four snores',
+  label: 'Snores four times, each one smaller',
   sleep: {
     zeds: () => false,                     // its own
     async fallAsleep(g) {

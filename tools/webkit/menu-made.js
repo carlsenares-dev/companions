@@ -290,7 +290,7 @@ await part('another file', async () => {
 });
 
 await part('deleting it', async () => {
-  runtime.setCompanion(nova, { does: { lounge: false } });
+  runtime.setCompanion(nova, { does: { 'dance.wave': false } });
   await frames();
   const text = JSON.stringify(source()), button = focusOn('made:delete');
   button.focus();
@@ -315,7 +315,7 @@ await part('deleting it', async () => {
   await until(() => title() === 'Nova', 'its page');
   const { outfit, does } = runtime.getCompanion(nova);
   check('Undo brings back all of it', `${title()}, ${outfit.head}, on screen ${isOn(nova)}, focus on ${document.activeElement.dataset.focus}`,
-    outfit.head === 'tophat' && does.lounge === false && isOn(nova) && JSON.stringify(source()) === text && !undoOf(nova) && document.activeElement === focusOn('hero:onScreen'));
+    outfit.head === 'tophat' && does['dance.wave'] === false && isOn(nova) && JSON.stringify(source()) === text && !undoOf(nova) && document.activeElement === focusOn('hero:onScreen'));
 });
 
 await part('two deletes', async () => {
@@ -496,7 +496,7 @@ await part('on a phone', async () => {
 });
 
 await part('a host without it', async () => {
-  const { mountSettings } = await import('/ui/panel.js'), root = document.createElement('div');
+  const { mountSettings } = await import('/preview/menu-here.js'), root = document.createElement('div');
   document.body.append(root);
   const other = mountSettings({ root, runtime });
   await frames();

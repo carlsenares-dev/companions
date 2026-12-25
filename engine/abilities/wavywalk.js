@@ -6,7 +6,7 @@ import { setShape } from '../companion.js';
 import { walkOn } from '../travel.js';
 
 export default {
-  label: 'Wavy walk',
+  label: 'Wavers along',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();

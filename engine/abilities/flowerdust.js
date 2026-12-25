@@ -16,7 +16,7 @@ const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 const UP = 16, IN = 8;               // how high she hovers over the flower, and how high she is in it (her pixels)
 
 export default {
-  label: 'Flower dive',
+  label: 'Dives into a flower and sneezes',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

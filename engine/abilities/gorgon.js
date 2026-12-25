@@ -23,7 +23,7 @@ export const MOVES = [
 const FAR = 22;
 
 export default {
-  label: 'Snake attacks',
+  label: 'Stone gaze, snakes and tail',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

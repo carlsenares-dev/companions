@@ -15,7 +15,7 @@ import { SOCKS, sockColor } from './wool.js';
 const LOST = 5;                  // the one that goes missing (its sixth leg)
 
 export default {
-  label: 'Counts socks',
+  label: 'Counts its socks',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, missing = !me.idle || chance(0.5);
     standHere(me);

@@ -18,7 +18,7 @@ function flames(me, n, vx, vy, big = 1) {
 const smoke = (me, n = 1) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: me.x + rand(-4, 4) * me.s, y: me.y - rand(1, 4) * me.s, vx: rand(-2, 2) * me.s, vy: -rand(5, 10) * me.s, life: rand(500, 900), size: rand(0.8, 1.5), color: SMOKE[i % 2], wobble: true, fade: 1 }); };
 
 export default {
-  label: 'Fire tail',
+  label: 'Flies with a tail of fire',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

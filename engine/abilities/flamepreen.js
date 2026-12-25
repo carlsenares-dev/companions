@@ -13,7 +13,7 @@ import { featherProp } from './featherdarts.js';
 const ASH = ['#B5ABA4', '#857A74', '#5A504C'];
 
 export default {
-  label: 'Cleans feathers',
+  label: 'Preens its flame feathers',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, fire = fireOf(me);
     if (me.anchor?.rest === 'lean') return;

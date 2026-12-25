@@ -13,7 +13,7 @@ const SPEED = 27;                // its pixels a second
 const ON = 11;                   // how far it runs on without it
 
 export default {
-  label: 'Loses spoon',
+  label: 'Hurries along and loses a spoon',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;
     let geo = ledge.geom();

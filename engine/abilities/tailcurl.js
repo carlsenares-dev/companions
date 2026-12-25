@@ -22,7 +22,7 @@ function curledPoint(me, [col, row]) {
 }
 
 export default {
-  label: 'Tail nap',
+  label: 'Curls up under its tail',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, curl = curlOf(me);

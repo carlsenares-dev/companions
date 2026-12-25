@@ -36,7 +36,7 @@ function sloshProp(me, from, to, high) {
 }
 
 export default {
-  label: 'Coffee splash',
+  label: 'A splash of hot coffee',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;

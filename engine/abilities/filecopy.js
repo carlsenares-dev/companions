@@ -99,7 +99,7 @@ export async function copyTo(gU, gF) {
 }
 
 export default {
-  label: 'Copies files',
+  label: 'Copies files to a friend',
   // Its favorite friend to copy to (Show me brings Foldi on screen when he isn't: runtime/showme.js).
   partners: ['explorer'],
   async idle(g) {

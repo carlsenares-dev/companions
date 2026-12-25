@@ -18,7 +18,7 @@ import shades from './shades.js';
 export const CREATURES = [['cerberus', cerberus], ['charon', charon], ['shades', shades]];
 
 export default {
-  label: 'Underworld',
+  label: 'Calls on the underworld',
   range: 'far',
   // which: the one to call (an id from CREATURES), else any but the last.
   async attack(g, mite, which = null) {

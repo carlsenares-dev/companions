@@ -17,7 +17,7 @@ const GAP = 120;                 // ms from one cell leaving to the next
 const POP = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
 
 export default {
-  label: 'Bit parade',
+  label: 'Streams over bit by bit',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

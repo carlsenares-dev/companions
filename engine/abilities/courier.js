@@ -92,7 +92,7 @@ export async function deliver(gP, gA, gB) {
 }
 
 export default {
-  label: 'Brings letters',
+  label: 'Carries a message',
   async idle(g) {
     const me = g.me;
     standHere(me);

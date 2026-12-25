@@ -49,7 +49,7 @@ test('one that takes no naps rests as ever when nobody is at the computer', asyn
   try {
     const me = world.me('clawd');
     world.place('clawd', 'floor', 300);
-    world.runtime.forNow('clawd', { does: Object.fromEntries(['nap', 'think', 'sunglasses', 'chair', 'pests', 'babies', 'wander'].map(id => [id, false])) });
+    world.runtime.setCompanion('clawd', { does: Object.fromEntries(['nap', 'think', 'sunglasses', 'chair', 'pests', 'babies', 'wander'].map(id => [id, false])) });
     arrive(me, findSpots(me, { only: 'lean' })[0].spot);
     const rounds = await turns(world, me, 60000);
     assert.equal(rounds, 1, `it went round ${rounds} times in two seconds`);

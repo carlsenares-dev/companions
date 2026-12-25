@@ -290,7 +290,7 @@ export async function fight([gA, gB], place) {
 }
 
 export default {
-  label: 'Pillow fight',
+  label: 'Has a pillow fight',
   partners: ['clawd', 'cat', 'bit', 'duck', 'fox'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - last > AGAIN * gatherings().wait;

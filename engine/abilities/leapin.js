@@ -22,7 +22,7 @@ export function standsOf(me, geo, away) {
 }
 
 export default {
-  label: 'Jumps ahead',
+  label: 'Goes first, and the small ones jump after it',
   async travel(spot, g, start) {
     const me = g.me;
     let end = spotPoint(me, spot);

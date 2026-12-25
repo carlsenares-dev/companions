@@ -19,7 +19,7 @@ const LONG = 0.3;                // how often it's stuck for long
 const trips = new WeakMap();     // companion -> { dest, pct, total, walking }: the way it's on
 
 export default {
-  label: 'Fills up',
+  label: 'Fills up as it walks',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose, s = me.s;
     let geo = ledge.geom();

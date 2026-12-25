@@ -55,7 +55,7 @@ const spookIt = {
 };
 
 const swoop = {
-  label: 'Fly through',
+  label: 'Swoops through it',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     await miteTo(g, mite, me.x + dir * 20 * s, 700);         // it comes closer
@@ -108,7 +108,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Ghost attacks',
+  label: 'Boo, or a swoop right through it',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

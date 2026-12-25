@@ -39,7 +39,7 @@ function showStatus(me, art) {
 const statusOf = me => [...props].find(p => p.kind === 'status' && p.owner === me);
 
 export default {
-  label: 'Idle status',
+  label: 'Goes idle',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

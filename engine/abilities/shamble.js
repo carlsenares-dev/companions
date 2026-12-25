@@ -13,7 +13,7 @@ const LURCH = 0.09;              // how far it leans over its good leg (radians)
 const DUST = ['#D8CFC2', '#C4B8A6'];
 
 export default {
-  label: 'Zombie walk',
+  label: 'Shambles along',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

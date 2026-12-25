@@ -32,7 +32,7 @@ export function spotsOn(me, at) {
 }
 
 export default {
-  label: 'Sleepy light',
+  label: 'Shines on it until it falls asleep',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe, side = () => (mite.x < me.x ? 'left' : 'right');

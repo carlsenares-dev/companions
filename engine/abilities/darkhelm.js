@@ -50,7 +50,7 @@ const BEHIND = 11;               // how far past the pest it steps out, its pixe
 const BACK = -0.55, SWUNG = 1.7;  // the sweep: its arm's turn out from hanging (radians), back and through
 
 export default {
-  label: 'Dark helmet',
+  label: 'The Helm of Darkness',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
     const dir = Math.sign(mite.x - me.x) || 1;

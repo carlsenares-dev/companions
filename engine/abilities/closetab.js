@@ -16,7 +16,7 @@ const WIDE = 14, HIGH = 10;                    // the tab over a pest, in the pe
 const TOP = 17, CROSS = 3.5;                   // how wide its top is, and how far from the near end the cross is (half pixels)
 
 export default {
-  label: 'Close tab',
+  label: 'Closes the tab',
   async attack(g, mite) {
     const me = g.me, p = me.pose, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1, quick = duel ? 0.55 : 1, arm = dir > 0 ? 'armR' : 'armL';
     setShape(me, 'normal', 'front');
