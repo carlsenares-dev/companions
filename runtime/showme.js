@@ -6,7 +6,7 @@
 // interface text: the menu has their labels. runtime/README.md documents the API:
 //
 //   list(id)                → [{ key, action, partner? }]: action is the catalog action it belongs
-//                             to (catalog.js; null for what has no switch), partner: true when it
+//                             to (catalog.js; null for walking and going home), partner: true when it
 //                             needs another companion the person may pick (a duel's foe)
 //   partners(id, key)       → the ids that could take part in one with a partner, best first: on
 //                             screen and free, then on screen, then the others
@@ -32,7 +32,7 @@
 // companions in it take part in nothing else (index.js: joins).
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { actionsFor, possible, can, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
@@ -48,8 +48,8 @@ import { leaveOver } from './edges.js';
 // Who can be the partner in the games and fights that need one: the part that other one plays.
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
-  'basketball.throw': 'basketball.catch', // throwing files: one that catches
-  'basketball.catch': 'basketball.throw', // catching them: one that throws
+  'basketball.throw': 'basketball.catch', // shooting: a catcher
+  'basketball.catch': 'basketball.throw', // catching: a shooter
   'party.join': 'party.host',             // joining a party: one who throws it
 };
 const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
@@ -76,11 +76,9 @@ export function createShowMe(rt) {
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
+      if (ownDance(me.design).includes(a.id)) continue;        // (it has only its switch: there is no step that shows it)
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
-    // File basketball, once: it throws, or it catches if it has nothing to throw with.
-    const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
-    if (part) add(part, null);
     if (home()) { add('home', null); add('out', null); }
     return keys;
   }

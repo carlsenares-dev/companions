@@ -19,6 +19,7 @@
 //   restored   { id, rev, answer }, removed { id, answer }
 // saved: every choice the app has taken, { window, at, before, after }: when, and what it had for the companion before and after.
 // windows[n] is { opened, closed, left }: left is what the app had chosen when it was closed. idsOf(choice): the ids it can have been kept under.
+const isSwitched = as => as === 'idle' || as === 'dance';      // (their choice is a switch, not a pick)
 const isDone = ({ answer }) => !!answer && !answer.refused, isUnheard = ({ answered }) => answered === Infinity;
 
 export function lastChosen({ windows, choices, placed, restored, removed, saved, idsOf, switchOf, valueIn }) {
@@ -49,8 +50,8 @@ export function lastChosen({ windows, choices, placed, restored, removed, saved,
     if (!it.answer) return 'look';
     const { id, rev, refused } = it.answer;
     if (!refused) return 'yes';
-    // (It says that the old one is still chosen. For now and then nothing is: there it's only that the switch is as it was before.)
-    if (refused.code === 'not-picked' && (isMeanwhile || !rev)) return it.as === 'idle' && isMeanwhile ? 'look' : 'no';
+    // (It says that the old one is still chosen. Of one with a switch nothing is: there it's only that the switch is as it was before.)
+    if (refused.code === 'not-picked' && (isMeanwhile || !rev)) return isSwitched(it.as) && isMeanwhile ? 'look' : 'no';
     // (Without an id it was refused before anything was done, or the new one was gone on the way.)
     if (!id) return isGone(it) ? 'look' : 'no';
     return isMeanwhile ? 'look' : 'yes';
@@ -87,7 +88,7 @@ export function lastChosen({ windows, choices, placed, restored, removed, saved,
     for (const it of placed.filter(mine)) {
       const how = gotIt(it, false), old = switchOf(it.old);
       if (!isSwitch(slot)) { if (it.as === slot) step(it.pressed, true, now => now.flatMap(state => (state.value === it.old && (how === 'yes' || (how === 'look' && hasSaved(it, slot, it.by, it.pressed))) ? chosen(slot, moved(state, it), it) : [state]))); }
-      else if (switchOf(it.by) === slot && it.as === 'idle') {
+      else if (switchOf(it.by) === slot && isSwitched(it.as)) {
         // Its switch: as the old one's was. After that whatever is clicked for either of them, as long as both can be there.
         const late = choices.filter(one => one.window === n && one.slot === old && !one.isRefused && one.pressed > it.pressed && one.pressed < Math.min(it.answered, until)), then = gotIt(it, true);
         const isIts = (value, sure, from) => (sure === 'yes' ? true : sure === 'look' && hasSaved(it, slot, value, from));

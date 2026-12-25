@@ -18,7 +18,7 @@ const art = (w, h, letter = 'K') => Array(h).fill(letter.repeat(w));
 const marker = ['A', 'B', 'C'];
 const MAIN = art(6, 6);
 const VIEW = { id: 'desk', kind: 'edge', x1: 80, x2: 1100, y: 440, sit: false };
-const sizeFields = { walk: { stride: 4.5 }, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, fly: {} };
+const sizeFields = { walk: { stride: 4.5 }, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, fly: {}, dance: {} };
 
 function paper(kind = 'legs') {
   const legs = kind === 'floats' ? { style: 'none', length: 4 } :
@@ -614,9 +614,9 @@ test('check keeps one play when two have the same id', () => {
   check(design, [answer.plays[0]], 'two plays with the same id');
 });
 
-for (const as of ['walk', 'fly', 'sleep', 'attack', 'idle']) {
-  test(as === 'idle' ? 'check allows up to 12 idle plays' : `check allows only one ${as} pick`, () => {
-    const limit = as === 'idle' ? 12 : 1;
+for (const as of ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance']) {
+  const limit = as === 'idle' || as === 'dance' ? 12 : 1;
+  test(limit > 1 ? `check allows up to 12 ${as} plays` : `check allows only one ${as} pick`, () => {
     const design = paper(as === 'fly' ? 'floats' : 'legs');
     const plays = Array.from({ length: limit }, (_, n) => addPlay(design, { as, id: playId(n) }));
     check(design, plays, `${limit} ${as} picks`);
@@ -681,8 +681,8 @@ test('check keeps valid picks in a list of 10,000 entries', () => {
 });
 
 for (const kind of ['legs', 'floats']) {
-  test(`check all 15 compatible picks on a body with ${kind}`, () => {
-    const design = paper(kind), roles = [kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', ...Array(12).fill('idle')];
+  test(`check all 15 compatible picks and a dance on a body with ${kind}`, () => {
+    const design = paper(kind), roles = [kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', ...Array(12).fill('idle'), 'dance'];
     const plays = roles.map((as, n) => addPlay(design, { as, id: playId(n) }));
     check(design, plays, 'all compatible picks');
   });
