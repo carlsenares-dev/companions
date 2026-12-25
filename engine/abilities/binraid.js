@@ -17,6 +17,7 @@ import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
+import { holding } from './footing.js';
 import { comeBeside } from './gatherflowers.js';
 import { roomBeside } from './roombeside.js';
 import { mouthOf, paperBall, CRUMPLE, PAPER_BITS } from './burp.js';
@@ -46,7 +47,7 @@ function toss(me, from, ground, side, kind) {
 }
 
 // The raid on a bin: `bin` has top() (where it goes in), open(on) and rock(t), its ground and
-// whether it's a friend.
+// the friend that it is, if it's one.
 async function rummage(g, bin) {
   const me = g.me, p = me.pose, s = me.s, mess = [];
   // A look round: nobody watching?
@@ -56,6 +57,7 @@ async function rummage(g, bin) {
   setShape(me, 'normal', 'front');
   bin.open(true);
   me.anchor = null; me.moving = true;
+  if (bin.friend) holding(me, bin.friend);
   await hopTo(() => bin.top(), g);
   p.eyes = 'down';
   await animate(380, g, t => { const q = bin.top(); me.x = q.x; me.y = q.y; me.sink = easeInOut(t); });
@@ -72,7 +74,7 @@ async function rummage(g, bin) {
   // Up it pops, a banana peel on its head.
   Object.assign(me, { alpha: 1, sink: 1 });
   const peel = peelOn(me, 7000);
-  peel.owner = null;                                  // (it keeps wearing it after the raid)
+  Object.assign(peel, { owner: null, me });           // (it keeps wearing it after the raid)
   await animate(300, g, t => { const q = bin.top(); me.x = q.x; me.y = q.y; me.sink = 1 - 0.6 * easeOut(t); });
   p.eyes = 'closed';
   fx.heart(me.x, me.y - 12 * s, s);
@@ -101,6 +103,7 @@ export async function raid(gR, gB) {
   turnTo(R, -side);
   try {
     const bin = {
+      friend: B,
       top: () => mouthOf(B),
       ground: () => B.y,
       open: on => { B.pose.variant = on ? 'open' : null; B.pose.eyes = on ? 'wide' : 'center'; },

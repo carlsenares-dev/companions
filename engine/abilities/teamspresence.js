@@ -1,9 +1,8 @@
 // Available, Busy, Away. Sleeping is a quiet yellow Away clock in the icon's corner.
 import { wait } from '../core.js';
-import { setShape, applyRest } from '../companion.js';
+import { setShape, sitsToSleep } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
-import { FLOOR } from '../world.js';
 import { status } from './teamsui.js';
 
 export default {
@@ -24,7 +23,7 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       me.pose.armL = me.pose.armR = 'side'; me.pose.eyes = 'closed';
       status(me, 'away');
       await wait(450, g);

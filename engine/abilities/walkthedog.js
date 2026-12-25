@@ -18,12 +18,12 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { stringProp, unwind, throwLoop, windIn, spinBy, upright, rewound, hubOf } from './yoyostring.js';
 
 const AGAIN = 3 * 60000;         // on its own, a friend at most once in this long (ms), at normal activity
 const NEAR = 160;                // how far it goes for a friend, its pixels
-const LEASH = 19;                // how far ahead of the friend it rolls, and
+const LEASH = 18;                // how far ahead of the friend it rolls, and
 const PULL = 4;                  // how much further when it pulls, its pixels
 const WALK = [26, 60];           // how far they go, at least and at most
 
@@ -163,7 +163,7 @@ export default {
     const due = !me.idle || clockNow() - (me.walkiesAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && !g.together && cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
       .sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
-    if (friend && hooks.playWith?.(me, [friend], asOne(([gY, gF]) => walkies(gY, gF)))) { me.walkiesAt = clockNow(); return; }
+    if (friend && hooks.playWith?.(me, [friend], ([gY, gF]) => walkies(gY, gF))) { me.walkiesAt = clockNow(); return; }
     await alone(g);
   },
 };

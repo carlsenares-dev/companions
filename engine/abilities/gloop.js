@@ -34,18 +34,18 @@ export default {
     let inside = null;
     try {
       setShape(me, 'side', 'side', dir);
-      await miteTo(g, mite, me.x + dir * 22 * s, 600);
+      await miteTo(g, mite, me.x + dir * 18 * s, 600);
       // It gathers itself...
       pulse(me, 'sideSquash');
       await wait(120, g);
       p.variant = 'gulp';
       // ...and gloop.
-      const x0 = me.x, x1 = geo ? clamp(mite.x, geo.x1 + 8 * s, geo.x2 - 8 * s) : x0;
+      const x0 = me.x, x1 = geo ? clamp(mite.x, geo.x1 + 6 * s, geo.x2 - 6 * s) : x0;
       me.moving = true;
       try {
-        await animate(360, g, t => { me.x = lerp(x0, x1, t); me.jump = 4 * 8 * s * t * (1 - t); });
+        await animate(360, g, t => { me.x = lerp(x0, x1, t); me.jump = 4 * 7 * s * t * (1 - t); });
       } finally { if (isCurrent(g)) { me.moving = false; me.jump = 0; } }
-      if (geo) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
+      if (geo && me.anchor) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
       const from = { x: mite.x, y: mite.y }, s0 = mite.s;
       mite.hit = 1;
       mite.alive = false;
@@ -63,7 +63,7 @@ export default {
       const top = mouth(me);
       fx.burst(top.x + dir * 2 * s, top.y - s, s, mite.colors.slice(0, 3), 8, 5, -12, 520);
       if (mite.foe) {                                   // in a duel (fights.js) the other comes back out, in an arc, beside it
-        const on = dir * 16 * s, room = x => !geo || (x > geo.x1 + 6 * s && x < geo.x2 - 6 * s);
+        const on = dir * 14 * s, room = x => !geo || (x > geo.x1 + 6 * s && x < geo.x2 - 6 * s);
         const x2 = room(me.x + on) || !room(me.x - on) ? me.x + on : me.x - on;
         mite.alpha = 1;
         await animate(450, g, t => {

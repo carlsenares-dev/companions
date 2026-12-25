@@ -10,6 +10,7 @@
 //   it moved with purpose (fast and straight, going somewhere): then every play stops at once, and
 //   none starts. A companion never goes where the pointer is (only beside it, keeping clear, so the
 //   pointer never ends up over it), so it never takes a click meant for what's under the pointer.
+//   (A few times in a snowfall a snowball bursts right beside its tip, with rules of its own: engine/weather/teasing.js.)
 //
 // The runtime feeds it every input signal (pointerInput); what it keeps is a few numbers and the
 // last two seconds of where the pointer went, so it costs nothing while nobody plays. Abilities use
@@ -21,7 +22,8 @@ import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, Cancelled } from './core.js';
 import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
-import { travelTo, arrive, fallDown, baseOf } from './travel.js';
+import { unseen } from './cover.js';
+import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
 import { activityOf } from './activity.js';
@@ -41,32 +43,41 @@ const AGAIN = [90, 200];         // seconds between plays at normal activity (th
 
 // ---------- where the pointer is ----------
 const pt = { x: 0, y: 0, here: false, hover: false, pressed: false, seen: false,
-  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity };
+  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity };
 const trail = [];                // { t, x, y }, oldest first: the last HISTORY ms, and where it was before that
 
 // Every input signal the runtime hears: `move` (with `pointerType` and `pressed` when the host
 // knows them), `out` (it left this screen), `down`, `up`, `cancel`, `key`, `activity` (a click,
-// a scroll), `idle`.
+// a scroll), `idle`. Answers whether the person did something: a `move` may only say once more where it is. (A browser does
+// that when something comes under the pointer or goes, maybe with an `out` before it, a host when it can't know what the page saw itself.)
 export function pointerInput(e, now = clockNow()) {
   switch (e.type) {
-    case 'move':
+    case 'move': {
+      // (Less than a pixel: they round its place each in their own way. A hand that goes on that slowly adds up.)
+      const pressed = !!e.pressed, again = pt.seen && pressed === pt.pressed && Math.hypot(e.x - pt.x, e.y - pt.y) < 1;
+      Object.assign(pt, { seen: true, hover: e.pointerType !== 'touch', pressed });
+      if (pressed) pt.busyAt = pt.heldAt = now;            // dragging something
+      if (again && pt.here) return pressed;
       if (!pt.here) { pt.here = true; pt.since = now; trail.length = 0; }
-      Object.assign(pt, { x: e.x, y: e.y, movedAt: now, seen: true, hover: e.pointerType !== 'touch', pressed: !!e.pressed });
-      if (pt.pressed) pt.busyAt = now;                     // dragging something
+      if (again) { trail.push({ t: now, x: pt.x, y: pt.y }); return pressed; }
+      Object.assign(pt, { x: e.x, y: e.y, movedAt: now });
       trail.push({ t: now, x: e.x, y: e.y });
       while (trail.length > 2 && trail[1].t < now - HISTORY) trail.shift();
       if (withPurpose(now)) pt.hurryAt = now;
       break;
+    }
     case 'out': pt.here = false; pt.pressed = false; trail.length = 0; break;
-    case 'down': pt.pressed = true; pt.busyAt = now; break;
-    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = now; break;
-    case 'key': case 'activity': pt.busyAt = now; break;
+    case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = now; break;
+    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = now; break;
+    case 'activity': pt.busyAt = pt.heldAt = now; break;     // (a press on something else, too)
+    case 'key': pt.busyAt = now; break;
     default: break;
   }
+  return e.type !== 'out' && e.type !== 'idle';
 }
 // Forgets it all (a runtime going away, or the gallery starting a recording).
 export function resetPointer() {
-  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity });
+  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity });
   trail.length = 0;
 }
 
@@ -92,6 +103,18 @@ function withPurpose(now) {
 
 // The pointer on this screen ({ x, y, hover }), or null. For the eyes that follow it (the runtime).
 export const pointerAt = () => (pt.here ? { x: pt.x, y: pt.y, hover: pt.hover } : null);
+// Where it was so many ms ago (canvas pixels), or null: it wasn't here yet, or it is one that can't hover.
+export function pointerWas(ms, now = clockNow()) {
+  const was = pt.hover && at(now - ms);
+  return was && was.t <= now - ms ? { x: was.x, y: was.y } : null;
+}
+// The way it went with no button down, from where it is now back to where it was so many ms ago at most, or `after` ms after the last press or drag (or a turn of the wheel): each place it was at,
+// the newest first, goes to visit(x, y), until that says false. None for a pointer that can't hover. (Nothing is made for it: it may be asked in every frame.)
+export function eachPlace(visit, ms, after, now = clockNow()) {
+  if (!pt.here || !pt.hover || pt.pressed) return;
+  const since = Math.max(now - ms, pt.heldAt + after);
+  for (let i = trail.length - 1; i >= 0 && trail[i].t >= since; i--) if (visit(trail[i].x, trail[i].y) === false) return;
+}
 // How far it went over the last `ms` (canvas pixels): a lot of it wakes sleepers (the runtime).
 export const travelled = (ms, now = clockNow()) => (pt.here ? way(now - ms) : 0);
 // The person is working with it: typing, clicking, scrolling or dragging just now, or it just
@@ -131,10 +154,10 @@ const ownPlay = me => ability(me.design.moves?.pointer)?.pointer || null;
 // the last time, and the pointer is calm (and not left alone for a long while: nobody is there)
 // and lingers close to it. One whose own play reaches the
 // whole screen ("reach": "screen": Neko, Cursor) also comes when the pointer rests or wanders
-// anywhere it can see. Cheap enough to ask every frame while it rests (acts.js: dwell).
+// anywhere it can see. None plays from under a window. Cheap enough to ask every frame while it rests (acts.js: dwell).
 export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
-  if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer')) return false;
+  if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
   if (lingers(me, LINGER, now)) return true;
   if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
@@ -194,6 +217,15 @@ const taken = (me, x, y) => cast.some(o => o !== me && o.alpha > 0.5 && [o, o.de
 // but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
 // catches that and goes on with g (chase does: it stops where it is).
 export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+
+// A script for a few who do something with each other, over for all of them as soon as one is taken away
+// (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so
+// the script cleans up before the one that left starts on something new, and nothing it does to a friend
+// comes too late.
+export const asOne = script => tokens => script(tokens.map(g => stoppable(g, () => !tokens.every(isCurrent))));
+// The same, but it goes on without a friend that leaves (its own waits end, the script looks at isCurrent before
+// it touches it): only when the first one leaves, whose thing it is, it's over for all.
+export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => stoppable(f, () => !isCurrent(g)))]);
 
 // Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
 // or, in the air (a hop cut short), comes down onto what's below.
@@ -333,7 +365,7 @@ async function pounce(g, p) {
 async function followInAir(g, { shown, end }) {
   const me = g.me, s = me.s, p = me.pose, home = me.anchor;
   const from = me.anchor ? baseOf(me.anchor) : null;
-  me.anchor = null; me.moving = true; me.dest = home;       // (interrupted, it's back on its spot at once)
+  me.anchor = null; me.moving = true; me.dest = wayBack(home);   // (interrupted, it's back on its spot at once)
   let t0 = clockNow(), last = t0, still = 0;
   try {
     while (clockNow() < end) {
@@ -360,6 +392,7 @@ async function followInAir(g, { shown, end }) {
   const goal = spot && spotPoint(me, spot);
   if (goal) {
     const x0 = me.x, y0 = me.y, dist = Math.hypot(goal.x - x0, goal.y - y0);
+    me.dest = spot;
     setShape(me, 'normal', 'front');
     await animate(clamp(dist / (20 * s), 0.3, 3) * 1000, g, t => { const k = t * t * (3 - 2 * t); me.x = lerp(x0, goal.x, k); me.y = lerp(y0, goal.y, k); });
     arrive(me, spot);

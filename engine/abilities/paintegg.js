@@ -16,8 +16,9 @@ import { pawsOf } from './pebble.js';
 import { drawTurned, shove } from './weapons.js';
 import { eggLook, lyingEgg, hatch, HATCH, goldSparkle, shellColors } from './paintedeggs.js';
 import { hopPose } from './bunnyhop.js';
+import { restingX } from './anybody.js';
 
-const GAP = 13;                  // from its middle to the egg's, its pixels
+const GAP = 10;                  // from its middle to the egg's, its pixels (more for a wide one)
 const STROKES = 9;
 const HATCHES = 0.28;            // how often the egg hatches
 
@@ -47,15 +48,16 @@ export async function paintEgg(g, { hatches = chance(HATCHES) } = {}) {
   const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom();
   if (!q) return;
   standHere(me);
+  const gap = Math.max(GAP, me.shapes.normal.bw / 2 + 5);
   const room = x => x > q.x1 + 8 * s && x < q.x2 - 8 * s;
-  const dir = room(me.x + GAP * s) && (!room(me.x - GAP * s) || chance(0.5)) ? 1 : room(me.x - GAP * s) ? -1 : 0;
+  const dir = room(me.x + gap * s) && (!room(me.x - gap * s) || chance(0.5)) ? 1 : room(me.x - gap * s) ? -1 : 0;
   if (!dir) return;
   const look = eggLook({ golden: 1 / 12 }), colors = shellColors(look);
   let brush = null, egg = null;
   try {
     // A plain egg beside it, and a brush in its paw.
     hopPose(me, 0, 'normal');
-    egg = lyingEgg(base, me.x + dir * GAP * s, look, s, { by: me, painted: 0, hatches: 0.2, life: rand(90000, 150000) });
+    egg = lyingEgg(base, me.x + dir * gap * s, look, s, { by: me, painted: 0, hatches: 0.2, life: rand(90000, 150000) });
     egg.owner = me;                                          // (until it's done: interrupted, it goes)
     fx.star(egg.x, egg.y - 7 * s, 420);
     await wait(450, g);
@@ -87,7 +89,7 @@ export async function paintEgg(g, { hatches = chance(HATCHES) } = {}) {
     if (look.pattern === 'golden') goldSparkle(egg.x, egg.y - 4 * s, s);
     await wait(500, g);
     me.pose.eyes = 'closed';
-    fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 18 * s) - s, s);
+    fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 14 * s) - s, s);
     await wait(700, g);
     me.pose.eyes = dir > 0 ? 'right' : 'left';
     egg.owner = egg;                                         // it's left lying there
@@ -97,13 +99,13 @@ export async function paintEgg(g, { hatches = chance(HATCHES) } = {}) {
     await wait(500, g);
     me.pose.eyes = 'wide';
     pulse(me, 'stretch');
-    await shove(g, me.x - dir * 4 * s, 220, easeOut, t => { me.jump = 4 * 3 * s * t * (1 - t); });
+    await shove(g, restingX(me, base, me.x - dir * 4 * s), 220, easeOut, t => { me.jump = 4 * 3 * s * t * (1 - t); });
     me.jump = 0;
     await wait(1000, g);
     pulse(me, 'stretch');
     await wait(900, g);
     me.pose.eyes = 'closed';
-    for (let k = 0; k < 2; k++) { fx.heart(me.x + rand(-3, 3) * s, (me.bbox ? me.bbox.t : me.y - 18 * s) - s, s); await wait(260, g); }
+    for (let k = 0; k < 2; k++) { fx.heart(me.x + rand(-3, 3) * s, (me.bbox ? me.bbox.t : me.y - 14 * s) - s, s); await wait(260, g); }
     me.pose.eyes = egg.away > 0 ? 'right' : 'left';                 // watches it go
     await wait(clamp(HATCH - 3300, 600, 1600), g);
   } finally {

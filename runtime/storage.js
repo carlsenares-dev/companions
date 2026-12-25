@@ -1,6 +1,8 @@
 // String keys and values, like localStorage. A failed read/write keeps working in memory.
+// unsaved(): a promise for the keys whose last change isn't kept. A storage that writes later has the same function, which
+// answers once everything that was set by then is kept or refused.
 export function createStorage(storage) {
-  const memory = new Map();
+  const memory = new Map(), failed = new Set();
   return {
     get(key, fallback = null) {
       try {
@@ -11,9 +13,11 @@ export function createStorage(storage) {
     },
     set(key, value) {
       memory.set(key, value);
+      failed.delete(key);
       try { if (storage?.set) storage.set(key, value); else storage?.setItem(key, value); }
-      catch { /* the choice is still kept in memory */ }
+      catch { failed.add(key); /* the choice is still kept in memory */ }
     },
+    unsaved: async () => [...failed, ...(typeof storage?.unsaved === 'function' ? await storage.unsaved() : [])],
   };
 }
 

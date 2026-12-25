@@ -13,7 +13,7 @@ import { confetti } from './confetti.js';
 import { pop } from './streak.js';
 
 const STEPS = 5;                     // answers in a lesson
-const W = 24, H = 4;                 // the bar's size, in its pixels
+const W = 20, H = 4;                 // the bar's size, in its pixels
 const TRACK = '#E5E5E5', FILL = '#58CC02', SHINE = '#89E219', GOLD = '#FFC800', GOLD_SHINE = '#FFE88A';
 const RIGHT = CHECK.map(([c, r]) => [c, r, '#58CC02']);
 const WRONG = [[-2, -2], [2, -2], [-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1], [-2, 2], [2, 2]].map(([c, r]) => [c, r, '#FF4B4B']);
@@ -93,7 +93,7 @@ export default {
       const u = Math.max(1, Math.round(s * 0.5)), at = barAt(me, u);
       for (let k = 0; k < 4; k++) fx.star(at.x + (k + 0.5) * (W / 4) * u, at.y + (H / 2) * u, 500);
       Object.assign(p, { variant: 'joy', eyes: 'center', armL: 'up', armR: 'up' });
-      confetti(me.x, me.y - 12 * s, s, 22);
+      confetti(me.x, me.y - 9 * s, s, 22);
       await happyHop(g, 2);
       await wait(600, g);
       Object.assign(p, { variant: null, armL: 'side', armR: 'side' });

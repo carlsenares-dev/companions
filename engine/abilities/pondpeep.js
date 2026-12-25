@@ -12,10 +12,10 @@ import { pond, pondRoom, walkOver, rise, sink, waterLine, waterOf, shakeDry } fr
 import { bubbles, splash } from './water.js';
 import { plainLook } from './ownlook.js';
 
-const R = 13;                       // its pond's size (its pixels either side of the middle)
+const R = 10;                       // its pond's size (its pixels either side of the middle)
 const DEEP = 2;                     // how many more of its rows go under than the pond is deep, its pixels
 const naps = new WeakMap();
-const LILY = sprite(['...P.P...', '.P.PPP.P.', 'PpPPPPPpP', '.PpPYPpP.', 'ggggggggg'].join('\n'), { P: '#FFB3D1', p: '#F06A9E', Y: '#FFE07A', g: '#2F7A34' }, -5, -5);
+const LILY = sprite(['..P.P..', 'PpPPPpP', '.PpYpP.', 'ggggggg'].join('\n'), { P: '#FFB3D1', p: '#F06A9E', Y: '#FFE07A', g: '#2F7A34' }, -4, -4);
 
 export default {
   label: 'Sleeps in a pond, only its eyes out of the water',
@@ -30,7 +30,7 @@ export default {
       const prop = pond(me, room.ledge, me.x, { r: R, look: 'pond' });
       await rise(g, prop);
       // In with a splash, and down until only its eyes show.
-      await animate(420, g, t => { me.jump = 11 * s * 4 * t * (1 - t); });
+      await animate(420, g, t => { me.jump = 9 * s * 4 * t * (1 - t); });
       me.jump = 0;
       splash(me, me.x, waterLine(prop), waterOf(prop), 1);
       const nap = { prop, lily: null, next: clockNow() + 1500, wet: false };
@@ -51,7 +51,7 @@ export default {
       me.sink = (DEEP + (Math.sin(now / 1100) > 0 ? 1 : 0)) / me.shape.bh;      // breathing slowly, up and down
       if (now > nap.next && me.alpha > 0) {
         nap.next = now + rand(900, 2200);
-        bubbles(me, me.x + rand(-4, 4) * me.s, waterLine(nap.prop) + 2 * me.s, waterOf(nap.prop), 2, 9);
+        bubbles(me, me.x + rand(-3, 3) * me.s, waterLine(nap.prop) + 2 * me.s, waterOf(nap.prop), 2, 9);
       }
     },
     async wakeUp(g) {
@@ -67,7 +67,7 @@ export default {
       me.sink = 0;
       p.variant = null;
       if (nap && props.has(nap.prop)) {
-        await animate(320, g, t => { me.jump = lerp(0, 7 * s, 4 * t * (1 - t)); });
+        await animate(320, g, t => { me.jump = lerp(0, 6 * s, 4 * t * (1 - t)); });
         me.jump = 0;
         await shakeDry(g, waterOf(nap.prop));
         await sink(g, nap.prop);

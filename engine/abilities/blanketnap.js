@@ -9,13 +9,13 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { sockColor } from './wool.js';
 
-const HALF = 11, TALL = 5;       // the blanket: half its width and its height, its pixels
+const HALF = 8, TALL = 3;        // the blanket: half its width and its height, its pixels
 const PATCH = 4, DEEP = 2;       // a patch, its pixels
 const PALE = '#FFF6E6';
 const naps = new WeakMap();
 
 function blanketProp(me) {
-  const b = { kind: 'blanket', owner: me, up: 0, breath: 0 };
+  const b = { kind: 'blanket', redraw: 'still', owner: me, up: 0, breath: 0 };
   b.drawFront = () => {
     if (me.alpha <= 0) return;
     const ctx = env.ctx, s = me.s, rows = Math.round((TALL + b.breath) * b.up), X = Math.round(me.x), Y = Math.round(me.y) - s;
@@ -39,7 +39,7 @@ function blanketProp(me) {
 export default {
   label: 'Naps under its own knitted blanket',
   sleep: {
-    zeds: me => ({ x: me.x + 7 * me.s, y: me.y - 16 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       standHere(me);
@@ -48,7 +48,7 @@ export default {
       const b = blanketProp(me);
       p.eyes = 'down';
       await animate(620, g, t => { b.up = easeOut(t); });
-      fx.star(me.x - 9 * me.s, me.y - 9 * me.s, 360);
+      fx.star(me.x - 7 * me.s, me.y - 6 * me.s, 360);
       p.eyes = 'closed';
       await wait(320, g);
     },

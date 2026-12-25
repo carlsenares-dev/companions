@@ -39,7 +39,7 @@ export default {
       const t0 = clockNow(), comes = [];
       for (let k = 0, t = t0 + 900; k < slots.length; k++, t += rand(1300, 2400)) comes.push(t);
       const nap = { leaveAt: Infinity };
-      nap.prop = { kind: 'queue', owner: me, draw(now) {
+      nap.prop = { kind: 'queue', redraw: now => me.sleeping && now > (comes.at(-1) ?? 0) + COME + 700 && 'calm', owner: me, draw(now) {
         const ctx = env.ctx, base = ctx.globalAlpha;
         slots.forEach((off, k) => {
           const age = now - comes[k];
@@ -57,7 +57,7 @@ export default {
     },
     // It breathes, a row down and up.
     sleeping(me, now) { squish(me, Math.sin(now / 1500) > 0.2 ? 0 : 1); },
-    zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 10 * me.s) + me.s }),
+    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 8 * me.s) + me.s }),
     async wakeUp(g) {
       const me = g.me, nap = naps.get(me);
       naps.delete(me);

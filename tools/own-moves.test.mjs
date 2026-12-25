@@ -6,11 +6,22 @@ import { live, WINDOW } from './lib/live.mjs';
 import * as fx from '../engine/particles.js';
 import { ability } from '../engine/abilities.js';
 import { props } from '../engine/stage.js';
-import { arrive } from '../engine/travel.js';
+import { arrive, baseOf, travelTo } from '../engine/travel.js';
+import { FLOOR } from '../engine/world.js';
+import { env } from '../engine/core.js';
 import { airSpot } from '../engine/wander.js';
 import { sleep } from '../engine/acts.js';
 import { worriesOf } from '../engine/abilities/worries.js';
 import { lateHello } from '../engine/abilities/latereply.js';
+import { saved } from '../engine/abilities/savepoint.js';
+import { courting } from '../engine/abilities/cooing.js';
+import { breadLine } from '../engine/abilities/crumbs.js';
+import { lookingFor } from '../engine/abilities/findpip.js';
+import { wideOf } from '../engine/abilities/dolls.js';
+import { gently } from '../engine/abilities/gentlefive.js';
+import { hello } from '../engine/abilities/nicetomeetyou.js';
+import { load, savedSpot } from '../engine/abilities/diskparts.js';
+import { lineProp, mapWay } from '../engine/abilities/metroline.js';
 
 // The screen gets lower than Corner is, in the middle of a drift: no room up or down any more.
 test('Corner drifting on a screen that gets lower than it is switches off and on somewhere it fits', async () => {
@@ -21,7 +32,7 @@ test('Corner drifting on a screen that gets lower than it is switches off and on
     world.runtime.commands.run(me, g => ability('cornerdrift').idle(g));
     await world.until(() => me.moving, 4000);
     await world.play(1500);
-    Object.assign(world.screen, { width: 850, height: 90 });
+    Object.assign(world.screen, { width: 850, height: 70 });
     let most = 0;
     const busy = await world.until(() => { most = Math.max(most, fx.count()); return me.idle; }, 40000);
     assert.ok(busy < 4000, `it was stuck for ${busy} ms`);
@@ -137,4 +148,100 @@ test('Lag, switched off and on again, has no old answer left to give', async () 
     assert.equal(said, 0);
     assert.deepEqual(world.errors, []);
   } finally { await world.close(); }
+});
+
+// Bit is a third as big as the other one, or three times as big, in the middle of a window and at its end.
+test('those who come over stand beside a friend of any size, not over it', async () => {
+  for (const [id, meeting] of [['floppy', saved], ['pigeon', courting], ['pigeon', breadLine], ['matryoshka', lookingFor], ['mantis-shrimp', gently], ['goldfish', hello]]) for (const size of [2, -2]) for (const x of [800, 1440]) {
+    const world = await live([id, 'bit'], { size: 4, seed: 'sizes' });
+    try {
+      const me = world.me(id), bit = world.me('bit'), case_ = `${id} (${meeting.name}) at ${me.s + size}, Bit at ${bit.s - size}, ${x}`;
+      me.size = size; bit.size = -size;
+      await world.play(1500);
+      world.place(id, 'window', x - 100 * (4 + size)); world.place('bit', 'window', x);
+      assert.deepEqual([me.s, bit.s], [4 + size, 4 - size]);
+      world.runtime.commands.runPair(me, bit, (g, gF) => meeting([g, gF]));
+      await world.until(() => me.moving, 8000);
+      await world.until(() => !me.moving, 30000);
+      await world.play(600);                                    // (some turn to their side view, which is wider)
+      const over = Math.min(me.bbox.r, bit.bbox.r) - Math.max(me.bbox.l, bit.bbox.l);
+      assert.ok(!me.idle && over <= 0, `${case_}: they stand over each other by ${over} pixels`);
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+// Its small dolls get out before it leaves, and stand there until it's over there.
+test('nobody of Matryoshka is left standing beside the window it leaves', async () => {
+  const narrow = { id: 'narrow', kind: 'edge', x1: 600, x2: 720, y: 300 };
+  for (const [from, x, to] of [['window', 150, 900], ['window', 1450, 900], ['window', 1450, 1560], ['narrow', 632, 900], ['narrow', 690, 400]]) {
+    const world = await live(['matryoshka'], { surfaces: [WINDOW, narrow], seed: 'goes first' });
+    try {
+      await world.play(1500);
+      world.place('matryoshka', from, x);
+      const me = world.me('matryoshka'), { x1, x2, y } = from === 'narrow' ? narrow : WINDOW;
+      world.runtime.commands.run(me, g => travelTo({ ledge: FLOOR, dx: to }, g, 'leapin'));
+      let seen = 0;
+      const last = [];
+      const over = () => {
+        const set = [...props].find(p => p.kind === 'dolls');
+        for (const i of set ? [1, 2, 3] : []) {
+          const q = set.list[i], X = me.x + q.x * me.s, wide = wideOf(i), left = X - Math.floor(wide / 2) * me.s, still = Math.abs(X - last[i]) < 0.1;
+          last[i] = X;
+          if (!still || q.home || q.behind !== null || Math.abs(me.y - me.jump + q.y * me.s - y) > 0.5) continue;
+          seen++;
+          assert.ok(left >= x1 - 0.5 && left + wide * me.s <= x2 + 0.5, `from ${x} on the ${from} one: doll ${i} stands at ${Math.round(left)} to ${Math.round(left + wide * me.s)}, and it goes from ${x1} to ${x2}`);
+        }
+        return me.idle;
+      };
+      await world.until(over, 20000);
+      assert.ok(seen > 60, `the small ones were seen standing ${seen} times`);
+      assert.deepEqual([baseOf(me.anchor).id, world.errors], ['floor', []]);
+    } finally { await world.close(); }
+  }
+});
+
+test('whoever Clack loads can be grabbed where most of them shows', async () => {
+  for (const line of [2, 6]) {
+    const world = await live(['floppy', 'bit'], { seed: 'load' });
+    try {
+      await world.play(1500);
+      world.place('floppy', 'window', 400); world.place('bit', 'window', 700);
+      await world.play(100);
+      const me = world.me('floppy'), bit = world.me('bit'), spot = savedSpot(bit);
+      world.place('bit', 'window', 900);
+      await world.play(100);
+      let at = 0;
+      world.runtime.commands.runPair(me, bit, g => load(g, bit, spot, { each: n => { at = n; } }));
+      await world.until(() => at === line, 4000);
+      await world.play(50);
+      const middle = (bit.bbox.l + bit.bbox.r) / 2, shows = line === 2 ? 900 : 700;
+      assert.ok(Math.abs(middle - shows) < 10, `at line ${line} of 8 it's grabbed at ${middle}, and shows at ${shows}`);
+      world.pickUp('bit')();
+      await world.until(() => me.idle && bit.idle, 20000);
+      assert.deepEqual([!!bit.tint, baseOf(bit.anchor).id, world.errors], [false, 'window', []]);
+    } finally { await world.close(); }
+  }
+});
+
+test('Coo\'s metro line is worked out again only when an end of it has moved, and drawn as if it were every time', async () => {
+  const s = 3, a = { x: 10.4, y: 700 }, keep = env.ctx;
+  let way = mapWay(a, { x: 1500.7, y: 320 }), asked = 0, drawn = [];
+  const line = lineProp(null, () => ({ ...way, at: u => { asked++; return way.at(u); } }), '#E5484D', s);
+  env.ctx = { fillRect: (...box) => { drawn.push(box.join()); } };
+  try {
+    for (const [from, to, end] of [[0, 0], [0, 0.31], [0, 1], [0.0004, 1], [0.4567, 1], [0.5, 1, { x: 1500.7, y: 330 }], [0.99, 1], [1, 1]]) {
+      if (end) way = mapWay(a, end);
+      const n = Math.ceil(way.length / (s * 0.5)), expected = new Set();
+      for (let i = Math.floor(from * n); i <= to * n; i++) {
+        const p = way.at(i / n);
+        expected.add([Math.round(a.x + Math.round((p.x - a.x) / s) * s), Math.round(a.y + (Math.round((p.y - a.y) / s) - 2) * s), 2 * s, 2 * s].join());
+      }
+      asked = 0; drawn = [];
+      Object.assign(line, { from, to });
+      line.draw();
+      assert.deepEqual(drawn, [...expected], `from ${from} to ${to}`);
+      if (to && !end) assert.ok(asked < 10, `from ${from} to ${to}: ${asked} points of it looked up`);
+    }
+  } finally { env.ctx = keep; props.delete(line); }
 });

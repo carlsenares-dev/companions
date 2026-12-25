@@ -45,25 +45,26 @@ export function birdVisit(me, perch, { delay = 0, stay = 4000, kind = pick(Objec
     const t = now - t0, s = me.s;
     if (t < 0) return;
     const at = perch();
+    if (at && leaveAt === null) o.left = { ...at };   // (where it flies in to, and off from, once that is gone)
     if (!start) start = at ? { x: at.x + from * 36 * s, y: at.y - 26 * s } : null;
     if (!start) { done(); return; }
-    if (leaveAt === null && (t > IN + stay || (!at && t > IN))) leaveAt = t;
+    if (leaveAt === null && (t > IN + stay || (!at && t >= IN))) leaveAt = t;
     const flap = Math.floor(now / BEAT) % 2 ? 'up' : 'down';
     let look = 'sit';
     if (t < IN) {                                   // flying in, slowing as it lands
-      const k = easeInOut(t / IN), q = at || o.left || start;
+      const k = easeInOut(t / IN), q = at || o.left;
       o.x = lerp(start.x, q.x, k); o.y = lerp(start.y, q.y, k) - Math.sin(Math.PI * k) * 6 * s;
       o.dir = -from; look = t < IN - 120 ? flap : 'sit';
     } else if (leaveAt === null) {                  // sitting there, doing a little something now and then
       const seg = Math.floor((t - IN) / 650), r = hash(seed, seg, 3), u = ((t - IN) % 650) / 650;
-      o.x = at.x; o.y = at.y; o.left = { ...at };
+      o.x = at.x; o.y = at.y;
       if (r < 0.22) o.y -= Math.sin(Math.PI * Math.min(1, u * 2.5)) * 1.5 * s;   // a hop
       else if (r < 0.4 && seg !== o.seg) o.dir = -o.dir;                         // it turns round
       else if (r < 0.58 && u < 0.4) look = 'peck';
       else if (r < 0.75 && seg !== o.seg) chirp(o, colors, s);
       o.seg = seg;
     } else {                                        // and off it goes, up and away
-      const k = Math.min(1, (t - leaveAt) / OUT), q = o.left || start;
+      const k = Math.min(1, (t - leaveAt) / OUT), q = o.left;
       o.dir = from; look = flap;
       o.x = q.x + from * 40 * s * k * k; o.y = q.y - 34 * s * k;
       o.alpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;

@@ -12,22 +12,22 @@ import { shove } from './weapons.js';
 import { knockFlying } from './knockback.js';
 
 const SNAPS = 3;
-const JAWS = 9;                  // how far in front of its middle its jaws close, its pixels
+const JAWS = 7;                  // how far in front of its middle its jaws close, its pixels
 
-const clack = (me, side) => fx.burst(me.x + side * JAWS * me.s, me.y - 7 * me.s, me.s, ['#FFFFFF', paperOf(me)[0]], 4, 7, 0, 200);
+const clack = (me, side) => fx.burst(me.x + side * JAWS * me.s, me.y - 6 * me.s, me.s, ['#FFFFFF', paperOf(me)[0]], 4, 7, 0, 200);
 
 export default {
   label: 'Snaps at pests as a paper fortune teller',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, side = Math.sign(mite.x - me.x) || 1, was = shapeOf(me);
-    const open = { x: 11 * s + (mite.foe ? 3 : 0) * s };          // how far off it the jaws stop
+    const open = { x: 9 * s + (mite.foe ? 3 : 0) * s };          // how far off it the jaws stop
     try {
       p.eyes = side > 0 ? 'right' : 'left';
       await foldTeller(g, 'snap', { ms: mite.foe ? 60 : 100 });
       setShape(me, 'normal', 'side', side);
       snapShape(me);
       await wait(120, g);
-      if (!mite.foe) await miteTo(g, mite, me.x + side * 26 * s, 260);
+      if (!mite.foe) await miteTo(g, mite, me.x + side * 22 * s, 260);
       for (let k = 0; k < SNAPS; k++) {
         // Wide open, a spring forward, and shut.
         const last = k === SNAPS - 1, left = SNAPS - k, from = me.x;
@@ -44,7 +44,7 @@ export default {
       if (!mite.foe) {
         mite.ledge = null;
         for (let k = 0; k < 4; k++) {
-          mite.x = me.x + side * JAWS * s; mite.y = me.y - (k % 2 ? 9 : 4) * s;
+          mite.x = me.x + side * JAWS * s; mite.y = me.y - (k % 2 ? 7.5 : 3.5) * s;
           p.variant = k % 2 ? 'gape' : 'snap';
           me.rot = side * (k % 2 ? -0.1 : 0.06);
           clack(me, side);

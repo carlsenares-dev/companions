@@ -4,6 +4,7 @@
 
 import { env } from '../core.js';
 import { drawCompanion, pointOf } from '../companion.js';
+import { keeps } from '../lost.js';
 
 // Its colors in the skin it wears: the dark of it, its soft edge and its eyes.
 export const darkOf = (me, now) => me.look.color('@S', 0, 0, now);
@@ -41,6 +42,7 @@ export function eyeSpots(who) {
 // ---------- outlines ----------
 const sheet = document.createElement('canvas'), sheetCtx = sheet.getContext('2d');
 const edge = document.createElement('canvas'), edgeCtx = edge.getContext('2d');
+keeps(() => { sheet.width = edge.width = 0; });
 
 // Draws paint(ctx) (around (0, 0): its feet, `w` to either side, `up` above and `down` below) all
 // in the dark of the shadow with a soft edge, its feet at (x, y). `sunk`: how far it's still in the

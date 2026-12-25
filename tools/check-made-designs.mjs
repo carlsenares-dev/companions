@@ -5,18 +5,17 @@
 // WebKit needs macOS with Xcode's tools, Chrome is found in its usual places or in CHROME. An engine
 // that isn't on this computer is skipped. Nothing shows on the screen.
 import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 120000, run = promisify(execFile);
 const PAGE = '/tools/webkit/made-designs.html', SCRIPT = '/tools/webkit/made-designs.js';
-const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(path => path && existsSync(path));
+const CHROME = browserHere();
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
 let handIn;
 const fromChrome = new Promise(done => { handIn = done; });
@@ -42,7 +41,7 @@ const ENGINES = {
     return (await run(join(work, 'page'), [page, join(root, SCRIPT)], { timeout: LIMIT })).stdout;
   }),
   Chrome: CHROME && (async work => {
-    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
       '--window-size=1040,840', `${page}?run=${SCRIPT}`], { stdio: 'ignore' });
     const closed = new Promise(done => { child.on('close', done); child.on('error', done); });

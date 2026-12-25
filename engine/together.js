@@ -11,13 +11,15 @@ import { surfaceBelow, FLOOR, floorY, castleLeft, floorRest, floorStretches, res
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { can } from './catalog.js';
+import { inTurn } from './arms.js';
 import { hooks, happyHop, goNear, standHere, unfold, fold } from './acts.js';
+import { asOne } from './pointer.js';
 
 // A smooth up-and-down over one beat (0 at the start and end of the beat, 1 in the middle).
 const hump = f => Math.sin(Math.PI * clamp((f - 0.1) / 0.8, 0, 1));
 
 // ---------- file basketball ----------
-// The thrower (Clawd) shoots files at the catcher (the File Explorer) from wherever they both
+// The thrower (Clawd) shoots files at the catcher (Foldi) from wherever they both
 // are: across a window, up onto a toolbar, down from a title bar. The catcher opens up and runs
 // to where the file will come down, with a dive at the end if it's close. It doesn't always make
 // it: a missed file bounces off the rim or drops onto whatever is below.
@@ -41,7 +43,8 @@ async function walkTo(ledge, x, g) {
   else me.moving = false;
 }
 
-export async function basketball(gA, gB) {
+export const basketball = (gA, gB) => asOne(game)([gA, gB]);       // (over for both as soon as one is called away)
+async function game([gA, gB]) {
   const A = gA.me, B = gB.me, s = env.S;
   standHere(A); standHere(B);
   if (Math.hypot(B.x - A.x, B.y - A.y) < 20 * s) { await goNear(gB); standHere(B); }   // too close to throw
@@ -57,19 +60,17 @@ export async function basketball(gA, gB) {
   const shots = 3 + Math.floor(rand(0, 3));
   let made = 0;
   for (let k = 0; k < shots; k++) {
-    if (!isCurrent(gB)) return;                           // picked up, or busy with something else: no catcher, no game
     face();
     if (await shoot(gA, gB)) made++;
     await wait(rand(300, 600), gA);
     // Now and then the catcher moves somewhere else, so the next shot is a new one.
-    if (k < shots - 1 && isCurrent(gB) && chance(0.3)) {
+    if (k < shots - 1 && chance(0.3)) {
       B.pose.variant = null;
       await goNear(gB);
       standHere(B);
       B.pose.variant = 'open';
     }
   }
-  if (!isCurrent(gB)) return;
   // The end: both cheer, more if most went in.
   B.pose.variant = null;
   const hearts = made >= shots - 1 ? 6 : 3;
@@ -84,7 +85,6 @@ async function shoot(gA, gB) {
   // Take a file and dribble it once.
   Object.assign(A.pose, { holdArm: arm, hold: 'file', [key]: 'hold' });
   await wait(300, gA);
-  if (!isCurrent(gB)) return false;
   const hand = () => { const h = A.rig?.hand[arm] || [dir * 8, -3]; return { x: A.x + (h[0] + 0.5) * A.s, y: A.y + h[1] * A.s }; };
   const h0 = hand();
   const file = { kind: 'file', owner: A, x: h0.x, y: h0.y, s, rot: 0 };
@@ -321,8 +321,7 @@ const MOVES = {
     me.pose.armL = me.pose.armR = b.n % 2 ? 'up' : 'side';
   },
   wave(me, b) {                         // arms up in turn, a dip on every beat
-    me.pose.armL = b.n % 2 ? 'up' : 'side';
-    me.pose.armR = b.n % 2 ? 'side' : 'up';
+    Object.assign(me.pose, inTurn((me.look.design || me.design).body, b.n % 2 === 1));
     me.bob = b.f < 0.25 ? Math.max(1, Math.round(me.s * 0.6)) : 0;
   },
   sway(me, b) {                         // arms up, feet apart, swaying side to side
@@ -334,8 +333,7 @@ const MOVES = {
     // A dancer can lose its place mid-party (its window goes away): then it only steps in place.
     if (me.anchor && st.baseDx !== undefined) me.anchor.dx = st.baseDx + 3 * me.s * Math.sin(Math.PI * (b.n + b.f) / 2);
     me.pose.legs = b.f < 0.5 ? 'walkB' : 'walkA';
-    me.pose.armL = b.n % 2 ? 'up' : 'side';
-    me.pose.armR = b.n % 2 ? 'side' : 'up';
+    Object.assign(me.pose, inTurn((me.look.design || me.design).body, b.n % 2 === 1));
   },
   turn(me, b, on) {                     // front, turned right, front, turned left
     if (on) {
@@ -369,8 +367,7 @@ const MOVES = {
   pulse(me, b) {                        // its "pulse" look on every beat (Spotify's sound waves swelling), a dip and a fist pump
     me.pose.variant = b.f < 0.35 ? 'pulse' : null;
     me.bob = b.f < 0.25 ? Math.max(1, Math.round(me.s * 0.6)) : 0;
-    me.pose.armL = b.n % 2 ? 'up' : 'side';
-    me.pose.armR = b.n % 2 ? 'side' : 'up';
+    Object.assign(me.pose, inTurn((me.look.design || me.design).body, b.n % 2 === 1));
   },
 };
 

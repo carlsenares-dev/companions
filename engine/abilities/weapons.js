@@ -70,7 +70,7 @@ export function along(me, from, angle, len) {
 // leaning on something): at (x, y) its handle, turned `angle`. draw: behind the companions, or
 // in front of them with front: true.
 export function itemProp(me, name, { x, y, angle = 0, front = false }) {
-  const prop = { kind: 'item', owner: me, x, y, angle, alpha: 1, s: me.s, px: itemPx(me, name) };
+  const prop = { kind: 'item', redraw: 'still', owner: me, x, y, angle, alpha: 1, s: me.s, px: itemPx(me, name) };
   const draw = now => drawTurned(prop.px, prop.x, prop.y, prop.s, prop.angle, me.look, now);
   if (front) prop.drawFront = draw; else prop.draw = draw;
   props.add(prop);
@@ -79,16 +79,18 @@ export function itemProp(me, name, { x, y, angle = 0, front = false }) {
 
 // A quick move along the surface it stands on, to x over ms (a lunge, a charge, a leap at
 // something that moves: x can be a function, read every frame), its spot moving with it. fn(t)
-// runs alongside. Standing on nothing, it only runs fn.
+// runs alongside. Standing on nothing, it only runs fn. A number is a place on its surface, and goes along when that is
+// moved; once it stands on another one (the host has put it there), only fn runs.
 export async function shove(g, x, ms, ease = t => t, fn = () => {}) {
-  const me = g.me, a = me.anchor, base = a && a.rest === 'stand' ? baseOf(a) : null, goal = typeof x === 'function' ? x : () => x;
-  const x0 = me.x, to = q => (q ? clamp(goal(), q.x1 + 6 * me.s, q.x2 - 6 * me.s) : x0);
+  const me = g.me, a = me.anchor, base = a && a.rest === 'stand' ? baseOf(a) : null, q0 = base?.geom(), x0 = me.x;
+  const off = q => (q && q0 ? q.x1 - q0.x1 : 0), goal = q => (typeof x === 'function' ? x() : x + off(q));
+  const to = q => (q ? clamp(goal(q), q.x1 + 6 * me.s, q.x2 - 6 * me.s) : x0), left = () => base && me.anchor && baseOf(me.anchor) !== base;
   me.moving = true;
   try {
-    await animate(ms, g, t => { const q = base?.geom(); me.x = lerp(x0, to(q), ease(t)); if (q) me.y = q.y; fn(t); });
+    await animate(ms, g, t => { const q = base?.geom(); if (!left()) { me.x = lerp(x0 + off(q), to(q), ease(t)); if (q) me.y = q.y; } fn(t); });
   } finally { me.moving = false; }
   const q = base?.geom();
-  if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  if (q && me.anchor && !left()) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
 }
 
 // The surface a pest is on (its ledge), or in a duel the one the other companion stands on (its
@@ -117,14 +119,16 @@ export function onSurface(me, x) {
 // hand's side when positive), facing you: up it goes, and down, a puff of dust. Its hand is empty
 // until pullSpear. Returns the spear stuck in the ground (a prop), or null if it carries none.
 const DUST = ['#EDE7DF', '#D8CFC2'];
-const SINK = 2;                  // how deep it goes into the ground, its pixels
+const SINK = 1;                  // how deep it goes into the ground, its pixels
 export async function plantSpear(g, at = 9) {
   const me = g.me, p = me.pose, s = me.s, name = weaponOf(me);
-  if (!itemPx(me, name).length) return null;
+  const px = itemPx(me, name);
+  if (!px.length) return null;
   p.armR = 'up';
   await wait(260, g);
   Object.assign(p, { grip: EMPTY, armR: 'hold' });
-  const handle = me.y - (5.5 - SINK) * s, x = onSurface(me, me.x + at * s);   // its handle, with its butt that deep in the ground
+  const below = Math.max(...px.map(([, r]) => r)) + 0.5;                      // from its handle to its butt
+  const handle = me.y - (below - SINK) * s, x = onSurface(me, me.x + at * s);   // its handle, with its butt that deep in the ground
   const stuck = itemProp(me, name, { x, y: handle - 8 * s, angle: 0.06 });
   await animate(120, g, t => { stuck.y = handle - 8 * s * (1 - easeOut(t)); });
   fx.burst(x, me.y, s, DUST, 6, 5, 10, 300);

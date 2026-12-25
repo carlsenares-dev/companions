@@ -1,0 +1,86 @@
+// The giant of the player skins (engine/abilities/playergiant.js): node --test tools/playergiant.test.mjs
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { testDesign } from './skin/test-design.mjs';
+
+// Canvases that draw nothing (the engine makes some as it loads).
+const context = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: context }) };
+globalThis.window = { devicePixelRatio: 1 };
+let now = 1000;
+performance.now = () => now;
+
+const { env } = await import('../engine/core.js'), { initWorld, FLOOR } = await import('../engine/world.js'), { props } = await import('../engine/stage.js');
+const { makeCompanion } = await import('../engine/companion.js');
+const { stageFor } = await import('../engine/abilities/playergiant.js'), { takeApart, giantOf } = await import('../engine/abilities/playergiantbody.js');
+
+const S = 4, skin = testDesign('gardener');
+function screen(w, h, windows = []) {
+  env.ctx = context(); Object.assign(env, { S, W: w * S, H: h * S });
+  const edges = windows.map((q, i) => ({ id: `w${i}`, ownerId: `win:${i}`, kind: 'edge', x1: q.x1 * S, x2: q.x2 * S, y: q.y * S }));
+  initWorld({ snapshot: () => ({ surfaces: edges, occluders: edges.map((q, i) => ({ id: q.ownerId, l: q.x1, r: q.x2, t: q.y, b: (windows[i].bottom ?? h) * S, z: i + 1 })),
+    floor: { y: h * S - 6, x1: 0, x2: w * S }, viewport: { width: env.W, height: env.H } }) });
+}
+function builder(x) {
+  const me = makeCompanion(skin, S);
+  Object.assign(me, { x: x * S, y: env.H - 6, anchor: { ledge: FLOOR, dx: x * S, rest: 'stand' } });
+  return me;
+}
+// What it takes up, standing and as it falls: [left, right] on screen.
+const span = (stage, made) => { const x = stage.ledge.geom().x1 + stage.dx, back = made.half * stage.u, over = made.tall * stage.u; return stage.dir > 0 ? [x - back, x + over] : [x - over, x + back]; };
+
+test('it fits on the screen, standing and fallen over, wherever its builder stands', () => {
+  for (const [w, h] of [[400, 260], [260, 170], [170, 120]]) for (let x = 10; x < w; x += 20) {
+    screen(w, h);
+    const me = builder(x), made = takeApart(me), stage = stageFor(me, made);
+    assert.ok(stage, `${w} by ${h}: a stage at ${x}`);
+    const [l, r] = span(stage, made);
+    assert.ok(l >= 0 && r <= env.W, `${w} by ${h}, at ${x}: from ${l} to ${r}`);
+    assert.ok(made.tall * stage.u < env.H, 'under the top of the screen');
+  }
+});
+
+test('no room, no giant; in a duel there always is one', () => {
+  screen(60, 60);
+  const me = builder(30), made = takeApart(me);
+  assert.equal(stageFor(me, made), null);
+  assert.ok(stageFor(me, made, { x: 45 * S }).u >= 1);
+});
+
+test('never where a window is in front of the floor', () => {
+  screen(400, 260, [{ x1: 0, x2: 230, y: 20 }]);
+  const me = builder(245), made = takeApart(me), stage = stageFor(me, made);
+  assert.ok(stage);
+  assert.ok(span(stage, made)[0] >= 230 * S, 'beside the window');
+});
+
+test('let go at any moment, it is gone soon and leaves nothing behind', () => {
+  for (const cut of [50, 700, 1900, 2600, 4200]) {
+    screen(400, 260); props.clear();
+    const me = builder(200), made = takeApart(me), stage = stageFor(me, made), t0 = now;
+    const giant = giantOf(me, () => ({ x: stage.dx, y: env.H - 6 }), stage.u, stage.dir, made);
+    const until = t => { while (now - t0 < t) { now += 16; for (const p of [...props]) p.draw?.(now); for (const p of [...props]) p.drawFront?.(now); } };
+    until(Math.min(cut, 2300));
+    if (cut > 2300) { assert.ok(giant.built()); giant.crumble(stage.dir * 62, () => [0, env.W]); until(cut); }
+    assert.equal(props.size, 1, `at ${cut}: it is there`);
+    giant.letGo();
+    until(cut + 4000);
+    assert.equal(props.size, 0, `let go at ${cut}`);
+  }
+});
+
+test('its canvases stay small, however big it is and however sharp the screen', () => {
+  const made = [], real = document.createElement;
+  document.createElement = () => { const c = real(); made.push(c); return c; };
+  window.devicePixelRatio = 3;
+  try {
+    screen(400, 260); props.clear();
+    const me = Object.assign(builder(200), { s: 10 }), body = takeApart(me);
+    const giant = giantOf(me, () => ({ x: 800, y: env.H - 6 }), 10, 1, body);
+    for (let k = 0; k < 200; k++) { now += 16; for (const p of [...props]) p.draw?.(now); }
+    giant.crumble(62, () => [0, env.W]);
+  } finally { document.createElement = real; window.devicePixelRatio = 1; }
+  const largest = Math.max(...made.map(c => c.width * c.height)), all = made.reduce((sum, c) => sum + c.width * c.height, 0);
+  assert.ok(largest < 3.1e6 && all < 16e6, `the largest has ${Math.round(largest / 1e6)} million pixels, all of them ${Math.round(all / 1e6)}`);
+});

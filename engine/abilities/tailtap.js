@@ -14,13 +14,13 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { drawTurned } from './weapons.js';
 
 const AGAIN = 3 * 60000;         // at most once in this long (ms), at normal activity
 
 // The tip of the tail, pointing up, its bottom middle at (0, 0).
-const TIP = ['..VV..', '.VVVV.', 'VVVVVV', 'TTVVTT', 'TTTTTT', 'TTTTTT', 'tTTTTT', '.tTTT.'];
+const TIP = ['..V..', '.VVV.', 'VVVVV', 'TVVVT', 'TTTTT', 'tTTTT', '.tTT.'];
 
 // Its tail reaching along behind the friend: tail = { out (0..1, how far), tap (0..1: leaning in on
 // their shoulder) }. Drawn behind everyone.
@@ -29,13 +29,13 @@ function tailProp(me, o, side) {
     if (tail.out <= 0) return;
     const s = me.s, ctx = env.ctx, color = k => me.look.color('@' + k, 0, 0, now), half = o.shapes.normal.bw / 2 * o.s;
     // Along the ground, a hand's breadth up, from its back to past the friend's far side.
-    const x0 = me.x + side * 5 * s, x1 = o.x + side * (half + 4 * s), x = lerp(x0, x1, tail.out), y = me.y - 6 * s;
+    const x0 = me.x + side * 4 * s, x1 = o.x + side * (half + 4 * s), x = lerp(x0, x1, tail.out), y = me.y - 5 * s;
     const l = Math.min(x0, x), w = Math.abs(x - x0);
-    ctx.fillStyle = color('T'); ctx.fillRect(Math.round(l), Math.round(y), Math.round(w), 4 * s);
-    ctx.fillStyle = color('t'); ctx.fillRect(Math.round(l), Math.round(y + 3 * s), Math.round(w), s);
+    ctx.fillStyle = color('T'); ctx.fillRect(Math.round(l), Math.round(y), Math.round(w), 3 * s);
+    ctx.fillStyle = color('t'); ctx.fillRect(Math.round(l), Math.round(y + 2 * s), Math.round(w), s);
     // Up at the end, the white tip.
-    const px = TIP.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 3, r - TIP.length + 1, color(ch)]])));
-    drawTurned(px, x, y + 3 * s, s, side * lerp(0.75, -0.5, tail.tap) * (tail.out < 1 ? 1.6 : 1), null, now);
+    const px = TIP.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - TIP.length + 1, color(ch)]])));
+    drawTurned(px, x, y + 2 * s, s, side * lerp(0.75, -0.5, tail.tap) * (tail.out < 1 ? 1.6 : 1), null, now);
   } };
   props.add(tail);
   return tail;
@@ -90,7 +90,7 @@ export async function tailtap(gX, gF) {
     const laugh = say(gX, 'Hee hee!', 900);
     laugh.catch(() => {});
     await Promise.all([happyHop(gX, 2), happyHop(gF, 2)]);
-    fx.heart((X.x + F.x) / 2, Math.min(X.y, F.y) - 17 * s, s);
+    fx.heart((X.x + F.x) / 2, Math.min(X.y, F.y) - 15 * s, s);
     await laugh;
   } finally {
     props.delete(tail);
@@ -127,7 +127,7 @@ export default {
     const me = g.me, due = !me.idle || clockNow() - (me.tappedAt ?? -Infinity) > AGAIN * gatherings().wait;
     // Now and then (less often, or never, as the screen's pace for getting together says); asked to, always.
     const friend = due && !me.evil ? cast.filter(o => free(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(([gX, gF]) => tailtap(gX, gF)))) { me.tappedAt = clockNow(); return; }
+    if (friend && hooks.playWith?.(me, [friend], ([gX, gF]) => tailtap(gX, gF))) { me.tappedAt = clockNow(); return; }
     await shy(g);
   },
 };

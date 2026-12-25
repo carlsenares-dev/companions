@@ -33,7 +33,7 @@ function placeBeside(me, o) {
   const on = baseOf(o.anchor), bed = on.kind === 'bed' || on.kind === 'chair', base = bed ? FLOOR : on, q = base.geom(), s = me.s;
   if (!q || q.at) return null;
   const off = (bed ? BED * o.s : o.shape.bw / 2 * o.s) + (me.shapes.side.bw / 2 + 2) * s;
-  const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s, side = Math.sign(me.x - o.x) || 1;
+  const lo = q.x1 + 8 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 8 * s, side = Math.sign(me.x - o.x) || 1;
   for (const d of [side, -side]) {
     const x = o.x + d * off;
     if (x < lo || x > hi || !visibleOn(base, x, q.y, s)) continue;
@@ -136,14 +136,14 @@ export async function sleepWell([g, gF]) {
 // Alone: a stray nightmare drifts by, looking for a sleeper, and finds the Baku.
 async function stray(g) {
   const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1;
-  const at = { x: me.x + dir * 34 * s, y: me.y - 19 * s, u: 0 };
+  const at = { x: me.x + dir * 34 * s, y: me.y - 16 * s, u: 0 };
   let cloud = null;
   try {
     setShape(me, 'normal', 'front');
     cloud = dreamProp(me, { at: () => ({ x: at.x, y: at.y + Math.sin(clockNow() / 330) * s }), mood: 'bad', size: 0.62,
       scene: ({ x, y, s: S, now, k, pull }) => { if (pull < 0.4) drawShadow(x, y + 3.6 * S, Math.max(1, Math.round(S * 0.5)), now, { face: -dir, size: k * (1 - pull * 1.8) }); } });
     const from = at.x;
-    await animate(1700, g, t => { at.x = lerp(from, me.x + dir * 19 * s, easeInOut(t)); cloud.k = Math.min(1, t * 2.4); if (t > 0.35) p.eyes = dir > 0 ? 'right' : 'left'; });
+    await animate(1700, g, t => { at.x = lerp(from, me.x + dir * 17 * s, easeInOut(t)); cloud.k = Math.min(1, t * 2.4); if (t > 0.35) p.eyes = dir > 0 ? 'right' : 'left'; });
     setShape(me, 'side', 'side', dir);
     p.eyes = 'up';
     await wait(620, g);
@@ -178,7 +178,7 @@ export default {
         return;
       }
       const friend = chance(me.idle ? 0.5 : 1) && cast.filter(c => free(me, c) && Math.abs(c.y - me.y) < 60 * me.s).sort(near)[0];
-      if (friend && placeBeside(me, friend) && hooks.playWith?.(me, [friend], sleepWell)) { me.dreamsAt = clockNow(); return; }   // together from here
+      if (friend && placeBeside(me, friend) && hooks.playWith?.(me, [friend], sleepWell, { alone: true })) { me.dreamsAt = clockNow(); return; }   // together from here
     }
     await stray(g);
   },

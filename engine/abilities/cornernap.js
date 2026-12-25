@@ -5,7 +5,8 @@
 // it breathes, a little fainter and a little stronger. Waking, it comes back solid.
 
 import { animate } from '../core.js';
-import { cast, aboveHead, insideMargin, spotScale, spotPoint } from '../companion.js';
+import { aboveHead, bodyAt, insideMargin, spotScale } from '../companion.js';
+import { freeBeside } from '../apart.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, floorRest, floorStretches, visibleOn } from '../world.js';
 
@@ -27,19 +28,13 @@ export function cornerOf(me) {
   }
   if (hi < lo) return null;
   // The nearer end, or the other one when someone's there already (not too far off).
-  const ends = me.x - lo < hi - me.x ? [lo, hi] : [hi, lo];
+  const ends = me.x - lo < hi - me.x ? [lo, hi] : [hi, lo], free = freeBeside(me), body = bodyAt(me, 0, geo.y, s);
   for (const x of ends) {
     if (Math.abs(x - me.x) < NEAR * s) return null;                // it's in its corner already
-    if (Math.abs(x - me.x) > FAR * s || taken(me, x, geo.y) || !visibleOn(base, x, geo.y, s)) continue;
+    if (Math.abs(x - me.x) > FAR * s || !free(x, x, geo.y, s, body).length || !visibleOn(base, x, geo.y, s)) continue;
     return { ledge: base, dx: x - geo.x1, rest: 'stand' };
   }
   return null;
-}
-
-// Is another companion there, or on its way there?
-function taken(me, x, y) {
-  const near = q => q && Math.hypot(q.x - x, q.y - y) < 20 * me.s;
-  return cast.some(o => o !== me && o.alpha > 0 && (near(o) || near(o.dest && spotPoint(o, o.dest))));
 }
 
 export default {

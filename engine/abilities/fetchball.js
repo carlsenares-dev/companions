@@ -8,11 +8,12 @@
 //
 // With the person's pointer (pointer.js): it brings the ball to the pointer, puts it down, sits
 // and looks up. A little nudge of the pointer throws it, and it fetches it and brings it back,
-// again and again, until the pointer rests too long or the person has work to do.
+// again and again, until the pointer rests too long or the person has work to do. Any drawing can play that:
+// it carries the ball at its mouth, and wags all of itself while it waits.
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, tick, clamp, lerp, rand, chance } from '../core.js';
-import { cast, setShape } from '../companion.js';
+import { cast, setShape, pulse, reachOf } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -21,8 +22,9 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { target, chase, calm, eyesOn } from '../pointer.js';
 import { drawTurned } from './weapons.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { cellPoint } from './heads.js';
+import { mouthOf, inFront, ownLookOf } from './anybody.js';
 import { sitDown, standUp } from './sitdown.js';
 import { onFeet, strike } from './catposes.js';
 import { wag } from './wag.js';
@@ -39,17 +41,29 @@ const NUDGE = 5;                 // its pixels the pointer moves to throw the ba
 // The ball, its bottom middle at (0, 0): 4 wide, a gold band around it.
 export const BALL = ['.hr.', 'hrrr', 'yyyy', '.dd.'].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - 4, { r: '#E5383B', h: '#FF7A70', y: '#FFC93C', d: '#B3242D' }[ch]]])));
 
+// Whether it has the dog's drawings (sitting, a bow, a mouth in each). A mouth alone says nothing: a painted one can have that.
+const isDog = me => ownLookOf(me, 'bow') !== null;
+
 // Its mouth on screen, in the look it has on: its side view's "mouths", or that look's own.
 const mouth = me => {
+  if (!isDog(me)) return mouthOf(me);
   const side = me.design.body.side, cell = (side.variants?.[me.pose.variant]?.mouths || side.mouths)[0];
   return cellPoint(me, me.view === 'side' ? cell : me.design.body.mouths[0]);
 };
 
+// How many of its pixels one of the ball's is: a large one gets a larger ball.
+const ballSize = me => (isDog(me) ? 1 : Math.max(1, Math.round(me.shapes.normal.bh / 16)));
+
 // Its ball: in its mouth (held), or at x, y (its bottom), turned by `spin`.
 export function ballProp(me, held = true) {
+  const big = ballSize(me);
   const b = { kind: 'ball', owner: me, held, x: me.x, y: me.y, spin: 0, alpha: 1, drawFront(now) {
-    const s = me.s, ctx = env.ctx, a = ctx.globalAlpha;
-    if (b.held) { const m = mouth(me); b.x = m.x + (me.view === 'side' ? me.face * s : 0); b.y = m.y + 2.4 * s; b.spin = 0; }
+    const s = me.s * big, ctx = env.ctx, a = ctx.globalAlpha;
+    if (b.held) {
+      const m = mouth(me);
+      // (Under the eyes of one without a mouth, but not into the ground.)
+      b.x = m.x + (me.view === 'side' ? me.face * s : 0); b.y = isDog(me) ? m.y + 2.4 * s : Math.min(m.y + 3.5 * s, me.y - me.jump); b.spin = 0;
+    }
     ctx.globalAlpha = a * b.alpha * me.alpha;
     // Turned around its own middle, two pixels up.
     const lift = 2 * s;
@@ -64,7 +78,8 @@ const base = me => (me.anchor ? baseOf(me.anchor) : null);
 // The stretch it may run on: [left, right] of its surface, inside the ends.
 function reach(me) {
   const b = base(me), q = b?.geom(), s = me.s;
-  return q ? [q.x1 + 11 * s, (b === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 11 * s] : null;
+  const edge = (isDog(me) ? 9 : Math.max(11, reachOf(me) + 1)) * s;
+  return q ? [q.x1 + edge, (b === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - edge] : null;
 }
 // Where a throw comes down from x, `dir`-wards if there's room that way, else the other way; null without room.
 function landing(me, x, dir, far = FAR) {
@@ -96,9 +111,9 @@ export async function throwBall(g, b, toX, floorY, { high = 16, ms = 620 } = {})
 // After it, and it's in its mouth: the last bit is a pounce. `onto`: its surface.
 async function fetchIt(g, b, onto) {
   const me = g.me, s = me.s, dir = Math.sign(b.x - me.x) || 1;
-  if (!await dash(g, onto, b.x - dir * 9 * s)) return false;
+  if (!await dash(g, onto, b.x - dir * (isDog(me) ? 7.5 : inFront(me, 5)) * s)) return false;
   skid(me, dir, 5);
-  strike(me, 'bow', dir);                                    // down it goes, and got it
+  if (isDog(me)) strike(me, 'bow', dir); else pulse(me, 'sideSquash');   // down it goes, and got it
   await wait(140, g);
   b.held = true;
   onFeet(me, dir);
@@ -107,13 +122,16 @@ async function fetchIt(g, b, onto) {
   return true;
 }
 
+// How high the ground under it is (one that floats is above it).
+const groundOf = me => (isDog(me) ? me.y : base(me)?.geom()?.y ?? me.y);
+
 // Puts the ball down in front of it.
 async function drop(g, b) {
-  const me = g.me, s = me.s, m = mouth(me), x = m.x + me.face * 2 * s, y0 = b.y;
+  const me = g.me, s = me.s, m = mouth(me), x = m.x + me.face * 2 * ballSize(me) * s, y0 = b.y, ground = groundOf(me);
   b.held = false;
-  await animate(190, g, t => { b.x = x; b.y = lerp(y0, me.y, t * t); });
-  await animate(150, g, t => { b.x = x; b.y = me.y - 1.6 * s * 4 * t * (1 - t); });
-  b.y = me.y;
+  await animate(190, g, t => { b.x = x; b.y = lerp(y0, ground, t * t); });
+  await animate(150, g, t => { b.x = x; b.y = ground - 1.6 * s * 4 * t * (1 - t); });
+  b.y = ground;
 }
 
 // Stays where it ran to: its place on its surface is where it is now.
@@ -151,7 +169,7 @@ export async function fetchWith(gD, gF) {
     const heave = () => animate(240, gF, t => { F.jump = 3 * F.s * Math.sin(Math.PI * t); }).then(() => { F.jump = 0; F.pose.armL = F.pose.armR = 'side'; });
     const back = async () => {
       if (!await fetchIt(gD, b, onto)) return false;
-      const home = F.x - face * 15 * s;
+      const home = F.x - face * 14 * s;
       if (!await dash(gD, onto, home, { speed: 60 })) return false;
       stay(D, onto);
       return sitDown(gD, face);
@@ -251,6 +269,14 @@ async function alone(g) {
   await wait(200, g);
 }
 
+// Down in front of the pointer to wait: sitting, a dog. False when it can't.
+async function settle(g, face) {
+  if (isDog(g.me)) return sitDown(g, face);
+  onFeet(g.me, face);
+  await wait(300, g);
+  return true;
+}
+
 // It sits in front of the ball looking up at the pointer until the pointer gives it a nudge: the
 // way it went (-1, 1), or 0 when it rested too long, left, or the person started working.
 async function nudged(g, shown) {
@@ -263,6 +289,7 @@ async function nudged(g, shown) {
     if (!q) return 0;
     eyesOn(me, q);
     p.tail = 0.3 * Math.sin(clockNow() / 60);
+    if (!isDog(me)) me.rot = 0.05 * Math.sin(clockNow() / 90);
     if (Math.hypot(q.x - from.x, q.y - from.y) > NUDGE * me.s) return Math.sign(q.x - from.x) || 1;
   }
   return shown ? (chance(0.5) ? 1 : -1) : 0;                 // (Show me with the pointer still: thrown anyway)
@@ -277,15 +304,15 @@ async function play(g, { shown }) {
       if (!await chase(g, { shown, far: !round })) break;
       const at = target(me, shown);
       if (!at || !me.anchor) break;
-      if (!await sitDown(g, Math.sign(at.x - me.x) || me.face)) break;
+      if (!await settle(g, Math.sign(at.x - me.x) || me.face)) break;
       await drop(g, b);
       const way = await nudged(g, shown);
-      p.tail = 0; p.eyes = 'center';
+      p.tail = 0; p.eyes = 'center'; me.rot = 0;
       const onto = base(me), to = way && onto ? landing(me, b.x, way) : null;
       if (to === null) { b.held = true; break; }
       me.moving = true;
       onFeet(me, Math.sign(to - me.x) || 1);
-      const flight = throwBall(g, b, to, me.y);
+      const flight = throwBall(g, b, to, groundOf(me));
       flight.catch(() => {});
       await wait(140, g);
       const got = await fetchIt(g, b, onto);
@@ -294,7 +321,7 @@ async function play(g, { shown }) {
       stay(me, onto); me.moving = false;
     }
     if (p.variant === 'sit') await standUp(g);
-  } finally { me.moving = false; me.jump = 0; p.tail = 0; p.eyes = 'center'; props.delete(b); }
+  } finally { me.moving = false; me.jump = 0; me.rot = 0; p.tail = 0; p.eyes = 'center'; props.delete(b); }
   setShape(me, 'normal', 'front');
   await wait(200, g);
 }
@@ -309,7 +336,7 @@ export default {
     // asked to, whenever one is free.
     const due = !me.idle || clockNow() - (me.fetchedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && !me.evil ? cast.filter(o => free(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(([gD, gF]) => fetchWith(gD, gF)))) { me.fetchedAt = clockNow(); return; }
+    if (friend && hooks.playWith?.(me, [friend], ([gD, gF]) => fetchWith(gD, gF))) { me.fetchedAt = clockNow(); return; }
     await alone(g);
   },
 };

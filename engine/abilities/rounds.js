@@ -34,6 +34,7 @@ import { holdAt } from './weapons.js';
 import chainrattle, { shake, clank } from './chainrattle.js';
 import { stuffIn, kicking, basketPoint } from './basketgrab.js';
 import { leapTo } from './goatleap.js';
+import { holding } from './footing.js';
 
 const AGAIN = 3 * 60000;         // on his own, a round at most once in this long (ms), at normal activity
 const GLARE = ['#FF3030', '#9E0000'];   // its glowing eyes (and bits of it kicking)
@@ -73,7 +74,7 @@ export async function rounds(gK, gS) {
     await shake(gK, 700);
     pK.eyes = 'closed';
     await laugh;
-    fx.heart((S.x + K.x) / 2, Math.min(S.y, K.y) - 26 * s, s);
+    fx.heart((S.x + K.x) / 2, Math.min(S.y, K.y) - 19 * s, s);
     await wait(300, gK);
   } finally {
     Object.assign(pS, { variant: null, eyes: 'center', armR: 'side' });
@@ -95,7 +96,7 @@ async function lookBack(gK, gS, dir) {
   pK.eyes = 'up';
   for (let k = 0; k < 3; k++) {
     pS.armR = k % 2 ? 'reach' : 'up';
-    if (k < 2) fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, '#FFFFFF']), x: K.x + dir * 6 * s, y: K.y - 16 * s,
+    if (k < 2) fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, '#FFFFFF']), x: K.x + dir * 6 * s, y: K.y - 8 * s,
       vx: dir * rand(1, 4) * s, vy: -rand(4, 7) * s, life: 800, scale: Math.max(1, Math.round(s * 0.55)) });
     await wait(300, gS);
   }
@@ -110,10 +111,11 @@ async function lookBack(gK, gS, dir) {
 }
 
 // ---------- the naughty one ----------
-// The evil one (gE's) as something to grab and fling (stuffIn): its middle, its size, how it shows.
-function grabbed(E) {
+// The evil one (gE's) as something for Krampus to grab and fling (stuffIn): its middle, its size, how it shows.
+function grabbed(E, K) {
   const mid = () => (E.shape.bh + E.shape.leg) * E.s / 2;
   Object.assign(E, { anchor: null, moving: true, rotAround: 'center' });
+  holding(E, K);
   return {
     get x() { return E.x; }, set x(v) { E.x = v; },
     get y() { return E.y - mid(); }, set y(v) { E.y = v + mid(); },
@@ -174,7 +176,7 @@ export async function carryOff(gK, gE) {
     pE.eyes = dir > 0 ? 'left' : 'right';
     await Promise.all([shiver(gE, 800), wait(800, gK)]);
     // Into the basket with it! It kicks in there, its red eyes glaring out.
-    if (!(await stuffIn(gK, grabbed(E), dir, { spin: -dir }))) return;
+    if (!(await stuffIn(gK, grabbed(E, K), dir, { spin: -dir }))) return;
     E.evil = null;                                           // (in there it can't go after anyone)
     glare = glareProp(K);
     await kicking(gK, 900, GLARE);
@@ -190,7 +192,7 @@ export async function carryOff(gK, gE) {
     const g1 = base.geom();
     if (!g1) return;
     props.delete(glare); glare = null;
-    const from = basketPoint(K), lx = clamp(from.x - 14 * s, g1.x1 + 8 * s, g1.x2 - 8 * s);
+    const from = basketPoint(K), lx = clamp(from.x - 12 * s, g1.x1 + 8 * s, g1.x2 - 8 * s);
     const land = at(base, lx), s1 = K.s, sA = E.s;
     E.alpha = 1;
     K.rotAround = 'feet';

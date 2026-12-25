@@ -24,6 +24,8 @@
 //!   the Dock hides itself, but its app then also owns an invisible window above the menu bar
 //!   (layer 26) across the menu bar's strip: the title bar that slides down on hover. The menu
 //!   bar items are off screen there. See `covers`.
+//! - Layers 1 to 20 are above every app window and below our overlays (21): what an app keeps in
+//!   front, palettes and small players (3), its dialogs (8), helpers (19). See `over`.
 //!
 //! The work area is `NSScreen.visibleFrame`, which AppKit wants read on the main thread
 //! (objc2's `MainThreadMarker`): `display` keeps the last reading for the other threads and
@@ -32,6 +34,7 @@
 mod apps;
 mod display;
 mod icon;
+mod installed;
 mod list;
 mod observers;
 mod session;
@@ -42,11 +45,22 @@ mod tests;
 
 pub use self::apps::{take_stats as take_apps_stats, trusted};
 pub use self::icon::{app_icon, program_file};
-pub use self::session::{idle_ms, power, watch_session, SessionWatcher};
+pub use self::installed::{installed_apps, installed_icon};
+pub use self::session::{idle_ms, power, presses, typed_ms, watch_session, SessionWatcher};
 pub use self::watch::{watch, Watcher};
 
+pub fn open_page(address: &str) -> Result<(), String> {
+    let url = NSURL::URLWithString(&NSString::from_str(address)).ok_or("not an address")?;
+    NSWorkspace::sharedWorkspace().openURL(&url).then_some(()).ok_or_else(|| "macOS didn't open it".into())
+}
+
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 use std::sync::{LazyLock, Mutex};
+
+use objc2_app_kit::NSWorkspace;
+use objc2_core_graphics::kCGDockWindowLevel;
+use objc2_foundation::{NSString, NSURL};
 
 use super::{AppWindow, Edge, Monitor, Rect, Snapshot, Taskbar};
 use display::{Display, DockPrefs};
@@ -54,6 +68,8 @@ use list::Listed;
 
 /// `kCGNormalWindowLevel`: where app windows are.
 const NORMAL_LAYER: i32 = 0;
+/// The layers above app windows and below our overlays, which are right above the Dock's (`LEVEL` in `overlay/macos.rs`).
+const OVER_LAYERS: RangeInclusive<i32> = NORMAL_LAYER + 1..=kCGDockWindowLevel;
 /// `kCGMainMenuWindowLevel`: the menu bar. Above it, across the menu bar's strip, is the title bar
 /// a full-screen window shows on hover.
 const MENU_BAR_LAYER: i32 = 24;
@@ -75,6 +91,11 @@ const SYSTEM_UI: [&str; 10] = [
     "screencaptureui",
     "WindowServer",
 ];
+/// Of those, whose windows are the Dock's or the menu bar's own.
+const BARS: [&str; 4] = ["Dock", "WindowServer", "ControlCenter", "SystemUIServer"];
+/// A window over a whole monitor can leave out this many rows (points) at the bottom, as ours do, so that nobody takes it for
+/// full screen.
+const SPARE_ROWS: i32 = 2;
 /// Stage Manager: a thumbnail in its strip is a frame of this process with the app's window at
 /// exactly the same bounds.
 const STAGE_MANAGER: &str = "WindowManager";
@@ -91,7 +112,9 @@ pub fn snapshot() -> Snapshot {
         let displays = display::displays();
         let listed = list::windows();
         let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-        build(&displays, &listed, &display::dock_prefs(), list::frontmost_pid(), &mut held)
+        let mut snapshot = build(&displays, &listed, &display::dock_prefs(), list::frontmost_pid(), &mut held);
+        snapshot.over = over(&listed, &snapshot.monitors, std::process::id());
+        snapshot
     })
 }
 
@@ -137,7 +160,24 @@ fn build(
     let foreground = front_pid.and_then(|pid| windows.iter().find(|w| w.pid == pid)).map(|w| w.id);
     let active = front_pid.map(|pid| active_of(pid, listed));
     // Spots inside apps: the watcher adds them (`apps::Apps::place`).
-    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, spots: Vec::new(), web: Vec::new() }
+    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, ..Snapshot::default() }
+}
+
+/// What lies above the windows and below our overlays (`Snapshot::over`), front to back. Left out are our own (`own_pid`), the
+/// Dock's and the menu bar's, what nobody can see, and what covers a whole monitor: that is another program's overlay, and
+/// presses go through it. The list doesn't tell whether they go through a smaller one too, so that counts.
+fn over(listed: &[Listed], monitors: &[Monitor], own_pid: u32) -> Vec<Rect> {
+    listed
+        .iter()
+        .filter(|w| OVER_LAYERS.contains(&w.layer) && w.alpha > 0.0 && w.pid != own_pid)
+        .filter(|w| !BARS.contains(&w.exe.as_str()) && !monitors.iter().any(|m| fills(&w.bounds, m)))
+        .map(|w| w.bounds)
+        .collect()
+}
+
+/// Whether it covers a monitor, all of it or all below the menu bar.
+fn fills(bounds: &Rect, m: &Monitor) -> bool {
+    bounds.contains(&Rect::new(m.bounds.left, m.work.top, m.bounds.right, m.bounds.bottom - SPARE_ROWS))
 }
 
 fn monitor(d: &Display) -> Monitor {

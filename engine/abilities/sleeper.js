@@ -10,21 +10,21 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { stringProp, unwind, throwLoop, windIn, sleeper, upright, rewound } from './yoyostring.js';
 
-const HIGH = 25;                 // how high over the ground the loop holds, its pixels
+const HIGH = 22;                 // how high over the ground the loop holds, its pixels
 const HANG = 2;                  // how far over the ground it hangs
 const TURN = 5200;               // ms for a turn, asleep
 
 export default {
   label: 'Sleeps spinning on its string',
   sleep: {
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - me.jump - 13 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, s = me.s;
       setShape(me, 'normal', 'front');
       await wait(160, g);
       const str = stringProp(me, () => ({ x: me.x, y: me.y - HIGH * s }));
       str.reach = 0;
-      me.sleepString = { str, last: 0 };
+      me.napGear = { str, last: 0 };
       unwind(me);
       await throwLoop(g, str);
       // Up to the loop and down again to the end of the string.
@@ -33,15 +33,15 @@ export default {
       await sleeper(g, 1700, { from: 4.5, to: 0.3 });
     },
     sleeping(me, now) {
-      const nap = me.sleepString;
+      const nap = me.napGear;
       if (!nap) return;
       me.jump = (HANG + 0.5 * Math.sin(now / 1100)) * me.s;
-      if (nap.last) me.rot += (Math.min(60, now - nap.last) / TURN) * 2 * Math.PI;
+      if (nap.last) me.rot += (Math.min(250, now - nap.last) / TURN) * 2 * Math.PI;
       nap.last = now;
     },
     async wakeUp(g) {
-      const me = g.me, s = me.s, str = me.sleepString?.str;
-      me.sleepString = null;
+      const me = g.me, s = me.s, str = me.napGear?.str;
+      me.napGear = null;
       unwind(me);
       await sleeper(g, 420, { from: 0.5, to: 4 });
       const j = me.jump;

@@ -3,11 +3,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ACTIONS, airborne, possible } from '../../../engine/catalog.js';
+import { readMade, writeMade } from '../../../engine/made-file.js';
+import { OUTFITS, wardrobe } from '../../../engine/outfits.js';
+import { applyPlan } from '../../../engine/plans.js';
+import { SKINS, skinsFor } from '../../../engine/skins.js';
+import { encodePng, openSkin } from '../../../maker/skin/index.js';
+import { TEST_SKINS } from '../../../tools/skin/test-skins.mjs';
+import { looksOf } from '../../app/whereabouts.js';
 
 const COMPANIONS = path.resolve(import.meta.dirname, '../../../companions');
 const read = file => JSON.parse(fs.readFileSync(path.join(COMPANIONS, file), 'utf8'));
 export const designOf = id => read(`${id}/design.json`);
 export const allDesigns = () => read('index.json').map(designOf);
+// Everybody whom the apps built from all of these checkouts know, in the order of the first.
+export function knownIn(checkouts) {
+  const [first, ...others] = checkouts.map(folder => JSON.parse(fs.readFileSync(path.join(folder, 'companions/index.json'), 'utf8')));
+  return first.filter(id => others.every(ids => ids.includes(id)));
+}
 
 // `players`: Bit (the companion of a first start) or whoever comes first, and as few others as show
 // every general way to travel that somebody has, at least two in all. `ways`: which of those ways
@@ -29,4 +41,71 @@ export function castOf(designs) {
   if (players.length < 2 && others.length) players.push(others.shift());
   return { players: players.map(d => d.id), four: [...players, ...others].slice(0, 4).map(d => d.id),
     ways: players.flatMap(d => waysOf(d).map(key => ({ id: d.id, key }))) };
+}
+
+// Who spends a long day on the screen (day.mjs), picked by `random`: `regulars`, Bit and five others, who are there all
+// the time, and `visitors`, two who take the place of two of them for a while. `walkers`: those of the regulars that
+// stand on things and can be sent somewhere; `ways`: which general ways to travel they show ([{ id, key }]).
+export function dayCast(designs, random, { regulars = 6, visitors = 2 } = {}) {
+  const general = ACTIONS.filter(a => a.general).map(a => a.id), rest = designs.filter(d => d.id !== 'bit'), picked = [];
+  while (picked.length < regulars - 1 + visitors) picked.push(...rest.splice(Math.floor(random() * rest.length), 1));
+  const all = [designs.find(d => d.id === 'bit'), ...picked.splice(0, regulars - 1)], walkers = all.filter(d => !airborne(d));
+  return { regulars: all.map(d => d.id), visitors: picked.map(d => d.id), walkers: walkers.map(d => d.id),
+    ways: walkers.flatMap(d => general.filter(key => possible(d, key)).map(key => ({ id: d.id, key }))) };
+}
+
+// `n` of them, for runs with more and more (many.mjs): spread over the whole list of companions/index.json, so a few are
+// of many kinds already. tools/soak/crowd.mjs, which measures only the page, takes the same ones for the same number.
+export const mix = (ids, n) => Array.from({ length: Math.min(n, ids.length) }, (_, i) => ids[Math.floor(i * ids.length / Math.min(n, ids.length))]);
+
+// The companion with the least on its page in the settings, apart from Bit, whose page is open there at the start:
+// the fewest skins of its own, hats and clothes, which are pictures there, and switches for what it does.
+export function smallOf(designs) {
+  const wears = (d, slot) => (d.outfits?.includes(slot) ? Object.keys(slot === 'body' ? wardrobe(d, slot) : OUTFITS[slot]).length : 0);
+  const size = d => skinsFor(d).filter(key => !SKINS[key]).length + wears(d, 'head') + wears(d, 'body') + ACTIONS.filter(a => possible(d, a.id)).length;
+  return designs.filter(d => d.id !== 'bit').reduce((least, d) => (size(d) < size(least) ? d : least));
+}
+
+// ---------- one a person makes ----------
+// How a companion is drawn once its plan has added its part, as the app's log says it.
+const looks = design => looksOf(applyPlan(design), writeMade);
+
+// Writes a player skin (tools/skin draws it, it is nobody's) into `folder`: `file`, and the name and the looks its
+// companion has to have.
+export async function writeSkin(folder) {
+  const file = path.join(folder, 'Nova.png'), png = await encodePng(TEST_SKINS.gardener.draw());
+  fs.writeFileSync(file, png);
+  return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
+}
+
+// A file in `folder` that is called like the one that stands for an app every computer has, with nothing in it: `file`, and the
+// app's name. (A page hears of a dropped app only what it is called.)
+const APPS = { macOS: 'Safari.app', Windows: 'Microsoft Edge.lnk' };
+export const appOf = (folder, system) => ({ file: path.join(folder, APPS[system]), name: path.parse(APPS[system]).name });
+export function writeApp(folder, system) {
+  const app = appOf(folder, system);
+  fs.writeFileSync(app.file, '');
+  return app;
+}
+
+// Two that somebody made and whose files lie here, for where clicks go, with the places on them the test clicks at: in
+// squares right of their middle and below their feet (tools/clickable.test.mjs checks what is at each).
+//   CORNERS   four small squares far apart: `seen` is on each of them, the one at the top right first, and `bare` where
+//             nothing of it is: in the gaps between them, and beside each on its outer side
+//   RIBBONS   ribbons that swing all the while it stands still: `edge` is where the edge of one comes and goes, `beside`
+//             is next to that, where nothing of it ever is
+const made = (name, places) => ({ id: `my-${name}00001`, file: path.join(import.meta.dirname, `${name}.json`), ...places });
+export const CORNERS = made('corners', { seen: [[22, -46], [-22, -46], [-22, -2], [22, -2]],
+  bare: [[0, -24], [0, -46], [-22, -24], [22, -24], [0, -6], [-32, -46], [32, -46], [-32, -6], [32, -6]] });
+export const RIBBONS = made('ribbons', { edge: [-16, -8], beside: [-30, -8] });
+
+// The companions somebody made whose files are in the app's `folder`: [{ id, name, looks, moves, picks }], or { id, problem }
+// for a file that can't be read. `moves`: what it does, as its design says; `picks`: what somebody picked of that in the
+// editor, which it shows when the companion is changed again (null for a skin's).
+export function madeIn(folder) {
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder).filter(name => name.startsWith('my-') && name.endsWith('.json')).map(name => {
+    const id = name.slice(0, -'.json'.length), { design, source, problem } = readMade(fs.readFileSync(path.join(folder, name), 'utf8'), { id, source: true });
+    return design ? { id, name: design.name, looks: looks(design), moves: design.moves ?? null, picks: source?.picks ?? null } : { id, problem };
+  });
 }

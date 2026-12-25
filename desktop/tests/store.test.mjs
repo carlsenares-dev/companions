@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from '../app/store.js';
+import { createStorage } from '../../runtime/storage.js';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -36,6 +37,239 @@ test("switching it is saved under the companion's own key and sent once", async 
   assert.equal(s.opensSettings('clawd'), false);
   await settle();
   assert.deepEqual(sent, [[CLICK_OPENS + 'chrome', 'true'], [CLICK_OPENS + 'clawd', 'false']]);
+});
+
+test('a closing window knows when every change has gone, the waiting ones too', async () => {
+  const sent = [], answers = [], problems = [];
+  const s = createStore({ report: e => problems.push(e.message),
+    send: (key, value) => { sent.push([key, value]); return new Promise((ok, fail) => answers.push({ ok, fail })); } });
+  let gone = false;
+  await s.allSent();                                       // nothing on its way: at once
+  s.set('activity', 'calm');
+  s.set('activity', 'lively');                             // waits for the one before it
+  s.set('activity', 'still');                              // (only the latest does)
+  s.set('language', 'de');
+  s.allSent().then(() => { gone = true; });
+  await settle();
+  assert.deepEqual(sent, [['activity', 'calm'], ['language', 'de']]);
+  answers[1].fail(new Error('refused'));                   // a refused one is over too
+  answers[0].ok();
+  await settle();
+  assert.deepEqual(sent.at(-1), ['activity', 'still']);
+  assert.equal(gone, false, 'the last one is still on its way');
+  answers[2].ok();
+  await settle();
+  assert.equal(gone, true);
+  assert.deepEqual(problems, ['refused']);
+  await s.allSent();
+});
+
+test("what another page saved meanwhile isn't undone by a change that still waited here", async () => {
+  const sent = [], answers = [];
+  const s = createStore({ send: (key, value) => { sent.push([key, value]); return new Promise(ok => answers.push(ok)); } });
+  s.set('activity', 'calm');
+  s.set('activity', 'lively');                             // waits for the one before it
+  await settle();
+  s.apply('activity', 'still');
+  let gone = false;
+  s.allSent().then(() => { gone = true; });
+  answers[0]();
+  await settle();
+  assert.deepEqual([sent, s.get('activity'), gone], [[['activity', 'calm']], 'still', true]);
+  s.set('activity', 'lively');
+  await settle();
+  assert.deepEqual(sent.at(-1), ['activity', 'lively'], 'a later one goes');
+});
+
+test('it knows which settings the app did not take, until their next change goes through', async () => {
+  let works = false;
+  const s = createStore({ report() {}, send: async () => { if (!works) throw new Error('refused'); } });
+  s.set('activity', 'calm');
+  s.set('language', 'de');
+  assert.deepEqual((await s.allSent()).sort(), ['activity', 'language']);
+  assert.deepEqual((await s.allSent()).sort(), ['activity', 'language'], 'asked again, with nothing on its way');
+  works = true;
+  s.set('activity', 'still');
+  assert.deepEqual(await s.allSent(), ['language']);
+  s.set('language', 'fr');
+  assert.deepEqual(await s.allSent(), []);
+});
+
+// The app with two pages: it keeps what it takes and tells the other page, if that is something new (src-tauri/src/settings.rs).
+// `refuses(key, value)` says what it doesn't take.
+function app() {
+  const kept = new Map(), sent = [], heard = [[], []], it = { kept, sent, heard, refuses: () => false };
+  it.pages = [0, 1].map(which => createStore({ report() {}, send: async (key, value) => {
+    sent.push([which, key, value]);
+    await settle();
+    if (it.refuses(key, value)) throw new Error('refused');
+    if (kept.get(key) === value) return;
+    kept.set(key, value);
+    heard[1 - which].push([key, value]);
+    it.pages[1 - which].apply(key, value);
+  } }));
+  return it;
+}
+const FOX = 'companion.fox', CAT = 'companion.cat';
+
+test('the runtime hears which choice was not saved, once it was answered', async () => {
+  const it = app(), [page] = it.pages, storage = createStorage(page.storage);   // (what the runtime asks: isSaved)
+  assert.deepEqual(await storage.unsaved(), []);
+  it.refuses = key => key === FOX;
+  storage.set(FOX, 'red');
+  storage.set(CAT, 'blue');
+  assert.deepEqual(await storage.unsaved(), [FOX], 'one refused, another saved');
+  assert.deepEqual([storage.get(FOX), storage.get(CAT)], ['red', 'blue'], 'both are on screen');
+  assert.deepEqual([[...it.kept], it.heard], [[[CAT, 'blue']], [[], [[CAT, 'blue']]]], 'the other window hears only of what was saved');
+  assert.deepEqual(await it.pages[1].storage.unsaved(), [], 'and has nothing that is not');
+});
+
+test('the same choice once more is sent again after the app did not take it, and only then', async () => {
+  const it = app(), [page] = it.pages;
+  it.refuses = () => true;
+  page.set(FOX, 'red');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length], [[FOX], 1], 'not while the first one is on its way');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length], [[FOX], 2], 'refused again');
+  it.refuses = () => false;
+  page.set(FOX, 'red');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length, it.heard[1]], [[], 3, [[FOX, 'red']]]);
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length], [[], 3], 'it is saved');
+});
+
+test('taken back after it was refused, and refused after something else was chosen: the last one counts', async () => {
+  const it = app(), [page] = it.pages;
+  page.set(FOX, 'grey');
+  await page.allSent();
+  it.refuses = (key, value) => value === 'red';
+  page.set(FOX, 'red');
+  assert.deepEqual(await page.storage.unsaved(), [FOX]);
+  page.set(FOX, 'grey');                                    // (as the app has it already)
+  assert.deepEqual([await page.storage.unsaved(), it.kept.get(FOX)], [[], 'grey']);
+  page.set(FOX, 'red');
+  page.set(FOX, 'blue');                                    // before the answer to the red one
+  assert.deepEqual([await page.storage.unsaved(), it.kept.get(FOX)], [[], 'blue']);
+  // The same with the one that was refused chosen again behind it.
+  page.set(FOX, 'red');
+  page.set(FOX, 'green');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.kept.get(FOX), page.get(FOX)], [[FOX], 'blue', 'red']);
+});
+
+test('what another window saves takes the place of what was refused here: then nothing is unsaved', async () => {
+  for (const theirs of ['blue', 'red']) {
+    const it = app(), [page, other] = it.pages;
+    it.refuses = () => true;
+    page.set(FOX, 'red');
+    assert.deepEqual(await page.storage.unsaved(), [FOX]);
+    it.refuses = () => false;
+    other.set(FOX, theirs);
+    await other.allSent();
+    assert.deepEqual([page.get(FOX), await page.storage.unsaved(), it.sent.length], [theirs, [], 2], theirs);
+  }
+  // It comes while the answer is still on its way.
+  const it = app(), [page] = it.pages;
+  it.refuses = () => true;
+  page.set(FOX, 'red');
+  page.apply(FOX, 'blue');
+  assert.deepEqual([page.get(FOX), await page.storage.unsaved(), it.sent.length], ['blue', [], 1]);
+});
+
+test('a choice that was refused and taken back is what the app has, also when it has it in other words or not at all: nothing is unsaved', async () => {
+  for (const before of [undefined, '{"skin":"grey"}', '{"skin":"grey","plays":{}}']) {
+    const sent = [], page = createStore({ values: before ? { [FOX]: before } : {}, report() {}, send: async (key, value) => { sent.push(value); throw new Error('refused'); } });
+    // (A runtime writes all of a companion's settings, and tells what it wears only when that is another skin.)
+    let skin = 'grey', heard;
+    const choose = to => { skin = to; page.set(FOX, JSON.stringify({ skin, plays: {} })); };
+    page.bind({ getOptions: () => ({}), getCompanions: () => ['fox', 'cat'], isReady: id => id === 'fox', getCompanion: () => ({ skin, plays: {}, worn: { skin: 'original' } }), on(what, fn) { heard = fn; } });
+    choose('red');
+    assert.deepEqual([page.underWay(), page.refused()], [[FOX], []], 'on its way');
+    assert.deepEqual(await page.storage.unsaved(), [FOX], 'whoever chose it hears that it was refused');
+    assert.deepEqual([page.underWay(), page.refused()], [[], [FOX]]);
+    choose('grey');
+    assert.deepEqual([await page.storage.unsaved(), sent.length], [[], 2], String(before));
+    // While one is refused, another companion comes: that says nothing of this one.
+    choose('red');
+    heard({ type: 'designs', how: 'added', id: 'fox' });
+    assert.deepEqual(await page.storage.unsaved(), [FOX]);
+  }
+});
+
+test('a page knows right now what is on its way: each change once, also one that waits for the one before it', async () => {
+  const s = createStore({ report() {}, send: () => new Promise(() => {}) });
+  s.set(FOX, 'red');
+  s.set(FOX, 'blue');
+  s.set(FOX, 'green');
+  s.set('activity', 'calm');
+  assert.deepEqual(s.underWay().sort(), ['activity', FOX, FOX]);
+});
+
+test("the weather's settings go to the app one after the other, the kind last", async () => {
+  const sent = [], answers = [], problems = [];
+  const s = createStore({ report: e => problems.push(e.message),
+    send: (key, value) => { sent.push([key, value]); return new Promise((ok, fail) => answers.push({ ok, fail })); } });
+  const next = async (how = 'ok') => { answers.shift()[how](new Error('refused')); await settle(); return sent.splice(0); };
+  s.set('weather.started', '1'); s.set('weather', 'snow');
+  s.set('activity', 'calm');
+  await settle();
+  assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
+  s.set('weather', 'off');
+  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
+  let gone = false;
+  s.allSent().then(() => { gone = true; });
+  assert.deepEqual(await next(), [['weather.started', '2']]);
+  assert.deepEqual(await next(), [], "(that was the activity's answer)");
+  assert.deepEqual(await next('fail'), [['weather.often', 'often']], 'one the app refuses holds up nobody');
+  assert.deepEqual(await next(), [['weather.piles', 'fast']]);
+  assert.deepEqual(await next(), [['weather.balls', 'false']]);
+  assert.deepEqual(await next(), [['weather.bottom', 'true']]);
+  assert.deepEqual(await next(), [['weather', 'snow']]);
+  assert.equal(gone, false);
+  await next();
+  assert.equal(gone, true);
+  assert.deepEqual(problems, ['refused']);
+});
+
+test('the same value again is sent only when the app did not take it', async () => {
+  let refuse = true;
+  const sent = [], s = createStore({ report() {}, send: async (key, value) => { sent.push([key, value]); if (refuse) throw new Error('refused'); } });
+  const thrown = async () => { s.storage.set('weather.hinted', 'true'); s.storage.set('weather.hinted', 'true'); await settle(); return sent.splice(0).length; };
+  assert.equal(await thrown(), 1);
+  assert.equal(s.get('weather.hinted'), 'true', 'kept here');
+  refuse = false;
+  assert.equal(await thrown(), 1);
+  assert.equal(await thrown(), 0);
+  assert.deepEqual(await s.allSent(), []);
+});
+
+test('weather from another page reaches the runtime as stored, always with its time, and is never sent back', async () => {
+  const { s, sent } = store({ 'weather.often': 'rarely' });
+  const told = [];
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => told.push(next) });
+  s.apply('weather', 'snow');
+  s.apply('weather.started', '1234');
+  s.apply('weather.started', '1234');
+  s.apply('weather.more', '1234:2');
+  s.apply('weather.often', 'often');
+  s.apply('weather.piles', 'fast');
+  s.apply('weather.balls', 'false');
+  s.apply('weather.bottom', 'true');
+  s.apply('weather', 'off');
+  assert.deepEqual(told.map(({ weather }) => weather), [
+    { kind: 'snow', often: 'rarely', started: 0, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+  ]);
+  await settle();
+  assert.deepEqual(sent, []);
 });
 
 test('saved values win over the default, and a change from another page applies at once', async () => {
@@ -160,6 +394,7 @@ test("a language or a companion's Still chosen in the settings window reaches th
     getOptions: () => ({ size: 3, alive: true }),
     getCompanions: () => ['clawd'],
     isReady: () => true,
+    getCompanion: () => ({}),
     setOptions: next => options.push(next),
     setCompanion: (id, settings) => companions.push([id, settings]),
     on: () => () => {},

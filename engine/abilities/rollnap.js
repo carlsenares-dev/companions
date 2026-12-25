@@ -26,12 +26,12 @@ export default {
     },
     // It breathes: in (its top a row higher, "rolledIn"), and out.
     sleeping(me, now) { me.pose.variant = Math.sin(now * 2 * Math.PI / BREATH / 2) > 0.3 ? 'rolledIn' : 'rolled'; },
-    zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 8 * me.s) + me.s }),
+    zeds: me => ({ x: me.x + 3 * me.s, y: (me.bbox ? me.bbox.t : me.y - 7 * me.s) + me.s }),
     async wakeUp(g) {
       const me = g.me, p = me.pose;
       for (const look of [...ROLL].reverse()) { p.variant = look; await wait(160, g); }
       p.variant = null;
-      fx.star(me.x + 5 * me.s, me.y - 13 * me.s, 380);
+      fx.star(me.x + 4 * me.s, me.y - 10 * me.s, 380);
     },
   },
 };

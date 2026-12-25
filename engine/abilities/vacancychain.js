@@ -37,13 +37,13 @@ export async function chain([g, gO]) {
   let left = null, find = null, worn = null, on = false;
   const old = homeOf(me), q = room.base.geom();
   // Somewhere it can move on to, on the side away from its friend.
-  const x1 = clamp(me.x - at * 22 * s, room.lo, room.hi);
+  const x1 = clamp(me.x - at * 21 * s, room.lo, room.hi);
   try {
     find = homeProp(me, nextHome(me), clamp(x1 - at * 4 * s, room.lo, room.hi), me.y);
     await dropIn(g, find);
     me.pose.eyes = at > 0 ? 'left' : 'right';
     await wait(300, g);
-    left = await moveOut(g, clamp(find.x + at * 13 * s, room.lo, room.hi));
+    left = await moveOut(g, clamp(find.x + at * 12.5 * s, room.lo, room.hi));
     await knock(g, -at);
     await moveIn(g, find);
     find = null;
@@ -51,7 +51,7 @@ export async function chain([g, gO]) {
     await wait(250, g);
     // The friend has a look at the old one, and on it goes.
     if (!sameSurface(me, o)) return;
-    await travelTo({ ledge: room.base, dx: clamp(left.x + at * (o.shapes.normal.bw / 2 + 8) * s, q.x1, q.x2) - q.x1, rest: 'stand' }, gO, 'walk');
+    await travelTo({ ledge: room.base, dx: clamp(left.x + at * (o.shapes.normal.bw / 2 + 7) * s, q.x1, q.x2) - q.x1, rest: 'stand' }, gO, 'walk');
     o.pose.eyes = at > 0 ? 'left' : 'right';
     await wait(450, gO);
     props.delete(left);
@@ -59,7 +59,7 @@ export async function chain([g, gO]) {
     left = null;
     const top = () => { const h = seat(o); return { x: h.x, y: h.y + (o.design.body.kind === 'art' ? DEEP : 1) * s }; };
     const x0 = worn.x, y0 = worn.y;
-    await animate(520, gO, t => { const h = top(), k = easeInOut(t); worn.x = lerp(x0, h.x, k); worn.y = lerp(y0, h.y, k) - 15 * s * 4 * t * (1 - t); worn.rot = at * Math.PI * 2 * k; });
+    await animate(520, gO, t => { const h = top(), k = easeInOut(t); worn.x = lerp(x0, h.x, k); worn.y = lerp(y0, h.y, k) - 13 * s * 4 * t * (1 - t); worn.rot = at * Math.PI * 2 * k; });
     on = true;
     pulse(o, 'squash');
     // Up and down in it, wobbling.
@@ -74,7 +74,7 @@ export async function chain([g, gO]) {
         await travelTo({ ledge: room.base, dx: x - q.x1, rest: 'stand' }, gO, 'walk');
       }
       turnTo(o, -at);
-      fx.heart((me.x + o.x) / 2, Math.min(me.y, o.y) - 20 * s, s);
+      fx.heart((me.x + o.x) / 2, Math.min(me.y, o.y) - 17 * s, s);
       await Promise.all([happyHop(g, 1), wait(700, gO)]);
     } finally { done = true; }
     // No, it's yours.

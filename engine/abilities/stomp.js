@@ -26,7 +26,7 @@ export default {
     await bounce(on, g, { onLand: () => killMite(mite) });
     me.moving = false;
     const geo = base?.geom();
-    if (geo) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
+    if (geo && me.anchor) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
     await wait(200, g);
     setShape(me, 'normal', 'front');                                 // and it turns back to you
     await wait(100, g);

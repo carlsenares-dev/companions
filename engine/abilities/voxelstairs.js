@@ -13,10 +13,10 @@ import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 import { cubeOf, littleCube, lookOf, depthProp, spinAt } from './voxelcube.js';
 
-const STEP = 13;                 // its pixels from one step to the next, along the way
-const HOP = 320;                 // ms a hop from step to step
+const STEP = 10;                 // its pixels from one step to the next, along the way
+const HOP = 270;                 // ms a hop from step to step
 const LINGER = 450;              // ms a step stays after it hopped off it
-const N = 7;                     // a little voxel's size, its pixels (front 6, and 1 deep)
+const N = 5;                     // a little voxel's size, its pixels (front 4, and 1 deep)
 
 // The stair: steps (each { x, y, s, at, left }: the middle of its top, where Voxel's front face stands)
 // drawn behind it, each dropping into place as it's placed and popping away a while after it's left.
@@ -55,7 +55,7 @@ export default {
     p.eyes = dir > 0 ? 'right' : 'left';
     await wait(200, g);
     // The arc: from here to there, rising above the higher end.
-    const lift = Math.max(10, Math.abs(end.x - x0) / s0 * 0.12) * s0;
+    const lift = Math.max(8, Math.abs(end.x - x0) / s0 * 0.12) * s0;
     const at = t => ({ x: lerp(x0, end.x, t), y: lerp(y0, end.y, t) - Math.sin(Math.PI * t) * lift });
     let length = 0;
     for (let k = 1; k <= 12; k++) { const a = at((k - 1) / 12), b = at(k / 12); length += Math.hypot(b.x - a.x, b.y - a.y); }
@@ -86,7 +86,7 @@ export default {
         me.x = to.x; me.y = to.y;
         squish(me, 1);
         fx.burst(me.x + mid, me.y, me.s, ['#FFFFFF'], 3, 4, 0, 200);
-        await wait(70, g);
+        await wait(60, g);
         squish(me, 0);
         last = step;
         from = to;

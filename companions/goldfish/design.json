@@ -1,0 +1,3560 @@
+{
+  "id": "goldfish",
+  "name": "Marigold",
+  "group": "Critters",
+  "about": "A goldfish who gets about by swimming against the glass until her bowl rolls. The bowl turns over and over, and the water stays level. There's a castle in there, and every time she turns round she sees it for the first time. It's the same with friends: she's delighted to meet you. Again.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...NnnnnnnN...",
+      "..OaaaaaaaaO..",
+      ".OaiaaaaaaaaO.",
+      "osissssddsssso",
+      "owiwwFPPPFFwwo",
+      "owrwFFPPFFFFwo",
+      "oCCCFFFFFFFFwo",
+      "oCLCFFFFFFFFdo",
+      "oCCCdFfmmfFddo",
+      ".oCkvffffffgo.",
+      ".o2251334415o.",
+      "..oo541352oo..",
+      "....oooooo...."
+    ],
+    "palette": {
+      "F": "#FF8A1F",
+      "P": "#FFA540",
+      "f": "#FFC25E",
+      "d": "#F2601A",
+      "m": "#A8380E",
+      "e": "#1D1A22",
+      "O": "#9CCFE6",
+      "o": "#6FB4D8",
+      "N": "#9CCFE6",
+      "n": "#B4DDF0",
+      "i": "#FFFFFF",
+      "a": "#E4F6FD",
+      "s": "#D6F3FF",
+      "w": "#6CC7F2",
+      "v": "#54B4E8",
+      "1": "#FF6FA3",
+      "2": "#FFD24A",
+      "3": "#5AD1A0",
+      "4": "#8E7BF0",
+      "5": "#FF9B54",
+      "C": "#CDBFEA",
+      "c": "#A794CF",
+      "k": "#4A3B73",
+      "L": "#4A3B73",
+      "y": "#FFE27A",
+      "r": "#F0628C",
+      "g": "#3FB87A",
+      "G": "#2C8F62",
+      "x": "#FFFFFF"
+    },
+    "main": "F",
+    "paint": ["F", "P", "f", "d", "m"],
+    "opacity": {
+      "a": 0.3,
+      "s": 0.85,
+      "w": 0.72,
+      "v": 0.78,
+      "O": 0.9,
+      "o": 0.95,
+      "N": 0.9,
+      "n": 0.95,
+      "i": 0.9
+    },
+    "eyes": {
+      "style": "bead",
+      "at": [[5, 5], [9, 5]],
+      "w": 2,
+      "h": 3,
+      "iris": "@e",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "none",
+      "row": 12
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "level": {
+      "at": [7, 7],
+      "turns": ["n", "N"]
+    },
+    "head": {
+      "cols": [3, 10],
+      "top": 0
+    },
+    "clothesRow": 7,
+    "mouths": [[7, 8]],
+    "nose": [7, 8],
+    "cycle": {
+      "variants": ["", "fin", "low", "lowfin"],
+      "every": 420
+    },
+    "variants": {
+      "fin": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osissssddsssso",
+          "owiwwFPPPFFwwo",
+          "owrwFFPPFFFFwo",
+          "oCCCFFFFFFFFdo",
+          "oCLCFFFFFFFFdo",
+          "oCCCFFfmmfFFwo",
+          ".oCkvffffffgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ]
+      },
+      "low": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osisssssssssso",
+          "owiwwwwddwwwwo",
+          "owrwwFPPPFFwwo",
+          "oCCCFFPPFFFFwo",
+          "oCLCFFFFFFFFgo",
+          "oCCCFFFFFFFFdo",
+          ".oCkdFfmmfFdo.",
+          ".o225ffffff5o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": [[5, 6], [9, 6]]
+      },
+      "lowfin": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osisssssssssso",
+          "owiwwwwddwwwwo",
+          "owrwwFPPPFFwwo",
+          "oCCCFFPPFFFFwo",
+          "oCLCFFFFFFFFdo",
+          "oCCCFFFFFFFFdo",
+          ".oCkFFfmmfFFo.",
+          ".o225ffffff5o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": [[5, 6], [9, 6]]
+      },
+      "bed": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osisssssssssso",
+          "owiwwwddwwwwwo",
+          "owrwwFPPFwwwwo",
+          "oCCCFPPFFFwddo",
+          "oCyCFFFFFFdddo",
+          "oCCCFFFFFFddwo",
+          ".oCkvffffvGdo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": []
+      },
+      "nap1": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osisssssssssso",
+          "owiwwwddwwwwwo",
+          "owrwwFPPFwwwwo",
+          "oCCCFPPFFFwddo",
+          "oCLCFFFFFFdddo",
+          "oCCCFFFFFFddwo",
+          ".oCkvffffvGdo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": []
+      },
+      "nap2": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osisssssssssso",
+          "owiwwwddwwwwwo",
+          "owrwwFPPFwwdwo",
+          "oCCCFPPFFFwddo",
+          "oCLCFFFFFFddgo",
+          "oCCCFFFFFFdddo",
+          ".oCkvffffvGgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": []
+      },
+      "empty": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osisssssssssso",
+          "owiwwwwwwwwwwo",
+          "owrwwwwwwwwwwo",
+          "oCCCwwwwwwwgwo",
+          "oCLCwwwwwwwggo",
+          "oCCCwwwwwwwGwo",
+          ".oCkvvvvvvGgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": []
+      },
+      "sloshl": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".osissaaaaaaO.",
+          "owiwwwssssaaaO",
+          "owwwwwwddwssso",
+          "owrwwFPPPFFwwo",
+          "oCCCFFPPFFFFwo",
+          "oCLCFFFFFFFFgo",
+          "oCCCFFFFFFFFdo",
+          ".oCkdFfmmfFdo.",
+          ".o225ffffff5o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "eyes": [[5, 6], [9, 6]]
+      },
+      "sloshr": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaassssO.",
+          "Oaaasssddwwwwo",
+          "osswwFPPPFFwwo",
+          "owrwFFPPFFFFwo",
+          "oCCCFFFFFFFFwo",
+          "oCLCFFFFFFFFdo",
+          "oCCCdFfmmfFddo",
+          ".oCkvffffffgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ]
+      }
+    },
+    "side": {
+      "eyes": [[8, 5]],
+      "head": {
+        "cols": [3, 10],
+        "top": 0
+      },
+      "back": {
+        "col": 0,
+        "rows": [3, 8]
+      },
+      "mouths": [[11, 7]],
+      "nose": [11, 7],
+      "art": [
+        "...NnnnnnnN...",
+        "..OaaaaaaaaO..",
+        ".OaiaaaaaaaaO.",
+        "osissssddsssso",
+        "owdwwwFPPFwwwo",
+        "owddwFPPFFFFwo",
+        "oCCddFFFFFFFwo",
+        "oCLddFFFFFFmgo",
+        "oCddwFffFFFGwo",
+        ".odkvvffffGgo.",
+        ".o2251334415o.",
+        "..oo541352oo..",
+        "....oooooo...."
+      ],
+      "variants": {
+        "fin": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osissssddsssso",
+            "owiwwwFPPFwwwo",
+            "owrdwFPPFFFFwo",
+            "oCCddFFFFFFFwo",
+            "oCLCdFFFFFFmgo",
+            "oCCddFffFFFGwo",
+            ".oCdvvffffGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ]
+        },
+        "low": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osisssssssssso",
+            "owiwwwwddwwwwo",
+            "owdwwwFPPFwwwo",
+            "oCddwFPPFFFFwo",
+            "oCLddFFFFFFFgo",
+            "oCCddFFFFFFmwo",
+            ".oddvFffFFFgo.",
+            ".od251ffff15o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[8, 6]]
+        },
+        "lowfin": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osisssssssssso",
+            "owiwwwwddwwwwo",
+            "owrwwwFPPFwwwo",
+            "oCCdwFPPFFFFwo",
+            "oCLddFFFFFFFgo",
+            "oCCCdFFFFFFmwo",
+            ".oCddFffFFFgo.",
+            ".o2d51ffff15o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[8, 6]]
+        },
+        "swim1": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".OaiaaaaaaaaO.",
+            "osisssssddssso",
+            "owidwwwFPPFwwo",
+            "owrddwFPPFFFFo",
+            "oCCCddFFFFFFFo",
+            "oCLCddFFFFFFmo",
+            "oCCddwFffFFFwo",
+            ".oCdvvvffffgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[9, 5]]
+        },
+        "swiml1": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".osissaaaaaaO.",
+            "owiwwwssddaaaO",
+            "owwdwwwFPPFsso",
+            "owrddwFPPFFFFo",
+            "oCCCddFFFFFFFo",
+            "oCLCddFFFFFFmo",
+            "oCCddwFffFFFwo",
+            ".oCdvvvffffgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[9, 5]]
+        },
+        "swimr1": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".OaiaaaassssO.",
+            "Oaaassssddwwwo",
+            "ossdwwwFPPFwwo",
+            "owrddwFPPFFFFo",
+            "oCCCddFFFFFFFo",
+            "oCLCddFFFFFFmo",
+            "oCCddwFffFFFwo",
+            ".oCdvvvffffgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[9, 5]]
+        },
+        "back1": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osissddsssssso",
+            "owiwFPPFwwwwwo",
+            "odrFPPFFFFwwwo",
+            "oddFFFFFFFwgwo",
+            "oddFFFFFFmwggo",
+            "odCFffFFFwwGwo",
+            ".oCkffffvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[6, 5]]
+        },
+        "upright1": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaFmaaaO..",
+            ".OaiaFFFFfaaO.",
+            "osisdFFFFfssso",
+            "owiwdPFFFfwwwo",
+            "owrwwPPFFfwwwo",
+            "oCCCwFPFfwwgwo",
+            "oCLCwwddwwwggo",
+            "oCCCwddddwwGwo",
+            ".oCkvdvvdvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[5, 3]]
+        },
+        "swim2": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".OaiaaaaaaaaO.",
+            "osisssssddssso",
+            "owiwwwwFPPFwwo",
+            "owrwdwFPPFFFFo",
+            "oCCCddFFFFFFFo",
+            "oCLCwdFFFFFFmo",
+            "oCCCddFffFFFwo",
+            ".oCkdvvffffgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[9, 5]]
+        },
+        "swiml2": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".osissaaaaaaO.",
+            "owiwwwssddaaaO",
+            "owwwwwwFPPFsso",
+            "owrwdwFPPFFFFo",
+            "oCCCddFFFFFFFo",
+            "oCLCwdFFFFFFmo",
+            "oCCCddFffFFFwo",
+            ".oCkdvvffffgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[9, 5]]
+        },
+        "swimr2": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".OaiaaaassssO.",
+            "Oaaassssddwwwo",
+            "osswwwwFPPFwwo",
+            "owrwdwFPPFFFFo",
+            "oCCCddFFFFFFFo",
+            "oCLCwdFFFFFFmo",
+            "oCCCddFffFFFwo",
+            ".oCkdvvffffgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[9, 5]]
+        },
+        "back2": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osissddsssssso",
+            "owiwFPPFwwwwwo",
+            "odrFPPFFFFwwwo",
+            "oddFFFFFFFwgwo",
+            "oCdFFFFFFmwggo",
+            "oddFffFFFwwGwo",
+            ".oCkffffvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[6, 5]]
+        },
+        "upright2": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaFmaaaO..",
+            ".OaiaFFFFfaaO.",
+            "osisdFFFFfssso",
+            "owiwdPFFFfwwwo",
+            "owrwwPPFFdwwwo",
+            "oCCCwFPFfwwgwo",
+            "oCLCwwddwwwggo",
+            "oCCCwwdddwwGwo",
+            ".oCkvddvvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": [[5, 3]]
+        },
+        "empty": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osisssssssssso",
+            "owiwwwwwwwwwwo",
+            "owrwwwwwwwwwwo",
+            "oCCCwwwwwwwgwo",
+            "oCLCwwwwwwwggo",
+            "oCCCwwwwwwwGwo",
+            ".oCkvvvvvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": []
+        },
+        "sloshl": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".osissaaaaaaO.",
+            "owiwwwssssaaaO",
+            "owwwwwwwwwssso",
+            "owrwwwwwwwwwwo",
+            "oCCCwwwwwwwgwo",
+            "oCLCwwwwwwwggo",
+            "oCCCwwwwwwwGwo",
+            ".oCkvvvvvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": []
+        },
+        "sloshr": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaassssO.",
+            "Oaaassssswwwwo",
+            "osswwwwwwwwwwo",
+            "owrwwwwwwwwwwo",
+            "oCCCwwwwwwwgwo",
+            "oCLCwwwwwwwggo",
+            "oCCCwwwwwwwGwo",
+            ".oCkvvvvvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": []
+        },
+        "spun": {
+          "art": [
+            "...NnnnnnnN...",
+            "..OOOOOOOOOO..",
+            ".OaiaaaaaaaaO.",
+            "osisssssssssso",
+            "owiwwwwwwwwwwo",
+            "owrwwwwwwwwwwo",
+            "oCCCwwwwwwwgwo",
+            "oCLCwwwwwwwggo",
+            "oCCCwwwwwwwGwo",
+            ".oCkvvvvvvGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "eyes": []
+        }
+      },
+      "left": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaaaaaaaaiaO.",
+          "ossssddssssiso",
+          "owwwFPPFwwwiwo",
+          "odwFPPFFFFwrwo",
+          "oddFFFFFFFCCCo",
+          "oddFFFFFFmCLCo",
+          "odGFffFFFwCCCo",
+          ".ogGffffvvkCo.",
+          ".o5144331522o.",
+          "..oo253145oo..",
+          "....oooooo...."
+        ],
+        "eyes": [[6, 5]],
+        "variants": {
+          "fin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssddssssiso",
+              "owwwFPPFwwwiwo",
+              "odwFPPFFFFwrwo",
+              "oddFFFFFFFCCCo",
+              "ogdFFFFFFmCLCo",
+              "oddFffFFFwCCCo",
+              ".ogGffffvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ]
+          },
+          "low": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssssssssiso",
+              "owwwwddwwwwiwo",
+              "owwwFPPFwwwrwo",
+              "odgFPPFFFFCCCo",
+              "oddFFFFFFFCLCo",
+              "oddFFFFFFmCCCo",
+              ".ogFffFFFvkCo.",
+              ".o51ffff1522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[6, 6]]
+          },
+          "lowfin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssssssssiso",
+              "owwwwddwwwwiwo",
+              "owwwFPPFwwwrwo",
+              "odgFPPFFFFCCCo",
+              "oddFFFFFFFCLCo",
+              "owdFFFFFFmCCCo",
+              ".odFffFFFvkCo.",
+              ".o51ffff1522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[6, 6]]
+          },
+          "swim1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".OaaaaaaaaiaO.",
+              "osssssssddsiso",
+              "owwdwwwFPPFiwo",
+              "owwddwFPPFFFFo",
+              "owgwddFFFFFFFo",
+              "oggwddFFFFFFmo",
+              "owGddwFffFFFCo",
+              ".ogdvvvffffCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[9, 5]]
+          },
+          "swiml1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".OssssaaaaiaO.",
+              "owwwwsssddaaaO",
+              "owwdwwwFPPFsso",
+              "owwddwFPPFFFFo",
+              "owgwddFFFFFFFo",
+              "oggwddFFFFFFmo",
+              "owGddwFffFFFCo",
+              ".ogdvvvffffCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[9, 5]]
+          },
+          "swimr1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".Oaaaaaassiso.",
+              "Oaaassssddwiwo",
+              "ossdwwwFPPFwwo",
+              "owwddwFPPFFFFo",
+              "owgwddFFFFFFFo",
+              "oggwddFFFFFFmo",
+              "owGddwFffFFFCo",
+              ".ogdvvvffffCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[9, 5]]
+          },
+          "back1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "osssddsssssiso",
+              "owwFPPFwwwwiwo",
+              "owFPPFFFFwwrwo",
+              "odFFFFFFFwCCCo",
+              "odFFFFFFmwCLCo",
+              "owFffFFFwwCCCo",
+              ".ogffffvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 5]]
+          },
+          "upright1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaFmaaaO..",
+              ".OaaaFFFFfiaO.",
+              "osssdFFFFfsiso",
+              "owwwdPFFFfwiwo",
+              "owwwwPPFFfwrwo",
+              "owgwwFPFfwCCCo",
+              "oggwwwddwwCLCo",
+              "owGwwddddwCCCo",
+              ".ogGvdvvdvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 3]]
+          },
+          "swim2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".OaaaaaaaaiaO.",
+              "osssssssddsiso",
+              "owwwwwwFPPFiwo",
+              "owwwdwFPPFFFFo",
+              "owgwddFFFFFFFo",
+              "oggwwdFFFFFFmo",
+              "owGwddFffFFFCo",
+              ".ogGdvvffffCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[9, 5]]
+          },
+          "swiml2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".OssssaaaaiaO.",
+              "owwwwsssddaaaO",
+              "owwwwwwFPPFsso",
+              "owwwdwFPPFFFFo",
+              "owgwddFFFFFFFo",
+              "oggwwdFFFFFFmo",
+              "owGwddFffFFFCo",
+              ".ogGdvvffffCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[9, 5]]
+          },
+          "swimr2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".Oaaaaaassiso.",
+              "Oaaassssddwiwo",
+              "ossswwwFPPFwwo",
+              "owwwdwFPPFFFFo",
+              "owgwddFFFFFFFo",
+              "oggwwdFFFFFFmo",
+              "owGwddFffFFFCo",
+              ".ogGdvvffffCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[9, 5]]
+          },
+          "back2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "osssddsssssiso",
+              "owwFPPFwwwwiwo",
+              "owFPPFFFFwwrwo",
+              "odFFFFFFFwCCCo",
+              "odFFFFFFmwCLCo",
+              "odFffFFFwwCCCo",
+              ".ogffffvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 5]]
+          },
+          "upright2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaFmaaaO..",
+              ".OaaaFFFFfiaO.",
+              "osssdFFFFfsiso",
+              "owwwdPFFFfwiwo",
+              "owwwwPPFFdwrwo",
+              "owgwwFPFfwCCCo",
+              "oggwwwddwwCLCo",
+              "owGwwwdddwCCCo",
+              ".ogGvddvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 3]]
+          },
+          "empty": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssssssssiso",
+              "owwwwwwwwwwiwo",
+              "owwwwwwwwwwrwo",
+              "owgwwwwwwwCCCo",
+              "oggwwwwwwwCLCo",
+              "owGwwwwwwwCCCo",
+              ".ogGvvvvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "sloshl": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OssssaaaaiaO.",
+              "owwwwsssssaaaO",
+              "owwwwwwwwwwsso",
+              "owwwwwwwwwwrwo",
+              "owgwwwwwwwCCCo",
+              "oggwwwwwwwCLCo",
+              "owGwwwwwwwCCCo",
+              ".ogGvvvvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "sloshr": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".Oaaaaaassiso.",
+              "Oaaasssswwwiwo",
+              "ossswwwwwwwwwo",
+              "owwwwwwwwwwrwo",
+              "owgwwwwwwwCCCo",
+              "oggwwwwwwwCLCo",
+              "owGwwwwwwwCCCo",
+              ".ogGvvvvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "spun": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OOOOOOOOOO..",
+              ".OaaaaaaaaiaO.",
+              "ossssssssssiso",
+              "owwwwwwwwwwiwo",
+              "owwwwwwwwwwrwo",
+              "owgwwwwwwwCCCo",
+              "oggwwwwwwwCLCo",
+              "owGwwwwwwwCCCo",
+              ".ogGvvvvvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          }
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [14, 13, 0],
+    "squash": [14, 13, 0],
+    "stretch": [14, 13, 0],
+    "tall": [14, 13, 0],
+    "side": [14, 13, 0],
+    "sideSquash": [14, 13, 0],
+    "lean": [14, 13, 0],
+    "lie": [14, 13, 0],
+    "sideLie": [14, 13, 0]
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "bowlroll",
+    "hop": "bowlroll",
+    "travel": [
+      "fishleap"
+    ],
+    "no": ["lean"],
+    "attack": "surprisespit",
+    "sleep": "castlenap",
+    "idle": ["castleagain", "nicetomeetyou", "prismbowl"],
+    "weather": ["snowglobe"]
+  },
+  "skins": {
+    "koi": {
+      "label": "Koi",
+      "colors": {
+        "F": "#FBF6F0",
+        "P": "#E8472F",
+        "f": "#FFFFFF",
+        "d": "#F3D9CF",
+        "m": "#C2563F",
+        "C": "#F6EFE2",
+        "c": "#D9CDB8",
+        "k": "#3C4657",
+        "L": "#3C4657",
+        "1": "#E9DDC3",
+        "2": "#DCCDAE",
+        "3": "#EFE6D1",
+        "4": "#CDBC9A",
+        "5": "#E3D5B8",
+        "g": "#6FB04A",
+        "G": "#4C8636"
+      },
+      "body": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osissssddsssso",
+          "owkwwFPPPFFwwo",
+          "okkkFFPPFFFFwo",
+          "oCLCFFFFFFFFwo",
+          "okkkFFFFFFFFdo",
+          "oCCCdFfmmfFddo",
+          ".oCkvffffffgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "variants": {
+          "fin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osissssddsssso",
+              "owkwwFPPPFFwwo",
+              "okkkFFPPFFFFwo",
+              "oCLCFFFFFFFFdo",
+              "okkkFFFFFFFFdo",
+              "oCCCFFfmmfFFwo",
+              ".oCkvffffffgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ]
+          },
+          "low": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owkwwwwddwwwwo",
+              "okkkwFPPPFFwwo",
+              "oCLCFFPPFFFFwo",
+              "okkkFFFFFFFFgo",
+              "oCCCFFFFFFFFdo",
+              ".oCkdFfmmfFdo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "lowfin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owkwwwwddwwwwo",
+              "okkkwFPPPFFwwo",
+              "oCLCFFPPFFFFwo",
+              "okkkFFFFFFFFdo",
+              "oCCCFFFFFFFFdo",
+              ".oCkFFfmmfFFo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "bed": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owkwwwddwwwwwo",
+              "okkkwFPPFwwwwo",
+              "oCyCFPPFFFwddo",
+              "okkkFFFFFFdddo",
+              "oCCCFFFFFFddwo",
+              ".oCkvffffvGdo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "nap1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owkwwwddwwwwwo",
+              "okkkwFPPFwwwwo",
+              "oCLCFPPFFFwddo",
+              "okkkFFFFFFdddo",
+              "oCCCFFFFFFddwo",
+              ".oCkvffffvGdo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "nap2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owkwwwddwwwwwo",
+              "okkkwFPPFwwdwo",
+              "oCLCFPPFFFwddo",
+              "okkkFFFFFFddgo",
+              "oCCCFFFFFFdddo",
+              ".oCkvffffvGgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "empty": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owkwwwwwwwwwwo",
+              "okkkwwwwwwwwwo",
+              "oCLCwwwwwwwgwo",
+              "okkkwwwwwwwggo",
+              "oCCCwwwwwwwGwo",
+              ".oCkvvvvvvGgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "sloshl": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".osissaaaaaaO.",
+              "owiwwwssssaaaO",
+              "owkwwwwddwssso",
+              "okkkwFPPPFFwwo",
+              "oCLCFFPPFFFFwo",
+              "okkkFFFFFFFFgo",
+              "oCCCFFFFFFFFdo",
+              ".oCkdFfmmfFdo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "sloshr": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaassssO.",
+              "Oaaasssddwwwwo",
+              "oskwwFPPPFFwwo",
+              "okkkFFPPFFFFwo",
+              "oCLCFFFFFFFFwo",
+              "okkkFFFFFFFFdo",
+              "oCCCdFfmmfFddo",
+              ".oCkvffffffgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ]
+          }
+        },
+        "side": {
+          "eyes": [[8, 5]],
+          "head": {
+            "cols": [3, 10],
+            "top": 0
+          },
+          "back": {
+            "col": 0,
+            "rows": [3, 8]
+          },
+          "mouths": [[11, 7]],
+          "nose": [11, 7],
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osissssddsssso",
+            "owdwwwFPPFwwwo",
+            "okddwFPPFFFFwo",
+            "oCLddFFFFFFFwo",
+            "okkddFFFFFFmgo",
+            "oCddwFffFFFGwo",
+            ".odkvvffffGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "variants": {
+            "fin": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissssddsssso",
+                "owkwwwFPPFwwwo",
+                "okkdwFPPFFFFwo",
+                "oCLddFFFFFFFwo",
+                "okkkdFFFFFFmgo",
+                "oCCddFffFFFGwo",
+                ".oCdvvffffGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ]
+            },
+            "low": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owkwwwwddwwwwo",
+                "okdkwwFPPFwwwo",
+                "oCddwFPPFFFFwo",
+                "okkddFFFFFFFgo",
+                "oCCddFFFFFFmwo",
+                ".oddvFffFFFgo.",
+                ".od251ffff15o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[8, 6]]
+            },
+            "lowfin": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owkwwwwddwwwwo",
+                "okkkwwFPPFwwwo",
+                "oCLdwFPPFFFFwo",
+                "okkddFFFFFFFgo",
+                "oCCCdFFFFFFmwo",
+                ".oCddFffFFFgo.",
+                ".o2d51ffff15o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[8, 6]]
+            },
+            "swim1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssddssso",
+                "owkdwwwFPPFwwo",
+                "okkddwFPPFFFFo",
+                "oCLCddFFFFFFFo",
+                "okkkddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".oCdvvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swiml1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".osissaaaaaaO.",
+                "owiwwwssddaaaO",
+                "owkdwwwFPPFsso",
+                "okkddwFPPFFFFo",
+                "oCLCddFFFFFFFo",
+                "okkkddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".oCdvvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swimr1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaassssO.",
+                "Oaaassssddwwwo",
+                "oskdwwwFPPFwwo",
+                "okkddwFPPFFFFo",
+                "oCLCddFFFFFFFo",
+                "okkkddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".oCdvvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "back1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissddsssssso",
+                "owkwFPPFwwwwwo",
+                "odkFPPFFFFwwwo",
+                "oddFFFFFFFwgwo",
+                "oddFFFFFFmwggo",
+                "odCFffFFFwwGwo",
+                ".oCkffffvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[6, 5]]
+            },
+            "upright1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaFmaaaO..",
+                ".OaiaFFFFfaaO.",
+                "osisdFFFFfssso",
+                "owkwdPFFFfwwwo",
+                "okkkwPPFFfwwwo",
+                "oCLCwFPFfwwgwo",
+                "okkkwwddwwwggo",
+                "oCCCwddddwwGwo",
+                ".oCkvdvvdvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[5, 3]]
+            },
+            "swim2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssddssso",
+                "owkwwwwFPPFwwo",
+                "okkkdwFPPFFFFo",
+                "oCLCddFFFFFFFo",
+                "okkkwdFFFFFFmo",
+                "oCCCddFffFFFwo",
+                ".oCkdvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swiml2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".osissaaaaaaO.",
+                "owiwwwssddaaaO",
+                "owkwwwwFPPFsso",
+                "okkkdwFPPFFFFo",
+                "oCLCddFFFFFFFo",
+                "okkkwdFFFFFFmo",
+                "oCCCddFffFFFwo",
+                ".oCkdvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swimr2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaassssO.",
+                "Oaaassssddwwwo",
+                "oskwwwwFPPFwwo",
+                "okkkdwFPPFFFFo",
+                "oCLCddFFFFFFFo",
+                "okkkwdFFFFFFmo",
+                "oCCCddFffFFFwo",
+                ".oCkdvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "back2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissddsssssso",
+                "owkwFPPFwwwwwo",
+                "odkFPPFFFFwwwo",
+                "oddFFFFFFFwgwo",
+                "okdFFFFFFmwggo",
+                "oddFffFFFwwGwo",
+                ".oCkffffvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[6, 5]]
+            },
+            "upright2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaFmaaaO..",
+                ".OaiaFFFFfaaO.",
+                "osisdFFFFfssso",
+                "owkwdPFFFfwwwo",
+                "okkkwPPFFdwwwo",
+                "oCLCwFPFfwwgwo",
+                "okkkwwddwwwggo",
+                "oCCCwwdddwwGwo",
+                ".oCkvddvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[5, 3]]
+            },
+            "empty": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owkwwwwwwwwwwo",
+                "okkkwwwwwwwwwo",
+                "oCLCwwwwwwwgwo",
+                "okkkwwwwwwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "sloshl": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".osissaaaaaaO.",
+                "owiwwwssssaaaO",
+                "owkwwwwwwwssso",
+                "okkkwwwwwwwwwo",
+                "oCLCwwwwwwwgwo",
+                "okkkwwwwwwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "sloshr": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaassssO.",
+                "Oaaassssswwwwo",
+                "oskwwwwwwwwwwo",
+                "okkkwwwwwwwwwo",
+                "oCLCwwwwwwwgwo",
+                "okkkwwwwwwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "spun": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owkwwwwwwwwwwo",
+                "okkkwwwwwwwwwo",
+                "oCLCwwwwwwwgwo",
+                "okkkwwwwwwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            }
+          },
+          "left": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssddssssiso",
+              "owwwFPPFwwwkwo",
+              "odwFPPFFFFkkko",
+              "oddFFFFFFFCLCo",
+              "oddFFFFFFmkkko",
+              "odGFffFFFwCCCo",
+              ".ogGffffvvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[6, 5]],
+            "variants": {
+              "fin": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssddssssiso",
+                  "owwwFPPFwwwkwo",
+                  "odwFPPFFFFkkko",
+                  "oddFFFFFFFCLCo",
+                  "ogdFFFFFFmkkko",
+                  "oddFffFFFwCCCo",
+                  ".ogGffffvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ]
+              },
+              "low": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwddwwwwkwo",
+                  "owwwFPPFwwkkko",
+                  "odgFPPFFFFCLCo",
+                  "oddFFFFFFFkkko",
+                  "oddFFFFFFmCCCo",
+                  ".ogFffFFFvkCo.",
+                  ".o51ffff1522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[6, 6]]
+              },
+              "lowfin": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwddwwwwkwo",
+                  "owwwFPPFwwkkko",
+                  "odgFPPFFFFCLCo",
+                  "oddFFFFFFFkkko",
+                  "owdFFFFFFmCCCo",
+                  ".odFffFFFvkCo.",
+                  ".o51ffff1522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[6, 6]]
+              },
+              "swim1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssssssddsiso",
+                  "owwdwwwFPPFkwo",
+                  "owwddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swiml1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssddaaaO",
+                  "owwdwwwFPPFkso",
+                  "owwddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swimr1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaassssddwiwo",
+                  "ossdwwwFPPFkwo",
+                  "owwddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "back1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssddsssssiso",
+                  "owwFPPFwwwwkwo",
+                  "owFPPFFFFwkkko",
+                  "odFFFFFFFwCLCo",
+                  "odFFFFFFmwkkko",
+                  "owFffFFFwwCCCo",
+                  ".ogffffvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 5]]
+              },
+              "upright1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaFmaaaO..",
+                  ".OaaaFFFFfiaO.",
+                  "osssdFFFFfsiso",
+                  "owwwdPFFFfwkwo",
+                  "owwwwPPFFfkkko",
+                  "owgwwFPFfwCLCo",
+                  "oggwwwddwwkkko",
+                  "owGwwddddwCCCo",
+                  ".ogGvdvvdvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 3]]
+              },
+              "swim2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssssssddsiso",
+                  "owwwwwwFPPFkwo",
+                  "owwwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swiml2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssddaaaO",
+                  "owwwwwwFPPFkso",
+                  "owwwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swimr2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaassssddwiwo",
+                  "ossswwwFPPFkwo",
+                  "owwwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "back2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssddsssssiso",
+                  "owwFPPFwwwwkwo",
+                  "owFPPFFFFwkkko",
+                  "odFFFFFFFwCLCo",
+                  "odFFFFFFmwkkko",
+                  "odFffFFFwwCCCo",
+                  ".ogffffvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 5]]
+              },
+              "upright2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaFmaaaO..",
+                  ".OaaaFFFFfiaO.",
+                  "osssdFFFFfsiso",
+                  "owwwdPFFFfwkwo",
+                  "owwwwPPFFdkkko",
+                  "owgwwFPFfwCLCo",
+                  "oggwwwddwwkkko",
+                  "owGwwwdddwCCCo",
+                  ".ogGvddvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 3]]
+              },
+              "empty": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwwwwwwwkwo",
+                  "owwwwwwwwwkkko",
+                  "owgwwwwwwwCLCo",
+                  "oggwwwwwwwkkko",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "sloshl": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssssaaaO",
+                  "owwwwwwwwwwkso",
+                  "owwwwwwwwwkkko",
+                  "owgwwwwwwwCLCo",
+                  "oggwwwwwwwkkko",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "sloshr": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaasssswwwiwo",
+                  "ossswwwwwwwkwo",
+                  "owwwwwwwwwkkko",
+                  "owgwwwwwwwCLCo",
+                  "oggwwwwwwwkkko",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "spun": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwwwwwwwkwo",
+                  "owwwwwwwwwkkko",
+                  "owgwwwwwwwCLCo",
+                  "oggwwwwwwwkkko",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvvvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "snow": {
+      "label": "Snow globe",
+      "colors": {
+        "F": "#F2545B",
+        "P": "#F87C7C",
+        "f": "#FFE9E3",
+        "d": "#D6333F",
+        "m": "#8E1F2B",
+        "s": "#F4FBFF",
+        "w": "#A9D4F2",
+        "v": "#93C4EA",
+        "C": "#C9D6EE",
+        "c": "#9FB2D6",
+        "r": "#4C6FB5",
+        "1": "#FFFFFF",
+        "2": "#F1F7FD",
+        "3": "#E2EDF8",
+        "4": "#FFFFFF",
+        "5": "#EAF3FB",
+        "g": "#3E9A6B",
+        "G": "#2B7550"
+      },
+      "body": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osissssddsssso",
+          "owxwwFPPPFFwwo",
+          "owrwFFPPFFFFwo",
+          "oxCxFFFFFFFFwo",
+          "oCLCFFFFFFFFdo",
+          "oCCCdFfmmfFddo",
+          ".oCkvffffffgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "variants": {
+          "fin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osissssddsssso",
+              "owxwwFPPPFFwwo",
+              "owrwFFPPFFFFwo",
+              "oxCxFFFFFFFFdo",
+              "oCLCFFFFFFFFdo",
+              "oCCCFFfmmfFFwo",
+              ".oCkvffffffgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ]
+          },
+          "low": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owxwwwwddwwwwo",
+              "owrwwFPPPFFxwo",
+              "oxCxFFPPFFFFwo",
+              "oCLCFFFFFFFFgo",
+              "oCCCFFFFFFFFdo",
+              ".oCkdFfmmfFdo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "lowfin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owxwwwwddwwwwo",
+              "owrwwFPPPFFxwo",
+              "oxCxFFPPFFFFwo",
+              "oCLCFFFFFFFFdo",
+              "oCCCFFFFFFFFdo",
+              ".oCkFFfmmfFFo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "bed": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owxwwwddwwwwwo",
+              "owrwwFPPFwwxwo",
+              "oxCxFPPFFFwddo",
+              "oCyCFFFFFFdddo",
+              "oCCCFFFFFFddwo",
+              ".oCkvffffvGdo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "nap1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owxwwwddwwwwwo",
+              "owrwwFPPFwwxwo",
+              "oxCxFPPFFFwddo",
+              "oCLCFFFFFFdddo",
+              "oCCCFFFFFFddwo",
+              ".oCkvffffvGdo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "nap2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owxwwwddwwwwwo",
+              "owrwwFPPFwwdwo",
+              "oxCxFPPFFFwddo",
+              "oCLCFFFFFFddgo",
+              "oCCCFFFFFFdddo",
+              ".oCkvffffvGgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "empty": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owxwwwwxwwwwwo",
+              "owrwwwwwwwwxwo",
+              "oxCxwwwwwwwgwo",
+              "oCLCwwwwxwwggo",
+              "oCCCwwwwwwwGwo",
+              ".oCkvxvvvvGgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "sloshl": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".osissaaaaaaO.",
+              "owiwwwssssaaaO",
+              "owxwwwwddwssso",
+              "owrwwFPPPFFxwo",
+              "oxCxFFPPFFFFwo",
+              "oCLCFFFFFFFFgo",
+              "oCCCFFFFFFFFdo",
+              ".oCkdFfmmfFdo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "sloshr": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaassssO.",
+              "Oaaasssddwwwwo",
+              "osxwwFPPPFFwwo",
+              "owrwFFPPFFFFwo",
+              "oxCxFFFFFFFFwo",
+              "oCLCFFFFFFFFdo",
+              "oCCCdFfmmfFddo",
+              ".oCkvffffffgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ]
+          }
+        },
+        "side": {
+          "eyes": [[8, 5]],
+          "head": {
+            "cols": [3, 10],
+            "top": 0
+          },
+          "back": {
+            "col": 0,
+            "rows": [3, 8]
+          },
+          "mouths": [[11, 7]],
+          "nose": [11, 7],
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osissssddsssso",
+            "owdwwwFPPFwwwo",
+            "owddwFPPFFFFwo",
+            "oxCddFFFFFFFwo",
+            "oCLddFFFFFFmgo",
+            "oCddwFffFFFGwo",
+            ".odkvxffffGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "variants": {
+            "fin": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissssddsssso",
+                "owxwwwFPPFwwwo",
+                "owrdwFPPFFFFwo",
+                "oxCddFFFFFFFwo",
+                "oCLCdFFFFFFmgo",
+                "oCCddFffFFFGwo",
+                ".oCdvxffffGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ]
+            },
+            "low": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owxwwwwddwwwwo",
+                "owdwwwFPPFwxwo",
+                "oxddwFPPFFFFwo",
+                "oCLddFFFFFFFgo",
+                "oCCddFFFFFFmwo",
+                ".oddvFffFFFgo.",
+                ".od251ffff15o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[8, 6]]
+            },
+            "lowfin": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owxwwwwddwwwwo",
+                "owrwwwFPPFwxwo",
+                "oxCdwFPPFFFFwo",
+                "oCLddFFFFFFFgo",
+                "oCCCdFFFFFFmwo",
+                ".oCddFffFFFgo.",
+                ".o2d51ffff15o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[8, 6]]
+            },
+            "swim1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssddssso",
+                "owxdwwwFPPFwwo",
+                "owrddwFPPFFFFo",
+                "oxCxddFFFFFFFo",
+                "oCLCddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".oCdvxvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swiml1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".osissaaaaaaO.",
+                "owiwwwssddaaaO",
+                "owxdwwwFPPFsso",
+                "owrddwFPPFFFFo",
+                "oxCxddFFFFFFFo",
+                "oCLCddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".oCdvxvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swimr1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaassssO.",
+                "Oaaassssddwwwo",
+                "osxdwwwFPPFwwo",
+                "owrddwFPPFFFFo",
+                "oxCxddFFFFFFFo",
+                "oCLCddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".oCdvxvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "back1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissddsssssso",
+                "owxwFPPFwwwwwo",
+                "odrFPPFFFFwxwo",
+                "oddFFFFFFFwgwo",
+                "oddFFFFFFmwggo",
+                "odCFffFFFwwGwo",
+                ".oCkffffvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[6, 5]]
+            },
+            "upright1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaFmaaaO..",
+                ".OaiaFFFFfaaO.",
+                "osisdFFFFfssso",
+                "owxwdPFFFfwwwo",
+                "owrwwPPFFfwxwo",
+                "oxCxwFPFfwwgwo",
+                "oCLCwwddxwwggo",
+                "oCCCwddddwwGwo",
+                ".oCkvdvvdvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[5, 3]]
+            },
+            "swim2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssddssso",
+                "owxwwwwFPPFwwo",
+                "owrwdwFPPFFFFo",
+                "oxCxddFFFFFFFo",
+                "oCLCwdFFFFFFmo",
+                "oCCCddFffFFFwo",
+                ".oCkdxvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swiml2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".osissaaaaaaO.",
+                "owiwwwssddaaaO",
+                "owxwwwwFPPFsso",
+                "owrwdwFPPFFFFo",
+                "oxCxddFFFFFFFo",
+                "oCLCwdFFFFFFmo",
+                "oCCCddFffFFFwo",
+                ".oCkdxvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swimr2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaassssO.",
+                "Oaaassssddwwwo",
+                "osxwwwwFPPFwwo",
+                "owrwdwFPPFFFFo",
+                "oxCxddFFFFFFFo",
+                "oCLCwdFFFFFFmo",
+                "oCCCddFffFFFwo",
+                ".oCkdxvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "back2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissddsssssso",
+                "owxwFPPFwwwwwo",
+                "odrFPPFFFFwxwo",
+                "oddFFFFFFFwgwo",
+                "oCdFFFFFFmwggo",
+                "oddFffFFFwwGwo",
+                ".oCkffffvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[6, 5]]
+            },
+            "upright2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaFmaaaO..",
+                ".OaiaFFFFfaaO.",
+                "osisdFFFFfssso",
+                "owxwdPFFFfwwwo",
+                "owrwwPPFFdwxwo",
+                "oxCxwFPFfwwgwo",
+                "oCLCwwddxwwggo",
+                "oCCCwwdddwwGwo",
+                ".oCkvddvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[5, 3]]
+            },
+            "empty": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owxwwwwxwwwwwo",
+                "owrwwwwwwwwxwo",
+                "oxCxwwwwwwwgwo",
+                "oCLCwwwwxwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvxvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "sloshl": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".osissaaaaaaO.",
+                "owiwwwssssaaaO",
+                "owxwwwwxwwssso",
+                "owrwwwwwwwwxwo",
+                "oxCxwwwwwwwgwo",
+                "oCLCwwwwxwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvxvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "sloshr": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaassssO.",
+                "Oaaassssswwwwo",
+                "osxwwwwxwwwwwo",
+                "owrwwwwwwwwxwo",
+                "oxCxwwwwwwwgwo",
+                "oCLCwwwwxwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvxvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "spun": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owxwwwwxwwwwwo",
+                "owrwwwwwwwwxwo",
+                "oxCxwwwwwwwgwo",
+                "oCLCwwwwxwwggo",
+                "oCCCwwwwwwwGwo",
+                ".oCkvxvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            }
+          },
+          "left": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssddssssiso",
+              "owwwFPPFwwwxwo",
+              "odxFPPFFFFwrwo",
+              "oddFFFFFFFxCxo",
+              "oddFFFFFFmCLCo",
+              "odGFffFFFwCCCo",
+              ".ogGffffxvkCo.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[6, 5]],
+            "variants": {
+              "fin": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssddssssiso",
+                  "owwwFPPFwwwxwo",
+                  "odxFPPFFFFwrwo",
+                  "oddFFFFFFFxCxo",
+                  "ogdFFFFFFmCLCo",
+                  "oddFffFFFwCCCo",
+                  ".ogGffffxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ]
+              },
+              "low": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwddwwwwxwo",
+                  "owxwFPPFwwwrwo",
+                  "odgFPPFFFFxCxo",
+                  "oddFFFFFFFCLCo",
+                  "oddFFFFFFmCCCo",
+                  ".ogFffFFFvkCo.",
+                  ".o51ffff1522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[6, 6]]
+              },
+              "lowfin": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwddwwwwxwo",
+                  "owxwFPPFwwwrwo",
+                  "odgFPPFFFFxCxo",
+                  "oddFFFFFFFCLCo",
+                  "owdFFFFFFmCCCo",
+                  ".odFffFFFvkCo.",
+                  ".o51ffff1522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[6, 6]]
+              },
+              "swim1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssssssddsiso",
+                  "owwdwwxFPPFxwo",
+                  "owxddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swiml1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssddaaaO",
+                  "owwdwwxFPPFxso",
+                  "owxddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swimr1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaassssddwiwo",
+                  "ossdwwxFPPFxwo",
+                  "owxddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "back1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssddsssssiso",
+                  "owwFPPFwwwwxwo",
+                  "owFPPFFFFwwrwo",
+                  "odFFFFFFFwxCxo",
+                  "odFFFFFFmwCLCo",
+                  "owFffFFFwwCCCo",
+                  ".ogffffvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 5]]
+              },
+              "upright1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaFmaaaO..",
+                  ".OaaaFFFFfiaO.",
+                  "osssdFFFFfsiso",
+                  "owwwdPFFFfwxwo",
+                  "owxwwPPFFfwrwo",
+                  "owgwwFPFfwxCxo",
+                  "oggwwxddwwCLCo",
+                  "owGwwddddwCCCo",
+                  ".ogGvdvvdvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 3]]
+              },
+              "swim2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssssssddsiso",
+                  "owwwwwxFPPFxwo",
+                  "owxwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swiml2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssddaaaO",
+                  "owwwwwxFPPFxso",
+                  "owxwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swimr2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaassssddwiwo",
+                  "ossswwxFPPFxwo",
+                  "owxwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "back2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssddsssssiso",
+                  "owwFPPFwwwwxwo",
+                  "owFPPFFFFwwrwo",
+                  "odFFFFFFFwxCxo",
+                  "odFFFFFFmwCLCo",
+                  "odFffFFFwwCCCo",
+                  ".ogffffvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 5]]
+              },
+              "upright2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaFmaaaO..",
+                  ".OaaaFFFFfiaO.",
+                  "osssdFFFFfsiso",
+                  "owwwdPFFFfwxwo",
+                  "owxwwPPFFdwrwo",
+                  "owgwwFPFfwxCxo",
+                  "oggwwxddwwCLCo",
+                  "owGwwwdddwCCCo",
+                  ".ogGvddvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 3]]
+              },
+              "empty": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwwxwwwwxwo",
+                  "owxwwwwwwwwrwo",
+                  "owgwwwwwwwxCxo",
+                  "oggwwxwwwwCLCo",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "sloshl": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssssaaaO",
+                  "owwwwwxwwwwxso",
+                  "owxwwwwwwwwrwo",
+                  "owgwwwwwwwxCxo",
+                  "oggwwxwwwwCLCo",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "sloshr": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaasssswwwiwo",
+                  "ossswwxwwwwxwo",
+                  "owxwwwwwwwwrwo",
+                  "owgwwwwwwwxCxo",
+                  "oggwwxwwwwCLCo",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "spun": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwwxwwwwxwo",
+                  "owxwwwwwwwwrwo",
+                  "owgwwwwwwwxCxo",
+                  "oggwwxwwwwCLCo",
+                  "owGwwwwwwwCCCo",
+                  ".ogGvvvvxvkCo.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "gold": {
+      "label": "Real gold",
+      "colors": {
+        "F": "#FFC933",
+        "P": "#FFF0A0",
+        "f": "#FFE27A",
+        "d": "#E09A12",
+        "m": "#9A5D05",
+        "C": "#FFD95A",
+        "c": "#D99A1C",
+        "k": "#7A4A08",
+        "L": "#7A4A08",
+        "r": "#FFF3B8",
+        "1": "#FFD23F",
+        "2": "#E8A317",
+        "3": "#FFE680",
+        "4": "#F2B927",
+        "5": "#FFF3B8",
+        "n": "#F6D06A",
+        "N": "#E0AE3A"
+      },
+      "body": {
+        "art": [
+          "...NnnnnnnN...",
+          "..OaaaaaaaaO..",
+          ".OaiaaaaaaaaO.",
+          "osissssddsssso",
+          "owiwwFPPPFFwwo",
+          "orwrFFPPFFFFwo",
+          "oCrCFFFFFFFFwo",
+          "oCLCFFFFFFFFdo",
+          "oCCcdFfmmfFddo",
+          ".okcvffffffgo.",
+          ".o2251334415o.",
+          "..oo541352oo..",
+          "....oooooo...."
+        ],
+        "variants": {
+          "fin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osissssddsssso",
+              "owiwwFPPPFFwwo",
+              "orwrFFPPFFFFwo",
+              "oCrCFFFFFFFFdo",
+              "oCLCFFFFFFFFdo",
+              "oCCcFFfmmfFFwo",
+              ".okcvffffffgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ]
+          },
+          "low": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owiwwwwddwwwwo",
+              "orwrwFPPPFFwwo",
+              "oCrCFFPPFFFFwo",
+              "oCLCFFFFFFFFgo",
+              "oCCcFFFFFFFFdo",
+              ".okcdFfmmfFdo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "lowfin": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owiwwwwddwwwwo",
+              "orwrwFPPPFFwwo",
+              "oCrCFFPPFFFFwo",
+              "oCLCFFFFFFFFdo",
+              "oCCcFFFFFFFFdo",
+              ".okcFFfmmfFFo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "bed": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owiwwwddwwwwwo",
+              "orwrwFPPFwwwwo",
+              "oCrCFPPFFFwddo",
+              "oCyCFFFFFFdddo",
+              "oCCcFFFFFFddwo",
+              ".okcvffffvGdo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "nap1": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owiwwwddwwwwwo",
+              "orwrwFPPFwwwwo",
+              "oCrCFPPFFFwddo",
+              "oCLCFFFFFFdddo",
+              "oCCcFFFFFFddwo",
+              ".okcvffffvGdo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "nap2": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owiwwwddwwwwwo",
+              "orwrwFPPFwwdwo",
+              "oCrCFPPFFFwddo",
+              "oCLCFFFFFFddgo",
+              "oCCcFFFFFFdddo",
+              ".okcvffffvGgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "empty": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaaaaaaO.",
+              "osisssssssssso",
+              "owiwwwwwwwwwwo",
+              "orwrwwwwwwwwwo",
+              "oCrCwwwwwwwgwo",
+              "oCLCwwwwwwwggo",
+              "oCCcwwwwwwwGwo",
+              ".okcvvvvvvGgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": []
+          },
+          "sloshl": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".osissaaaaaaO.",
+              "owiwwwssssaaaO",
+              "owwwwwwddwssso",
+              "orwrwFPPPFFwwo",
+              "oCrCFFPPFFFFwo",
+              "oCLCFFFFFFFFgo",
+              "oCCcFFFFFFFFdo",
+              ".okcdFfmmfFdo.",
+              ".o225ffffff5o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[5, 6], [9, 6]]
+          },
+          "sloshr": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaiaaaassssO.",
+              "Oaaasssddwwwwo",
+              "osswwFPPPFFwwo",
+              "orwrFFPPFFFFwo",
+              "oCrCFFFFFFFFwo",
+              "oCLCFFFFFFFFdo",
+              "oCCcdFfmmfFddo",
+              ".okcvffffffgo.",
+              ".o2251334415o.",
+              "..oo541352oo..",
+              "....oooooo...."
+            ]
+          }
+        },
+        "side": {
+          "eyes": [[8, 5]],
+          "head": {
+            "cols": [3, 10],
+            "top": 0
+          },
+          "back": {
+            "col": 0,
+            "rows": [3, 8]
+          },
+          "mouths": [[11, 7]],
+          "nose": [11, 7],
+          "art": [
+            "...NnnnnnnN...",
+            "..OaaaaaaaaO..",
+            ".OaiaaaaaaaaO.",
+            "osissssddsssso",
+            "owdwwwFPPFwwwo",
+            "orddwFPPFFFFwo",
+            "oCrddFFFFFFFwo",
+            "oCLddFFFFFFmgo",
+            "oCddwFffFFFGwo",
+            ".odcvvffffGgo.",
+            ".o2251334415o.",
+            "..oo541352oo..",
+            "....oooooo...."
+          ],
+          "variants": {
+            "fin": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissssddsssso",
+                "owiwwwFPPFwwwo",
+                "orwdwFPPFFFFwo",
+                "oCrddFFFFFFFwo",
+                "oCLCdFFFFFFmgo",
+                "oCCddFffFFFGwo",
+                ".okdvvffffGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ]
+            },
+            "low": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owiwwwwddwwwwo",
+                "ordrwwFPPFwwwo",
+                "oCddwFPPFFFFwo",
+                "oCLddFFFFFFFgo",
+                "oCCddFFFFFFmwo",
+                ".oddvFffFFFgo.",
+                ".od251ffff15o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[8, 6]]
+            },
+            "lowfin": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owiwwwwddwwwwo",
+                "orwrwwFPPFwwwo",
+                "oCrdwFPPFFFFwo",
+                "oCLddFFFFFFFgo",
+                "oCCcdFFFFFFmwo",
+                ".okddFffFFFgo.",
+                ".o2d51ffff15o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[8, 6]]
+            },
+            "swim1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssddssso",
+                "owidwwwFPPFwwo",
+                "orwddwFPPFFFFo",
+                "oCrCddFFFFFFFo",
+                "oCLCddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".okdvvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swiml1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".osissaaaaaaO.",
+                "owiwwwssddaaaO",
+                "owwdwwwFPPFsso",
+                "orwddwFPPFFFFo",
+                "oCrCddFFFFFFFo",
+                "oCLCddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".okdvvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swimr1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaassssO.",
+                "Oaaassssddwwwo",
+                "ossdwwwFPPFwwo",
+                "orwddwFPPFFFFo",
+                "oCrCddFFFFFFFo",
+                "oCLCddFFFFFFmo",
+                "oCCddwFffFFFwo",
+                ".okdvvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "back1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissddsssssso",
+                "owiwFPPFwwwwwo",
+                "odwFPPFFFFwwwo",
+                "oddFFFFFFFwgwo",
+                "oddFFFFFFmwggo",
+                "odCFffFFFwwGwo",
+                ".okcffffvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[6, 5]]
+            },
+            "upright1": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaFmaaaO..",
+                ".OaiaFFFFfaaO.",
+                "osisdFFFFfssso",
+                "owiwdPFFFfwwwo",
+                "orwrwPPFFfwwwo",
+                "oCrCwFPFfwwgwo",
+                "oCLCwwddwwwggo",
+                "oCCcwddddwwGwo",
+                ".okcvdvvdvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[5, 3]]
+            },
+            "swim2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssddssso",
+                "owiwwwwFPPFwwo",
+                "orwrdwFPPFFFFo",
+                "oCrCddFFFFFFFo",
+                "oCLCwdFFFFFFmo",
+                "oCCcddFffFFFwo",
+                ".okcdvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swiml2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".osissaaaaaaO.",
+                "owiwwwssddaaaO",
+                "owwwwwwFPPFsso",
+                "orwrdwFPPFFFFo",
+                "oCrCddFFFFFFFo",
+                "oCLCwdFFFFFFmo",
+                "oCCcddFffFFFwo",
+                ".okcdvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "swimr2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaassssO.",
+                "Oaaassssddwwwo",
+                "osswwwwFPPFwwo",
+                "orwrdwFPPFFFFo",
+                "oCrCddFFFFFFFo",
+                "oCLCwdFFFFFFmo",
+                "oCCcddFffFFFwo",
+                ".okcdvvffffgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[9, 5]]
+            },
+            "back2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osissddsssssso",
+                "owiwFPPFwwwwwo",
+                "odwFPPFFFFwwwo",
+                "oddFFFFFFFwgwo",
+                "oCdFFFFFFmwggo",
+                "oddFffFFFwwGwo",
+                ".okcffffvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[6, 5]]
+            },
+            "upright2": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaFmaaaO..",
+                ".OaiaFFFFfaaO.",
+                "osisdFFFFfssso",
+                "owiwdPFFFfwwwo",
+                "orwrwPPFFdwwwo",
+                "oCrCwFPFfwwgwo",
+                "oCLCwwddwwwggo",
+                "oCCcwwdddwwGwo",
+                ".okcvddvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": [[5, 3]]
+            },
+            "empty": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owiwwwwwwwwwwo",
+                "orwrwwwwwwwwwo",
+                "oCrCwwwwwwwgwo",
+                "oCLCwwwwwwwggo",
+                "oCCcwwwwwwwGwo",
+                ".okcvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "sloshl": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".osissaaaaaaO.",
+                "owiwwwssssaaaO",
+                "owwwwwwwwwssso",
+                "orwrwwwwwwwwwo",
+                "oCrCwwwwwwwgwo",
+                "oCLCwwwwwwwggo",
+                "oCCcwwwwwwwGwo",
+                ".okcvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "sloshr": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OaaaaaaaaO..",
+                ".OaiaaaassssO.",
+                "Oaaassssswwwwo",
+                "osswwwwwwwwwwo",
+                "orwrwwwwwwwwwo",
+                "oCrCwwwwwwwgwo",
+                "oCLCwwwwwwwggo",
+                "oCCcwwwwwwwGwo",
+                ".okcvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            },
+            "spun": {
+              "art": [
+                "...NnnnnnnN...",
+                "..OOOOOOOOOO..",
+                ".OaiaaaaaaaaO.",
+                "osisssssssssso",
+                "owiwwwwwwwwwwo",
+                "orwrwwwwwwwwwo",
+                "oCrCwwwwwwwgwo",
+                "oCLCwwwwwwwggo",
+                "oCCcwwwwwwwGwo",
+                ".okcvvvvvvGgo.",
+                ".o2251334415o.",
+                "..oo541352oo..",
+                "....oooooo...."
+              ],
+              "eyes": []
+            }
+          },
+          "left": {
+            "art": [
+              "...NnnnnnnN...",
+              "..OaaaaaaaaO..",
+              ".OaaaaaaaaiaO.",
+              "ossssddssssiso",
+              "owwwFPPFwwwiwo",
+              "odwFPPFFFFrwro",
+              "oddFFFFFFFCrCo",
+              "oddFFFFFFmCLCo",
+              "odGFffFFFwcCCo",
+              ".ogGffffvvcko.",
+              ".o5144331522o.",
+              "..oo253145oo..",
+              "....oooooo...."
+            ],
+            "eyes": [[6, 5]],
+            "variants": {
+              "fin": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssddssssiso",
+                  "owwwFPPFwwwiwo",
+                  "odwFPPFFFFrwro",
+                  "oddFFFFFFFCrCo",
+                  "ogdFFFFFFmCLCo",
+                  "oddFffFFFwcCCo",
+                  ".ogGffffvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ]
+              },
+              "low": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwddwwwwiwo",
+                  "owwwFPPFwwrwro",
+                  "odgFPPFFFFCrCo",
+                  "oddFFFFFFFCLCo",
+                  "oddFFFFFFmcCCo",
+                  ".ogFffFFFvcko.",
+                  ".o51ffff1522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[6, 6]]
+              },
+              "lowfin": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwddwwwwiwo",
+                  "owwwFPPFwwrwro",
+                  "odgFPPFFFFCrCo",
+                  "oddFFFFFFFCLCo",
+                  "owdFFFFFFmcCCo",
+                  ".odFffFFFvcko.",
+                  ".o51ffff1522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[6, 6]]
+              },
+              "swim1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssssssddsiso",
+                  "owwdwwwFPPFiwo",
+                  "owwddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swiml1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssddaaaO",
+                  "owwdwwwFPPFsso",
+                  "owwddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swimr1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaassssddwiwo",
+                  "ossdwwwFPPFwwo",
+                  "owwddwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwddFFFFFFmo",
+                  "owGddwFffFFFCo",
+                  ".ogdvvvffffko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "back1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssddsssssiso",
+                  "owwFPPFwwwwiwo",
+                  "owFPPFFFFwrwro",
+                  "odFFFFFFFwCrCo",
+                  "odFFFFFFmwCLCo",
+                  "owFffFFFwwcCCo",
+                  ".ogffffvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 5]]
+              },
+              "upright1": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaFmaaaO..",
+                  ".OaaaFFFFfiaO.",
+                  "osssdFFFFfsiso",
+                  "owwwdPFFFfwiwo",
+                  "owwwwPPFFfrwro",
+                  "owgwwFPFfwCrCo",
+                  "oggwwwddwwCLCo",
+                  "owGwwddddwcCCo",
+                  ".ogGvdvvdvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 3]]
+              },
+              "swim2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssssssddsiso",
+                  "owwwwwwFPPFiwo",
+                  "owwwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swiml2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssddaaaO",
+                  "owwwwwwFPPFsso",
+                  "owwwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "swimr2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaassssddwiwo",
+                  "ossswwwFPPFwwo",
+                  "owwwdwFPPFFFFo",
+                  "owgwddFFFFFFFo",
+                  "oggwwdFFFFFFmo",
+                  "owGwddFffFFFCo",
+                  ".ogGdvvffffko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[9, 5]]
+              },
+              "back2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "osssddsssssiso",
+                  "owwFPPFwwwwiwo",
+                  "owFPPFFFFwrwro",
+                  "odFFFFFFFwCrCo",
+                  "odFFFFFFmwCLCo",
+                  "odFffFFFwwcCCo",
+                  ".ogffffvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 5]]
+              },
+              "upright2": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaFmaaaO..",
+                  ".OaaaFFFFfiaO.",
+                  "osssdFFFFfsiso",
+                  "owwwdPFFFfwiwo",
+                  "owwwwPPFFdrwro",
+                  "owgwwFPFfwCrCo",
+                  "oggwwwddwwCLCo",
+                  "owGwwwdddwcCCo",
+                  ".ogGvddvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": [[5, 3]]
+              },
+              "empty": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwwwwwwwiwo",
+                  "owwwwwwwwwrwro",
+                  "owgwwwwwwwCrCo",
+                  "oggwwwwwwwCLCo",
+                  "owGwwwwwwwcCCo",
+                  ".ogGvvvvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "sloshl": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".OssssaaaaiaO.",
+                  "owwwwsssssaaaO",
+                  "owwwwwwwwwwsso",
+                  "owwwwwwwwwrwro",
+                  "owgwwwwwwwCrCo",
+                  "oggwwwwwwwCLCo",
+                  "owGwwwwwwwcCCo",
+                  ".ogGvvvvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "sloshr": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OaaaaaaaaO..",
+                  ".Oaaaaaassiso.",
+                  "Oaaasssswwwiwo",
+                  "ossswwwwwwwwwo",
+                  "owwwwwwwwwrwro",
+                  "owgwwwwwwwCrCo",
+                  "oggwwwwwwwCLCo",
+                  "owGwwwwwwwcCCo",
+                  ".ogGvvvvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              },
+              "spun": {
+                "art": [
+                  "...NnnnnnnN...",
+                  "..OOOOOOOOOO..",
+                  ".OaaaaaaaaiaO.",
+                  "ossssssssssiso",
+                  "owwwwwwwwwwiwo",
+                  "owwwwwwwwwrwro",
+                  "owgwwwwwwwCrCo",
+                  "oggwwwwwwwCLCo",
+                  "owGwwwwwwwcCCo",
+                  ".ogGvvvvvvcko.",
+                  ".o5144331522o.",
+                  "..oo253145oo..",
+                  "....oooooo...."
+                ],
+                "eyes": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "midnight": {
+      "label": "Midnight",
+      "colors": {
+        "F": "#D9E2F6",
+        "P": "#FFFFFF",
+        "f": "#F2F6FF",
+        "d": "#9FB0DC",
+        "m": "#5B6AA0",
+        "s": "#7C9BEA",
+        "w": "#2C3F8F",
+        "v": "#22327A",
+        "a": "#3A4A95",
+        "O": "#6F86D6",
+        "o": "#4E63B4",
+        "N": "#6F86D6",
+        "n": "#8FA4E8",
+        "C": "#6A5FB0",
+        "c": "#4D4490",
+        "k": "#FFD96A",
+        "L": "#FFD96A",
+        "r": "#B48CF2",
+        "1": "#4B3F98",
+        "2": "#5D8BE0",
+        "3": "#3FA7A0",
+        "4": "#6B55C0",
+        "5": "#4570C8",
+        "g": "#4FE0C0",
+        "G": "#2FA898"
+      }
+    }
+  }
+}

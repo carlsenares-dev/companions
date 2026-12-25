@@ -14,11 +14,20 @@ import { wait, animate, lerp, clamp, rand } from '../core.js';
 import { spotPoint, spotScale } from '../companion.js';
 import * as fx from '../particles.js';
 
-// Its size k steps squashed (k < 0: stretched), at once and kept there.
-export function squish(me, k) {
-  const base = me.view === 'side' && me.design.body.side ? me.shapes.side : me.shapes.normal;
+// Its size k steps squashed (k < 0: stretched), at once and kept there. One with sizes of its own ("shapes" in its
+// design) goes no lower and no higher than those do, so one that has the same size in all of them stays as it is.
+export function squish(me, steps) {
+  const base = me.view === 'side' && me.design.body.side ? me.shapes.side : me.shapes.normal, own = ownSteps(me.design.shapes);
+  const k = own ? clamp(steps, own.up, own.down) : steps;
   me.shape = { bw: base.bw + k, bh: base.bh - k, leg: base.leg };
   me.target = { ...me.shape, view: me.view, face: me.face };
+}
+
+const FRONT = ['squash', 'stretch', 'tall', 'lie'], SIDE = ['sideSquash', 'lean', 'sideLie'];
+function ownSteps(shapes) {
+  if (!shapes) return null;
+  const lower = [...FRONT.map(key => ['normal', key]), ...SIDE.map(key => ['side', key])].flatMap(([from, key]) => (shapes[from] && shapes[key] ? [shapes[from][1] - shapes[key][1]] : []));
+  return { up: Math.min(0, ...lower), down: Math.max(0, ...lower) };
 }
 
 // Turned side-on toward dir (-1, 1), or to the front (0), at once.
