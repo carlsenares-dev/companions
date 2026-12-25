@@ -88,17 +88,10 @@ for (const [one, other] of [['bit', 'duck'], ['bee', 'terminal'], ['snowman', 'c
 test('in a duel one blow with a broken animation comes to nothing, and it goes on fighting its own way', () => stand(['dog', 'duck'], async (live, dog, duck) => {
   const files = markedMoments(read('dog'));
   give(live, 'dog', files);
-  const whole = live.broken('dog', files.attack.play.id, 'drawn');
-  // (Its own attack comes after a plain blow or two, and not in a duel it loses before that.)
-  let duel, gen;
-  for (let i = 0; i < 6 && !live.errors.length; i++) {
-    assert.ok(await live.until(() => dog.idle && duck.idle, 3000));
-    live.runtime.commands.startDuel(dog, duck);
-    assert.ok(await live.until(() => duelOn()));
-    [duel, gen] = [duelOn(), dog.gen];
-    await live.until(() => live.errors.length || duelOn() !== duel, 6000);
-  }
-  assert.ok(live.errors.length, 'it fights in its pictures');
+  live.runtime.commands.startDuel(dog, duck);
+  assert.ok(await live.until(() => live.seen().some(mark => mark.startsWith('attack')), 3000), 'it fights in its pictures');
+  const duel = duelOn(), whole = live.broken('dog', files.attack.play.id, 'drawn'), { gen } = dog;
+  assert.ok(await live.until(() => live.errors.length));
   assert.deepEqual([live.rests('dog'), duelOn() === duel, dog.gen === gen, live.cast.includes(dog), live.failed()], [{ [files.attack.play.id]: 'wrong' }, true, true, true, []]);
   await live.step();
   assert.deepEqual(live.seen(), []);

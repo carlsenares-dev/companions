@@ -1590,7 +1590,7 @@ const STRIPS = [
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
-    about: 'Now and then two that fight have a duel. Beside its own attack, which comes once or twice and never twice running, each has a few plain blows that suit its body: a shove, a kick, a jump on top, a sweep at the feet, a run into the other, or from afar a ball in its own color. One that fights up close goes after the other; one that shoots keeps its distance and pushes the other off when it\'s caught. Every blow winds up first, so the other can get out of its way and often answers at once. A hit lights it up with a bang and throws it back; about four plain ones beat it, its own attack counts double (counted, not shown). Beaten, one sits there dazed until the winner helps it up, and anyone else watches and cheers.',
+    about: 'Now and then two that fight have a duel, both acting at once with their own attacks and ways to get around: one that fights up close runs, dashes and leaps at the other (and over it), one that shoots keeps its distance and gets away when it\'s caught. Attacks wind up first and land only if the other is still there; dodged, they whoosh past. A hit lights it up with a bang and staggers it; each takes 3 to 5 hits (counted, not shown). With none left one reels, sits down with a bump and pops, and comes back a little later; the winner celebrates, and anyone else watches and cheers.',
     rows: ds => [duelists(ds, 'athena', 'artemis', 'hamster'), duelists(ds, 'clawd', 'spark'), duelists(ds, 'recycle-bin', 'ferris')],
     run: (g, w, [foe, fan]) => duelIn(g, foe, fan, w) },
   { ...DUEL, id: 'evil', title: 'Evil', start: ['floor', 14], cast: ['vscode', 'ferris', 'clawd', 'duck'],
@@ -1601,7 +1601,7 @@ const STRIPS = [
   // with a way of its own ("fall" in its "fight").
   { id: 'duel-defeat', title: 'Duel: beaten', S: 3, w: 44, h: 38, frames: 10, start: ['floor', 22],
     cast: ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'],
-    about: 'An evil one with no hits left (or one struck by the biggest move of a god) reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
+    about: 'With no hits left it reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
     rows: ds => ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'].map(id => ({ design: ds[id], label: ds[id].name })),
     run: async g => { const fall = ability(g.me.design.fight?.fall)?.fall; await (fall ? fall(g) : fights.goDown(g)); await wait(350, g); } },
   // Every attack in a duel, landing on Clawd (on Termi for Clawd's own): one row per attack.
