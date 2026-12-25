@@ -2,7 +2,6 @@
   "id": "docker",
   "name": "Moby Dock",
   "group": "Mascots",
-  "kind": "whale",
   "about": "Moby Dock, Docker's whale, with six shipping containers on its back, four and two. It ships whatever is in the boxes and never asks. It swims through the air or dives in and breaches over there, spouts a rainbow, looks into a container (somebody in there does, too), takes one more on board, and goes to sea with friends.",
   "body": {
     "kind": "art",

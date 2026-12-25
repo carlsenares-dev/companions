@@ -2,7 +2,6 @@
   "id": "pig",
   "name": "Truffle",
   "group": "Critters",
-  "kind": "pig",
   "about": "This round pink pig has a curly tail that does everything but keep still. For far trips the tail whirls like a propeller and lifts Truffle off, bottom first, legs running. Wound down, it's a spring to bounce on. And when Truffle smells something under the ground, it digs up a truffle, an old boot, a gold coin or a lost pixel.",
   "body": {
     "kind": "art",

@@ -2,7 +2,6 @@
   "id": "sherlock",
   "name": "Sherlock Holmes",
   "group": "Classics",
-  "kind": "detective",
   "about": "The detective from the old stories. Hold a lens to a friend and he knows what that friend had for breakfast, and when. He follows footprints, needs three pipes for a hard problem, and plays the violin at hours when nobody wants to hear it. Now and then he falls to his death, and is back three years later.",
   "body": {
     "kind": "art",

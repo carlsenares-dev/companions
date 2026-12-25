@@ -2,7 +2,6 @@
   "id": "qubit",
   "name": "Qubit",
   "group": "Originals",
-  "kind": "quantum pixel",
   "about": "Qubit, a quantum bit: Bit's mysterious cousin, a soft round pixel that is two colors at once, teal and pink shimmering through each other. Now and then there are two of it, faint, in two places, until someone looks: a friend, or the mouse pointer resting near it, and it snaps into one. Watched by the pointer it has to make up its mind: it holds still in just one color, its state over it, until the pointer moves on. It scoots like Bit, and for far trips it tunnels: it fades away here and flickers in over there, straight through anything in between. Pests are put in superposition, there and not there, until they collapse into not there, or it tunnels right through them. It sleeps asleep and awake at once: one of it dozes while the other, faint, keeps watch. With Bit on screen they're entangled for a while: when one hops, the other hops at the very same moment, wherever it is. Its own colors: Sunset, Neon, Pastel and Dark matter.",
   "body": {
     "kind": "art",

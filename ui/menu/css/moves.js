@@ -1,5 +1,11 @@
 // The tab Moves of a companion’s page.
 export default `
+/* (they are still on their way) */
+& .loading { color: var(--ink-3); }
+& .note + :is(.moves-tiles, .groups) { margin-top: var(--space-4); }
+/* (its Activity: under the tabs where there is no room beside them, and then not on their line) */
+& .aside { margin-block: var(--space-1); }
+
 /* as tiles: a still picture of that very move, and its name */
 & .moves-tiles { --w: var(--move-wide); --new: var(--new-wide); --between: var(--space-2); display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
 & .moves-of { flex: 0 1 auto; display: flex; flex-direction: column; width: calc(var(--n) * (var(--w) + var(--between)) + var(--more) * (var(--new) + var(--between)) - var(--between)); max-width: 100%; }
@@ -10,8 +16,8 @@ export default `
 & .movetile.special { width: calc(2 * var(--w) + var(--between)); }
 & .play-tile { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: var(--corner-plate); text-align: start; }
 & .still { position: relative; flex: none; display: block; height: var(--move-high); border-radius: var(--corner-plate); background: var(--plate); color: var(--plate-ink); overflow: hidden; }
-& .still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-& .special .still img { object-fit: cover; }
+/* (all of a companion's are beside each other in one file, 236 by 116 pixels each: this one is moved into its window) */
+& .film { --one: calc(var(--move-high) * 236 / 116); position: absolute; top: 0; bottom: 0; left: 50%; width: var(--one); translate: -50% 0; background-size: auto 100%; background-position: calc(var(--at) * -1 * var(--one)) 0; background-repeat: no-repeat; image-rendering: pixelated; }
 & .still .ic { position: absolute; inset-inline-start: 5px; bottom: 5px; color: var(--play-on-plate); }
 & .still .ic svg { width: var(--icon-small); height: var(--icon-small); }
 & .play-tile:hover .still { background: var(--plate-hover); }
@@ -22,7 +28,7 @@ export default `
 & .movetile .check { --off: var(--plate-ink); position: absolute; inset-inline-end: 5px; top: 5px; }
 & .still ~ .name { padding-inline-start: 1px; }
 & .movetile .check.on:not(.round, :hover) > span { color: var(--check-on-plate); }
-& .movetile.off .still img { opacity: var(--off-pale); }
+& .movetile.off .film { opacity: var(--off-pale); }
 & .movetile.off .name { color: var(--ink-3); }
 & .movetile.add { width: var(--new); height: var(--move-high); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-0); background: var(--field); color: var(--ink-2); font-size: var(--text-small); }
 & .movetile.add:hover { background: var(--field-hover); color: var(--ink); }
@@ -56,4 +62,5 @@ export default `
 & .move { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--line-low); }
 & .move.special { grid-column: 1 / -1; }
 & .inside .new { justify-self: start; align-self: center; margin-inline-start: 0; }
+@container menu (width < 700px) { & .inside { grid-template-columns: minmax(0, 1fr); } }
 `;

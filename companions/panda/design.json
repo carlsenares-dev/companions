@@ -2,7 +2,6 @@
   "id": "panda",
   "name": "Domino",
   "group": "Critters",
-  "kind": "panda",
   "about": "Domino can't stay upright for long. Now and then this round panda sways, tips over and lies there a moment, quite happy. It sets up a row of dominoes and tips the first one, and the last one takes Domino with it. With friends about, the friends are the dominoes. A pest gets a whole panda falling on it.",
   "body": {
     "kind": "art",

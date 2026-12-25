@@ -2,7 +2,6 @@
   "id": "hermit-crab",
   "name": "Lodger",
   "group": "Critters",
-  "kind": "hermit crab",
   "about": "Lodger is a hermit crab who never quite settles. Every so often it climbs out, tries on whatever turns up, and moves into a teacup, a dice, a tin can or a tiny cottage. It travels by crane, throws bugs off the property, leaves old homes to friends and sleeps with its slippers by the door.",
   "body": {
     "kind": "art",

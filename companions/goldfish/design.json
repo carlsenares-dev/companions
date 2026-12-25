@@ -2,7 +2,6 @@
   "id": "goldfish",
   "name": "Marigold",
   "group": "Critters",
-  "kind": "goldfish",
   "about": "A goldfish who gets about by swimming against the glass until her bowl rolls. The bowl turns over and over, and the water stays level. There's a castle in there, and every time she turns round she sees it for the first time. It's the same with friends: she's delighted to meet you. Again.",
   "body": {
     "kind": "art",

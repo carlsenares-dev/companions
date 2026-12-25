@@ -2,7 +2,6 @@
   "id": "mail",
   "name": "Maili",
   "group": "Apps",
-  "kind": "envelope",
   "about": "Mail, brought to life: a blue envelope that takes the post very seriously and is always one moment behind it. It delivers love letters, forgets the attachment, runs after what it has just sent and gets buried in post. It travels as a paper plane or with stamps all over, and sleeps sealed with a wax heart.",
   "body": {
     "kind": "art",

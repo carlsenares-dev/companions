@@ -2,7 +2,6 @@
   "id": "voxel",
   "name": "Voxel",
   "group": "Originals",
-  "kind": "cube",
   "about": "Voxel, a 3D pixel: Bit's cousin from the third dimension, a little cube shown from slightly above, its top lit and its side in shade, with a face on the front. It gets about by tumbling over its edges, one roll after another, and for far trips it builds itself a stair of little voxels and tumbles up it; from high up it drops down like a block. It turns round to show its other faces, each with a different look, builds little things out of little voxels, and stacks itself up on its friends. Pests get a block dropped on them, or are turned into little cubes that tumble apart. With Bit about, they swap dimensions for a moment: Bit goes 3D and Voxel goes flat. It sleeps turned round to its sleepy face.",
   "body": {
     "kind": "art",

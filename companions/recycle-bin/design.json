@@ -2,7 +2,6 @@
   "id": "recycle-bin",
   "name": "Binny",
   "group": "Originals",
-  "kind": "wastebasket",
   "about": "A waste-paper basket, brought to life. It can't throw anything away, not really. It eats files (it opens wide to catch them in file basketball), burps up paper, finds a dodo in itself, makes a crown out of a friend's crumpled note, and goes far by crumpling itself up and landing in another basket.",
   "body": {
     "kind": "art",

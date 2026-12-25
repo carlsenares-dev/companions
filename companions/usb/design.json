@@ -2,7 +2,6 @@
   "id": "usb",
   "name": "Giga",
   "group": "Originals",
-  "kind": "USB stick",
   "about": "Giga, a little USB stick come alive: a metal plug on top, a purple body with big eyes, its cap on its back end and a tiny light that blinks when it's busy. It hops along stiffly. Now and then a port pops up under it and it tries to plug itself in: wrong way round, it flips, wrong again, it flips back, and in it goes on the third try; then it ejects itself safely, with a little check. It copies files to a friend (into Foldi, when he's about), little files flying across while a progress pill fills, and puts on a rainbow light show. For far trips a cable shoots out and it zips along it, and it comes down under its cap like a parachute. Pests get formatted until they go blank and pop, or it topples onto them. It sleeps with its cap on its plug like a nightcap, its light breathing slowly. Own skins: Mint, Coral, Gold-plated, Crystal clear, Sushi, Panda.",
   "body": {
     "kind": "art",

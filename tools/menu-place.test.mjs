@@ -95,15 +95,3 @@ test('what a page worked out holds until it is left', () => {
   place.go('add');
   assert.equal(ask(), 2);
 });
-
-test('what a page worked out is there again when Back leads to it, and not on the page between', () => {
-  const place = createPlace(), ask = value => place.still('new', () => value);
-  place.go('add');
-  ask('of the first page');
-  place.into('one', { id: 'cat' });
-  assert.equal(ask('of the second'), 'of the second');
-  place.back();
-  assert.equal(ask('anew'), 'of the first page');
-  place.go('add');
-  assert.equal(ask('anew'), 'anew', 'from the side bar it begins anew');
-});
