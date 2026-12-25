@@ -147,20 +147,23 @@ test('what touches something that wasn\'t carried goes into one that was begun w
   assert.deepEqual(looks(me.now(), 2), looks(alone(begun, [PINK, [5, 4]]), 2));
 });
 
-test('one that was begun anew after a tail that wasn\'t carried has the tail, and goes nowhere by a press', () => {
-  const me = somebody(one), { work } = me;
+test('one that was begun anew after a tail the other one doesn\'t have yet: it has the tail, and what is colored after that goes where the companion has it', () => {
+  // (As long as the other one lacks the tail, all of it is still held against the companion from before.)
+  const wave = source => given(source, animated(source, 'idle', 2, { does: work => work.begin('wave') })), start = wave(withPlay(person, 1, 'sleep'));
+  const me = somebody(start), { work } = me;
   work.mirror();
-  me.color(RED, ...TAIL);
-  assert.deepEqual(me.rest(), OFFER);
-  const { plays, picks, colors } = withPlay({ ...me.now(), plays: undefined, picks: person.picks });
-  work.visited({ source: { ...me.now(), plays, picks, colors }, id: playId(1), begun: true });
-  assert.equal(me.rest(), null, 'nothing is missing');
-  const begun = me.now(), before = wide(begun);
-  me.color(PINK, [3, 8]);
-  assert.deepEqual(me.rest(), OFFER);
+  me.color(RED, [0, 8]);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
+  const { plays: [other], ...bare } = me.now(), { plays, picks, colors, follows } = wave({ ...bare, plays: [other], picks: {} });
+  work.visited({ source: { ...me.now(), plays, picks, colors, ...(follows && { follows }) }, id: playId(2), begun: true });
+  assert.deepEqual(me.rest(), { n: 1, all: 2 });
+  // Larger than the tail, and one thing with it.
+  const begun = me.now(), stripe = [PINK, ...Array.from({ length: 10 }, (_, i) => [i + 1, 8])];
+  me.color(...stripe);
+  assert.deepEqual(me.rest(), { n: 2, all: 2 });
   work.carry();
-  assert.deepEqual([me.says(), isIn(me.now(), PINK), wide(me.now())], [DONE, true, before]);
-  assert.deepEqual(looks(me.now()), looks(withoutMirror(begun, [PINK, [3, 8]])));
+  assert.deepEqual([me.says(), isIn(me.now(), RED, 1), isIn(me.now(), PINK, 1), isIn(me.now(), PINK, 2)], [{ n: 2, all: 2, isDone: true, left: 0, first: playId(1) }, true, true, true]);
+  assert.deepEqual(looks(me.now(), 2), looks(withoutMirror(begun, stripe), 2));
 });
 function withoutMirror(source, stroke) { const me = somebody(source); me.work.mirror(); me.color(...stroke); me.rest(); me.work.carry(); return me.now(); }
 
