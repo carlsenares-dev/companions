@@ -20,7 +20,7 @@ const DIVE = 280;                // ms the dive takes
 const NOSE = 1.0;                // how far it turns head-down for the dive, radians
 
 export default {
-  label: 'Dives on it in flame',
+  label: 'Fire dive',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), dir = Math.sign(mite.x - me.x) || 1;
     const home = { x: me.x, y: me.y }, ground = () => groundOf(mite);

@@ -12,7 +12,7 @@ const REAR = 3;                  // where the pest is in reach of the tuft, her 
 const WHIP = ['#FFFFFF', '#E2D8D2'];
 
 export default {
-  label: 'Swishes it off with her tail',
+  label: 'Tail flick',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     standHere(me);

@@ -35,7 +35,7 @@ function woolProp(me) {
 }
 
 export default {
-  label: 'Pulls its loose thread',
+  label: 'Pulls thread',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

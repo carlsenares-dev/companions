@@ -299,7 +299,10 @@ test('on a window, whoever is set down after an attack stands on it again and do
     for (let seed = 0; seed < 12 && !off; seed++) await onWindow(id, async ([a, b], win) => {
       await fights.duel(a, b, { hits: [99, 99], ledges: () => [win] });
       if (off) assert.equal(baseOf(b.me.anchor).id, 'win', id);
-    }, (t, [a, b]) => { if (!off && duelOn() && b.alpha >= 0.5 && b.y / env.S > 52) { off = true; a.gen++; } }, seed || '');
+    }, (t, [a, b]) => {                                                      // (stuck in something, or held under the edge)
+      const D = duelOn();
+      if (!off && D && (D.f.get(b).heldBy && b.alpha < 0.5 || b.alpha >= 0.5 && b.y / env.S > 52)) { off = true; a.gen++; }
+    }, seed || '');
     assert.ok(off, `${id} never had hold of it`);
   }
 });

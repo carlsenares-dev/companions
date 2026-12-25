@@ -251,7 +251,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Shares its earphones',
+  label: 'Shares music',
   async idle(g) {
     const me = g.me;
     standHere(me);

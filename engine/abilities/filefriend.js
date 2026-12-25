@@ -207,7 +207,7 @@ async function itself(g) {
 }
 
 export default {
-  label: 'Files a friend away',
+  label: 'Packs friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

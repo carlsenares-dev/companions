@@ -11,7 +11,7 @@ import { designOf } from './weapons.js';
 const ROUNDS = [150, 95, 60, 45];      // ms an eye stays shut, round by round
 
 export default {
-  label: 'Its eyes do the wave',
+  label: 'Eye wave',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

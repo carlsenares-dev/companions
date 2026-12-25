@@ -71,7 +71,7 @@ const chips = (x, y, s, n) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'squ
 const splash = (x, y, s, n) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: x + rand(-2, 2) * s, y, vx: rand(-9, 9) * s, vy: -rand(8, 20) * s, g: 80 * s, life: rand(320, 520), size: rand(0.5, 0.9), color: SEA[i % 3], fade: 1 }); };
 
 export default {
-  label: 'Drifts over on an ice floe',
+  label: 'Ice raft',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

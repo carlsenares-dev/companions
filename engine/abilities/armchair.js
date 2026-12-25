@@ -65,7 +65,7 @@ async function hop(g, h0, h1) {
 }
 
 export default {
-  label: 'Dozes in an armchair',
+  label: 'Armchair nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;

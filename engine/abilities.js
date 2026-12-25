@@ -15,7 +15,7 @@
 //     idle: async g => { ... },                             // something it does now and then on its own
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
-//     moves: [{ id, move, duel, reach, power }],            // an attack made of several moves: how a duel picks them (fights.js)
+//     moves: [{ id, move, label, duel, reach, power }],     // an attack made of several moves: how a duel picks them (fights.js); label: only where the move is called something else here than by itself
 //     ultra: async (g, targets, strike) => { ... },         // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
 //     fall: async (g, from) => { ... },                     // its own way of going down when it's beaten ("fall" in its "fight")
 //     snow: async g => { ... },                             // what only it does where snow lies ("weather" in its moves: weather/moves.js), three to eight seconds, also in a Show me

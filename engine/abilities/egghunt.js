@@ -35,7 +35,7 @@ const CONFETTI = ['#F7A8C8', '#8FD0F5', '#9BE5BE', '#FFE27A', '#C7A6F0'];
 const huntDue = me => clockNow() - (me.huntedAt ?? -Infinity) > HUNT_EVERY * gatherings().wait;
 
 export default {
-  label: 'Hides eggs for an egg hunt',
+  label: 'Hides eggs',
   async idle(g) {
     const me = g.me;
     if (startHunt(me)) return;                               // together from here

@@ -12,7 +12,7 @@ import { headTop } from './ontop.js';
 const SAG = 0.05;                     // how far it sags forward as it dozes (radians)
 
 export default {
-  label: 'Nods off',
+  label: 'Short nap',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (me.anchor?.rest !== 'stand' && me.anchor?.rest !== 'sit') return;

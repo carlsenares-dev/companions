@@ -46,7 +46,7 @@ export async function flyAt(g, to, ms, { lift = 3 } = {}) {
 }
 
 export default {
-  label: 'Flutters on little wings',
+  label: 'Little wings',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

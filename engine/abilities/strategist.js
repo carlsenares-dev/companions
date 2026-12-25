@@ -23,20 +23,18 @@ export const MOVES = [
   { id: 'counter', move: counter, near: 4, far: 0.8, duel: 1 },
   { id: 'spearthrow', move: spearthrow, near: 0.5, far: 3, duel: 1.5, reach: AFAR },
   { id: 'gorgonstare', move: gorgonstare, near: 2, far: 2.2, duel: 2.2, reach: AFAR },
-  { id: 'owl', move: owl, near: 1.5, far: 2.2, duel: 2.2, reach: AFAR },
+  { id: 'owl', move: owl, label: 'Owl attack', near: 1.5, far: 2.2, duel: 2.2, reach: AFAR },
   { id: 'olivestrike', move: olivestrike, near: 1.5, far: 2, duel: 2.2, reach: AFAR },
   { id: 'trojanhorse', move: trojanhorse, near: 0.8, far: 1.2, duel: 2.5, reach: AFAR },
 ];
 const FAR = 20;
-// The owl's label on her moves sheet (its own is the idle's).
-const LABELS = { owl: 'Her owl swoops' };
 
 export default {
-  label: 'Spear, shield, Gorgon, owl and stratagems',
+  label: 'Smart attacks',
   range: 'near',
   moves: MOVES,
   // Each of her moves on its own (the gallery shows them all on her moves sheet): [label, attack(g, mite)].
-  showcase: MOVES.map(m => [LABELS[m.id] || m.move.label, m.move.attack]),
+  showcase: MOVES.map(m => [m.label ?? m.move.label, m.move.attack]),
   async attack(g, mite) {
     const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s;
     const m = weighted(MOVES, ({ id, near, far: off }) => (id === me.lastMove ? 0 : far ? off : near));

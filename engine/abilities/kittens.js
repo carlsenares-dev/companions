@@ -6,7 +6,7 @@
 //
 // The kittens are for her cat court too (catcourt.js): kittenProp, runTo.
 
-import { wait, animate, lerp, rand, hash, easeOut } from '../core.js';
+import { wait, animate, lerp, rand, hash, paced, easeOut } from '../core.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
@@ -113,18 +113,18 @@ function scuffle(me, at, coats) {
 }
 
 export default {
-  label: 'Calls her sacred kittens',
+  label: 'Calls kittens',
   async attack(g, mite) {
-    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
+    const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe, quick = duel ? paced(g, 0.5) : g;
     const kits = [];
     let call = null, cloud = null;
     try {
       // She sits up and calls them, a ring of gold going out from her.
-      await sitDown(g, dir);
+      await sitDown(quick, dir);
       p.eyes = 'closed';
       call = soundRings(me, () => ({ x: me.x, y: me.y - 9 * s }), { n: 2, every: 200, speed: 40, reach: 18 });
       sparkle(me, me.x, me.y - 12 * s, 6, 6);
-      await wait(450, g);
+      await wait(duel ? 260 : 450, g);
       p.eyes = 'center';
       // In they come running, from behind her, on the pest's ground.
       const ground = () => ({ x: mite.x, y: groundOf(mite) });
@@ -134,28 +134,31 @@ export default {
         kit.alpha = 0;
         kits.push(kit);
       });
-      await runTo(g, kits, k => ({ x: ground().x - dir * (9 - 4 * k) * s, y: ground().y }), 900, t => kits.forEach(o => { o.alpha = Math.min(1, t * 4); }));
+      await runTo(g, kits, k => ({ x: ground().x - dir * (9 - 4 * k) * s, y: ground().y }), duel ? 720 : 900, t => kits.forEach(o => { o.alpha = Math.min(1, t * 4); }));
       // They pile on in a tumbling cloud of dust.
       kits.forEach(o => { o.alpha = 0; });
       cloud = scuffle(me, ground, coats);
       fx.puff(ground().x, ground().y - 2 * s, s);
       mite.hit = 1;
-      for (let k = 0; k < 5; k++) { await wait(170, g); if (!mite.foe) mite.dx += (k % 2 ? 1 : -1) * s; }
+      for (let k = 0; k < (duel ? 3 : 5); k++) { await wait(duel ? 140 : 170, g); if (!duel) mite.dx += (k % 2 ? 1 : -1) * s; }
       mite.hit = 0;
       killMite(mite);
       props.delete(cloud); cloud = null;
       fx.puff(ground().x, ground().y - 2 * s, s);
       // The dust clears: there they sit, proud of themselves...
       kits.forEach((o, k) => { o.alpha = 1; o.look = 'sit'; o.x = ground().x + (k - 1) * 6 * s; o.dir = k === 2 ? 1 : -1; });
-      await wait(500, g);
-      // ...and off they trot the way they came, one looking back at her.
-      const back = kits.map(o => ({ x: o.x - dir * 40 * s, y: o.y }));
-      await runTo(g, kits, k => back[k], 1100, t => kits.forEach(o => { o.alpha = 1 - Math.max(0, (t - 0.6) / 0.4); }));
+      await wait(duel ? 240 : 500, g);
+      // ...and off they trot the way they came, one looking back at her. (In a duel she is up again by the time they are gone.)
+      const back = kits.map(o => ({ x: o.x - dir * (duel ? 26 : 40) * s, y: o.y }));
+      const gone = runTo(g, kits, k => back[k], duel ? 560 : 1100, t => kits.forEach(o => { o.alpha = 1 - Math.max(0, (t - 0.6) / 0.4); }));
+      gone.catch(() => {});
+      if (duel) { await wait(200, g); await standUp(quick); }
+      await gone;
     } finally {
       for (const o of kits) props.delete(o);
       if (call) props.delete(call);
       if (cloud) props.delete(cloud);
     }
-    await standUp(g);
+    if (!duel) await standUp(g);
   },
 };

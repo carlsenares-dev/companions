@@ -39,7 +39,7 @@ function ray(ctx, a, b, reach, s, color, wide = 1) {
 }
 
 const beam = {
-  label: 'A beam of mixed light',
+  label: 'Light beam',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, look = lookOf(me);
     turn(me, 0);
@@ -89,7 +89,7 @@ const beam = {
 };
 
 const flash = {
-  label: 'A dazzling flash',
+  label: 'Bright flash',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, look = lookOf(me);
     turn(me, 0);
@@ -144,7 +144,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Mixed light and a dazzling flash',
+  label: 'Light attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

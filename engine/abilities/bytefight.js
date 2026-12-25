@@ -33,7 +33,7 @@ function stayHere(me, base) {
 
 // Up close: up over it, a moment hanging there, and down like a block.
 const blockDrop = {
-  label: 'Drops on it like a block',
+  label: 'Block drop',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, half = me.shapes.normal.bw / 2;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -87,7 +87,7 @@ const blockDrop = {
 
 // Up close: the lit cells shift along toward it, and the end cell shoots out onto it.
 const bitShift = {
-  label: 'Shifts a bit out at it',
+  label: 'Bit shot',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, W = me.shapes.normal.bw;
     turn(me, 0);
@@ -146,7 +146,7 @@ function digitsProp(me) {
 }
 
 const dataStream = {
-  label: 'Streams ones and zeros at it',
+  label: 'Ones and zeros',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, W = me.design.body.art[0].length;
     turn(me, 0);
@@ -195,7 +195,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Drops on it, shifts a bit out at it or streams ones and zeros',
+  label: 'Byte attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

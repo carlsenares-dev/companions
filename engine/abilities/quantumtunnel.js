@@ -40,7 +40,7 @@ function drawSome(ctx, { px, look }, x, y, s, now, shown) {
 }
 
 export default {
-  label: 'Tunnels through to anywhere',
+  label: 'Quantum tunnel',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

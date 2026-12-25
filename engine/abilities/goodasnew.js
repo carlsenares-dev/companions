@@ -158,7 +158,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Makes something of it',
+  label: 'Recycles',
   async idle(g) {
     const me = g.me;
     standHere(me);

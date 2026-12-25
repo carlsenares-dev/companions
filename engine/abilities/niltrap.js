@@ -115,7 +115,7 @@ async function boomerang(g, mite, dir) {
 }
 
 export default {
-  label: 'Puts brackets round a pest until it\'s nil',
+  label: 'Bracket trap',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

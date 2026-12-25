@@ -24,7 +24,7 @@ async function tiptoe(g, ball, from, to, n, ms = 170) {
 }
 
 export default {
-  label: 'Throws something away for good',
+  label: 'Throws away',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

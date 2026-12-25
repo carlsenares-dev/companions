@@ -14,7 +14,7 @@ const PUMP = 0.95;               // how far each claw drops on its beat (radians
 const SHUFFLE = 2;               // how far it shuffles to each side (its pixels)
 
 export default {
-  label: 'Crab rave',
+  label: 'Crab dance',
   async idle(g) {
     const me = g.me, p = me.pose, a = me.anchor;
     if (a?.rest !== 'stand' || a.dx === undefined) return;

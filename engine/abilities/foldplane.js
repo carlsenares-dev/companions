@@ -25,7 +25,7 @@ function looksOf(me) {
 const crease = (me, s) => fx.burst(me.x, me.y - 5 * s, s, ['#FFFFFF', me.look.main], 6, 6, 0, 280);
 
 export default {
-  label: 'Folds into a paper plane',
+  label: 'Paper plane',
   // over: how far above the higher end it glides, its pixels (the sticky note flying up to just under
   // something: 0); by default as high as the trip asks for.
   async travel(spot, g, from, { over } = {}) {

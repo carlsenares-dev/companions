@@ -17,7 +17,7 @@ const STEP = 15, HIGH = 6;                   // from one dot to the next, and ho
 const LONGEST = 2500;                        // ms for all the hops
 
 export default {
-  label: 'Hops along the three dots',
+  label: 'Three dots',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

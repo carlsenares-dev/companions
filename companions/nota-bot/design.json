@@ -176,7 +176,7 @@
   "skins": {
     "white": { "colors": { "B": "#CDD3E2", "C": "#EEF0F7", "T": "#A9B1C9", "legs": "#CDD3E2" } },
     "cookie": {
-      "label": "Accepted cookie",
+      "label": "Cookie",
       "colors": { "B": "#A9713C", "W": "#EBC48C", "G": "#1FAF5C", "C": "#F6E2BF", "T": "#A9713C", "m": "#A9713C", "k": "#5C3522", "legs": "#A9713C" },
       "eyes": { "iris": "#4A2A1B", "lid": "#4A2A1B" },
       "extra": {

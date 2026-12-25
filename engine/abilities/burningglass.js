@@ -43,7 +43,7 @@ const largePest = mite => (ctx, now) => {
 const smoke = (x, y, s) => fx.emit({ kind: 'square', x: x + rand(-1, 1) * s, y, vx: rand(-2, 2) * s, vy: -rand(5, 11) * s, life: rand(500, 900), size: rand(0.7, 1.5), color: pick(SMOKE), fade: 0.7 });
 
 export default {
-  label: 'Holds his lens into the sun',
+  label: 'Burning glass',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;

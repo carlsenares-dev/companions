@@ -24,7 +24,7 @@ const OUT = 2.25, SHAKES = 3;               // the arm held out at it, high (rad
 const WIND = ['#FFFFFF', '#E6EBF2', '#CBD3DF'];
 
 export default {
-  label: 'Shakes the aegis',
+  label: 'Storm shield',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = lightningOf(me), tempo = g.tempo ?? 1, a0 = carryAngle(me);

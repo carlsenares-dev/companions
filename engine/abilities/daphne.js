@@ -44,7 +44,7 @@ const TREES = STAGES.map(pxOf);
 const LEAF = ['#79AE4E', '#46793A'];
 
 export default {
-  label: 'Remembers Daphne by her laurel',
+  label: 'Laurel tree',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

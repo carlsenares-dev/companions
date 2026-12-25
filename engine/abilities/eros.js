@@ -120,7 +120,7 @@ export async function shoot(g, o, at) {
 const skyBy = (me, side) => ({ x: me.x + side * rand(60, 80) * me.s, y: Math.max(-20 * me.s, me.y - rand(70, 90) * me.s) });
 
 export default {
-  label: 'Eros and his arrow',
+  label: 'Love arrow',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

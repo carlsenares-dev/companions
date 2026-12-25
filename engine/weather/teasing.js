@@ -4,7 +4,7 @@
 // The pointer is the person's (engine/pointer.js), so this is the one thing that comes close to it, and it begins only with one that rests: for a moment already, but not for long, with nobody working, no other
 // snowball about and no window over the whole page (a film, a talk). From then on the pointer may move: it is aimed at where that is as the ball leaves the hand, and with a pointer that is somewhere else by
 // the time the ball comes down there it has missed, and shows it. The ball stays on its thrower's side of the tip and never comes over it, takes no click, leaves nothing, and is gone at once when the person
-// goes on working. Never with less motion. Nobody does it whose "Plays with the pointer" the person has switched off. (For most it is off from the start: that alone says nothing about snowballs, which have a
+// goes on working. Never with less motion. Nobody does it whose "Pointer play" the person has switched off. (For most it is off from the start: that alone says nothing about snowballs, which have a
 // switch of their own.)
 //
 // These are balls of the thrower's own, as in a snowball fight (fight.js), and not the page's one that a person can take (ball.js). The numbers are `teases` in snow.js.

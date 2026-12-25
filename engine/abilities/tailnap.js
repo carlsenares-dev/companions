@@ -25,7 +25,7 @@ function show(me, look) {
 }
 
 export default {
-  label: 'Sleeps under its tail',
+  label: 'Tail nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, a = me.anchor, base = a && baseOf(a);

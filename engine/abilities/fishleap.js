@@ -20,7 +20,7 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 const LATE = 0.2, THERE = 0.8, BACK = 0.93;     // when the bowl sets off, is there (too far), and is under her
 
 export default {
-  label: 'Leaps ahead, and the bowl catches up',
+  label: 'Fish jump',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot), water = waterIn(me);
     let end = spotPoint(me, spot);

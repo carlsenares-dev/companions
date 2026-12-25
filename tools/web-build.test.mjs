@@ -61,6 +61,11 @@ test('the script knows every companion by name and group, in the order of the li
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
   for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
+  const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
+  assert.equal(scenes.length, 1);
+  assert.ok((await readFile(path.join(folder, 'companions', FILES.directed), 'utf8')).includes(`import("./${scenes[0]}")`));
+  assert.deepEqual(sources.filter(name => /engine\/weather\//.test(name)), []);
 });
 
 // (Everything a visitor's page gets when a duel is due. It may grow, but not unnoticed.)

@@ -7,7 +7,7 @@ import * as fx from '../particles.js';
 import { worriesOf, count, setCount, showSign } from './worries.js';
 
 export default {
-  label: 'Sleeps with do not disturb on',
+  label: 'Quiet hours',
   sleep: {
     zeds: me => ({ x: me.x + 6 * me.s, y: me.y - 13 * me.s }),
     async fallAsleep(g) {

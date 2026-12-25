@@ -31,7 +31,7 @@ export function loose(me) {
 const home = me => ({ x: me.x + HOME[0] * me.s, y: me.y - me.jump + HOME[1] * me.s });
 
 export default {
-  label: "Can't leave its shutter alone",
+  label: "Click, clack",
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

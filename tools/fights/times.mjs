@@ -44,9 +44,10 @@ for (const id of ids.filter(one => !only || only.includes(one))) {
 }
 const rows = Object.entries(times).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, [first, all, how]]) => `  '${name}': [${first}, ${all}${how ? `, '${how}'` : ''}],`);
 const file = `// How long every attack takes in a duel (fights.js), so that whoever it's aimed at can answer in time: [ms to its first blow, ms
-// altogether, how]. how: "g", it goes over to the other by itself; "l", it comes along the ground (or out of it), so ducking is no way
-// out; "s", several shots one after the other, or something that stays there: leaping forward goes right into it. A move of an attack
-// made of several is "attack.move". Measured: node tools/fights/times.mjs --write (all but "l" and "s", which it keeps: put them there by hand).
+// altogether, how]. how: "g", it goes over to the other by itself; "l", it comes along the ground (or out of it) or down over the
+// other, so ducking is no way out; "s", several shots one after the other, or something that stays there: leaping forward goes right into
+// it. A move of an attack made of several is "attack.move". Measured: node tools/fights/times.mjs --write (all but "l" and "s",
+// which it keeps: put them there by hand).
 export const TIMES = {
 ${rows.join('\n')}
 };

@@ -24,7 +24,7 @@ const HIGH = 13;                  // how high they go over its head (its pixels)
 const tipOf = (me, dir, dip = 0) => ({ x: me.x + dir * (me.shape.bw / 2 + 4) * me.s, y: me.y - (7 - dip) * me.s });
 
 export default {
-  label: 'Juggles with its tentacles',
+  label: 'Juggles',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

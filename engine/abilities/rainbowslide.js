@@ -187,7 +187,7 @@ async function slide(spot, g) {
 }
 
 export default {
-  label: 'Slides down a rainbow',
+  label: 'Rainbow slide',
   async travel(spot, g) {
     if (!spotPoint(g.me, spot)) return;
     await slide(spot, g);

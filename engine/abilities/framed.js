@@ -92,7 +92,7 @@ export async function frame([g, gF]) {
 }
 
 export default {
-  label: 'Makes a frame with four right angles',
+  label: 'Frames friend',
   async idle(g) {
     const me = g.me;
     standHere(me);
