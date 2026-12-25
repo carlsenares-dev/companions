@@ -287,7 +287,7 @@ pub struct Moment {
     /// The companions stay over full-screen apps ("Show over full-screen apps"), so full screen
     /// doesn't hide them.
     pub over_full_screen: bool,
-    /// Everyone is hidden (`tray::set_hidden`).
+    /// The tray's Pause is on.
     pub paused: bool,
     /// The session is locked (an app started now wouldn't know).
     pub locked: bool,
@@ -736,7 +736,7 @@ impl Overlay {
     }
 }
 
-/// Why everything is paused. Hiding everyone (`tray`) is the user's choice and wins: unlocking or
+/// Why everything is paused. The tray's Pause is the user's choice and wins: unlocking or
 /// waking never undoes it.
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 struct Pause {
@@ -1148,18 +1148,12 @@ impl Overlays {
         }
     }
 
-    /// Everyone is hidden (`tray::set_hidden`), and every overlay lets clicks through, until they are shown
-    /// again. The same once more changes nothing. `then` runs still under the lock, so what is told of it comes in
-    /// the order it happened.
-    pub fn set_paused(&self, paused: bool, then: impl FnOnce()) {
+    /// The tray's Pause: hides the companions and makes every overlay click-through until Resume.
+    pub fn set_paused(&self, paused: bool) {
         let (switches, shows) = {
             let mut st = self.shared.lock();
-            if st.pause.tray == paused {
-                return;
-            }
             st.pause.tray = paused;
             let shows = self.shared.sync_pause(&mut st);
-            then();
             (self.shared.reevaluate(&mut st), shows)
         };
         self.shared.log(json!({ "kind": "paused", "paused": paused }));
@@ -1186,7 +1180,7 @@ impl Overlays {
     }
 
     /// The session was locked or unlocked, or the computer sleeps or woke. Coming back, the
-    /// overlays first get a fresh look at the desktop, then resume (unless everyone is hidden).
+    /// overlays first get a fresh look at the desktop, then resume (unless the tray paused them).
     pub fn session(&self, app: &AppHandle, event: SessionEvent) {
         self.shared.log(json!({ "kind": "session", "event": event }));
         let resuming = matches!(event, SessionEvent::Unlocked | SessionEvent::Resumed | SessionEvent::DisplayOn);
@@ -2667,21 +2661,6 @@ mod tests {
             assert_eq!((d.taken(), config.page > d.pages[0]), ([false; 2], true));
             page_regions(d.shared, "overlay-0", (config.page, config.stretch, 1), &same, Instant::now()).unwrap();
             assert_eq!(d.taken(), [true, false]);
-        });
-    }
-
-    #[test]
-    fn hiding_everyone_twice_is_hiding_them_once_and_it_is_told_in_order() {
-        with_two_overlays("hidden", |parts| {
-            let (_, heard) = attached(parts, "overlay-0");
-            let told = parts.panel.listen();
-            for on in [true, true, false, false, true] {
-                parts.overlays.set_paused(on, || parts.panel.paused(on));
-                assert_eq!((parts.overlays.is_paused(), parts.overlays.moment().paused), (on, on));
-            }
-            assert_eq!(*told.lock().unwrap(), [true, false, true].map(|on| json!({ "type": "paused", "on": on })));
-            let page: Vec<Value> = only(&heard, &["pause", "resume"]).iter().map(|event| event["type"].clone()).collect();
-            assert_eq!(page, ["pause", "resume", "pause"]);
         });
     }
 

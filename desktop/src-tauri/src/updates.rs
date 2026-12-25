@@ -15,9 +15,6 @@
 //! One thing at a time: a look, a download and an install each hold `work`. The app's main thread never
 //! waits for it (the tray's changes wait for the main thread).
 //!
-//! Somebody can ask in the settings whether there is a newer version (`Updates::check`). That only asks: what
-//! waits stays as it is, and nothing is downloaded for it.
-//!
 //! What happens outside is behind `Outside`: the feed, the download, the installer, the tray, the
 //! clock. The tests bring their own.
 
@@ -41,10 +38,6 @@ const ASK_FIRST: Duration = Duration::from_secs(20);
 const DOWNLOAD_FIRST: Duration = Duration::from_secs(2 * 60);
 /// The longest that Quit waits for the feed.
 pub const ASK_AT_QUIT: Duration = Duration::from_secs(2);
-/// The same for somebody who sits in front of the settings (`Updates::check`), and how long the answer they got is
-/// also the one to the next question.
-const ASK_NOW: Duration = Duration::from_secs(20);
-const SAME_ANSWER: Duration = Duration::from_secs(10);
 
 /// Which update it is. The signature belongs to it: a release whose files were replaced under the same
 /// version is another one.
@@ -106,11 +99,7 @@ pub struct Moment {
 /// Whether what the feed said `then` still counts `now`: by both clocks. One that was set back says
 /// nothing, so it doesn't.
 pub fn is_fresh(then: Moment, now: Moment) -> bool {
-    is_within(FRESH, then, now)
-}
-
-fn is_within(time: Duration, then: Moment, now: Moment) -> bool {
-    now.steady.checked_sub(then.steady).is_some_and(|passed| passed < time) && now.day.duration_since(then.day).is_ok_and(|passed| passed < time)
+    now.steady.checked_sub(then.steady).is_some_and(|passed| passed < FRESH) && now.day.duration_since(then.day).is_ok_and(|passed| passed < FRESH)
 }
 
 /// What an update needs from outside.
@@ -152,19 +141,6 @@ pub enum Look {
     Failed,
 }
 
-/// What somebody hears who asks for a newer version (`Updates::check`), in the words the menu knows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Found {
-    /// There is none for this app.
-    Newest,
-    /// There is one, and it comes by itself.
-    Newer,
-    /// No answer, or none that can be read. Or there is one that never comes, since this copy isn't an installed one
-    /// (`may_replace`): nobody is told to wait for that.
-    Unknown,
-}
-
 pub struct Updates<O: Outside> {
     outside: O,
     ready: Mutex<Option<Ready<O::Update>>>,
@@ -172,13 +148,11 @@ pub struct Updates<O: Outside> {
     work: Mutex<()>,
     /// Quit has asked the feed.
     quitting: AtomicBool,
-    /// What somebody who asked heard last, and when. Held while the feed is asked for them.
-    told: Mutex<Option<(Moment, Found)>>,
 }
 
 impl<O: Outside> Updates<O> {
     pub fn new(outside: O) -> Updates<O> {
-        Updates { outside, ready: Mutex::new(None), work: Mutex::new(()), quitting: AtomicBool::new(false), told: Mutex::new(None) }
+        Updates { outside, ready: Mutex::new(None), work: Mutex::new(()), quitting: AtomicBool::new(false) }
     }
 
     fn ready(&self) -> MutexGuard<'_, Option<Ready<O::Update>>> {
@@ -257,23 +231,6 @@ impl<O: Outside> Updates<O> {
         if dropped.is_some() {
             self.outside.show(Shown::Nothing);
         }
-    }
-
-    /// Somebody asks whether there is a newer version. Only the feed is asked, also while something is downloaded
-    /// or installed (without `work`): what waits, and what the tray says of it, stays as it is. Whoever asks meanwhile, or
-    /// within SAME_ANSWER, gets the same answer.
-    pub fn check(&self) -> Found {
-        let mut told = self.told.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, found)) = told.filter(|(then, _)| is_within(SAME_ANSWER, *then, self.outside.now())) {
-            return found;
-        }
-        let found = match self.outside.ask(ASK_NOW) {
-            Feed::Offers(offer, _) if self.outside.may_replace(&offer) => Found::Newer,
-            Feed::Offers(..) | Feed::Unknown => Found::Unknown,
-            Feed::Nothing => Found::Newest,
-        };
-        *told = Some((self.outside.now(), found));
-        found
     }
 
     /// Whether what waits may install without anybody asking for it.
@@ -507,82 +464,6 @@ mod tests {
         assert_eq!(updates.look(), Look::Ready);
         updates.install_quietly();
         assert_eq!(updates.outside.done(), ["ask 60", "install 0.2.0 Quiet"], "and isn't downloaded again");
-    }
-
-    #[test]
-    fn somebody_who_asks_hears_one_of_three_words_and_nothing_else_happens() {
-        for (feed, found, word) in [(Feed::Nothing, Found::Newest, "newest"), (Feed::Unknown, Found::Unknown, "unknown"), (Feed::Offers(Offer { version: "0.3.0".into(), signature: "signed".into() }, "update"), Found::Newer, "newer")] {
-            let updates = waiting_for(DAY);
-            updates.outside.says(feed);
-            assert_eq!(updates.check(), found);
-            assert_eq!(serde_json::to_value(found).unwrap(), serde_json::json!(word));
-            assert_eq!(updates.outside.all(), ["ask 20"], "no download, and nothing new in the tray");
-            assert_eq!(updates.waiting().as_deref(), Some("0.2.0"), "what waits still waits");
-            // It counts for no install either: before one the feed is asked as ever.
-            assert!(!updates.is_fresh());
-            updates.install_quietly();
-            assert_eq!(updates.outside.all(), [""; 0]);
-        }
-    }
-
-    #[test]
-    fn a_copy_that_updates_never_replace_promises_none() {
-        let updates = made();
-        *updates.outside.installed_copy.lock().unwrap() = false;
-        assert_eq!(updates.check(), Found::Newest, "that much is so in any copy");
-        updates.outside.later(10);
-        updates.outside.offers("0.2.0");
-        assert_eq!(updates.check(), Found::Unknown);
-    }
-
-    #[test]
-    fn asked_again_within_ten_seconds_it_says_the_same_without_asking() {
-        let updates = made();
-        assert_eq!(updates.check(), Found::Newest);
-        updates.outside.offers("0.2.0");
-        updates.outside.later(9);
-        assert_eq!(updates.check(), Found::Newest);
-        assert_eq!(updates.outside.all(), ["ask 20"]);
-        updates.outside.later(1);
-        assert_eq!(updates.check(), Found::Newer);
-        // The ten seconds are those after the answer, however long that took, and hold after no answer, too.
-        updates.outside.later(10);
-        updates.outside.says(Feed::Unknown);
-        assert_eq!((updates.check(), updates.check()), (Found::Unknown, Found::Unknown));
-        assert_eq!(updates.outside.all(), ["ask 20", "ask 20"]);
-        // A clock that was set back says nothing about how long ago it was.
-        updates.outside.now.lock().unwrap().day -= Duration::from_secs(3600);
-        updates.check();
-        assert_eq!(updates.outside.all(), ["ask 20"]);
-    }
-
-    #[test]
-    fn two_who_ask_at_once_are_one_question() {
-        let updates = std::sync::Arc::new(made());
-        let (asks, (second, said)) = (std::sync::Arc::downgrade(&updates), std::sync::mpsc::channel());
-        *updates.outside.meanwhile.lock().unwrap() = Some(Box::new(move || {
-            let (asks, (begins, begun)) = (asks.upgrade().unwrap(), std::sync::mpsc::channel());
-            std::thread::spawn(move || {
-                let _ = begins.send(());
-                let _ = second.send(asks.check());
-            });
-            begun.recv().unwrap();
-        }));
-        updates.outside.offers("0.2.0");
-        assert_eq!(updates.check(), Found::Newer);
-        assert_eq!(said.recv_timeout(Duration::from_secs(10)), Ok(Found::Newer));
-        assert_eq!(updates.outside.all(), ["ask 20"]);
-    }
-
-    #[test]
-    fn asking_waits_for_no_download() {
-        let updates = std::sync::Arc::new(made());
-        updates.outside.offers("0.2.0");
-        let downloading = updates.work();
-        let (asks, (answers, said)) = (std::sync::Arc::clone(&updates), std::sync::mpsc::channel());
-        std::thread::spawn(move || answers.send(asks.check()));
-        assert_eq!(said.recv_timeout(Duration::from_secs(10)), Ok(Found::Newer));
-        drop(downloading);
     }
 
     #[test]

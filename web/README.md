@@ -703,7 +703,9 @@ file is an ES module with its design and the abilities it uses, how far its idle
 lines of `engine/idle-reach-data.js`: the script's own table is empty), and the designs its abilities draw
 (Hades brings Cerberus); what several of them use is in shared files, and the engine they import is
 the script's own (one engine, one state). Each language's texts (`i18n/<code>.json`, those written so
-far) are a file of their own too, loaded only when that language is in use. The build empties `companions/` first, but only a folder
+far) are a file of their own too, loaded only when that language is in use. The still pictures of a companion's moves
+(`companions/<id>/stills.png` and `.json`, made by `tools/stills.mjs`) lie in a folder of its own there, for the menu's tab
+Moves, which asks for one companion's when it opens. The build empties `companions/` first, but only a folder
 it made itself (it leaves a `.companions-build` file in it).
 
 `LICENSES.txt` is put together from `LICENSE`, `NOTICE.md` and each `companions/<id>/LICENSE.txt`

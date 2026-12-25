@@ -15,7 +15,6 @@ const app = window.app = {
   given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
   dialog: true,                              // whether macOS shows its dialog when it is asked for that
   apps: APPS.slice(0, 60),                   // the apps installed on this computer
-  newer: 'newest',                           // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
   held: 'closing',                           // what a window that stays open to say something held: closing it, or 'quit'
   errors: [],                                // what went wrong in the page
   tell: event => events.onmessage(event),
@@ -28,13 +27,10 @@ const gone = (from, there) => ({ all: [...from].filter(([id]) => !there.has(id))
 const commands = {
   settings_attach: args => {
     events = args.events;
-    return { version: '0.9.0', paused: false, debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
+    return { debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
       cast, made: { rev, files: [] }, madeProblems: [], store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]) } };
   },
   set_on_screen: ({ id, on }) => { cast = [...cast.filter(one => one !== id), ...on ? [id] : []]; return screen(); },
-  set_hidden: ({ on }) => { app.tell({ type: 'paused', on }); return null; },
-  set_start_with_windows: ({ on }) => on,
-  check_for_updates: () => app.newer,
   made_save: ({ id, text }) => { files.set(id, text); return { id, rev: ++rev }; },
   made_delete: ({ id }) => { away(deleted, files, id); return { id, rev, text: null }; },
   made_restore: ({ id }) => { files.set(id, deleted.get(id).text); return { id, rev: ++rev, text: files.get(id) }; },

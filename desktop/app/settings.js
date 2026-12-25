@@ -12,8 +12,7 @@
 // it is given, which a companion's offer opens the window at), "Extra sharp" (sharp-row.js, while a screen has the
 // pixels for it), start with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
-// row that shows LICENSES.txt. The same as plain data, with whose click opens this window for all at once, hiding everyone
-// and looking for a newer version, is what a menu gets that draws them itself (menu-rows.js; ui/menu/README.md, What a host has).
+// row that shows LICENSES.txt.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
@@ -27,7 +26,6 @@ import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
-import { language } from '../engine/i18n.js';
 import { isMadeId, readKept, THING } from '../engine/made-file.js';
 import { keeps } from '../engine/lost.js';
 import { readIcon } from '../maker/app-icon/reader.js';
@@ -47,7 +45,6 @@ import { languages } from './languages.js';
 import { createIconsMenu } from '../ui/app-icons.js';
 import { createDrawingMenu } from '../ui/drawing.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
-import { versionRow } from '../ui/menu/host-rows.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
 import { weatherSection } from '../ui/weather-card.js';
@@ -56,7 +53,6 @@ import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
-import { hiding, menuRows } from './menu-rows.js';
 import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
@@ -280,15 +276,15 @@ function places() {
 
 // ---------- starting with the system, and over full-screen apps ----------
 let startOn = config.startWithWindows, startBusy = false;
-function setStart(wanted) {
-  startBusy = true;
-  return inOrder('startWithWindows', async () => {
-    try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
-  });
-}
 function startRow() {
   return h('div', { class: 'place' }, labeledSwitch({ on: startOn, text: t(config.dock ? 'startMac' : 'startWindows'), title: t(startOn ? 'startOn' : 'startOff'), focus: 'start',
-    onToggle: wanted => { if (!startBusy) setStart(wanted); } }));
+    onToggle: wanted => {
+      if (startBusy) return;
+      startBusy = true;
+      inOrder('startWithWindows', async () => {
+        try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
+      });
+    } }));
 }
 // A setting like any other: the app hears the change and shows or hides the companions where an
 // app is full screen. No switch where the app has none (null default).
@@ -332,18 +328,12 @@ function screensChanged(on) {
   sections.splice(0, sections.length, ...parts());           // (the menu has this list)
   panel.refresh();
 }
-// The same for a menu that draws them itself.
-const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
-const opens = store.opensFor(id => Object.hasOwn(runtime.inspect.all, id));
-const settings = menuRows({ text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
-  start: { on: () => startOn, set: setStart }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
-  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses });
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections, everyone, opens, settings,
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, everyone, opens, settings, made, drafts, skins: skins.calls, animations: animations.calls };
+if (debug) window.__companions = { runtime, store, config, panel, made, drafts, skins: skins.calls, animations: animations.calls };
 
 // These rows draw their own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
@@ -358,7 +348,7 @@ function isSettingUnderWay() {
 // away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
-  settled: () => Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), ...queues.values()]),
+  settled: () => Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]),
   notSaved: () => [...(store.refused().length ? [{ why: t('closing.setting') }] : []),
     ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(),
     ...(isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
@@ -396,7 +386,7 @@ onEvent = event => {
       if (PLACE_KEYS.has(event.key)) panel.refresh();
     } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
-    else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); }
+    else if (event.type === 'paused') say('paused', pausedNotice(event.on));
     else if (event.type === 'fineScreen') screensChanged(event.on);
     else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
