@@ -2,6 +2,7 @@
   "id": "notion",
   "name": "Notion",
   "group": "Apps",
+  "kind": "notes app",
   "about": "Notion, brought to life: a little ivory cube with its black serif N. It tidies blocks by their six-dot handles, ticks off to-dos, opens its slash menu and makes a page with a friend; when the work is done, it collapses its page and nods off.",
   "body": {
     "kind": "art",

@@ -70,6 +70,13 @@ export const slider = ({ focus, label, steps, value: now, says = String, pick, m
       mark ? h('button', { type: 'button', class: cls('at', at(now) === at(mark.at) && 'here'), style: { '--mark': part(mark.at) }, 'aria-pressed': String(at(now) === at(mark.at)), onclick: () => mark.pick() }, mark.text) : null), h('i', { class: 'large-one' }));
 };
 
+// A search: whatever is typed goes to find(text), and the cross or Escape empties it. On a page that has one in its head, letters go into
+// it wherever the keyboard's focus is (menu.js).
+export const search = (does, { value: text, find }) => h('label', { class: 'search', key: 'search' }, icon('search'),
+  h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
+    onkeydown: event => { if (event.key !== 'Escape' || event.isComposing || !text) return; event.preventDefault(); event.stopPropagation(); find(''); } }),
+  text ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: () => { does.goTo('find'); find(''); } }, icon('away')) : null);
+
 // Choices beside each other, one stop for the Tab key: the chosen one, else the first. The arrow keys, Home and End move along it
 // (does.along), Enter or Space picks. choices: trees of buttons; isOn: the place of the chosen one, or -1.
 export const beside = (does, props, choices, isOn = -1) => h('div', { ...props, onkeydown: does.along }, choices.map((choice, i) => ({ ...choice, props: { ...choice.props, tabindex: i === Math.max(0, isOn) ? '0' : '-1' } })));

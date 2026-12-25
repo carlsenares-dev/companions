@@ -2,6 +2,7 @@
   "id": "aphrodite",
   "name": "Aphrodite",
   "group": "Mythology",
+  "kind": "love goddess",
   "about": "Aphrodite, the Greek goddess of love and beauty, born from the sea foam: long golden hair crowned with roses, a rose-pink gown with her golden girdle, and a rose in her hand. Six outfits of her own: Venus, Sea-born, Urania, Areia, Turan and Golden.",
   "body": {
     "kind": "art",
