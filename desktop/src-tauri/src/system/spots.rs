@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::{AppWindow, On, Rect, Snapshot, Spot, SpotKind};
+use super::{AppWindow, Hold, On, Rect, Snapshot, Spot, SpotKind};
 
 // ---------- what the app tells the finder ----------
 
@@ -318,12 +318,13 @@ pub const MAX_DESKTOP_ICONS: usize = 200;
 /// off (`SpotRules::keeps`), and at most so many of a kind per window, desktop or taskbar (edges
 /// and bars by weight; line seats spread over the lines, so they aren't all at the top; desktop
 /// icons in order, a taskbar's icons spread along it). An edge in a window that is one too many
-/// stays as a place by hand, and of those the first so many are kept. Keeps the given order
-/// otherwise.
+/// stays as a place by hand, and of those the first so many are kept. What nobody is sure of is
+/// counted as what it is otherwise, and one that is gone but for whoever is on it isn't counted
+/// (`Hold`). Keeps the given order otherwise.
 pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
     let mut groups: HashMap<(On, u8), Vec<usize>> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
-        if rules.keeps(s) && !s.by_hand {
+        if rules.keeps(s) && !s.by_hand && s.hold != Hold::Leaving {
             groups.entry((s.on, kind_key(s.kind))).or_default().push(i);
         }
     }
@@ -363,7 +364,9 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
     }
     let mut by_hand: HashMap<(On, bool), usize> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
-        if s.by_hand && rules.keeps(s) {
+        if s.hold == Hold::Leaving {
+            keep[i] = rules.keeps(s);
+        } else if s.by_hand && rules.keeps(s) {
             let guess = s.kind == SpotKind::Guess;
             let n = by_hand.entry((s.on, guess)).or_default();
             *n += 1;
@@ -771,6 +774,7 @@ pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generati
             line: Some(q.height()),
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight: WEIGHT_LINE,
             app: app.0.to_string(),
             app_name: app.1.to_string(),
@@ -1737,6 +1741,7 @@ fn edge(id: String, x1: i32, x2: i32, y: i32, room: i32, stand_only: bool, weigh
         line: None,
         stand_only,
         by_hand: false,
+        hold: Hold::No,
         weight,
         app: app.0.to_string(),
         app_name: app.1.to_string(),
@@ -1760,6 +1765,7 @@ mod tests {
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight,
             app: app.into(),
             app_name: app.into(),

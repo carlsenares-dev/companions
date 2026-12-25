@@ -383,7 +383,7 @@ mod tests {
 
     #[test]
     fn the_apps_of_a_snapshot_come_from_window_spots_only_front_first() {
-        use crate::system::{Rect, Spot, SpotKind};
+        use crate::system::{Hold, Rect, Spot, SpotKind};
         let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z };
         let spot = |on: On, app: &str| Spot {
             id: "s".into(),
@@ -397,6 +397,7 @@ mod tests {
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight: 1.0,
             app: app.into(),
             app_name: app.into(),
@@ -433,6 +434,7 @@ mod tests {
             line: None,
             stand_only: true,
             by_hand: false,
+            hold: Hold::No,
             weight: 3.0,
             app: "chrome.exe".into(),
             app_name: "Google Chrome".into(),

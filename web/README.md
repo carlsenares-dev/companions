@@ -8,8 +8,8 @@ build step on your side, no account, no cookies. A page loads only the script (1
 the files of those on screen (8.2–60.8 kB each, including shared parts; those shared parts load
 once). A visitor who reaches for the settings also gets the menu (72.8 kB gzip), what plays a Show
 me (5.3 kB gzip) and, opening them, every design, for the pictures and descriptions (233.9 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (17.5 kB gzip, including
-shared parts). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
+fight, the fights come once a duel is due, which is after an hour or two (37.4 kB gzip, including
+shared parts; what is only theirs may have 30.5 kB, `tools/web-build.test.mjs`). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
 minutes (10.4 kB gzip, including shared parts), the sky windows once somebody would go by them (8.0 kB gzip, including shared
 parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
@@ -165,6 +165,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
 | `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. The first one loads the code that plays them (5.3 kB gzip) and begins once it's here, unless the visitor has been at the settings, which bring it along. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
 | `party({ ms, beat })`, `party(false)` | Everybody dances, at once. Returns a promise of who did, once the last has stopped: see [A party](#a-party). |
+| `snowman(false)` | Takes away the snowman that two built (`showMe(id, 'snowman', { with, place })`): see [A snowman](#a-snowman). A promise, for when it is gone. |
 | `hold(id, on)` | `hold(id)` keeps it where it is, for a bubble over it, say: it starts nothing new of its own (it still rides along when the page scrolls) until `hold(id, false)`. Returns whether it's on hold: `false` when it isn't free. The hold ends by itself when the visitor picks it up or changes Motion, when its place goes away, when it leaves the page, and on `destroy()`; `onHold` in `regions()` then turns `false`. |
 
 Everything from `getOptions()` down, except `addDesign` and `removeDesign`, throws while they aren't running (`party` rejects).
@@ -350,10 +351,68 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads the code for them (3.6 kB gzip), the first `showMe` also what plays one
+The first of these calls (`place` or `party`) loads the code for them (4.6 kB gzip), the first `showMe` also what plays one
 (5.3 kB gzip), and the first `party` the dancing (10.4 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
 that: call it early, and the first party doesn't wait for the files. While they load everybody goes on with what they do.
 When the dancing can't be had, the promise comes with an empty list. A visitor in Still or Hidden never loads it.
+
+### A snowman
+
+Two who are on the page build a snowman at a point you name, as they do in the app when it snows: each rolls a ball, one lifts while the other
+holds, and they dress it by turns. A little snow of its own comes up there first, is used up as the balls grow, and what is left lies round its foot.
+
+```js
+Companions.snowman(false);                             // early: loads what the first one needs
+const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: { on: '#bar', x: 400 }, after: 60000 });
+```
+
+- `on` and `x` are as above, `x` where the snowman's middle comes. Both have to be on the page, awake and free; where doesn't matter: they walk there, fly or come down, also when
+  you have only just laid that element under them.
+- Whoever else is free and stands nearer to `x` than 62 squares (`'tiny'`: 47) is sent on as the two begin: further along its line where that is long enough, else to any other
+  place of the page. So keep others farther away, or on the same long line. One you keep there (`hold`) stays, and nearer than some 50 squares (`'tiny'`: 35) there is no room then.
+- `foot: { on, x }` says where he stands from the moment he is built, when that is something else than where they build him: `x` CSS pixels from the left edge of that element, at the height
+  of its top edge. It can be any element, also one that nobody could stand on. `place.on` can go then. All that element is in is behind him, whatever you add to the page or take away; what you open
+  over him, a dialog say, covers him. So does anything new there that the element isn't in: put it inside what he stands in front of, and give a picture you lay behind him later on
+  `aria-hidden="true"`.
+- `size` is `'big'`, `'small'` or `'tiny'`; without it, it is the largest there is room for. In squares (as large as `size` says, 4 CSS pixels at size 4):
+
+  | | edge to either side of `x` | room above the edge | from the first ball to the last look |
+  |---|---|---|---|
+  | `'big'` | 45 | 31 | 17 s |
+  | `'small'` | 45 | 28 | 13 s |
+  | `'tiny'` | 30 | 16 | 9 s |
+
+  (A few wide ones need up to 5 more for the two smaller sizes.)
+- `heap: false` leaves out the little snow, for a page that has drawn a hill there itself. `heap: { top, edge, body, front }` gives it colors of yours,
+  any of the four: its upper layer, the line along the top, what is below, and the drift in front. With `lies: true` among them the hill doesn't come up softly but lies there whole
+  from the first picture, for a page that has drawn [the same hill](#the-hill-of-a-snowman) until then.
+- The promise is `true` once it stands there, whole. It is `false`, and nothing of it stays, when there is no room, when one of the two isn't on the page, is napping,
+  in the visitor's hand or in a duel, when one is called away or picked up before the head is on (after that it is finished all the same), when the place goes away, after `destroy()`, or while there is one already.
+  Then you can ask again at once: it waits until what is left of the last one is gone. A `size` or an `after` (a number, 0 or more) that can't be meant rejects, as a wrong place does.
+- It goes along when the page scrolls or the element moves, also while they build, and comes down when the element goes away or isn't shown any more.
+  Once it stands there nothing is worked out for it any more. `after` is how many milliseconds later it goes by itself; `Companions.snowman(false)` takes it away: it sinks
+  within two seconds, and the promise comes when it is gone. Then there can be another.
+- In Still, and so for visitors who asked for less motion, it is there at once, whole, and nobody goes anywhere. Only what is left of the hill lies round its foot, not half as wide: a page
+  that draws hills draws none for it then. `Companions.snowman(false)` takes it away at once there.
+- In Hidden there is none: when the visitor chooses that while they build, the promise is `false` at once. One that stands already is there again when they are shown again, and
+  `Companions.snowman(false)` takes it away at once.
+- `pause()`, and a tab in the background, hold all of it, both promises too: they go on where they were, and answer, after `resume()`.
+
+The first one loads its code (50.2 kB gzip); a page that never asks loads nothing of it. When it can't be had, both answer `false`.
+
+#### The hill of a snowman
+
+To draw it yourself: its middle is at `x`, its foot on the edge they stand on. It is made of half squares (2 CSS pixels at size 4), in columns that begin at `x`. A column whose middle is
+`d` squares from `x` is `h(d)` squares high, to the nearest half:
+
+```js
+const h = d => (Math.abs(d) < wide / 2 ? high * Math.min(1, 1.06 * Math.cos(d / wide * Math.PI) ** 2) : 0);
+```
+
+`'big'` is 104 `wide` and 8 `high`, `'small'` 96 and 7, `'tiny'` 60 and 4. (Where the edge ends sooner on one side, half of `wide` is there a square less than it reaches.) From the top down
+the first `1.2 + 0.6 * h(d) + 0.4 * (h(d + 5) - h(d - 5))` half squares have the color `top`, at least one and all but the lowest, the very first of them in columns of more than two `edge`; the rest is `body`.
+With `edge` like `top` that is the hill to within half a square here and there. Say the `size` when you ask, load the file before (`Companions.snowman(false)`), and leave yours there for
+some 50 ms after you have asked: ours is drawn right over it. (After a try that came to nothing, wait for `Companions.snowman(false)` first.)
 
 ## Page hints
 
@@ -615,7 +674,7 @@ viewport.
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `on-demand.js` | Where the parts come from that only a page's own script asks for (`made.js`, `directed.js`): modules when unbundled; in the build, their own files. |
 | `made.js`, `made-moves.js` | The companions a page brings itself (`addDesign`): checked, with their moves, kept for the next start. |
-| `directed.js` | What a page's script has them do at a point or a moment it says: `setOnScreen` and `showMe` with a `place`, and `party`. |
+| `directed.js` | What a page's script has them do at a point or a moment it says: `setOnScreen` and `showMe` with a `place`, a snowman, and `party`. |
 | `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
 | `clock.js` | The 30-frames-a-second clock, and what happens when frames fail (`guardFrames`): the page gets its clicks at once, and a fault that stays ends the companions. |
 | `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
@@ -702,7 +761,8 @@ what a player skin's plan adds, and the code for `"fit": "careful"` and `"hangin
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
-`directed-<hash>.js` (`setOnScreen` and `showMe` with a `place`, `party`) is built apart for the same reason.
+`directed-<hash>.js` (`setOnScreen` and `showMe` with a `place`, `party`) is built apart for the same reason. What two need to build a snowman
+(`engine/weather/scene.js`, with what the app has for it in `engine/weather/`) is a file next to it, `directed-scene-<hash>.js`, that only the first one asks for.
 
 What only the parts use (`engine/plans.js` for player skins, the menu's pictures in `ui/portrait.js`) goes into their files, not into the script: the build looks
 which modules the script holds without them.

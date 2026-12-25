@@ -23,6 +23,22 @@ const ROOM: i32 = 12;
 /// So many in a row that don't show are passed on the way to the next that does.
 const PAST: usize = 3;
 
+/// Reads of a page in a row that their time cut short. Each is followed by another soon: what made it slow may be over (a page
+/// that just opened), and the next one knows already what holds many. But only so often (`AGAIN`), so that a computer
+/// that is too slow for the page doesn't read all the time; then it is read when it is due again.
+#[derive(Default)]
+pub(super) struct Cut(u32);
+
+const AGAIN: u32 = 2;
+
+impl Cut {
+    /// A read is done, and was cut short or not: whether the next one is to come soon.
+    pub(super) fn again(&mut self, late: bool) -> bool {
+        self.0 = if late { self.0.saturating_add(1) } else { 0 };
+        (1..=AGAIN).contains(&self.0)
+    }
+}
+
 /// One of those something holds.
 pub(super) trait Kid {
     fn id(&self) -> u64;
@@ -425,6 +441,15 @@ mod tests {
         let (ids, shown) = list.shown(&VIEW);
         assert!(ids.is_empty() && shown.unknown, "all of it covered: nobody knows its rows");
         assert!(list.points <= POINTS && list.calls <= 10, "{} calls", list.calls);
+    }
+
+    #[test]
+    fn a_read_cut_short_is_followed_by_two_more_at_most_until_one_is_whole() {
+        let mut cut = Cut::default();
+        let after = |cut: &mut Cut, reads: &[bool]| reads.iter().map(|late| cut.again(*late)).collect::<Vec<_>>();
+        assert_eq!(after(&mut cut, &[false, true, false]), [false, true, false], "one that is whole needs none");
+        assert_eq!(after(&mut cut, &[true, true, true, true, true]), [true, true, false, false, false], "a computer too slow for the page");
+        assert_eq!(after(&mut cut, &[false, true, true, true]), [false, true, true, false], "and again once one was whole");
     }
 
     #[test]

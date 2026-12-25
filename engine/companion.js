@@ -2,7 +2,7 @@
 // Every companion on screen is one of these; `cast` lists them all.
 
 import { clockNow } from './clock.js';
-import { env, clamp } from './core.js';
+import { env, density, clamp } from './core.js';
 import { FARTHEST, answersAsBefore, isNear, buildCompanion, buildToKeep, shapesOf, squareAt } from './rig.js';
 import { colorOf, blit, bounds } from './pixels.js';
 import { canSee, clickable } from './clickable.js';
@@ -580,7 +580,7 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
 const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas'), named = new WeakMap();
 keeps(() => limbs.clear());
 function limbPicture(limb, s, now, look, tint) {
-  const dpr = window.devicePixelRatio || 1, moves = tint || look.fx;
+  const dpr = density(), moves = tint || look.fx;
   let key = '', canvas = spareLimb;
   if (!moves) {
     const name = named.get(limb.px), { color } = look;
@@ -617,7 +617,7 @@ function drawLimb(ctx, limb, x, y, s, now, look, tint) {
 // straight lines instead of breaking into steps.
 function drawTurned({ layers, whole: b }, at, s, now, look, me) {
   if (!b) return;                                                              // (nothing to turn)
-  const pad = 1, dpr = window.devicePixelRatio || 1;
+  const pad = 1, dpr = density();
   const w = (b.c1 - b.c0 + 1 + 2 * pad) * s, h = (b.r1 - b.r0 + 1 + 2 * pad) * s;
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);

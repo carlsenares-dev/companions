@@ -26,15 +26,16 @@ export const LOOK_GROUPS = {
     ["side", "side@11x9"]],
   "rgb": [
     ["front", "front.nap", "front.pixel", "front@13x11", "front@15x9", "front@16x8", "front@17x7"],
-    ["side", "side@13x11", "side@15x9", "side@16x8", "side@17x7"]],
+    ["side", "side@13x11", "side@15x8", "side@15x9", "side@16x8", "side@17x7"]],
   "voxel": [
     ["front", "front.flat", "front.grumpy", "front.love", "front.silly", "front.sleepy", "front.surprised", "front@12x8"]],
   "glyph": [
     ["front", "front.asleep", "front.cross", "front.exclaim", "front.heart", "front.nodot", "front.question", "front.sleepy"]],
   "corner": [
-    ["front", "front.awake", "front.screen", "front.yay"]],
+    ["front", "front.awake", "front.screen", "front.yay"],
+    ["side", "side.awake"]],
   "lag": [
-    ["front", "front.half", "front.low", "front.talk", "front@14x9"],
+    ["front", "front.half", "front.low", "front.talk", "front@14x8", "front@14x9"],
     ["side", "side.half", "side.low", "side.talk", "side@12x9"]],
   "loose-shadow": [
     ["front", "front.flat"]],
@@ -54,7 +55,8 @@ export const LOOK_GROUPS = {
   "fox": [
     ["front.hide", "front.peek"]],
   "hamster": [
-    ["front", "front.cheek", "front.cheekseed", "front.seed", "front.spit", "front.stuffed", "front.wash", "front.wash2", "front@14x12", "front@16x10"]],
+    ["front", "front.cheek", "front.cheekseed", "front.seed", "front.spit", "front.stuffed", "front.wash", "front.wash2", "front@14x12", "front@16x10"],
+    ["side", "side@17x10"]],
   "hedgehog": [
     ["front", "front@14x12", "front@16x10"],
     ["side", "side.ball", "side.peek", "side.sniff", "side.sniff2", "side@19x9"]],
@@ -78,8 +80,8 @@ export const LOOK_GROUPS = {
     ["front.chewL", "front.chewR"],
     ["side", "side.bellL", "side.bellR"]],
   "chicken": [
-    ["front", "front.bawk", "front.brood", "front.flap", "front.flapUp", "front@12x13", "front@14x10", "front@14x11"],
-    ["side", "side.dash", "side.lead", "side.still02", "side.still10", "side.still12", "side.still20", "side.still21", "side.stillm10", "side.stillm12", "side.stillm20", "side.stillm21", "side.trail"]],
+    ["front", "front.bawk", "front.brood", "front.flap", "front.flapUp", "front@12x13", "front@14x11"],
+    ["side", "side.lead", "side.still02", "side.still10", "side.still12", "side.still20", "side.still21", "side.stillm10", "side.stillm12", "side.stillm20", "side.stillm21", "side.trail"]],
   "frog": [
     ["front", "front.beam", "front.gape", "front.hum"],
     ["side", "side.leap", "side.mouth", "side@15x10"]],
@@ -94,7 +96,7 @@ export const LOOK_GROUPS = {
   "octopus": [
     ["front", "front.ball", "front.tuck", "front.walk1", "front.walk2", "front.wave"]],
   "hermit-crab": [
-    ["front", "front.bare", "front.can", "front.can-empty", "front.can-in", "front.can-peek", "front.cottage", "front.cottage-empty", "front.cup", "front.cup-empty", "front.cup-in", "front.cup-peek", "front.empty", "front.gold", "front.gold-empty", "front.in", "front.peek"]],
+    ["front.bare", "front.cottage", "front.cottage-empty", "front.dice", "front.dice-empty", "front.dice-in", "front.dice-peek", "front.empty", "front.gold", "front.gold-empty", "front.gold-in", "front.gold-peek", "front.in", "front.peek"]],
   "jellyfish": [
     ["front", "front.bliss", "front.in", "front.out", "front.pulse", "front.shy"],
     ["side", "side.in", "side.out", "side.pulse"]],
@@ -115,7 +117,7 @@ export const LOOK_GROUPS = {
     ["front", "front.down", "front.out", "front.up"],
     ["side", "side.down", "side.lead", "side.trail", "side.trail2", "side.up"]],
   "goldfish": [
-    ["front.bed", "front.fin", "front.low", "front.lowfin", "front.nap1", "front.nap2"],
+    ["front", "front.bed", "front.fin", "front.low", "front.lowfin", "front.nap1", "front.nap2"],
     ["left", "left.back1", "left.back2", "left.empty", "left.fin", "left.low", "left.lowfin", "left.spun", "left.swim1", "left.swim2", "left.swiml1", "left.swiml2", "left.swimr1", "left.swimr2", "left.upright1", "left.upright2"],
     ["side", "side.empty", "side.fin", "side.low", "side.lowfin", "side.spun", "side.swim1", "side.swim2", "side.swiml1", "side.swiml2", "side.swimr1", "side.swimr2", "side.upright1", "side.upright2"]],
   "mantis-shrimp": [
@@ -124,7 +126,7 @@ export const LOOK_GROUPS = {
     ["side.armless", "side.cock", "side.tap"]],
   "zombie": [
     ["front.chew", "front.oh", "front.smile"],
-    ["side", "side.oh", "side.smile"]],
+    ["side.oh", "side.smile"]],
   "skeleton": [
     ["front", "front.sing"]],
   "slime": [
@@ -137,12 +139,14 @@ export const LOOK_GROUPS = {
     ["front.undone1", "front.undone2", "front.undone3"],
     ["side", "side.arch", "side.reach"]],
   "origami": [
-    ["front", "front.boat", "front.boat1", "front.boat2", "front.crane1", "front.crane2", "front.flat", "front.flat2", "front.flydown", "front.flymid", "front.frog", "front.frog1", "front.frog2", "front.half1", "front.half2", "front.lay", "front.leap", "front.packet", "front.packet1", "front.press", "front.sheet", "front.snap", "front.teller", "front.tellerH", "front.tellerV", "front.tri"],
-    ["side.gape", "side.snap"]],
+    ["front", "front.flydown", "front.flymid"],
+    ["front.boat", "front.boat1", "front.boat2", "front.crane1", "front.crane2", "front.flat", "front.flat2", "front.fox", "front.fox1", "front.fox2", "front.frog", "front.frog1", "front.frog2", "front.half1", "front.half2", "front.lay", "front.leap", "front.packet", "front.packet1", "front.press", "front.sheet", "front.snap", "front.teller", "front.tellerH", "front.tellerV", "front.tri"],
+    ["side.boat", "side.gape", "side.snap"],
+    ["side.fox", "side.trot1", "side.trot2"]],
   "cassette": [
     ["front.edge", "front.sideb"]],
   "lull": [
-    ["front", "front.live", "front.w1", "front.w10", "front.w11", "front.w12", "front.w13", "front.w14", "front.w15", "front.w16", "front.w17", "front.w18", "front.w19", "front.w2", "front.w20", "front.w21", "front.w22", "front.w23", "front.w24", "front.w25", "front.w26", "front.w27", "front.w28", "front.w29", "front.w3", "front.w30", "front.w31", "front.w4", "front.w5", "front.w6", "front.w7", "front.w8", "front.w9"],
+    ["front.live", "front.w1", "front.w10", "front.w11", "front.w12", "front.w13", "front.w14", "front.w15", "front.w16", "front.w17", "front.w18", "front.w19", "front.w2", "front.w20", "front.w21", "front.w22", "front.w23", "front.w24", "front.w25", "front.w26", "front.w27", "front.w28", "front.w29", "front.w3", "front.w30", "front.w31", "front.w4", "front.w5", "front.w6", "front.w7", "front.w8", "front.w9"],
     ["side.live", "side.w1", "side.w10", "side.w11", "side.w12", "side.w13", "side.w14", "side.w15", "side.w16", "side.w17", "side.w18", "side.w19", "side.w2", "side.w20", "side.w21", "side.w22", "side.w23", "side.w24", "side.w25", "side.w26", "side.w27", "side.w28", "side.w29", "side.w3", "side.w30", "side.w31", "side.w4", "side.w5", "side.w6", "side.w7", "side.w8", "side.w9"]],
   "matryoshka": [
     ["front", "front.first", "front.gap1", "front.gap2", "front.second", "front.third"],
@@ -161,18 +165,16 @@ export const LOOK_GROUPS = {
   "gingerbread": [
     ["front.bitten", "front.mend1", "front.mend2"]],
   "jack-o-lantern": [
-    ["front", "front.happy", "front.heart", "front.oh"],
-    ["side", "side.happy", "side.heart", "side.oh", "side.spooky"]],
+    ["front.happy", "front.heart", "front.oh", "front.spooky"],
+    ["side", "side.heart", "side.oh", "side.spooky"]],
   "clippy": [
     ["front", "front.bike", "front.brows", "front.heart", "front.knot", "front.spiral", "front.stool", "front.swan", "front.wire", "front.zigzag"]],
   "recycle-bin": [
     ["front", "front.open"]],
-  "paint": [
-    ["front", "front.nobrush"]],
   "spotify": [
     ["front", "front.phones", "front.phonesBeat", "front.pulse", "front@12x14", "front@14x12"]],
   "clock": [
-    ["front", "front.ringL", "front.ringR"]],
+    ["front.ringL", "front.ringR"]],
   "mail": [
     ["front", "front.open"],
     ["front.overstamped", "front.restamped", "front.stamped"]],
@@ -184,24 +186,25 @@ export const LOOK_GROUPS = {
     ["front", "front.crank0", "front.crank1", "front.crank2", "front.crank3"],
     ["side", "side.crank0", "side.crank1", "side.crank2", "side.crank3"]],
   "notion": [
-    ["front", "front@10x13", "front@12x10", "front@12x11"]],
+    ["front", "front@10x13", "front@12x11"],
+    ["side", "side@10x11"]],
   "tux": [
     ["side", "side.preen", "side.preen2", "side.slide"]],
   "docker": [
-    ["front", "front.shipped", "front@14x14", "front@16x12"]],
+    ["front", "front.bare", "front.shipped", "front@14x14", "front@16x12"],
+    ["side", "side@14x14", "side@16x12"]],
   "gopher": [
     ["front", "front@10x13", "front@12x11"]],
   "duck": [
-    ["front", "front.nod", "front@11x14", "front@13x12"]],
+    ["front", "front.nod", "front@11x14", "front@13x12"],
+    ["side", "side@15x12"]],
   "android": [
-    ["front", "front.droop", "front.perk", "front.tiltL", "front.tiltR"]],
-  "slonik": [
-    ["side", "side.vacuum"]],
+    ["front.droop", "front.perk", "front.tiltL", "front.tiltR"]],
   "dino": [
     ["front", "front.dead", "front.duck", "front.duck2", "front.lie", "front.run1", "front.run2"]],
   "ziggy": [
     ["front", "front.bliss", "front.munch"],
-    ["side.bristle", "side.curl", "side.knead", "side.knead2", "side.lashdown", "side.lashup", "side.sit", "side.stretch", "side.swish", "side.swish2"]],
+    ["side", "side.bristle", "side.curl", "side.knead", "side.knead2", "side.lashdown", "side.lashup", "side.sit", "side.stretch", "side.swish", "side.swish2"]],
   "lisp-alien": [
     ["front", "front.shut1", "front.shut2", "front.shut3", "front.shut4", "front.wink1", "front.wink2", "front.wink3", "front.wink4", "front.wink5"]],
   "hannah": [
@@ -221,8 +224,9 @@ export const LOOK_GROUPS = {
     ["front.nap", "front.pipe"],
     ["side.aha", "side.pipe"]],
   "dracula": [
-    ["front.bow", "front.crawl", "front.crawl2", "front.crawl3", "front.peek"],
+    ["front", "front.bow"],
     ["front.box", "front.box2"],
+    ["front.crawl", "front.crawl2", "front.crawl3", "front.peek"],
     ["side", "side.trail"]],
   "frankenstein": [
     ["front", "front.oh", "front.oneleg", "front@12x11"],
@@ -237,27 +241,29 @@ export const LOOK_GROUPS = {
     ["front", "front.curl", "front.flick", "front.turned"],
     ["side", "side.flick"]],
   "mine": [
-    ["front", "front.asleep", "front.blush", "front.grin", "front.oh"]],
+    ["front.asleep", "front.blush", "front.grin", "front.oh"]],
   "nota-bot": [
     ["front", "front.blank", "front.cross", "front.empty", "front.half"]],
   "ares": [
     ["front", "front@10x15", "front@12x13"],
     ["side", "side.noshield", "side@12x14"]],
   "zeus": [
-    ["front", "front@10x14", "front@12x12"]],
+    ["front", "front@10x14", "front@12x12"],
+    ["side", "side@12x12"]],
   "poseidon": [
-    ["front", "front@10x14", "front@12x12"]],
+    ["front", "front@10x14", "front@12x12"],
+    ["side", "side@12x12"]],
   "hades": [
     ["front", "front@10x15", "front@12x13"],
     ["side", "side@12x13"]],
-  "artemis": [
-    ["side", "side.nobow"]],
   "aphrodite": [
-    ["front", "front@10x16", "front@12x14"]],
+    ["front", "front@10x16", "front@12x14"],
+    ["side", "side@12x14"]],
   "cupid": [
     ["front", "front@10x13"]],
   "persephone": [
-    ["front", "front@10x14", "front@12x12"]],
+    ["front", "front@10x14", "front@12x12"],
+    ["side", "side@12x12"]],
   "bastet": [
     ["side.curl", "side.knead", "side.knead2", "side.leap", "side.sit", "side.stretch", "side.swat"]],
   "phoenix": [
@@ -275,10 +281,11 @@ export const LOOK_GROUPS = {
   "kitsune": [
     ["front", "front@12x11"]],
   "kasa-obake": [
-    ["front", "front.boo", "front.furled", "front.open", "front@13x12", "front@13x14", "front@15x11"],
+    ["front", "front.furled", "front.open", "front@13x14", "front@15x11"],
+    ["front.boo", "front@13x12"],
     ["side", "side.mouth"]],
   "baku": [
-    ["side", "side.doze", "side.inhale", "side.toot"]],
+    ["side.doze", "side.inhale", "side.toot"]],
   "jiangshi": [
     ["front", "front.lift1", "front.lift2", "front.lift3"]],
   "wolpertinger": [
@@ -289,14 +296,13 @@ export const LOOK_GROUPS = {
     ["side", "side.neck", "side.w1", "side.w2", "side.w3"]],
   "ratatoskr": [
     ["front", "front.curl", "front.curl2", "front@10x15", "front@12x13"],
-    ["side", "side.leap", "side.up", "side.upshout"]],
+    ["side.up", "side.upshout"]],
   "heinzel": [
     ["front.capdown", "front.oh", "front.smile"]],
   "kratt": [
-    ["front", "front.flat", "front.grin", "front.oh"]],
+    ["front.flat", "front.grin", "front.oh"]],
   "blue-jackal": [
     ["front.held", "front.oo", "front.throne"],
-    ["side", "side.howl"],
     ["side.curl", "side.dream"]],
   "kappa": [
     ["front", "front.open", "front.smile"]],
@@ -304,149 +310,149 @@ export const LOOK_GROUPS = {
     ["front", "front.oops", "front.smile", "front@14x12"]],
 };
 // What was measured, and of which sources:
-//   bit 5f6754a1ae3234e3
-//   spark 42b71065a69f1de3
-//   robot ff132593be035c9a
-//   byte bae28abfe1d9e5f6
-//   cursor 4c40139932ec9be6
-//   sticky-note 3278ee781235092a
-//   unread a6da588c488ac4fa
-//   usb 7d5c09d417bbce2a
-//   qubit 7ec30b9fd7e41281
-//   packet bb204f5c61ad3bd4
-//   rgb 54059156598d4254
-//   voxel 89d5bb458deeca36
-//   glyph b9b4b1a529e86b0f
-//   corner ab7bbc9fc406584d
-//   lag 6af070a4fc5a7e0b
-//   loose-shadow 1c3efcdd3d969526
-//   almost b41a1f0b71732b34
-//   clawd 6ab5e6ad8e5433a2
-//   chrome 322f0f6943f57019
-//   terminal 041af17dab2f079a
-//   explorer 0162b9c56b31abc8
-//   dog bc7876480f972948
-//   cat 5bc9fbfc6b9c9cde
-//   fox 6db6d150beb2db55
-//   hamster ea0ffad0b5361210
-//   hedgehog 9f2f2b012f16f970
-//   raccoon 83dd4fefc36aed60
-//   otter 7d4601a1a0bf5686
-//   capybara 5850469720c28961
-//   sloth 7fd35868498b28d4
-//   panda 4096afd070cddb90
-//   red-panda 2d34224a0e9cc8fd
-//   pig c237dc862874b3e8
-//   cow 6773883800311273
-//   sheep c58f42acbd9c8eb5
-//   chicken a36121f443c46aba
-//   frog 2607144ee4c3d40d
-//   bee 5b7cb1f394ccb5d5
-//   snail 0e947a68a996f676
-//   tardigrade 990e2ce618c3ffc9
-//   octopus 29768f27ccc4bf98
-//   hermit-crab b0dcb74b5916e0ab
-//   jellyfish 09100c23e95876d3
-//   axolotl c8ea0b72cd20c91f
-//   bat 44bf3b1fd303aaa6
-//   ghost 85d2ee147aaf2a5b
-//   baby-dragon 4db4e5ca76094b8d
-//   pigeon 7cbad0942e0ad12a
-//   goldfish 088feea9ce76a4f6
-//   mantis-shrimp f4c6ea88e3c170b6
-//   zombie 2c3471bbd20a90ed
-//   skeleton 9ea0146495a089dc
-//   slime 66bb1c10f3da6354
-//   spider ed838ea6b92d5a2c
-//   coffee 59ebc02c901318f7
-//   cactus f4e3297ba18041e5
-//   yoyo a29eaf84f003cf45
-//   odd-sock 8800cea50ae930e6
-//   origami 5c5397065a7346a6
-//   cassette 08bbd78d35eca938
-//   lull 9ecdbfdb20713b64
-//   matryoshka 646ecfd0a85ab455
-//   floppy 5372bad3b7ab7a06
-//   santa 51aa5abe1aaf97be
-//   elf 9caa507a64995bff
-//   krampus 8f26f73a00322464
-//   easter-bunny 9985b164d26edde8
-//   snowman 9170ab3667eb8b67
-//   gingerbread 807c74e27c60a0f7
-//   jack-o-lantern b4cf1323ca8615e6
-//   leprechaun 7913a2d1e560af08
-//   clippy f4645f8d8f8ef401
-//   recycle-bin dceb8d0bf12f7756
-//   paint 5227e577db5ee925
-//   spotify 7bce0a9da76c14b5
-//   discord cfe060674a740afa
-//   clock dc91a732d9ff7acd
-//   firefox 927f5349dddf56d3
-//   vscode ff42c311cfad5f0d
-//   mail 01fdb27e6377c183
-//   duo d142c61995d35e17
-//   obsidian 8c7480efcda2168e
-//   steam f28d57e5b2a29cb3
-//   excel 727ee143d5213b72
-//   word 619971a0f9d58bfe
-//   teams 83974af4798552a5
-//   notion 5420734be138a84e
-//   ferris 395af9f2ceaa2769
-//   tux 1ec9213bd263a4bd
-//   docker 351ce628ee740069
-//   gopher f4dd6e63c2e3963c
-//   duck abb26b25de1e3cb5
-//   android 2d03e163c3ad0984
-//   duke 4b80fca413c77e0a
-//   slonik bc42ff3288d9c193
-//   dino 3534f0e58c5c580b
-//   ziggy 9e73c11a23d45c93
-//   camelia 4a3bd3ed80b8c996
-//   lisp-alien e21c654a3ad8f50f
-//   hannah 0614395002f203bb
-//   koro 6ca9e8d5beded7f2
-//   neko 08f70cef36fad04c
-//   cheshire-cat 889e3c9bff49d11c
-//   pinocchio 987290e20a80d31b
-//   sherlock f56cd1d04826ec49
-//   dracula 0106a9f642ad3c0e
-//   frankenstein bcc2bc80b8f8b7c0
-//   cthulhu ba671cdbb10a77eb
-//   scream e876a895f92945f5
-//   mona-lisa 6ef218f56a4fe595
-//   snake 7858c785127f1ff4
-//   mine 5d8acccf58c2a521
-//   nota-bot f4bde41bb5f3d904
-//   ares 5de264a25f0acdfe
-//   zeus 37bd885434ea55b4
-//   poseidon 5183a6449827b78f
-//   hades 6c690d06622e5e27
-//   cerberus d59bd1c8d492682f
-//   athena b4f3559ffac3116e
-//   artemis 9270652b3f891ba4
-//   hermes 08a033996f7244fc
-//   apollo 29bf3880857a207e
-//   aphrodite 901e4dc13a6745b4
-//   cupid 331493aef89a5ed2
-//   persephone 1a3c3c55be695eb0
-//   bastet dbeed3adce951c57
-//   anubis 002de11a047de146
-//   anansi efd30f017d394c7f
-//   phoenix 55c9fdebe1b904fb
-//   medusa 35fe59412d48b7cf
-//   midas 3584853c6b3a0bf5
-//   unicorn 3e4e3008703b9def
-//   pegasus 3b51fb728bff5855
-//   kitsune b76b5854ceeee8d8
-//   kasa-obake 757a3675fae724ce
-//   baku bc6cb08f2b6538d3
-//   jiangshi 13138100c0cb7792
-//   wolpertinger a469767ac90a9dae
-//   nessie 6f933d1c5538228d
-//   ratatoskr cef30f4644cba387
-//   chicken-hut 4a47246be8616585
-//   heinzel b2e4395245227e57
-//   kratt 91a0c25926bf9c42
-//   blue-jackal 271de2385c6c402f
-//   kappa 7673a2d1bc39be8d
-//   ahuizotl 729f8a327a9b32f7
+//   bit 580d2dbe2b435720
+//   spark d8f25ff15709750a
+//   robot 8c5916014a4e6305
+//   byte 6ba00b2ac30ba4b3
+//   cursor d8300cb1ccb70dcd
+//   sticky-note 2c4cca974f17bfe4
+//   unread 0c431e0ca77924b3
+//   usb 26c246dcb8cd95f7
+//   qubit 9a1490ee8158e323
+//   packet ff970f7403e02420
+//   rgb b00b25e0b10a5a88
+//   voxel 533703bb8ac84f18
+//   glyph ad50987f8c01579c
+//   corner 8e5f95ec40d05616
+//   lag cc0d4a3ed8ff3ad9
+//   loose-shadow 426a929b9a0100c9
+//   almost fd30e59327a83ea9
+//   clawd f1e1d65fe26e68cf
+//   chrome 1b1631fee64e76cf
+//   terminal ad7dadfd76a925dc
+//   explorer f8308f2a6de4ad8e
+//   dog 059acf5d5a3aeebe
+//   cat 6281f35dbf47bbcd
+//   fox 0255a57b799b31f4
+//   hamster 8736c45024e57e09
+//   hedgehog eb0190339ee5d6ae
+//   raccoon ae8d2af23b827fdc
+//   otter e411169ab92b5c3a
+//   capybara 4b575d7194f9b83a
+//   sloth a15f99f3bed427fd
+//   panda 6ada7c82b72626ec
+//   red-panda 2e221505f7371735
+//   pig b7bf63a93581b393
+//   cow 8ec5f6da24bb49ba
+//   sheep a2bf006be7b8a845
+//   chicken c98a900eb8d718fb
+//   frog e9624b5ad230089b
+//   bee cedca855ac77fdad
+//   snail f334fcadd226be3e
+//   tardigrade 0c1110cf93b6d35d
+//   octopus 829c9144f509665b
+//   hermit-crab 4057ad0bfd778fa1
+//   jellyfish 3927a14d5dd31669
+//   axolotl 69722c6581b61325
+//   bat 40f0b7620e5850c9
+//   ghost 04aa332fd7a398c5
+//   baby-dragon a280e9405af95011
+//   pigeon 67df0d83601d78cd
+//   goldfish 147d95f1790d44a1
+//   mantis-shrimp c1eba28378cc4aae
+//   zombie d71a63dcb65d279c
+//   skeleton 46d0a6843fad1277
+//   slime 08018839077241db
+//   spider e5a479abed6f164f
+//   coffee 97b8b411a1992d54
+//   cactus 011a5182439f67ca
+//   yoyo 5f51f18db5c96671
+//   odd-sock 920c2d671be0dc3e
+//   origami cadc0465f575608e
+//   cassette 75b044de0fea6410
+//   lull 7bc6b39501cf3bad
+//   matryoshka 982a1f45a3748d3d
+//   floppy 5232c4ceaa6532ce
+//   santa 52cfba8aa85ca600
+//   elf 16f925c929e62406
+//   krampus a7eae727b27927b5
+//   easter-bunny fb4c35bc2e427330
+//   snowman b5bcde2d17be1e13
+//   gingerbread 39da35b88ac4eb50
+//   jack-o-lantern d70cce88d1c8d3c1
+//   leprechaun bed16dd15cacf378
+//   clippy f05cac76fed0b149
+//   recycle-bin 83a497179c58ac1f
+//   paint 4558eda7e5ef2aab
+//   spotify b76247bf87463144
+//   discord 05c45180f1ff7347
+//   clock 8a2f182349607a3c
+//   firefox 2bd6309d376d2aa1
+//   vscode 83da90cab4da1741
+//   mail f683f58bac51b5e0
+//   duo 8dadb92ad035106d
+//   obsidian 425cc3c8cfec8146
+//   steam 289e432660f73f60
+//   excel 21750c954e9c1a2a
+//   word bce4d929f0758a4d
+//   teams 4d98d4f3982bd684
+//   notion 238e9ba7248cb076
+//   ferris 4eec68c46cccbeec
+//   tux f1ff2302a65ec531
+//   docker 17e8e783a72d4304
+//   gopher 872f0dd26acfaefe
+//   duck 96fa994e0cc7e397
+//   android 7e566b91bea32acf
+//   duke c5e51b05230a4eaa
+//   slonik efdcf88dc4cfe76a
+//   dino 3e1525303495e49c
+//   ziggy 5235b8199bac5f55
+//   camelia 34889137b86aafbf
+//   lisp-alien 52efc554eb715891
+//   hannah ef4c2621f214a7ca
+//   koro 6b18b4ac8a9d83e6
+//   neko f553feb8b24d6639
+//   cheshire-cat a6bff0e456e22b4f
+//   pinocchio 23f9aefd0d40ffb2
+//   sherlock 53043b56d2131bbf
+//   dracula 3de8bfc02aa5d41d
+//   frankenstein 82aef4ada8bdd190
+//   cthulhu c475132b78806de4
+//   scream dc07ed94cb04f278
+//   mona-lisa 5d94b78b295cf5c5
+//   snake 4881871497330b80
+//   mine df9ad72c5385cef8
+//   nota-bot 821fef4a9d4fb54c
+//   ares 5741637661b33e33
+//   zeus 68b2842f713e3802
+//   poseidon 5c49d34900d1062d
+//   hades 32d04adb233e3ac9
+//   cerberus e30a4cce712177bb
+//   athena 77bd1918680eb07e
+//   artemis 83a53544305b5647
+//   hermes 7e14c8259b11e510
+//   apollo cd600544089d2e0a
+//   aphrodite 3a02bf997b7ed81e
+//   cupid b867d4bce5bc090d
+//   persephone ac12206d98e1d151
+//   bastet b13d06fe37a5e82f
+//   anubis 42c57c6100b274d7
+//   anansi 57aea81b6b80156a
+//   phoenix 1866a210fd81244e
+//   medusa 8408e556cc9c1820
+//   midas 440a56de0f931f22
+//   unicorn 5ef12e94d391e421
+//   pegasus 53e6098ac130321e
+//   kitsune 2b11e6f875a3c2e8
+//   kasa-obake 511a22573e642acf
+//   baku ffad1973108dce21
+//   jiangshi e082c11ad790b17b
+//   wolpertinger a93bfb4f4686ef1c
+//   nessie eaf3bb92c632e679
+//   ratatoskr 198778d7a60f458e
+//   chicken-hut b2ffe052841f87ee
+//   heinzel 9c765e520b731085
+//   kratt 6337de84ebb8bac0
+//   blue-jackal f197dae14821161c
+//   kappa dc67aa90b80cc200
+//   ahuizotl 4269bb318bbfc1da

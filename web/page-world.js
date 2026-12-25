@@ -640,6 +640,8 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // The id this world gives an element: its owner id, and the prefix of its surfaces' ids
     // (`${idOf(el)}:top`), for a host that wants to start a companion somewhere.
     idOf(el) { catchUp(); return el && typeof el === 'object' ? idOf(el) : null; },
+    // ... and those of everything it is in, itself first.
+    idsAround(el) { const all = []; for (catchUp(); el; el = dom.up(el)) all.push(idOf(el)); return all; },
     // The element's own opening spots, best first, by the same heading rule as discovery (including
     // large text and navigation): above a heading's letters, else the top of its box (a heading styled
     // as a box, with a background, may only have that), and the other way round for anything else.

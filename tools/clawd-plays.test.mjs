@@ -127,13 +127,18 @@ for (const [how, cut] of Object.entries(CUTS)) test(`cut off at every picture, b
 });
 
 test('in a duel his own attack is in his pictures, and both stand as ever after it', () => page(async (live, me) => {
-  let over = null, on = 0;
-  live.runtime.on('drawn', () => { if (pictureOf(me) >= 0) on++; else isBlock(me, 'in a duel'); });
-  live.runtime.showMe.play('clawd', 'fight.duel', { with: 'bit' }).then(answer => { over = answer; });
-  assert.ok(await live.until(() => duelOn(me), 900));
-  assert.ok(await live.until(() => over, 6000));
-  await live.step(60);
-  assert.deepEqual([over.played, on > 0, [me.shape.bw, me.shape.bh, me.shape.leg]], [true, true, SHAPES.front]);
+  let over = null, on = 0, block = 0;
+  // (While Bit has him in coarse squares, those are drawn in his place and he isn't: his drawing is the one from before that.)
+  live.runtime.on('drawn', () => { if (pictureOf(me) >= 0) on++; else if (me.alpha > 0) { isBlock(me, 'in a duel'); block++; } });
+  // (It comes once or twice a duel, but not in one he loses before he gets to it.)
+  for (let i = 0; i < 4 && !on; i++) {
+    over = null;
+    live.runtime.showMe.play('clawd', 'fight.duel', { with: 'bit' }).then(answer => { over = answer; });
+    assert.ok(await live.until(() => duelOn(me), 900));
+    assert.ok(await live.until(() => over, 6000));
+    await live.step(60);
+  }
+  assert.deepEqual([over.played, on > 0, block > 200, [me.shape.bw, me.shape.bh, me.shape.leg]], [true, true, true, SHAPES.front], `${on} frames in a picture, ${block} as the block`);
 }, { more: ['bit'] }));
 
 test('it is off, or rests in what he wears: he does it all as the block', () => page(async (live, me) => {

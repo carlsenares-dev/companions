@@ -53,6 +53,20 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
+Known limits of a duel:
+
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
+  seconds it's a draw.
+- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
+- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
+  below, and the duel is over.
+- A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
+  for a moment. On a website where companions ride along with the page the duel can end there.
+- Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
+  sometimes late, and the blow lands.
+- Poseidon's kraken and his sharks take the other under water, out of sight for 0.7 to 0.9 seconds. When the kraken or the
+  whirlpool is cut short (Poseidon is picked up, say), the other comes down on the floor, not on its window.
+
 **Parties and games a host brings later.** The same goes for what companions play together (`engine/together.js`: parties, all
 their dancing, file basketball), with the option `together` and `runtime/together-source.js`, `runtime/together.js` and
 `engine/party.js` (`partyOn`). The runtime asks for it when a party or a game is due and somebody is free for it, for a
@@ -589,7 +603,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
 
 ```js
 {
-  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr is optional
+  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr: optional, how many pixels the canvas has for each of these (below)
   surfaces: [
     { id: 'app:top', ownerId: 'app', kind: 'edge', x1: 80, x2: 600, y: 200, weight: 2 },
     { id: 'app:text:0', ownerId: 'app', kind: 'text', x1: 350, x2: 580, y: 280, scale: 3 },
@@ -607,6 +621,15 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
 ```
+
+`dpr` is the screen's own (`devicePixelRatio`) where a host doesn't say. One that says less saves memory: the canvas is
+as much smaller, the browser enlarges it (`image-rendering: pixelated` on the canvas keeps its squares sharp), and all that
+is drawn goes by the canvas's pixels (`density()` in `engine/core.js`; nothing in the engine asks the browser for the
+screen's). It can change at any time: the next frame draws on a canvas of the new size, and nobody moves or stops for that.
+Sizes and places are the same at any `dpr`, but for a size between two whole ones (2.5), which is drawn at the next whole
+one where its squares have no whole pixels.
+For new moves: a square drawn half a square off (`c * s - s / 2`) ends between two pixels at sizes 3 and 5 when `dpr` is 1, with soft
+edges. Where it isn't rounded anyway, `onPixel(v)` (`engine/core.js`) puts it on a whole one.
 
 Use stable surface and owner IDs. Omit removed surfaces from the next snapshot. Shared ledge
 handles retain `geom()` lookups and return `null` when removed, so occupants fall and actions

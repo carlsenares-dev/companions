@@ -74,10 +74,11 @@ for (const id of ['clawd', 'byte', 'dino']) {
   }));
 }
 
-test('let go near the end of a place, it isn\'t moved in from there to where it can\'t be seen', () => {
+// (Dino falls without a parachute from there, so what it falls onto is looked for anew in its first frame.)
+for (const id of ['clawd', 'dino']) test(`${id}, let go near the end of a place, isn't moved in from there to where it can't be seen`, () => {
   // A window in front that hides all of the lower one's top but its left end.
   const OWN = { id: 'own', z: 1, l: 400, t: 400, r: 1100, b: 700 }, FRONT = { id: 'front', z: 2, l: 0, t: 200, r: 1200, b: 500 };
-  return scene(['clawd'], { windows: [OWN] }, async ({ me, show, put, letGo, step }) => {
+  return scene([id], { windows: [OWN] }, async ({ me, show, put, letGo, step }) => {
     const { l, r } = bodyAt(me, 600, 400), wide = r - l;
     for (const y of [380, 399, 400, 401]) {
       show([OWN]); await step(2); await put(me, 'floor', 200);

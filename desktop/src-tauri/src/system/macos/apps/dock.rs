@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 
 use super::super::super::spots::{Cadence, MIN_SPAN, WEIGHT_TASKBAR_ICONS};
-use super::super::super::{hides_into, AppsPace, Edge, Monitor, On, Rect, Spot, SpotKind, Taskbar};
+use super::super::super::{hides_into, AppsPace, Edge, Hold, Monitor, On, Rect, Spot, SpotKind, Taskbar};
 use super::ax::{self, Application, Element, Name};
 use super::observe::{Heard, Observer};
 
@@ -29,7 +29,7 @@ const ICONS: [&str; 5] = ["AXApplicationDockItem", "AXFolderDockItem", "AXTrashD
 /// far into its square (100 of 1024) on each side.
 const ICON_MARGIN: f64 = 100.0 / 1024.0;
 
-/// How much lower a Dock that hides itself is drawn than its list says, from macOS 26 on (`drawn`).
+/// How much lower a Dock along the bottom is drawn than its list says, from macOS 26 on (`drawn`).
 const LOWER: i32 = 6;
 
 /// How often the frame of a Dock that hides itself is looked at while it is away and the pointer isn't near it, at
@@ -249,23 +249,25 @@ impl Dock {
     /// The Dock as it is drawn, while it shows or slides: where it is, and its icons' spots (`s`: points per pixel of a
     /// companion at the default size); `on` is set by whoever places them.
     pub fn found(&self, bar: &Taskbar, s: f64) -> Option<(Rect, Vec<Spot>)> {
+        self.placed(bar.edge == Edge::Bottom && objc2::available!(macos = 26.0), s)
+    }
+
+    /// The same, `lower` than its list says or right where that is.
+    pub(super) fn placed(&self, lower: bool, s: f64) -> Option<(Rect, Vec<Spot>)> {
         let (Shows::Shown(list) | Shows::Sliding(Some(list))) = self.state else { return None };
-        let (glass, row) = drawn(&list, bar, objc2::available!(macos = 26.0));
+        let (glass, row) = if lower { drawn(&list) } else { (list, list) };
         let spots = self.items_size.map(|size| icon_spots(&items_in(&self.items, size, &row), &row, s));
         Some((glass, spots.unwrap_or_default()))
     }
 }
 
-/// Where the Dock is drawn whose list says it is there: its glass, and the list with its row of icons. Accessibility tells
-/// of a Dock that hides itself along the bottom that it is higher up than it shows. Measured on macOS 26 with Docks
-/// of two sizes: the glass began 6 lower and ended 4 lower, was 2 to 2.5 narrower on either side, and the icons' tops were 5
-/// and 6 lower. For one that stays up and for one at a side of the screen nothing is measured, so there it is taken to be
-/// drawn where the list says, and before macOS 26, which draws another Dock (`glass`). (`live_dock_as_drawn` in drawn.rs
-/// measures the first and one that stays up.)
-fn drawn(list: &Rect, bar: &Taskbar, glass: bool) -> (Rect, Rect) {
-    if !glass || !bar.auto_hide || bar.edge != Edge::Bottom {
-        return (*list, *list);
-    }
+/// Where a Dock along the bottom is drawn whose list says it is there: its glass, and the list with its row of icons.
+/// Accessibility tells of it that it is higher up than it shows. Measured on macOS 26 with Docks of three sizes, one that
+/// hides itself and one that stays up: the glass began 5 to 6 lower and ended 4 to 5 lower, was up to 2.5 narrower on either
+/// side, and the icons' tops were 5 to 6 lower. For one at a side of the screen nothing is measured, so there it is taken to be
+/// drawn where the list says, and before macOS 26, which draws another Dock. (`live_dock_as_drawn` in drawn.rs measures both
+/// along the bottom.)
+fn drawn(list: &Rect) -> (Rect, Rect) {
     (
         Rect::new(list.left + 2, list.top + LOWER, list.right - 2, list.bottom + LOWER - 2),
         Rect::new(list.left, list.top + LOWER, list.right, list.bottom + LOWER),
@@ -329,6 +331,7 @@ pub(super) fn icon_spots(items: &[(u64, Rect)], list: &Rect, s: f64) -> Vec<Spot
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight,
             app: BUNDLE.to_string(),
             app_name: NAME.to_string(),
@@ -394,11 +397,15 @@ mod tests {
     }
 
     #[test]
-    fn only_the_dock_that_was_measured_is_drawn_lower_than_its_list() {
+    fn only_a_dock_along_the_bottom_is_drawn_lower_than_its_list() {
         let list = Rect::new(36, 915, 1476, 972);
+        let dock = with_icons(Shows::Shown(list));
+        assert_eq!((dock.placed(true, 1.0).unwrap().0.top, dock.placed(false, 1.0).unwrap().0), (921, list));
+        // At a side of the screen: as the list says, on every macOS.
+        assert_eq!(dock.found(&bar(list, Edge::Left), 1.0).unwrap().0, list);
+        // One that stays up like one that hides itself.
         let (hides, stays) = (bar(list, Edge::Bottom), Taskbar { auto_hide: false, ..bar(list, Edge::Bottom) });
-        assert_eq!(drawn(&list, &hides, true).0.top, 921);
-        assert_eq!((drawn(&list, &hides, false), drawn(&list, &stays, true)), ((list, list), (list, list)));
+        assert_eq!(dock.found(&hides, 1.0).unwrap().0, dock.found(&stays, 1.0).unwrap().0);
     }
 
     /// A Dock that hides itself, 50 points high with 10 below it: `out` says how much of its way it has come (0 to 1).
@@ -576,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dock_that_hides_itself_is_drawn_lower_than_its_list_says() {
+    fn a_dock_along_the_bottom_is_drawn_lower_than_its_list_says() {
         // Docks of two sizes: the list, the glass and the icons' tops as drawn, in points.
         for (list, glass, icons) in [
             (Rect::new(100, 920, 1400, 974), [102.5, 926.0, 1398.0, 978.0], 935.0),
@@ -585,15 +592,12 @@ mod tests {
             let side = if list.height() == 54 { 42 } else { 46 };
             let mut dock = with_icons(Shows::Shown(list));
             (dock.items, dock.items_size) = (vec![(1, Rect::new(10, 0, 10 + side, list.height()))], Some((list.width(), list.height())));
-            let (is, spots) = dock.found(&hiding(), 1.0).unwrap();
+            let (is, spots) = dock.placed(true, 1.0).unwrap();
             for (is, drawn) in [is.left, is.top, is.right, is.bottom].into_iter().zip(glass) {
                 assert!((is as f64 - drawn).abs() <= 0.5, "{is} for {drawn}");
             }
             // Whoever stands on an icon touches it: at most a point of its feet is lost in it, and there is no gap.
             assert!((0.0..=1.0).contains(&(spots[0].y as f64 - icons)), "{} for {icons}", spots[0].y);
-            // One that stays up, or is at the side: as the list says.
-            assert_eq!(dock.found(&Taskbar { auto_hide: false, ..hiding() }, 1.0).unwrap().0, list);
-            assert_eq!(dock.found(&Taskbar { edge: Edge::Left, ..hiding() }, 1.0).unwrap().0, list);
         }
     }
 

@@ -309,10 +309,8 @@ export async function fallDown(g, { dropped = false, byHand = false } = {}) {
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
   // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
   const aimedAt = l => l.near === undefined || Math.abs(l.geom().y - me.y) <= l.near;
-  const lands = l => aimedAt(l) && (byHand ? goesByHand : landsOn)(me, l) && ((takes(me, l, me.x) && !hiddenOn(me, l, downOn(l))) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
+  const lands = l => aimedAt(l) && (byHand ? goesByHand : landsOn)(me, l) && (takes(me, l, me.x) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
   me.put = null;
-  // (Near an end it moves in from there: hidden there isn't seen either.)
-  const downOn = l => { const g = l.geom(); return g.x1 + spotUnder(me, { ledge: l, g }).dx; };
   let to = surfaceBelow(me.x, me.y + 1, ledges, undefined, lands);
   const across = dropped && surfaceAcross(me.x, me.y - (me.shape.bh + me.shape.leg) * s, me.y, ledges, undefined, lands);
   if (across && me.y - across.g.y < Math.abs(to.g.y - me.y)) to = across;
@@ -377,8 +375,9 @@ const edgesNow = me => new Map(ledgesFor(me, { again: false }).map(l => [l, l.ge
 export const placeGone = (me, spot) => !(spot.rest === 'lean' ? baseOf(spot).geom() : spotPoint(me, spot));
 export const tooHighUp = (me, ledge) => ledge.kind !== 'air' && !clearsTop(me, ledge);
 // Whether the surface takes somebody there, whoever or whatever brings it down on it: a place that a window covers catches nobody, also where somebody
-// rests in it (surfaceBelow counts that one, for whoever is on it already), and none does where most of its body would be behind windows (cover.js).
-const takes = (me, ledge, x) => showsAt(ledge, x, ledge.geom().y + 1) && !hiddenOn(me, ledge, x);
+// rests in it (surfaceBelow counts that one, for whoever is on it already), and none does where most of its body would be behind windows (cover.js),
+// there or, near an end, where it moves in to from there (spotUnder).
+const takes = (me, ledge, x) => { const g = ledge.geom(); return showsAt(ledge, x, g.y + 1) && ![x, g.x1 + spotUnder(me, { ledge, g }, 'stand', x).dx].some(at => hiddenOn(me, ledge, at)); };
 export const catches = (me, ledge, x) => landsOn(me, ledge) && takes(me, ledge, x);
 // The surface under a point that a move of its own lets it down on (surfaceBelow), by the same rule. `ok(ledge)`: what else it has to be.
 export const groundFor = (me, x, y, ok = () => true) => surfaceBelow(x, y, undefined, undefined, l => ok(l) && !hiddenOn(me, l, x));

@@ -49,6 +49,8 @@ pub(super) struct Read {
     pub longest: Duration,
     /// Cut short by `ELEMENTS` or `TIME`.
     pub capped: bool,
+    /// By `TIME`: the next one may get further.
+    pub late: bool,
     /// The app was asked what is at a point: the answer to an earlier question about another one is lost (`covered`).
     pub pointed: bool,
     /// Elements that came from the app, more than were taken in.
@@ -335,6 +337,7 @@ pub(super) unsafe fn read(uia: &Uia, doc: &IUIAutomationElement, window: &Rect, 
         calls: asker.calls,
         longest: asker.longest,
         capped,
+        late: capped && late(),
         pointed: asker.pointed,
         #[cfg(test)]
         came: asker.came,
@@ -385,7 +388,8 @@ mod tests {
 
     /// Pages with one list of so many rows, eleven of them on screen, in a browser of their own: one read tells of all that shows,
     /// within its time, from the first on, however many there are; in the middle of the list too, with a head that stays, and with
-    /// the rows in groups. On a computer nobody works on: a window opens in front.
+    /// the rows in groups. One read a page may be cut short by its time (a browser is busy at times) if the next one, which the
+    /// app makes soon, is whole. On a computer nobody works on: a window opens in front.
     #[test]
     #[ignore = "opens a browser"]
     fn live_a_long_list_in_a_page() {
@@ -460,8 +464,8 @@ mod tests {
             let t = Instant::now();
             let all = unsafe { list.FindAllBuildCache(TreeScope_Children, &uia.onscreen, &uia.page).and_then(|l| l.Length()) };
             println!("  one call for those on screen in it: {all:?} in {} ms", t.elapsed().as_millis());
-            let mut sizes = Sizes::default();
-            for k in 0..8 {
+            let (mut sizes, mut late) = (Sizes::default(), Vec::new());
+            for k in 0..9 {
                 let t = Instant::now();
                 let read = unsafe { read(&uia, &doc, &whole, &mut sizes) }.expect("an answer").expect("the page shows");
                 let took = t.elapsed();
@@ -469,10 +473,15 @@ mod tests {
                 let unread = read.els.iter().filter(|e| e.unread).count();
                 println!("  read {k}: {} elements of {} that came, {links} links and buttons, {} calls in {} ms, the longest {} ms{}{}", read.els.len(), read.came, read.calls, took.as_millis(), read.longest.as_millis(), if read.capped { ", cut short" } else { "" }, if unread > 0 { ", some unread" } else { "" });
                 // (The button, and ten or eleven rows, one of them behind the head.)
-                if read.capped || unread > 0 || !(11..=13).contains(&links) || took > TIME || read.came > 200 {
+                if read.late || took > TIME {
+                    late.push(k);
+                } else if read.capped || unread > 0 || !(11..=13).contains(&links) || read.came > 200 {
                     wrong.push(format!("{name}, read {k}"));
                 }
                 std::thread::sleep(Duration::from_millis(200));
+            }
+            if late.len() > 1 || late == [8] {
+                wrong.push(format!("{name}, cut short by their time or over it: reads {late:?}"));
             }
             let _ = child.kill();
             let _ = child.wait();

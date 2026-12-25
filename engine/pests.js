@@ -17,7 +17,7 @@
 // `mite` and move and finish it with miteTo and killMite.
 
 import { clockNow } from './clock.js';
-import { env, rand, lerp, hash, wait, animate, weighted } from './core.js';
+import { env, clamp, rand, lerp, hash, wait, animate, weighted } from './core.js';
 import { blit, mirror, sprite } from './pixels.js';
 import { mixHex, blendHex, hslToHex } from './color.js';
 import { props } from './stage.js';
@@ -293,7 +293,12 @@ export function killMite(mite) {
 }
 
 // How high something lands on a pest, and where its middle is: on its back, or on the head of the other one in a duel.
-export const topOf = mite => (mite.foe ? { x: mite.foe.x, h: (mite.foe.shape.bh + mite.foe.shape.leg) * mite.foe.s } : { x: mite.x, h: mite.back * mite.s });
+export function topOf(mite) {
+  if (!mite.foe) return { x: mite.x, h: mite.back * mite.s };
+  // (In a duel, once the other has got out from under it, there's only the ground: fights.js.)
+  const { x, shape, s } = mite.foe, h = (shape.bh + shape.leg) * s;
+  return { x, get h() { return mite.goneAt === undefined ? h : h * clamp(1 - (clockNow() - mite.goneAt) / 200, 0, 1); } };
+}
 
 // It scuttles (skips, for a glitch) along its surface to x over ms.
 export async function miteTo(g, mite, x, ms) {

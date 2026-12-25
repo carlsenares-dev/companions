@@ -156,7 +156,7 @@ pub use self::macos::pointer_at;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
-pub use self::macos::trusted;
+pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_one_picture, Access};
 
 mod covered;
 pub mod installed;
@@ -369,6 +369,8 @@ pub struct Spot {
     /// `Edge`: a companion covers something there, or it is one place too many on its window.
     /// Nobody goes there on its own (its `weight` is 0), but whoever is put there by hand stays.
     pub by_hand: bool,
+    /// Whether nobody else goes there just now, whatever its `weight`.
+    pub hold: Hold,
     pub weight: f64,
     /// The program, the key of the per-app switches: its executable's file name on Windows
     /// (`chrome.exe`), its bundle id on macOS (`com.google.Chrome`). Compared without case.
@@ -376,6 +378,26 @@ pub struct Spot {
     /// The program's name for people (`Google Chrome`): the file's description on Windows, the
     /// app's name on macOS; else `app`.
     pub app_name: String,
+}
+
+/// A place that is only for whoever is on it or on the way there, for now. That says nothing of the place itself: what the
+/// person switched off and how many places a window may have (`spots::choose`) go by what it is otherwise.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Hold {
+    #[default]
+    No,
+    /// Nobody knows whether something lies over it (`covered`).
+    Unsure,
+    /// It is gone, and stays a moment longer for whoever is on it, however many others there are.
+    Leaving,
+}
+
+impl Spot {
+    /// Whether companions go there on their own.
+    pub fn free(&self) -> bool {
+        !self.by_hand && self.hold == Hold::No
+    }
 }
 
 /// What a spot is on.
@@ -515,7 +537,7 @@ pub struct Surface {
     pub pill: Option<Bounds>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_side: Option<&'static str>,
-    /// Only for who is put there (`Spot::by_hand`).
+    /// Only for who is put there (`Spot::by_hand`) or is there already (`Spot::hold`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub by_hand: bool,
     /// Of those only for who is let go so close to it, in the engine's pixels (`SpotKind::Guess`).
@@ -728,7 +750,6 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
                 let ends = [x(spot.x1), x(spot.x2)];
                 let Some(mut s) = Surface::edge(format!("{id}:top"), owner, ends, width, y(spot.y), spot.weight) else { continue };
                 s.sit = spot.stand_only.then_some(false);
-                s.by_hand = spot.by_hand;
                 s.near = (spot.kind == SpotKind::Guess).then_some(spots::NEAR_BY);
                 s
             }
@@ -755,6 +776,9 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
                 s
             }
         };
+        if !spot.free() {
+            (s.by_hand, s.weight) = (true, 0.0);
+        }
         on_desktop |= spot.on == On::Desktop;
         s.room = spot.room.map(|r| (r.max(0) as f64 / scale).floor());
         s.app = Some(spot.app.clone());

@@ -57,6 +57,7 @@ use ::windows::Win32::UI::Accessibility::{
 };
 
 use super::covered::Cover;
+use super::long::Cut;
 use super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
     Measure, PageStep, Part, Scroll, SpotRules, READS,
@@ -374,6 +375,7 @@ struct Page {
     doc: Option<IUIAutomationElement>,
     /// Which of its parts hold a great many, as its reads found out.
     sizes: page::Sizes,
+    cut: Cut,
     /// Looks for the document that found none in a row, and when to look again.
     misses: u32,
     find_at: Option<Instant>,
@@ -414,7 +416,7 @@ fn page_places(seen: &mut Seen, w: &AppWindow, size: f64, parts: AppParts, bodie
     // when the page comes and goes).
     let mut spots = window_spots(&join_page(&own, &page.parts, 0), &w.bounds, measure, (&seen.app.exe, &seen.app.name), find);
     let was = page.spots.take().unwrap_or_default();
-    page.keeps = page.cover.keep(&was, &mut spots, bodies, Instant::now());
+    page.keeps = page.cover.keep(&page.parts, &was, &mut spots, bodies, Instant::now());
     page.spots = Some(spots);
 }
 
@@ -864,6 +866,7 @@ impl Looker {
                     if read.pointed {
                         page.cover.interrupted();
                     }
+                    page.changed |= page.cut.again(read.late);
                     let was = std::mem::replace(&mut page.parts, controls::parts(&read.els, unit_of(&w.bounds) / DEFAULT_SIZE));
                     let same = |(a, b): (&Part, &Part)| a.id == b.id && a.rect == b.rect;
                     let changed = was.len() != page.parts.len() || !was.iter().zip(&page.parts).all(same);
@@ -1203,7 +1206,7 @@ fn unit_at(x: i32, y: i32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::system::SpotKind;
+    use crate::system::{Hold, SpotKind};
 
     fn spot(id: &str, y: i32, app: &str) -> Spot {
         Spot {
@@ -1218,6 +1221,7 @@ mod tests {
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight: 1.0,
             app: app.into(),
             app_name: "A".into(),
