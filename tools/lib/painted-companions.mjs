@@ -31,9 +31,8 @@ const byColumn = (a, b) => a[0] - b[0];
 
 // { id, art, eyes, legs, arms: [box], mouth: box or null, head: { cols, top } or null, body: the rows of its body alone }. Arms that aren't
 // both at its sides at rest are left out of the drawing.
-export const paintedCompanions = () => paintedFrom(read('index.json').map(id => [id, read(`${id}/design.json`).body]));
-export function paintedFrom(list, mouths = MOUTHS) {
-  return list.filter(([, body]) => body.kind === 'art').map(([id, body]) => {
+export function paintedCompanions() {
+  return read('index.json').map(id => [id, read(`${id}/design.json`).body]).filter(([, body]) => body.kind === 'art').map(([id, body]) => {
     const art = body.art.map(row => row.replaceAll(' ', '.')), H = art.length, W = art[0].length, { eyes = {}, legs, arms } = body;
     const walks = legs && legs.style !== 'none' && legs.cols?.length && !legs.splay, length = legs?.style === 'none' ? 0 : legs?.length ?? 1;
     const cells = [...art, ...Array(length + 1).fill('.'.repeat(W))].map(row => ['.'.repeat(SIDE), row, '.'.repeat(SIDE)].flatMap(text => [...text]));
@@ -66,7 +65,7 @@ export function paintedFrom(list, mouths = MOUTHS) {
       if (box.length) found.arms.push(box);
     }
     for (const boxes of Object.values(found)) boxes.sort(byColumn);
-    const mouth = mouths[id]?.map((v, i) => v + (i % 2 ? 0 : SIDE)) ?? null;
+    const mouth = MOUTHS[id]?.map((v, i) => v + (i % 2 ? 0 : SIDE)) ?? null;
     return { id, art: cells.map(row => row.join('')), ...found, mouth, head: body.head ? { cols: body.head.cols, top: body.head.top || 0 } : null, body: art, eyesAt: (eyes.at || []).map(([c, r]) => [c, r, c, r]) };
   });
 }

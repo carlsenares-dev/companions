@@ -13,7 +13,7 @@ import { measureGuesses } from './lib/painted-companions.mjs';
 import { cleanDesign } from '../engine/design-check.js';
 import { readMade, writeMade } from '../engine/made-file.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../engine/made-moves.js';
-import { armsIn, eyeAt, foundAgain, hangingIn, legsIn, mouthIn } from '../maker/guess.js';
+import { armsIn, couldBeEye, couldHaveEyes, eyeAt, foundAgain, hangingIn, legsIn, mouthIn } from '../maker/guess.js';
 import { addedIn, build, sideToPaint } from '../maker/plans/free.js';
 import * as S from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
@@ -633,6 +633,36 @@ test('eyes, legs, arms and hanging parts are found', () => {
   assert.deepEqual(armsIn(rows), { boxes: [[0, 4, 1, 4], [12, 4, 13, 4]], sure: true });
   assert.deepEqual([legsIn(BLOB).boxes, armsIn(BLOB).boxes, legsIn(['....', '....']).boxes], [[], [], []]);
   assert.deepEqual(hangingIn([...BLOB, 'G...GG...G', 'G...GG....']).boxes, [[0, 7, 0, 8], [4, 7, 5, 8], [9, 7, 9, 7]]);
+});
+test('the eyes of a small body are found from any of their squares, though they cover much of it', () => {
+  const body = ['.BBBBBBBBB.', ...Array(8).fill('BBBBBBBBBBB'), '.BBBBBBBBB.'];
+  const kinds = { '2 x 3 with a light': ['WK', 'KK', 'KK'], '3 x 3': ['KKK', 'KKK', 'KKK'], 'dark in white': ['WWW', 'WKW', 'WWW'], 'a round one': ['BKKB', 'KKKK', 'KKKK', 'BKKB'], 'with a rim': ['KKK', 'KWK', 'KKK'] };
+  for (const [what, rows] of Object.entries(kinds)) {
+    const w = rows[0].length, boxes = [1, 10 - w].map(c => [c, 2, c + w - 1, 1 + rows.length]), art = put(body, ...rows.flatMap((row, r) => boxes.map(([c]) => [c, 2 + r, row])));
+    for (const [i, [c0, r0]] of boxes.entries()) rows.forEach((row, r) => [...row].forEach((ch, c) => {
+      const at = [c0 + c, r0 + r], where = `${what}: ${at}`;
+      if (ch === 'B') assert.ok(!couldBeEye(art, at), where); else assert.deepEqual([couldBeEye(art, at), eyeAt(art, at)], [true, { box: boxes[i], twin: boxes[1 - i], sure: true }], where);
+    }));
+  }
+  // As much of another color is no eye: a belly in one piece, two hands at the edge.
+  const plain = put(body, ...[6, 7, 8].map(r => [3, r, 'LLLLL']), ...[4, 5, 6, 7, 8].flatMap(r => [[0, r, 'G'], [10, r, 'G']]));
+  for (const at of [[5, 7], [0, 5], [10, 8], [5, 3]]) assert.ok(!couldBeEye(plain, at), `${at}`);
+  assert.ok(!couldBeEye(put(Array(15).fill('B'.repeat(14)), ...[9, 10, 11].map(r => [4, r, 'LLLLL'])), [6, 10]), 'a belly on a larger body');
+  assert.deepEqual([couldHaveEyes(plain), couldHaveEyes(put(plain, ...[2, 3].flatMap(r => [[2, r, 'KKK'], [6, r, 'KKK']])))], [false, true]);
+});
+test('what lies over both eyes, but in another light, is no part of them', () => {
+  const face = lids => put(Array(12).fill('B'.repeat(14)), ...lids, ...[4, 5].flatMap(r => [[2, r, 'KKK'], [9, r, 'KKK']])), eyes = [[2, 4, 4, 5], [9, 4, 11, 5]];
+  for (const [i, at] of [[3, 5], [10, 5]].entries()) {
+    assert.deepEqual(eyeAt(face([[2, 3, 'GGP'], [9, 3, 'GPG']]), at), { box: eyes[i], twin: eyes[1 - i], sure: true });
+    const whole = eyes.map(([c0, , c1, r1]) => [c0, 3, c1, r1]);
+    for (const right of ['GGP', 'PGG']) assert.deepEqual(eyeAt(face([[2, 3, 'GGP'], [9, 3, right]]), at), { box: whole[i], twin: whole[1 - i], sure: true }, `the same twice, or mirrored: ${right}`);
+  }
+});
+test('two that are alike at the edge can be ears: they are found, but it isn\'t sure', () => {
+  assert.deepEqual(eyeAt(put(BLOB, [1, 0, 'G'], [8, 0, 'G']), [1, 0]), { box: [1, 0, 1, 0], twin: [8, 0, 8, 0], sure: false });
+  // Those known to be eyes are followed there all the same.
+  const source = drawing(put(BLOB, [0, 2, 'K'], [9, 2, 'K']), { eyes: auto([[0, 2, 0, 2], [9, 2, 9, 2]]) });
+  assert.deepEqual(foundAgain(S.paint(source, 'front', [[0, 3], [9, 3]], '#1b2a40'), 'front', source).front.eyes, auto([[0, 2, 0, 3], [9, 2, 9, 3]]));
 });
 test('a mouth is found where there can be no doubt, and nowhere else', () => {
   const eyes = [[2, 2, 2, 2], [7, 2, 7, 2]], face = put(BLOB, [2, 2, 'K'], [7, 2, 'K']), at = (...more) => mouthIn(put(face, ...more), eyes);
