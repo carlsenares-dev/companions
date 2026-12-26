@@ -82,7 +82,7 @@ function asTiles(at, groups) {
       isTyped ? nameField(at, row) : null, checkOf(at, row), row.own ? menuOf(at, row) : null);
   }
   const wide = rows => rows.reduce((n, row) => n + (row.special ? 2 : row.heading ? 0 : 1), 0);
-  const tiles = group => h('div', { class: 'movetiles', key: 'tiles' }, group.rows.map(tile), newOne(group, 'tile', does));
+  const tiles = group => h('div', { class: 'movetiles', key: 'tiles' }, group.rows.map(tile), newOne(group, 'tile'));
   return h('div', { key: 'tiles', class: cls('moves-tiles', !stills && 'plain') }, groups.map(group => (group.key === 'basics'
     ? h('section', { key: group.key, class: 'moves-of all', 'data-part': group.title }, head(at, group, { kind: 'fold' }), place.isOpen(keyOf(group)) ? tiles(group) : null)
     : h('section', { key: group.key, class: cls('moves-of', group.lines?.length && 'says'), 'data-part': group.title, style: { '--n': wide(group.rows), '--more': group.make ? 1 : 0 } }, h('h2', { key: 'title' }, group.title), linesOver(group.lines), tiles(group)))));
@@ -108,7 +108,7 @@ function asGroups(at, groups) {
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {
     const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = group.rows.filter(({ isSwitch }) => isSwitch), isOpen = place.isOpen(keyOf(group));
     if (switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
-    return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? h('div', { class: 'inside', key: 'inside' }, group.rows.map(inside), newOne(group, 'row', at.does)) : null);
+    return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? h('div', { class: 'inside', key: 'inside' }, group.rows.map(inside), newOne(group, 'row')) : null);
   }));
 }
 

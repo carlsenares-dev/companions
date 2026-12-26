@@ -387,10 +387,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const base = tree.getBoundingClientRect(), at = from.getBoundingClientRect(), below = at.bottom - base.top + 5, above = at.top - base.top - node.offsetHeight - 5, isRight = getComputedStyle(from).direction === 'rtl';
     const left = isRight ? at.left - base.left : at.right - base.left - node.offsetWidth;
     node.style.left = `${Math.max(EDGE, Math.min(left, base.width - node.offsetWidth - EDGE))}px`;
-    // A resize can move the opener below the visible part of a long group.
-    const bottom = base.height - node.offsetHeight - EDGE;
-    const top = below > bottom && above > 4 ? above : below;
-    node.style.top = `${Math.max(EDGE, Math.min(top, bottom))}px`;
+    node.style.top = `${below + node.offsetHeight > base.height - EDGE && above > 4 ? above : Math.max(EDGE, Math.min(below, base.height - node.offsetHeight - EDGE))}px`;
   }
   // What goes on beyond the edge of a list fades out there (css/frame.js).
   function edges() {

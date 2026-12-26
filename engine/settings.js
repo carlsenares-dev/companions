@@ -24,7 +24,7 @@
 // activity and does are what was chosen, too: what it goes by is in me.activity and me.does, where a page can have laid
 // something of its own over them for a while (goBy; forNow in the runtime). That is never among its settings.
 //
-// plays is which animation somebody made it has at each picked moment, by its id. A moment that isn't in it:
+// plays is which animation somebody made it has for walking, flying, sleeping and a bug, by its id. A moment that isn't in it:
 // what it does by itself. It's always there, {} too, and replaced as a whole, so taking one out reaches the other pages.
 // Those for now and then are switches in `does`, under the name of the move (playName in play-pictures.js), on at the start.
 // Like a skin, an animation can be chosen or switched off and not be there: what it is, is kept and written back, and counts
@@ -41,7 +41,7 @@ import { actionsFor, canByDefault, eventOf, hasSwitch, possible } from './catalo
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
 
-const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'], MOST_OFF = 100;
+const MOMENTS = ['walk', 'fly', 'sleep', 'attack'], MOST_OFF = 100;
 const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
 
 // A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they

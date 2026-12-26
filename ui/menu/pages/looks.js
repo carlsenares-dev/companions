@@ -97,7 +97,6 @@ function keepIn(node) {
   const name = node.querySelector('small'), page = node.closest('.body');
   if (!name || !page) return;
   node.style.removeProperty('--by');
-  name.style.display = 'block';
   const its = name.getBoundingClientRect(), all = page.getBoundingClientRect(), over = Math.max(0, all.left + EDGE - its.left) || Math.min(0, all.right - EDGE - its.right);
   if (over) node.style.setProperty('--by', `${over}px`);
 }

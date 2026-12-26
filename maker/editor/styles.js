@@ -392,8 +392,9 @@ const rules = String.raw`
 & .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
 & .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
 /* (two rows, whether there are four or five: of five the first row has three) */
-& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-& .ed-when .ed-moments > * { min-width: 0; padding-inline: 7px; overflow-wrap: anywhere; }
+& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+& .ed-when .ed-moments > * { grid-column: span 3; }
+& .ed-when .ed-moments > :first-child:nth-last-child(5), & .ed-when .ed-moments > :first-child:nth-last-child(5) ~ :nth-child(-n + 3) { grid-column: span 2; padding-inline: 7px; }
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: 13px; }
 & .ed-fast .ed-label { flex: 1; font-size: 13px; color: var(--ink); }
 & .ed-fast .seg { flex: none; }
@@ -518,11 +519,6 @@ const rules = String.raw`
 @container editor (min-width: 700px) and (max-height: 455px) {
   & .ed-start .card { width: 100%; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 14px; }
   & .ed-start h1 { grid-column: 1 / -1; font-size: 18px; }
-  /* The moments need the width of the card. Only the body shapes use the side column. */
-  & .ed-play-start .card { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 8px; }
-  & .ed-begin-head { flex-wrap: nowrap; align-items: center; }
-  & .ed-begin-head .ed-choice { padding-inline: 7px; }
-  & .ed-begin { padding-block: 6px; gap: 4px; }
   & .ed-kinds { grid-template-columns: none; gap: 8px; }
   & .ed-kind { grid-template-columns: 48px 1fr; align-content: center; align-items: center; padding: 8px 10px; }
   & .ed-start .ed-kind-pic { height: 48px; }

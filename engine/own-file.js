@@ -250,7 +250,8 @@ function numberOf({ as, stride, times, hit }, pictures, round) {
   if (as === 'walk') return typeof stride === 'number' && stride >= 2 && stride <= 96 ? { stride } : null;                 // (in parts of a square too)
   if (as === 'idle') return isWhole(times, 1, 20) && times * round <= LONGEST.idle ? { times } : null;
   if (as === 'attack') return isWhole(hit, 0, pictures - 1) && round <= LONGEST.attack ? { hit: hit + 0 } : null;          // (+ 0: -0 is 0)
-  return round <= (LONGEST[as] ?? Infinity) ? {} : null;
+  if (as === 'dance') return round <= LONGEST.dance ? {} : null;
+  return {};
 }
 
 function picturesOf(json, letters) {
