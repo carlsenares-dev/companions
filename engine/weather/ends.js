@@ -15,6 +15,7 @@
 //   owed, got  the units that went over the end and aren't in a lump yet, and when it last snowed on them
 //   n          how many lumps there were
 //   cut        whether the end is a new one
+// What is too much on all of an edge goes over its ends the same way, wherever it lies: that was asked for, and more of it than there is room for (snowMore in field.js, throwsOver).
 // heap.free: the ends that are known, as numbers (numberOf), or null: nobody has looked yet. heap.newAt: since when another one is there where it is too steep, and the window stands still, or null.
 import { hash } from '../core.js';
 
@@ -162,19 +163,35 @@ function staysDown(heap, c, units) {
 
 // What has gone over the end, in lumps of about the same size: into field.falls, until somebody takes them (index.js). They come from as high up as it is there, and go down `beside` the window.
 function lumps(field, heap, one, c, high) {
-  const { S, H, kind: { slips: { lump: [least, most], beside }, lumps: { most: many } }, falls } = field, { side, at } = one, edge = heap.x0 + (side < 0 ? c : c + 1) * S;
-  const inside = c + side >= 0 && c + side < heap.n, end = edge + (inside ? 0 : side * heap.beyond[side < 0 ? 0 : 1]);
+  const { lump: [least, most] } = field.kind.slips;
   while (one.owed > 0) {
-    const number = which => hash(at * 2 + (side > 0 ? 1 : 0), one.n, which), size = least + (most - least) * number(90), last = one.part >= 1 && one.owed < size + least;
+    const size = least + (most - least) * numberOfLump(one, 90), last = one.part >= 1 && one.owed < size + least;
     if (one.owed < size && !last) return;
-    const units = last ? one.owed : size, out = beside[0] + (beside[1] - beside[0]) * number(91);
-    one.owed = last ? 0 : one.owed - size; one.n++;
-    // (Very many at once, or nobody took any for a long time: those of one end are as good as one.)
-    const same = falls.length >= many ? falls.findLast(its => its.off === heap.owner && its.side === side) : null;
-    if (same) { same.units += units; continue; }
-    falls.push({ x: (nextTo(field, heap, end, side) ?? end) + side * out * S, y: heap.y - S * (0.5 + high * (0.35 + 0.4 * number(92))), units, got: one.got, to: null, toY: H, off: heap.owner, side,
-      from: edge - side * S * (0.5 + 1.5 * number(93)) });
+    const units = last ? one.owed : size;
+    one.owed = last ? 0 : one.owed - size;
+    goesOver(field, heap, one, c, high, units);
   }
+}
+const numberOfLump = ({ side, at, n }, which) => hash(at * 2 + (side > 0 ? 1 : 0), n, which);
+// One of them, the next of `one`: { side, at, got, n } as above.
+function goesOver(field, heap, one, c, high, units, spare = false) {
+  const { S, H, kind: { slips: { beside }, lumps: { most: many } }, falls } = field, { side } = one, edge = heap.x0 + (side < 0 ? c : c + 1) * S;
+  const inside = c + side >= 0 && c + side < heap.n, end = edge + (inside ? 0 : side * heap.beyond[side < 0 ? 0 : 1]), out = beside[0] + (beside[1] - beside[0]) * numberOfLump(one, 91);
+  one.n++;
+  // (Very many at once, or nobody took any for a long time: those of one end are as good as one.)
+  const same = falls.length >= many ? falls.findLast(its => its.off === heap.owner && its.side === side && !its.spare === !spare) : null;
+  if (same) { same.units += units; return; }
+  falls.push({ x: (nextTo(field, heap, end, side) ?? end) + side * out * S, y: heap.y - S * (0.5 + high * (0.35 + 0.4 * numberOfLump(one, 92))), units, got: one.got, to: null, toY: H, off: heap.owner, side,
+    from: edge - side * S * (0.5 + 1.5 * numberOfLump(one, 93)), spare });
+}
+// Of what there is too much of on an edge for a moment (heap.swells, field.js) a lump goes over an end of it, over each of them in turn. Whether one did.
+export function throwsOver(field, heap) {
+  const { swells, first, seed, h, trod } = heap, { lump: [least, most] } = field.kind.more, ends = heap.owner === 'floor' ? NOTHING : endsOf(heap), units = least + (most - least) * hash(swells.n, seed, 94);
+  if (!ends.length || swells.owed < units) return false;
+  const [side, c] = ends[swells.n % ends.length];
+  goesOver(field, heap, { side, at: first + c, got: swells.got, n: swells.n }, c, h[c] + trod[c], units, true);
+  swells.owed -= units; swells.n++;
+  return true;
 }
 // Where the edge of a window that stands close beside this end begins, about as high as this one, or null. (Two windows side by side: nothing falls down between them.)
 function nextTo({ S, heaps, kind: { slips: { next: [aside, high] } } }, heap, end, side) {

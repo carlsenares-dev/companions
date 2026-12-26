@@ -92,7 +92,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   const halfOf = (me, s = me.s) => Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 * s, reachTo = (me, dir, s = me.s) => Math.max(me.shapes.normal.bw / 2, Math.abs(spanOf(me)[dir > 0 || (me.look?.design || me.design).body.faces === 'right' ? 1 : 0])) * s;
   // The free stretches of an edge for a snowman `high` page pixels high: what shows of it, up to whoever or whatever else is on it. [{ x1, x2 }]. others: those that stand there and stay. `clear`: how far its middle stays from their ends.
   function stretches({ S }, heap, high, others, clear) {
-    const { x0, n, show, limit, max } = heap, free = c => c >= 0 && c < n && show[c] && limit[c] === max, all = [], ball = lying();
+    const { x0, n, show, limit, usual } = heap, free = c => c >= 0 && c < n && show[c] && limit[c] >= usual, all = [], ball = lying();
     for (const { x1, x2, room } of heap.pieces) {
       if (room < high) continue;
       for (let c = Math.floor((x1 - x0) / S), last = Math.floor((x2 - x0) / S); c <= last; c++) {

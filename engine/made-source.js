@@ -13,11 +13,9 @@
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
 //     "skins": [SKIN], or missing: those somebody made for it, in the order they came in,
-//     "pointerOn": true, or missing: choosing a pointer animation turned Pointer play on,
 //     "plays": [PLAY], or missing: the animations somebody drew for it, in the order they came in,
 //     "follows": { letter: letter or limb }, or missing: for the pictures of all plays together,
-//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name or id, "fly", "win", "lose": id,
-//                "travel", "idle": [names and ids], "no": [names], "dance": [ids] } }
+//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "fly": id, "travel", "idle", "no": [names], "dance": [ids] } }
 //            only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
 //            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
@@ -106,8 +104,7 @@ function sourceOf(json) {
   if (!front) return null;
   const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors), skins = Array.isArray(json.skins) ? skinsOf(json.skins) : null;
   return { plan: 'free', by: FREE_BY, kind: json.kind, ...(json.kind === 'floats' && { height: isWhole(json.height, 1, MOST.height) ? json.height : 2 }),
-    ...(json.firm === true && { firm: true }), ...(json.icon === true && { icon: true }), ...(json.pointerOn === true && { pointerOn: true }),
-    ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
+    ...(json.firm === true && { firm: true }), ...(json.icon === true && { icon: true }), ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
     ...(Array.isArray(json.plays) && { plays: playsOf(json.plays, colors, skins ?? []) }), ...(isObject(json.follows) && { follows: followsOf(json.follows, colors, { ...colors, ...Object.fromEntries(LIMBS.map(name => [name, true])) }) }), picks: picksOf(json.picks) };
 }
 
@@ -209,7 +206,8 @@ function addedOf(part, json, art, colors) {
 }
 
 // The places in "moves" that have one move, and those that have several. And those that can have an animation of its own, one
-// (PICKED) or several (SWITCHED). "fly", "win", "lose" and "dance" have only animations in "picks", so they're not in ONE or SOME.
+// (PICKED) or several (SWITCHED): "fly" and "dance" have nothing else and are no places in "moves", since how one that floats goes
+// by itself has no name, and which of the ready dances it does is no pick.
 export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'], PLAYED = MOMENTS;
 const WITH_ONE = [...new Set([...ONE, ...PICKED])], WITH_SOME = [...new Set([...SOME, ...SWITCHED])];
 // Whether that place can have a move of this name.

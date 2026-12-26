@@ -36,7 +36,6 @@ import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
-import { playsFor } from '../../engine/plays-here.js';
 import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
@@ -191,7 +190,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
+import { madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -715,11 +714,11 @@ async function snowfallsSheet(designs) {
 }
 // What a person chooses who wants a lot of it: more snow now, press after press, on two windows and in front of one as wide as the screen; and how fast it piles up by itself.
 async function snowMoreSheet(designs) {
-  const desk = { ...SNOWY, S: 3, w: 132, h: 80, floor: 73 }, SECOND = 1000, two = { a: [8, 30, 74, 48], b: [88, 26, 124, 44] }, wide = { a: [0, 30, desk.w, 58] }, first = 10 * SECOND, lasts = [20, 40, 60, 120, 300];
-  const presses = [['as it began', 0, 0], ['a press, after half a second', 1, 500], ['after two', 1, 1500], ['three presses', 3, 2000], ['eight, as many as there are', 8, 2000]];
+  const desk = { ...SNOWY, S: 3, w: 132, h: 80, floor: 73 }, SECOND = 1000, two = { a: [8, 30, 74, 48], b: [88, 26, 124, 44] }, wide = { a: [0, 30, desk.w, 58] }, first = 10 * SECOND, lasts = [20, 40, 60, 120, 180, 300];
+  const presses = [['as it began', 0, 0], ['a press, after half a second', 1, 500], ['after two', 1, 1500], ['three presses', 3, 2000], ['eight presses', 8, 2000], ['forty', 40, 2000]];
   const rows = [['More snow\nnow', two, {}, 'fox', 'b', 18], ['A window as\nwide as the\nscreen', wide, {}, 'clawd', 'a', 62], ['Slowly', two, { piles: 'slowly' }, 'fox', 'b', 18], ['Fast', two, { piles: 'fast' }, 'fox', 'b', 18]];
   const sheet = makeSheet({ file: 'weather-snow-more.png', group: 'Weather', title: 'A lot of snow', rows: rows.length, cols: presses.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: rows.map(([label]) => label),
-    about: 'More snow now brings as much at once as falls in two minutes, up to eight times in a shower: where snow lies at the bottom of the screen, in front of windows, too, that catch what falls. How fast it piles up by itself is a choice, slowly or fast: with as many flakes, that bring three times as much.' });
+    about: 'More snow now brings as much at once as falls in two minutes, as often as somebody asks: the hills get higher for it than by themselves, up to a point, and what there is no more room for slides over the ends. Where snow lies at the bottom of the screen it comes in front of windows, too, that catch what falls. How fast it piles up by itself is a choice, slowly or fast: with as many flakes, that bring three times as much.' });
   for (const [r, [label, windows, choice, id, on, x]] of rows.entries()) await snowScene(designs, `snow-more:${choice.piles ? 'by itself' : label}`, windows, [[id, on, x]], async o => {
     const shows = (c, said) => { const cell = sheet.open(r, c); inCell(sheet.ctx, cell, o.show); drawText(sheet.ctx, said, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
     if (choice.piles) { o.choose(choice); for (const [c, s] of lasts.entries()) { await o.pass((s - (lasts[c - 1] ?? 0) - 1) * SECOND); await o.play(SECOND); shows(c, s < 60 ? `after ${s} seconds` : s > 60 ? `after ${s / 60} minutes` : 'after a minute'); } }
@@ -1823,7 +1822,6 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
@@ -2045,12 +2043,6 @@ const STRIPS = [
     rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Two gods' big attacks crash into each other (engine/fights.js: clashOfGods, abilities/godsclash.js), and how it ends: the first of a pair has more hits left.
-  ...[['ares', 'zeus'], ['zeus', 'poseidon'], ['poseidon', 'ares'], ['ares', 'clawd'], ['clawd', 'zeus'], ['clawd', 'poseidon']].map(([a, b]) => (
-    { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
-      about: 'When two gods fight, neither is the stronger one. Before it is decided both let their big attacks loose at the same time, and these crash into each other. Both are thrown back and land on their feet. Whoever has taken fewer hits has won, and the other goes down on one knee.',
-      rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],
-      run: (g, w, [foe]) => fights.clashOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) })),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
@@ -3648,37 +3640,6 @@ const danceMadeStrip = {
   run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
 };
 
-function momentStrip(as, title, about, run, options = {}) {
-  const { way, view = 'front', sample = 'bit', ...strip } = options;
-  return {
-    ...ACT, id: `${as}-made`, title, about, cast: [sample], w: 70, h: 42, start: ['floor', 17], run, ...strip,
-    rows: designs => {
-      const base = designs[sample], animation = way ? madeOf(base, way, as, { view }) : leaningOf(base, as, { view });
-      const { design, rests } = effective(base, { animations: [animation], plays: { [as]: animation.play.id } }, error => { throw error; });
-      if (rests.length) throw new Error(`${as}: the animation rests (${rests[0].why})`);
-      return [{ design, label: design.name }];
-    },
-  };
-}
-const momentStrips = [
-  momentStrip('hop', 'A hop somebody made', 'The picture follows the small jump between two spots.',
-    g => travelTo({ ledge: FLOOR, dx: 38 * g.me.s, rest: 'stand' }, g, 'hop', true), { frames: 8, ms: 750 }),
-  momentStrip('travel', 'A trip somebody made', 'The pictures repeat as it glides up to a ledge.',
-    (g, world) => travelTo(blockSpot(0, 52, world), g, ownTravel(g.me.design).at(-1)),
-    { way: 'breathe', view: 'side', h: 58, blocks: [[36, 68, 23]], frames: 12, ms: 2900 }),
-  momentStrip('pointer', 'Pointer play somebody made', 'It goes beside the pointer, faces it and plays its pictures.',
-    async (g, world) => {
-      resetPointer();
-      pretendPointer(g, world, [[0, 42, 24], [0.01, 42.01, 24], [60, 42.01, 24]]).catch(() => {});
-      await playWithPointer(g, { shown: true });
-    }, { way: 'hop', frames: 14, wrap: 7, ms: 6600 }),
-  momentStrip('win', 'A victory somebody made', 'It plays whole rounds of its victory animation.',
-    g => playsFor(g.me.design).winIn(playNow(g.me, 'win'), g, 1),
-    { sample: 'clawd', way: 'wave', frames: 10, ms: 2120 }),
-  momentStrip('lose', 'A defeat somebody made', 'Its pictures play once before it pops.',
-    g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
-];
-
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
@@ -3834,7 +3795,7 @@ function sizeSheet(design, refs) {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
@@ -3901,6 +3862,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

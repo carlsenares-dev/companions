@@ -68,12 +68,12 @@ function look(place, does, on) {
   does.snow(on);
   if (on) now.timer = setTimeout(() => does.snow(false), SEEN);
 }
-// A shower now; while it's falling, more of it, as much as there is room for.
+// A shower now; while it's falling, more of it, as often as somebody likes.
 function snowNow(place, does) {
-  const { runtime, around } = does, { started, more } = runtime.getOptions().weather, next = oneMore({ started, more }, Date.now()), falls = !next?.started;
+  const { runtime, around } = does, { started, more } = runtime.getOptions().weather, falls = !oneMore({ started, more }, Date.now()).started;
   if (falls) again(place, does, started + SHOWER_AGO);
   const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits);
-  const locked = !somebody ? t('weather.nobody') : !next ? t('weather.full') : null;
+  const locked = somebody ? null : t('weather.nobody');
   return btn(t(falls ? 'weather.more' : 'everyone.snowNow'), () => { if (falls) runtime.commands.moreSnow(); else runtime.commands.startShower(); look(place, does, true); },
     { focus: 'weather.now', locked, ...(!locked && { title: t(falls ? 'weather.moreAbout' : 'weather.power') }) });
 }

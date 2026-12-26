@@ -592,16 +592,14 @@ export function takePictures(figure) {
 
 // Those that fit the body, each with its pictures: [{ play, looks }]. Reading them is free (sixteen of them are never
 // much to read): only the pictures that stay in the end count as drawings of the design (cleanDesign).
-export function cleanPlays(input, pictures, body, c, moves) {
+export function cleanPlays(input, pictures, body, c) {
   if (!Array.isArray(input)) { c.note('wrong', 'plays'); return []; }
   const out = [], had = new Set(), gone = new Set(), floats = kindOf(body) === 'floats', count = { front: Object.keys(body.variants || {}).length, side: Object.keys(body.side?.variants || {}).length };
   // Of too many the first ones stay.
   if (input.length > LIMITS.plays) { c.note('limit', 'plays'); for (const value of input.slice(LIMITS.plays)) if (isObject(value)) gone.add(value.id); }
   const read = value => {
     const play = PLAY(value, c);
-    if (play === WRONG || had.has(play.id) || (play.as === 'fly' ? !floats : floats && ['walk', 'hop', 'travel'].includes(play.as))) return WRONG;
-    if ((play.as === 'hop' && ['fly', 'none'].includes(moves?.walk)) || (play.as === 'pointer' && moves?.no?.includes('pointer'))
-      || (['win', 'lose'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
+    if (play === WRONG || had.has(play.id) || (play.as === 'walk' && floats) || (play.as === 'fly' && !floats)) return WRONG;
     const main = (play.view === 'side' ? body.side : body)?.art, looks = {};
     if (!main) return WRONG;
     for (const [look] of play.steps) {
@@ -942,7 +940,7 @@ export function cleanDesign(input, { made = true } = {}) {
     if (most > LIMITS.squares) throw new DesignError('big', 'There is too much to draw at once');
     const shared = turn * NAMES.shared.length;
     if (shared > left) { c.within('body', () => c.note('limit', 'cycle')); delete body.cycle; } else left -= shared;
-    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c, out.moves);
+    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
     seen.push(drawn(picture, staysSeen(body, lookFor({ body })), body, c));
   }
 

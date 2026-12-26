@@ -50,7 +50,7 @@
 import { limbColors } from './arms.js';
 import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
 import { asBlock, asDrawing } from './block.js';
-import { airborne, possible, walks, walkStyle } from './catalog.js';
+import { airborne, walks } from './catalog.js';
 import { ALIKE, apart, farApart, lightness, opaque, toLab } from './color.js';
 import { DesignError, LIMITS, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, isColor, kindOf, spend, staysSeen, takePictures } from './design-check.js';
 import { SEEN } from './clickable.js';
@@ -234,9 +234,6 @@ function layIn(now, { name, pictures, ...rest }, own) {
   const { id, as, view } = rest, main = mainOf(own.base, view), h = pictures[0].art.length, w = pictures[0].art[0].length;
   if (now.plays?.some(one => one.id === id)) return { why: 'room' };
   if ((as === 'walk' && !own.walks) || (as === 'fly' && !own.floats)) return { why: 'kind' };
-  if ((as === 'travel' && own.floats) || (as === 'hop' && (own.floats || !own.walks || walkStyle(own.base) === 'fly'))) return { why: 'kind' };
-  if ((as === 'win' || as === 'lose') && !possible(own.base, 'fight.duel')) return { why: 'kind' };
-  if (as === 'pointer' && !possible(own.base, 'pointer')) return { why: 'kind' };
   if (!main || w % 2 !== main[0].length % 2 || (as === 'fly' && (w !== main[0].length || h !== main.length))) return { why: 'size' };
   // Its looks by their names, each picture once, with the letters they came with for now.
   const looks = new Map(), names = new Map(), nothing = { arms: false, legs: [], hanging: false, ...(view === 'side' && { tail: false }) }, steps = [];

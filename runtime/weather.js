@@ -115,7 +115,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     settling = before ? started : null;
     return started;
   }
-  // What to choose for more snow now (weather-options.js), or null when there is none to be had.
+  // What to choose for more snow now (weather-options.js), or null while it's off.
   const adds = () => (on() ? oneMore(options(), Date.now()) : null);
   // Each frame, once the world was read and before anybody moves.
   function step(now) {

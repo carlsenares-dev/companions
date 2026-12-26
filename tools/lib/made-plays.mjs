@@ -10,7 +10,6 @@ import { withoutPlays } from '../../engine/lay-plays.js';
 import { LIMITS, bytesIn, writeMade } from '../../engine/made-file.js';
 import { cleanSource, PAINT_LETTERS, same } from '../../engine/made-source.js';
 import { LIMBS, cleanPlay } from '../../engine/own-file.js';
-import { isSwitched } from '../../engine/play-moments.js';
 import { standingFigure } from '../../engine/standing.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
@@ -51,15 +50,13 @@ export function given(source, ...answers) {
       if (Object.hasOwn(source.colors, its.follows[ch]) || LIMBS.includes(its.follows[ch])) follows[ch] = its.follows[ch];
     }
     plays.push(play);
-    const as = play.as;
-    picks[as] = isSwitched(as) ? [...picks[as] ?? (as === 'idle' ? ['peekaboo'] : []), play.id] : play.id;
+    picks[play.as] = play.as === 'idle' ? [...picks.idle ?? ['peekaboo'], play.id] : play.as === 'dance' ? [...picks.dance ?? [], play.id] : play.id;
   }
   const next = { ...source, colors, plays, ...(Object.keys(follows).length && { follows }), picks };
   if (!same(cleanSource(next), next)) throw new Error('That isn\'t a source');
   return next;
 }
-export const everyMoment = (source, { more = [] } = {}) => [source.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance', ...more]
-  .reduce((now, as, i) => { const one = animated(now, as, i + 1); return one ? given(now, one) : now; }, source);
+export const everyMoment = source => [source.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance'].reduce((now, as, i) => { const one = animated(now, as, i + 1); return one ? given(now, one) : now; }, source);
 
 // arts: its pictures, rows of letters. more: any field of a play.
 const NUMBER = { walk: { stride: 8 }, idle: { times: 1 }, attack: { hit: 0 } };

@@ -395,7 +395,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     const spot = c.anchor;
     if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
     const to = ACROSS.has(c.design.moves?.hop) ? aside(c, spot) : spot;
-    await hopTo(() => spotPoint(c, to), g, spotScale(c, to), true);
+    await hopTo(() => spotPoint(c, to), g, spotScale(c, to));
     arrive(c, to);
   }
   // Along the floor, to the end that is farther away.

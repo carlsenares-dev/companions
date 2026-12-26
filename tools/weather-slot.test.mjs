@@ -11,7 +11,7 @@ const { hooks } = await import('../engine/hooks.js');
 const stage = await import('../engine/stage.js');
 const { discoverLedges } = await import('../engine/world.js');
 const { SNOW_WEATHER } = await import('../engine/weather/snow.js');
-const { SHOWER_AGO, WEATHER_KINDS, WEATHER_OFTEN, WEATHER_PILES, MOST_HELPINGS, helpingsOf, oneMore } = await import('../engine/weather-options.js');
+const { SHOWER_AGO, WEATHER_KINDS, WEATHER_OFTEN, WEATHER_PILES, helpingsOf, oneMore } = await import('../engine/weather-options.js');
 const fx = await import('../engine/particles.js');
 const { tick } = await import('../engine/core.js');
 const { props, drawStage } = stage;
@@ -69,9 +69,10 @@ test('the names of the choices', () => {
   assert.deepEqual(Object.keys(SNOW_WEATHER.piles), WEATHER_PILES, 'the snow has a number for each');
 });
 
-test('how many helpings of snow a saved word means: those of that very shower, as many as there are at most, and none for whatever else is saved there', () => {
-  assert.equal(MOST_HELPINGS, 8);
-  for (const [saved, n] of [['1234:0', 0], ['1234:1', 1], ['1234:8', 8], ['1234:9', 8], [`1234:${'9'.repeat(400)}`, 8]]) assert.equal(helpingsOf(saved, 1234), n, saved);
+test('how many helpings of snow a saved word means: those of that very shower, however many, and none for whatever else is saved there', () => {
+  for (const [saved, n] of [['1234:0', 0], ['1234:1', 1], ['1234:8', 8], ['1234:9', 9], ['1234:5000', 5000]]) assert.equal(helpingsOf(saved, 1234), n, saved);
+  // (Nobody pressed as often as that: whatever number is made of it, one can be added to it.)
+  for (const digits of [7, 16, 30, 400]) { const n = helpingsOf(`1234:${'9'.repeat(digits)}`, 1234); assert.ok(n >= 1e5 && Number.isSafeInteger(n + 1), `${digits} digits: ${n}`); }
   for (const other of [undefined, null, '', ':', '1234', '1234:', ':3', '1235:3', '1234:-1', '1234:2.5', '1234:3:3', ' 1234:3', '1234:3 ', '1234:three', '1234:0x3', '1e3:3', 'NaN:3', 3, 1234, {}, [], true]) assert.equal(helpingsOf(other, 1234), 0, JSON.stringify(other));
   for (const started of [0, NaN, -1234, undefined]) assert.equal(helpingsOf(`${started}:3`, started), 0, `none was asked for: ${started}`);
   assert.equal(helpingsOf('1234.5:3', 1234.5), 3, "a time of a host's that is no whole number");
@@ -80,9 +81,8 @@ test('how many helpings of snow a saved word means: those of that very shower, a
 test('one more of them is for the shower that was asked for last while a minute or more of it is left, else for a new one', () => {
   assert.equal(SNOW_WEATHER.showers.asked - SHOWER_AGO, 60000);
   for (const [started, more, next] of [
-    [NOON, 0, { more: `${NOON}:1` }], [NOON - SHOWER_AGO, 0, { more: `${NOON - SHOWER_AGO}:1` }], [NOON - 1000, 3, { more: `${NOON - 1000}:4` }], [NOON - 1000, 7, { more: `${NOON - 1000}:8` }],
+    [NOON, 0, { more: `${NOON}:1` }], [NOON - SHOWER_AGO, 0, { more: `${NOON - SHOWER_AGO}:1` }], [NOON - 1000, 3, { more: `${NOON - 1000}:4` }], [NOON - 1000, 7, { more: `${NOON - 1000}:8` }], [NOON - 1000, 8, { more: `${NOON - 1000}:9` }], [NOON - SHOWER_AGO, 4000, { more: `${NOON - SHOWER_AGO}:4001` }],
     [NOON - SHOWER_AGO - 1, 3, { started: NOON, more: `${NOON}:1` }], [NOON - SHOWER_AGO - 1, 8, { started: NOON, more: `${NOON}:1` }], [0, 0, { started: NOON, more: `${NOON}:1` }], [NOON + 1000, 2, { started: NOON, more: `${NOON}:1` }],
-    [NOON - 1000, 8, null],
   ]) assert.deepEqual(oneMore({ started, more }, NOON), next, `${more} for the one ${(NOON - started) / 1000} s ago`);
 });
 
@@ -574,18 +574,17 @@ test('"Let it snow now": a shower from now on, and nothing while it is off', asy
   assert.deepEqual(asked(), ['set', ...FRAME]);
 });
 
-test('"More snow now": saved as a number of helpings with the shower they are for, that first; the button says whether there was any more', async () => {
+test('"More snow now": saved as a number of helpings with the shower they are for, that first; and there always is one more', async () => {
   const runtime = await screen(), { moreSnow } = runtime.commands;
   assert.equal(moreSnow(), false); assert.deepEqual([live.sets, chosen().more], [[], 0], 'nothing while it is off');
   choose({ kind: 'snow', started: NOON - 1000 }); await live.step(3); live.sets.length = 0; asked();
   // The shower that is on gets one more with every press, and stays the one it is.
-  for (let n = 1; n <= MOST_HELPINGS; n++) {
+  for (let n = 1; n <= 20; n++) {
     assert.equal(moreSnow(), true);
     assert.deepEqual([live.sets.splice(0), chosen().more, chosen().started], [[['weather.more', `${NOON - 1000}:${n}`]], n, NOON - 1000]);
   }
   await live.step();
-  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON - 1000, more: 8, piles: 'slowly', balls: true, bottom: false }]);
-  assert.equal(moreSnow(), false); assert.deepEqual(live.sets, [], 'as much as there is for one');
+  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON - 1000, more: 20, piles: 'slowly', balls: true, bottom: false }]);
   // Near its end, or after it, another one begins, with a first helping.
   wall = NOON - 1000 + SHOWER_AGO + 1; asked();
   assert.equal(moreSnow(), true);
