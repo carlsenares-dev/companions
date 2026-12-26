@@ -99,7 +99,9 @@ export async function openHelper(tmp, { args = [] } = {}) {
     async hasKeyboard(window) { return (await ask({ do: 'hasKeyboard', id: window.id })).keyboard; },
     // The real pointer: moved to a place (a drag while its button is down), its left button pressed or let go, and where
     // it is now ({ x, y }, and `why` when the system lets this program neither move it nor press the button).
-    async point({ x, y }) { await ask({ do: 'point', x, y }); },
+    // (`moves`: with a real movement of the mouse, down by a pixel.)
+    async point({ x, y, moves }) { await ask({ do: 'point', x, y, ...(moves && { moves }) }); },
+    async taskbar() { return (await ask({ do: 'taskbar' })).top; },
     async button(down) { await ask({ do: 'button', down }); },
     pointer: () => ask({ do: 'pointer' }),
     // Puts the pointer there without a hand's movement, which macOS lets every program do, and answers when, as `drag`.

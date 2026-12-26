@@ -517,6 +517,8 @@ public static class LiveWindows {
             // As the mouse itself does it: Windows decides which window gets it.
             case "point":
                 Cursor.Position = new Point(Int(c, "x"), Int(c, "y"));
+                // (Putting it there is no movement of the mouse yet, and a hidden taskbar may wait for one.)
+                if (c.ContainsKey("moves")) mouse_event(0x0001u, 0, 1, 0, UIntPtr.Zero);
                 return new Dictionary<string, object>();
             case "button":
                 mouse_event((bool)c["down"] ? 0x0002u : 0x0004u, 0, 0, 0, UIntPtr.Zero);
@@ -656,6 +658,10 @@ public static class LiveWindows {
                 SHAppBarMessage(ABM_SETSTATE, ref bar);
                 bool hides = (SHAppBarMessage(ABM_GETSTATE, ref bar).ToUInt32() & ABS_AUTOHIDE) != 0;
                 return hides == on ? new Dictionary<string, object>() : Why("Windows did not take the setting for its taskbar");
+            }
+            case "taskbar": {   // where its upper edge really is
+                RECT its;
+                return GetWindowRect(FindWindow("Shell_TrayWnd", null), out its) ? new Dictionary<string, object> { { "top", its.Top } } : Why("there is no taskbar");
             }
             case "over":
                 if (f == null) break;

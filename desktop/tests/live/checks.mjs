@@ -262,16 +262,22 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     await sleep(300);
     mark = app.log.read();
     const from = mark;
+    let outline = false;
     await button(true);
     try {
       await windows.pointer();               // (Windows waits a moment for whether it becomes a drag, and the window's program with it.)
-      for (let way = 0; way < ways; way++) for (const began = now(); ;) {
-        const part = Math.min(1, (now() - began) / ms);
-        await windows.point({ x: at.x + u(far * (way % 2 ? 1 - part : part)), y: at.y });
-        if (part === 1) break;
-        await sleep(5);
+      for (let way = 0; way < ways; way++) {
+        for (const began = now(); ;) {
+          const part = Math.min(1, (now() - began) / ms);
+          await windows.point({ x: at.x + u(far * (way % 2 ? 1 - part : part)), y: at.y });
+          if (part === 1) break;
+          await sleep(5);
+        }
+        // (Asking takes a moment, so only where the hand has time.)
+        if (!way && ms > 500 && (await windows.frame(w)).x - x < far / 2) outline = true;
       }
     } finally { await button(false); }
+    if (outline) throw new NotTested('this computer drags only the outline of a window');
     const went = (await windows.frame(w)).x - x, wanted = ways % 2 ? far : 0;
     if (Math.abs(went - wanted) > 20) throw new NotTested(`the pointer took the window ${u(went)} px along, not ${wanted}`);
     await sleep(1000);
@@ -1383,7 +1389,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       try {
         await until(`${ONE} is at the bottom of the screen`, rests(low), 15000);
         const down = await under('the bottom of the screen', screen.height, 'hidden');
-        await point({ x: mid, y: screen.height - 1 });
+        await point({ x: mid, y: screen.height - 40 });
+        await sleep(200);
+        await windows.point({ x: mid, y: screen.height - 2, moves: true });
+        let top = null;
+        for (const end = now() + 5000; now() < end && !(top < screen.height - 20);) { await sleep(100); top = await windows.taskbar(); }
+        if (!(top < screen.height - 20)) throw new NotTested(`the taskbar does not come out for the pointer: its top is at ${top}`);
         await until('the taskbar that comes out is a place', () => (its() ? null : 'the world has none'), 10000);
         await until(`${ONE} goes up with it`, rests(c => c.on?.startsWith('taskbar:')), 10000);
         const up = await under('the taskbar', u(page().bounds.top + its().y * page().unit), 'shown');

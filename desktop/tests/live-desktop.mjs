@@ -133,7 +133,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return null;
     },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
-    async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); dragged(); app.pointed(); } },
+    async point({ x, y, moves }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y: y + (moves ? 1 : 0) }); dragged(); app.pointed(); } },
     async pointer() { return { ...pointer, ...((is('the pointer can not be moved') || is('its button can not be pressed')) && { why: 'made up' }) }; },
     async button(down) {
       if (is('its button can not be pressed')) return;
@@ -157,6 +157,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       changed();
       return null;
     },
+    async taskbar() { return hides && !isOut ? H - 2 : 780; },
     async clicks(w) { return { ...got(w) }; },
     async got(w) { return { down: got(w).down }; },
     async over(w, at) { return covered(at) ? 'a window of somebody' : inside(open.get(w.key), at) ? null : NOTHING_OF_IT; },
