@@ -7,6 +7,7 @@
 import { env } from '../../engine/core.js';
 import { clockNow } from '../../engine/clock.js';
 import { drawCompanion, makeCompanion, morph, setShape, snapShape } from '../../engine/companion.js';
+import { ownLook } from '../../engine/look-over.js';
 import { shows } from '../../engine/lost.js';
 import { settingsOf } from '../../engine/settings.js';
 import { lookFor } from '../../engine/skins.js';
@@ -26,6 +27,7 @@ export const EVEN = {
   small: { w: 84, h: 64, even: 3, above: 6 },
   made: { w: 80, h: 54, even: 2.5 },
   who: { w: 48, h: 43, even: 2 },
+  pick: { w: 64, h: 54, even: 3, over: 10, hat: 15, side: 4 },
 };
 // (A browser can be zoomed to a broken number of pixels a point: then they are a little larger or smaller, but sharp.)
 export const dots = () => Math.max(1, Math.round(globalThis.devicePixelRatio || 1));
@@ -37,9 +39,10 @@ const numberOf = design => { if (!numbers.has(design)) numbers.set(design, ++des
 shows(() => { losses++; });                  // (what was drawn is gone, and the menu draws again: every picture is another one then)
 
 // A picture w by h of a companion ({ design, look }).
-//   look, outfit   as it is, when they aren't given. chute: { color, pattern }, with a parachute; top: only that
+//   look, outfit   as they were chosen, when they aren't given: not what it has on for a moment (another color, a disguise)
+//   chute          { color, pattern }, with a parachute. top: only that
 //   most           how many points a pixel gets at most. scale: just so many. even: so many, as all the others beside it
-export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = me.look, chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
+export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = ownLook(me), chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
   const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, hat, under, most, scale, even, top };
   const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
   return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); } });
@@ -104,7 +107,7 @@ export function moves(canvas, me) {
   if (!stands.has(canvas) || going?.canvas === canvas || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   stop();
   const { k, x, y } = stands.get(canvas), c = makeCompanion(me.design, k), began = performance.now(), mine = going = { canvas, frame: 0 };
-  Object.assign(c, { look: me.look, outfit: { ...settingsOf(me).outfit }, x, y });
+  Object.assign(c, { look: ownLook(me), outfit: { ...settingsOf(me).outfit }, x, y });
   const hop = at => Math.abs(Math.sin(at / HOP * Math.PI)) * 3 * k;
   function step(now) {
     if (mine !== going) return;

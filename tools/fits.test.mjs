@@ -91,7 +91,7 @@ test('the Cheshire Cat\'s grin leaves everybody their eyes, and is still as wide
   const hidden = [];
   for (const id of ids.filter(one => one !== 'cheshire-cat')) {
     const F = makeCompanion(designs[id], 4);
-    Object.assign(F, { x: 400, y: 400 });
+    Object.assign(F, { x: 400, y: 400, steady: true });      // (nobody hovers up and down meanwhile)
     drawCompanion(F, 1000);
     // (One that hovers goes up and down by the clock, and the grin with it.)
     const q = grins.grinIn(F), px = grins.grinPx(0, q.flat), left = Math.round((q.x - F.x) / q.s - 0.5), top = Math.round((q.y - F.y - anybody.liftOf(F)) / q.s), eyes = eyeSquares(designs[id]);

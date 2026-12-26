@@ -693,6 +693,23 @@ test('at the bottom of the screen its building ends when snow may no longer lie 
   for (const id of ['clawd', 'bit']) assert.deepEqual(leftOn(desk.me(id)), [], id);
 });
 
+test('Stop snow melts a standing snowman and ends a snowman that is still being built', async () => {
+  const it = await stood();
+  assert.equal(desk.runtime.commands.stopSnow(), true);
+  await desk.play(3 * SECOND);
+  assert.ok(it.stage > 0);
+  await desk.play(clearing.heaps - 2 * SECOND);
+  assert.equal(men().men.length, 0);
+  assert.equal(desk.runtime.getOptions().weather.kind, 'snow');
+
+  await snowy(['clawd', 'bit']);
+  begins('clawd', 'bit');
+  await desk.until(() => man()?.site && man().n >= 1, 20 * SECOND);
+  assert.equal(desk.runtime.commands.stopSnow(), true);
+  await desk.play(SECOND);
+  assert.equal(men().men.length, 0);
+});
+
 test('snow at the bottom of the screen switched off, a snowman there melts with it; on again before that is over, what is left of it stands', async () => {
   await snowy(['clawd', 'bit'], { at: [], windows: [OTHER] });
   desk.world.place('clawd', 'floor', 690); desk.world.place('bit', 'floor', 910);
