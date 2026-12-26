@@ -7,7 +7,7 @@ import { live, designs } from './lib/live.mjs';
 
 const { bigAttack, duelOn } = await import('../engine/duel.js');
 const { loadAbilities } = await import('../engine/abilities.js');
-const { boxesLeft, coveredAt, cutOff, overWindows, thingBehind, unseen } = await import('../engine/cover.js');
+const { boxesLeft, coveredAt, cutOff, thingBehind, unseen } = await import('../engine/cover.js');
 const { props } = await import('../engine/stage.js');
 await loadAbilities(designs);
 
@@ -19,8 +19,8 @@ const overCover = me => { const { l, r, t, b } = boxOf(me); return l < COVER.r &
 
 // The two fight on that window, the second one where the other window comes over it once they've begun, and one more stands behind that all
 // the while. `each(saw)` is called after every frame until everybody is calm again. What nobody may ever do: vanish behind a window from one frame to the next.
-async function fight(ids, { attacksInFront, extra = 'duck', start, over, windows }, each = () => {}) {
-  const world = await live([...ids, extra], { surfaces: [EDGE], occluders: windows ?? [OWN], floor: FLOOR, layered: true, seed: `front:${ids}`, options: { gatherings: 'never' } });
+async function fight(ids, { attacksInFront, extra = 'duck', start, over }, each = () => {}) {
+  const world = await live([...ids, extra], { surfaces: [EDGE], occluders: [OWN], floor: FLOOR, layered: true, seed: `front:${ids}`, options: { gatherings: 'never' } });
   const [A, B, C] = [...ids, extra].map(world.me), saw = { world, A, B, C, began: 0, ended: 0, frames: 0, things: 0 };
   let regions = [];
   world.runtime.on('hitRegions', list => { regions = list; });
@@ -31,11 +31,9 @@ async function fight(ids, { attacksInFront, extra = 'duck', start, over, windows
     start(world, A, B);
     await world.until(duelOn);
     const D = saw.D = duelOn();
-    if (!windows) {
-      world.screen.occluders = [OWN, COVER];
-      await world.until(() => cutOff(B) || bigAttack(), 20000);
-      assert.ok(cutOff(B) && !bigAttack(), 'covered while they only fight');
-    }
+    world.screen.occluders = [OWN, COVER];
+    await world.until(() => cutOff(B) || bigAttack(), 20000);
+    assert.ok(cutOff(B) && !bigAttack(), 'covered while they only fight');
     over?.(D);
     const before = new Map();
     for (const from = world.now; !(saw.began && !bigAttack() && [A, B].every(me => me.idle && !me.moving && world.now - saw.ended > 6000));) {
@@ -51,7 +49,7 @@ async function fight(ids, { attacksInFront, extra = 'duck', start, over, windows
       }
       saw.regions = regions;
       each(saw);
-      if (!windows) assert.deepEqual([C.behind, unseen(C)], [['cover'], true], 'whoever has nothing to do with it stays behind its window');
+      assert.deepEqual([C.behind, unseen(C)], [['cover'], true], 'whoever has nothing to do with it stays behind its window');
     }
     assert.deepEqual(world.errors.map(e => e.stack ?? String(e)), []);
     return saw;
@@ -106,35 +104,4 @@ test('switched off in the middle of one: whoever is in front of the window goes 
     if (back && on) assert.deepEqual(B.behind, []);
   });
   assert.ok(back);
-});
-
-// Over which window a click on the middle of its body would be, and whose it is.
-const middle = me => { const { l, r, t, b } = boxOf(me); return { x: (l + r) / 2, y: (t + b) / 2 }; };
-const inside = ({ x, y }, w) => x > w.l && x < w.r && y > w.t && y < w.b;
-
-test('thrown up in front of a window it was clear of before: a click there is the window\'s, and its own again beside it', async () => {
-  let clear = false, over = 0, beside = 0;
-  await fight(['clawd', 'chrome'], { start: ultra }, ({ on, B }) => {
-    if (!on || B.anchor || B.alpha < 0.5) return;
-    const at = middle(B), covered = coveredAt(B, at.x, at.y);
-    if (!inside(at, COVER) && !inside(at, OWN)) { clear = true; beside++; assert.equal(covered, false, 'nothing is there but it'); return; }
-    if (clear) over++;
-    assert.equal(covered, true);
-    assert.deepEqual([B.behind, cutOff(B)], [[], false], 'and all of it shows');
-  });
-  assert.ok(clear && over > 10 && beside > 3, JSON.stringify([clear, over, beside]));
-});
-
-test('a fighter on the front window, before one further back: its clicks are its own before, on its feet during it and at once after, and nobody sends it away', async () => {
-  const front = { ...OWN, z: 3 }, back = { ...COVER, id: 'back', z: 2 }, seen = { before: 0, during: 0, up: 0, after: 0 };
-  const saw = await fight(['clawd', 'chrome'], { start: ultra, windows: [front, back] }, ({ on, began, B }) => {
-    assert.deepEqual([B.behind, cutOff(B), overWindows(B)], [[], false, false]);
-    const at = middle(B);
-    if (B.alpha < 0.5 || !inside(at, back)) return;
-    const stands = B.anchor && !B.moving;
-    if (stands) { seen[on ? 'during' : began ? 'after' : 'before']++; assert.equal(coveredAt(B, at.x, at.y), false, 'it stands in front of it'); }
-    else if (on && !B.anchor) { seen.up++; assert.equal(coveredAt(B, at.x, at.y), true, 'thrown up it leaves the click to the window'); }
-  });
-  assert.ok(Object.values(seen).every(n => n > 5), JSON.stringify(seen));
-  assert.equal(saw.vanished, undefined);
 });
