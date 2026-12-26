@@ -220,7 +220,7 @@ What only a host can set are rows in Settings: `settings.computer()`, `.walk()`,
 
 | Row | |
 |---|---|
-| `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on. `temporary: true` for this visit alone, with Undo and without saving the lists |
+| `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on |
 | `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, stands under the name until the page is left; until it's there the button does nothing more, and under the name stands `meanwhile`, if there is one |
 | `{ key, label, says, rows() }` | a line that says how things stand, and opens. The switches in it are check marks |
 | `{ key, element }` | an element the host made and draws (`kept`) |

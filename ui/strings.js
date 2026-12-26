@@ -556,10 +556,6 @@ export const STRINGS = {
   loading: 'Loading…',
   loadFailed: 'The companions could not be loaded.',
 
-  // a host's row under Size, where everybody stands still at first because the person's device asks for less motion
-  letMove: 'Let them move',
-  letMoveHint: 'Your device asks for less motion',
-
   // the editor in which somebody makes a companion (maker/editor/)
   'editor.what': 'What will it be?',
   'editor.legs': 'Has legs',
