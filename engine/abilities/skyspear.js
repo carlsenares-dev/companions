@@ -12,7 +12,7 @@ import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
 import { slam } from './warleap.js';
 
-const LEAN = 0.16;                     // how far the great spears lean toward where it hovers (radians)
+const LEAN = 0.16, COMES = 0.5;        // how far the great spears lean toward where it hovers (radians), and the one that comes at another god, where there's room
 export const ASH = ['#2A2226', '#3D3337', '#54484C', '#76686C'];   // clouds of ash and smoke, dark to light
 const STONE = ['#54484C', '#6E5F51', '#8C7B6B', '#A89584'];
 
@@ -41,6 +41,15 @@ function kept(px, u) {
     if (flip) to.scale(-1, 1);
     to.imageSmoothingEnabled = true;
     to.drawImage(canvas, (b.c0 - 0.5) * u, (b.r0 - 0.5) * u, w * u, h * u);
+    to.restore();
+  },
+  // Only what of it is `q0` to `q1` squares up from (0, 0), its square `mid` up from there at (x, y).
+  part(x, y, angle, q0, q1, mid = 0) {
+    const to = env.ctx, top = Math.max(b.r0, -Math.floor(q1)), rows = Math.min(b.r1, -Math.ceil(q0)) - top + 1;
+    if (rows <= 0) return;
+    to.save(); to.translate(x, y); to.rotate(angle);
+    to.imageSmoothingEnabled = true;
+    to.drawImage(canvas, 0, (top - b.r0) * n, w * n, rows * n, (b.c0 - 0.5) * u, (top - 0.5 + mid) * u, w * u, rows * u);
     to.restore();
   } };
 }
@@ -101,11 +110,12 @@ function tongues(x, y, u, n, high, fire, now, wide = 1) {
 function greatBlow(me, foe, fire, size, made, reach) {
   const { u, rows, blade, half, sunk, many } = size, s = me.s;
   const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, landed: null, x: foe.x, angle: 0, floor: floorY() };
-  const ground = () => (foe.meeting ? foe.y : floorY());          // (against another god's big attack it only comes down to that: godsclash.js)
+  const ground = () => (foe.before ? foe.y : floorY());           // (against another god it only comes down to right before that one: godsclash.js)
   const age = now => (blow.landed === null ? -1 : now - blow.landed), whole = () => blow.floor / Math.cos(blow.angle);   // (from the ground to the top of the screen, along it)
   // Where it will be: leaning toward where Ares hovers, unless its end or its point would be off the screen then.
   const aim = () => {
-    const floor = blow.floor = ground(), slant = Math.tan((Math.sign(me.x - foe.x) || -me.face) * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
+    const side = Math.sign(me.x - foe.x) || -me.face, floor = blow.floor = ground();
+    const slant = foe.before ? side * Math.min(Math.tan(COMES), Math.max(0, (side > 0 ? env.W - foe.x : foe.x) - (half + 1) * u) / floor) : Math.tan(side * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
     const leans = Math.min(x, end) > half * u && Math.max(x, end) < env.W - half * u;
     blow.x = leans ? x : foe.x; blow.angle = leans ? Math.atan(slant) : 0;
   };
@@ -115,10 +125,11 @@ function greatBlow(me, foe, fire, size, made, reach) {
   const left = () => {
     if (!blow.fall) blow.out = waits();
     const out = blow.out ?? waits();
-    return blow.fall ? lerp(out, foe.meeting ? 0 : -sunk * u, blow.fall ** 2) : lerp(whole() + u, out, blow.peek);
+    return blow.fall ? lerp(out, foe.before ? 0 : -sunk * u, blow.fall ** 2) : lerp(whole() + u, out, blow.peek);
   };
   blow.at = q => ({ x: blow.x + Math.sin(blow.angle) * q, y: blow.floor - Math.cos(blow.angle) * q });
-  blow.passed = () => blow.at(left()).y >= foe.y || blow.fall >= 1;
+  blow.point = () => blow.at(left());
+  blow.passed = () => blow.point().y >= foe.y || blow.fall >= 1;
   // The fire that bursts up as it lands: a pillar, and a crown thrown outward, that fall back again.
   const burst = now => {
     const t = age(now), up = Math.min(1, t / 90), falls = (from, ms) => up * rows * Math.min(1, Math.exp((from - t) / ms));
@@ -142,7 +153,7 @@ function greatBlow(me, foe, fire, size, made, reach) {
       const it = made.slabs[which], out = easeOut(clamp((t - 30 - i * 40) / 140, 0, 1)) * (1 - blow.sink ** 2);
       if (out > 0) for (const side of [-1, 1]) it.draw(blow.x + side * (half / 2 + off * rows / 90) * u, blow.floor + 2 * u + (1 - out) * it.tall * 1.1, side * tilt, side < 0);
     });
-    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (foe.meeting && blow.fall === 1 ? 0.014 * Math.sin(now / 21) : t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
+    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (foe.before && blow.fall === 1 ? 0.014 * Math.sin(now / 21) : t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
     ctx.restore();
     if (t >= 300 && t < 1700) burst(now);                          // (behind the foe by now: it's to be seen going down)
     if (blow.k > 0) {
@@ -188,11 +199,70 @@ export function skySpears(me, foes, { fire, u, many, gate }) {
   const blows = foes.map(foe => greatBlow(me, foe, fire, size, { spear, slabs, gate }, env.W / u / (many ? 4 : 1.6)));
   const n = spear.px.length, goes = spear.px.map(([c, r], i) => [c, r, 0.8 * (1 - i / n) + 0.2 * hash(c, r, 2)]).sort((a, b) => a[2] - b[2]);
   let gone = 0;
-  return { blows, half, burn(part) {
+  return { blows, half, broken: way => broken(me, fire, size, spear, blows[0], way), burn(part) {
     for (; gone < n && goes[gone][2] <= part; gone++) {
       const [c, r] = goes[gone];
       spear.wipe(c, r);
       if (-r > sunk && gone % (many ? 40 : 9) === 0) for (const blow of blows) { const q = blow.at((-r - sunk) * u); bit(me.s, q.x + c * u, q.y, rand(-6, 6), -rand(4, 22), 600, 1.2, fire.slice(0, 4)); }
     }
   } };
+}
+
+// It burns away in no order, `part` (0..1) of it: embers fly off at at(q, c), where its square c across and q up from its point is.
+function burner(me, fire, spear, u, at) {
+  const goes = spear.px.map(([c, r]) => [c, r, hash(c, r, 2)]).sort((a, b) => a[2] - b[2]);
+  let gone = 0;
+  return part => {
+    for (; gone < goes.length && goes[gone][2] <= part; gone++) {
+      const [c, r] = goes[gone], q = gone % 11 ? null : at(-r, c);
+      spear.wipe(c, r);
+      if (q) bit(me.s, q.x, q.y, rand(-7, 7), -rand(4, 20), 560, 1.4, fire.slice(0, 4));
+    }
+  };
+}
+
+// The great spear broken in the middle, a prop: the blade is thrown up and over the way it was struck (`way`), what is behind it the other way. Both turn,
+// each by itself, come down on the ground, and burn away to embers.
+const BROKEN = 1250;                   // ms until nothing is left of it
+function broken(me, fire, { u, half, blade }, spear, blow, way) {
+  const t0 = clockNow(), { H } = env, long = Math.hypot(blow.floor * Math.tan(blow.angle), blow.floor) / u, mid = Math.round(Math.max(blade + 5, Math.min(long * 0.5, blade * 1.7))), end = Math.min(long, mid + blade * 1.6), dir = Math.sign(way[0]) || 1;
+  for (let c = -half - 2; c <= half + 2; c++) for (let q = mid - 2; q < mid + 2; q++) if (hash(c, 0, 3) * 4 > q - mid + 2 === q < mid) spear.wipe(c, -q);   // (where it broke it's jagged)
+  const halves = [[0, mid, dir * 0.1, -0.5, dir * 2.6], [mid, end, dir * 0.3, -0.22, -dir * 1.9]].map(([q0, q1, vx, vy, spin]) => {
+    const m = (q0 + q1) / 2, from = blow.at(m * u);
+    return { q0, q1, m, where: t => {                              // (t: seconds. Its middle, and how it's turned: flat once it lies there)
+      const y = from.y + vy * H * t + 0.95 * H * t * t, low = floorY() - half * u * 0.6, lies = y >= low;
+      return { x: from.x + vx * H * t, y: Math.min(y, low), angle: blow.angle + (lies ? Math.sign(spin) * Math.PI / 2 - blow.angle : spin * t) };
+    } };
+  });
+  // (On a screen this low it is there before it has turned so far: it turns quicker.)
+  const at = (q, c) => {
+    const it = halves[q < mid ? 0 : 1], w = it.where((clockNow() - t0) / 1000), cos = Math.cos(w.angle), sin = Math.sin(w.angle), x = c * u, y = (it.m - q) * u;
+    return q > end ? null : { x: w.x + x * cos - y * sin, y: w.y + x * sin + y * cos };
+  };
+  const burn = burner(me, fire, spear, u, at);
+  const prop = { kind: 'brokenSpear', owner: me, alpha: 1, draw(now) {
+    const ms = now - t0;
+    if (ms >= BROKEN) { props.delete(prop); return; }
+    burn(clamp((ms - 180) / (BROKEN - 220), 0, 1));
+    for (const { q0, q1, m, where } of halves) { const { x, y, angle } = where(ms / 1000); spear.part(x, y, angle, q0, q1 - 0.5, m); }
+  } };
+  const crack = blow.at(mid * u);
+  for (let i = 0; i < 34; i++) bit(me.s, crack.x + rand(-half, half) * u, crack.y + rand(-3, 3) * u, rand(-60, 60) + dir * 14, -rand(-20, 60), 720, 2.2, i % 3 ? fire.slice(0, 3) : STONE, { g: 90 * me.s });
+  return prop;
+}
+
+// The same spear thrown by hand, as large as those that come from the sky: it comes out of the hand it was in, more and more of it, goes where it is put
+// (to: x, y, the way it goes in, and how far it has come), and burns away (burn, 0..1).
+export function thrownSpear(me, fire, u) {
+  const size = measure(u, false), { blade, half } = size, spear = kept(greatSpear(me, fire, size), u), long = Math.round(blade * 2.4);
+  let x = 0, y = 0, angle = 0, out = 0;
+  const prop = { kind: 'thrownSpear', owner: me, alpha: 1, to(at) { ({ x, y } = at); prop.head = { x, y }; angle = Math.atan2(-at.way[0], at.way[1]); out = Math.min(long, at.far / u); },
+    drawFront() {
+      if (out < 1) return;
+      spear.part(x, y, angle, 0, out);
+      for (let k = 0; k < 2; k++) { const q = rand(0, out) * u; bit(me.s, x + Math.sin(angle) * q + rand(-half, half) * u, y - Math.cos(angle) * q, rand(-5, 5), -rand(4, 22), 380, 1.7, fire.slice(0, 4)); }
+    } };
+  prop.burn = burner(me, fire, spear, u, (q, c) => (q > out ? null : { x: x + Math.sin(angle) * q * u + c * u * Math.cos(angle), y: y - Math.cos(angle) * q * u }));
+  props.add(prop);
+  return prop;
 }

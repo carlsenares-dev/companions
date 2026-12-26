@@ -20,13 +20,10 @@
 // companion has its own size again at once.
 
 import { clockNow } from './clock.js';
-import { animate, clamp, easeInOut, env, lerp, tick } from './core.js';
-import { baseOf, edgesIn, heightOf, reachOf, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
-import { can } from './catalog.js';
-import { unseen } from './cover.js';
+import { animate, tick } from './core.js';
+import { seenBox, setShape, snapShape, standHere } from './companion.js';
 import { registerAbilities } from './abilities.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
-import { calm, chase, clearOf, eyesOn, halfWidth, pointerAt, spotBeside, target } from './pointer.js';
 import { SWITCHED, isSwitched } from './play-moments.js';
 import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, untilNext } from './play-pictures.js';
 import { bringPlayer } from './plays-here.js';
@@ -222,159 +219,6 @@ export function danceIn(play) {
 }
 
 // ---------- in the air ----------
-// Pictures on a move whose own clock can keep going if they come off.
-const playingMoments = new WeakMap();
-const settingsChanged = me => playingMoments.get(me)?.();
-function movingPictures(me, play, fault = () => false, active = () => true) {
-  const skin = me.look.key, from = beginsAt(me, play);
-  let on = false, ended = false;
-  const end = () => {
-    ended = true;
-    if (!on) return;
-    on = false;
-    if (playingMoments.get(me) === current) playingMoments.delete(me);
-    takeOff(me);
-    setShape(me, 'normal', 'front');
-    snapShape(me);
-  };
-  const failed = error => {
-    end();
-    if (!fault(me, play, error)) throw error;
-    return false;
-  };
-  const current = () => {
-    if (ended) return false;
-    try {
-      if (me.look.key === skin && active() && plays(me, play)) return true;
-      end();
-      return false;
-    } catch (error) { return failed(error); }
-  };
-  return Object.assign((ms, face, hold = false) => {
-    if (!current()) return false;
-    try {
-      if (!on) {
-        setShape(me, play.view === 'side' ? 'side' : 'normal', play.view, face);
-        snapShape(me);
-        on = true;
-        playingMoments.set(me, current);
-      }
-      show(me, play, pictureAt(play, from + ms), hold ? Infinity : clockNow() + untilNext(play, from + ms));
-      return true;
-    } catch (error) { return failed(error); }
-  }, { end });
-}
-
-function timedPictures(me, play, fault, active) {
-  try { return { round: roundMs(play), frame: movingPictures(me, play, fault, active) }; }
-  catch (error) { if (!fault?.(me, play, error)) throw error; return null; }
-}
-
-// Whole rounds, with a minimum total time where the moment asks for it.
-async function wholeIn(play, g, minimum, face, active, fault) {
-  const pictures = timedPictures(g.me, play, fault, active);
-  if (!pictures) return false;
-  const { frame, round } = pictures;
-  const duration = Math.max(1, Math.ceil(minimum / round)) * round, start = clockNow();
-  try {
-    for (let ms = 0; ms < duration; ms = clockNow() - start) {
-      if (!frame(ms, face)) return false;
-      await tick(g);
-    }
-    return true;
-  } finally { frame.end(); }
-}
-const winIn = (play, g, face, fault) => wholeIn(play, g, 1500, face, undefined, fault);
-const loseIn = (play, g, face, fault) => wholeIn(play, g, 0, face, undefined, fault);
-
-// A stationary Show me pointer stays where it first appeared while the companion approaches it.
-async function pointerIn(play, g, { shown }, fault) {
-  const me = g.me, pretend = shown ? target(me, true) : null, at = () => pointerAt()?.hover ? target(me, shown) : pretend;
-  const allowed = () => shown || (calm() && can(me, 'pointer'));
-  const find = () => {
-    const p = at();
-    return p && allowed() && spotBeside(me, p, { reach: reachOf(me) * me.s });
-  };
-  if (!allowed() || !await chase(g, { shown, find, close: 0.5, until: clockNow() + 6000 })) return true;
-  const p = at();
-  if (!p) return true;
-  standHere(me);
-  const clear = () => {
-    const q = at(), room = me.anchor && baseOf(me.anchor).geom();
-    if (!allowed() || !q || !room || unseen(me)) return false;
-    const wide = Math.max(halfWidth(me), reachOf(me) * me.s);
-    return me.x - wide >= room.x1 && me.x + wide <= room.x2 && heightOf(me) <= (room.room ?? Infinity)
-      && Math.abs(q.x - me.x) + 1 >= wide + clearOf(me);
-  };
-  if (!clear()) return true;
-  eyesOn(me, p);
-  const finished = await wholeIn(play, g, 4000, Math.sign(p.x - me.x) || me.face, clear, fault);
-  return finished || !clear();
-}
-
-// A dazed companion keeps the last picture of its round until it is helped up.
-function dazedIn(play, me, face, fault) {
-  const pictures = timedPictures(me, play, fault);
-  if (!pictures) return null;
-  const { frame, round } = pictures, start = clockNow(), last = round - 0.001;
-  return Object.assign(() => {
-    const ms = clockNow() - start;
-    return frame(Math.min(ms, last), face, ms >= last);
-  }, { end: frame.end });
-}
-
-// A hop has its own clock and arc. The pictures divide that arc in the proportions of their round.
-async function hopIn(play, g, arc, fault = () => false) {
-  const pictures = timedPictures(g.me, play, fault);
-  if (!pictures) return arc();
-  const { frame, round } = pictures;
-  try { return await arc(Object.assign((t, face) => frame(Math.min(t * round, round - 0.001), face), { end: frame.end })); }
-  finally { frame.end(); }
-}
-
-// The start and landing must have room for the widest picture, in the skin worn.
-function travelFits(me, name, spot, start) {
-  const play = playOf(me, name), end = spotPoint(me, spot);
-  if (!play || !end) return false;
-  const reach = roomOf(play, me.look.design || me.design, edgesIn(me, play));
-  const fits = ({ x, y }, s, room) => x - reach.left * s >= 0 && x + reach.right * s <= env.W
-    && reach.up * s <= Math.min(y, room ?? Infinity);
-  return fits(me, me.s, start?.geom()?.room) && fits(end, spotScale(me, spot), spot.ledge.geom()?.room);
-}
-
-// A soft arc at Spark's pace. If the pictures come off, keep the same trip and land.
-async function travelIn(spot, g, name, fault = () => false) {
-  const me = g.me, { x, y, s } = me;
-  let end = spotPoint(me, spot);
-  if (!end) return;
-  const ledge = spot.ledge.geom();
-  if (spot.rest !== 'stand' && ledge) {
-    const standing = { ...spot, dx: end.x - ledge.x1, rest: 'stand' };
-    if (me.dest === spot) me.dest = standing;
-    spot = standing;
-  }
-  const switchedOn = can(me, name), scale = spotScale(me, spot), dist = Math.hypot(end.x - x, end.y - y);
-  const ms = clamp(dist / (16 * s), 0.5, 8) * (me.hurry ? 500 : 1000), lift = Math.min(7 * s, dist * 0.1);
-  const play = me.design.plays?.find(one => one.as === 'travel' && playName(me.design, one) === name);
-  let frame;
-  try {
-    if (play && travelFits(me, name, spot)) frame = movingPictures(me, play, fault, () => !switchedOn || can(me, name));
-  } catch (error) { if (!play || !fault(me, play, error)) throw error; }
-  const face = Math.sign(end.x - x) || me.face;
-  try {
-    frame && frame(0, face);
-    await animate(ms, g, t => {
-      end = spotPoint(me, spot) || end;
-      const k = easeInOut(t);
-      me.x = lerp(x, end.x, k);
-      me.y = lerp(y, end.y, k) - Math.sin(Math.PI * t) * lift;
-      me.s = Math.round(lerp(s, scale, clamp((t - 0.35) / 0.3, 0, 1)));
-      if (frame) frame(t * ms, face);
-    });
-  } finally { if (frame) frame.end(); }
-  return spot;
-}
-
 // Runs a trip with a way of its own; the pictures only change how it looks on it (artBody in rig.js asks pose.fly). Its
 // size, turns and height stay the way's: these pictures have the size of its drawing.
 export async function flying(me, trip) {
@@ -412,16 +256,9 @@ export function withPlays(design) {
     const names = own.filter(play => play.as === as).map(play => playName(design, play));
     if (names.length) moves[as] = [...new Set([...(moves[as] || []), ...names])];
   }
-  registerAbilities(Object.fromEntries(own.map(play => {
-    const name = playName(design, play);
-    const move = play.as === 'travel' ? {
-      travel: (spot, g, from, fault) => travelIn(spot, g, name, fault),
-      goes: (me, spot, from) => travelFits(me, name, spot, from),
-    } : { idle: g => idle(g, name) };
-    return [name, { label: play.label, ...move }];
-  })));
+  registerAbilities(Object.fromEntries(own.map(play => { const name = playName(design, play); return [name, { label: play.label, idle: g => idle(g, name) }]; })));
   return { ...design, moves };
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });
+bringPlayer({ attackIn, attackTime, danceIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });
