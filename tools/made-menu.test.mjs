@@ -235,9 +235,8 @@ test('a deletion that can not be taken back any more does not stand in the way o
   await m.remove('a');
   assert.equal(await history.undo(), false, 'it can be tried again');
   text = { code: 'gone', text: 'Gone.' };
-  assert.equal(await history.undo(), false);
+  assert.equal(await history.undo(), 'Size', 'it was asked again, and then the one before it was taken');
   assert.deepEqual(m.rows(), [['a', 'Gone.']]);
-  assert.equal(await history.undo(), 'Size');
 });
 
 test('one that can not be brought back says so in its row, without an Undo that can not work', async t => {

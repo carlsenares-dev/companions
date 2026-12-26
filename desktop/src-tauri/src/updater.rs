@@ -270,7 +270,10 @@ pub fn repair(app: &AppHandle, switches: &Switches, dir: &Path) -> bool {
         }
         app.manage(starts);
     }
-    app.manage(updates);
+    // (With a test address that can't be used there are none in this run: the settings can't ask the real feed instead either.)
+    if switches.problem.is_none() {
+        app.manage(updates);
+    }
     repaired
 }
 

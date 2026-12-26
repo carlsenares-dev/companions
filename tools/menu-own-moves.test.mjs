@@ -136,19 +136,24 @@ onBoth(FILE, 'a choice of another window is never written over by Undo or by Red
   assert.deepEqual([await page.again(), chosen('walk')], [null, null]);
 });
 
-onBoth(FILE, 'a step of Undo that can’t be done any more never stands before the others', async its => {
+onBoth(FILE, 'a step of Undo that is refused each time never bars the way to the others: one picked, a switch, and a switch again by Redo', async its => {
+  const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Hop'], [4, 'idle', 'Roll']]);
+  const becomes = async (id, n, as, name) => { await page.choose(id, 'Change'); page.editor.draws(drawn(n, { id, as }), name); await settle(); await its.finish(page.editor.use()); await its.tick(12000); };
   // Strut was picked before Limp, and is one for sleeping by now.
-  const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Hop']]);
   await page.choose(C, 'Delete');
   await page.click(`does:${A}`); await page.click(`does:${B}`);
-  await page.choose(A, 'Change');
-  page.editor.draws(drawn(9, { id: A, as: 'sleep' }), 'Strut'); await settle();
-  await its.finish(page.editor.use()); await its.tick(12000);
+  await becomes(A, 9, 'sleep', 'Strut');
   assert.deepEqual([chosen('walk'), chosen('sleep')], [B, A]);
-  for (let i = 0; i < 4; i++) { await page.back(); await its.tick(); }
-  assert.deepEqual(page.theirs('free'), ['(Hop)'], 'the one that was deleted before all that is back');
+  assert.deepEqual([await page.back(), page.theirs('free')], [false, ['(Roll)']], 'refused'); await its.tick();
+  assert.ok(await page.back()); await its.tick();
+  assert.deepEqual(page.theirs('free').toSorted(), ['(Hop)', '(Roll)'], 'the one that was deleted before all that is back');
   assert.equal(chosen('walk'), B, 'and nothing else was picked for walking');
-  assert.ok(!page.said.some(text => text.includes('didn’t work')), page.said.join(' / '));
+  // Hop was switched off and on, and is one for walking by now.
+  await page.choose(D, 'Delete');
+  await page.click(`does:${C}`); await page.click(`does:${C}`);
+  await becomes(C, 10, 'walk', 'Hop');
+  for (let i = 0; i < 3; i++) { await page.back(); await its.tick(); }
+  assert.deepEqual(page.theirs('free'), ['(Roll)'], 'the same with a switch');
 });
 
 onBoth(FILE, 'what was picked and came back only with its unfinished changes is picked again by Undo, and the steps before that follow', async its => {

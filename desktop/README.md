@@ -1340,6 +1340,12 @@ Known limits of installing and updating:
 - A copy in Applications that is damaged but has the same version isn't replaced by a move: delete it first.
 - A Windows app folder that was copied somewhere else updates the installed app, not itself.
 - An update from the tray doesn't look whether the settings are open. A name half typed there is lost.
+- An update that installs on its own looks whether the companions are hidden before it begins, not once more while it does.
+  Hidden in that very moment, they are back when the app has started again.
+- Whoever hides everyone in the settings and clicks the same in the tray before its menu has the new words (an instant)
+  gets the opposite: the click counts for what is so by then.
+- Everybody who asks for a newer version at the same time waits on a thread of their own. The settings have one button for
+  it, which asks once; a broken page that asked hundreds of times could hold up saving for the 20 seconds an answer may take.
 - A download has no size limit, only a time limit. What isn't signed with the release key is never
   installed, however big it is.
 - On a Mac with two people logged in at once, both with Companions open, the second one's app runs

@@ -7,6 +7,12 @@ import fs from 'node:fs';
 const read = file => fs.readFileSync(new URL(`../src-tauri/${file}`, import.meta.url), 'utf8');
 const permissions = file => JSON.parse(read(`capabilities/${file}`)).permissions;
 
+test('what is allowed counts for the settings window, and for the overlays', () => {
+  const windows = file => { const { windows, webviews, remote } = JSON.parse(read(`capabilities/${file}`)); return { windows, webviews, remote }; };
+  assert.deepEqual(windows('settings.json'), { windows: ['settings'], webviews: undefined, remote: undefined });
+  assert.deepEqual(windows('overlay.json'), { windows: ['overlay-*'], webviews: undefined, remote: undefined });
+});
+
 test('the settings window alone may hide everyone, and ask whether there is a newer version', () => {
   for (const [command, takes, gives] of [['set_hidden', ', on: bool', '\\(\\)'], ['check_for_updates', '', 'Found']]) {
     const permission = `allow-${command.replaceAll('_', '-')}`;

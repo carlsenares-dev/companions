@@ -92,7 +92,7 @@ Ask when you draw, and keep nothing:
 | `does.put(id, on)`, `does.hide()` | on the screen or off it; everyone away for a while, or back |
 | `does.setRow(() => row, on)` | a switch in one of the host's rows, see below |
 | `does.change(what, { read, write, canBe }, () => …)` | anything else that can be read and written. `read()` has to say what is so at that moment |
-| `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`) |
+| `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work |
 
 The last argument of `set`, `setAll` and `change` can have `pull: 'size'`: until the slider is let go of, all of it is one Undo. Undo puts
 back what this change set and nothing beside it, never goes over a newer choice, and leaves out a skin that was deleted meanwhile; for
