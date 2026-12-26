@@ -198,19 +198,17 @@ test('a heap that lies there already is whole in the first picture, in whole squ
     await stage(undefined, { x1, x2 });
     const { scene } = asks(undefined, { size, heap: { lies: true, body: '#dce8f8' } }), { heap } = scene.now();
     await world.frame();
-    const { tall, white, lips: [aside], m } = heap.strip, from = heap.x0 - aside * S / m;
+    const { fine, light: lit, m } = heap.strip;
     assert.equal((X - heap.x0) % S, 0);
-    let off = 0;
-    tall.forEach((rows, k) => {
-      const far = (from + (k + 0.5) * S / 2 - X) / S, half = d => Math.min(wide / 2, Math.floor((d < 0 ? X - x1 : x2 - X) / S) - 1), is = d => (Math.abs(d) < half(d) ? high * Math.min(1, 1.06 * Math.cos(d / half(d) * Math.PI / 2) ** 2) : 0);
-      const up = Math.round(2 * is(far)), light = Math.max(1, Math.min(up - 1, Math.round(1.2 + 0.6 * is(far) + 0.4 * (is(far + 5) - is(far - 5)))));
-      if (rows !== up) off++;
-      assert.ok(Math.abs(rows - up) <= 1 && (!rows || Math.abs(white[k] - light) <= 1), `${size} at ${far}: ${rows} rows, ${white[k]} of them light`);
+    fine.forEach((tall, k) => {
+      const far = (heap.x0 + (k + 0.5) * S / m - X) / S, half = d => Math.min(wide / 2, Math.floor((d < 0 ? X - x1 : x2 - X) / S) - 1), is = d => (Math.abs(d) < half(d) ? high * Math.min(1, 1.06 * Math.cos(d / half(d) * Math.PI / 2) ** 2) : 0);
+      const up = is(far), light = Math.min(0.55 * up, Math.max(0.5, 0.6 + 0.3 * up + 0.2 * (is(far + 5) - is(far - 5))));
+      assert.ok(Math.abs(tall / m - up) <= 0.5 && Math.abs(lit[k] / m - light) <= 0.4, `${size} at ${far}: ${tall / m} units instead of ${up}, ${lit[k] / m} of them light instead of ${light}`);
     });
-    assert.ok(Math.max(...tall) === 2 * high && off <= 8, `${off}`);
+    assert.ok(Math.abs(Math.max(...fine) / m - high) < 0.25, `${Math.max(...fine) / m} units instead of ${high}`);
     // (And so it stays until the first ball takes some of it.)
-    const was = tall.join();
-    while (!man()?.site?.rolling.length) { assert.equal(heap.strip.tall.join(), was); await world.frame(); }
+    const was = fine.join();
+    while (!man()?.site?.rolling.length) { assert.equal(heap.strip.fine.join(), was); await world.frame(); }
   }
 });
 

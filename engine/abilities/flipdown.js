@@ -67,7 +67,7 @@ export async function leapTo(spot, g, from) {
   let end = spotPoint(me, spot);
   if (!end) return;
   const q = from?.geom(), on = q && Math.abs(q.y - me.y) < 2 * s;
-  if (!on) { await flipLeap(g, () => spotPoint(me, spot) || end, { toScale: spotScale(me, spot), grounded: false, over: end.y > me.y ? 0 : null }); return; }   // (with nothing to push off from, straight down)
+  if (!on) { await flipLeap(g, () => spotPoint(me, spot) || end, { toScale: spotScale(me, spot), grounded: false }); return; }
   const margin = 4 * s, lo = q.x1 + margin, hi = q.x2 - margin;
   const under = end.y > q.y && end.x > q.x1 - 6 * s && end.x < q.x2 + 6 * s;   // right under it: off the nearer end
   const off = under ? (me.x - q.x1 < q.x2 - me.x ? lo : hi) : clamp(end.x, lo, hi);

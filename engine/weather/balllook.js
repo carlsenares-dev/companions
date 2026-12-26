@@ -1,4 +1,4 @@
-// What the snowball (ball.js) looks like: round, `across` units wide, in the tones of the hills it lies in (heaps.js), of the same fine pixels. The light comes from above and the left, however far it has
+// What the snowball (ball.js) looks like: round, `across` units wide, in the tones of the hills it lies in (heaps.js), of fine pixels, two to a unit each way. The light comes from above and the left, however far it has
 // rolled: white there, a soft blue below and to the right, and a thin rim, just enough to be seen on a white window. Over that lies what turns as it rolls: three soft lumps at most, as on the balls that a
 // snowman is made of (manlook.js). The balls of a snowman of the person's own (stacklook.js) are the same ones. Each drawing is made once for its size.
 import { env, hash } from '../core.js';

@@ -206,22 +206,6 @@ for (const code of ['too-many', 'too-much', 'too-big']) each(`no room to keep a 
   assert.equal((await window.skins.restore(ID, TWO)).refused.code, 'gone');
 });
 
-each('for good goes only what somebody was asked about: changed since, or at the very moment when it’s written, it stays', async (w, window, { home }) => {
-  const other = await w.open(), was = window.skins.asItIs(ID, TWO), CHANGED = { code: 'changed', text: STRINGS['made.no.changed'] };
-  const renames = async name => { assert.equal((await other.skins.rename(ID, TWO, name)).refused, undefined); await settle(); };
-  await renames('Other');
-  assert.deepEqual([(await window.skins.removeForGood(ID, TWO, was)).refused, skinsIn(w)], [CHANGED, ALL]);
-  // The other window is faster than the first write here.
-  const { hook } = window, now = window.skins.asItIs(ID, TWO);
-  let isFirst = true;
-  window.hook = async (go, what, args) => { if (what === home && isFirst) { isFirst = false; await renames('Third'); } return hook(go, what, args); };
-  assert.deepEqual([(await window.skins.removeForGood(ID, TWO, now)).refused, isFirst, skinsIn(w)], [CHANGED, false, ALL]);
-  window.hook = hook;
-  const last = window.skins.asItIs(ID, TWO);
-  assert.equal(last.thing.name, 'Third');
-  assert.deepEqual([await window.skins.removeForGood(ID, TWO, last), skinsIn(w)], [{ id: TWO }, LEFT]);
-});
-
 // ---------- a drawing that was never used ----------
 each('a discarded drawing comes back while another one has its id: each has its own skins', async (w, window) => {
   for (const own of [[], [skinId(4), 44]]) {

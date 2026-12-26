@@ -8,7 +8,6 @@
 //   const after = focus.before(); …draw…; after();      a drawing keeps the focus, and the caret in what is being written
 //   focus.lost('roster:bit', …)                         it's about to go: the first of these that is there gets it (redraws)
 //   focus.goTo('made:app')                              something needs an answer: it goes there from wherever it is in the menu
-//   const isStill = focus.held(); …; isStill()          whether nobody has moved it by hand since
 //   focus.lock(on)                                      nothing can be used; afterwards it is where it was
 //
 // Outside the menu it's left alone: when it is elsewhere on the host's page by then, it stays there.
@@ -17,7 +16,7 @@
 // leaveOut(node): inside something that has its own focus (an open editor).
 // otherwise(keys): an element for when none of these keys is there. reveal(node): brings it into view. redraw(): draws soon.
 export function createFocus({ root, container, redraw, leaveOut = () => false, otherwise = () => null, reveal = node => node.scrollIntoView({ block: 'nearest' }) }) {
-  let gone = false, instead = [], wanted = null, lockedAt = null, put = null;   // lockedAt: { node, key, isLeftOut }. put: { node }, where the menu has moved it last
+  let gone = false, instead = [], wanted = null, lockedAt = null;   // lockedAt: { node, key, isLeftOut }
   const focused = () => (root.getRootNode?.() ?? document).activeElement;
   const isSeen = node => node.getClientRects().length > 0;
   const control = key => (key ? [...container.querySelectorAll(`[data-focus="${CSS.escape(key)}"]`)].find(node => !leaveOut(node) && isSeen(node)) ?? null : null);
@@ -32,7 +31,7 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
     return () => {
       const asked = had || isFree() ? control(wanted) : null, kept = asked ?? (at?.isConnected && container.contains(at) && isSeen(at) ? at : control(key));
       const next = kept ?? control(opener) ?? (had ? instead.map(control).find(Boolean) ?? otherwise(instead) : null);
-      if (next && next !== focused()) { next.focus({ preventScroll: true }); if (keyOf(next) !== key) put = { node: next }; }
+      next?.focus({ preventScroll: true });
       if (asked) reveal(asked.closest('.answer') ?? asked); else if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
       if (caret && next === at) at.setSelectionRange(...caret);
       gone = had && !container.contains(focused());
@@ -57,12 +56,6 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
     focused, control, isFree, before, lock,
     lost(...keys) { instead = keys; redraw(); },
     goTo(key) { wanted = key; redraw(); },
-    // For what takes its time: whoever has gone on to something else meanwhile stays there. (Where it was can have gone, and then the menu itself
-    // has moved it, or nothing has it.)
-    held() {
-      const key = keyOf(focused()), was = put;
-      return () => isFree() || keyOf(focused()) === key || (put !== was && focused() === put.node);
-    },
     wasIn() { gone = true; },                 // it was in something that has just been taken away
   };
 }
