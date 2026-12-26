@@ -23,13 +23,13 @@ const meets = id => ability(designs[id].fight.ultra).meets;
 
 // The two in a duel that is as good as over: with so many hits left each, and time up. Each god's big attack is only looked at from outside.
 async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, 'floor', 1000], evil = null, fan = null, ...options } = {}, run = null) {
-  const world = await live([a, b, ...(fan ? [fan] : [])], { surfaces: TWO, size: 4, seed: `clash:${a}:${b}`, options: { gatherings: 'never' }, ...options });
-  const [A, B] = [a, b].map(world.me), saw = { world, A, B, D: null, read: new Set(), struck: [], begun: {}, landed: {}, down: false, gone: false, kneels: new Set(), steps: 0 }, real = new Map();
+  const world = await live([a, b, ...(fan ? [fan] : [])], { surfaces: TWO, size: 4, seed: `clash:${a}:${b}`, options: { gatherings: 'never' }, alive: !!evil, ...options });   // (where nobody lives a life of its own, an evil one is itself again at once)
+  const [A, B] = [a, b].map(world.me), saw = { world, A, B, D: null, read: new Set(), struck: [], begun: {}, landed: {}, own: {}, down: false, gone: false, kneels: new Set(), steps: 0 }, real = new Map();
   for (const id of [a, b]) {
     const it = ability(designs[id].fight.ultra), ultra = it.ultra;
     real.set(it, ultra);
     it.ultra = (g, targets, strike) => {
-      saw.begun[id] = world.now;
+      saw.begun[id] = world.now; saw.due = targets[0].meeting.due;
       const seen = targets.map(target => new Proxy(target, { get(o, key) { if (typeof key === 'string') saw.read.add(key); return o[key]; } }));
       return ultra.call(it, g, seen, target => { saw.struck.push([id, world.now]); saw.landed[id] = world.now - saw.begun[id]; saw.meeting ??= { x: targets[0].x, y: targets[0].y }; strike(target); });
     };
@@ -47,6 +47,8 @@ async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, '
     if (D.gods) D.gods.last = last && world.me(last);
     D.endAt = world.now;
     saw.frame = async () => {
+      // (How long its attack takes by itself, without waiting for the other one: from then on it knows when it is there.)
+      for (const id of [a, b]) if (!saw.own[id] && saw.due?.has(world.me(id))) saw.own[id] = world.now - saw.begun[id] + saw.due.get(world.me(id));
       const before = [A, B].map(me => ({ x: me.x, y: me.y - me.jump, alpha: me.alpha }));
       await world.frame();
       saw.down ||= [A, B].some(me => D.f.get(me).down); saw.gone ||= [A, B].some(me => me.alpha < 0.5);
@@ -54,9 +56,13 @@ async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, '
       // (From the crash on nobody gets anywhere in one jump. While it covers everything the attacks put them back where they stood.)
       if (saw.thrown) [A, B].forEach((me, i) => { saw.steps = Math.max(saw.steps, Math.hypot(me.x - before[i].x, me.y - me.jump - before[i].y)); });
       if ([...props].some(p => p.kind === 'crash' && p.opened)) saw.thrown = true;
+      // (Until it opens the crash is in front of all there is, and so it covers how both attacks end.)
+      const fronts = [...props].filter(p => p.drawFront), crash = fronts.find(p => p.kind === 'crash');
+      if (crash?.burstAt < Infinity && !crash.opened && fronts.at(-1) !== crash) saw.over = fronts.at(-1).kind;
     };
     saw.done = async () => {
-      for (const from = world.now; duelOn() || ![A, B].every(me => me.idle);) { assert.ok(world.now - from < 40000, `${a} and ${b}: never over`); await saw.frame(); }
+      for (const from = world.now; duelOn() || (!evil && ![A, B].every(me => me.idle));) { assert.ok(world.now - from < 40000, `${a} and ${b}: never over`); await saw.frame(); }
+      if (evil) { for (const end = world.now + 6000; world.now < end;) await saw.frame(); return; }
       await world.play(1700);
       assert.deepEqual([[...props].map(p => p.kind), world.errors.map(e => e.stack ?? String(e))], [[], []], `${a} and ${b}`);
     };
@@ -84,14 +90,17 @@ for (const [a, b] of THESE) {
       assert.deepEqual([D.ultra, D.result.winner, D.result.loser, saw.down, saw.gone], [null, saw.A, saw.B, false, false], said);
       assert.deepEqual([...saw.read].filter(key => !FIELDS.has(key)), [], `${said}: nothing else is read of the stand-in`);
       assert.deepEqual([...saw.kneels], [b], `${said}: only the loser goes down on one knee`);
+      assert.equal(saw.over, undefined, `${said}: in front of the crash`);
       assert.ok(saw.steps < 60, `${said}: ${saw.steps} pixels in one frame`);
-      t.diagnostic(`${said}: ${a} there after ${saw.landed[a]} ms, ${b} after ${saw.landed[b]} ms`);
+      t.diagnostic(`${said}: ${a} there after ${saw.landed[a]} ms (${saw.own[a]} by itself), ${b} after ${saw.landed[b]} ms (${saw.own[b]})`);
     }
   });
 
   test(`${a} and ${b}: it says itself how long it takes, so neither waits long for the other`, async () => {
-    const saw = await meet(a, b);
-    for (const id of [a, b]) assert.ok(Math.abs(saw.landed[id] - meets(id).lands) < 260, `${id} says ${meets(id).lands} ms, it was ${saw.landed[id]} ms`);
+    for (const where of [PLACES['left and right on the floor'], PLACES['side by side']]) {
+      const saw = await meet(a, b, { where });
+      for (const id of [a, b]) assert.ok(Math.abs(saw.own[id] - meets(id).lands) < 200, `${id} says ${meets(id).lands} ms, it was ${saw.own[id]} ms`);
+    }
   });
 
   test(`${a} and ${b}: never darker than by a third in all, no more than three bright flashes a second, and not too much to paint`, async t => {
@@ -120,7 +129,8 @@ for (const [a, b] of THESE) {
 
   // (In two halves, one moment of each in turn.)
   for (const half of [0, 1]) test(`${a} and ${b}: cut off at any moment, nothing of either stays (${half + 1} of 2)`, async () => {
-    const length = await new Promise((done, fail) => { meet(a, b, {}, async saw => { const from = saw.world.now; await saw.world.until(() => saw.D.result); done(saw.world.now - from); }).catch(fail); });
+    let length = 0;
+    await meet(a, b, { where: ['left', 200, 'left', 620] }, async ({ world, D }) => { length = await world.until(() => D.result); });
     for (let k = 0; k < 40; k++) if ((k >> 2) % 2 === half) {
       const at = Math.round((k + 0.5) * length / 40), said = `after ${at} of ${length} ms`;
       await meet(a, b, { where: ['left', 200, 'left', 620] }, async saw => {

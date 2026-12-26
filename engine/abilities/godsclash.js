@@ -68,7 +68,8 @@ function crashOf(at, A, B, looks, wins) {
   const crash = { kind: 'crash', owner: null, alpha: 1, pressed: Infinity, burstAt: Infinity, opened: false, dark: 0,
     // How long after the burst it covers both of them, wherever they are.
     get covers() { return GROWS * (1 - Math.sqrt(1 - Math.min(0.99, them / (0.76 * most)))) + 40; },
-    press() { crash.pressed = clockNow(); },
+    // (In front of everything the two attacks have in front of the companions.)
+    press() { crash.pressed = clockNow(); props.delete(crash); props.add(crash); },
     burst() {
       crash.burstAt = clockNow();
       const S = env.S, high = env.H / S;
@@ -146,16 +147,22 @@ function sparksOff(at, A, B, looks) {
 }
 
 // ---------- who has won ----------
-// Down on one knee, toward `toward`: the leg that stands in front of it, and its weapon upright in the ground beside that. `k`: how far
-// down it is (0 to 1), which the weapon comes down with.
+// Down on one knee, toward `toward`: the leg that stands in front of it, and its weapon upright in the ground beside that. One without a side
+// view (Clawd) goes down on its front legs, and the two at its back still stand (`lift`: how far up its middle is then, its pixels).
+// `k`: how far down it is (0 to 1), which the weapon comes down with.
+const LEANS = 0.2;                          // how far it leans, down there (radians)
 function kneeOf(me, toward, weapon) {
-  const s = me.s, { legs } = me.design.body, art = legs?.art && !Array.isArray(legs.art[0]) ? legs.art : null, wide = art ? art[0].length : 2;
-  const leg = [0, 1].flatMap(r => Array.from({ length: wide }, (_, c) => [toward < 0 ? wide - 1 - c : c, r, art ? `@${art[Math.min(r, art.length - 1)][c]}` : '@legs'])).filter(([, , tag]) => tag !== '@.');
+  const s = me.s, { legs } = me.design.body, art = legs?.art && !Array.isArray(legs.art[0]) ? legs.art : null, wide = art ? art[0].length : 1;
+  const leg = [0, 1].flatMap(r => Array.from({ length: wide }, (_, c) => [toward < 0 ? wide - 1 - c : c, r, art ? `@${art[Math.min(r, art.length - 1)][c]}` : '@body'])).filter(([, , tag]) => tag !== '@.');
+  const side = me.view === 'side', half = me.shapes[side ? 'side' : 'normal'].bw / 2, lift = side ? 0 : half * Math.sin(LEANS);
   const item = weapon ? itemPx(me, weapon) : [], low = Math.max(0, ...item.map(([, r]) => r));
-  const knee = { kind: 'knee', owner: me, alpha: 1, k: 0, weapon: item.length > 0,
-    get hand() { return { x: me.x + toward * (me.shapes.side.bw / 2 + 3) * s, y: me.y - (low - 1) * s }; },
-    draw(now) { if (knee.k > 0 && item.length) drawTurned(item, knee.hand.x, knee.hand.y - 5 * s * (1 - knee.k), s, 0, me.look, now); },
-    drawFront(now) { if (knee.k > 0.5) drawTurned(leg, me.x + toward * (me.shapes.side.bw / 2 - 1) * s - (wide / 2 - 0.5) * s, me.y - 1.5 * s, s, 0, me.look, now); },
+  const knee = { kind: 'knee', owner: me, alpha: 1, k: 0, weapon: item.length > 0, leans: LEANS, lift,
+    get hand() { return { x: me.x + toward * (half + 3) * s, y: me.y - (low - 1) * s }; },
+    draw(now) {
+      if (knee.k > 0 && item.length) drawTurned(item, knee.hand.x, knee.hand.y - 5 * s * (1 - knee.k), s, 0, me.look, now);
+      if (knee.k > 0 && !side) for (const at of [1.5, 3.5]) drawTurned([[0, 0, '@body'], [0, 1, '@body'], [0, 2, '@body']], me.x - toward * (half - at) * s, me.y - 2.5 * s, s, 0, me.look, now);
+    },
+    drawFront(now) { if (knee.k > 0.5 && side) drawTurned(leg, me.x + toward * (half - 1) * s - (wide / 2 - 0.5) * s, me.y - 1.5 * s, s, 0, me.look, now); },
   };
   props.add(knee);
   return knee;
@@ -170,7 +177,7 @@ function gloryOf(me) {
   const gold = GOLD.map(c => dot(c)), bow = RAINBOW.map(c => dot(c)), tall = Math.round((me.shapes.normal.bh + me.shapes.normal.leg) / 2);
   const glory = { kind: 'glory', owner: me, alpha: 1, k: 0, draw(now) {
     if (glory.k <= 0) return;
-    const s = me.s, R = GLORY * easeOut(glory.k), foot = base + Math.min(tall, rows - base - 1), turn = now / 2600;
+    const s = me.s, R = (GLORY - 0.5) * easeOut(glory.k), foot = base + Math.min(tall, rows - base - 1), turn = now / 2600;
     dots.fill(0);
     for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
       const dx = c - mid, dy = r - base, d = Math.hypot(dx, dy);

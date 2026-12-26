@@ -1639,9 +1639,9 @@ async function thrownBack(D, g, at, hard) {
     if (t > next && t < 0.8) { next += 0.1; dust(me, -away); }
   });
   me.pose.eyes = 'center';
-  await animate(900, g, t => {
+  await animate(620, g, t => {
     face(me, foeOf(D, me));
-    me.bob = Math.floor(t * 900 / 190) % 2 ? Math.max(1, Math.round(s * 0.4)) : 0;      // (out of breath)
+    me.bob = Math.floor(t * 620 / 155) % 2 ? Math.max(1, Math.round(s * 0.4)) : 0;      // (out of breath)
     me.rot = hard ? 0.11 * Math.sin(t * Math.PI * 3) * t : 0;
     if (hard) me.pose.eyes = t > 0.55 ? 'closed' : 'center';
   });
@@ -1657,10 +1657,10 @@ async function kneels(D, g) {
   await wait(120, g);
   const knee = meetsOf(me).clash.knee(me, toward, armed);
   try {
-    me.target = { ...(me.shapes[me.view === 'side' ? 'sideSquash' : 'squash'] ?? me.shape), leg: 0, view: me.view, face: me.face };
+    me.target = { ...me.shapes[me.view === 'side' ? 'sideSquash' : 'normal'], leg: 0, view: me.view, face: me.face };
     p.eyes = 'closed'; me.rotAround = 'feet';
     if (armed) p.grip = 'none';
-    const down = k => { knee.k = k; me.rot = toward * 0.2 * k; if (armed) p.armR = 1.25 * k; };
+    const down = k => { knee.k = k; me.rot = toward * knee.leans * k; me.bob = -Math.round(knee.lift * k * me.s); if (armed) p.armR = 1.25 * k; };
     await animate(420, g, t => down(t * t));
     dust(me, toward); dust(me, -toward);
     for (const t0 = clockNow(); !D.bowed && clockNow() - t0 < 6000;) await tick(g);
@@ -1670,14 +1670,14 @@ async function kneels(D, g) {
     await animate(380, g, t => down(1 - easeOut(t)));
   } finally { props.delete(knee); }
   Object.assign(p, { grip: null, armR: 'side' });
-  me.rot = 0;
+  Object.assign(me, { rot: 0, bob: 0 });
 }
 // The one with more hits left stands there upright, its arms up, before a rainbow and rays of gold. And then it lowers its head to the other.
 async function honored(D, g) {
   const me = g.me, s = me.s, foe = foeOf(D, me);
   lookAt(me, foe);
   if (D.settled.ko) return;
-  await wait(560, g);
+  await wait(420, g);
   const glory = meetsOf(me).clash.glory(me);
   try {
     setShape(me, 'normal', 'front');
