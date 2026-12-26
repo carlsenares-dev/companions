@@ -6,7 +6,7 @@
 import { language } from '../../engine/i18n.js';
 import { createAround } from '../around.js';
 import { companionName } from '../content.js';
-import { drawIcons, nextIn } from '../dom.js';
+import { nextIn } from '../dom.js';
 import { createFocus, scrolls } from '../focus.js';
 import { whenLost } from '../lost.js';
 import { addStyles } from '../styles.js';
@@ -18,7 +18,6 @@ import { css } from './css/index.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
-import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
@@ -80,12 +79,11 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
     focus.lost(...keys);
   }
-  drawIcons(ICONS);                          // (what the older parts draw has them, too)
   const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
     show: id => choose(id),
     sees: page => !editor && !isCovered() && page === (place.page === 'one' ? place.id : place.page === 'make' && place.step?.name !== 'apps' ? 'make' : null),
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
-    openMake, openApps, leaveApps: goBack,
+    openMake, openApps,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
@@ -207,10 +205,9 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     begin();
     arrive();
   }
-  // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back, until somebody
-  // says where it belongs: stopgap.)
+  // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back.)
   function arrive(top = 0) {
-    lostAround();                            // (also from the Back of the page before: that one was no more than that)
+    focus.lost(...(place.isList ? [] : ['back']));
     render();
     const body = bodyOf();
     if (body) body.scrollTop = top;
@@ -267,9 +264,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (!made) return;
     around.mine.startOver();
     openMake();
-    if (!isStraight || !around.maker) return;
-    into('make', { step: { name: 'new' } });
-    around.maker.draw();
+    if (isStraight) around.maker?.draw();
   }
 
   // ---------- an editor ----------
@@ -318,10 +313,8 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     laid = [];
     container.toggleAttribute('data-editing', !!editor);
     editing.hidden = !editor;
-    if (editor) {
-      waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
-      settleApps();
-    } else {
+    if (editor) waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
+    else {
       draw(editing, []);
       leaveGone();
       if (place.step?.name === 'apps') attempt(fillApps);
@@ -514,7 +507,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     picture.destroy();
     sizes.disconnect();
     removeStyles();
-    drawIcons(null);
     container.remove();
   }
 

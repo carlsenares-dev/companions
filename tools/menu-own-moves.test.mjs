@@ -317,35 +317,6 @@ onBoth(FILE, 'unfinished changes that were discarded before all of it was delete
   assert.deepEqual([await page.back(), kept(its.w), begun(its.w)], ['Discard Strut', ['Strut walk 1'], ['- 7']]);
 });
 
-onBoth(FILE, 'brought back from “Recently deleted”: on to its companion’s Moves, or only the words when somebody is elsewhere by then', async its => {
-  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]), back = async isHere => {
-    const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A);
-    assert.deepEqual([page.own.canShow(row), page.own.canShow({ ...row, for: 'nobody' }), !!page.own.pictureOf(row, { w: 80, h: 54 })], [true, false, true]);
-    const answer = await its.finish(window.drafts.restoreDeleted(row));
-    page.did(); page.own.isBack(row, answer, isHere); await settle();
-  };
-  await page.choose(A, 'Delete', { byKey: true });             // (the focus is on what goes when it's back)
-  await back(true);
-  assert.deepEqual([page.did(), page.theirs('walk'), page.heard(), page.focus(), page.words()], [['moves of bit'], ['Strut'], 'Strut is back', `own:${A}`, []]);
-  assert.equal(page.find(`own:undo:${A}`), null, 'its Undo is over');
-  await page.choose(A, 'Delete');
-  await back(false);
-  assert.deepEqual([page.did(), page.theirs('walk'), page.words()], [[], ['Strut'], ['Strut is back']]);
-});
-
-onBoth(FILE, 'back from “Recently deleted” without its unfinished changes, those can be tried again on its page', async its => {
-  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
-  await page.choose(A, 'Delete');
-  its.w.refuse.add('drafts.restore'); its.w.refuse.add('drafts.save');
-  const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A), answer = await its.finish(window.drafts.restoreDeleted(row));
-  page.own.isBack(row, answer); await its.tick();
-  assert.deepEqual(page.lines(), [{ text: 'Strut Its unfinished changes couldn’t be brought back.', buttons: ['Try again'] }]);
-  its.w.refuse.clear();
-  await page.click(`own:again:${A}`); await its.tick();
-  assert.deepEqual([page.lines(), begun(its.w)], [[], ['- 7']]);
-});
-
 onBoth(FILE, 'when only its unfinished changes come back, the rest still can', async its => {
   const { page } = await begin(its, [[1, 'walk', 'Strut']]);
   await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();

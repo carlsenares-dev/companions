@@ -17,6 +17,6 @@ export const settings = {
   'settings.look': 'Check for updates',
   'settings.looking': 'Checking…',
   'settings.newest': 'Up to date',
-  'settings.newer': 'A newer version is on its way',        // there is one, and it installs by itself
+  'settings.newer': 'There is a newer version',             // (whether it installs by itself depends on who put the app there)
   'settings.unknown': 'Couldn’t check right now',
 };

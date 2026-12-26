@@ -260,10 +260,11 @@ jobs:
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}
-      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows.)
-      - name: The settings menu, in Chrome and (macOS) WebKit
+      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows. So each in its own:
+      # in both, the Mac here takes half an hour for it.)
+      - name: The settings menu, in the app's own engine
         if: ${{ !cancelled() }}
-        run: node tools/check-menu.mjs
+        run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
       - name: Companions somebody made, in Chrome and (macOS) WebKit
         if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs

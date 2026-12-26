@@ -31,7 +31,7 @@ export function page(place, does, { title, tip = null, small = null, signs = nul
   const isStage = picture !== undefined, hasBack = place.hasBack || does.isNarrow();
   if (isStage) does.shows(picture);
   const atRight = isStage && does.isHidden() ? btn([icon('seen'), t('frame.show')], does.hide, { focus: 'show' }) : right;
-  const head = h('header', { class: 'head', key: 'head' }, hasBack ? back(does) : null, h('h1', { title: tip, style: isStage ? { '--long': longOf(label) } : null }, title), signs, small ? h('small', {}, small) : null, atRight ? h('div', { class: 'right', key: 'right' }, atRight) : null);
+  const head = h('header', { class: 'head', key: 'head' }, hasBack ? back(does) : null, h('h1', { title: tip }, title), signs, small ? h('small', {}, small) : null, atRight ? h('div', { class: 'right', key: 'right' }, atRight) : null);
   // (Another companion's page, or another step, is another page: what is held down on one is let go of on nobody else's.)
   return h('main', { class: 'page', key: [place.page, place.id, ...Object.values(place.step ?? {})].join(' '), 'aria-label': label },
     isStage ? h('section', { class: 'stage', key: 'stage' }, h('div', { class: 'little-place', key: 'little' }), head) : head,
@@ -39,8 +39,6 @@ export function page(place, does, { title, tip = null, small = null, signs = nul
     tabs ? tabRow(does, tabs) : null, above,
     body ? kept('body', body) : h('div', { class: `body scroll ${kind}`.trim(), key: `body ${tabs?.now ?? ''}`, ...(tabs && { role: 'tabpanel', 'aria-label': tabs.options.find(([key]) => key === tabs.now)[1] }) }, content));
 }
-// How many letters a name has: a long one is smaller on the big picture (css/frame.js). Those of Chinese, Japanese and Korean are wider.
-const longOf = name => [...String(name)].reduce((sum, letter) => sum + (letter > '\u2E7F' ? 1.8 : 1), 0);
 // In the place of a page that couldn't be made (its function threw): that it didn't work, and another try. The side bar and the way back are
 // there as ever.
 export const failed = (place, does) => page(place, does, { title: t('made.no.failed') }, btn(t('tryAgain'), does.redraw, { focus: 'tryAgain' }));

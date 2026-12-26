@@ -129,8 +129,8 @@ here again, at the same height, with the focus on what was pressed (from a small
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
 `does.openMake()`. `does.reveal(element)` brings what has just opened into view.
 
-A page inside Make your own is `does.into('make', { step: { name: 'who', … } })`; `place.step` is `null` on the first one. Each step is a
-page of its own, and so is the same step with something else in it. (There are `new`, `who` with a `kind`, `yours` and `bin`.) The step `apps` is fixed: only `does.openApps()` leads there, its page is
+A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. Each step is a
+page of its own, and so is the same step with something else in it. The step `apps` is fixed: only `does.openApps()` leads there, its page is
 `page(place, does, { title, body: does.appsPlace })`, and the frame fills that element.
 
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
@@ -152,15 +152,6 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
   over them, and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
-
-**All of it in one list** ("Yours"): `around.mine.theirs(maker)` gives `{ rows, lines }`, and `ownSkins.theirs()` and `ownMoves.theirs()` a list of
-those, one for each companion. A row is the same for all three kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
-done with one isn't in its `does`. `begins(id)` of those two is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
-no room, or `null` for one that can have none. `around.mine.files(maker)` is what there is to say and to ask about files, and
-`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
-
-What both skins and animations need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
-back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
 frame's; pass the key (`data-focus`) of the button that opened it. Never put it in a page. It brings its own styles, and no rule of the
@@ -207,23 +198,11 @@ and the same whenever the same is set, or Undo takes it for a newer choice.
 - **Styles:** in `css/<page>.js`, each selector begins with `&` (the menu's own part). No color, type size, corner or time: they are values
   of `css/look.js` (`var(--ink)`), and a new one goes there, light and dark. `margin-inline-start`, not `margin-left`. A smaller window is
   `@container menu (width < 900px)`, a narrow one `(width < 700px)`.
-- **It's drawn from whole pixels, two of the screen's wide:** no round corner, and nothing but the quiet lines between rows is thinner. What has a ground of its
-  own (a button, a field, a tile, a note) is a plate, its corners taken off in two steps. Its class is in `PLATES` in `css/look.js`, and its
-  page says only the colors: `--fill` (the ground), `--frame` (its outermost pixels: `var(--ring)` for what is chosen), `--under` (a button's
-  lower edge), never `background`, which would cover the corners. A switch and a box to check are in `SMALL`: `--fill`, `--line`, `--middle`.
-  What goes down while it's pressed is in `PRESSED`. The ring of the keyboard lies outside a plate, or in it where there is no room; a
-  `clip-path` would cut it, so only pictures have one.
-- **Icons** are maps of 8 × 8 pixels in `icons.js` (6 × 6 for the small ones) and stand at 16 or 12 pixels, or twice that. While this menu is
-  open the parts it shares with others draw them, too (`drawIcons` in `ui/dom.js`).
-- **The faint squares** (`--stage-squares`) are only behind the big picture, once: the place draws them until the picture lives, then the
-  picture does (`maker/scene.css`), and not under a move that brings a sky. The name on it is as large as fits: `page.js` gives the number of
-  its letters (`--long`), and `--halo` keeps it readable over whatever plays.
 - **Texts:** in `texts/<page>.js`, each key begins with the page's name (`'looks.none'`), and `t('looks.none')` gives it. A sentence that
   `ui/strings.js` or another page has already is used from there. `tools/menu-css.test.mjs` holds all of that and the styles.
 - **Checks:** what can be tried without a browser gets a test in `tools/` (`menu-side.test.mjs` reads trees as plain objects,
   `menu-changes.test.mjs` has the real runtime). The rest goes into `tools/webkit/new-<page>.js`; its first line has the number of checks.
-  `node tools/check-menu.mjs new-looks` runs one, `node tools/check-menu.mjs made --menu new` one of today's on this menu (`made`, `drawing`,
-  `skins` and `apps` go through all that can become of what somebody made: run them on both menus after a change to it). In a window
+  `node tools/check-menu.mjs new-looks` runs one, `node tools/check-menu.mjs made --menu new` one of today's on this menu. In a window
   (`openFresh`) `me.click(key)` clicks where the button is seen.
 
 **On every page:** what was pressed is the same element afterwards; focus, caret and height stay. Everything works with the keyboard, a row

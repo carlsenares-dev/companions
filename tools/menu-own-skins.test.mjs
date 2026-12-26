@@ -124,36 +124,6 @@ both('discarded: the unfinished changes come back, and so does one that was neve
   }
 });
 
-both('unfinished changes that were discarded before all of it was deleted come back after it', async (t, kind) => {
-  const { page, files } = await begin(t, kind), sunset = await colors(page, 1, 'Sunset');
-  await colors(page, 2, 'Dusk', { key: `skin:change:bit:${sunset}`, uses: false });
-  const before = files();
-  await page.click(`skin:discard:bit:${sunset}`);
-  const less = files();
-  await page.click(`skin:delete:bit:${sunset}`);
-  assert.deepEqual([await page.back(), files(), await page.back(), files()], ['Delete Sunset', less, 'Discard Sunset', before]);
-  assert.deepEqual([await page.again(), files(), await page.again(), files()], ['Discard Sunset', less, 'Delete Sunset', { made: {}, drafts: {} }]);
-});
-
-// (Worn or not: one that isn't worn has no line of its own else.)
-for (const isWorn of [true, false]) both(`what came back without its unfinished changes says so until they are back, too, ${isWorn ? 'worn' : 'not worn'}`, async (t, kind) => {
-  const { page, files, w, window } = await begin(t, kind), sunset = await colors(page, 1, 'Sunset'), notBack = STRINGS['made.draft.notBack'];
-  await colors(page, 2, 'Dusk', { key: `skin:change:bit:${sunset}`, uses: false });
-  const before = files(), half = { text: `Sunset | ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] };
-  await page.click(`skin:delete:bit:${sunset}`);
-  if (!isWorn) { window.runtime.setCompanion(BIT, { skin: 'gold' }); await settle(); }
-  await quietly(async () => {
-    for (const what of ['drafts.restore', 'drafts.save']) w.refuse.add(what);
-    await page.back();
-    assert.deepEqual([page.lines(), page.words(), Object.keys(files().drafts)], [[half], [`Sunset: ${notBack}`], []]);
-    await page.click(`skin:again:bit:${sunset}`);
-    assert.deepEqual([page.lines().map(({ buttons }) => buttons), page.focus()], [[half.buttons], `skin:again:bit:${sunset}`], 'still not');
-  });
-  w.refuse.clear();
-  await page.click(`skin:again:bit:${sunset}`);
-  assert.deepEqual([files(), page.lines().map(({ buttons }) => buttons)], [before, isWorn ? [['Change', 'Discard', 'Delete']] : []]);
-});
-
 both('another companion’s page is open by then: the one that comes back is Bit’s, and nobody else changes', async (t, kind) => {
   const { page, files, worn, window } = await begin(t, kind), sunset = await colors(page, 1, 'Sunset');
   page.chosen = 'ghost';

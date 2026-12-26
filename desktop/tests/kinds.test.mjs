@@ -24,6 +24,13 @@ test('and the same limits', () => {
   assert.deepEqual({ file: value('MAX_FILE'), count: value('MAX_COUNT'), together: value('MAX_TOTAL') }, LIMITS);
 });
 
+// (What it looks like and does, and whether a click on it opens the settings: runtime/index.js, app/store.js. The hundred are the menu's, the weather's and the apps'.)
+test('the settings have room for two keys of every companion there is and of all that somebody may make', () => {
+  const [, most] = read('src/settings.rs').match(/^pub const MAX_KEYS: usize = (\d+);$/m);
+  const ours = JSON.parse(readFileSync(new URL('../../companions/index.json', import.meta.url), 'utf8')).length;
+  assert.ok(ours > 100 && 2 * (ours + LIMITS.count) + 100 <= Number(most), `${ours} of ours and ${LIMITS.count} made ones, but ${most} keys`);
+});
+
 test('and where the name stands in each kind of file', () => {
   const [, count, table] = read('src/save_as.rs').match(/^const THINGS: \[\(&str, &str\); (\d+)\] = \[(.*)\];$/m);
   const things = [...table.matchAll(/\("([a-z-]+)", "([a-z]+)"\)/g)].map(([, format, thing]) => [format, thing]);
