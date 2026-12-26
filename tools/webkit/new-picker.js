@@ -1,4 +1,4 @@
-// new-picker: 48 checks, on the menu alone
+// new-picker: 49 checks, on the menu alone
 // The grid that stands alone (ui/menu/picker.js), in a root of its own beside the menu: what has room, what scrolls, clicks, keys and the
 // focus. Who is shown, and that it only shows what its host says, is menu-picker.test.mjs in Node. Returns a JSON list of { what, saw, ok }.
 const { check, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
@@ -79,6 +79,9 @@ await part('sizes', async () => {
   }
   check('four beside each other on every phone, and nothing cut off', phones, !phones.length);
   check('no name is broken within a word', names, !names.length);
+  me = await open([320, 300], { style: '.companions-menu * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+  check('nor where a system’s letters are wider', broken(me), !broken(me).length && !wrong(me).length);
+  me.close();
 });
 
 await part('the pictures', async () => {

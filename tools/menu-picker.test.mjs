@@ -220,9 +220,9 @@ test('once it’s destroyed nothing of it is left: no element, no style, and nob
   for (const stop of stops) stop();
 });
 
-test('a name keeps its words whole: only a very long one has a place in its middle where it can go on in the next line', () => {
+test('a name keeps its words whole: only a long one has a place in its middle where it can go on in the next line', () => {
   const name = 'Donaudampfschiff', one = begin({ all: { ...EVERYBODY, [MINE]: person({ ...DESIGNS.bit, id: MINE, name, group: 'Yours', kind: '', about: '' }) } }), named = id => one.on(`pick:${id}`).querySelector('.name');
-  assert.deepEqual(['bit', 'wolpertinger', MINE].map(id => named(id).textContent), ['Bit', 'Wolpertinger', 'Donaudam\u00ADpfschiff']);
+  assert.deepEqual(['bit', 'wolpertinger', MINE].map(id => named(id).textContent), ['Bit', 'Wolper\u00ADtinger', 'Donaudam\u00ADpfschiff']);
   assert.deepEqual(['bit', 'wolpertinger', MINE].map(id => named(id).className), ['name', 'name long', 'name long']);
   assert.equal(one.on(`pick:${MINE}`).getAttribute('aria-label'), name, 'it’s read as it’s written');
 });

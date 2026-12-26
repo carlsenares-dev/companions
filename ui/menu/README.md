@@ -252,7 +252,8 @@ picker.destroy();
 - **`look`** is read at every drawing. What it doesn't say is as it was chosen in the menu. `nonce` as for the menu.
 - To choose from are those whose designs the runtime has. A host that brings them only when they're needed brings them first.
 - Four stand beside each other from 320 to 430 wide, more in a wider root, each at least 72 x 72 to press. Everybody is drawn at one scale
-  (`EVEN.pick` in `pics.js`). A name keeps its words whole; a very long word has a place in its middle to go on in the next line.
+  (`EVEN.pick` in `pics.js`). A name keeps its words whole; a word of ten letters or more has a place in its middle to part
+  with a hyphen, for narrow tiles and wide letters.
 - One's own stand first, under "Yours". New, Never used and Used before aren't there, and nothing is saved.
 - Escape ends its search and goes no further. While no search is open it's the host's, for closing what the grid stands in.
 

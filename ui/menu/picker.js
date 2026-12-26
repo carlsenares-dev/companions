@@ -22,8 +22,8 @@ import { EVEN } from './pics.js';
 import { draw, h } from './tree.js';
 
 const START = { kind: 'all', query: '', isSearching: false };
-// (A very long word can be parted in its middle, with a hyphen, where its tile is too narrow for it: never before its last letter.)
-const parted = name => name.replace(/[^\s\u00AD-]{13,}/gu, word => { const letters = [...word], half = Math.ceil(letters.length / 2); return `${letters.slice(0, half).join('')}\u00AD${letters.slice(half).join('')}`; });
+// (A long word can be parted in its middle, with a hyphen, where its tile is too narrow for it: never before its last letter.)
+const parted = name => name.replace(/[^\s\u00AD-]{10,}/gu, word => { const letters = [...word], half = Math.ceil(letters.length / 2); return `${letters.slice(0, half).join('')}\u00AD${letters.slice(half).join('')}`; });
 
 // root, runtime, nonce, themeRoot: as for mountSettings (menu.js). Those to choose from are the runtime's whose designs are here.
 // look: { theme, color } (LOOK in ../theme.js), read again at every drawing. What it doesn't say is as it was chosen in the menu.
@@ -56,11 +56,11 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
     queue();
   }
   function tile(id, i, isOn) {
-    const me = all[id], name = companionName(me.design);
+    const me = all[id], name = parted(companionName(me.design));
     return pickOf(me, EVEN.pick, { key: id, 'data-focus': `pick:${id}`, class: isOn ? 'tile-pick on' : 'tile-pick', 'aria-pressed': String(isOn), tabindex: i ? '-1' : null, onclick: () => ask(id, !isOn),
       // (A finger doesn't rest on anything: it presses.)
       onpointerenter: event => { if (event.pointerType !== 'touch') hop(event, me); } },
-    h('span', { class: /[^\s-]{10}/.test(name) ? 'name long' : 'name' }, parted(name)), isOn ? icon('check') : null);
+    h('span', { class: name.includes('\u00AD') ? 'name long' : 'name' }, name), isOn ? icon('check') : null);
   }
   const bar = (kinds, now) => h('div', { class: 'bar', key: 'bar' }, at.isSearching
     ? search(does, { value: at.query, find: query => does.turn({ query }), end: () => endSearch(), go: () => tree.querySelector('.tile-pick')?.focus() })
