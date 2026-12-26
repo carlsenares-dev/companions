@@ -215,7 +215,7 @@ test('one that keeps still says that it does none of this by itself', async t =>
   const { tree, runtime } = await begin(t), notes = () => every(tree(), isClass('note')).map(textOf);
   assert.deepEqual(notes(), []);
   runtime.setCompanion('bit', { activity: 'still' });
-  assert.deepEqual(notes(), [words('stillActions')]);
+  assert.deepEqual(notes(), [words('one.still')]);
 });
 
 test('a click plays it, and what plays now can be stopped', async t => {

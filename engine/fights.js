@@ -1216,33 +1216,12 @@ async function downed(D, g) {
     }
     Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
   }
-  const player = playsFor(me.design), loss = player?.playNow(me, 'lose');
-  const picture = loss && player.dazedIn(loss, me, -away);
-  if (picture) f.ownLoss = { picture, stars: 0, next: clockNow() };
-  try { await dazed(D, g, () => D.rest); }
-  catch (error) { endLoss(f); throw error; }
-}
-
-function endLoss(f) {
-  f.ownLoss?.picture.end();
-  f.ownLoss = null;
+  await dazed(D, g, () => D.rest);
 }
 
 // It sits there, eyes shut, little stars circling over its head, until then.
 async function dazed(D, g, until) {
   const me = g.me, s = me.s, sh = me.shapes.normal, low = me.design.body.variants?.duck?.art, t0 = clockNow();
-  const f = fighterOf(D, me), own = f.ownLoss;
-  if (own) {
-    while (own.picture()) {
-      if (until() || clockNow() - t0 >= 10000) return;
-      if (clockNow() >= own.next) {
-        circling(me, own.stars++, me.y - (me.shape.bh + me.shape.leg + 1) * s, clamp(bodyHalf(me), 4 * s, 8 * s));
-        own.next = clockNow() + 80;
-      }
-      await tick(g);
-    }
-    endLoss(f);
-  }
   if (!me.pose.sit && me.pose.variant !== 'duck') {
     const flat = low ? { bw: low[0].length, bh: low.length, leg: 0 } : { bw: sh.bw + 1, bh: Math.max(2, sh.bh - Math.ceil(sh.bh / 5)), leg: 0 }, arm = low ? 'none' : 'side';
     Object.assign(me, { view: 'front', shape: { ...flat }, target: { ...(low ? flat : { bw: sh.bw, bh: Math.max(2, sh.bh - 1), leg: 0 }), view: 'front', face: me.face }, nextMorph: clockNow() + 80 });
@@ -1847,7 +1826,6 @@ async function finish(D) {
 async function ending(g, D) {
   const me = g.me, R = D.result;
   if (me === R.loser && fighterOf(D, me).down) { await helpedUp(g, D); return; }
-  if (fighterOf(D, me).ownLoss) endLoss(fighterOf(D, me));
   clearProps(me);
   Object.assign(me, { tint: null, rot: 0, rotAround: 'feet', jump: 0, bob: 0, sink: 0, chute: 0, moving: false });
   if (R.off && me.alpha >= 0.5 && fighterOf(D, me).feet < me.y) me.y = fighterOf(D, me).feet;      // (the other one went while it was up in the air: it comes down from there)
@@ -1861,15 +1839,7 @@ async function ending(g, D) {
   else if (R.clash && !R.ko) { lookAt(me, foeOf(D, me)); await wait(500, g); me.pose.eyes = 'center'; }
   else if (me === R.winner) await victory(g, D);
   else if (R.draw) { lookAt(me, foeOf(D, me)); await wait(300, g); await happyHop(g, 1); }
-  else {
-    const loss = lossIn(g, foeOf(D, me));
-    if (!loss || !await loss) { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }
-  }
-}
-
-function lossIn(g, from) {
-  const me = g.me, player = playsFor(me.design), loss = player?.playNow(me, 'lose');
-  return loss && player.loseIn(loss, g, from ? Math.sign(from.x - me.x) || me.face : me.face);
+  else { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }
 }
 
 // No hits left (or struck by an ultra): it goes down, or, taken away on its last hit, it's simply
@@ -1893,10 +1863,7 @@ export async function defeat(g, D, from) {
   try {
     me.tint = litUp(me, 260);                            // (the last blow still shows)
     if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
-    const loss = lossIn(g, from);
-    if (loss && await loss) popped(me);
-    else if (fall) await fall(g, from);
-    else await goDown(g);
+    if (fall) await fall(g, from); else await goDown(g);
   } finally { me.tint = null; }
   Object.assign(me, { alpha: 0, rot: 0 });
 }
@@ -1976,19 +1943,14 @@ function respawnSpot(me, D) {
 async function victory(g, D) {
   const me = g.me, s = me.s, p = me.pose, loser = D.result.loser, down = !!loser && fighterOf(D, loser).down;
   if (!down) await wait(500, g);
-  const player = playsFor(me.design), win = player?.playNow(me, 'win');
-  try {
-    if (!win || !await player.winIn(win, g, loser ? Math.sign(loser.x - me.x) || me.face : me.face)) {
-      Object.assign(p, { eyes: 'closed', armL: 'up', armR: 'up' });
-      const top = me.y - height(me);
-      fx.burst(me.x, top - 2 * s, s, GOLD, 16, 11, 30, 750);
-      for (let k = 0; k < 3; k++) fx.star(me.x + rand(-7, 7) * s, top - rand(1, 6) * s, 500 + k * 140);
-      await happyHop(g, down ? 1 : 2);
-      Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side' });
-    }
-    if (down) { await helpsUp(g, D, loser); return; }
-  } finally { if (down) D.met ??= false; }
+  Object.assign(p, { eyes: 'closed', armL: 'up', armR: 'up' });
+  const top = me.y - height(me);
+  fx.burst(me.x, top - 2 * s, s, GOLD, 16, 11, 30, 750);
+  for (let k = 0; k < 3; k++) fx.star(me.x + rand(-7, 7) * s, top - rand(1, 6) * s, 500 + k * 140);
+  await happyHop(g, down ? 1 : 2);
+  Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side' });
   if (!loser) return;
+  if (down) { await helpsUp(g, D, loser); return; }
   const t0 = clockNow(), back = () => loser.alpha >= 0.5 && isCurrent(D.raw.get(loser));
   while (!back() && isCurrent(D.raw.get(loser)) && clockNow() - t0 < 6000) await wait(100, g);
   if (!back()) return;
@@ -2018,8 +1980,7 @@ async function helpsUp(g, D, loser) {
 async function helpedUp(g, D) {
   const me = g.me, winner = D.result.winner;
   me.tint = null;
-  try { await dazed(D, g, () => D.met !== undefined || !isCurrent(D.raw.get(winner))); }
-  finally { if (fighterOf(D, me).ownLoss) endLoss(fighterOf(D, me)); }
+  await dazed(D, g, () => D.met !== undefined || !isCurrent(D.raw.get(winner)));
   resetPose(me);
   standHere(me);
   setShape(me, 'normal', 'front');

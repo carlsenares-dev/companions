@@ -10,6 +10,8 @@ import { hooks } from '../engine/hooks.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { ballsOf, dressOf } from '../engine/weather/manlook.js';
 import { FLOOR } from '../engine/world.js';
+import { createParents } from '../engine/weather/parents.js';
+import { clockNow } from '../engine/clock.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, S = 4, TOP = 520, { snowman: own, building, clearing, ball: { throws, gravity } } = SNOW_WEATHER, { stood: [LEAST, MOST], edge: EDGE } = building.beside;
 building.late = 0;
@@ -373,4 +375,12 @@ test('nothing is left when all of it is taken away in the middle', async () => {
   await desk.close(); desk = null;
   assert.equal(hooks.weather, undefined);
   assert.ok(runtime);
+});
+
+test('how long a big one stands there before it gets a tiny one is asked for each time: the gallery makes it none at all for its pictures', () => {
+  const kind = { ...SNOW_WEATHER, building: { ...SNOW_WEATHER.building, beside: { ...SNOW_WEATHER.building.beside } } }, parents = createParents({ kind, men: {} });
+  const man = { shown: true, stage: 0, awaits: true, headless: false, at: 40, born: clockNow() };
+  assert.equal(parents.isDue(man), false);
+  kind.building.beside.stood = [0, 0];
+  assert.equal(parents.isDue(man), true);
 });

@@ -4,8 +4,6 @@
 import { happyHop } from '../engine/acts.js';
 import { keepsStill } from '../engine/activity.js';
 import { can, ownTravel } from '../engine/catalog.js';
-import { ability } from '../engine/abilities.js';
-import { isPlayName } from '../engine/plays-here.js';
 import { clockNow } from '../engine/clock.js';
 import { freeBeside } from '../engine/apart.js';
 import { arrive, bodyAt, cast, fits, marginOn, onScreen, pulse, snapShape, spotPoint, spotScale } from '../engine/companion.js';
@@ -72,10 +70,9 @@ export async function goTo(page, id, way, { place, ...options }) {
   if (!Object.hasOwn(WAYS, way) && !ownTravel(me.design).includes(way)) throw new Error(`"${way}" isn't one of its ways to travel: only those go to a place.`);
   let arrived = false;
   await page.showMe(id, way, { ...options, async step(g) {
-    const spot = spotAt(page, me, isPlayName(way) ? { ...there, rest: 'stand' } : there);
+    const spot = spotAt(page, me, there);
     if (!spot || (way === 'parachute' && spotPoint(me, spot).y < me.y + 4 * me.s)) return;   // (one of those only goes down)
-    if (isPlayName(way) && !ability(way)?.goes?.(me, spot)) return;
-    await travelTo(spot, g, way, way === 'hop');
+    await travelTo(spot, g, way);
     arrived = me.anchor === spot;
   } });
   return arrived;
