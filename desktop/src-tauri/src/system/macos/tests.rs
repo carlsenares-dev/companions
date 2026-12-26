@@ -339,6 +339,11 @@ fn full_on(list: &[Listed], held: &mut Held) -> Snapshot {
     build(&[without_notch()], list, &auto_hide(), Some(BROWSER), held)
 }
 
+/// The same where macOS says that the work area is all of the display, as it can in a full-screen Space.
+fn full_on_all(list: &[Listed], held: &mut Held) -> Snapshot {
+    build(&[Display { work: xywh(0, 0, 1024, 768), ..without_notch() }], list, &auto_hide(), Some(BROWSER), held)
+}
+
 #[test]
 fn without_a_notch_the_parts_of_a_full_screen_window_are_one_all_the_time() {
     // Chrome in full screen on a Mac of GitHub's (macOS 26): no strip anywhere, and the menu bar's window is gone. With the pointer at the top
@@ -347,14 +352,15 @@ fn without_a_notch_the_parts_of_a_full_screen_window_are_one_all_the_time() {
     let chrome = |down| vec![browsers(30, xywh(0, down, 1024, 41)), browsers(29, xywh(0, 41 + down, 1024, 47)), browsers(36, xywh(0, down, 1024, 124)), browsers(28, xywh(0, 88, 1024, 680))];
     let safari = |down| vec![browsers(81, xywh(0, down, 1024, 52)), browsers(77, whole)];
     let each: [(&dyn Fn(i32) -> Vec<Listed>, Rect, u64, Vec<u64>); 2] = [(&chrome, xywh(0, 88, 1024, 680), 28, vec![29, 30, 36]), (&safari, whole, 77, vec![81])];
-    for (parts, page, id, others) in each {
+    let looks = [full_on, full_on_all].into_iter().flat_map(|look| each.clone().map(|one| (look, one)));
+    for (look, (parts, page, id, others)) in looks {
         let mut held = Held::default();
         for down in [0, 2, 16, 30, 30, 11, 0] {
             let mut list = parts(down);
             if down > 0 {
                 list.insert(0, bar_down(43, down));
             }
-            let s = full_on(&list, &mut held);
+            let s = look(&list, &mut held);
             assert_eq!((windows_of(&s), &s.fullscreen[..], s.foreground), (vec![(id, whole, true)], &["display:1".to_string()][..], Some(id)), "{down} down");
             assert_eq!(s.windows[0].in_parts, Some(InParts { page, others: others.clone() }), "{down} down");
         }

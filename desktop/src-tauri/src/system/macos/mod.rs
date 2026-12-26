@@ -349,7 +349,7 @@ fn join_parts(m: &Monitor, windows: &mut Vec<AppWindow>, listed: &[Listed], held
             continue;
         }
         let frames: Vec<Rect> = parts.iter().map(|w| w.bounds).collect();
-        let slid = held.joined.get(&m.id).filter(|j| j.still(&parts, m)).map(|j| (j.page, j.top));
+        let slid = held.joined.get(&m.id).filter(|j| j.still(&parts, m, listed)).map(|j| (j.page, j.top));
         let Some((id, top)) = slid.or_else(|| way_down(&frames, m).and_then(|way| Some((parts[*way.last()?].id, frames[*way.first()?].top)))) else { continue };
         let Some(page) = parts.iter().find(|w| w.id == id) else { continue };
         let mut others: Vec<u64> = parts.iter().map(|w| w.id).filter(|id| *id != page.id).collect();
@@ -459,13 +459,16 @@ struct Joined {
 
 impl Joined {
     /// Whether these are still the same: every one of them is there and no other, the page is where it was, and what lies above or over it
-    /// slid down no further than the menu bar is high.
-    fn still(&self, parts: &[AppWindow], m: &Monitor) -> bool {
+    /// slid down no further than the menu bar did. (That is seen from its own window: in a full-screen Space the work area can begin at the
+    /// monitor's top.)
+    fn still(&self, parts: &[AppWindow], m: &Monitor, listed: &[Listed]) -> bool {
+        let across = |t: &&Listed| t.layer == MENU_BAR_LAYER && t.bounds.left <= m.bounds.left && t.bounds.right >= m.bounds.right && t.bounds.intersect(&m.bounds).is_some();
+        let down = listed.iter().filter(across).map(|t| t.bounds.bottom).min().unwrap_or(m.bounds.top).max(top_strip(m).bottom);
         let slid = |w: &AppWindow| self.others.contains(&w.id) && w.bounds.top >= m.bounds.top && w.bounds.bottom < m.bounds.bottom;
         let first = parts.iter().filter(|w| w.id != self.page).map(|w| w.bounds.top).min();
         parts.len() == self.others.len() + 1
             && parts.iter().all(|w| if w.id == self.page { w.bounds == self.bounds } else { slid(w) })
-            && first.is_some_and(|top| top <= top_strip(m).bottom)
+            && first.is_some_and(|top| top <= down)
     }
 }
 

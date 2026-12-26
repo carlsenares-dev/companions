@@ -125,7 +125,8 @@ fn told(windows: &[AppWindow]) -> Vec<(u64, Rect, Vec<u64>)> {
     windows.iter().map(|w| (w.id, w.bounds, w.in_parts.as_ref().map(|p| p.others.clone()).unwrap_or_default())).collect()
 }
 
-/// How many places the app's window in front has above its page and in it, those by hand among them.
+/// How many places the app's window in front has down to its page's top edge and further down in the page, those by hand among them. (The
+/// edge itself is the bars', and is there without a look into the page.)
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Places {
     above: usize,
@@ -144,8 +145,8 @@ fn places(looker: &mut Looker, pid: u32) -> Places {
         place(&found, &mut snap, &looker.control.rules());
         let view = looker.seen.get(&front).and_then(|s| s.area.as_ref()).map(|a| a.view);
         let ours: Vec<_> = snap.spots.iter().filter(|s| s.on == On::Window(front)).collect();
-        let page = ours.iter().filter(|s| view.is_some_and(|v| s.y >= v.top && s.y < v.bottom)).count();
-        let above = ours.iter().filter(|s| view.is_some_and(|v| s.y < v.top)).count();
+        let page = ours.iter().filter(|s| view.is_some_and(|v| s.y > v.top + 2 && s.y < v.bottom)).count();
+        let above = ours.iter().filter(|s| view.is_some_and(|v| s.y <= v.top + 2)).count();
         if (Places { above, page }) != most {
             most = Places { above, page };
             println!("  {:>5} ms: page {view:?}, {most:?}", start.elapsed().as_millis());
