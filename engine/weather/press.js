@@ -150,24 +150,11 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
     for (let c = Math.floor((x - heap.x0) / field.S + 1e-6); heap.x0 + c * field.S < x + width - 1e-6; c++) if (c < 0 || c >= heap.n || heap.y - high(c) > y + 1e-6) return false;
     return true;
   }
-  // The boxes as the snow is drawn now. As it settles and melts it sinks a little in many pictures, and they sink with it until they are worked out again: were they gone for as much as a frame, a pointer that rests there would have to
-  // leave the hill first (runtime/things.js). Where hardly anything is left there is none.
   function fitting(hill) {
     if (hill.drawn === field.drawn) return hill.fits;
-    const { heap, boxes } = hill, grid = points(own.grid), fits = [];
+    const { heap, boxes } = hill, fits = box => within(heap, box, c => drawnOn(heap, c));
     hill.drawn = field.drawn;
-    if (!isDrawn(heap)) return hill.fits = null;
-    for (const box of boxes) {
-      const y = Math.max(box.y, Math.ceil((heap.y - lowest(heap, box)) / grid - 1e-6) * grid), bottom = fits.length ? fits[0].y : box.y + box.height;
-      if (bottom - y >= grid) fits.push(y === box.y && bottom === box.y + box.height ? box : { ...box, y, height: bottom - y });
-    }
-    return hill.fits = fits;
-  }
-  // How high the snow is drawn everywhere under that box (page pixels).
-  function lowest(heap, { x, width }) {
-    let least = Infinity;
-    for (let c = Math.floor((x - heap.x0) / field.S + 1e-6); heap.x0 + c * field.S < x + width - 1e-6; c++) least = Math.min(least, c < 0 || c >= heap.n ? 0 : drawnOn(heap, c));
-    return least;
+    return hill.fits = !isDrawn(heap) ? null : boxes.every(fits) ? boxes : boxes.filter(fits);
   }
   // Asked once in a frame, when all is drawn.
   function boxesOf(hill) {

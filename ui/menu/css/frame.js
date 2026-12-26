@@ -53,15 +53,15 @@ export default `
 & .page { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sheet); }
 & h1 { font-size: var(--text-title); font-weight: var(--heavy); line-height: 1.15; letter-spacing: -.01em; }
 & .head { flex: none; display: flex; align-items: center; gap: var(--space-3); min-height: var(--head-high); padding: 0 var(--side); }
-& .head .right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-3); }
+& .head .right { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-3); }
 /* (the frame with the living picture, which lies over it, has the same: maker/scene.css) */
 & .stage { position: relative; flex: none; height: var(--stage-high); background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage); }
 & .stage .little-place { position: absolute; inset: 0; }
 & .stage .head { position: relative; z-index: 2; pointer-events: none; color: var(--stage-ink); }
 & .stage .head > * { pointer-events: auto; }
-& .stage .head small { font-size: var(--text); }
-/* (large there; a long one is smaller, so that a button fits beside it: --long, in page.js) */
-& .stage h1 { font-size: min(var(--text-name), var(--name-room) / var(--long) / var(--letter)); line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; }
+& .stage .head small { flex: none; font-size: var(--text); }
+/* (large there; a long one is smaller, so that a button fits beside it: --long, in page.js. Between more of them it breaks) */
+& .stage h1 { min-width: 0; font-size: max(var(--text), min(var(--text-name), var(--name-room) / var(--long) / var(--letter))); line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
 /* (a move can bring a dark sky, and clouds: what is written on it has its own ground around the letters) */
 & .stage .head { text-shadow: var(--halo); }
 & .stage .head :is(.btn, .back) { text-shadow: none; }
@@ -71,7 +71,7 @@ export default `
 & .tabs [role="tab"] { position: relative; font-size: var(--text-head); color: var(--ink-2); }
 & .tabs [role="tab"].on { color: var(--ink); font-weight: var(--heavy); }
 & .aside { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-2); }
-& .back { display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
+& .back { flex: none; display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
 & .body { flex: 1; min-height: 0; padding: var(--space-4) var(--side) var(--space-5); }
 & .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
 /* (what goes on beyond the edge fades out there) */
@@ -103,9 +103,9 @@ export default `
 
 /* what the menu has to say: above a page, under its picture; in a narrow window above the side bar, too */
 & .notices, & .notes { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); }
-/* (under a head without the big picture: many of them scroll by themselves, and what the page is about keeps a height it can be scrolled in) */
-& .head ~ :is(.notices, .notes) { flex: 0 1 auto; }
-& .head ~ .body { min-height: var(--body-least); }
+/* (many of them, or a long one, scroll by themselves, and what the page is about keeps a height it can be scrolled in) */
+& :is(.head, .stage) ~ :is(.notices, .notes) { flex: 0 1 auto; }
+& :is(.head, .stage) ~ .body { min-height: var(--body-least); }
 & :is(.page, .above-editor) > :is(.notices, .notes) { padding-inline: var(--side); }
 & .notice, & .note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); padding: var(--space-2) var(--space-3); --fill: var(--field); }
 & :is(.notice, .note) > p { flex: 1 1 260px; min-width: 0; overflow-wrap: break-word; }
@@ -119,8 +119,9 @@ export default `
 & .pick > [class^="sign-"], & .head > [class^="sign-"] { display: inline-flex; flex: none; color: var(--ink-3); }
 & .head > [class^="sign-"] { color: inherit; }
 & .row .name { min-width: 0; overflow-wrap: anywhere; }
-/* one that was just deleted: its place, and Undo */
-& .row.gone { min-height: var(--row-high); justify-content: space-between; gap: var(--space-2); padding-inline: var(--space-3); color: var(--ink-3); }
+/* one that was just deleted: its place, and Undo, under the words where those would have no room beside it */
+& .row.gone { flex-wrap: wrap; min-height: var(--row-high); justify-content: space-between; gap: var(--space-0) var(--space-2); padding-inline: var(--space-3); color: var(--ink-3); }
+& .row.gone > .name { flex: 1 1 64px; }
 & .row.gone .undo { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-low); padding: 0 var(--space-2); --fill: var(--field); --under: var(--key-edge); color: var(--ink); font-weight: var(--bold); }
 
 /* an editor: over the side bar and the page, which stay where they are, unseen */

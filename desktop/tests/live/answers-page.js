@@ -2,7 +2,7 @@
 // how long a click on an entry of the companion list takes. It starts with the click and is over when the
 // companion's page is there, with its name and its picture, has been drawn, and the window takes the next click:
 // nothing holds the page up any more. It says so in the debug log:
-//   {"kind":"ready","ms":2100,"title":"Bit"}                the page that is open at the start, since the window began to load
+//   {"kind":"ready","ms":2100,"title":"Everyone"}           the page that is open at the start, since the window began to load
 //   {"kind":"answered","id":"bee","ms":480,"drawn":130}     drawn: when the page was there and drawn, before all else it did
 //   {"kind":"answered","id":"bee","ms":null,"why":"..."}    not within a minute
 (() => {
@@ -10,8 +10,9 @@
   const CALM = 1000;     // ms without being held up: what a click set off is over then
   const LIMIT = 60000;
   const { invoke } = window.__TAURI__.core, log = entry => invoke('debug_log', { entry }).catch(() => {});
-  const title = () => document.querySelector('.main h1')?.textContent ?? null;
-  const isThere = () => title() !== null && document.querySelector('.main .portrait canvas') !== null;
+  const title = () => document.querySelector('.page h1')?.textContent ?? null;
+  // (Everyone at the start, with their pictures in the list; and a companion's page, with it in its skins.)
+  const isUp = () => title() !== null && document.querySelector('.list canvas') !== null, isOpen = name => title() === name && document.querySelector('.page .choice canvas') !== null;
 
   let latest = 0;
   // Waits until `there()` and until the page is calm; `say` gets how long both took since `from`.
@@ -32,12 +33,12 @@
     })();
   }
 
-  settles(0, isThere, found => log({ kind: 'ready', ...found, title: title() }));
+  settles(0, isUp, found => log({ kind: 'ready', ...found, title: title() }));
   // (Before the menu hears of the click: its own work on it counts.)
   addEventListener('click', event => {
     const entry = event.target.closest?.('[data-focus^="roster:"]');
     if (!entry) return;
-    const from = performance.now(), name = entry.title;
-    settles(from, () => isThere() && title() === name, found => log({ kind: 'answered', id: entry.dataset.focus.slice('roster:'.length), ...found }));
+    const from = performance.now(), name = entry.querySelector('.name').title;
+    settles(from, () => isOpen(name), found => log({ kind: 'answered', id: entry.dataset.focus.slice('roster:'.length), ...found }));
   }, { capture: true });
 })();
