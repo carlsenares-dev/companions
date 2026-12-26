@@ -1870,7 +1870,7 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd' };
+const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd', persephone: 'Persephone' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
@@ -2098,7 +2098,7 @@ const STRIPS = [
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Two gods' big attacks (engine/fights.js: clashOfGods, abilities/godsclash.js), each pair both ways round: the second of a pair has fewer hits left and goes first.
-  ...['ares', 'zeus', 'poseidon', 'clawd'].flatMap((a, _, all) => all.filter(b => b !== a).map(b => [a, b])).map(([a, b]) => (
+  ...Object.keys(GODS).flatMap((a, _, all) => all.filter(b => b !== a).map(b => [a, b])).map(([a, b]) => (
     { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
       about: 'When two gods fight, neither is the stronger one. The one with fewer hits left lets its big attack loose first. Right before it lands the other one\'s goes straight through it, and on to the one that began. That one goes down on one knee.',
       rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],

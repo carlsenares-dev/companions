@@ -1,6 +1,6 @@
 // Queen of spring. One seed, a very long wait, then a flower big enough to swallow somebody whole.
-import { env, animate, clamp, easeOut, easeInOut, lerp, hash, Cancelled } from '../core.js';
-import { cast, setShape, handPoint, rigOf } from '../companion.js';
+import { env, animate, clamp, easeOut, easeInOut, lerp, hash, Cancelled, clockNow } from '../core.js';
+import { cast, setShape, handPoint, rigOf, drawCompanion } from '../companion.js';
 import { props } from '../stage.js';
 import { floorY, windowList } from '../world.js';
 import { fallDown } from '../travel.js';
@@ -8,6 +8,7 @@ import { duelOn } from '../duel.js';
 import { sprite, blit } from '../pixels.js';
 import { bloomOf, flowerPx } from './blossoms.js';
 import { flowerArt, unit } from './royalbloom.js';
+import { before, flies, clash } from './godsclash.js';
 
 const BITE = 6180, SPIT = 7410, END = 9680;
 const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
@@ -68,32 +69,59 @@ function gardener(me, dir, t) {
 
 // Each passenger stays anchored to the surface it will come back to. The jump and turn are put on
 // just before it is drawn, after the duel's own trembling and the little steps it takes backwards.
-function passenger(foe, i) {
+function passenger(target, i) {
+  let foe = target;
   const gen = foe.gen, duel = duelOn(), fighter = duel?.fighters.includes(foe);
   const saved = { eyes: foe.pose.eyes, armL: foe.pose.armL, armR: foe.pose.armR };
-  const last = {}, put = values => Object.assign(foe, Object.assign(last, values));
-  const o = { foe, i, delay: i * 83, pops: duel && !(duel.friendly && fighter),
-    get here() { return !o.gone && foe.gen === gen && !foe.held && foe.alpha >= 0.5 && cast.includes(foe); },
+  const last = {}, put = values => { Object.assign(last, values); Object.assign(foe, values); };
+  const o = { i, delay: i * 83,
+    get foe() { return foe; },
+    get here() { return !o.gone && target.gen === gen && !target.held && (target.alpha >= 0.5 || !!o.picture) && cast.includes(target); },
+    bite(strike) {
+      // The duel makes spectators and defeated enemies pop before the spit. Keep the look they
+      // had at the bite for the flight, only while the same run is waiting to bring them back.
+      if (o.here && duel && !(duel.friendly && fighter)) {
+        o.picture = { ...foe, pose: { ...foe.pose }, shape: { ...foe.shape }, hit: null, tint: null };
+      }
+      o.struck = true;
+      strike(target);
+    },
     restore(cut) {
       if (o.gone) return;
-      const up = foe.jump === last.jump ? foe.jump : 0, fall = cut && o.here && up > 0 && !fighter;
+      const up = foe.jump === last.jump ? foe.jump : 0, fall = cut && duel && o.here && up > 0 && !fighter;
       o.gone = true;
-      if (foe.gen !== gen || foe.held) return;
-      if (last.x !== undefined && last.x === foe.x) foe.x = o.home;
+      o.resetX();
+      if (foe !== target) return;
       for (const [k, value] of Object.entries({ rot: 0, jump: 0, sink: 0, rotAround: 'feet' })) if (foe[k] === last[k]) foe[k] = value;
+      if (foe.gen !== gen || foe.held) return;
       if (!duel || !o.struck) Object.assign(foe.pose, saved);
       if (fall) {
         Object.assign(foe, { anchor: null, y: foe.y - up });
         fallDown({ me: foe, n: gen }, { dropped: true }).catch(e => { if (!(e instanceof Cancelled)) console.error(e); });
       }
     },
+    // The sideways offset belongs only to the picture. Leaving it on would make follow()
+    // think the window had moved underneath the passenger at the next frame.
+    resetX() {
+      if (last.x !== undefined && foe.x === last.x) foe.x = o.home;
+      delete last.x;
+    },
     ride(t, now) {
       if (!o.here) { o.restore(false); return; }
+      if (o.picture && target.alpha < 0.5 && foe === target) {
+        if (target.sink === last.sink) target.sink = 0;
+        if (target.jump === last.jump) target.jump = 0;
+        foe = o.picture;
+      }
+      if (foe !== target) {
+        if (target.alpha >= 0.5 || t > 8900) { o.restore(false); return; }
+        foe.alpha = 1 - part(t, 8620, 8900);
+      }
       if (t < 2750) {
         if (t > 720) put({ rot: 0.065 * Math.sin(t / 24) });
         return;
       }
-      if (last.x === foe.x) foe.x = o.home;
+      o.resetX();
       o.home = foe.x;
       const { x, y, size, open, rise } = bloom(o, t);
       const flight = part(t, SPIT, SPIT + 980), hop = wave(t, SPIT + 980, SPIT + 1190);
@@ -101,7 +129,9 @@ function passenger(foe, i) {
       const happy = t > 4130 && t < 4850;
       if (!o.struck || !duel) Object.assign(foe.pose, { eyes: happy || t > 5100 ? 'closed' : 'wide', armL: happy ? 'side' : 'up', armR: happy ? 'side' : 'up' });
       const inside = t > 5120 && t < SPIT;
-      let feet = lerp(foe.y, Math.max(tall + 2 * foe.s, y - (28 - open * 23) * size), rise);
+      const seat = y - (t < 4880 ? 28 - open * 23 : 5 + 6 * (1 - open)) * size;
+      let feet = Math.max(Math.min(foe.y, tall + 2 * foe.s), Math.min(foe.y, seat));
+      if (t > 3600 + o.delay) feet = lerp(feet, seat, easeInOut(part(t, 3600 + o.delay, 4110 + o.delay)));
       if (t >= SPIT) {
         o.launch ??= { x, y: y - 11 * size };
         const toward = Math.sign(env.W / 2 - o.home) || 1, high = Math.max(tall + 6 * foe.s, env.H * 0.15);
@@ -147,7 +177,7 @@ function pollen(art, x, y, u, t) {
 }
 
 function flowers(me, list, art, dir) {
-  const colors = bloomOf(me), { ctx } = env, s = me.s;
+  const colors = bloomOf(me), s = me.s;
   const little = flowerPx('star', colors), pink = flowerPx('cup', colors);
   const scene = { owner: me, kind: 'queenbloom', t: 0, list,
     draw(now) {
@@ -155,6 +185,7 @@ function flowers(me, list, art, dir) {
       winter(me, dir, t);
       for (const o of list) o.ride(t, now);
       paint(t, false);
+      for (const o of list) if (o.here && o.picture === o.foe && t >= SPIT) drawCompanion(o.foe, now);
     },
     drawFront(now) {
       const t = scene.t;
@@ -178,8 +209,10 @@ function flowers(me, list, art, dir) {
           if (j && k > 0) blit((j + i) % 2 ? pink : little, foe.x + j * 5 * s, foe.y, Math.ceil(s * k), now, null);
         }
       }
+      for (const o of list) o.resetX();
     } };
   function paint(t, front) {
+    const { ctx } = env;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip();
     for (let i = list.length - 1; i >= 0; i--) {
       const o = list[i];
@@ -198,17 +231,13 @@ function flowers(me, list, art, dir) {
 async function ultra(g, targets, strike) {
   const me = g.me, dir = Math.sign(targets[0]?.x - me.x) || 1, art = flowerArt(me);
   const list = targets.filter(Boolean).map(passenger), scene = flowers(me, list, art, dir);
-  const pose = { ...me.pose }, { shape, target, view, face, rot, jump } = me;
+  const pose = { ...me.pose }, shape = { ...me.shape }, { target, view, face, rot, jump } = me;
   props.add(scene);
   try {
     await animate(END, g, k => {
       const t = scene.t = k * END;
       gardener(me, dir, t);
-      // A spectator vanishes as soon as the duel gets it back. Keep it until it lands.
-      for (const o of list) if (!o.struck && t >= (o.pops ? SPIT + 980 : BITE)) {
-        o.struck = true;
-        strike(o.foe);
-      }
+      for (const o of list) if (!o.struck && t >= BITE) o.bite(strike);
     });
   } finally {
     props.delete(scene);
@@ -219,4 +248,107 @@ async function ultra(g, targets, strike) {
   }
 }
 
-export default { label: 'Queen of spring', ultra };
+// In a duel of gods the central petal, thirty squares from the calyx, stops just short.
+function pointed(art, root, tip, tilt, size, open) {
+  const { ctx } = env, x = tip.x - 30 * size * Math.sin(tilt), y = tip.y + 30 * size * Math.cos(tilt);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip();
+  art.stem(x, y, root, size, 1);
+  art.head(x, y, size, tilt, open, 0, false);
+  art.head(x, y, size, tilt, open, 0, true);
+  ctx.restore();
+}
+
+// The head droops first, the stem folds after it. One last petal rocks down onto the victor.
+function wilts(me, art, root, tip, tilt, size, foe) {
+  const since = clockNow(), dir = Math.sign(tilt);
+  const wilt = { kind: 'wilt', owner: me, draw(now) {
+    const t = now - since, k = easeOut(part(t, 0, 470));
+    if (k === 1) return;
+    const head = { x: lerp(tip.x, root.x, k), y: lerp(tip.y, root.y, k * k) };
+    pointed(art, root, head, lerp(tilt, dir * Math.PI, k), size * (1 - k), 0.18 + 0.35 * k);
+  }, drawFront(now) {
+    const t = now - since, fall = part(t, 0, 840), fade = part(t, 1130, 1450);
+    if (fade === 1) { props.delete(wilt); return; }
+    const x = lerp(tip.x, foe.x, fall) + 6 * size * Math.sin(fall * 7), top = foe.bbox?.t ?? foe.y - foe.jump - height(foe);
+    art.petal(x, lerp(tip.y - 20 * size, top, fall * fall), size * 0.24 * (1 - fade), dir * (1.45 + 0.85 * Math.sin(13 * fall)));
+  } };
+  return wilt;
+}
+
+const LEAN = 4680;
+async function comes(g, foe, hold) {
+  const me = g.me, dir = Math.sign(foe.x - me.x) || 1, art = flowerArt(me), at = before(foe, me), u = unit();
+  const pose = { ...me.pose }, waitHere = dir * 2.67, o = { i: 0, delay: 0, foe: at };
+  const root = () => ({ x: clamp(at.x - dir * 24 * u, 3 * u, env.W - 3 * u), y: floorY() });
+  const size = () => Math.min(u * 0.9, Math.max(u * 0.38, at.y / 35));
+  const scene = { owner: me, kind: 'queenbloom', t: 0, draw() {
+    const t = scene.t, k = easeInOut(part(t, 4120, LEAN)), base = root();
+    winter(me, dir, t);
+    o.home = base.x;
+    const b = bloom(o, t);
+    if (b.size < 0.1) return;
+    const tilt = lerp(b.tilt, waitHere, k), s = lerp(b.size, size(), k);
+    const tip = { x: lerp(b.x + 30 * s * Math.sin(tilt), at.x, k), y: lerp(b.y - 30 * s * Math.cos(tilt), at.y, k) };
+    pointed(art, base, tip, tilt, s, lerp(b.open, 0.18, k));
+  }, drawFront() {
+    if (scene.t > 900 && scene.t < 2850) {
+      const q = handPoint(me, 'R'), k = easeInOut(part(scene.t, 1140, 1470));
+      art.seed(lerp(q.x, me.x + dir * 7 * me.s, k), lerp(q.y, me.y, k), me.s);
+    }
+  } };
+  props.add(scene);
+  try {
+    await animate(LEAN, g, k => gardener(me, dir, scene.t = k * LEAN));
+    await hold.until(g, () => ({ x: at.x, y: at.y }), () => {
+      props.delete(scene);
+      hold.leaves(wilts(me, art, root(), { x: at.x, y: at.y }, waitHere, size(), foe));
+    });
+    me.pose.eyes = 'wide';
+    await hold.struck(g);
+  } finally {
+    props.delete(scene);
+    art.release();
+    Object.assign(me.pose, pose);
+    me.rot = me.jump = 0;
+  }
+}
+
+// The flower in her hand becomes the very same bud, thrust out on a stem.
+async function through(g, from, foe, hit) {
+  const me = g.me, dir = Math.sign(foe.x - me.x) || 1, art = flowerArt(me), pose = { ...me.pose };
+  const hand = () => handPoint(me, 'R'), u = unit();
+  const bud = { kind: 'springBud', owner: me, head: null, charge: 0, draw() {
+    const q = hand(), at = bud.head;
+    if (!at) { art.seed(q.x, q.y, me.s * bud.charge); return; }
+    const { x, y, way, t } = at, size = Math.min(0.94 * u, Math.max(me.s * 0.25, at.far / 32));
+    const tilt = lerp(dir * Math.PI / 2, Math.atan2(way[0], -way[1]), part(t, 1, 1.25));
+    pointed(art, q, { x, y }, tilt, size, 0.04 + 0.44 * wave(t, 1, 2));
+  } };
+  props.add(bud);
+  try {
+    setShape(me, 'side', 'side', dir);
+    Object.assign(me.pose, { grip: 'none', eyes: 'wide' });
+    await animate(420, g, k => {
+      bud.charge = easeOut(k);
+      me.rot = -dir * 0.17 * k;
+      me.pose.armR = 2.5 * easeOut(k);
+    });
+    await from.comes(g);
+    await animate(110, g, k => { me.rot = dir * lerp(-0.17, 0.16, k); me.pose.armR = 2.5 - k; });
+    await flies(g, hand(), from, foe, at => { bud.head = at; }, hit);
+    props.delete(bud);
+    const { x, y } = bud.head;
+    const shower = { kind: 'pollen', owner: me, drawFront() { pollen(art, x, y, u * 0.5, BITE + shower.t); }, t: 0 };
+    from.leaves(shower);
+    await animate(510, g, k => { shower.t = 840 * k; me.rot = dir * 0.16 * (1 - k); me.pose.armR = 1.5 * (1 - k); });
+    props.delete(shower);
+  } finally {
+    props.delete(bud);
+    art.release();
+    Object.assign(me.pose, pose);
+    me.rot = 0;
+  }
+}
+
+export default { label: 'Queen of spring', ultra, meets: { lands: LEAN, clash }, comes, through };

@@ -70,7 +70,7 @@ export const unit = () => Math.min(env.H / 79, env.W / 95);
 export function flowerArt(me) {
   const b = bloomOf(me), winter = me.look.key === 'winterqueen', gold = me.look.key === 'golden';
   const base = winter ? '#5088CD' : gold ? '#EA8A20' : '#E22048';
-  const ink = { W: '#FFFFFF', G: '#FFF8AF', g: '#FFBD32', h: '#FFE494', w: b.I, p: mix('#FF9384', b.A, 0.6),
+  const ink = { W: '#FFFFFF', G: '#FFF8AF', g: '#FFBD32', h: '#FFE494', w: b.I, o: b.O, p: mix('#FF9384', b.A, 0.6),
     r: mix(base, b.A, 0.26), s: base, R: mix('#760F36', base, 0.45), B: mix('#430F35', base, 0.18),
     l: mix('#FFE992', b.V, 0.48), V: mix('#14705A', b.V, 0.7), v: mix('#07544C', b.v, 0.62), d: mix('#122C44', b.v, 0.24) };
   const pictures = new Map(), release = keeps(() => pictures.clear());
