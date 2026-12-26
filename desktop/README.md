@@ -669,6 +669,15 @@ view's program together, in MB, the average and the range:
 WebKit enlarges the canvas into a picture of the page in the screen's own pixels, about 50 MB either way; only one that is
 smoothed goes to the screen without that.
 
+**Over hours** the overlay's page on macOS grows for about two hours and then stays (a run of four hours at GitHub, before its events
+came as data: 85 MB after ten minutes, 153 after 130, 151 to 156 from then on); on Windows the same day showed no growth. Little of it
+is what the page keeps. The same day played quickly in a hidden WebKit view on macOS 26, one run each, with the memory of the page's
+process after WebKit had cleaned up: 117 to 120 MB after ten minutes, 160 after 240, and its canvases together, without the one that
+everything is drawn on, below 1 MB all that time.
+When everything of ours was let go after 80 minutes, 134 of 143 MB stayed: WebKit's own, which grew in step with the scripts it
+had compiled. In Chrome the page's JavaScript memory went from 8.4 to 11.4 MB in those hours, most of it compiled scripts too.
+What the app says to the page added 10 to 20 MB as long as each event was a script (`as_data` in `overlay/mod.rs`).
+
 Measured on a 13th-generation Core i5 laptop (one Full HD screen,
 release build): CPU in % of one core for the app and all its WebView2 processes together, the
 median of three 60 s runs, before this pacing and now.
@@ -1580,6 +1589,13 @@ Environment variables, all off by default:
   `{"kind":"everyone"}` comes once all of the start have been drawn. What is said as often as a frame comes is then
   left out (hit regions, where someone on their way is, single moves of the pointer), as with everyone on the screen
   that would cost more than what is measured. Without the switch nothing is timed.
+  With `log` each page also says once a minute what it keeps to draw with (`app/kept.js`), as `{"kind":"kept"}`: how many
+  canvases there are, their bytes (four a pixel), how many it has made since it began and how many things are on the
+  screen (`counts`), and which files made the canvases that are there (`canvases`; `page` is the one everything is drawn on).
+  Three of the engine's own aren't in it, made before the counting begins; each is as large as the last thing drawn with it.
+  `marker` is the age of a marker, in ms: each of these lines throws one small object away, and this is how long ago
+  the oldest was thrown away that the browser hasn't cleaned up yet. 0 says that all of them are cleaned up, not that nothing
+  else waits for it, nor that memory was given back.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
@@ -1845,7 +1861,9 @@ hundred; in the settings two companions are switched off for two others and back
 Show mes) and is quiet for the rest. The window that is there all day has a text of 60 lines, which the test's helper
 scrolls every ten seconds, in the quiet part too, without the pointer or the keyboard. A seed makes the day, so the same one can be played
 again. Once a minute it reads the memory and the processor time of the app with all its web views' processes, and in
-each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. At
+each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. On
+macOS it also says what the memory of the overlay's page is used for (the page's scripts, their compiled code, graphics),
+in the system's own names, and on both systems what that page says it keeps (`app/kept.js`). At
 GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
 time):
 
@@ -2177,7 +2195,8 @@ them to full screen and back, and prints how many places are on their bars and i
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it. `app/ball-log.js`: the same for the
   snowball (tested in `tests/ball-log.test.mjs`). `app/timing.js`: what each frame costs, for measurements (tested in
-  `tests/timing.test.mjs`).
+  `tests/timing.test.mjs`). `app/kept.js`: how many canvases the page has, who made them, and how long what it threw away stays (tested in
+  `tests/kept.test.mjs`).
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/regions.js`: the parts that take clicks as the app gets them (tested in `tests/regions.test.mjs`; the page with a thing
