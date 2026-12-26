@@ -43,7 +43,7 @@ function beside({ l, t, r, b }, h) {
 const ways = new WeakMap(), START = { on: null, from: null, past: NONE };
 // The windows it belongs behind, and those of them it is in front of all the same, for a big attack. me.behind is what is left: where it is drawn cut off.
 const under = new WeakMap(), above = new WeakMap();
-const belongs = me => under.get(me) ?? NONE;
+const belongs = me => under.get(me) ?? me.behind ?? NONE;   // (a snowball or a snowman, which is no companion, says itself what it is behind)
 
 // Whether its feet are on a surface that it only moves along (a hop's goal is me.along from its beginning). It comes in and goes off
 // along the floor from beyond its ends.
@@ -89,8 +89,9 @@ export function lookBehind() {
     let host = hostOf(me);
     for (let n = cast.length; n > 0 && host && hostOf(host); n--) host = hostOf(host);
     if (host) under.set(me, belongs(host));
-    const ids = belongs(me), front = big?.includes(host ?? me) ? ids : (above.get(me) ?? NONE).filter(id => ids.includes(id) && holes([id]).some(h => meet(h, withAll(me))));
-    above.set(me, front);
+    const ids = belongs(me), was = above.get(me) ?? NONE;
+    const front = big?.includes(host ?? me) ? ids : was.length ? was.filter(id => ids.includes(id) && holes([id]).some(h => meet(h, withAll(me)))) : NONE;
+    if (front !== was) above.set(me, front);
     me.behind = front.length ? ids.filter(id => !front.includes(id)) : ids;
     if (!host) continue;
     // Let go of, it is on its way from where that one is.
