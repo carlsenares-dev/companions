@@ -15,7 +15,7 @@ export function moves(place, does) {
   const { id } = place, { runtime } = does, me = runtime.inspect.all[id];
   if (!runtime.isReady(id)) return loading(place, does);
   const at = { place, does, me }, { groups, lines } = withOwn(at, movesOf(runtime, me, does.host.rows(me)));
-  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('stillActions') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
+  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('one.still') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
 }
 
 // A host can bring what a companion does only when it's asked for: that is now.
@@ -25,7 +25,7 @@ function loading(place, does) {
     Object.assign(now, { isAsked: true, hasFailed: false });
     does.runtime.ready([id]).catch(error => { console.error(error); now.hasFailed = true; does.redraw(); });     // (that it's here the runtime says itself)
   }
-  if (!now.hasFailed) return h('p', { key: 'loading', class: 'loading', role: 'status' }, t('loadingMoves'));
+  if (!now.hasFailed) return h('p', { key: 'loading', class: 'loading', role: 'status' }, t('loading'));
   return note({ key: 'failed', text: t('moves.failed'), buttons: [{ focus: 'moves:again', text: t('tryAgain'), does: () => { now.isAsked = false; does.redraw(); } }] });
 }
 
