@@ -1598,6 +1598,8 @@ mod full_screen;
 #[cfg(test)]
 mod pictures_drawn;
 #[cfg(test)]
+mod stage_slide;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod zoomed;
