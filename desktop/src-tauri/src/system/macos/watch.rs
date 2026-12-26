@@ -312,7 +312,7 @@ mod tests {
 
     /// One window, with what lies over it.
     fn seen(window: Rect, over: &[Rect]) -> Snapshot {
-        let window = AppWindow { id: 1, pid: 100, owner: String::new(), class: String::new(), bounds: window, z: 1 };
+        let window = AppWindow { id: 1, pid: 100, owner: String::new(), class: String::new(), bounds: window, z: 1, in_parts: None };
         Snapshot { windows: vec![window], over: over.to_vec(), ..Snapshot::default() }
     }
 

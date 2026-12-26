@@ -141,11 +141,12 @@ windows.forEach(win => {
     win.style.left = l0 + 'px'; win.style.top = t0 + 'px';
     win.style.zIndex = raise();
     bar.setPointerCapture(e.pointerId);
+    win.dataset.dragged = '';                                // (world.js tells the companions on it how it goes)
     const move = ev => {
       win.style.left = clamp(l0 + ev.clientX - sx, -r.width + 80, env.W - 80) + 'px';
       win.style.top = clamp(t0 + ev.clientY - sy, 7 * env.MAX_S, env.H - 40) + 'px';
     };
-    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    const up = () => { delete win.dataset.dragged; bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
     on(bar, 'pointermove', move);
     on(bar, 'pointerup', up);
     on(bar, 'pointercancel', up);

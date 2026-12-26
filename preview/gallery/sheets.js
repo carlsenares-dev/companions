@@ -14,13 +14,13 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, holdIdle, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
-import { travelTo, arrive, fallDown, generalWay } from '../../engine/travel.js';
+import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
@@ -44,10 +44,8 @@ import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyl
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
 import wrath from '../../engine/abilities/wrath.js';
-import ultracode from '../../engine/abilities/ultracode.js';
-import whitehorses from '../../engine/abilities/whitehorses.js';
-import skybreak from '../../engine/abilities/skybreak.js';
 import { effective } from '../../runtime/own.js';
+import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
 import { sweethearts } from '../../engine/abilities/sweethearts.js';
 import { visit } from '../../engine/abilities/gatherflowers.js';
@@ -229,11 +227,13 @@ import { tapped } from '../../engine/abilities/oldonetap.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
 
-// An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
+// An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld; or a window that is dragged: dragTo).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
-let shelf = null, whole = false;
-const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(whole && { home: null }) }), colorAt: () => PAPER };
+let shelf = null, dragged = null, whole = false;
+const onDragged = ({ l, t, r, b }) => ({ occluders: [dragged], surfaces: [{ id: 'dragged:top', ownerId: 'dragged', kind: 'edge', x1: l, x2: r, y: t }],
+  undersides: [{ id: 'dragged:under', ownerId: 'dragged', x1: l, x2: r, y: b, room: floorY() - b }] });
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(dragged && onDragged(dragged)), ...(whole && { home: null }) }), colorAt: () => PAPER };
 initWorld(emptyDesk);
 env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
@@ -1617,12 +1617,28 @@ function makeWorld(strip, design = null) {
   env.S = S; env.W = strip.w * S + (whole ? 0 : 200 * S); env.H = strip.h * S;   // the sandcastle stays outside the picture
   const [a, b, rise] = SHELF.map(v => v * k * S);
   shelf = design && strip.hangs?.(design) ? { id: 'shelf', ownerId: null, x1: a, x2: b, y: floorY() - rise, room: rise } : null;
-  refreshWorld();
+  dragged = null;
+  if (strip.drags) dragTo(strip, 0); else refreshWorld();
   const blocks = (strip.blocks || []).map(([x1, x2, rise], i) => ({
     x1: x1 * S, x2: x2 * S, rise: rise * S,
     ledge: { id: `block${i}`, ownerId: null, kind: 'edge', weight: 1, geom: () => ({ x1: x1 * S, x2: x2 * S, y: floorY() - rise * S }) },
   }));
   return { S, k, w: strip.w * S, h: strip.h * S, sky: strip.sky, blocks, floor: FLOOR, shelf };
+}
+
+// A window that a person drags (`drags` in a strip): from and to, and how high its top and its bottom are above the floor, at first, and
+// how far to the side it is after so many ms (`way`). What becomes of who is on it is up to the runtime (runtime/shake.js), whose
+// runs and settling are only this much here.
+const LIFE = 5;                  // a desktop is so many times as wide as such a picture, and windows are dragged so much further there
+function dragTo({ drags: { window: [x1, x2, top, bottom], way } }, ms) {
+  const { S } = env, x = way(ms) * S;
+  dragged = { id: 'dragged', z: 5, l: x1 * S + x, t: floorY() - top * S, r: x2 * S + x, b: floorY() - bottom * S, look: { at: clock.now(), x: x * LIFE, y: 0, w: null, h: null } };
+  refreshWorld();
+}
+function shakes(failed) {
+  const run = (c, action, { settling }) => { const g = startRun(c); tick(g).then(() => { settling(); return action(g); }).catch(e => { if (!(e instanceof Cancelled)) failed(e); }); };
+  const settle = c => { Object.assign(c, { moving: false, dest: null, along: null, sleeping: false, bob: 0, alpha: 1 }); resetPose(c); setShape(c, 'normal'); snapShape(c); };
+  return createShake({ run, settle, here: () => true, mates: () => [], stood: () => null });
 }
 
 // A strip's world made k times bigger (in companion pixels) for a big companion, drawn with
@@ -1640,6 +1656,11 @@ function drawWorld(ctx, world) {
     const top = floorY() - b.rise;
     ctx.fillStyle = BLOCK; ctx.fillRect(b.x1, top, b.x2 - b.x1, b.rise);
     ctx.fillStyle = BLOCK_TOP; ctx.fillRect(b.x1, top, b.x2 - b.x1, 2 * world.S);
+  }
+  if (dragged) {
+    const { l, t, r, b } = dragged;
+    ctx.fillStyle = BLOCK; ctx.fillRect(l, t, r - l, b - t);
+    ctx.fillStyle = BLOCK_TOP; ctx.fillRect(l, t, r - l, 2 * world.S);
   }
   const q = world.shelf;
   if (q) { ctx.fillStyle = BLOCK; ctx.fillRect(q.x1, q.y - 3 * world.S, q.x2 - q.x1, 3 * world.S); ctx.fillStyle = BLOCK_TOP; ctx.fillRect(q.x1, q.y - world.S, q.x2 - q.x1, world.S); }
@@ -1660,7 +1681,7 @@ async function play(strip, row, onFrame) {
   const me = makeCompanion(row.design, world.S);
   row.setup?.(me);
   const putDown = (c, [ledgeName, at]) => {
-    const ledge = ledgeName === 'floor' ? FLOOR : world.blocks[ledgeName].ledge;
+    const ledge = ledgeName === 'floor' ? FLOOR : world.blocks[ledgeName]?.ledge ?? discoverLedges().find(l => l.id === ledgeName);
     arrive(c, { ledge, dx: at * world.S - ledge.geom().x1, rest: 'stand' });
     snapShape(c);
   };
@@ -1674,10 +1695,13 @@ async function play(strip, row, onFrame) {
     try { await strip.run(g, world, others.map(startRun)); } catch (e) { if (!(e instanceof Cancelled)) failed = e; }
     done = true;
   })();
+  const shake = strip.drags && shakes(e => { failed = e; });
   const draw = ctx => {
+    const letUp = shake?.braces();
     env.ctx = ctx; drawWorld(ctx, world); drawStage(clock.now());
     for (const c of everyone) drawCompanion(c, clock.now());
     drawStageFront(clock.now()); fx.draw(clock.now());
+    letUp?.();
   };
   const t0 = clock.now();
   let doneAt = null;
@@ -1688,9 +1712,10 @@ async function play(strip, row, onFrame) {
     if (failed) throw new Error(`${strip.id}, ${row.label}: ${failed.message}`);
     if (done && doneAt === null) doneAt = elapsed;
     const end = strip.ms ?? (doneAt !== null ? doneAt + TAIL : Infinity);
-    if (elapsed >= end) { for (const c of everyone) c.gen++; await clock.step(FRAME); return end; }
+    if (elapsed >= end) { for (const c of everyone) c.gen++; await clock.step(FRAME); dragged = null; return end; }
     if (elapsed > (strip.longest ?? LONGEST)) throw new Error(`${strip.id}, ${row.label}: still running after ${(strip.longest ?? LONGEST) / 1000} s`);
     await clock.step(FRAME);
+    if (shake) { dragTo(strip, clock.now() - t0); shake.step(); for (const c of everyone) fallOn(c, clock.now()); }
     for (const c of everyone) {
       morph(c, clock.now());
       if (c.anchor && !c.moving) { const pt = spotPoint(c, c.anchor); if (pt) { c.x = pt.x; c.y = pt.y; } }
@@ -1794,8 +1819,11 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
+// A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
+const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
+const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
+  run: async (g, w) => { const { me } = g; if (me.stripRest === 'hang') { arrive(me, hangSpot(me, { near: me })); snapShape(me); } await wait(60000, g); } };
 const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2, 26, 40]] };
 
 const STRIPS = [
@@ -1913,6 +1941,11 @@ const STRIPS = [
     cast: ['clawd', 'cat', 'zeus', 'ghost', 'docker', 'snail', 'snowman', 'spider', 'almost', 'bit'], rows: ds => hitRows(Object.keys(ds).map(id => [id]))(ds),
     about: 'What falls off a window comes down on it: a heap up to its eyes. It waits in there, only its eyes moving, then it digs itself out with a jump, the heap falls apart, and it shakes itself.',
     run: async (g, w) => { hitAs(g.me, g.me.stripRest, w); await wait(60, g); await hitBy(g); } },
+  { ...JERKED, id: 'shaken-off', title: 'Shaken off a window',
+    about: 'A window that is dragged too quickly: they hold on, leaning back with their arms out. Jerked to and fro it throws them off: they turn over in the air, come down, and shake their heads.' },
+  { ...JERKED, id: 'shaken-off-ways', title: 'Shaken off, each in its own way', ms: 3600, cast: ['bit', 'snail', 'snake', 'cthulhu', 'zeus', 'bat', 'ghost'],
+    rows: ds => ['bit', 'snail', 'snake', 'cthulhu', 'zeus', 'bat', 'ghost'].map(id => ({ design: ds[id], label: id === 'bat' ? `${ds[id].name}\nhanging` : ds[id].name, setup: me => { me.stripRest = id === 'bat' ? 'hang' : ''; } })),
+    about: 'Who has no arms leans lower. Who hangs there holds on by the feet, and comes down upright. One that floats isn\'t thrown: it is carried off a little, hovers, and goes back to its place.' },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },
@@ -1985,34 +2018,10 @@ const STRIPS = [
     run: (g, w, [foe]) => fights.attackOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) },
   // Ares's wrath (abilities/wrath.js), what he unleashes when he's losing a fight: on his opponent, and on everyone.
   { ...DUEL, id: 'wrath', title: 'Wrath of Ares', S: 2, w: 170, h: 90, start: ['floor', 70], cast: ['ares', 'terminal', 'clawd', 'duck'],
-    about: 'When Ares is losing a fight he unleashes his wrath: he gathers his power, rises into a storm of ash and fire, and his war god form towers up in the clouds and hurls its burning spear straight up into them. It comes back as tall as the sky, down on his opponent, or now and then one on everyone on screen, and the ground burns and breaks. Then he floats back down.',
+    about: 'When Ares is losing a fight he unleashes his wrath: he gathers his power, rises into a storm of ash and fire, and his war god form towers up in the clouds and hurls a burning spear at his opponent, or now and then at everyone on screen. Then he floats back down.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.ares, label: 'Ares\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
-  { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
-    about: 'It types one word, and presses Enter. Up it goes in all colors, puts its sunglasses on, and there are a hundred little ones round it, ring after ring. They salute, and then they all come down on its opponent, or now and then on everyone on screen. Done, and ticked off. One of them is late.',
-    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
-      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
-    run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
-  { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
-    about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
-    rows: ds => [{ design: ds.poseidon, label: 'Poseidon\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
-      { design: ds.poseidon, label: 'Poseidon\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Zeus's last resort (abilities/skybreak.js): on his opponent, and on everyone.
-  { ...DUEL, id: 'skybreak', title: 'Skybreaker', S: 2, w: 170, h: 90, whole: true, start: ['floor', 70], cast: ['zeus', 'terminal', 'clawd', 'duck'],
-    about: 'When Zeus is losing a fight he breaks the sky: he hurls his thunderbolt up, it sticks there, and cracks run out from it to above his opponent, or now and then above everyone on screen. He turns away and strokes his beard, and behind him the sky breaks open from top to bottom in the shape of a thunderbolt, with Olympus behind it. Then it closes, and his thunderbolt drops back into his hand.',
-    rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
-      { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Two gods' big attacks crash into each other (engine/fights.js: clashOfGods, abilities/godsclash.js), and how it ends: the first of a pair has more hits left.
-  ...[['ares', 'zeus'], ['zeus', 'poseidon'], ['poseidon', 'ares'], ['ares', 'clawd'], ['clawd', 'zeus'], ['clawd', 'poseidon']].map(([a, b]) => (
-    { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
-      about: 'When two gods fight, neither is the stronger one. Before it is decided both let their big attacks loose at the same time, and these crash into each other. Both are thrown back and land on their feet. Whoever has taken fewer hits has won, and the other goes down on one knee.',
-      rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],
-      run: (g, w, [foe]) => fights.clashOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) })),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',

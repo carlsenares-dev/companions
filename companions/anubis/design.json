@@ -167,7 +167,7 @@
     "sleep": "shrinenap",
     "idle": ["weighheart", "soulguide", "templeguard"]
   },
-  "fight": { "god": true, "tempo": 0.7 },
+  "fight": { "tempo": 0.7 },
   "outfits": ["head"],
   "skins": {
     "gold": {
