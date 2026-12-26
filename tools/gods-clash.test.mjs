@@ -204,6 +204,29 @@ general('a blow that would beat one of them, a last stand and the end of the tim
   assert.ok(blows > 0, 'at least one of them would have been beaten by the blow before it');
 });
 
+general('one is picked up while the other is high up in the air: that one comes down, and is nowhere else from one frame to the next', async () => {
+  for (const [a, b] of [['ares', 'zeus'], ['clawd', 'poseidon']]) await meet(a, b, {}, async ({ world, A, D }) => {
+    await world.until(() => A.jump > 60 && A.s === 4);
+    const from = A.y - A.jump, ground = A.y, ways = [];
+    let last = from, drop = null;
+    for (let i = 0; !drop && i < 60; i++) try { drop = world.pickUp(b); } catch { await world.frame(); }
+    for (const until = world.now + 4000; world.now < until;) { await world.frame(); ways.push(Math.abs(A.y - A.jump - last)); last = A.y - A.jump; }
+    drop();
+    assert.deepEqual([D.result, last], [{ off: true }, ground], `${a}: down on the ground`);
+    assert.ok(Math.max(...ways) < 45, `${a}: ${Math.round(Math.max(...ways))} pixels in one frame, of ${Math.round(ground - from)}`);
+    await world.until(() => !duelOn() && A.idle, 30000);
+  });
+});
+
+general('the app closes in the middle of it: nothing goes on waiting', async () => {
+  for (const at of [500, 4000, 6000]) await meet('ares', 'zeus', {}, async ({ world, A, B, close }) => {
+    await world.play(at);
+    const over = Promise.all([A.running, B.running]).then(() => 'over', () => 'over');
+    await close();
+    assert.equal(await Promise.race([over, new Promise(r => { setTimeout(r, 500, 'still waits'); })]), 'over', `closed after ${at} ms`);
+  });
+});
+
 general('by itself it is only the crash and how it ends', async () => {
   const world = await live(['zeus', 'poseidon'], { size: 4, seed: 'alone' });
   try {

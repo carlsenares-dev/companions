@@ -82,7 +82,9 @@ export const LOOK = {
   filter: ['all', 'on'],
   density: ['comfortable', 'compact'],
   columns: ['2', '1'],
-  // (of ui/menu/: a companion's moves as tiles or in groups, and the plain colors as dots or as pictures)
+  // (of ui/menu/: its color, whose lists are in ui/menu/css/look.js; a companion's moves as tiles or in groups, and the plain colors as dots
+  // or as pictures)
+  color: ['sky', 'lilac', 'mint', 'rose', 'peach'],
   moves: ['tiles', 'groups'],
   dots: ['dots', 'pictures'],
 };

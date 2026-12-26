@@ -10,22 +10,22 @@ const { makeCompanion } = await import('../engine/companion.js');
 const { discoverLedges } = await import('../engine/world.js');
 const { SNOW_WEATHER: { colors } } = await import('../engine/weather/snow.js');
 
-// Whose color it is. (A heap comes as a picture; a chunk and the snow on somebody are the only things with a shaded pixel of their own; what is drawn from flakes.js
+// Whose color it is. (A heap comes as a picture, the only one that is made pixel by pixel, and the row in front of their feet is cut out of the same; a chunk and the snow on somebody are the only things with a shaded pixel of their own; what is drawn from flakes.js
 // is a flake.)
 const THINGS = { '#010101': 'sky window', '#020202': 'chair', '#030303': 'bubble', '#040404': 'effect', [design('bit').body.palette.B]: 'companion',
   [design('duck').body.palette.Y]: 'baby', [colors.shade]: 'clumps' };
 const context = Object.getPrototypeOf(new PaintedCanvas().getContext('2d'));
 const START = Date.UTC(2026, 11, 22, 12);
-let wall = START, live = null, order = [];
+let wall = START, live = null, order = [], snow = new Set();
 beforeEach(() => {
-  wall = START; order = [];
+  wall = START; order = []; snow = new Set();
   mock.method(Date, 'now', () => wall);
   const { fillRect, drawImage } = context, from = file => new Error().stack.includes(file), on = ctx => live && ctx === live.canvas.ctx;
   const seen = what => { if (what && order.at(-1) !== what) order.push(what); };
   mock.method(context, 'fillRect', function (...box) { if (on(this)) seen(this.fillStyle === colors.under && from('/flakes.js') ? 'flakes' : this.fillStyle === colors.shade && from('/caps.js') ? 'cap' : THINGS[this.fillStyle]); fillRect.apply(this, box); });
+  mock.method(context, 'putImageData', function () { snow.add(this); });
   mock.method(context, 'drawImage', function (canvas, ...box) {
-    const [, row] = box, snow = canvas.getContext('2d').colors.has(colors.body);
-    if (on(this) && snow) seen(row === 0 ? 'heaps' : 'feet'); // (all of a heap's picture, or only the lowest rows of it)
+    if (on(this) && snow.has(canvas.getContext('2d'))) seen(from('drawFeetRow') ? 'feet' : 'heaps');
     else if (on(this)) for (const color of canvas.getContext('2d').colors) seen(THINGS[color]);
     drawImage.call(this, canvas, ...box);
   });

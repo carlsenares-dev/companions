@@ -247,6 +247,7 @@ test('the script has no weather, and something in its place with all the runtime
     things: ['createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
     strike: ['createStrikes', [all], [['hittable', me], ['reacts', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
     'over-top': ['createOverTop', [], [['watch'], ['remember', {}], ['placeOn', {}], ['level', { anchor: { ledge: { geom: () => ({ y: 5 }) } } }, 7]]],
+    shake: ['createShake', [{ run() {}, settle() {}, here: () => false, mates: () => [] }], [['see'], ['step'], ['carries', 'window'], ['clear', {}], ['clear']]],
     work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
   };
   // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)

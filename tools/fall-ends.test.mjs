@@ -290,6 +290,18 @@ for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
   }));
 }
 
+// A host that knows where the bar is in every picture says so (desktop/app/slide.js).
+const inStep = world => ({ ...world, surfaces: world.surfaces.map(g => ({ ...g, inStep: true })) });
+for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
+  test(`a bar that is where it will be in every picture, seen from ${on}: right on it, not after it`, () => onIt(on, async ({ me, put, step }) => {
+    const off = on === 'dock:icon:top' ? ICON : 0, up = on === 'floor', way = up ? [790, 775, 760, 748, 741, 740] : [743, 752, 765, 778, 788];
+    const { gen } = me;
+    for (const t of way) { put(inStep(withIcon(t))); await step(); assert.equal(me.y, t + off, `the bar at ${t}`); }
+    put(withIcon(up ? 740 : null)); await step(20);
+    assert.deepEqual([me.x, me.y, me.anchor.ledge.id, me.gen], [600, up ? 740 : FLOOR_Y, up ? 'dock:top' : 'floor', gen]);
+  }));
+}
+
 test('an icon that never goes away in between keeps who sits on it', () => onIt('dock:icon:top', async ({ me, show }) => {
   await show([752, 762, 762, 752, 740].map(t => withIcon(t)));
   assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, 740 + ICON, 'dock:icon:top']);
