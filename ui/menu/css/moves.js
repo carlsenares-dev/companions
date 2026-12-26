@@ -4,7 +4,8 @@ export default `
 & .loading { color: var(--ink-3); }
 & .note + :is(.moves-tiles, .groups) { margin-top: var(--space-4); }
 /* (its Activity: under the tabs where there is no room beside them, and then not on their line) */
-& .aside { margin-block: max(2px, calc((var(--tabs-high) - var(--control-high)) / 2)); }
+& .aside { max-width: 100%; margin-block: max(2px, calc((var(--tabs-high) - var(--control-high)) / 2)); }
+& .aside > .value { white-space: normal; text-align: start; }              /* (and on a phone a long one gets a second line) */
 
 /* as tiles: a still picture of that very move, and its name */
 & .moves-tiles { --w: var(--move-wide); --new: var(--new-wide); --between: var(--space-2); display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }

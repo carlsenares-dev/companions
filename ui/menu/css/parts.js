@@ -86,8 +86,8 @@ export default `
 & .line + .line, & .line + .grouprow, & .grouprow + .line { border-top: 1px solid var(--rule); }
 & .line > .name { min-width: 0; padding: var(--space-1) 0; line-height: 1.25; }
 /* (where there isn't room for both, the name breaks first, down to its longest word, and only then the text of the button) */
-& .line:has(> :is(.btn, .value)) > .name { min-width: min-content; flex-shrink: 100; }
-& .line > :is(.btn, .value) { flex: 0 1 auto; white-space: normal; text-align: start; }
+& .line:has(> :is(.btn, .value)) > .name { min-width: min-content; flex-shrink: 99999; }
+& .line > :is(.btn, .value) { flex: 0 1 auto; padding-block: var(--space-0); white-space: normal; text-align: start; }
 & .line.inner { margin-inline-start: var(--indent); min-height: var(--line-low); }
 & .way { width: 100%; padding: var(--space-2) 0; text-align: start; }
 & .way small { display: block; margin-top: var(--space-0); color: var(--ink-3); }

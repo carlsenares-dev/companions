@@ -1,4 +1,4 @@
-// new-frame: 111 checks, on the preview
+// new-frame: 113 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -469,6 +469,10 @@ await part('every size', async () => {
       if (!(me.focus() === key && me.seen(me.one('.list')))) wrong.push(`back from ${key}: the keyboard is on ${me.focus()}`);
     }
     check(`at ${width}: every page fits${narrow ? ', and Back leads to where one came from' : ''}`, wrong, !wrong.length);
+    if (!narrow) {
+      const over = me.all('.list .item').map(item => { const words = item.ownerDocument.createRange(); item.style.fontSize = '30px'; words.selectNodeContents(item.querySelector('span:not(.ic)')); return Math.round(words.getBoundingClientRect().right - item.getBoundingClientRect().right); });
+      check(`at ${width}: with letters twice as large no word goes over the edge of its row in the side bar`, over, over.length > 3 && over.every(far => far <= 0));
+    }
     me.close();
   }
 });

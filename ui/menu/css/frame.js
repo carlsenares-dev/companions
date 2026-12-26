@@ -19,6 +19,7 @@ export default `
 & .list { display: flex; flex-direction: column; min-height: 0; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
 & .item, & .row { flex: none; display: flex; align-items: center; }
 & .item { gap: var(--space-2); min-height: var(--item-high); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
+& .item > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }           /* (only a word that is longer than the row breaks: with large letters) */
 & .item small { flex: none; margin-inline-start: auto; white-space: nowrap; color: var(--ink-2); font-weight: var(--bold); }
 & .item:hover, & .row:hover { --fill: var(--hover-on-ground); }
 & .list h2 { flex: none; padding: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-3); font-size: var(--text-small); }

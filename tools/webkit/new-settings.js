@@ -136,7 +136,7 @@ async function dress(me, { apps = 30, long = false } = {}) {
     computer: () => [{ key: 'login', label: say('Open at login'), icon: 'file', on: made.login, set: to => { made.login = to; } }, { key: 'never', label: say('Not here'), on: false, off: 'Not on this computer', set() {} }],
     walk: () => [{ key: 'access', element }, { key: 'inside', label: say('Inside other apps'), hint: say('A few words'), on: true, set() {}, rows: () => [{ key: 'by', label: say('More of it'), on: false, set() {} }] },
       { key: 'apps', label: say('Choose apps'), says: long ? LONG : `Not in ${[...off].join()}`, rows: () => Array.from({ length: apps }, (_, i) => app(i)) }, { key: 'shut', label: say('Shut'), says: 'None', off: 'Not allowed yet', rows: () => [app(99)] }],
-    about: () => [{ key: 'ask', label: say('Ask'), text: 'Ask', go: async () => `${LONG}. ${LONG}.` }, { key: 'licenses', label: say('Licenses'), text: 'Open', off: 'Not here', go() {} }],
+    about: () => [{ key: 'ask', label: say('Ask'), text: long ? 'Look for a newer one now' : 'Ask', go: async () => `${LONG}. ${LONG}.` }, { key: 'licenses', label: say('Licenses'), text: 'Open', off: 'Not here', go() {} }],
   };
   PAGES.settings = (place, does) => { does.host.settings = settings; return was(place, does); };
   me.panel.refresh(); await pause(60);
@@ -203,6 +203,8 @@ await part('every size', async () => {
         }
         for (const line of me.all('.body .line, .body .grouprow')) {
           const parts = [...line.children].map(node => box(node)).filter(([, , wide]) => wide);
+          const [from, , wide] = box(line);
+          if (parts.some(([left, , w]) => left < from - 1 || left + w > from + wide + 1)) wrong.push(`${how}: ${line.dataset.section ?? line.dataset.line} goes over the end of its row`);
           for (let i = 1; i < parts.length; i++) { const [a, b] = [parts[i - 1], parts[i]]; if (a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.section ?? line.dataset.line}, two parts lie over each other`); }
         }
       };

@@ -107,7 +107,7 @@ for (const natural of [false, true]) test(`Stop snow in the menu reaches both ov
   for (const win of [settings, ...overlays]) await win.evaluate(`Date.now = () => ${wall}`);
   const started = natural ? 0 : wall - 1000;
   await settings.evaluate(`__companions.runtime.setOptions({ weather: { kind: 'snow', often: 'often', started: ${started} } })`);
-  await settings.evaluate(`document.querySelector('[data-focus="appentry"]').click()`);
+  await settings.evaluate(`document.querySelector('[data-focus="everyone"]').click()`);
   const button = `document.querySelector('[data-focus="weather.stop"]')`;
   await settings.until(`!!${button}`, 'Stop snow is on the page');
   for (const win of overlays) await level(win, 'active');
