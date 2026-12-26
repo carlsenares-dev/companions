@@ -364,6 +364,11 @@ test('a menu whose Undo has a list hears of a coloring that is discarded, and ta
   // What was colored since stays, and so does one that was taken back beside its place.
   list = [{ ...nova, id: 'my-2', source: { front: ['AB'] } }];
   assert.deepEqual([await history.redo(), ids()], [null, ['my-2']]);
+  // (Another name is something newer, too.)
+  await discard('my-2');
+  await history.undo();
+  list = [{ ...nova, id: 'my-2', name: 'Vega' }];
+  assert.deepEqual([await history.redo(), ids(), m.menu.colored('my-2')], [null, ['my-2'], { name: 'Vega', source: nova.source }]);
   await discard('my-2');
   button('my-2', 'undo:draft:my-2').does();
   await tick();

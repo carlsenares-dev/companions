@@ -83,6 +83,22 @@ test('nothing changed is no change, also at a slider that was pulled and put bac
   assert.equal(await history.undo(), null);
 });
 
+test('whoever wants to know hears of each change once, of a whole pull too, and not of what is taken back', async () => {
+  const saved = { skin: 'original', size: 5 };
+  let heard = 0;
+  const history = createHistory({ changed: () => { heard++; } });
+  const set = (key, value, pull = null) => history.change(key, { read: () => saved[key], write: next => { saved[key] = next; }, pull }, () => { saved[key] = value; });
+  set('skin', 'original');
+  assert.equal(heard, 0, 'nothing changed is no change');
+  set('skin', 'gold');
+  for (const size of [6, 7, 8]) set('size', size, 'size');
+  assert.equal(heard, 2);
+  history.add({ name: 'Pip', back: () => true, again: () => true, untouched: () => true });
+  assert.equal(heard, 3, 'also of one that a host has answered');
+  await history.undo(); await history.undo(); await history.redo();
+  assert.equal(heard, 3);
+});
+
 test('one that somebody else has to do waits for the answer, and one that is refused can be tried again', async () => {
   const history = createHistory();
   let on = true, says = {};

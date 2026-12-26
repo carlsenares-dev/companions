@@ -5,10 +5,10 @@
 import { companionName } from '/ui/content.js';
 import { STRINGS } from '/ui/strings.js';
 
-// Where the same thing is in today's menu and in the new one: the menu itself, its page, and whatever scrolls in it.
+// Where the same thing is in the new menu and in the one before: the menu itself, its page, and whatever scrolls in it.
 // (As preview/menu-here.js has it, but not from there: that one waits for the menu, the preview loads it at the same time, and in WebKit one
 // of the two then sometimes never gets it.)
-const isNew = new URLSearchParams(location.search).get('menu') === 'new';
+const isNew = new URLSearchParams(location.search).get('menu') !== 'old';
 const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll, .them' : '.main, .list, .side';
 export const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 export const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));

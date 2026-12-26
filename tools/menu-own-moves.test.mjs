@@ -242,7 +242,7 @@ onBoth(FILE, 'Change goes into the editor and back, and what is used there is th
   page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle();
   page.editor.back(); await settle();
   assert.deepEqual([page.theirs('walk'), page.focus(), kept(its.w), begun(its.w)], [['Strut: Unfinished changes'], `own:more:${A}`, ['Strut walk 1'], ['- 7']], 'the name is as it was');
-  assert.deepEqual(await page.menu(A), ['Change', 'Discard changes', 'Rename', 'Save as a file', 'Delete']);
+  assert.deepEqual(await page.menu(A), ['Change', 'Discard changes', 'Rename', 'Save as a fileWithout what you haven’t finished yet.', 'Delete'], 'a file is without them, and that is said');
   await page.choose(A, 'Discard changes');
   assert.deepEqual([page.theirs('walk'), page.lines(), begun(its.w)], [['Strut'], [{ text: 'Strut The unfinished changes were discarded.', buttons: ['Undo'] }], []]);
   await page.click(`own:undo:${A}`);
@@ -315,6 +315,53 @@ onBoth(FILE, 'unfinished changes that were discarded before all of it was delete
   assert.deepEqual([kept(its.w), begun(its.w)], [[], []]);
   assert.deepEqual([await page.back(), kept(its.w), begun(its.w)], ['Delete Strut', ['Strut walk 1'], []]);
   assert.deepEqual([await page.back(), kept(its.w), begun(its.w)], ['Discard Strut', ['Strut walk 1'], ['- 7']]);
+});
+
+// What somebody makes of one after it came back. (Another name comes from elsewhere: given on this page it would be the newest step itself.)
+async function draws({ page, finish }, n, uses) {
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), n), 'Strut'); await settle();
+  if (uses) await finish(page.editor.use()); else page.editor.back();
+  await settle();
+}
+const NEWER = { 'used': its => draws(its, 8, true), 'left unfinished': its => draws(its, 9, false), 'renamed': async ({ window, finish }) => { assert.equal((await finish(window.animations.rename(BIT, A, 'Prowl'))).refused, undefined); await settle(); } };
+for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [['Delete', 'Delete Strut'], ['Discard changes', 'Discard Strut']]) onBoth(FILE, `Redo takes nothing newer with it: ${what} since it came back, after ${press}`, async its => {
+  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]), files = () => [[...its.w.made()], [...its.w.drafts()]];
+  await draws({ page, ...its }, 7, false);
+  await page.choose(A, press);
+  assert.equal(await page.back(), name);
+  assert.deepEqual([kept(its.w), begun(its.w).length], [['Strut walk 1'], 1]);
+  await makes({ page, window, ...its });
+  const now = files();
+  assert.deepEqual([await page.again(), files()], [null, now]);
+});
+
+onBoth(FILE, 'brought back from “Recently deleted”: on to its companion’s Moves, or only the words when somebody is elsewhere by then', async its => {
+  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]), back = async isHere => {
+    const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A);
+    assert.deepEqual([page.own.canShow(row), page.own.canShow({ ...row, for: 'nobody' }), !!page.own.pictureOf(row, { w: 80, h: 54 })], [true, false, true]);
+    const answer = await its.finish(window.drafts.restoreDeleted(row));
+    page.did(); page.own.isBack(row, answer, isHere); await settle();
+  };
+  await page.choose(A, 'Delete', { byKey: true });             // (the focus is on what goes when it's back)
+  await back(true);
+  assert.deepEqual([page.did(), page.theirs('walk'), page.heard(), page.focus(), page.words()], [['moves of bit'], ['Strut'], 'Strut is back', `own:${A}`, []]);
+  assert.equal(page.find(`own:undo:${A}`), null, 'its Undo is over');
+  await page.choose(A, 'Delete');
+  await back(false);
+  assert.deepEqual([page.did(), page.theirs('walk'), page.words()], [[], ['Strut'], ['Strut is back']]);
+});
+
+onBoth(FILE, 'back from “Recently deleted” without its unfinished changes, those can be tried again on its page', async its => {
+  const { page, window } = await begin(its, [[1, 'walk', 'Strut']]);
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
+  await page.choose(A, 'Delete');
+  its.w.refuse.add('drafts.restore'); its.w.refuse.add('drafts.save');
+  const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A), answer = await its.finish(window.drafts.restoreDeleted(row));
+  page.own.isBack(row, answer); await its.tick();
+  assert.deepEqual(page.lines(), [{ text: 'Strut Its unfinished changes couldn’t be brought back.', buttons: ['Try again'] }]);
+  its.w.refuse.clear();
+  await page.click(`own:again:${A}`); await its.tick();
+  assert.deepEqual([page.lines(), begun(its.w)], [[], ['- 7']]);
 });
 
 onBoth(FILE, 'when only its unfinished changes come back, the rest still can', async its => {
@@ -592,7 +639,9 @@ onBoth(FILE, 'one from a newer version is there, is played and can be deleted, b
   assert.equal(readKept(its.w.made().get(A)).locked, true);
   const page = await movesPage(its.t, window), why = 'This one can’t be opened with this version of the app. Update the app to go on with it.';
   assert.deepEqual(page.lines().map(({ text }) => text), ['Hop Made with a newer version of this app. Update the app to use it.'], 'and none of another companion');
-  assert.deepEqual([page.theirs('walk'), await page.menu(A)], [['Strut: Needs an update'], [`Change (${why})`, `Rename (${why})`, 'Save as a file', 'Delete']]);
+  assert.deepEqual([page.theirs('walk'), await page.menu(A)], [['Strut: Needs an update'], [`Change (${why})`, 'Save as a file', 'Delete']], 'and it gets no other name');
+  const inYours = page.own.theirs().flatMap(({ rows }) => rows).find(row => row.id === A);
+  assert.deepEqual([inYours.locked, 'rename' in inYours.does, 'save' in inYours.does], [why, false, true], 'nor on “Yours”');
   await page.choose(A, 'Change');
   assert.equal(page.isOpen(), false);
   await page.click(`does:${A}`); await page.click(`own:${A}`);

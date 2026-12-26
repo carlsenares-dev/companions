@@ -77,7 +77,7 @@ await part('an editor that is opened and left', async () => {
   await pause(40);
   check('Undo is the editor’s own while it’s open', String(key.defaultPrevented), me.skin('clawd') === 'gold');
   await me.click(me.one('.ed-back')); await until(() => !me.editor(), 'the editor is gone');
-  check('left, the page is there again, and the side bar at the height it had', [me.title(), me.one('.them').scrollTop], me.title() === STRINGS['made.entry'] && me.one('.them') === place && place.scrollTop === before[1] && me.seen(list) && !me.frame.hasAttribute('data-editing'));
+  check('left, the page with the ways to a new one is there, and the side bar at the height it had', [me.title(), me.one('.them').scrollTop], me.title() === STRINGS['make.new'] && me.one('.them') === place && place.scrollTop === before[1] && me.seen(list) && !me.frame.hasAttribute('data-editing'));
   check('nothing of it is left over it', me.one('.editing').childElementCount, me.one('.editing').hidden && me.one('.editing').childElementCount === 0 && page.isConnected === (me.one('.page') === page));
   check('and the keyboard’s focus is in the menu', me.focus(), me.frame.contains(me.d.activeElement) && me.seen(me.d.activeElement));
   me.runtime.setCompanion('clawd', { skin: 'original' });
@@ -459,7 +459,7 @@ await part('in a page with strict rules', async () => {
   PAGES.one = example;
   const panel = mountSettings({ root, runtime: me.runtime, notices: () => notices }), one = selector => root.querySelector(selector), on = key => one(`[data-focus="${key}"]`);
   await pause(80);
-  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundColor}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundColor !== 'rgba(0, 0, 0, 0)');
+  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundImage.slice(0, 60)}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundImage.includes(me.w.getComputedStyle(one('.item.lit')).color));
   check('what the host has to say stands under the picture’s head', one('.page .notice')?.textContent, one('.page .notice p')?.textContent === notices[0].text && one('.page .notice').getBoundingClientRect().top >= one('.stage').getBoundingClientRect().bottom);
   on('notice:0').focus(); on('notice:0').click(); await pause(60);
   check('until it’s closed', String(!!one('.notice')), !one('.notice') && one('.companions-menu').contains(root.activeElement));
