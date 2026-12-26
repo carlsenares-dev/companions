@@ -23,6 +23,7 @@
 //   scene.points([x, y])       where the person's pointer is over the picture, null when it isn't. The frame itself takes none
 //   scene.at([x, y])           resolves to who is there in a line: { id, box: { x, y, width, height } }, or null
 //   scene.rest(on)             covered by something, or in the background
+//   scene.retry()              on opening again, another frame if this one refused a design
 //   scene.destroy()
 //
 //   check(design) → the design that may be sent, or it throws (scene-check.js). Each is checked by itself: a bad one is missing
@@ -79,7 +80,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   // ---------- the frame ----------
   function load() {
     moving = null; there = null; missing = []; refused = [];
-    sent.clear();
+    sent.clear(); turnedDown.clear();
     link.load();
     for (const { answer, none } of [...waiting.values()]) answer(none);
     onOver({ id: null, box: null });
@@ -219,6 +220,8 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     points(at) { if (at || kept.get('pointer')?.at) keep('pointer', { at }); },
     at: async at => { const found = open() ? await ask('who', { at }, null, ASKED) : null; return found?.id ? found : null; },
     rest(on) { covered = !!on; link.rest(covered || !wanted); },
+    // A failed import can stay failed for the life of the frame.
+    retry() { if (!gone && turnedDown.size) load(); },
     destroy() {
       if (gone) return;
       gone = true;

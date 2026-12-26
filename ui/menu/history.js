@@ -11,7 +11,7 @@
 //   untouched     whether what this change set is still as it left it (isBack: as it was before, since it has been taken back). When something
 //                 else has changed it since, or it can't be put back any more, that step falls out and the one before it is taken: a newer
 //                 choice is never overwritten
-// changed(): something was changed just now, and is a step from here on.
+// changed(): something lasting was changed. A temporary step has Undo all the same.
 const MOST = 60;
 
 export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -20,7 +20,7 @@ export function createHistory({ changed = () => {} } = {}) {
   const before = [], after = [];
   let pulled = null, work = Promise.resolve(), added = 0;   // pulled: the key of what is being pulled, whose steps are one. added: how many steps there have been
 
-  function add(change) { before.push(change); if (before.length > MOST) before.shift(); after.length = 0; pulled = null; added++; changed(); }
+  function add(change) { before.push(change); if (before.length > MOST) before.shift(); after.length = 0; pulled = null; added++; if (!change.temporary) changed(); }
   const isUntouched = (change, isBack) => { try { return change.untouched(isBack); } catch { return false; } };   // (a companion that is gone)
   // The newest step is taken. One that is refused stays where it is, and that is all for this time: whoever tries again asks it again. Is it
   // refused then, too, the one before it is taken as well, and so on: a disk that is full for a while costs nobody a step, and one that is

@@ -411,7 +411,7 @@ export function pointOf(me, cell) {
 // design that's resized with care).
 export function pointIn(me, cell, art) {
   const now = clockNow(), look = me.look || {}, pose = drawnPose(me, look, { ...me.outfit, head: hatOn(me, look.wear) });
-  const [c, r] = squareAt(look.design || me.design, pose, idleHeld ? 0 : now, cell, art && [art[0].length, art.length]);
+  const [c, r] = squareAt(look.design || me.design, pose, idleIsHeld(me) ? 0 : now, cell, art && [art[0].length, art.length]);
   return { x: me.x + c * me.s, y: me.y - me.jump + me.bob + hoverBob(me, now) + r * me.s };
 }
 
@@ -432,14 +432,14 @@ export function handPoint(me, arm) {
 // (what hangs from it hangs straight down).
 let idleHeld = false;
 export function holdIdle(on) { idleHeld = !!on; }
-export const idleIsHeld = () => idleHeld;
+export const idleIsHeld = me => idleHeld || !!me?.frozenPose;   // (one companion alone: its skin stands still, too)
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
 // whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried, nor while a move holds
 // it `steady` (a tower on its back).
 export function hoverBob(me, now) {
   const b = me.design.body.bob;
-  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
+  if (!b || idleIsHeld(me) || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
   return Math.round(Math.sin(now * 2 * Math.PI / b[1]) * b[0]) * me.s;
 }
 
@@ -452,9 +452,10 @@ export function aboveHead(me) {
 
 // Its pose as the rig draws it, in a look and with an outfit on: where it looks, its shape and all it has on.
 function drawnPose(me, look, outfit) {
-  const eyes = me.pose.eyes === 'center' && me.gaze ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
+  const eyes = me.pose.eyes === 'center' && me.gaze && !me.frozenPose ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
   const glasses = me.pose.glasses || (!!look.wear?.glasses && me.pose.eyes !== 'sleep');   // (its skin's sunglasses, while awake)
-  return { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape, ...(idleHeld && { pace: 0 }) };
+  return { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape,
+    ...(idleIsHeld(me) && { pace: 0 }), ...me.frozenPose };
 }
 
 // ---------- drawing ----------
@@ -473,7 +474,7 @@ function drawingOf(me, now) {
   // What it has on: its own outfit, and its skin's hat when no other hat is on. (Clothes that draw themselves go by whatever they like: with
   // those on, it's drawn anew each time.)
   const look = lookNow(me), pose = drawnPose(me, look, wornNow(me, look.wear, now)), design = look.design || me.design;   // (a skin with drawings of its own: an outfit)
-  const at = idleHeld ? 0 : now, last = drawings.get(me);
+  const at = idleIsHeld(me) ? 0 : now, last = drawings.get(me);
   // What a move gives as a function (pose.swap) counts by what it says now. (pose.fly is asked by the time, where it's drawn: flown in rig.js.)
   for (const key in pose) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
   if (last && last.design === design && !pose.outfit?.own && isSame(last.pose, pose, DEEP) && answersAsBefore(last.answers, at)) return last;
@@ -507,6 +508,7 @@ const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 const HANGS = new Set(['arm', 'item', 'tail']);             // (limbs: rig.js)
 
 export function drawCompanion(me, now) {
+  if (me.frozenPose) now = 0;
   const before = me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
