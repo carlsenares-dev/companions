@@ -49,7 +49,7 @@
 
 import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
 import { asDrawing } from './block.js';
-import { walks } from './catalog.js';
+import { possible, walks, walkStyle } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
 import { LONGEST } from './play-moments.js';
@@ -62,13 +62,21 @@ import { figureOf, standingFigure } from './standing.js';
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
 const PAIRED = ['walk', 'fly'];                                // (they want two pictures)
 const WAYS = {                                                 // (as: the first it has is the one it's for when nobody says which)
-  hop: { as: ['idle', 'dance'], make: hop },
-  breathe: { as: ['idle', 'dance', 'sleep', 'fly'], make: breathe },
-  wave: { as: ['idle', 'dance'], make: wave },
+  hop: { as: ['idle', 'dance', 'pointer', 'win'], make: hop },
+  breathe: { as: ['idle', 'dance', 'sleep', 'fly', 'travel'], make: breathe },
+  wave: { as: ['idle', 'dance', 'pointer', 'win'], make: wave },
   step: { as: ['walk'], make: step },
-  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], make: still },
+  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose'], make: still },
 };
-export const hasMoment = (as, design, floats) => (as === 'walk' ? !floats && walks(design) : as !== 'fly' || floats);
+export function hasMoment(as, design, floats) {
+  if (as === 'walk') return !floats && walks(design);
+  if (as === 'fly') return floats;
+  if (as === 'hop') return !floats && walks(design) && walkStyle(design) !== 'fly';
+  if (as === 'travel') return !floats;
+  if (as === 'pointer') return possible(design, 'pointer');
+  if (as === 'win' || as === 'lose') return possible(design, 'fight.duel');
+  return true;
+}
 
 export const beginnings = (figure, { design, view, floats = false } = {}) => Object.keys(WAYS).flatMap(id => {
   const as = WAYS[id].as.filter(as => begin(id, figure, { design, view, floats, as }));
@@ -193,7 +201,7 @@ function* hop(it) {
   }
 }
 
-const BREATH = { idle: 500, dance: 500, sleep: 1200, fly: 400 };   // ms a picture
+const BREATH = { idle: 500, dance: 500, sleep: 1200, fly: 400, travel: 400 };   // ms a picture
 function* breathe(it, as) {
   const down = lowered(it);
   if (down) yield { shows: [[it.squares, BREATH[as]], [down, BREATH[as]]], back: true };

@@ -19,7 +19,7 @@
 //   restored   { id, rev, answer }, removed { id, answer }
 // saved: every choice the app has taken, { window, at, before, after }: when, and what it had for the companion before and after.
 // windows[n] is { opened, closed, left }: left is what the app had chosen when it was closed. idsOf(choice): the ids it can have been kept under.
-const isSwitched = as => as === 'idle' || as === 'dance';      // (their choice is a switch, not a pick)
+const isSwitched = as => as === 'idle' || as === 'dance' || as === 'travel';
 const isDone = ({ answer }) => !!answer && !answer.refused, isUnheard = ({ answered }) => answered === Infinity;
 
 export function lastChosen({ windows, choices, placed, restored, removed, saved, idsOf, switchOf, valueIn }) {

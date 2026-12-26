@@ -20,13 +20,14 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Cancelled } from './core.js';
-import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
+import { cast, heightOf, fits, marginOn, reachOf, spotPoint, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
 import { hiddenOn, unseen } from './cover.js';
 import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
 import { activityOf } from './activity.js';
+import { playsFor } from './plays-here.js';
 
 const HISTORY = 2000;            // ms of where the pointer went that it keeps
 const PURPOSE_MS = 300;          // over this long, a move with purpose...
@@ -159,6 +160,7 @@ export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
   if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
   if (lingers(me, LINGER, now)) return true;
+  if (playsFor(me.design)?.playNow(me, 'pointer')) return false;
   if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
 }
@@ -168,11 +170,17 @@ export function calls(me, now = clockNow()) {
 // (they asked), and with a pretend one when there is none on its screen. Afterwards it waits a
 // while before it plays again (its activity level makes that longer or shorter).
 export async function play(g, { shown = false } = {}) {
-  const me = g.me, own = ownPlay(me);
+  const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, 'pointer'), own = ownPlay(me);
+  let again = own?.again || AGAIN;
   try {
+    if (picked) {
+      again = AGAIN;
+      if (await player.pointerIn(picked, g, { shown })) return;
+      again = own?.again || AGAIN;
+    }
     await (own ? own.play(g, { shown }) : playAlong(g, { shown }));
   } finally {
-    const [lo, hi] = own?.again || AGAIN;
+    const [lo, hi] = again;
     me.pointerAgain = clockNow() + rand(lo, hi) * 1000 * activityOf(me).rest;
     me.hurry = false;
   }
@@ -195,12 +203,13 @@ export const halfWidth = me => (Math.max(me.shapes.normal.bw, me.shapes.side.bw)
 // it, else beside it, clear of it (`under`: right under it whatever, for a point that isn't the
 // pointer). Where another companion is (or is going), the other side, or a step further out. Null
 // when there's no such spot (no room there, it doesn't show, or it's floor it may not stay on).
-export function spotBeside(me, p, { from = me.x, under = false } = {}) {
+export function spotBeside(me, p, { from = me.x, under = false, pictures = false } = {}) {
   const s = me.s, below = surfaceBelow(p.x, p.y, undefined, undefined, l => fits(me, l)), l = below.ledge, g = below.g;
-  const half = 9 * s, clear = clearOf(me), low = !under && p.y > g.y - heightOf(me) - clear;
+  const half = pictures ? marginOn(me, g, s) : 9 * s, clear = clearOf(me), low = pictures || (!under && p.y > g.y - heightOf(me) - clear);
   if (g.x2 - g.x1 < 2 * half) return null;
-  const side = Math.sign(from - p.x) || 1, beside = halfWidth(me) + clear, step = 2 * halfWidth(me);
-  const tries = low ? [side * beside, -side * beside, side * (beside + step), -side * (beside + step)] : [0, side * step, -side * step];
+  const side = Math.sign(from - p.x) || 1, wide = pictures ? Math.max(halfWidth(me), reachOf(me) * s) : halfWidth(me), beside = wide + clear, step = 2 * wide;
+  const tries = pictures ? [side * beside, side * (beside + step)]
+    : low ? [side * beside, -side * beside, side * (beside + step), -side * (beside + step)] : [0, side * step, -side * step];
   for (const off of tries) {
     const x = clamp(p.x + off, g.x1 + half, g.x2 - half);
     if (low && Math.abs(x - p.x) < beside) continue;     // the surface ends there: it would be under the pointer
@@ -247,13 +256,13 @@ export async function stopHere(g, ledges) {
 // own ways to anywhere), aiming again whenever the pointer moves on, until it's there (true). It
 // stops where it is (false) when the person starts working with the pointer (not for a Show me),
 // when the pointer goes, or when it can't get there its way. `until`: a time it gives up at.
-export async function chase(g, { far = false, shown = false, until = Infinity } = {}) {
+export async function chase(g, { far = false, shown = false, until = Infinity, at = target, beside = spotBeside, active = () => true, close = 3 } = {}) {
   const me = g.me;
   for (let tries = 0; tries < 8 && clockNow() < until; tries++) {
-    const p = target(me, shown), spot = p && spotBeside(me, p);
-    if (!spot || (!shown && !calm())) return false;
+    const p = at(me, shown), spot = p && beside(me, p);
+    if (!spot || !active() || (!shown && !calm())) return false;
     const goal = spotPoint(me, spot), from = me.anchor ? baseOf(me.anchor) : null;
-    if (from?.id === spot.ledge.id && Math.abs(goal.x - me.x) < 3 * me.s) return true;
+    if (from?.id === spot.ledge.id && Math.abs(goal.x - me.x) < close * me.s) return true;
     const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S) : [];
     const near = from && route && route.length <= 4;
     if (!near && !far) return false;                         // out of its reach
@@ -261,11 +270,11 @@ export async function chase(g, { far = false, shown = false, until = Infinity } 
     // On the way it looks now and then whether the pointer moved on (a little way along is fine).
     let checked = 0, moved = false;
     const stop = () => {
-      if (!shown && !calm()) return true;
+      if (!active() || (!shown && !calm())) return true;
       const now = clockNow();
       if (now - checked > 150) {
         checked = now;
-        const q = target(me, shown), next = q && spotBeside(me, q);
+        const q = at(me, shown), next = q && beside(me, q);
         moved = !next || next.ledge.id !== spot.ledge.id || Math.abs(next.dx - spot.dx) > 20 * me.s;
       }
       return moved;
