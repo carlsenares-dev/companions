@@ -6,11 +6,6 @@ export const settings = {
   'settings.about': 'About',
   'settings.theme': 'Look',                             // how the menu looks: light or dark
   'settings.sameTheme': 'Same as computer',
-  'settings.sky': 'Sky',                                // what color the menu has: these five
-  'settings.lilac': 'Lilac',
-  'settings.mint': 'Mint',
-  'settings.rose': 'Rose',
-  'settings.peach': 'Peach',
   'settings.compact': 'Compact list',                   // the rows in the side bar are lower
   'settings.moves': 'Moves as',                         // how a companion's moves are shown: as tiles with pictures, or in groups
   'settings.tiles': 'Tiles',
