@@ -273,19 +273,21 @@ impl Desk {
         loop {
             let now = Instant::now();
             if switch.is_none() && now >= due {
-                let accepted = activate(self.pids[to]);
-                switch = Some((now, accepted, now.elapsed()));
+                // (Beside the looks: the call takes a second on GitHub's Mac, and the slide begins meanwhile.)
+                let pid = self.pids[to];
+                switch = Some((now, thread::spawn(move || (activate(pid), now.elapsed()))));
             }
             let look = self.look();
             let at = look.at;
             looks.push(look);
-            let end = switch.map_or(due, |(t, _, _)| t + AFTER);
+            let end = switch.as_ref().map_or(due, |(t, _)| *t + AFTER);
             if switch.is_some() && at >= end {
                 break;
             }
             thread::sleep((at + STEP).min(end).saturating_duration_since(Instant::now()));
         }
-        let (at, accepted, took) = switch.expect("switch time");
+        let (at, call) = switch.expect("switch time");
+        let (accepted, took) = call.join().expect("the call came back");
         (at, accepted, took, looks)
     }
 }
