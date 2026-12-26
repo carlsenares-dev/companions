@@ -27,7 +27,7 @@ import { createStill } from './still.js';
 
 const LATE = 1200;               // ms another scene may take to come until the still picture is shown for it
 const CLICK = 6;                 // how far a pointer moves in a click, at most
-const TOKENS = { color: ['stage', 'stage-squares', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
+const TOKENS = { color: ['stage', 'cloud', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
 
 export function createPicture(root, { scene: createScene = null, label = '', pick = () => {}, nameOf = id => id } = {}) {
   const make = (tag, name) => Object.assign(document.createElement(tag), { className: name });

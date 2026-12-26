@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { side } = await import('../ui/menu/side.js'), { page } = await import('../ui/menu/page.js'), { hasOf } = await import('../ui/menu/has.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { draw, h } = await import('../ui/menu/tree.js');
+const { EVEN, riseOf } = await import('../ui/menu/pics.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
 const IDS = [...new Set(['bit', 'clawd', 'tux', ...read('index.json').slice(0, 9)])];
@@ -212,4 +213,18 @@ test('a host gives only what it has', () => {
   assert.deepEqual([tryIt.make, tryIt.editor, tryIt.copy, tryIt.skins, tryIt.apps, tryIt.snow], [true, true, false, false, false, false]);
   assert.equal(hasOf({ runtime: {}, drawing }).skins, false, 'nothing of one’s own without a place to keep it');
   assert.equal(hasOf({ runtime: {} }).together, true, 'how often they get together can be set wherever the host doesn’t say it itself');
+});
+
+// (They are 8 to 21 pixels high. A screen has one, two or three of its own to a point.)
+test('the pictures in the side bar stand in the middle of their rows, beside the names: low and tall ones, in a compact list, too', () => {
+  for (const [row, { h: high, even, over, under }] of Object.entries({ row: EVEN.row, low: EVEN.low })) for (const dots of [1, 2, 3]) for (let tall = 8; tall <= 21; tall++) {
+    const body = tall * Math.max(1, Math.floor(even * dots)), its = { high: high * dots, body, over: over * dots, under: under * dots }, rise = riseOf({ ...its, hat: 0 }), says = `${row}, ${tall} pixels, ${dots} to a point`;
+    assert.ok(Math.abs(rise + body / 2 - (under + high / 2) * dots) <= dots, says);
+    // (With a hat on it stays where it is as long as there is room for both, and never sinks out of its picture.)
+    for (const pixels of [2, 5, 9]) {
+      const hat = pixels * body / tall, with_ = riseOf({ ...its, hat }), room = (over + high + under) * dots;
+      assert.ok(with_ >= 0 && with_ <= rise, says);
+      assert.ok(with_ === rise ? rise + body + hat <= room || rise === 0 : with_ + body + hat === room || with_ === 0 || Math.abs(with_ + body + hat - room) < 1, `${says}, a hat of ${pixels}`);
+    }
+  }
 });

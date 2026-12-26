@@ -17,10 +17,11 @@ import { h } from './tree.js';
 // Where many of them stand beside each other, every one is drawn at the same scale (`even`: points for each of its pixels), so that a
 // small one is small and a large one large, as on the screen. They are 8 to 21 pixels high and 9 to 24 wide, most of them 11 to 16. The
 // highest reach a little over their row (`over`), and the widest over its sides (`side`): both take no room on the page. above: spare
-// room over it that does, for a hop.
+// room over it that does, for a hop. under: it stands in the middle of its height, beside a name, and not on its lower edge; a large one
+// reaches this much below it.
 export const EVEN = {
-  row: { w: 36, h: 36, even: 2, over: 7, side: 6 },
-  low: { w: 30, h: 27, even: 1.5, over: 5, side: 3 },
+  row: { w: 36, h: 36, even: 2, over: 7, under: 2, side: 6 },
+  low: { w: 30, h: 27, even: 1.5, over: 5, under: 2, side: 3 },
   tile: { w: 104, h: 64, even: 3.5, above: 20 },
   small: { w: 84, h: 64, even: 3, above: 6 },
   made: { w: 80, h: 54, even: 2.5 },
@@ -38,10 +39,10 @@ shows(() => { losses++; });                  // (what was drawn is gone, and the
 // A picture w by h of a companion ({ design, look }).
 //   look, outfit   as it is, when they aren't given. chute: { color, pattern }, with a parachute; top: only that
 //   most           how many points a pixel gets at most. scale: just so many. even: so many, as all the others beside it
-export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = me.look, chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, side = 0, cls = '', key } = {}) {
-  const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, most, scale, even, top };
-  const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, dots(), losses].join('|');
-  return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over}px`, margin: `${-over}px ${-side}px 0` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); } });
+export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = me.look, chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, under = null, side = 0, cls = '', key } = {}) {
+  const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, under, most, scale, even, top };
+  const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
+  return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + (under ?? 0)}px`, margin: `${-over}px ${-side}px ${-(under ?? 0)}px` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); } });
 }
 
 const wants = new WeakMap();
@@ -62,12 +63,16 @@ function paintAll(canvases) {
 }
 // How many of the screen's pixels each pixel of a drawing gets in a box, at most `most` points.
 export const scaleIn = (sp, w, high, most) => Math.max(1, Math.min(Math.floor(most * dots()), Math.floor(Math.min(w * dots() / sp.w, high * dots() / sp.h))));
+// How far over the lower edge of its picture one stands that belongs in the middle (`under`): of a height, that of its body and of what reaches
+// over it (a hat), and the spare room over and under it. A hat that wouldn't fit moves it down, as far as there is room.
+export const riseOf = ({ high, body, hat, over, under }) => Math.max(0, Math.round(Math.min(under + (high - body) / 2, over + high + under - body - hat)));
 // (Its body is as large as fits, and in the middle; a hat goes over the top of that.)
 function paint(canvas, sp, body) {
-  const { what: [design, look, outfit], w, h: high, above, most, scale, even, top } = wants.get(canvas), shown = top ? canopy(sp) : sp, fits = top || scale ? shown : body;
+  const { what: [design, look, outfit], w, h: high, above, under, most, scale, even, top } = wants.get(canvas), shown = top ? canopy(sp) : sp, fits = top || scale ? shown : body;
   const k = even ? scaleIn(body, w, high + above, even) : scale ? Math.max(1, Math.round(scale * dots())) : scaleIn(fits, w, high, most);
-  canvas.width = w * dots(); canvas.height = (high + above) * dots();
-  const ctx = canvas.getContext('2d'), x = Math.round((canvas.width - fits.w * k) / 2) - (fits.x ?? 0) * k, y = canvas.height - (fits.h + (fits.y ?? 0)) * k;
+  canvas.width = w * dots(); canvas.height = (high + above + (under ?? 0)) * dots();
+  const ctx = canvas.getContext('2d'), x = Math.round((canvas.width - fits.w * k) / 2) - (fits.x ?? 0) * k;
+  const rise = under === null ? 0 : riseOf({ high: high * dots(), body: fits.h * k, hat: Math.max(0, (fits.y ?? 0) - (sp.y ?? 0)) * k, over: above * dots(), under: under * dots() }), y = canvas.height - rise - (fits.h + (fits.y ?? 0)) * k;
   stands.set(canvas, { k, x, y });
   if (top) { ctx.imageSmoothingEnabled = false; ctx.drawImage(shown.canvas, x, y, shown.w * k, shown.h * k); return; }
   // Drawn at this very size, not made larger from a picture of one dot a pixel: what a small companion holds, a shield or a spear, lies
