@@ -105,7 +105,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     },
     draw: drawBuilt,
   };
-  function changes(man) { man.balls = man.form.balls(man); man.turns++; changed++; }
+  function changes(man) { man.balls = man.form.balls(man); changed++; }
   const wholeAt = look => ballsOf(look).length;
   const middleOf = ({ x, y, s, balls }, i) => ({ x: x + balls[i].dc * s, y: y + (balls[i].top + balls[i].tall / 2) * s });
   // That comes down at x on a heap, over as many columns as it is wide, most of it in the middle. What they can't hold is gone.
@@ -136,20 +136,19 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
 
   // ---------- being built ----------
   // The place for one at x on a heap, `s` page pixels to its own, for these builders with their run tokens. Gives its site, or null where one stands already (but the one `beside` which it comes) or the page
-  // has enough of them. `most`: how much snow a column gives; `span`: from where to where on the page all of it goes on. `holds`, `heads`: beside one of the person's own (parents.js): it goes on for as long as the one says so, and the other
-  // hears that its head is on. That happens after all else of a frame (settles), so that whatever becomes of that one by then comes first.
-  function claim({ heap, x, s, look, who, gs, most, span, beside = null, holds = null, heads = null }) {
+  // has enough of them. `most`: how much snow a column gives; `span`: from where to where on the page all of it goes on.
+  function claim({ heap, x, s, look, who, gs, most, span, beside = null }) {
     if (!field || !snows || full(heap, beside) || !heapStays({ heap })) return null;
-    const { pieces, y } = heap, site = { gs, most, holds, heads, sets: null, taken: new Map(), rolling: [], things: [], pictures: new Map(), from: { x1: pieces[0].x1, x2: pieces.at(-1).x2, y, span } };
-    const man = begins({ heap, x, s, look, who, site, beside, aside: !!beside?.own, snow: ballsOf(look).map(() => ({ units: 0, got: Infinity })), by: 0, shift: 0, hat: null, wink: null, picture: null });
+    const { pieces, y } = heap, site = { gs, most, taken: new Map(), rolling: [], things: [], pictures: new Map(), from: { x1: pieces[0].x1, x2: pieces.at(-1).x2, y, span } };
+    const man = begins({ heap, x, s, look, who, site, beside, snow: ballsOf(look).map(() => ({ units: 0, got: Infinity })), by: 0, shift: 0, hat: null, wink: null, picture: null });
     counts.claimed++;
     return siteOf(man, site);
   }
   // One is there from now on, at x on a heap, with all that is said of it.
   function begins({ heap, x, s, ...more }) {
-    const man = { heap, at: x - heap.x0 + heap.first * field.S, s, u: s, form: BUILT, own: false, aside: false, turns: 0, look: null, who: NONE, n: 0, has: new Set(), snow: [], stage: 0, headless: false,
+    const man = { heap, at: x - heap.x0 + heap.first * field.S, s, u: s, form: BUILT, own: false, look: null, who: NONE, n: 0, has: new Set(), snow: [], stage: 0, headless: false,
       x, y: 0, units: Infinity, shown: true, behind: NONE, looked: null, mark: null, shaken: heap.shaken, born: null, clears: null, sinks: null, wobble: null, hop: null, winked: null, winks: null, mourned: false, snowed: [],
-      gaze: AHEAD, nose: AHEAD, face: faceAhead(), watches: null, beside: null, glances: null, landed: null, balls: null, site: null, gift: null, company: null, on: null, ...more };
+      gaze: AHEAD, nose: AHEAD, face: faceAhead(), watches: null, beside: null, glances: null, landed: null, balls: null, site: null, gift: null, on: null, ...more };
     changes(man);
     const half = halfOf(man), number = d => Math.floor((man.at + d) / field.S);
     man.on = { from: number(-half + TINY), to: number(half - TINY), thaws: null };
@@ -207,7 +206,11 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
       // It is in place, with its weight: `shift` columns beside where it belongs (nudge brings it there).
       sets(i, shift = 0) {
         if (!open()) return;
-        if (site.heads && i === wholeAt(man.look) - 1) site.sets = { i, shift }; else isSet(man, i, shift);
+        site.rolling = site.rolling.filter(one => one.i !== i);
+        man.n = i + 1; man.shift = shift; changes(man);
+        const { x, y } = middleOf(man, i), low = y + man.balls[i].tall / 2 * man.s;
+        man.landed = { at: last, i, by: i ? 2 : 1 };
+        specks(x + shift * man.s, low, man.s, i ? 6 : 3);
       },
       // The one on top is pushed so many columns nearer to where it belongs; there it settles.
       nudge(by = 1) {
@@ -233,27 +236,6 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
       hatAt: () => goesAlong(man, { x: man.x, y: man.y + (hatRow(man.look) - 2) * man.s }),
     };
   };
-  function isSet(man, i, shift) {
-    man.site.rolling = man.site.rolling.filter(one => one.i !== i);
-    man.n = i + 1; man.shift = shift; changes(man);
-    const { x, y } = middleOf(man, i), low = y + man.balls[i].tall / 2 * man.s;
-    man.landed = { at: last, i, by: i ? 2 : 1 };
-    specks(x + shift * man.s, low, man.s, i ? 6 : 3);
-  }
-  // After everything else of a frame: the heads that were set down in it are on, where nothing has come in between.
-  // (Asked in every frame, also where nothing stands: nothing is made for it then.)
-  const setsOne = ({ site }) => site?.sets;
-  function settles() {
-    if (men.length && men.some(setsOne)) for (const man of [...men]) {
-      const { site } = man;
-      if (!site?.sets) continue;
-      const { i, shift } = site.sets;
-      site.sets = null;
-      if (!goesOn(man)) { ends(man); continue; }
-      isSet(man, i, shift);
-      site.heads();
-    }
-  }
   const groundFor = ({ heap, s }, { x, across, tall }) => heap.y - standsAt(heap, x, across / 4 * s) * field.S - tall / 2 * s;
   // On to where its pusher's front is, but never back: it turns by as much as it went, gets larger and takes the snow it comes over.
   function rollsTo(man, one, x) {
@@ -278,9 +260,9 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   // Whether snow may lie there: the weather is on, and it isn't the bottom of the screen with that switched off.
   const mayStand = heap => snows && (heap.owner !== FLOOR || field.bottom);
   // Whether building can go on: all of its builders are at it, and what it stands on is where it was.
-  function goesOn({ heap, site: { gs, from, holds } }) {
+  function goesOn({ heap, site: { gs, from } }) {
     const { pieces, y, goneAt } = heap;
-    return mayStand(heap) && (!holds || holds()) && goneAt == null && gs.every(isCurrent) && y === from.y && pieces.length > 0 && pieces[0].x1 === from.x1 && pieces.at(-1).x2 === from.x2;
+    return mayStand(heap) && goneAt == null && gs.every(isCurrent) && y === from.y && pieces.length > 0 && pieces[0].x1 === from.x1 && pieces.at(-1).x2 === from.x2;
   }
   // The one way it ends, in whatever way. (A second time that changes nothing.)
   function ends(man) {
@@ -424,7 +406,6 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   // that ball has touched.
   function hit(man, ball) {
     if (!men.includes(man)) return 'through';
-    man.turns++;
     // (One with somebody in it does what a large one does, however large it is: as with whom it hits, hits.js.)
     const { met, seat } = ball, size = ball.r * env.S / man.u, big = ball.thrown && (size >= large || (!!seat && !seat.free())), dir = Math.sign(ball.vx) || Math.sign(man.x - ball.x) || 1;
     if (man.site) { ends(man); if (!men.includes(man)) return big ? 'over' : 'stop'; }
@@ -460,7 +441,6 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   // ---------- where it looks ----------
   // At whoever it was told to look at while it is built, and for a moment after; or for a moment down at the one that was built beside it: a point on the page. Else (null) gaze.js says where.
   function looksAt(man, at) {
-    if (man.company?.at) return man.company.at();
     if (man.glances) {
       const { to, since } = man.glances;
       if (at - since > own.looks || man.headless || !men.includes(to)) man.glances = null;
@@ -471,22 +451,6 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     if (!me) return null;
     if ((!man.site && at - man.born > own.looks) || !cast().includes(me)) { man.watches = null; return null; }
     return { x: me.x, y: me.bbox ? (me.bbox.t + me.y) / 2 : me.y - 3 * me.s };
-  }
-  // Somebody keeps that one company (company.js): it is theirs alone from now on, and what its face does meanwhile is theirs to say, until ends(). Then all of that is over, and its face its own again.
-  function answers(man) {
-    const its = man.company = { at: null, winked: null }, open = () => man.company === its && men.includes(man);
-    return {
-      // It looks at the point that at() gives in each step; where that is null, wherever it would by itself.
-      looks(at) { if (open()) its.at = at; },
-      winks() { if (open()) man.winks = its.winked = last; },
-      hops(high) { if (open() && man.has.has('hat')) man.hop = { at: last, high, by: its }; },
-      ends() {
-        if (man.company !== its) return;
-        man.company = null;
-        if (man.winks !== null && man.winks === its.winked) man.winks = null;
-        if (man.hop?.by === its) man.hop = null;
-      },
-    };
   }
   // Its face turns there in whole squares: to a side, up or down, each -1, 0 or 1; its eyes first, then its carrot.
   const squareOf = ([x, y]) => { const { beside, above, below } = own.gaze; return [Math.abs(x) < beside ? 0 : Math.sign(x), y < -above ? -1 : y > below ? 1 : 0]; };
@@ -640,14 +604,13 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   // What somebody has in its mouth, which is before all of them.
   function drawFront(now) { drawMen(now, true); for (const man of men) if (man.shown) for (const one of held(man)) if (one.front) cut(man.behind, () => drawThing(one, man.s)); }
 
-  // Whether companions build none there: one of theirs (but `beside`, which is to get another one) stands in that heap or is being built there, or as many as may be are on the page, or no snow may lie there. (One `aside` of one of the
-  // person's own takes only the room it stands on, and such a one has room for it wherever one of theirs is.)
+  // Whether companions build none there: one of theirs (but `beside`, which is to get another one) stands in that heap or is being built there, or as many as may be are on the page, or no snow may lie there.
   const spans = ({ from: { span: [from, to] } }, x1, x2) => to > x1 && from < x2;
-  const full = (heap, beside = null) => men.filter(man => !man.own).length >= own.most || (!beside?.own && men.some(man => !man.own && !man.aside && man.heap === heap && man !== beside)) || (heap.owner === FLOOR && !field?.bottom);
+  const full = (heap, beside = null) => men.filter(man => !man.own).length >= own.most || men.some(man => !man.own && man.heap === heap && man !== beside) || (heap.owner === FLOOR && !field?.bottom);
   return {
-    all: men, step, settles, draw, drawFront, isAhead, boxOf, claim, nearest, hit, full,
+    step, draw, drawFront, isAhead, claim, nearest, hit, full,
     // For those of one's own (stacks.js): one begins, has other balls, is gone; its hat and what else it wears fly off it.
-    begins, changes, goes, hatFlies, dressFlies, middleOf, heapStays, tiltOf, hopOf, specks, looksAt, answers, inHand, letsGo,
+    begins, changes, goes, hatFlies, dressFlies, middleOf, heapStays, tiltOf, hopOf, specks, looksAt, inHand, letsGo,
     ground: () => ground, has: man => men.includes(man),
     // (Another number whenever what stands there is another.)
     changed: () => changed,
@@ -660,13 +623,8 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     sites: (heap, x1, x2) => men.some(man => man.heap === heap && !!man.site && spans(man.site, x1, x2)),
     // Whether a place is taken by one (`but` that one), or by what is rolled for it.
     inTheWay: (heap, x1, x2, but = null) => men.some(man => man !== but && man.heap === heap && (man.site ? spans(man.site, x1, x2) : man.x + reachOf(man) > x1 && man.x - reachOf(man) < x2)),
-    // Those on that heap (but that one), as what is in the way of whoever builds there: { x, y, half, own }.
-    standOn: (heap, but = null) => men.filter(man => man !== but && man.heap === heap).map(man => {
-      const [from, to] = man.site?.from.span ?? [man.x - reachOf(man), man.x + reachOf(man)];
-      return { x: (from + to) / 2, y: heap.y, half: (to - from) / 2, own: man.own };
-    }),
-    // What is being built beside one of the person's own ends now.
-    endsAside() { for (const man of [...men]) if (man.site?.holds) ends(man); },
+    // The person's own ones on that heap, as what is in the way of whoever builds there: { x, y, half }.
+    ownOn: heap => men.filter(man => man.own && man.heap === heap).map(man => ({ x: man.x, y: heap.y, half: reachOf(man) })),
     // Whether something moves. (Building needs nothing: those who do it move.)
     moves: () => air.length > 0 || men.some(man => man.shown && (man.wobble || man.hop || man.landed || man.watches || man.glances || man.clears !== null || man.sinks !== null || (!man.site && man.heap.goneAt != null))),
     any: () => men.length + air.length > 0,

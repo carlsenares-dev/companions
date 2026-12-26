@@ -536,22 +536,17 @@ try {
         'an unrelated companion cannot steal the free reserved visitor, whose membership stays unsaved');
     } finally { letterMove.idle = letterIdle; await letterVisit.destroy(); }
 
-    // (Now and then an evil one wins with its fists alone, about one duel in seventeen: then another one.)
-    let evilDuel = false, evilShot = false, evilHit = false, evilShown = true;
-    for (let k = 0; k < 4 && evilShown && !(evilDuel && evilShot && evilHit); k++) {
-      const evilVisit = await fixture(['snowman', 'clawd']), E = evilVisit.inspect.all.snowman;
-      evilDuel = evilShot = evilHit = false;
-      evilVisit.on('frame', () => {
-        const duel = fights.duelOn();
-        evilDuel ||= !!E.evil && !!duel?.fighters.includes(E);
-        evilHit ||= !!E.evil && !!duel?.hits;
-        evilShot ||= !!E.evil && [...evilVisit.inspect.props].some(p => p.kind === 'snowball' && p.owner === E && !p.held);
-      });
-      evilShown = await finish(evilVisit.showMe.run('snowman', 'fight.evil'), 12000) === true;
-      await evilVisit.destroy();
-    }
-    assert(evilShown && evilDuel && evilShot && evilHit,
+    const evilVisit = await fixture(['snowman', 'clawd']), E = evilVisit.inspect.all.snowman;
+    let evilDuel = false, evilShot = false, evilHit = false;
+    evilVisit.on('frame', () => {
+      const duel = fights.duelOn();
+      evilDuel ||= !!E.evil && !!duel?.fighters.includes(E);
+      evilHit ||= !!E.evil && !!duel?.hits;
+      evilShot ||= !!E.evil && [...evilVisit.inspect.props].some(p => p.kind === 'snowball' && p.owner === E && !p.held);
+    });
+    assert(await finish(evilVisit.showMe.run('snowman', 'fight.evil'), 12000) === true && evilDuel && evilShot && evilHit,
       'an explicit evil Show me recruits a victim, starts a duel, fires its own attack and has a blow land');
+    await evilVisit.destroy();
     // Selected-partner integration regressions.
     for (const test of reservedCases) await selectedVisit(test);
   } finally { Math.random = randomBefore; }

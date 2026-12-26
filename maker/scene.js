@@ -12,7 +12,7 @@ function tell(type, data) { menu.postMessage({ stage: number, type, ...data }, l
 
 // ---------- what it looks like ----------
 // The menu's own colors, and two heights. Nothing else is taken, and nothing that isn't one.
-const DRESS = { stage: 'color', cloud: 'color', floor: 'color', shelf: 'color', 'stage-window': 'color', 'stage-window-bar': 'color', 'stage-text': 'color', 'stage-shade': 'color', 'floor-high': 'height', 'stage-window-edge': 'height' };
+const DRESS = { stage: 'color', 'stage-squares': 'color', floor: 'color', shelf: 'color', 'stage-window': 'color', 'stage-window-bar': 'color', 'stage-text': 'color', 'stage-shade': 'color', 'floor-high': 'height', 'stage-window-edge': 'height' };
 const isOne = { color: value => CSS.supports('color', value) && !/var|url/i.test(value), height: value => /^\d{1,3}(\.\d+)?px$/.test(value) };
 let floorHigh = 18;
 function dress(values) {

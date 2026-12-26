@@ -12,9 +12,9 @@ import { setImmediate } from 'node:timers/promises';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
 const nothing = () => {};
-// (Takes every call and keeps no picture, only how often it was wiped to be drawn anew; one that is put in pixel by pixel, in pieces from the left, counts once.)
+// (Takes every call and keeps no picture, only how often it was wiped to be drawn anew.)
 class Canvas {
-  constructor() { this.w = this.h = 300; this.redrawn = 0; const own = { canvas: this, globalAlpha: 1, clearRect: () => { this.redrawn++; }, putImageData: (_, x) => { if (!x) this.redrawn++; }, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) }; this.ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : nothing), set: (t, k, v) => { t[k] = v; return true; } }); }
+  constructor() { this.w = this.h = 300; this.redrawn = 0; const own = { canvas: this, globalAlpha: 1, clearRect: () => { this.redrawn++; } }; this.ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : nothing), set: (t, k, v) => { t[k] = v; return true; } }); }
   get width() { return this.w; } set width(v) { this.w = v; this.redrawn++; }
   get height() { return this.h; } set height(v) { this.h = v; }
   getContext() { return this.ctx; }

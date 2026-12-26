@@ -81,6 +81,13 @@ const SIDE_PICTURES = Object.fromEntries([[WALK, 10], [BITE, 20]].flatMap(([id, 
 
 export const PLAYED = change(change(change(FULL, 'plays', PLAYS), 'body.variants', { ...FULL.body.variants, ...FRONT_PICTURES }), 'body.side.variants', { ...FULL.body.side.variants, ...SIDE_PICTURES });
 
+// Three steps with a return through the middle step, so the round lasts four picture times.
+export function withRound(as, ms) {
+  const id = 'my-000000000001', looks = [0, 1, 2].map(n => `${id}-${n}`);
+  const variants = { ...FULL.body.variants, ...Object.fromEntries(looks.map(look => [look, picture(10, 11)])) };
+  return { ...FULL, body: { ...FULL.body, variants }, plays: [{ id, label: 'Round', as, view: 'front', back: true, steps: looks.map(look => [look, ms]) }] };
+}
+
 // What the check of a design has to stand up to: each a change to Robin that did harm before there was one, or
 // would. [what, { path: value }, what it comes to: the error's code, or which parts are
 // gone, what is there instead ({ path: value }), or null (it does nothing)].

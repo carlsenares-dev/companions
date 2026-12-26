@@ -66,8 +66,7 @@ test('nor does one that was thrown back at the person lie about any longer when 
   } finally { await page.close(); }
 });
 
-// (Three quarters of a unit: so much was drawn as a whole one for as long as the snow was drawn in halves, and it can be seen just as well.)
-test('a ball is made only where at least three quarters of a unit of snow are drawn, and at the bottom of the screen only while snow is switched on there', async () => {
+test('a ball is made only where at least one unit of snow is drawn, and at the bottom of the screen only while snow is switched on there', async () => {
   const sum = { least: Infinity };
   await eachSeed(4, async seed => {
     // (It begins to snow as the page opens, so for a while there is too little everywhere. Whoever stands on the second window or at the bottom has another amount there.)
@@ -88,7 +87,7 @@ test('a ball is made only where at least three quarters of a unit of snow are dr
         if (offer?.offer && !offers.has(offer)) { offers.add(offer); made.push(page.name(offer.offer.g.me)); }
         for (const id of made) {
           const before = was.get(id);
-          assert.ok(before && before.most >= 0.74, `seed ${seed}: ${id} makes one at ${page.t.toFixed(1)} s where at most ${before?.most} units were drawn in the second before on ${before?.ledge.id}`);
+          assert.ok(before && before.most >= 0.99, `seed ${seed}: ${id} makes one at ${page.t.toFixed(1)} s where at most ${before?.most} units were drawn in the second before on ${before?.ledge.id}`);
           const down = before.ledge.id === 'floor';
           assert.ok(bottom || !down, `seed ${seed}: ${id} makes one at the bottom at ${page.t.toFixed(1)} s`);
           total(sum, { made: 1, 'at the bottom': down ? 1 : 0 });
@@ -105,5 +104,5 @@ test('a ball is made only where at least three quarters of a unit of snow are dr
     } finally { await page.close(); }
   });
   some(sum, 'made', 'at the bottom', 'at the bottom while it is off', 'in too little');
-  assert.ok(sum.least < 1.3, `and as soon as there is about one unit they do: the least was ${sum.least}`);
+  assert.ok(sum.least < 1.3, `and as soon as there is one unit they do: the least was ${sum.least}`);
 });
