@@ -6,12 +6,11 @@
 //   stack    from the lowest up: { r, angle, off, snow, comes }: how large it is (as if nothing had melted), how far it has turned, how many units beside the one below it sits, what is in it, and
 //            while it still comes to its place, how far from that it is and how fast ({ x, y, vy, from, at })
 //   woke     since when it has a face, or null; set: when the last ball came or went; left: where the person let go of the uppermost one
-//   (Its lowest ball has a `seed` besides, and `waited` and `had`: parents.js.)
 //   gives    something came down on ball `i`, `by` that much: it gives, and those under it; leant: so many pixels the ball in the hand presses down on the uppermost one
 //
 // The ball in the hand and in the air is ball.js's. That one asks here: where would this one sit (draws), does it stay here (meets), what does it slide off, does it lie down here (lays).
 // The numbers are `stack` in snow.js.
-import { env, clamp, hash, rand, pick } from '../core.js';
+import { env, clamp, rand, pick } from '../core.js';
 import { clockNow } from '../clock.js';
 import { idleIsHeld } from '../companion.js';
 import * as world from '../world.js';
@@ -22,7 +21,6 @@ import { boxesOn, drawnRadius } from './balllook.js';
 import { faceAhead } from './gaze.js';
 import { createStackLook } from './stacklook.js';
 import { createGifts } from './gift.js';
-import { createHandRoom } from './handroom.js';
 import { awayFrom, besideOver, isFree } from './room.js';
 
 const FLOOR = 'floor', ROUND = 6.5;                       // ROUND: how many of its pixels the lowest ball of a companions' snowman is from its middle to its rim
@@ -87,7 +85,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
       if (!oldest) return false;
       oldest.leaves = last;
     }
-    mine.push(men.begins({ heap, x, units, s: field.S / fine, u: Math.min(field.S, drawnRadius(r) / ROUND), own: true, form, stack: [newBall(r, angle, { seed: hash(Math.round(last), Math.round(x), 23), waited: 0, had: false })],
+    mine.push(men.begins({ heap, x, units, s: field.S / fine, u: Math.min(field.S, drawnRadius(r) / ROUND), own: true, form, stack: [newBall(r, angle)],
       woke: null, set: last, left, gives: null, leans: 0, leant: 0, sunk: 0, leaves: null, face: faceAhead(), faces: pick([-1, 1]), blinks: Infinity, gets: null }));
     return true;
   }
@@ -152,7 +150,6 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   });
   // The middle of the uppermost ball where it is drawn, also while it still comes to its place.
   function shownTop(man) { const i = man.stack.length - 1, { comes: way } = man.stack[i], { x, y } = men.middleOf(man, i); return { x: x + (way?.x ?? 0), y: y + (way?.y ?? 0) }; }
-  const leaves = createHandRoom({ men, placeOn, ledgeOf, topOf(man) { const r = sizeOf(man, man.stack.at(-1)); return { ...shownTop(man), r, R: drawnRadius(r) }; } });
   const isHome = ({ comes: way }) => !way || Math.hypot(way.x, way.y) <= field.S;
   // The uppermost ball of each takes a press where it is drawn (as long as it gives, not where its upper rim goes down to). While its window moves, or it does, none.
   function boxes() {
@@ -248,7 +245,7 @@ export function createStacks({ kind, men, gaze, things, lifts, building, resting
   }
 
   return {
-    step, draws, sets, lays, meets, pushes, takesIn, isHard, notice: gifts.notice, leaves,
+    step, draws, sets, lays, meets, pushes, takesIn, isHard, notice: gifts.notice,
     // What it needs of the next frame.
     level: () => (mine.some(man => man.shown && (man.gives || man.leant || man.leaves !== null || man.stack.some(({ comes: way }) => way) || (man.stack.length > 1 && last - (man.woke ?? last) < own.wakes.lasts))) ? 'active' : 'still'),
     clear() { mine.length = 0; field = null; for (const slot of slots) Object.assign(slot, { man: null, boxes: null }); },
