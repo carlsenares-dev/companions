@@ -78,6 +78,7 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
   assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$/.test(name)), [], 'the script has none of it');
   const parts = path.join(folder, 'companions'), [file] = (await readdir(parts)).filter(name => /^fights-.*\.js$/.test(name));
   const text = await readFile(path.join(parts, file)), size = gzipSync(text).length;
+  t.diagnostic(`Fights: ${size} bytes gzip`);
   assert.match(String(text), /Shoves it/);
   assert.ok(size < FIGHTS_MOST, `${size} bytes gzip, ${FIGHTS_MOST} at the most`);
 });

@@ -637,7 +637,11 @@ Settings load before `start()` whether a panel is mounted or not. Existing keys 
 `activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
 key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
-old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
+against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
+Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
