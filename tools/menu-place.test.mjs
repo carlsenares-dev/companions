@@ -53,6 +53,20 @@ test('in a narrow window the side bar comes first, a page lies over it, and Back
   assert.deepEqual([place.page, place.isList], ['settings', true]);
 });
 
+test('where somebody is: a companion’s page, Make your own and the pages inside it, of which the one with what was deleted has a name', () => {
+  const place = createPlace(), at = () => ['bit', 'make', 'bin'].filter(place.isAt);
+  assert.deepEqual(at(), []);
+  place.go('one', { id: 'bit' });
+  assert.deepEqual(at(), ['bit']);
+  place.go('make');
+  assert.deepEqual(at(), ['make']);
+  for (const [name, is] of [['yours', ['make']], ['bin', ['make', 'bin']], ['apps', []]]) {
+    place.into('make', { step: { name } });
+    assert.deepEqual(at(), is, name);
+    place.back();
+  }
+});
+
 test('what is tried on and a small menu are over with the page and with the tab, a part that was opened stays open', () => {
   const place = createPlace(), begin = () => { Object.assign(place, { trying: { id: 'bit', skin: 'gold' }, pop: 'level' }); };
   place.fold('basics');

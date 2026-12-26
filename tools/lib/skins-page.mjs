@@ -110,6 +110,7 @@ export function pretendSkins({ companions = ['bit'], designs = { bit: design('bi
     keep: call('keep', (id, skin) => ({ id: skin, became: 'kept' })), use: call('use', (id, skin) => ({ id: skin, became: 'kept', worn: true })),
     ...Object.fromEntries(['wear', 'remove', 'removeForGood', 'restore', 'discard', 'undoDiscard'].map(what => [what, call(what, same)])),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
+  skins.asItIs = (id, skin) => { const { skins: kept, drafts: begun } = skins.list(id); return [...kept, ...begun].find(one => one.id === skin) ?? null; };
   const drafts = { all: () => [], unsent: () => [], problems: () => [], on: () => () => {}, async flush() { asked.push('flush'); return []; } };
   const made = { drawing: () => null, isMade: id => id.startsWith('my-'), get: id => (locked.includes(id) ? { locked: true } : null) };
   return { runtime, made, drafts, skins, is, does, asked, did: () => asked.splice(0), wears(id, skin) { settings.set(id, { ...settings.get(id), skin }); }, tell(id, answer) { for (const fn of [...listeners]) fn(id, answer); } };

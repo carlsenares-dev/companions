@@ -340,7 +340,7 @@ test('Discard pressed twice discards once and says nothing wrong, and Undo clear
   assert.deepEqual([list.length, m.card().includes('Not there.')], [1, false]);
 });
 
-test('a menu whose Undo has a list hears of a coloring that is discarded, and takes it back and discards it again there', async t => {
+test('a menu whose Undo has a list hears of a coloring that is discarded, and takes it back there; Redo never discards it again', async t => {
   const history = createHistory(), nova = { id: 'my-1', name: 'Nova', new: false, locked: false, source: { front: ['A'] } }, name = STRINGS['made.discardOne'].replace('{name}', 'Nova');
   let list = [nova], under = 'my-1', refused = null;
   const m = start(t, { did: history.add, all: () => [...list], discard: async id => { list = list.filter(one => one.id !== id); return { id }; },
@@ -351,19 +351,24 @@ test('a menu whose Undo has a list hears of a coloring that is discarded, and ta
   await discard('my-1');
   assert.deepEqual(ids(), []);
   for (let i = 0; i < 2; i++) {
+    assert.ok(button('my-1', 'undo:draft:my-1'));
     assert.deepEqual([await history.undo(), ids()], [name, ['my-1']]);
     assert.equal(button('my-1', 'undo:draft:my-1'), undefined, 'and its Undo beside it is gone, too');
-    assert.deepEqual([await history.redo(), ids()], [name, []]);
-    assert.ok(button('my-1', 'undo:draft:my-1'));
+    assert.deepEqual([await history.redo(), ids()], [null, ['my-1']], 'whoever wants it gone discards it again');
+    await discard('my-1');
+    assert.deepEqual(ids(), []);
   }
-  // Its own id is somebody else's by now: it's back under another, and it is that one from there on.
+  // Its own id is somebody else's by now: it's back under another, and stays there.
   under = 'my-2';
-  await history.undo();
-  assert.deepEqual([await history.redo(), ids()], [name, []]);
-  await history.undo();
-  // What was colored since stays, and so does one that was taken back beside its place.
-  list = [{ ...nova, id: 'my-2', source: { front: ['AB'] } }];
-  assert.deepEqual([await history.redo(), ids()], [null, ['my-2']]);
+  assert.deepEqual([await history.undo(), await history.redo(), ids()], [name, null, ['my-2']]);
+  // Whatever became of it since stays, too: colored, or with another name.
+  for (const newer of [{ source: { front: ['AB'] } }, { name: 'Vega' }]) {
+    await discard('my-2');
+    await history.undo();
+    list = [{ ...nova, id: 'my-2', ...newer }];
+    assert.deepEqual([await history.redo(), list], [null, [{ ...nova, id: 'my-2', ...newer }]]);
+  }
+  list = [{ ...nova, id: 'my-2' }];
   await discard('my-2');
   button('my-2', 'undo:draft:my-2').does();
   await tick();

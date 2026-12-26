@@ -44,7 +44,7 @@ import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyl
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
 import wrath from '../../engine/abilities/wrath.js';
-import whitehorses from '../../engine/abilities/whitehorses.js';
+import ultracode from '../../engine/abilities/ultracode.js';
 import { effective } from '../../runtime/own.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
 import { sweethearts } from '../../engine/abilities/sweethearts.js';
@@ -1701,8 +1701,8 @@ async function play(strip, row, onFrame) {
 // length; the others across the whole action. The world sits on the bottom of each cell, so
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
-  const total = strip.ms ?? await play(strip, row, () => false);
-  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
+  const total = strip.ms ?? (strip.times ? 0 : await play(strip, row, () => false));
+  const times = strip.times ?? Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -1986,18 +1986,12 @@ const STRIPS = [
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.ares, label: 'Ares\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
-  { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
-    about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
-    rows: ds => [{ design: ds.poseidon, label: 'Poseidon\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
-      { design: ds.poseidon, label: 'Poseidon\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'wh-desk', title: 'Desk', about: '', S: 2, w: 480, h: 270, frames: 54, wrap: 6, whole: true, start: ['floor', 140], cast: ['poseidon', 'terminal'],
-    rows: ds => [{ design: ds.poseidon, label: 'desk', with: [{ design: ds.terminal, start: ['floor', 350] }] }], run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'wh-small', title: 'Small', about: '', S: 3, w: 253, h: 160, frames: 24, wrap: 4, whole: true, start: ['floor', 175], cast: ['poseidon', 'terminal'],
-    rows: ds => [{ design: ds.poseidon, label: 'small', with: [{ design: ds.terminal, start: ['floor', 70] }] }], run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'wh-high', title: 'High', about: '', S: 2, w: 480, h: 270, frames: 28, wrap: 4, whole: true, start: ['floor', 200], blocks: [[280, 440, 190]], cast: ['poseidon', 'terminal'],
-    rows: ds => [{ design: ds.poseidon, label: 'high', setup: me => { me.look = lookFor(me.design, 'abyss'); }, with: [{ design: ds.terminal, start: [0, 330] }] }], run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
+  { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
+    about: 'It types one word, and presses Enter. Up it goes in all colors, puts its sunglasses on, and there are a hundred little ones round it, ring after ring. They salute, and then they all come down on its opponent, or now and then on everyone on screen. Done, and ticked off. One of them is late.',
+    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
+      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
+    run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
@@ -3521,6 +3515,20 @@ const STRIPS = [
     about: 'On the wall, and it is night in the picture, too. One eye stays on duty.',
     rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
 ];
+
+const UC = { ...DUEL, whole: true, title: 'Ultracode', about: '', run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) };
+const DESK = { ...UC, S: 4, w: 480, h: 270, wrap: 2, frames: 6, start: ['floor', 150], cast: ['clawd', 'terminal'], rows: ds => [{ design: ds.clawd, label: '', with: [{ design: ds.terminal, start: ['floor', 360] }] }] };
+STRIPS.push(
+  { ...DESK, id: 'uc-desk', times: [1200, 2300, 3950, 4500, 5350, 5800] },
+  { ...DESK, id: 'uc-desk-hit', times: [6250, 6480, 6600, 6850, 7050, 7700] },
+  { ...DESK, id: 'uc-eight', times: [5450, 6250, 6500, 6650, 6950, 8000], cast: ['clawd', 'terminal', 'chrome', 'duck', 'bit'],
+    rows: ds => [{ design: ds.clawd, label: '', with: [24, 76, 120, 210, 270, 330, 400, 456].map((x, i) => ({ design: [ds.terminal, ds.chrome, ds.duck, ds.bit][i % 4], start: ['floor', x] })) }] },
+  { ...UC, id: 'uc-small', S: 3, w: 253, h: 160, wrap: 3, frames: 6, start: ['floor', 100], blocks: [[130, 230, 118]], times: [4450, 5450, 6250, 6600, 6950, 7700], cast: ['clawd', 'terminal', 'duck'],
+    rows: ds => [{ design: ds.clawd, label: 'beside', with: [{ design: ds.terminal, start: ['floor', 118] }] }, { design: ds.clawd, label: 'high', with: [{ design: ds.duck, start: [0, 180] }] }, { design: ds.clawd, label: 'edge', with: [{ design: ds.duck, start: ['floor', 10] }] }] },
+  { ...UC, id: 'uc-skins', S: 3, w: 220, h: 140, wrap: 6, frames: 6, start: ['floor', 70], times: [900, 4450, 6000, 6650, 8000, 9550], cast: ['clawd', 'duck'],
+    rows: ds => [['black, a top hat', me => { me.look = lookFor(ds.clawd, 'black'); me.outfit = { body: 'cape', head: 'tophat' }; }], ['gold', me => { me.look = lookFor(ds.clawd, 'gold'); }], ['evil', me => { me.evil = { until: Infinity, chased: new Set() }; }]]
+      .map(([label, setup]) => ({ design: ds.clawd, label, setup, with: [{ design: ds.duck, start: ['floor', 170] }] })) },
+);
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
 // and maybe a third watching from the left.
