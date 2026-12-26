@@ -49,6 +49,7 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // themeRoot: the host's element around the menu, which gets the same look (css/look.js).
 // notices(): what the host has to say about the whole menu, [{ text, close() }] (without close: for as long as it's listed).
 // showMe(id, key, { with }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
+// playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
 // everyone: { hidden(), hide(on) }: everyone goes for a while, and whether they are gone. hide may be a promise.
 // opens: { of(id), set(id, on), all(on), saved(), restore(saved) }: which companions open this menu when they're clicked.
 // settings: { app, computer, walk, about, size }: the host's rows in Settings and under Size, each a function that gives them as plain data (README.md).
@@ -57,7 +58,7 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
 // storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
 // made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
-export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
+export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
   const place = createPlace(), known = createKnown(runtime, { atOnce: storesAtOnce }), history = createHistory({ changed: known.keep }), inPlace = id => Object.hasOwn(all, id);
@@ -159,14 +160,14 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     // few the living picture has no room for. design: another one that companion has in the picture for as long as it plays.
     async play(id, key, how = {}, design = null) {
       const isAgain = does.isPlaying(id, key, how), isLive = picture.lives && picture.shows(id, key);
-      if (playing && !playing.isLive && (isAgain || playing.id !== id)) endOnScreen(playing.id);
+      if (playing && !playing.isLive && (isAgain || playing.id !== id)) { playing.isOff = true; endOnScreen(playing.id); }
       stopPlaying();
       if (isAgain) { queue(); return { played: true, reason: null }; }
       const mine = playing = { id, key, how, isLive, design };
       attempt(putPicture);                   // (its design goes there before the move does)
       queue();
       let answer;
-      try { answer = isLive ? await picture.play(id, key, how) : await onTheScreen(id, key, how); } catch (error) { console.error(error); answer = { played: false, reason: 'failed' }; }
+      try { answer = isLive ? await picture.play(id, key, how) : await onTheScreen(id, key, how, () => !!mine.isOff); } catch (error) { console.error(error); answer = { played: false, reason: 'failed' }; }
       if (playing !== mine) return { played: false, reason: 'replaced', inPicture: isLive };
       playing = null;
       queue();
@@ -187,13 +188,15 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   const bodyOf = () => tree.querySelector('.page > .body');
   const isCovered = () => isNarrow && place.isList;
   function stopPlaying() { if (playing) { playing = null; picture.halt(); } }
-  async function onTheScreen(id, key, how) {
-    const answer = await (showMe ? showMe(id, key, how) : runtime.showMe?.play?.(id, key, how));
+  // ended(): whether it was ended here before it began, while something still loaded for it. Then it never begins. (A host's other pages can't be told.)
+  async function onTheScreen(id, key, how, ended) {
+    const asked = playsHere ? { ...how, ended } : how;
+    const answer = await (showMe ? showMe(id, key, asked) : runtime.showMe?.play?.(id, key, asked));
     return typeof answer === 'object' && answer ? answer : { played: !!answer, reason: answer ? null : 'failed' };
   }
   // One that plays on this page's own screen ends, and that companion goes on with its life. (Those of a host's other pages play to
   // their end: there is no way to call them off. And so do all of them when only the page in the menu is left, to be seen on the screen.)
-  function endOnScreen(id) { if (!showMe && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
+  function endOnScreen(id) { if (playsHere && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
   // Another page comes: what belonged to the last one is over.
   function leaving() {
     around.maker?.leave();
