@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { weather, someWindows, beginning, hooks, SNOW, SECOND, MINUTE } from './lib/snow-lands.mjs';
 import { chance, eachSeed, NEVER, open, some, total } from './lib/snow-outside.mjs';
 import { evenDrifts } from './lib/snow-lays.mjs';
-import { helpingsOf, oneMore, SHOWER_AGO, WEATHER_PILES } from '../engine/weather-options.js';
+import { helpingsOf, MOST_HELPINGS, oneMore, SHOWER_AGO, WEATHER_PILES } from '../engine/weather-options.js';
 
 // (The picture of the snow is drawn in quarters of a unit: less than that nobody can see.)
 const SEEN = 0.25;
@@ -35,10 +35,10 @@ test('one more brings about as much as falls in two minutes, and so does each up
 }));
 
 test('how many more there are is saved with the snowfall it belongs to, and whatever else is saved there counts as none', () => {
-  assert.deepEqual(WEATHER_PILES, ['slowly', 'fast']);
-  for (const [saved, started, n] of [['1000:3', 1000, 3], ['1000.5:3', 1000.5, 3], ['1000:12', 1000, 12], ['1000:0', 1000, 0], ['1000:3', 2000, 0], ['0:3', 0, 0], ['', 1000, 0], [null, 1000, 0], [undefined, 1000, 0], ['3', 1000, 0], [' 1000:3', 1000, 0], ['1000:3 ', 1000, 0], ['1000:-1', 1000, 0], ['1000:2.5', 1000, 0], ['1e3:3', 1000, 0], ['1000:3:4', 1000, 0]]) assert.equal(helpingsOf(saved, started), n, JSON.stringify([saved, started]));
+  assert.deepEqual(WEATHER_PILES, ['slowly', 'fast']); assert.equal(MOST_HELPINGS, 8);
+  for (const [saved, started, n] of [['1000:3', 1000, 3], ['1000.5:3', 1000.5, 3], ['1000:12', 1000, 8], ['1000:0', 1000, 0], ['1000:3', 2000, 0], ['0:3', 0, 0], ['', 1000, 0], [null, 1000, 0], [undefined, 1000, 0], ['3', 1000, 0], [' 1000:3', 1000, 0], ['1000:3 ', 1000, 0], ['1000:-1', 1000, 0], ['1000:2.5', 1000, 0], ['1e3:3', 1000, 0], ['1000:3:4', 1000, 0]]) assert.equal(helpingsOf(saved, started), n, JSON.stringify([saved, started]));
   const now = 9e6;
-  for (const [ago, more, wants] of [[0, 0, { more: `${now}:1` }], [MINUTE, 7, { more: `${now - MINUTE}:8` }], [MINUTE, 8, { more: `${now - MINUTE}:9` }], [SHOWER_AGO, 2, { more: `${now - SHOWER_AGO}:3` }], [SHOWER_AGO + 1, 8, { started: now, more: `${now}:1` }], [-MINUTE, 2, { started: now, more: `${now}:1` }]]) assert.deepEqual(oneMore({ started: now - ago, more }, now), wants, `${ago} ms ago, with ${more}`);
+  for (const [ago, more, wants] of [[0, 0, { more: `${now}:1` }], [MINUTE, 7, { more: `${now - MINUTE}:8` }], [MINUTE, 8, null], [SHOWER_AGO, 2, { more: `${now - SHOWER_AGO}:3` }], [SHOWER_AGO + 1, 8, { started: now, more: `${now}:1` }], [-MINUTE, 2, { started: now, more: `${now}:1` }]]) assert.deepEqual(oneMore({ started: now - ago, more }, now), wants, `${ago} ms ago, with ${more}`);
   assert.deepEqual(oneMore({ started: 0, more: 0 }, now), { started: now, more: `${now}:1` });
 });
 
@@ -226,7 +226,7 @@ test('when snow is switched off while a press still settles, the rest of it neve
 });
 
 // (From here on it is the real app with somebody at it, and no made-up page can come after it.)
-test('twelve presses, one after the other, all count and each is seen to settle, and with the next snowfall it begins again from one; a press while none falls begins one, and one while snow is switched off does nothing', async () => {
+test('eight presses bring more, the ninth does nothing, and with the next snowfall there are eight again; a press while none falls begins one, and one while snow is switched off does nothing', async () => {
   await eachSeed(2, async seed => {
     const page = await open(['bit'], { seed, lies: null, numbers: NEVER }), { runtime, desk } = page, chosen = () => runtime.getOptions().weather, press = () => runtime.commands.moreSnow();
     // (Somebody is there: the pointer moves now and then.)
@@ -241,20 +241,20 @@ test('twelve presses, one after the other, all count and each is seen to settle,
         await page.play(10 * SECOND);
         const first = fall === 2 ? 1 : 0, before = Date.now();
         if (first) { assert.equal(press(), true, at); assert.ok(chosen().started >= before && chosen().more === 1, `${at}: it begins now, with one more: ${JSON.stringify(chosen())}`); await page.play(SECOND); assert.ok(hooks.weather.falling(), `${at}: it falls`); }
-        for (let n = first + 1; n <= 12; n++) {
-          // (What there was no room for the last time sinks again first.)
-          for (let ms = 0; ms < 8 * SECOND && runtime.inspect.weatherLevel() === 'active'; ms += 100) await page.play(100);
+        for (let n = first + 1; n <= 8; n++) {
           const lay = page.snow();
           assert.equal(press(), true, `${at}, ${n}. press`);
           assert.equal(chosen().more, n, at);
           await page.play(500);
           assert.equal(runtime.inspect.weatherLevel(), 'active', `${at}: it settles`);
           await page.play(2 * SECOND);
-          // (Each brings less than the one before it. After so many it may be too little to count.)
-          if (n <= 8) assert.ok(page.snow() > lay, `${at}, ${n}. press: ${lay} units before, ${page.snow()} after`);
+          assert.ok(page.snow() > lay, `${at}, ${n}. press: ${lay} units before, ${page.snow()} after`);
         }
-        await page.play(8 * SECOND);
-        assert.notEqual(runtime.inspect.weatherLevel(), 'active', `${at}: all of it has settled`);
+        const saved = JSON.stringify(chosen());
+        assert.equal(press(), false, `${at}, the ninth`);
+        assert.equal(JSON.stringify(chosen()), saved, at);
+        await page.play(100);
+        assert.notEqual(runtime.inspect.weatherLevel(), 'active', `${at}: nothing settles after the ninth`);
       }
       desk.choose({ kind: 'off' }); await page.play(SECOND);
       const saved = JSON.stringify(chosen());

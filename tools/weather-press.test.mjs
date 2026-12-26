@@ -12,7 +12,7 @@ import { createPress } from '../engine/weather/press.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
-const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, TOP = 520, FLOOR = 880, AGAIN = 10 * SECOND, { ball: own, press, windows: { still }, slips } = SNOW_WEATHER;
+const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, TOP = 520, FLOOR = 880, AGAIN = 10 * SECOND, { ball: own, press, windows: { still } } = SNOW_WEATHER;
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); });
 // A page on which snow lies `lies` units deep everywhere, with nobody who would want any of it, once the hills on it can be pressed into. The mouse is above it.
@@ -214,7 +214,7 @@ test('none while a window moves and for half a second after, not even another on
   await page({ windows: two, hills: 2 });
   let from = 0;
   for (let k = 1; k <= 5; k++) { from = desk.world.now; desk.let([two[0], [820 + 6 * k, 1400 + 6 * k, 520]]); await desk.play(50); assert.deepEqual(desk.hills(), [], `step ${k}`); }
-  await desk.play(slips.still); await desk.lie();             // (what it shook off, once snow stays there again)
+  await desk.lie();                                           // (what it shook off)
   await desk.until(() => onWindows().length === 2, 5 * SECOND);
   assert.ok(desk.world.now - from >= still, `after ${desk.world.now - from} ms`);
   await page({ windows: [[200, 1400, 520, 800]], hills: 2 });

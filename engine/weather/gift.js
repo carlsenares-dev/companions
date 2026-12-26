@@ -6,29 +6,43 @@
 //
 // Nobody does while the person works, or near the pointer; one who has begun stops then, what it had in its hand falls down, and somebody comes again later. The numbers are `stack.gift` in snow.js.
 import { env, pick, rand } from '../core.js';
-import { baseOf } from '../companion.js';
+import { baseOf, cast, marginOn, onScreen, takesPlace } from '../companion.js';
 import { can } from '../catalog.js';
 import { hooks } from '../hooks.js';
+import { pointerAt } from '../pointer.js';
+import * as world from '../world.js';
 import { heapOn } from './field.js';
 import { colorsFor } from './building.js';
 import { around } from './manlook.js';
 import { standsInIt } from './moves.js';
-import { createNextTo } from './nextto.js';
 
 export const GIFTS = ['top', 'bobble', 'scarf'];
 
 // mine(): all of them. alive(man): it has its face. squaresOf(man, part): what such a thing is made of, where it belongs on it. resting(): for how long the person hasn't done anything.
 export function createGifts({ kind, men, mine, alive, squaresOf, building, resting }) {
   const own = kind.stack.gift, partOf = ({ gets: { what } }) => (what === 'scarf' ? 'scarf' : 'hat');
-  const nextTo = createNextTo({ men, besideOf: building.besideOf });
   let field = null, now = 0;
 
   // It has just come to life. (One that had something and lost it gets nothing more.)
   const wakes = man => { man.gets ??= { what: pick(GIFTS), color: null, at: 0 }; if (man.gets.at !== null) man.gets.at = now + rand(...own.after); };
-  const isFree = (man, x1, x2) => resting() >= own.free && nextTo.pointerFrom(man, x1, x2) >= own.keeps * env.S;
-  // Where that one stands for it, as nextto.js has it, or null.
-  function placeFor(me, man) { const place = nextTo.placeFor(me, man, own); return place && isFree(man, place.lo, place.hi) ? place : null; }
-  const isDue = man => alive(man) && man.shown && !man.stage && !man.gift && !man.company && man.gets?.at !== null && now >= man.gets.at && man.heap.goneAt == null;
+  // How far the pointer is from a stretch of the edge, as high as that one is with whoever stands beside it.
+  function pointerFrom({ heap, balls, s }, x1, x2) {
+    const p = pointerAt();
+    return p ? Math.hypot(Math.max(x1 - p.x, 0, p.x - x2), Math.max(heap.y + balls.at(-1).top * s - p.y, 0, p.y - heap.y)) : Infinity;
+  }
+  const isFree = (man, x1, x2) => resting() >= own.free && pointerFrom(man, x1, x2) >= own.keeps * env.S;
+  // Where that one stands for it, on the side where it is: { near, ends, dir }; or null: it can't get there, or it is too far.
+  function placeFor(me, man) {
+    const { heap, x } = man, ledge = baseOf(me.anchor), edge = ledge.geom(), dir = Math.sign(x - me.x) || 1, half = me.shapes.normal.bw / 2 * me.s, wins = world.windowList();
+    if (!edge || Math.abs(x - me.x) > own.near * env.S) return null;
+    const near = x - dir * building.besideOf(me, dir, man), margin = marginOn(me, edge, me.s), [a, b] = onScreen(me, me.s, edge.x1 + margin, edge.x2 - margin), steps = near - dir * own.back * me.s;
+    if (near < a || near > b) return null;
+    const ends = Math.min(b, Math.max(a, steps)), lo = Math.min(me.x, near, ends) - half, hi = Math.max(me.x, near, ends) + half;
+    const taken = cast.some(o => o !== me && takesPlace(o) && Math.abs(o.y - heap.y) < own.high * env.S && o.x > lo - half && o.x < hi + half) || men.inTheWay(heap, lo, hi, man);
+    return !taken && heap.pieces.some(({ x1, x2 }) => x1 <= lo + half && x2 >= hi - half) && [near, ends].every(at => world.visibleOn(ledge, at, heap.y, me.s, wins)) && isFree(man, Math.min(lo, x), Math.max(hi, x))
+      ? { near, ends, dir, ledge } : null;
+  }
+  const isDue = man => alive(man) && man.shown && !man.stage && !man.gift && man.gets?.at !== null && now >= man.gets.at && man.heap.goneAt == null;
 
   // Asked by one that rests: its script, or null.
   function notice(me) {

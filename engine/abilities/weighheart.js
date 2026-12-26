@@ -22,8 +22,7 @@ import { sunOf } from './sunlight.js';
 
 const AGAIN = 4 * 60000;          // with a friend, at most once in this long (ms), at normal activity
 const WIDE = 13;                  // the balance, its pixels across
-const GAP = 6;                    // how far from his side it stands: his staff is between them
-const POST = 12, ARM = 5, HANG = 5;   // its post's height, half its beam, its pans' strings
+const POST = 11, ARM = 5, HANG = 5;   // its post's height, half its beam, its pans' strings
 const TIP = 0.28;                 // how far the beam dips under the heart (radians)
 
 const HEART = ['Rh.RR', 'RRRRR', '.RRR.', '..r..'];
@@ -117,9 +116,9 @@ export async function weigh(g, gF = null) {
   setShape(me, 'normal', 'front');
   const toward = friend ? Math.sign(friend.x - me.x) || 1 : 0;
   // The balance stands beside him (between him and the friend when there's room for it there).
-  let room = roomBeside(me, WIDE, { gap: GAP, prefer: toward || (rand(0, 1) < 0.5 ? 1 : -1) });
-  if (room && friend && room.side === toward && Math.abs(friend.x - room.x) < (WIDE / 2 + friend.shape.bw / 2 + 1) * s) room = roomBeside(me, WIDE, { gap: GAP, prefer: -toward });
-  if (!room && !me.idle) room = { side: me.face || 1, x: me.x + (me.face || 1) * (me.shape.bw / 2 + GAP + WIDE / 2) * s };   // asked to: here anyway
+  let room = roomBeside(me, WIDE, { gap: 4, prefer: toward || (rand(0, 1) < 0.5 ? 1 : -1) });
+  if (room && friend && room.side === toward && Math.abs(friend.x - room.x) < (WIDE / 2 + friend.shape.bw / 2 + 1) * s) room = roomBeside(me, WIDE, { gap: 4, prefer: -toward });
+  if (!room && !me.idle) room = { side: me.face || 1, x: me.x + (me.face || 1) * (me.shape.bw / 2 + 4 + WIDE / 2) * s };   // asked to: here anyway
   if (!room) return;
   const side = room.side, look = side > 0 ? 'right' : 'left', arm = side > 0 ? 'armR' : 'armL';
   const fp = friend?.pose, fEyes = fp?.eyes;

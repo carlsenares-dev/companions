@@ -357,17 +357,6 @@ test('it goes along with its window, waits a moment when that closes, and falls 
   assert.equal(ball(), null);
 });
 
-test('a window that shakes off all the snow under it keeps it', async () => {
-  const other = [1100, 1500, 640];
-  await withBall({ windows: [[200, 1000, TOP], other] }); await desk.lie(5);
-  desk.mouse.to({ x: 20, y: 20 }); await desk.until(() => desk.boxes());
-  const { x } = ball();
-  for (const by of [6, 12, 20, 26]) { desk.let([[200 + by, 1000 + by, TOP + by], other]); await desk.play(1); }
-  await desk.play(5000);
-  assert.deepEqual([ball()?.state, ball()?.on.units], ['lying', 0]);
-  assert.ok(Math.abs(ball().x - x - 26) < 0.01 && desk.boxes());
-});
-
 test('it falls when a window comes in front of it or its part of the edge is gone', async () => {
   for (const after of [x => [[200, 1400, TOP], [x - 100, x + 200, 400, 860]], x => [[x + 80, 1400, TOP]]]) {
     await desk?.close();

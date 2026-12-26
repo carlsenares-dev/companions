@@ -583,14 +583,14 @@ for (const windows of [[main], [main, side, far]]) {
       look(NOW + dx * 30, [shifted(dx), ...others]);
       heights(heap(field)).forEach((h, c) => {
         const left = 0.3 * before.h[c];
-        close(h, left < SNOW_WEATHER.windows.remainder ? 0 : left);
+        close(h, left < 0.5 ? 0 : left);
       });
     }
     assert.equal(heap(field).x0, main.box.l + 11);
     look(NOW + 850);
     const left = snow(heap(field));
     look(NOW + 880, [shifted(17), ...others]);
-    heights(heap(field)).forEach((h, c) => close(h, 0.3 * left.h[c] < SNOW_WEATHER.windows.remainder ? 0 : 0.3 * left.h[c]));
+    heights(heap(field)).forEach((h, c) => close(h, 0.3 * left.h[c] < 0.5 ? 0 : 0.3 * left.h[c]));
   });
 }
 
