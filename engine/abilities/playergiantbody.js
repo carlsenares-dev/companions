@@ -15,7 +15,7 @@
 // between its feet, y down from the ground it stands on. Not an ability itself.
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, rand, easeOut } from '../core.js';
+import { env, density, clamp, lerp, rand, easeOut } from '../core.js';
 import { makeCompanion } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { colorOf } from '../pixels.js';
@@ -68,7 +68,7 @@ export function takeApart(me) {
 // giant's heap on a sharp screen: a little softer there); (0, 0) is at (left, top) in it.
 const MOST = 3e6;
 function sheet(left, top, w, h) {
-  const canvas = document.createElement('canvas'), dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(MOST / (w * h))), ctx = canvas.getContext('2d');
+  const canvas = document.createElement('canvas'), dpr = Math.min(density(), Math.sqrt(MOST / (w * h))), ctx = canvas.getContext('2d');
   canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
   return { canvas, ctx, clear: () => ctx.clearRect(left, top, w, h), draw: to => to.drawImage(canvas, left, top, canvas.width / dpr, canvas.height / dpr) };

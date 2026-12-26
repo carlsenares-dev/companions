@@ -2,6 +2,7 @@
   "id": "duke",
   "name": "Duke",
   "group": "Mascots",
+  "kind": "little helper",
   "about": "Duke, Java's little helper: a pointed black body, a white face and a big shiny red nose. He waves Hello, World!, juggles, shares a coffee with Tux and surfs between windows; the garbage collector sweeps pests away.",
   "body": {
     "kind": "art",

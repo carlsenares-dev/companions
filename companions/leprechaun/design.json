@@ -2,6 +2,7 @@
   "id": "leprechaun",
   "name": "Leprechaun",
   "group": "Holidays",
+  "kind": "Irish fairy",
   "about": "The leprechaun of Irish folklore, the fairies' shoemaker: a green coat and a green top hat with a gold buckle, a ginger beard and bushy brows, buckled shoes, and his shillelagh over his shoulder. He skips along, and to get anywhere far he rides a rainbow up and over and slides down it into the pot of gold at its end. He counts his gold (and when anyone comes nosing about he slams the lid on, sits on it and whistles, peeking until they've gone), dances a jig, mends a tiny shoe and finds a four-leaf clover. Pests get a bonk of his shillelagh, or a gold coin to chase that turns into a leaf. He naps in his pot of gold, or under a toadstool. Own skins: Rainbow coat, St. Patrick's parade, and the Old red coat of the oldest tales.",
   "body": {
     "kind": "art",

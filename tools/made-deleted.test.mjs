@@ -295,7 +295,7 @@ test('the menu shows them closed, with their number, their picture and when it w
   assert.deepEqual(m.deleted().map(row => [row.name, row.about, row.buttons, hasPicture(row)]), [
     ['Nova', 'today', ['Bring back'], true], ['Ada', 'yesterday', ['Bring back'], true],
     [words('made.myDrawing'), `${words('made.unfinished')} · 20 days ago`, ['Bring back'], true], ['Kim', '400 days ago', ['Bring back'], false]]);
-  // (An animation has no row there yet, nor has a skin where the menu has no part for them. It isn't counted either.)
+  // (A skin has no row where the menu has no part for them. It isn't counted either.)
   add('my-000000000005', '', new Date(2026, 11, 22, 0, 2), 'made', writeSkin({ ...SKIN, skin: { ...SKIN.skin, id: 'my-000000000005' } }));
   await m.load();
   assert.deepEqual([m.title(), m.deleted().map(({ name }) => name)], [words('made.bin', { n: 4 }), ['Nova', 'Ada', words('made.myDrawing'), 'Kim']]);
@@ -333,6 +333,21 @@ test('a skin somebody made for a companion has a row: whose it is and when, as l
   assert.deepEqual([given, m.shown, app.made.files.has(A), m.bin()], [[['bit', A, A]], [], true, null]);
 });
 
+test('an animation has a row, too, where the menu has a part for them; that part hears that it is back', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 22, 9, 30).getTime() });
+  const app = keptApp(), page = await app.open(), given = [], there = new Set(['bit']);
+  t.after(page.drafts.stop);
+  await page.runtime.addDesign(design('bit'));
+  const part = name => ({ canShow: row => there.has(row.for), pictureOf: () => document.createElement('canvas'), isBack(row, back) { given.push([name, row.for, row.id, back.id]); return true; } });
+  const m = menuOn(t, page, coloring, part('skins'), part('moves'));
+  const add = (id, name, whose) => app.made.deleted.set(id, { text: writeAnimation({ ...ANIMATION, for: whose, play: { ...ANIMATION.play, id, name } }), at: Date.now(), wasOn: false });
+  add(A, 'Spin', 'bit'); add(B, 'Hop', 'nobody');
+  await m.load();
+  assert.deepEqual([m.title(), m.deleted().map(row => [row.name, row.about, row.buttons, hasPicture(row)])], [words('made.bin', { n: 1 }), [['Spin', 'An animation for Bit · today', ['Bring back'], true]]]);
+  await m.press(m.deleted()[0], words('made.bin.back'));
+  assert.deepEqual([given, app.made.files.has(A), m.bin()], [[['moves', 'bit', A, A]], true, null]);
+});
+
 test('it is asked for after a delete, an Undo and Bring back; that leads to the page, and the Undo in the list goes', async t => {
   const page = await preview(t), m = menuOn(t, page, coloring);
   await m.take(file('nova.json', companion(A)));
@@ -355,7 +370,7 @@ test('somebody goes elsewhere while it’s on its way: it comes back all the sam
   const app = keptApp(), page = await app.open(), other = await app.open(), there = ['bit'], given = [];
   for (const one of [page, other]) t.after(one.drafts.stop);
   await page.runtime.addDesign(design('bit'));
-  const m = menuOn(t, page, coloring, { canShow: row => there.includes(row.for), pictureOf: () => null, isBack(row, back, isHere) { given.push([row.id, back.id, isHere]); return true; } });
+  const m = menuOn(t, page, coloring, { canShow: row => there.includes(row.for), pictureOf: () => null, hasUnfinished: () => false, isBack(row, back, isHere) { given.push([row.id, back.id, isHere]); return true; } });
   const back = async name => {
     m.at.page = 'make';
     const pressed = m.press(m.deleted().find(one => one.name === name), words('made.bin.back'));
@@ -383,6 +398,29 @@ test('somebody goes elsewhere while it’s on its way: it comes back all the sam
   await tick();
   m.shown.splice(0); m.went.splice(0);
   assert.deepEqual(await back('Nova'), [[`Nova: ${words('made.draft.backBeside')}`], [], []]);
+});
+
+test('gone on to another page of Make your own meanwhile, they stay there: what came back, and what couldn’t, is said above the menu', async t => {
+  const app = keptApp(), page = await app.open(), m = menuOn(t, page, coloring);
+  t.after(page.drafts.stop);
+  const back = async () => {
+    m.at.hasBin = true;
+    const pressed = m.press(m.deleted()[0], words('made.bin.back'));
+    m.at.hasBin = false;                                       // (from Recently deleted to Yours)
+    await pressed;
+    await tick();
+    return [m.told.splice(0), m.shown.splice(0), m.went.at(-1)];
+  };
+  await m.take(file('nova.json', companion(A)));
+  await m.press(m.card(A), words('made.delete'));
+  await m.load();
+  m.shown.splice(0);
+  app.refuses = command => (command === 'made_restore' ? 'write-failed' : null);
+  const [[why], shown] = await quietly(back);
+  assert.deepEqual([why.startsWith('Nova: '), why.endsWith(m.deleted()[0].about.split(' | ')[1]), shown], [true, true, []]);
+  app.refuses = null;
+  m.went.splice(0);
+  assert.deepEqual([await back(), page.runtime.getOptions().companions.includes(A)], [[[words('made.isBack', { name: 'Nova' })], [], undefined], true]);
 });
 
 test('the unfinished changes go on as one of their own, as something else has their place: that is said, after Undo and after Bring back', async t => {

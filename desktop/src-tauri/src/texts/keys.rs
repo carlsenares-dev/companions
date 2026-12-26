@@ -18,8 +18,8 @@ macro_rules! texts {
 texts! {
     // The tray's menu.
     SETTINGS = "menu.tray.settings";
-    PAUSE = "menu.pause";
-    RESUME = "menu.resume";
+    HIDE = "menu.frame.hide";
+    SHOW = "menu.frame.show";
     START_WITH_WINDOWS = "menu.startWindows";
     OPEN_AT_LOGIN = "menu.startMac";
     UPDATE = "menu.tray.update";

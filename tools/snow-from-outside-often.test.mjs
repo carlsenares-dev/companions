@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chance, eachSeed, hooks, MINUTE, NEVER, open, SECOND, some, total } from './lib/snow-outside.mjs';
+import { fighters } from '../engine/abilities/snowballfight.js';
 
 // Nothing but the balls that are held out, and as long as the test needs them.
 const OFFERS = { throws: NEVER.throws, teases: NEVER.teases, building: NEVER.building, offers: { until: 1e12 } };
@@ -116,7 +117,7 @@ async function typing(seed, pauses, { minutes = 5, numbers = {} } = {}) {
     const begun = [];
     page.each = () => {
       const id = page.name(hooks.weather?.thrower?.()), hit = page.strikes.findLast(one => one.me === id && page.t - one.t < 8);
-      if (id && id !== was) begun.push({ id, t: page.t, key: page.t - key, answers: !!hit });
+      if (id && id !== was) begun.push({ id, t: page.t, key: page.t - key, answers: !!hit, fights: !!fighters()?.includes(page.me(id)) });
       was = id;
       if (page.t >= next) { page.desk.hears({ type: 'key' }); key = page.t; next = page.t + between(...pauses); }
     };
@@ -128,13 +129,14 @@ async function typing(seed, pauses, { minutes = 5, numbers = {} } = {}) {
 let typed = null;
 const pausing = () => typed ??= (async () => { const all = []; await eachSeed(3, async seed => { all.push({ seed, ...await typing(seed, [5, 11], { minutes: 4 }) }); }); return all; })();
 test('several throw at each other, also while the person works with short pauses, but not while they work without any', async () => {
-  for (const { seed, throws } of await pausing()) assert.ok(throws > 0, `seed ${seed}: nobody threw in four minutes`);
+  // (Also in a fight: there they throw at each other by turns.)
+  for (const { seed, throws, all } of await pausing()) assert.ok(throws > 0 || all.some(({ fights }) => fights), `seed ${seed}: nobody threw in four minutes`);
   const none = await typing(4, [0.5, 3.5], { minutes: 3 });
   assert.equal(none.throws, 0, `seed 4: ${none.all.map(({ says }) => says)}`);
 });
 // (Whoever begins one by itself, that is: not hit by anybody in the last eight seconds, not in a fight, and not with the ball that nobody took.)
 test('nobody begins a throw while a key was pressed in the last four seconds', async () => {
-  const all = (await pausing()).flatMap(({ all }) => all).filter(({ answers, balls }) => !answers && balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift);
+  const all = (await pausing()).flatMap(({ all }) => all).filter(({ answers, fights, balls }) => !answers && !fights && balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift);
   assert.ok(all.length > 3, `${all.length} throws`);
   assert.deepEqual(all.filter(({ key }) => key < 3.9).map(({ says }) => says), []);
 });
@@ -142,7 +144,7 @@ test('nobody begins a throw while a key was pressed in the last four seconds', a
 test('at most two balls are thrown back in a row, also while a key was just pressed', async () => {
   let most = 0;
   for (const { seed, all } of await pausing()) {
-    const thrown = all.filter(({ balls }) => balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift);
+    const thrown = all.filter(({ fights, balls }) => !fights && balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift);
     for (let i = 0, row = 0; i < thrown.length; i++) { row = thrown[i].answers ? row + 1 : 0; most = Math.max(most, row); assert.ok(row <= 2, `seed ${seed}: ${row} in a row, ${thrown[i].says}`); }
   }
   assert.ok(most > 0, 'nobody threw back');

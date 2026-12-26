@@ -8,7 +8,7 @@
 // Its mane, tail and hooves take its master's lightning (lightning.js); it needs block arms and a
 // thunderbolt it carries (weapons.js).
 
-import { env, wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
+import { env, density, wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -83,7 +83,7 @@ const spare = document.createElement('canvas');
 function pegasusProp(me, fire) {
   const h = { kind: 'pegasus', owner: me, x: 0, y: 0, dir: 1, pitch: 0, rear: 0, phase: 0, wing: -0.5, alpha: 1, s: me.s, fire, last: null };
   h.drawFront = now => {
-    const dt = h.last === null ? 0 : Math.min(0.05, (now - h.last) / 1000), s = h.s, ctx = env.ctx, dpr = window.devicePixelRatio || 1;
+    const dt = h.last === null ? 0 : Math.min(0.05, (now - h.last) / 1000), s = h.s, ctx = env.ctx, dpr = density();
     h.last = now;
     h.phase += dt * 14;
     h.wing = -0.45 - 0.75 * (0.5 + 0.5 * Math.sin(now / 95));          // its wings beating, from raised to swept down

@@ -39,7 +39,7 @@
 # Electron that the newest VS Code has. The table is in the run's summary. A quarter of an hour, most of it for compiling.
 #
 # tests: only some test files, and one script of ours with its arguments, on Linux, Windows or macOS; or only some of the desktop
-# app's own tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
+# app's own tests, compiled on Windows, or on macOS with `system` macos: for a state that isn't ready for everything test.yml does.
 name: Long random runs
 run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || (inputs.kind == 'press' && 'What becomes of a press over something of ours') || (inputs.kind == 'electron' && 'What an app made with Electron says about a screen reader') || 'Long random runs' }}
 
@@ -89,7 +89,7 @@ on:
         type: string
         default: ''
       system:
-        description: tests - where the files and the script run (macOS often has to wait for a machine). app, many, press, electron - only there; ubuntu = on macOS and Windows.
+        description: tests - where the files and the script run (macOS often has to wait for a machine); the desktop app's own tests run on Windows unless it is macos. app, many, press, electron - only there; ubuntu = on macOS and Windows.
         type: choice
         options: [ubuntu, windows, macos]
         default: ubuntu
@@ -453,7 +453,7 @@ jobs:
   rust:
     name: The desktop app's own tests
     if: inputs.kind == 'tests' && inputs.rust != '' && toJSON(github.event.repository.private) == 'false'
-    runs-on: windows-latest
+    runs-on: ${{ inputs.system == 'macos' && 'macos-latest' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:

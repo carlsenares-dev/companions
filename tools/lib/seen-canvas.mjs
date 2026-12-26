@@ -75,12 +75,23 @@ class SeenContext {
   createRadialGradient() { return this.createLinearGradient(); }
   measureText(text) { return { width: 6 * String(text).length }; }
   getImageData(x, y, w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
-  putImageData() {}
+  createImageData(w, h) { return this.getImageData(0, 0, w, h); }
+  // (Pixel by pixel: another picture as soon as one of them is another.)
+  putImageData({ width, data }, x, y, l = 0, t = 0, w = width, h = data.length / 4 / width) {
+    let sum = 0, any = 0;
+    for (let row = t; row < t + h; row++) for (let k = 4 * (row * width + l); k < 4 * (row * width + l + w); k++) { sum = Math.imul(sum, 31) + data[k] | 0; any |= data[k]; }
+    // (It takes the place of what was there, as nothing else does.)
+    const at = this.corners(x + l, y + t, w, h);
+    this.list = this.list.filter(one => one.what[0] !== 'i' || one.at.some((v, i) => v !== at[i]));
+    if (any) this.put(`i${sum}`, at, [255, 255, 255, 1]);
+  }
   isContextLost() { return false; }
   // What is on the other canvas goes along, each thing where it comes to lie.
-  drawImage(from, x, y, w = from.width, h = from.height) {
+  // (With eight numbers: that part of it, as large as the last two say. What is only partly in there is taken whole.)
+  drawImage(from, ...where) {
     if (!from.width || !from.height) throw new Error('Drew an empty canvas');
-    const kx = w / from.width, ky = h / from.height;
+    const [l, t, wide, tall, left, top, w, h] = where.length === 8 ? where : [0, 0, from.width, from.height, where[0], where[1], where[2] ?? from.width, where[3] ?? from.height];
+    const kx = w / wide, ky = h / tall, x = left - l * kx, y = top - t * ky;
     for (const one of from.getContext('2d').list) {
       const at = [];
       for (let i = 0; i < one.at.length; i += 2) at.push(...this.at(x + one.at[i] * kx, y + one.at[i + 1] * ky));

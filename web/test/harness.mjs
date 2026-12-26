@@ -78,10 +78,14 @@ export async function launchBrowser({ more = [] } = {}) {
   // (3 and 4: where the browser reads and writes the protocol)
   const browser = spawn(findBrowser(), args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   async function close() {
-    if (browser.exitCode === null) {
-      const exited = new Promise(resolve => { browser.once('exit', resolve); setTimeout(resolve, 3000); });
-      browser.kill();
+    // (One that is stuck doesn't answer the friendly end, and would go on for hours.)
+    for (const signal of ['SIGTERM', 'SIGKILL']) {
+      if (browser.exitCode !== null || browser.signalCode !== null) break;
+      let timer;
+      const exited = new Promise(resolve => { browser.once('exit', resolve); timer = setTimeout(resolve, 3000); });
+      browser.kill(signal);
       await exited;
+      clearTimeout(timer);
     }
     // Chrome's helpers (its crash reporter, the updater) inherit the pipes and can outlive it: let go
     // of them, or Node waits for them before it exits.

@@ -16,6 +16,16 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3 } cat
 # (Without anyone at the keyboard Windows would switch it off after some minutes, and the companions stop with it.)
 powercfg /change monitor-timeout-ac 0
 powercfg /change standby-timeout-ac 0
+# (A window that is dragged goes along with the pointer, as on people's computers. A server can be set to drag only its outline and to put the
+# window there in the end: then nothing on it notices how it went.)
+Add-Type -Namespace Live -Name Drag -MemberDefinition @'
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] public static extern bool Get(uint what, uint none, out int on, uint how);
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] public static extern bool Set(uint what, uint on, IntPtr none, uint how);
+'@
+$whole = 0
+[void][Live.Drag]::Get(0x26, 0, [ref]$whole, 0)
+if (-not [Live.Drag]::Set(0x25, 1, [IntPtr]::Zero, 3)) { throw 'Windows does not let whole windows be dragged' }
+"Dragging moves the whole window (before: $(if ($whole) { 'too' } else { 'only its outline' }))"
 (New-Object -ComObject Shell.Application).MinimizeAll()
 # (A message box stays where it is then. Once one of Windows' own lay there from the start: companions stood on it, and what was
 # to be clicked in front of the test's window was in front of it. So such a one is named here, with what it says, and closed. And as

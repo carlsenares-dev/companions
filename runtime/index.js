@@ -2,10 +2,10 @@
 import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
-import { cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
-import { pace, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
-import { alongEdge } from '../engine/edges.js';
+import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
+import { alongEdge, comesAndGoes } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
@@ -20,7 +20,7 @@ import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engin
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
 import { applySettings, goBy, isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
-import { can, airborne } from '../engine/catalog.js';
+import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
 import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
@@ -45,6 +45,7 @@ import { createOverTop } from './over-top.js';
 import { createGesture } from './gesture.js';
 import { createThings } from './things.js';
 import { createStrikes } from './strike.js';
+import { createShake } from './shake.js';
 import { createWork } from './work.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
@@ -236,13 +237,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
       changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); }, gaveWay: () => { gaveWay = true; } });
     let gaveWay = false;                                       // ... for the input that is being answered
-    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, things: things.group,
+    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, dances: () => (together.ready() ? together.code : null), things: things.group,
       hittable: (me, at) => strikes.hittable(me, at), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (me.put).
-    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, discoverLedges({ byHand: !!me.put }), undefined, l => ok(me, l));
+    // What is under its feet, or below them. The line a person put it on counts too, whatever it covers there (ledgesFor).
+    const under = (me, { feet = me.y, ok = landsOn } = {}) => surfaceBelow(me.x, feet - 1, ledgesFor(me), undefined, l => ok(me, l));
 
     function toNewName(me) {
       const spot = newName(me.anchor);
@@ -309,7 +310,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return down;
     }
 
-    // `settling`: settles it another way (strike.js).
+    // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
     function run(me, action, { snap = true, settling = null } = {}) {
       if (destroyed) return;
       const g = startRun(me), before = stopped(me);
@@ -320,7 +321,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (destroyed || !cast.includes(me)) return;
         try {
           strikes.putBack(me, g.n);
-          if (settling) settling(); else if (comesDown(me, snap)) await fallDown(g);
+          if ((!settling || settling() === false) && comesDown(me, snap)) await fallDown(g);
           await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
@@ -451,6 +452,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const free = me => reachable(me) && me.idle && !unseen(me);
     const strikes = createStrikes({ run, settle, mounted, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
       engaged: me => inGroup(me) || showMe.of(me) || visitors.has(me) || busy.has(me) });
+    // Whoever is on a window that is dragged too quickly (shake.js).
+    const shake = createShake({ run, settle, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
+      mates: me => (inGroup(me) ? groups.get(me).map(g => g.me) : []), stood: me => stood.get(me) });
     // Who takes part in what others or the screen start (parties, games, fights, evil spells,
     // helping against pests, what abilities start with others): not one at Still (activity.js), nor
     // one only visiting for a Show me. The companions of a Show me (showme.js) take part in it and
@@ -681,14 +685,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       keepsLine(me, was);
       if (me.idle && me.anchor && !me.moving && !me.sleeping && me.atIt !== me.gen) toNewName(me);   // (in the middle of nothing)
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
-      const pt = resting ? spotPoint(me, newName(me.anchor)) : null;
+      const pt = resting ? spotPoint(me, newName(me.anchor)) : null, slips = hang && pt ? Math.hypot(pt.x - me.x, pt.y - me.y) : 0;
       // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
       // is gone: its move ends there, resting or not, and never goes on to read where a closed window is. And so it
       // does, awake or asleep, once that is too high up: from as high as all of it shows (over-top.js). Hanging
-      // under something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
+      // under something, it lets go as soon as that moves, but goes along with a window that is dragged (shake.js). When the floor jumps, whoever is on it falls to it
       // or is lifted onto it from where it is (fallDown does both), if companions move at all just now.
       const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
-      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || groundGone(me) || offFloor || tooHigh(me)) {
+      if ((resting && (!pt || (slips > 1 && !shake.carries(baseOf(me.anchor).ownerId, slips)))) || groundGone(me) || offFloor || tooHigh(me)) {
         const previous = me.anchor || me.dest, up = hang ? null : overTop.placeOn(me);
         if (hang) letGo(me); else me.anchor = null;
         me.y -= me.jump;                                       // (in the middle of a hop)
@@ -701,8 +705,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       overTop.remember(me);
       if (!resting) return;
       const base = baseOf(me.anchor);
-      // (With a bar that hides itself it goes up and down bit by bit: a host sees that only now and then on its way.)
-      const slides = me.anchor.slides || base.kind === 'bar', left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
+      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way. Where the
+      // host knows it for every picture, `inStep`, it is right on it.)
+      const slides = (me.anchor.slides || comesAndGoes(base)) && !base.geom()?.inStep, left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
       me.x = pt.x; me.y = overTop.level(me, Math.abs(left) < 0.5 ? pt.y : pt.y - left);
       if (slides && me.y === pt.y) me.anchor.slides = false;
       if (now > (me.nextVis || 0)) {
@@ -761,7 +766,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       loopFrame = frame(loop);                                 // first, so there's a next one whatever happens in this one
       refreshWorld();
       resizeCanvas();
-      watchFloor(); overTop.watch();
+      watchFloor(); overTop.watch(); shake.step();
       if (now > looked + 10000) { looked = now; look(); }
       weather.step(now);
       for (const me of [...cast]) {
@@ -773,10 +778,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
       lookBehind();
+      const letUp = shake.braces();                            // (for as long as all of this is drawn)
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
       for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
+      letUp();
       emit('drawn', now);
       emit('hitRegions', hitRegions());
       emit('frame', now);
@@ -1107,7 +1114,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const puff = !quiet && !unseen(me);
         endGroup(me);
         me.gen++;                                              // stops whatever it was doing
-        gesture.take(me);
+        gesture.take(me); shake.clear(me);
         strikes.putBack(me);
         try {
           clearProps(me); me.babies.length = 0;
@@ -1259,7 +1266,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
-      env.W = view.width; env.H = view.height;
+      env.W = view.width; env.H = view.height; env.dpr = view.dpr ?? null;
       if (dpr !== density) { density = dpr; if (!Number.isInteger(size)) resize(); }
       const width = Math.round(env.W * dpr), height = Math.round(env.H * dpr);
       canvas.style.width = env.W + 'px'; canvas.style.height = env.H + 'px';
@@ -1273,11 +1280,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       paint.apply(me, { ...old, ...settings,
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
         does: settings.does ?? old.does });
-      // (What is chosen counts at once: what a page wanted there is over, and stays so for the rest.)
+      // (What is chosen counts at once: what a page wanted there is over, and stays so for the rest. For what has no switch nobody
+      // chose anything, whatever was saved for it once: there the page's wish stays.)
       if (now) {
         const { activity: level, does } = settingsOf(me);
         if (level !== old.activity) delete now.activity;
-        for (const action of Object.keys(now.does)) if (does[action] !== old.does[action]) delete now.does[action];
+        for (const action of Object.keys(now.does)) if (hasSwitch(action) && does[action] !== old.does[action]) delete now.does[action];
         goBy(me, now);
       }
       store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
@@ -1320,7 +1328,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
         if (!Object.hasOwn(levels, next[key])) continue;
         pace[key] = next[key];
-        if (key === 'activity') store.set(key, next[key]);   // gatherings is the host's own: never saved
+        if (key === 'activity') store.set(key, next[key]); else if (!hostsPace) store.set('together', next[key]);
+      }
+      // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
+      if (typeof next.events === 'object' && next.events) {
+        forAll.events = cleanEvents(next.events);
+        store.set('events', JSON.stringify(forAll.events));
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;
@@ -1352,11 +1365,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (next.weather) weather.set(next.weather);
       emit('change', { type: 'options' });
     }
-    // The screen's activity level: the host's, else the saved one. The gatherings level is only ever
-    // the host's (no menu offers it any more), so an old saved one doesn't linger unseen.
+    // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
+    // the host's alone, and what is chosen while it runs isn't saved. (It's saved as `together`: a `gatherings` of an old
+    // version was chosen long ago, in a menu that has been gone since, and nobody would know why.)
     const activitySaved = options.activity ?? store.get('activity', 'normal');
     pace.activity = Object.hasOwn(ACTIVITY, activitySaved) ? activitySaved : 'normal';
-    pace.gatherings = Object.hasOwn(GATHERINGS, options.gatherings) ? options.gatherings : 'normal';
+    const hostsPace = Object.hasOwn(GATHERINGS, options.gatherings), togetherSaved = store.get('together', 'normal');
+    pace.gatherings = hostsPace ? options.gatherings : Object.hasOwn(GATHERINGS, togetherSaved) ? togetherSaved : 'normal';
+    let eventsSaved = null;
+    try { eventsSaved = JSON.parse(store.get('events', 'null')); } catch { /* nobody switched any, as far as anybody knows */ }
+    forAll.events = cleanEvents(options.events ?? eventsSaved);
     resizeCanvas();
     let saved = storedList();
     savedList = saved ?? [];
@@ -1373,7 +1391,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // language: the choice ('auto' or a code); languageInUse: the language whose texts are in use
     // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here,
     // systemLanguageFrom: whether the 'page' says so or the 'system'.
-    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, companions: members(), weather: weather.options(),
+    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, events: { ...forAll.events }, companions: members(), weather: weather.options(),
       language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system(), systemLanguageFrom: lang.systemFrom() });
 
     // ---------- moving between runtimes ----------
@@ -1452,7 +1470,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (started) return;
       started = true; scheduler.resume();
       stopInput = input?.subscribe(inputEvent);
-      stopWorld = world.subscribe?.(() => { refreshWorld(); resizeCanvas(); });
+      stopWorld = world.subscribe?.(() => { refreshWorld(); resizeCanvas(); shake.see(); });
       loopFrame = frame(loop);
       for (const me of cast) if (!me.running) {
         const placed = me.openingPlaced; delete me.openingPlaced;
@@ -1466,6 +1484,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       started = false;
       if (things.any()) emit('hitRegions', hitRegions());       // (without them: they come back with the next frame)
       gesture.take();                                          // (while the input still listens: it lets go of the pointer)
+      shake.clear();
       scheduler.pause();
       scheduler.cancel(loopFrame); loopFrame = null;
       // (Each by itself: a host's end that fails keeps neither the other nor what comes after it, so a new runtime can start.)
@@ -1487,13 +1506,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
       env.ctx.clearRect(0, 0, env.W, env.H);
       emit('hitRegions', []); emit('destroy'); events.clear();
-      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
+      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
       if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
     function startShower({ ago = 0 } = {}) { if (weather.on()) setOptions({ weather: { started: weather.begins(ago) } }); }
-    // "More snow now": as much more as two minutes of it, on every page. Whether there is any more to be had.
+    // "More snow now": as much more as two minutes of it, on every page, as often as somebody asks. Whether weather is on.
     function moreSnow() { const next = weather.adds(); if (next) setOptions({ weather: next }); return next !== null; }
+    // "Stop snow": clear this snowfall on every page, leaving the choice to snow again as it is.
+    function stopSnow() { const next = weather.stops(); if (next) setOptions({ weather: next }); return next !== null; }
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
@@ -1502,7 +1523,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil), bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow },
+      commands: { run, runPair, runGroup, startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil), bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow, stopSnow },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
@@ -1510,7 +1531,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {
-    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
+    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     throw e;

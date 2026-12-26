@@ -68,7 +68,7 @@
 //!
 //! `AppWindow::id` is the system's window handle (HWND on Windows, CGWindowID on macOS).
 //! `z` is shared by windows and taskbars of one snapshot: unique, higher is further in front.
-//! Behind them are the desktop's widgets (`WIDGETS_Z`) and its icons (0).
+//! Behind them are the desktop's widgets and its icons, equally far (`DESKTOP_Z`).
 //! In a world, a window is `win:<id in hex>` (owner and occluder id), its top edge
 //! `win:<id in hex>:top`, a taskbar `taskbar:<id in hex>`, a widget `widget:<id in hex>`, its top
 //! `widget:<id in hex>:top`.
@@ -128,6 +128,8 @@
 //! hidden by what is in front of it, and text is reached from inside it); desktop icons belong to
 //! `desktop`, behind every window; a taskbar's spots to that taskbar.
 
+use std::time::Instant;
+
 use serde::Serialize;
 
 #[cfg(windows)]
@@ -150,13 +152,26 @@ pub use self::macos::{
     app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
     watch, watch_session, SessionWatcher, Watcher,
 };
+/// For the overlays' own pointer, which knows the buttons too.
+#[cfg(target_os = "macos")]
+pub use self::macos::pointer_at;
+/// For who has the keyboard while the settings window is open (`macos/front.rs`).
+#[cfg(target_os = "macos")]
+pub use self::macos::Observers;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
-pub use self::macos::trusted;
+pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_one_picture, Access};
 
+mod covered;
+#[cfg(test)]
+mod follow;
 pub mod installed;
+#[cfg(any(windows, test))]
+mod long;
 mod picture;
+#[cfg(any(windows, test))]
+pub(crate) mod shell;
 pub mod spots;
 #[cfg(test)]
 mod tests;
@@ -199,6 +214,28 @@ pub struct AppWindow {
     /// The visible frame, without invisible resize borders or shadows.
     pub bounds: Rect,
     pub z: u32,
+    /// macOS: a window in native full screen that its app shows in parts. `id` is the page's then, and `bounds` all of them together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub in_parts: Option<InParts>,
+}
+
+/// The parts of one window (`AppWindow::in_parts`): the page, and what lies above or over it (tabs, a toolbar).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only a Mac has them
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InParts {
+    /// The page's own frame, which is the window's for its app and for Accessibility.
+    pub page: Rect,
+    /// The other parts' ids, in their order.
+    pub others: Vec<u64>,
+}
+
+impl AppWindow {
+    /// The window's frame as its app knows it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn own(&self) -> Rect {
+        self.in_parts.as_ref().map_or(self.bounds, |parts| parts.page)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -222,6 +259,20 @@ pub struct Taskbar {
     pub edge: Edge,
     pub auto_hide: bool,
     pub z: u32,
+    /// macOS: a Dock along the bottom that hides itself, on its way in or out.
+    #[serde(skip)]
+    pub slide: Option<Slide>,
+}
+
+/// One look at a Dock on its way in or out (`Taskbar::bounds`: where it was then).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only a Mac tells
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slide {
+    pub seen: Instant,
+    /// Which look that was: two of them can find it at the same place.
+    pub look: u32,
+    /// Where its top is once it is all out.
+    pub out: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -231,7 +282,8 @@ pub struct Snapshot {
     /// Front to back.
     pub windows: Vec<AppWindow>,
     pub taskbars: Vec<Taskbar>,
-    /// The foreground window's id when it is one of `windows`.
+    /// The foreground window's id when it is one of `windows` (Windows: also while a bubble of it or the shell has the focus,
+    /// `shell::in_front`).
     pub foreground: Option<u64>,
     /// The foreground window's id whatever it is (also a tool window, a menu or the taskbar),
     /// so every change of focus gives a new snapshot. The app keeps its overlays on top with it.
@@ -263,6 +315,26 @@ pub struct Snapshot {
     /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub desktops: Vec<Desktop>,
+    /// When all of this was read.
+    #[serde(skip)]
+    pub seen: Seen,
+}
+
+/// When the windows of a snapshot were read, for how fast one of them goes (`None`: nobody read any). Two snapshots that show the
+/// same are the same, whenever that was: it never counts as a change.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Seen(pub Option<std::time::Instant>);
+
+impl Seen {
+    pub fn now() -> Seen {
+        Seen(Some(std::time::Instant::now()))
+    }
+}
+
+impl PartialEq for Seen {
+    fn eq(&self, _: &Seen) -> bool {
+        true
+    }
 }
 
 /// A monitor's desktop with its icons.
@@ -363,6 +435,8 @@ pub struct Spot {
     /// `Edge`: a companion covers something there, or it is one place too many on its window.
     /// Nobody goes there on its own (its `weight` is 0), but whoever is put there by hand stays.
     pub by_hand: bool,
+    /// Whether nobody else goes there just now, whatever its `weight`.
+    pub hold: Hold,
     pub weight: f64,
     /// The program, the key of the per-app switches: its executable's file name on Windows
     /// (`chrome.exe`), its bundle id on macOS (`com.google.Chrome`). Compared without case.
@@ -370,6 +444,27 @@ pub struct Spot {
     /// The program's name for people (`Google Chrome`): the file's description on Windows, the
     /// app's name on macOS; else `app`.
     pub app_name: String,
+}
+
+/// A place that is only for whoever is on it or on the way there, for now. That says nothing of the place itself: what the
+/// person switched off and how many places a window may have (`spots::choose`) go by what it is otherwise.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Hold {
+    #[default]
+    No,
+    /// Nobody knows whether something lies over it (`covered`), or whether it stays where it was found: on a Mac, in a window that
+    /// has just changed its size.
+    Unsure,
+    /// It is gone, and stays a moment longer for whoever is on it, however many others there are.
+    Leaving,
+}
+
+impl Spot {
+    /// Whether companions go there on their own.
+    pub fn free(&self) -> bool {
+        !self.by_hand && self.hold == Hold::No
+    }
 }
 
 /// What a spot is on.
@@ -392,6 +487,9 @@ pub enum SpotKind {
     /// `x1..x2` at `y`, the part where nothing would be covered; `room` the free height above;
     /// `stand_only` when legs hanging over the edge would cover what is right under it.
     Edge,
+    /// An edge nobody can say is drawn (a page's box that may only hold others): as `Edge`, and always `by_hand`, but only
+    /// for who is let go right at it.
+    Guess,
     /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
     /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
     #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
@@ -506,12 +604,34 @@ pub struct Surface {
     pub pill: Option<Bounds>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_side: Option<&'static str>,
-    /// Only for who is put there (`Spot::by_hand`).
+    /// Only for who is put there (`Spot::by_hand`) or is there already (`Spot::hold`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub by_hand: bool,
+    /// Of those only for who is let go so close to it, in the engine's pixels (`SpotKind::Guess`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub near: Option<f64>,
     /// The program it belongs to (`Spot::app`), for the log and per-app switches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// Of a `bar` on its way in or out (`Slide`): the page knows where it is from then on (desktop/app/slide.js).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slide: Option<Sliding>,
+}
+
+/// `Slide` in a page's world.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Sliding {
+    /// How many milliseconds before this world was made it was looked at.
+    pub ago: f64,
+    pub look: u32,
+    pub out: f64,
+}
+
+/// The same look, however long ago: a world is no other one for that.
+impl PartialEq for Sliding {
+    fn eq(&self, other: &Sliding) -> bool {
+        (self.look, self.out) == (other.look, other.out)
+    }
 }
 
 impl Surface {
@@ -542,7 +662,9 @@ impl Surface {
             pill: None,
             wall_side: None,
             by_hand: false,
+            near: None,
             app: None,
+            slide: None,
         }
     }
 }
@@ -584,8 +706,11 @@ const BAR_SHOWS: f64 = 8.0;
 /// biggest size (10 logical pixels each: size 8 made Huge). Edges lower down stay whole.
 const CUTOUT_REACH: f64 = 400.0;
 
-/// Desktop icons' owner: behind every window and widget (its occluder has no area and z 0).
+/// Desktop icons' owner (its occluder has no area).
 const DESKTOP_KEY: &str = "desktop";
+/// Where everything on the desktop is, its icons and its widgets (`Occluder::z`): behind every window, whose z begin at 1, and none
+/// in front of another, so a widget hides nobody who stands on an icon.
+const DESKTOP_Z: u32 = 0;
 
 pub fn window_key(id: u64) -> String {
     format!("win:{id:x}")
@@ -671,10 +796,13 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         if bottom > top {
             let (l, r) = (x(seen.left), x(seen.right));
             occluders.push(Occluder { id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
-            if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= shows {
+            // (One on its way is no hidden one that keeps a strip: the page hears of it from the first look on that sees anything of it.)
+            let least = if t.slide.is_some() { shows.min(1.0) } else { shows };
+            if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= least {
                 let key = taskbar_key(t.id);
                 let ends = [x(t.bounds.left), x(t.bounds.right)];
-                surfaces.extend(Surface::edge(format!("{key}:top"), key, ends, width, top, 0.0).map(|s| Surface { kind: "bar", ..s }));
+                let slide = t.slide.map(|s| Sliding { ago: s.seen.elapsed().as_secs_f64() * 1e3, look: s.look, out: y(s.out) });
+                surfaces.extend(Surface::edge(format!("{key}:top"), key, ends, width, top, 0.0).map(|s| Surface { kind: "bar", slide, ..s }));
             }
         }
     }
@@ -688,7 +816,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             s.room = top.room.map(|r| (r as f64 / scale).floor());
             surfaces.push(s);
         }
-        occluders.push(Occluder { id: key, z: widgets::WIDGETS_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
+        occluders.push(Occluder { id: key, z: DESKTOP_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
     }
 
     // Spots inside apps, on desktop icons and taskbars: where the point they stand on lies on
@@ -701,21 +829,24 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             On::Desktop => DESKTOP_KEY.to_string(),
             _ => continue,
         };
-        let mid = spot.x1 + (spot.x2 - spot.x1) / 2;
+        // (Of an icon's top only what no widget lies over.)
+        let along = if spot.on == On::Desktop { widgets::beside(spot.x1, spot.x2, spot.y, &snapshot.widgets) } else { Some((spot.x1, spot.x2)) };
+        let Some((from, to)) = along else { continue };
+        let mid = from + (to - from) / 2;
         if mid < m.bounds.left || mid >= m.bounds.right || spot.y < m.bounds.top || spot.y >= m.bounds.bottom {
             continue;
         }
-        let (x1, x2) = (x(spot.x1).max(0.0), x(spot.x2).min(width));
+        let (x1, x2) = (x(from).max(0.0), x(to).min(width));
         if x2 <= x1 {
             continue;
         }
         let id = format!("{owner}:{}", spot.id);
         let mut s = match spot.kind {
-            SpotKind::Edge => {
-                let ends = [x(spot.x1), x(spot.x2)];
+            SpotKind::Edge | SpotKind::Guess => {
+                let ends = [x(from), x(to)];
                 let Some(mut s) = Surface::edge(format!("{id}:top"), owner, ends, width, y(spot.y), spot.weight) else { continue };
                 s.sit = spot.stand_only.then_some(false);
-                s.by_hand = spot.by_hand;
+                s.near = (spot.kind == SpotKind::Guess).then_some(spots::NEAR_BY);
                 s
             }
             SpotKind::Bar => {
@@ -741,13 +872,16 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
                 s
             }
         };
+        if !spot.free() {
+            (s.by_hand, s.weight) = (true, 0.0);
+        }
         on_desktop |= spot.on == On::Desktop;
         s.room = spot.room.map(|r| (r.max(0) as f64 / scale).floor());
         s.app = Some(spot.app.clone());
         surfaces.push(s);
     }
     if on_desktop {
-        occluders.push(Occluder { id: DESKTOP_KEY.to_string(), z: 0, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
+        occluders.push(Occluder { id: DESKTOP_KEY.to_string(), z: DESKTOP_Z, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
@@ -759,14 +893,16 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
 }
 
 /// Whether a bar that hides itself is on this monitor only because it went out over the side of its own that this one
-/// is beside: nothing of it is seen here.
+/// is beside: nothing of it is seen here. (It may lie a little beyond that side, or be on its way out or back: by no more than
+/// its own thickness. On a monitor of its own it is at the other end.)
 fn hides_into(t: &Taskbar, m: &Rect) -> bool {
+    let b = &t.bounds;
     t.auto_hide
         && match t.edge {
-            Edge::Bottom => t.bounds.top <= m.top,
-            Edge::Top => t.bounds.bottom >= m.bottom,
-            Edge::Left => t.bounds.right >= m.right,
-            Edge::Right => t.bounds.left <= m.left,
+            Edge::Bottom => b.top <= m.top + b.height(),
+            Edge::Top => b.bottom >= m.bottom - b.height(),
+            Edge::Left => b.right >= m.right - b.width(),
+            Edge::Right => b.left <= m.left + b.width(),
         }
 }
 

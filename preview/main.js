@@ -20,13 +20,15 @@ import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
+import { createScene } from '../maker/scene-link.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
 import { createDrawingMenu } from '../ui/drawing.js';
+import { createOwnMoves } from '../ui/menu/own-moves.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
-import { mountSettings } from '../ui/panel.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
+import { menuHost } from './menu-host.js';
 import { createPreviewWorld } from './world.js';
 import { createWriting } from './writing.js';
 
@@ -106,7 +108,7 @@ on(document, 'keydown', e => {
 
 
 // The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
-// takes the files that are dropped.
+// takes the files that are dropped. (With ?timer nobody waits for the browser's frames, which the big picture in it lives on: a still one then.)
 const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making });
 const own = { runtime, made: making, drafts, host: kept }, skins = createSkins(own), animations = createAnimations(own);
 const { remove, restore, deleted, restoreDeleted } = drafts, made = { ...making, remove, restore, deleted, restoreDeleted };   // (a companion's draft goes and comes back with it)
@@ -115,7 +117,9 @@ on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); })
 on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
-const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
+const { mountSettings } = await import('./menu-here.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
+const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor } }, dropOn: document.documentElement,
+  ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
@@ -137,18 +141,19 @@ windows.forEach(win => {
     win.style.left = l0 + 'px'; win.style.top = t0 + 'px';
     win.style.zIndex = raise();
     bar.setPointerCapture(e.pointerId);
+    win.dataset.dragged = '';                                // (world.js tells the companions on it how it goes)
     const move = ev => {
       win.style.left = clamp(l0 + ev.clientX - sx, -r.width + 80, env.W - 80) + 'px';
       win.style.top = clamp(t0 + ev.clientY - sy, 7 * env.MAX_S, env.H - 40) + 'px';
     };
-    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    const up = () => { delete win.dataset.dragged; bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
     on(bar, 'pointermove', move);
     on(bar, 'pointerup', up);
     on(bar, 'pointercancel', up);
   });
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
-// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (The menu here has no card for the weather.)
+// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (In the new menu the snow is on the page Everyone, too.)
 const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom;
 const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; };
 on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });

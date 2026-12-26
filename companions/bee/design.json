@@ -2,6 +2,7 @@
   "id": "bee",
   "name": "Polly",
   "group": "Critters",
+  "kind": "bee",
   "about": "A round bee with a fluffy collar, who flies the way children draw it: in loops, with a dotted line behind her. Polly dances a figure of eight to say where the flowers are, and dives into blossoms until she's yellow with pollen, and sneezes. When the raccoon tries to steal her honey, she shares it. She sleeps head first in a flower.",
   "body": {
     "kind": "art",

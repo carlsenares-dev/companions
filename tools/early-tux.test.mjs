@@ -3,8 +3,8 @@
 // Runs on the real runtime (tools/lib/live.mjs): node --test tools/early-tux.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { live, WINDOW } from './lib/live.mjs';
-import { ability } from '../engine/abilities.js';
+import { designs, live, WINDOW } from './lib/live.mjs';
+import { ability, forgetDesign, registerDesigns } from '../engine/abilities.js';
 import { props } from '../engine/stage.js';
 import { travelTo } from '../engine/travel.js';
 
@@ -114,5 +114,17 @@ test('the egg and the little one stay on its window; from above where there is n
     assert.ok(Math.min(...seen) >= surface.x1 + 10 && Math.max(...seen) <= surface.x2 - 10, `at ${x}: from ${Math.min(...seen)} to ${Math.max(...seen)}`);
     assert.equal(high > 30, surface === NARROW);
     assert.equal(me.x, at); clean(me);
+  });
+});
+
+test('alone, and the T-Rex can\'t be had (a page that lost its file): a very small Tux comes out of the egg', async t => {
+  t.after(() => registerDesigns({ dino: designs.dino }));
+  await inWorld(['tux'], { surfaces: [WINDOW] }, async world => {
+    forgetDesign('dino');
+    world.place('tux', WINDOW.id, 800);
+    const out = new Set();
+    await whole(world, 'eggonfeet', () => { const n = prop('eggonfeet'); if (n?.there) out.add(n.c.design.id); });
+    assert.deepEqual([...out], ['tux']);
+    clean(world.me('tux'));
   });
 });

@@ -2,6 +2,7 @@
   "id": "origami",
   "name": "Origami",
   "group": "Objects",
+  "kind": "paper crane",
   "about": "One square of paper, red on the front and white on the back. Whatever it needs to be next, it folds itself into: a crane to fly, a frog to hop, a boat, a fox. As a paper fortune teller it tells fortunes and snaps up pests. It sleeps unfolded, one corner pulled over it like a blanket.",
   "body": {
     "kind": "art",

@@ -6,7 +6,7 @@ import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
 import { eyesPicker, faceOf } from './eyes.js';
 
-// ctx: { state (made.js), made, coloring (drawing.js, or null), change(id, what), pickEyes(id, eyes, { typed }),
+// ctx: { state (made.js), made, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what), pickEyes(id, eyes, { typed }),
 //   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
 //   focus(key) }.
 export function madeCard(ctx, me) {
@@ -29,7 +29,15 @@ export function madeCard(ctx, me) {
         canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
     canSave && isSkin && source ? h('p', { class: 'hint of-file' }, t('made.saveSkin')) : null,
-    canSave && ctx.coloring?.list().changed.has(id) ? h('p', { class: 'hint of-file' }, t('made.saveWithout')) : null);
+    canSave && ctx.goesWithout(id) ? h('p', { class: 'hint of-file' }, t('made.saveWithout')) : null);
+}
+
+// Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same
+// in them are the same card. The field with the name is brought up to date here, and is the same element in the next card.
+export function cardFacts(ctx, me) {
+  const { state, made } = ctx, { id } = me.design, { source, notes, locked } = made.get(id);
+  return [!!locked, state.notes.get(id), state.halfBack.has(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
+    state.asked?.id === id ? state.asked : null, !!made.canSave?.(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
 }
 
 const yesOrNo = (yes, no) => [
@@ -80,10 +88,12 @@ function nameField(ctx, me) {
 }
 
 // Its eyes: closed unless they weren't found for sure, or the person opened it.
-function eyes(ctx, me, source, notes) {
-  const { state } = ctx, { id } = me.design;
+function areEyesOpen(state, id, notes) {
   if (!state.eyesOpen.has(id) && notes) state.eyesOpen.set(id, notes.eyes === 'unsure');
-  const open = !!state.eyesOpen.get(id), draft = state.draft?.id === id ? state.draft.box : null, chosen = draft ?? source.eyes;
+  return !!state.eyesOpen.get(id);
+}
+function eyes(ctx, me, source, notes) {
+  const { state } = ctx, { id } = me.design, open = areEyesOpen(state, id, notes), draft = state.draft?.id === id ? state.draft.box : null, chosen = draft ?? source.eyes;
   const box = typeof chosen === 'object' ? chosen : chosen === 'none' ? null : notes?.patch ?? null;
   const choice = (value, text) => h('button', { type: 'button', class: 'btn', 'aria-pressed': String(chosen === value), 'data-focus': `made:eyes:${value}`, onclick: () => ctx.pickEyes(id, value) }, text);
   return h('div', { class: 'eyes' },

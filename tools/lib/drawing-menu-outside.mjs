@@ -82,7 +82,7 @@ async function withMenu(options, run) {
   document.body.replaceChildren(root, parking);
   const runtime = await createRuntime({
     canvas: document.createElement('canvas'), designs,
-    world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+    world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
     languages: { preferred: () => ['en'], load: options.loadLanguage ?? (code => fetch(`/i18n/${code}.json`).then(r => r.json())) },
     options: { companions: ['bit'], language: 'en' },
   });

@@ -2,6 +2,7 @@
   "id": "blue-jackal",
   "name": "Nila",
   "group": "Mythology",
+  "kind": "jackal",
   "about": "The blue jackal of an old Indian fable. He fell into a dyer's vat, came out blue as nobody had ever seen, and told the animals he was their king. Friends bow to him. Then somebody howls far away, he can't help howling back, and the crown rolls off. The tip of his tail is still the color it was.",
   "body": {
     "kind": "art",

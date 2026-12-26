@@ -3,7 +3,7 @@
 // and they hop off the edge one after another, the bottom row first, the one nearest the edge
 // leading, each falling wide-eyed and landing in its place below, so it builds up again from the
 // bottom like stacking blocks. The last one clicks in on top, and it wobbles into shape. A short
-// drop is a squishy hop down.
+// drop is a squishy hop down. With nothing under it any more it just drops, in one piece.
 //
 // It's only a way down ("down": true); asked to go up, it takes the general way up it uses most,
 // or jumps.
@@ -16,6 +16,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 import { CELL, cellOrigin, cellsProp } from './bitcells.js';
+import { dropFromHere } from './drip.js';
 
 const SHORT = 22;                // a drop shorter than this (its pixels) is a hop down
 const GAP = 150;                 // ms from one cell hopping off to the next
@@ -32,7 +33,8 @@ export default {
     if (!end) return;
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);
     const geo = from?.geom?.();
-    if (!geo || end.y - me.y < SHORT * me.s) { await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot)); return; }
+    if (!geo) return dropFromHere(spot, g);
+    if (end.y - me.y < SHORT * me.s) { await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot)); return; }
     // To the end of its surface nearer the spot (where it already is, if the spot is under it).
     const W = me.shapes.normal.bw, dir = end.x > geo.x2 ? 1 : end.x < geo.x1 ? -1 : (end.x - geo.x1 < geo.x2 - end.x ? -1 : 1);
     const edge = dir > 0 ? geo.x2 : geo.x1;

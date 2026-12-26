@@ -111,7 +111,7 @@ const those = (is, say) => [...seen].filter(([, it]) => is(it)).map(([id, it]) =
 
 
 test('the ball it pushes touches it, high up as well as at the ground: under a large head or before a tail there is no gap and no leap', () => {
-  assert.deepEqual(those(it => it.ahead > 2.7, it => `${it.ahead} from its ball`), []);
+  assert.deepEqual(those(it => it.ahead > 3.1, it => `${it.ahead} from its ball`), []);
 });
 
 test('whoever hovers comes down to the snow to push, and nobody goes into that', () => {

@@ -2,6 +2,7 @@
   "id": "paint",
   "name": "Painty",
   "group": "Originals",
+  "kind": "paint palette",
   "about": "A painter's palette, brought to life, with its paints and its brush. What it paints is real: a door to go through, a portrait that paints back, a color that finds the one gap in the line. It borrows a friend's color, paints others in new skins, splashes pests and dreams in color.",
   "body": {
     "kind": "art",

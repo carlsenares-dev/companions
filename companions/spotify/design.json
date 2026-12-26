@@ -2,6 +2,7 @@
   "id": "spotify",
   "name": "Spoti",
   "group": "Apps",
+  "kind": "music app",
   "about": "Spotify, brought to life: music you can see. It holds one note until the needle is in the red and the note breaks, gets stuck in a groove as its own record, conducts a choir of notes and lends a friend one of its earphones. It rides sound waves, and at parties everybody dances.",
   "body": {
     "kind": "art",

@@ -4,14 +4,18 @@
 //
 // The keys, for translators:
 //   companion.<id>.name        a companion's name                 companion.santa.name: Santa
+//   companion.<id>.kind        what it is, in a word or two, where  companion.ferris.kind: crab
+//                              its name doesn't say it
 //   companion.<id>.about       its description                    companion.santa.about: Santa Claus, round …
-//   group.<Group>              a group of companions               group.Critters: Critters
+//   group.<Group>              a group of companions               group.Critters: Animals
 //   action.<id>                an action from engine/catalog.js     action.nap: Naps while away
 //   ability.<name>             an ability's own label (its own ways  ability.sleigh: Flying sleigh
 //                              to travel and things to do, and how   ability.spook: Says boo
 //                              it walks, fights and sleeps)
 //   style.walk.<style>         how it walks, the engine's own ways  style.walk.profile: Walks sideways
 //   style.attack.<style>       how it fights pests (sword)          style.attack.sword: Sword swing
+//   attack.<style>.<move>      one move of an attack made of        attack.hoplite.thrust: Spear thrust
+//                              several (an ability's "moves")
 //   style.sleep.<style>        how it sleeps (bed, sit)             style.sleep.bed: Sleeps in bed
 //   skin.<key>                 a skin every companion has           skin.rainbow: Rainbow
 //   skin.<id>.<key>            a companion's own skin               skin.santa.nikolaus: St. Nikolaus
@@ -50,7 +54,11 @@ export const LEVELS = Object.keys(OWN_LEVELS);
 
 export const companionName = design => tr(`companion.${design.id}.name`, design.name);
 export const about = design => tr(`companion.${design.id}.about`, design.about || '');
-export const groupName = group => tr(`group.${group}`, group);
+export const kindName = design => tr(`companion.${design.id}.kind`, design.kind || '');
+// (Two groups are called otherwise than they are in the designs.)
+const GROUPS = { Critters: 'Animals', Mythology: 'Myths' };
+export const groupInEnglish = group => GROUPS[group] ?? group;
+export const groupName = group => tr(`group.${group}`, groupInEnglish(group));
 // An action from the catalog, or one of the design's own (an ability: its label).
 export const actionName = action => (action.own ? tr(`ability.${action.id}`, action.label) : tr(`action.${action.id}`, action.label));
 const styleName = (kind, name, builtIn) => (Object.hasOwn(builtIn, name) ? tr(`style.${kind}.${name}`, builtIn[name])
@@ -58,6 +66,8 @@ const styleName = (kind, name, builtIn) => (Object.hasOwn(builtIn, name) ? tr(`s
 export const walkName = design => styleName('walk', walkStyle(design), WALKS);
 export const hopName = design => (design.moves?.hop ? tr(`ability.${design.moves.hop}`, ability(design.moves.hop)?.label || design.moves.hop) : '');
 export const attackName = design => styleName('attack', attackStyle(design), ATTACKS);
+// One of its attacks, where it has several (attackMoves in engine/catalog.js).
+export const attackMoveName = ({ id, label }) => tr(id, label);
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;

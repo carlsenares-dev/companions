@@ -76,7 +76,7 @@ enum Command {
     /// companion, a skin, an animation or a draft, is done and answered only after it, as with a disk that takes its time.
     /// It holds when this is logged, and its end is logged too (`{"kind":"stall","over":true}`).
     Stall { ms: u32 },
-    /// The tray's Pause, or Resume while everyone is paused.
+    /// The tray's Hide everyone, or Show everyone while they are hidden.
     Pause,
     /// Quit Companions, as from the tray.
     Quit,
@@ -134,7 +134,7 @@ fn run(app: &AppHandle, command: Command) -> Result<(), String> {
         Command::Look { drawn } => panel::by_hand(app, Hand::Look { drawn }),
         Command::Stall { ms } => stalls(app, Duration::from_millis(ms.into())),
         Command::Pause => {
-            crate::tray::switch_pause(app);
+            crate::tray::set_hidden(app, !app.state::<Overlays>().is_paused());
             Ok(())
         }
         Command::Quit => {

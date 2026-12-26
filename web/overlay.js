@@ -92,7 +92,7 @@ export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen 
   const corner = () => (opener ? opener.getBoundingClientRect().right + 8 : 0);
 
   return {
-    host, root, canvas, opener, portrait, setRegions, corner,
+    host, root, canvas, targets, opener, portrait, setRegions, corner,
     setHidden(on) { canvas.hidden = targets.hidden = on; },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };

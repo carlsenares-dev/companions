@@ -43,10 +43,10 @@ ewEeEe`, SHELL, -3, -2);
 const SNOW = ['#FFFFFF', '#E3F0FB', '#C3DBF0'];
 
 const colorOf = design => { const { body } = design, c = body.palette?.[body.main] || body.color || design.color; return typeof c === 'string' && c[0] === '#' ? c : '#7FA36B'; };
-// Who is in there: somebody who is on screen now, or a T-Rex.
+// Who is in there: somebody who is on screen now, or a T-Rex. (Where that one's design can't be had, a very small Tux.)
 function whoComes(me) {
   const others = cast.filter(o => o !== me && o.alpha > 0.5 && o.design.id !== me.design.id);
-  return others.length ? pick(others) : { design: dino() };
+  return others.length ? pick(others) : { design: dino() ?? me.design };
 }
 
 // The egg and whoever comes out of it, as one prop. egg: { x, up, turn, fold (how much of it shows, from below), cracks,

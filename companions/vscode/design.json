@@ -2,6 +2,7 @@
   "id": "vscode",
   "name": "Codi",
   "group": "Apps",
+  "kind": "code editor",
   "about": "VS Code, brought to life: the blue ribbon with its eyes on the bar. It writes code in a little editor, gets about by cutting and pasting itself, or in one big jump that stops at every red dot, and wants everybody straight and in step, itself most of all. Now and then two versions of it disagree.",
   "body": {
     "kind": "art",

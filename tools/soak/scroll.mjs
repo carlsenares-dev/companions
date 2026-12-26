@@ -53,7 +53,7 @@ const LOOKS = [
   ['/web/page-world.js', 'ids.set(el, ids.get(old));', "ids.set(el, ids.get(old)); globalThis.__soak.elements.set(idOf(el), el);"],
   ['/runtime/index.js', 'const previous = me.anchor || me.dest, up = ', 'if (groundGone(me)) globalThis.__soak.lost(me); const previous = me.anchor || me.dest, up = '],
   ['/engine/travel.js', 'let ok = true;', 'globalThis.__soak.sent(me, way); let ok = true;'],
-  ['/engine/travel.js', 'const me = g.me, s = me.s, ledges = discoverLedges({ byHand });', "const me = g.me, s = me.s, ledges = discoverLedges({ byHand }); globalThis.__soak.sent(me, 'falling');"],
+  ['/engine/travel.js', 'const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);', "const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me); globalThis.__soak.sent(me, 'falling');"],
 ];
 export async function changed(places) {
   const files = new Map();

@@ -2,6 +2,7 @@
   "id": "jellyfish",
   "name": "Bloop",
   "group": "Critters",
+  "kind": "jellyfish",
   "about": "Bloop is a little see-through jellyfish, and you can watch its heart glow and beat inside. It drifts everywhere in slow pulses, straight through windows. It's shy: when it feels watched, it turns almost invisible. But it loves hugs, and gives them with all its tentacles. It loves the rain too, and sleeps hanging in the air, glowing softly.",
   "body": {
     "kind": "art",

@@ -15,6 +15,7 @@ mod kept;
 mod deleted_tests;
 #[cfg(test)]
 mod kept_outside_tests;
+mod look;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
@@ -187,13 +188,16 @@ pub fn run() {
             save_as::save_as_file,
             panel::settings_attach,
             panel::settings_sent,
+            panel::settings_look,
             panel::set_on_screen,
+            panel::set_hidden,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
             installed::installed_apps,
             installed::installed_app_icon,
             panel::open_source,
+            panel::check_for_updates,
             panel::show_me,
             #[cfg(target_os = "macos")]
             macos::accessibility::accessibility_state,
@@ -201,12 +205,12 @@ pub fn run() {
             macos::accessibility::ask_accessibility,
             #[cfg(target_os = "macos")]
             macos::accessibility::offer_accessibility,
+            #[cfg(target_os = "macos")]
+            macos::desktop_pictures::desktop_pictures_state,
+            #[cfg(target_os = "macos")]
+            macos::desktop_pictures::ask_desktop_pictures,
         ])
         .setup(move |app| {
-            // macOS: no Dock icon and no menu bar of its own, like any menu bar app (the bundle's
-            // Info.plist says so from the start: LSUIElement).
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle();
             let dir = config_dir(handle);
             // Before everything that can fail: a version that didn't start properly lately looks for an
@@ -238,6 +242,8 @@ pub fn run() {
             }
             // Where companions go, before anything is looked at.
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
+            #[cfg(target_os = "macos")]
+            macos::desktop_pictures::start(&opened.settings);
             app.manage(opened.settings);
             app.manage(made);
             app.manage(drafts);
@@ -259,6 +265,8 @@ pub fn run() {
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
             tray::create(handle)?;
+            #[cfg(target_os = "macos")]
+            macos::dock_quit::start(handle);
             updater::start(handle, updates);
             test_commands::start(handle);
             // macOS: the copy it was moved from goes only now that this one runs.
@@ -268,6 +276,8 @@ pub fn run() {
         })
         .build(context)
         .expect("Companions could not start");
+    #[cfg(target_os = "macos")]
+    let app = macos::front::start(app);
     app.run(|app, event| match event {
         // Only Quit ends the app: not the settings window closing, nor the overlays being
         // rebuilt for new monitors (for a moment there may be no window at all).
@@ -290,7 +300,7 @@ pub fn run() {
             shut_down(app)
         }
         // macOS: the app opened again (Finder, Spotlight) while it runs opens the settings, as a
-        // second launch does elsewhere (the single-instance plugin).
+        // second launch does elsewhere (the single-instance plugin). So does a click on its icon in the Dock.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => panel::open(app),
         _ => {}

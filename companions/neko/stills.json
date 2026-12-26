@@ -1,0 +1,22 @@
+{
+  "near": {"at":0,"of":"92d26ef8"},
+  "nap": {"at":1,"of":"5672cdcd"},
+  "nekoleap": {"at":2,"of":"d481f661"},
+  "leapdown": {"at":3,"of":"68f97e26"},
+  "nekowash": {"at":4,"of":"606b3dd0"},
+  "nekoscratch": {"at":5,"of":"4d4ae4b5"},
+  "nekoyawn": {"at":6,"of":"3bd420c5"},
+  "pointer": {"at":7,"of":"80f99878"},
+  "pests:bug": {"at":8,"of":"94589d0f"},
+  "fight.duel": {"at":9,"of":"6ec52d4a"},
+  "lounge": {"at":10,"of":"68052718"},
+  "text": {"at":11,"of":"783895f6"},
+  "sunglasses": {"at":12,"of":"fb50bc76"},
+  "chair": {"at":13,"of":"c76240ba"},
+  "think": {"at":14,"of":"6ec52d4a"},
+  "skywindows": {"at":15,"of":"4f9054ea"},
+  "party.host": {"at":16,"of":"6ec52d4a"},
+  "party.join": {"at":17,"of":"6ec52d4a"},
+  "fight.evil": {"at":18,"of":"ea2792ee"},
+  "weather": {"at":19,"of":"582482d4"}
+}

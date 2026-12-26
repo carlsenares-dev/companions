@@ -155,7 +155,7 @@ export function theirPlace({ drafts, files, host }) {
         return rev;
       }
     },
-    async removeForGood(id, skin) { await without(id, skin, () => true); went.add(keyOf(id, skin)); },
+    async removeForGood(id, skin, was) { await without(id, skin, now => same(now, was)); went.add(keyOf(id, skin)); },
     // which: the id of its file, as the list has it. Without it it's the deletion with that number here.
     async restore(id, skin, rev, which) {
       const its = last.get(keyOf(id, skin)), file = which ?? (its?.rev === rev ? its.file : null);

@@ -2,6 +2,7 @@
   "id": "duo",
   "name": "Duo",
   "group": "Apps",
+  "kind": "owl",
   "about": "Duo, Duolingo's owl from its app icon: bright green with big round eyes in a lighter mask, an orange beak and feet, cute and a little pushy. It does a lesson (a progress bar fills with a check for every answer, now and then a wrong one, and confetti at the end), shows off its streak (a flame and its count of days, which goes up by one), says hello in other languages (\"¡Hola!\", \"Bonjour!\", \"Ciao!\", \"Hallo!\") and now and then gives a friend nearby a quick lesson, and gives you a meaningful look when you haven't done yours: come over with the pointer and its streak lights up, or it gets sad. It flies with its wings on its back and glides in, takes a pest's hearts with two wing smacks and a peck, and sleeps on one leg with its head tucked in. Its own outfits: Night owl, Snowy owl and Barn owl.",
   "body": {
     "kind": "art",

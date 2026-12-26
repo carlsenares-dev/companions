@@ -14,6 +14,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use serde_json::Value;
 use std::collections::BTreeMap;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -21,11 +22,14 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 use crate::autostart::Autostart;
 use crate::identity::Identity;
 use crate::installed::Installed;
+use crate::look::Look;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
 use crate::settings::Settings;
 use crate::system::Engine;
+use crate::updater::Real;
+use crate::updates::{Found, Updates};
 use crate::Parts;
 
 pub const LABEL: &str = "settings";
@@ -73,8 +77,10 @@ pub enum PanelEvent {
     Closing { ticket: u64, wait: u64 },
     /// Starting with the system was switched (from the tray).
     StartWithWindows { on: bool },
-    /// The tray's Pause, or its Resume.
+    /// Everyone was hidden, or shown again: from here or from the tray (`tray::set_hidden`).
     Paused { on: bool },
+    /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
+    FineScreen { on: bool },
     /// Show this companion's card (it was clicked).
     Show { id: String },
     /// Scroll to this part of the window and point it out (a companion's offer was clicked).
@@ -122,6 +128,8 @@ pub const CLICK_HINT: &str = "Click me for settings";
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelConfig {
+    /// The app's version, as About says it.
+    version: String,
     store: BTreeMap<String, String>,
     /// Who is on screen, as of the number of `made`.
     cast: Vec<String>,
@@ -136,7 +144,7 @@ pub struct PanelConfig {
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
     saves_settings: bool,
-    /// The tray's Pause is on.
+    /// Everyone is hidden.
     paused: bool,
     start_with_windows: bool,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
@@ -145,6 +153,9 @@ pub struct PanelConfig {
     /// "Show over full-screen apps" until it is switched (`desktop.overFullScreen`), or none where
     /// this system has no such switch.
     over_full_screen_default: Option<bool>,
+    /// Whether "Extra sharp" changes anything on one of the monitors (`Overlays::fine_screen`): only then
+    /// there is a switch for it. Later ones come as `FineScreen`.
+    fine_screen: bool,
     /// Whether this system finds places inside apps, so the page shows "Where companions go"
     /// (Windows and macOS).
     places: bool,
@@ -155,6 +166,8 @@ pub struct PanelConfig {
     /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
     /// apps"), or none where this system needs no permission for spots inside apps.
     accessibility: Option<bool>,
+    /// What is known of the permission to open the pictures on the desktop (macOS: the row below that one), or none elsewhere.
+    desktop_pictures: Option<&'static str>,
     /// The companion to show first (a click on it opened the window).
     show: Option<String>,
     /// The part to point out first (a click on a companion's offer opened the window).
@@ -289,9 +302,13 @@ impl Panel {
         self.send(PanelEvent::Failed(who));
     }
 
-    /// The tray's Pause was switched.
+    /// Everyone was hidden, or shown again.
     pub fn paused(&self, on: bool) {
         self.send(PanelEvent::Paused { on });
+    }
+
+    pub fn fine_screen(&self, on: bool) {
+        self.send(PanelEvent::FineScreen { on });
     }
 
     /// A made companion was saved: its whole file.
@@ -429,7 +446,8 @@ impl Panel {
         Some((st.show.take(), st.reveal.take()))
     }
 
-    /// Whether a new window waits for this one to be gone.
+    /// Whether a new window waits for this one to be gone (for tests: `closed` says so when it is).
+    #[cfg(test)]
     fn opens_again(&self) -> bool {
         self.lock().again
     }
@@ -498,22 +516,31 @@ pub fn open(app: &AppHandle) {
         if handle.try_state::<Settings>().is_none() {
             return;
         }
-        // macOS: the app in front now gets the keyboard back when the window closes.
         #[cfg(target_os = "macos")]
-        crate::macos::settings_opening();
+        about_to_show(&handle);
         if let Some(window) = handle.get_webview_window(LABEL) {
-            let panel = handle.state::<Panel>();
-            if panel.stays() {
+            // One on its way out goes in its own time (`take_down.rs`: sooner, it could take the app along), and
+            // when it is gone the next one opens (`WindowEvent::Destroyed`).
+            if handle.state::<Panel>().stays() {
                 let _ = come_forward(&handle, &window);
-            } else if panel.opens_again() {
-                crate::take_down::at_once(&window);
             }
             return;
         }
         if let Err(e) = build(&handle) {
+            #[cfg(target_os = "macos")]
+            crate::macos::front::settings_closed(&handle);
             handle.state::<Overlays>().logger()(serde_json::json!({ "kind": "error", "message": format!("the settings window did not open: {e}") }));
         }
     });
+}
+
+/// macOS: the app is one with a Dock icon and a menu bar while the window is open, and gives the keyboard back when it
+/// closes (`macos/front.rs`). Not in a test on a computer in use, which is not to see anything.
+#[cfg(target_os = "macos")]
+fn about_to_show(app: &AppHandle) {
+    if !app.state::<Overlays>().stays_behind() {
+        crate::macos::front::settings_opening();
+    }
 }
 
 /// Shows the window in front with the keyboard, as the person who asked for it expects; in a test on a
@@ -527,9 +554,13 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     window.show()?;
     window.set_focus()?;
     // macOS: a window comes in front of another app's only with its own app, and whether that becomes the active one
-    // is up to the system (macOS 14). In front it is all the same.
+    // is up to the system (macOS 14). In front it is all the same. (`set_focus` asks for it, but not for a window that
+    // is still coming out of the Dock.)
     #[cfg(target_os = "macos")]
-    crate::overlay::show_in_front(window);
+    {
+        crate::overlay::show_in_front(window);
+        crate::macos::front::settings_in_front(app);
+    }
     Ok(())
 }
 
@@ -546,7 +577,7 @@ fn say_first(app: &AppHandle, ticket: u64, held: Held) {
         match window {
             Some(window) if held == Held::Quit => {
                 #[cfg(target_os = "macos")]
-                crate::macos::settings_opening();
+                about_to_show(&handle);
                 let _ = come_forward(&handle, &window);
             }
             Some(window) if overlays.stays_behind() => crate::overlay::show_behind(&window),
@@ -556,7 +587,13 @@ fn say_first(app: &AppHandle, ticket: u64, held: Held) {
     });
 }
 
+/// The look the menu chose for the window (`settings_look`), or as long as there is none, the computer's theme on the menu's Blue.
+fn look(app: &AppHandle) -> Look {
+    Look::kept(&app.state::<Settings>()).unwrap_or(Look { theme: None, light: BACKGROUND_LIGHT, dark: BACKGROUND_DARK })
+}
+
 fn build(app: &AppHandle) -> tauri::Result<()> {
+    let look = look(app);
     // Made at the size it keeps: on macOS a change of size waits for the event loop, so
     // `place_on_primary` would still measure the window as it was, and put it too high.
     let (width, height) = app.primary_monitor().ok().flatten().map_or((WIDTH, HEIGHT), |monitor| size_on(&monitor));
@@ -564,7 +601,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .title(app.state::<Identity>().name())
         .inner_size(width, height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
-        .background_color(BACKGROUND_LIGHT)
+        .background_color(look.ground(tauri::Theme::Light))
         .additional_browser_args(crate::BROWSER_ARGS)
         // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
         .disable_drag_drop_handler()
@@ -574,11 +611,12 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     // the window's background, with the title in the system's letters for it.
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
+    // (There Tauri's theme is the whole app's: `Look::wear` does it for the window alone.)
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.theme(look.theme);
     let window = builder.build()?;
-    // Dark like the system: the window can tell once it's made (it isn't shown yet).
-    if matches!(window.theme(), Ok(tauri::Theme::Dark)) {
-        let _ = window.set_background_color(Some(BACKGROUND_DARK));
-    }
+    // Whether the computer is dark the window can tell once it's made (it isn't shown yet).
+    look.wear(&window);
     let closing = app.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
@@ -586,6 +624,11 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
             api.prevent_close();
             if !waits_for_page(&closing) {
                 gone(&closing);
+            }
+        }
+        if let WindowEvent::ThemeChanged(computer) = event {
+            if let Some(window) = closing.get_webview_window(LABEL) {
+                self::look(&closing).follow(&window, *computer);
             }
         }
         if let WindowEvent::Destroyed = event {
@@ -600,6 +643,8 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
             }
         }
     });
+    #[cfg(target_os = "macos")]
+    crate::overlay::no_full_screen(&window);
     place_on_primary(app, &window);
     come_forward(app, &window)?;
     // Which window it is, for the debug log: it can stand in the companions' world like any other.
@@ -682,9 +727,9 @@ fn gone(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         if let Some(window) = handle.get_webview_window(LABEL) {
             crate::take_down::take_down(window);
-            // macOS: the app you were in gets the keyboard back.
+            // macOS: the app you were in gets the keyboard back, and this one leaves the Dock.
             #[cfg(target_os = "macos")]
-            crate::macos::settings_closed();
+            crate::macos::front::settings_closed(&handle);
         }
     });
 }
@@ -776,6 +821,7 @@ pub async fn settings_attach(
         let _still = made.hold();
         let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
         PanelConfig {
+            version: window.app_handle().package_info().version.to_string(),
             store: settings.values(),
             cast: overlays.cast(),
             made: made.whole(),
@@ -788,6 +834,7 @@ pub async fn settings_attach(
             start_with_windows: autostart.is_on(),
             click_opens_by_default: crate::cast::DEFAULT_CAST,
             over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
+            fine_screen: overlays.fine_screen(),
             places: cfg!(any(windows, target_os = "macos")),
             pages_on: [Engine::Chromium, Engine::WebKit].into_iter().filter(|e| e.pages_on()).collect(),
             dock: cfg!(target_os = "macos"),
@@ -795,6 +842,10 @@ pub async fn settings_attach(
             accessibility: Some(crate::system::trusted()),
             #[cfg(not(target_os = "macos"))]
             accessibility: None,
+            #[cfg(target_os = "macos")]
+            desktop_pictures: Some(crate::system::desktop_folder().access().name()),
+            #[cfg(not(target_os = "macos"))]
+            desktop_pictures: None,
             show,
             reveal,
             debug: overlays.logging(),
@@ -804,7 +855,7 @@ pub async fn settings_attach(
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
         "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
-        "reveal": config.reveal, "accessibility": config.accessibility,
+        "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
 }
@@ -880,6 +931,19 @@ pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>
     Ok(held)
 }
 
+/// The menu's theme and its two grounds, for the window around it (`look.rs`): at once, and for every window from now on.
+/// `theme` is `"light"`, `"dark"` or null, the same as the computer. Anything else is refused, and nothing changes.
+#[tauri::command]
+pub async fn settings_look(window: WebviewWindow, settings: tauri::State<'_, Settings>, theme: Value, light: Value, dark: Value) -> Result<(), String> {
+    check(&window)?;
+    let asked = Look::read(&serde_json::json!({ "theme": theme, "light": light, "dark": dark })).ok_or("not a look: a theme or null, and two colors as #rrggbb")?;
+    settings.set(crate::look::KEY, &asked.text()).map_err(|e| e.to_string())?;
+    let app = window.app_handle().clone();
+    let handle = app.clone();
+    // (The one that is kept by then, so of two that come at once the last one stays.)
+    app.run_on_main_thread(move || look(&handle).wear(&window)).map_err(|e| e.to_string())
+}
+
 /// A click on a companion whose switch says so (an overlay's page): the settings window opens, or
 /// comes to the front, showing that companion. A click on a companion's offer (`overlay::Offer`)
 /// opens it at the offer's `part` instead.
@@ -932,6 +996,16 @@ pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>
         .map_err(|e| e.to_string())
 }
 
+/// The menu's Hide everyone (`on`) and Show everyone: the same as the tray's item, which then says the other. What
+/// it is to be and not a switch, so asking twice for the same is asking once.
+#[tauri::command]
+pub async fn set_hidden(window: WebviewWindow, on: bool) -> Result<(), String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    // Off the threads the pages' commands share: it waits for the UI thread.
+    tauri::async_runtime::spawn_blocking(move || crate::tray::set_hidden(&app, on)).await.map_err(|e| e.to_string())
+}
+
 /// The settings window's switch: returns whether the app starts with the system now.
 #[tauri::command]
 pub async fn set_start_with_windows(window: WebviewWindow, on: bool) -> Result<bool, String> {
@@ -953,6 +1027,18 @@ pub async fn open_source(window: WebviewWindow, overlays: tauri::State<'_, Overl
     };
     overlays.logger()(serde_json::json!({ "kind": "panel", "source": page, "opened": opened.is_ok() && !stays_closed, "error": opened.as_ref().err() }));
     opened
+}
+
+/// The menu's "Check for updates": whether there is a newer version (`Updates::check`). It only looks: what is
+/// downloaded and installed, and when, stays with `updater.rs`.
+#[tauri::command]
+pub async fn check_for_updates(window: WebviewWindow) -> Result<Found, String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    // Off the threads the pages' commands share: it waits for the network.
+    tauri::async_runtime::spawn_blocking(move || app.try_state::<Updates<Real>>().map_or(Found::Unknown, |updates| updates.check()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// The icon of an app in the list of apps companions have been in (`places::SEEN`), `size`
@@ -1352,7 +1438,8 @@ mod tests {
             assert!(!panel.opens_again(), "nobody waits for it to be gone");
             panel.show("bit");
             assert!(!panel.stays(), "too late");
-            assert!(panel.opens_again(), "somebody does now, so it goes at once");
+            assert!(panel.opens_again(), "somebody does now");
+            assert!(!panel.stays(), "asked for once more, it is still one window that opens");
             assert!(panel.closed(), "so it opens again");
             assert!(!panel.opens_again());
             assert_eq!(panel.lock().show.as_deref(), Some("bit"));
@@ -1369,6 +1456,16 @@ mod tests {
         let heard = panel.listen();
         panel.paused(false);
         assert_eq!(*heard.lock().unwrap(), [json!({ "type": "paused", "on": false })], "and gets how it is when it attaches");
+    }
+
+    #[test]
+    fn the_page_hears_of_a_screen_for_extra_sharp() {
+        let panel = Panel::default();
+        let heard = panel.listen();
+        for on in [true, false] {
+            panel.fine_screen(on);
+        }
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "fineScreen", "on": true }), json!({ "type": "fineScreen", "on": false })]);
     }
 
     #[test]

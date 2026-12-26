@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
-use super::super::super::spots::{Part, Role};
+use super::super::super::spots::{Covered, Part, Role, ONE_LINE};
 use super::super::super::{Rect, DEFAULT_SIZE};
 use super::ax::{self, Element, Name};
 
@@ -95,8 +95,9 @@ pub(super) struct Walk {
     pub cut_short: bool,
     /// Web areas met and not entered.
     pub web: u32,
-    /// The window's frame when it began, and how far it goes.
+    /// The window's frame when it began, the one its app has for it (`AppWindow::own`), and how far it goes.
     pub at: Rect,
+    own: Rect,
     pub depth: Depth,
     pub cost: super::Cost,
     queue: VecDeque<(Element, Option<usize>)>,
@@ -124,9 +125,20 @@ fn holds(role: &str, subrole: &str, within: &str, depth: Depth) -> Option<Name> 
 }
 
 impl Walk {
-    pub fn new(window: &Element, bounds: Rect, depth: Depth) -> Walk {
+    /// `own`: the frame Accessibility has for the window; other than `bounds` for one in parts, whose elements lie in all of `bounds`.
+    pub fn new(window: &Element, bounds: Rect, own: Rect, depth: Depth) -> Walk {
         let queue = VecDeque::from([(window.clone(), None)]);
-        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, depth, cost: Default::default(), queue, spent: Duration::ZERO }
+        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, own, depth, cost: Default::default(), queue, spent: Duration::ZERO }
+    }
+
+    /// A walk that has met these elements and is over with its next turn, for the tests. `unread`: its time was up before it asked for something that this one holds.
+    #[cfg(test)]
+    pub fn over(els: Vec<El>, bounds: Rect, depth: Depth, unread: Option<usize>) -> Walk {
+        let mut walk = Walk::new(&ax::some_element(i32::MAX as u32), bounds, bounds, depth);
+        let left = walk.queue.pop_front().map(|(element, _)| element);
+        walk.queue.extend(left.zip(unread).map(|(element, holder)| (element, Some(holder))));
+        (walk.els, walk.spent) = (els, WALK_ALL);
+        walk
     }
 
     /// Walks on for a turn, breadth first (a toolbar's fields come early). What doesn't show in
@@ -159,14 +171,11 @@ impl Walk {
             Err(_) => return Ok(None), // gone meanwhile
         };
         let (role, subrole) = (ax::string(v[0].as_deref()), ax::string(v[1].as_deref()));
-        let rect = ax::frame(v[2].as_deref(), v[3].as_deref());
-        if let (None, Some(r)) = (parent, rect) {
-            if let Some(size) = elsewhere(&r, &self.at) {
-                return Ok(Some(Turn::Elsewhere { size }));
-            }
-        }
+        let (rect, shows) = match self.placed(ax::frame(v[2].as_deref(), v[3].as_deref()), parent) {
+            Ok(placed) => placed,
+            Err(turn) => return Ok(Some(turn)),
+        };
         self.web += u32::from(role == "AXWebArea");
-        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
         let within = parent.map_or("", |p| self.els[p].role.as_str());
         let (me, mut read) = (self.els.len(), Read::Not);
         if let Some(name) = holds(&role, &subrole, within, self.depth).filter(|_| shows) {
@@ -182,6 +191,23 @@ impl Walk {
         }
         self.els.push(El { id: ax::hash(&el), role, subrole, rect, parent, read, element: Some(el) });
         Ok(None)
+    }
+
+    /// The frame an element counts with, of the one its app tells, and whether something of it shows (then it is asked what it holds). The window
+    /// itself has to be where the window list has it, by the frame that its app knows; it counts with all of its parts, or what
+    /// lies in the others (tabs, a toolbar) wouldn't show. An error: how the turn ends when it is somewhere else.
+    pub fn placed(&self, told: Option<Rect>, parent: Option<usize>) -> Result<(Option<Rect>, bool), Turn> {
+        let mut rect = told;
+        if let (None, Some(r)) = (parent, told) {
+            if let Some(size) = elsewhere(&r, &self.own) {
+                return Err(Turn::Elsewhere { size });
+            }
+            if self.own != self.at {
+                rect = Some(self.at);
+            }
+        }
+        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
+        Ok((rect, shows))
     }
 
     /// Whoever still has something in the queue wasn't read.
@@ -238,6 +264,8 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
             pictured[p] |= matches!(e.role.as_str(), "AXImage" | "AXHeading");
         }
     }
+    // (Between two parts of a window a splitter is a gap to take hold of; in a page it is a line, as a thin group is.)
+    let page = els.first().is_some_and(|e| e.role == "AXWebArea");
     els.iter()
         .enumerate()
         .map(|(i, e)| {
@@ -245,7 +273,7 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
             let role = role(els, i, holds[i], pictured[i]);
             // A line between two others, or a scroll bar beside them: nothing people look at.
             let thin = !holds[i] && e.rect.is_some_and(|r| r.height() <= LINE || r.width() <= LINE);
-            let between = matches!(e.role.as_str(), "AXSplitter" | "AXScrollBar" | "AXValueIndicator" | "AXGrowArea" | "AXMatte") || (e.role == "AXGroup" && thin);
+            let between = (e.role == "AXSplitter" && !page) || matches!(e.role.as_str(), "AXScrollBar" | "AXValueIndicator" | "AXGrowArea" | "AXMatte") || (e.role == "AXGroup" && thin && !page);
             Part {
                 role,
                 rect: shown.unwrap_or_default(),
@@ -255,6 +283,8 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
                 search: e.subrole == "AXSearchField",
                 text: role == Role::Document,
                 id: e.id,
+                page: false,
+                covered: Covered::default(),
             }
         })
         .collect()
@@ -270,6 +300,8 @@ fn role(els: &[El], i: usize, holds: bool, pictured: bool) -> Role {
         _ if parent == "AXList" => Role::Item,
         "AXTextField" | "AXComboBox" | "AXTextArea" if within(els, i, |p| matches!(p.role.as_str(), "AXRow" | "AXCell")) => Role::Label,
         "AXTextField" | "AXComboBox" => Role::Field,
+        // A page's text box as low as one line of words is that line; the box around it (a chat's) the page doesn't tell of.
+        "AXTextArea" if els[0].role == "AXWebArea" && e.rect.is_some_and(|r| r.height() < ONE_LINE) => Role::Label,
         "AXTextArea" if e.rect.is_some_and(|r| r.height() <= TEXT_BOX) => Role::Field,
         "AXTextArea" => Role::Document,
         // A page that is read (`page.rs`); in a window's own walk it never is.
@@ -281,8 +313,11 @@ fn role(els: &[El], i: usize, holds: bool, pictured: bool) -> Role {
         "AXCheckBox" | "AXRadioButton" | "AXLink" | "AXDisclosureTriangle" | "AXIncrementor" | "AXColorWell" | "AXLevelIndicator" | "AXMenuItem" => Role::Control,
         "AXSlider" | "AXProgressIndicator" => Role::Track,
         "AXImage" => Role::Image,
+        // The rows of a page's table, and its cells (a window's are kept free as they are).
+        "AXRow" | "AXCell" if els[0].role == "AXWebArea" => Role::Item,
         "AXStaticText" | "AXHeading" | "AXRow" | "AXCell" | "AXDateField" | "AXTimeField" => Role::Label,
         "AXToolbar" if e.read == Read::Whole => Role::Bar,
+        "AXSplitter" => Role::Line,
         "AXUnknown" if !holds => Role::Other,
         "AXGroup" | "AXScrollArea" | "AXSplitGroup" | "AXTabGroup" | "AXLayoutArea" | "AXSheet" | "AXDrawer" | "AXTable" | "AXOutline" | "AXList" | "AXBrowser"
         | "AXRadioGroup" | "AXGrid" | "AXOpaqueProviderGroup" | "AXUnknown" => container,
@@ -512,9 +547,27 @@ mod tests {
     }
 
     #[test]
+    fn in_a_page_rows_and_cells_hold_things_a_splitter_or_a_thin_group_is_a_line_and_a_low_text_box_only_words() {
+        let of = |outer: &str, role: &str, rect: Rect| {
+            let els = vec![El::new(outer, "", WINDOW, None), El::new("AXTable", "", Rect::new(200, 200, 700, 700), Some(0)), El::new(role, "", rect, Some(1))];
+            let p = parts(&els, &WINDOW).pop().unwrap();
+            (p.role, p.hidden)
+        };
+        let (row, thin) = (Rect::new(200, 300, 600, 340), Rect::new(200, 300, 600, 301));
+        assert_eq!((of("AXWebArea", "AXRow", row), of("AXWindow", "AXRow", row)), ((Role::Item, false), (Role::Label, false)));
+        assert_eq!((of("AXWebArea", "AXCell", row), of("AXWindow", "AXCell", row)), ((Role::Item, false), (Role::Label, false)));
+        assert_eq!((of("AXWebArea", "AXSplitter", thin), of("AXWindow", "AXSplitter", thin).1), ((Role::Line, false), true));
+        assert_eq!((of("AXWebArea", "AXGroup", thin).1, of("AXWindow", "AXGroup", thin).1), (false, true));
+        // A chat's box: the line of words alone, and one with room around it.
+        let high = |h: i32| Rect::new(200, 300, 600, 300 + h);
+        assert_eq!([24, 31, 32, 40].map(|h| of("AXWebArea", "AXTextArea", high(h)).0), [Role::Label, Role::Label, Role::Field, Role::Field]);
+        assert_eq!(of("AXWindow", "AXTextArea", high(24)).0, Role::Field);
+    }
+
+    #[test]
     fn whoever_holds_what_a_walk_did_not_get_to_was_not_read() {
         let app = ax::some_element(1);
-        let mut walk = Walk::new(&app, WINDOW, Depth::All);
+        let mut walk = Walk::new(&app, WINDOW, WINDOW, Depth::All);
         walk.queue = VecDeque::from([(app.clone(), Some(2)), (app, Some(2))]);
         walk.els = [("AXWindow", None), ("AXGroup", Some(0)), ("AXList", Some(0))].map(|(role, parent)| El::new(role, "", WINDOW, parent)).into();
         walk.end();

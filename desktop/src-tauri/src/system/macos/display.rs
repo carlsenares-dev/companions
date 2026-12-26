@@ -13,8 +13,8 @@ use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSScreen;
 use objc2_core_foundation::{
-    kCFRunLoopCommonModes, CFBoolean, CFNumber, CFPreferencesAppSynchronize, CFPreferencesCopyAppValue, CFRunLoop,
-    CFString, CFType, CGRect,
+    kCFRunLoopCommonModes, CFBoolean, CFDictionary, CFNumber, CFPreferencesAppSynchronize, CFPreferencesCopyAppValue, CFRetained,
+    CFRunLoop, CFString, CFType, CGRect,
 };
 use objc2_core_graphics::{
     CGDirectDisplayID, CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayMirrorsDisplay, CGDisplayMode, CGError,
@@ -311,6 +311,25 @@ pub(super) enum Icons {
     /// list tells (`Desktop::icons_hidden`).
     HiddenInStage,
     Hidden,
+}
+
+/// Whether Finder draws what is in a file in its icon on the desktop (its View Options: Show icon preview; on until switched
+/// off).
+pub(super) fn icon_previews() -> bool {
+    let finder = CFString::from_static_str("com.apple.finder");
+    CFPreferencesAppSynchronize(&finder);
+    previews_by(CFPreferencesCopyAppValue(&CFString::from_static_str("DesktopViewSettings"), &finder).as_deref())
+}
+
+/// `icon_previews` from the desktop's view settings.
+pub(super) fn previews_by(desktop: Option<&CFType>) -> bool {
+    fn inside(of: &CFType, key: &'static str) -> Option<CFRetained<CFType>> {
+        let of = of.downcast_ref::<CFDictionary>()?;
+        // SAFETY: settings are property lists: their keys are strings, their values objects.
+        let of: &CFDictionary<CFString, CFType> = unsafe { of.cast_unchecked() };
+        of.get(&CFString::from_static_str(key))
+    }
+    desktop.and_then(|d| inside(d, "IconViewSettings")).and_then(|icons| flag(&*inside(&icons, "showIconPreview")?)).unwrap_or(true)
 }
 
 static ICONS: Mutex<Option<(Instant, Icons)>> = Mutex::new(None);

@@ -4,6 +4,7 @@
 // is an object of plural forms (engine/i18n.js). The names of things companions have and do (their
 // actions, skins, outfits, groups, behavior levels) are content: ui/content.js.
 import { tr } from '../engine/i18n.js';
+import { TEXTS } from './menu/texts/index.js';
 
 export const STRINGS = {
   appName: 'Companions',
@@ -177,7 +178,7 @@ export const STRINGS = {
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
-  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
+  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
@@ -397,7 +398,7 @@ export const STRINGS = {
   languageSystemPlain: 'Like the system',
   languagePage: 'Like this page ({lang})',
 
-  // the desktop app's parts (desktop/app/settings.js, access.js)
+  // the desktop app's parts (desktop/app/settings.js, access.js, pictures.js)
   clickOpens: 'Clicking it opens the settings',
   clickOpensOn: 'A click on {name} opens this window: click to switch it off',
   clickOpensOff: 'Click so that a click on {name} opens this window',
@@ -412,6 +413,8 @@ export const STRINGS = {
   placeByHandOff: 'Click so that you can put them on any clear line, also where they cover what is behind them',
   placeOn: 'Companions go there: click to switch it off',
   placeOff: 'Click so that companions go there',
+  chooseApps: 'Choose apps',                             // the apps companions go into: opens the list, each with a switch
+  chooseAppsNot: 'Not in {names}',                       // names: of the few apps they don't go into
   appsHint: 'Every app companions have been in, most recent first.',
   appsNone: 'Apps show up here once companions have been in them.',
   appOn: 'Companions go inside {name}: click to keep them out',
@@ -419,6 +422,11 @@ export const STRINGS = {
   itsPages: 'Its pages',
   costPage: 'Reading its page makes it use more memory and processor time until you restart it: a little, or a lot if the page is huge.',
   costBrowser: 'Reading its pages makes it use more memory and processor time until you restart it: a little, or a lot with many huge pages open.',
+  sharpTitle: 'Sharpness',
+  extraSharp: 'Extra sharp',
+  extraSharpOn: 'Companions are drawn in all of your screen’s pixels: click to switch it off',
+  extraSharpOff: 'Click so that companions are drawn in all of your screen’s pixels',
+  extraSharpCosts: 'Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.',
   systemTitle: 'Starting and full screen',
   startWindows: 'Start with Windows',
   startMac: 'Open at login',
@@ -432,8 +440,8 @@ export const STRINGS = {
   'closing.setting': 'A setting couldn’t be saved.',
   notSaving: 'Changes can’t be saved right now. Quit the app and start it again.',
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
-  pausedMac: 'Everyone is paused and hidden. To bring them back, click the icon in the menu bar and choose Resume.',
-  pausedWindows: 'Everyone is paused and hidden. To bring them back, right-click the icon by the clock and choose Resume.',
+  pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
+  pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',
   overFullScreen: 'Show over full-screen apps',
   overFullScreenOn: 'Companions stay on screen when an app is full screen: click to hide them then',
   overFullScreenOff: 'Click so that companions stay on screen when an app is full screen',
@@ -458,7 +466,8 @@ export const STRINGS = {
   'weather.start': 'Let it snow',
   'weather.more': 'More snow now',
   'weather.moreAbout': 'More snow now: as much as falls in two minutes, all at once.',
-  'weather.full': 'That is all the snow there is room for right now.',
+  'weather.stop': 'Stop snow',
+  'weather.stopAbout': 'It clears away now. The next snow comes as before.',
   'weather.rub': 'For a snowball out of thin snow, rub the pointer to and fro through it, without pressing.',
   'weather.power': 'While snow is falling, the app uses a little more power.',
   'weather.nobody': 'It snows once a companion is on screen.',
@@ -476,13 +485,18 @@ export const STRINGS = {
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
   'access.on': 'On',
-  'access.ask': 'macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.',
+  'access.ask': 'macOS asks you to allow this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they ask you first.',
   'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
   'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
-  'access.given': 'Companions sit on icons, boxes and the ends of lines. They only look at where things are on screen, never at what they say.',
+  'access.given': 'Companions sit on icons, boxes and the ends of lines. They look at where things are on screen, never at what they say. Which files are on your desktop they ask only if you allow that too.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',
   'access.change': 'Change in System Settings…',
+  'pictures.title': 'Pictures on the desktop',
+  'pictures.ask': 'So that companions stand right on them, not just above. macOS asks you to allow all files on your desktop. The app only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.asking': 'macOS is asking you now.',
+  'pictures.given': 'Companions stand right on them. macOS allows the app all files on your desktop, but it only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.refused': 'macOS keeps the app away from the files on your desktop, so companions may stand just above a picture. You can allow it in System Settings, under Privacy & Security > Files & Folders.',
 
   // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
@@ -597,6 +611,7 @@ export const STRINGS = {
   'editor.picture.stays': 'It stays on this computer.',
   'editor.picture.dropNow': 'Drop it here',
   'editor.picture.opening': 'Opening…',
+  'editor.picture.onlyOne': 'Only one picture can be used here. Not opened: {names}.',     // (of several files that were dropped at once)
   'editor.picture.skin': 'This looks like a player skin.',
   'editor.picture.skinWhere': 'To use it as a skin, leave the editor with Back and drop it on “Make your own”.',
   'editor.picture.asSkin': 'Use it as a skin',
@@ -1077,6 +1092,9 @@ export const STRINGS = {
   'editor.pose.talking': 'Talking',
   'editor.pose.peeking': 'Peeking',
   'editor.pose.roaring': 'Roaring',
+
+  // the pages of ui/menu/, each with its own
+  ...TEXTS,
 };
 
 // A menu text in the current language.

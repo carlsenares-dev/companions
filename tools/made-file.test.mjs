@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { play, skinsFor } from './lib/play-companion.mjs';   // (before the engine)
-import { checkPlayer, cleanName, isMadeId, isOtherKind, kindOf, newMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { checkPlayer, cleanName, isMadeId, isOtherKind, kindOf, newMadeId, readMade, saidIn, writeMade } from '../engine/made-file.js';
 import { applyPlan, PLANS } from '../engine/plans.js';
 import { build } from '../maker/plans/player.js';
 import { encodePng, normalize, openSkin, readSkin, SKIN_BY } from '../maker/skin/index.js';
@@ -388,6 +388,13 @@ test('damaged, newer, refused', () => {
   const room = 256 * 1024 - Buffer.byteLength(name(''));
   assert.equal(problem(name('é'.repeat(room >> 1))), undefined);
   assert.equal(problem(name('é'.repeat((room >> 1) + 1))), 'damaged');
+});
+
+test('whom a skin or an animation is for, and what it\'s called, as far as a file says so that can\'t be read', () => {
+  const said = its => { const { for: whose, name } = saidIn(typeof its === 'string' ? its : JSON.stringify({ version: 99, ...its })); return [whose, name]; };
+  assert.deepEqual([said({ format: 'companion-animation', for: 'bit', play: { name: ' Hop ' } }), said({ format: 'companion-skin', for: 'bit', skin: { name: 'Sunset' } })], [['bit', 'Hop'], ['bit', 'Sunset']]);
+  assert.deepEqual([said({ format: 'companion-animation', for: 5, play: null }), said({ format: 'companion-animation', for: 'bit', play: { name: '\n' } }), said({ format: 'later', play: { name: 'Hop' } })], [[null, null], ['bit', null], [null, null]]);
+  for (const text of ['', '{', 'null', '{}', undefined]) assert.deepEqual(saidIn(text), { for: null, name: null }, String(text));
 });
 
 test('what kind of file it is, and whether that is another kind than a companion', () => {

@@ -4,7 +4,7 @@
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { clockNow, later } from './clock.js';
-import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
+import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
 import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
@@ -15,13 +15,13 @@ import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, 
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
-import { can, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
+import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
-import { unseen } from './cover.js';
+import { hiddenOn, unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
@@ -104,7 +104,7 @@ function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
       if (tries === 1) pieces = free((a, b) => [a, b]);
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
-      if (x !== null && visibleOn(l, x, g.y, own, wins) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
+      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
     }
     const [whole] = besides(lo, hi, g.y, s, body);
     if (whole?.[0] === lo && whole[1] === hi) return null;     // (nobody near: it isn't the others)
@@ -192,9 +192,11 @@ export async function shuffle(g) {
     const [p, q] = [8, 30].map(d => clamp(here + side * d * s, lo, hi)).sort((m, n) => m - n);
     return closestIn(besides(p, q, geo.y, unitOn(geo), body), clamp(here + side * far, lo, hi));
   };
+  // (Not the few steps that are left to an end when there is more room the other way.)
+  const room = side => Math.abs(clamp(here + side * 30 * s, lo, hi) - here), wayFrom = side => (room(side) < 8 * s && room(-side) > room(side) ? -side : side);
   let x = null;
   for (let tries = 4; tries > 0 && x === null; tries--) {
-    const side = chance(0.5) ? 1 : -1, far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
+    const side = wayFrom(chance(0.5) ? 1 : -1), far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
     if (at !== null && !busyIn(bodyAt(me, at, geo.y, s))) x = at;
   }
   if (x === null) return lookAround(g);
@@ -454,8 +456,8 @@ async function getIntoBed(g) {
 const topOf = me => (me.bbox ? me.bbox.t : me.y - (me.shape.bh + me.shape.leg) * me.s);
 const bangY = me => Math.min(me.y - 12 * me.s, topOf(me) - 3 * me.s);
 
-// A pest of a kind ('bug' or 'glitch') turns up beside it on its surface.
-export async function pestFight(g, spot, type) {
+// A pest of a kind ('bug' or 'glitch') turns up beside it on its surface. attack: this one, whatever it would do now.
+export async function pestFight(g, spot, type, attack = null) {
   const me = g.me, s = me.s, p = me.pose;
   const mite = spawnPest(g, spot, type);
   if (!mite) return;
@@ -466,7 +468,7 @@ export async function pestFight(g, spot, type) {
   fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: bangY(me), vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
   pulse(me, 'stretch');
   await wait(380, g);
-  await attackOf(me)(g, mite);
+  await (attack ?? attackOf(me))(g, mite);
   p.eyes = 'center';
   await wait(200, g);
   // (Many an attack carries it to where the pest was, whoever rests there.)
@@ -477,11 +479,23 @@ export async function pestFight(g, spot, type) {
 
 // A companion's attack by its style (a duel aims it at the other companion: fights.js).
 export const attackWith = style => (style === 'sword' ? swordAttack : ability(style)?.attack || swordAttack);
-// The one it has now: one that somebody drew for it (plays.js), or its style's.
+// The one it has now: one that somebody drew for it (plays.js), or its style's, with some of those off one of the others.
 export function attackOf(me) {
   const plays = playsFor(me.design), play = plays?.playNow(me, 'attack');
-  return play ? plays.attackIn(play) : attackWith(attackStyle(me.design));
+  if (play) return plays.attackIn(play);
+  const on = attacksOn(me);
+  return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
+// An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
+// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+const FAR = 20;                  // far: more than so many of its pixels away
+export const oneOf = moves => async (g, mite) => {
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  standHere(me);                 // (up off an edge it sat on)
+  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  me.lastMove = m.id;
+  await m.move.attack(g, mite);
+};
 
 // The sword: it draws it, the pest comes at it, two swings and it's gone.
 async function swordAttack(g, mite) {

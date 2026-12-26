@@ -2,6 +2,7 @@
   "id": "obsidian",
   "name": "Obsidian",
   "group": "Apps",
+  "kind": "crystal",
   "about": "Obsidian's purple crystal, brought to life: it follows [[wikilinks]], connects friends in a living graph and arranges its notes on a tiny canvas. It unlinks pests, twinkles when an idea clicks and closes its vault to sleep.",
   "body": {
     "kind": "art",

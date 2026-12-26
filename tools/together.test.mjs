@@ -293,11 +293,11 @@ test('one that is only here for a Show me takes no part in another game', async 
 });
 
 // They were switches once. What somebody chose there is nobody's to delete, and it counts for nothing.
-test('an old "off" for throwing or catching changes nothing, and stays as it was saved', async t => {
+test('an old "off" for throwing, catching or a nap changes nothing, and stays as it was saved', async t => {
   const old = { terminal: { 'basketball.throw': false }, explorer: { 'basketball.catch': false, 'basketball.throw': true } };
   const saved = new Map(Object.entries(old).map(([id, does]) => [`companion.${id}`, JSON.stringify({ does: { ...does, nap: false } })]));
   const { runtime, turn, world, me } = await games(t, ['explorer', 'terminal'], { storage: { get: key => saved.get(key) ?? null, set: (key, value) => { saved.set(key, value); } } });
-  assert.deepEqual([can(me('terminal'), 'basketball.throw'), can(me('explorer'), 'basketball.catch'), can(me('terminal'), 'nap')], [true, true, false]);
+  assert.deepEqual([can(me('terminal'), 'basketball.throw'), can(me('explorer'), 'basketball.catch'), can(me('terminal'), 'nap')], [true, true, true]);
   assert.deepEqual(await turn(), ['terminal', 'explorer']);
   for (const id of ['terminal', 'explorer']) {
     runtime.setCompanion(id, { skin: 'red' });

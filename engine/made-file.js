@@ -98,6 +98,11 @@ function membersOf(text, at = text.indexOf('{')) {
 
 // The kind of file a text says it is, known here or not, or null when it says none: a damaged one, or one too long to be read.
 export const kindOf = text => (typeof text === 'string' && !isLonger(text) ? fileIn(text)?.format ?? null : null);
+// Whom a skin or an animation is for, and what it's called, as far as a file says so that can't be read: { for, name }, each null when it doesn't.
+export function saidIn(text) {
+  const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null, name = file?.[THING[file.format]]?.name;
+  return { for: typeof file?.for === 'string' ? file.for : null, name: (typeof name === 'string' && cleanName(name)) || null };
+}
 // (One that says nothing of the kind counts as a companion that is damaged.)
 export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 

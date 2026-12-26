@@ -7,7 +7,7 @@ import * as weather from './lib/stand-in-weather.mjs';
 import { snowy } from './lib/snow-hits.mjs';
 import { arrive } from '../engine/companion.js';
 import { tick } from '../engine/core.js';
-import { cutOff, thingBehind, without, unseen } from '../engine/cover.js';
+import { boxesLeft, coveredAt, cutOff, thingBehind, without, unseen } from '../engine/cover.js';
 import { discoverLedges, surfaceBelow, FLOOR } from '../engine/world.js';
 import { travelTo } from '../engine/travel.js';
 import { props } from '../engine/stage.js';
@@ -297,6 +297,12 @@ test('a snowball goes past where a window covers it, and past all of one that is
   put(me, 'own', 702); await step(12);
   assert.deepEqual([host.hittable(me), host.hittable(me, { x: 690, y: 380 }), host.hittable(me, { x: 712, y: 380 })], ['yes', 'no', 'yes']);
 }, { weather: async () => weather }));
+
+test('a thing that is no companion and says itself what it is behind (a snowball, a snowman) takes no clicks there either', () => scene(async () => {
+  const box = { x: 650, y: 300, width: 100, height: 40 }, ball = { behind: ['cover'] };
+  assert.deepEqual([coveredAt(ball, 660, 320), coveredAt(ball, 720, 320), coveredAt({ behind: [] }, 660, 320), coveredAt({}, 660, 320)], [true, false, false, false]);
+  assert.deepEqual([boxesLeft(ball, [box]), boxesLeft({}, [box])], [[{ x: 700, y: 300, width: 50, height: 40, exact: true }], [box]]);
+}));
 
 test('a snowball that one holds out is clicked where it shows, and not on a window over it', async () => {
   const w = await snowy({ ids: ['bit'] }), { live } = w, { step, runtime, input } = live, { bit } = live.all;

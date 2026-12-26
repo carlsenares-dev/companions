@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 30500;
+const FIGHTS_MOST = 32500;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -117,6 +118,39 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   assert.ok(all.some(([, source]) => source === 'runtime/index.js'), 'what is in them is known');
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
+  // (The menu has pages for that in other hosts. Of the first modules there are only a few words in their place, and none of what those bring.)
+  const itsPages = ['ui/made-page.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/app-list.js'];
+  for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
+  assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
+});
+test('the website has one menu: the one its sheet names, by a single word, and nothing of the other one', t => {
+  const theirs = { new: ['web/sheet-new.js', 'ui/menu/menu.js', 'ui/menu/css/look.js'], old: ['web/sheet-old.js', 'ui/panel.js', 'ui/css.js'] };
+  const names = change => { const { files, sources } = buildWith(t, [], ['bit'], change); return new Set(['c.js', ...files].flatMap(sources)); };
+  const word = tree => {
+    const file = path.join(tree, 'web/sheet.js'), code = readFileSync(file, 'utf8').split("from './sheet-new.js'");
+    assert.equal(code.length, 2, 'it stands there once');
+    writeFileSync(file, code.join("from './sheet-old.js'"));
+  };
+  const now = names(null), before = names(word);
+  assert.deepEqual([theirs.new.filter(file => !now.has(file)), theirs.old.filter(file => now.has(file))], [[], []]);
+  assert.deepEqual([theirs.old.filter(file => !before.has(file)), theirs.new.filter(file => before.has(file))], [[], []]);
+});
+
+test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {
+  const pictures = { 'stills.png': Buffer.from([1, 2, 3]), 'stills.json': '{ "nap": { "at": 0 } }' }, folders = { bit: true, spark: false };
+  const { parts, files, fileOf } = buildWith(t, [], ['bit', 'spark'], tree => {
+    for (const [id, has] of Object.entries(folders)) {
+      rmSync(path.join(tree, 'companions', id));
+      mkdirSync(path.join(tree, 'companions', id));
+      writeFileSync(path.join(tree, 'companions', id, 'design.json'), readFileSync(path.join(ROOT, 'companions', id, 'design.json')));
+      if (has) for (const [name, contents] of Object.entries(pictures)) writeFileSync(path.join(tree, 'companions', id, name), contents);
+    }
+  });
+  const menu = readFileSync(path.join(parts, fileOf('menu')), 'utf8'), [, folder] = menu.match(/new URL\("([^"]+)",\s*import\.meta\.url\)/);
+  for (const [name, contents] of Object.entries(pictures)) assert.deepEqual(readFileSync(new URL(`bit/${name}`, new URL(folder, pathToFileURL(path.join(parts, fileOf('menu')))))), Buffer.from(contents), name);
+  assert.ok(!existsSync(path.join(parts, 'spark')), 'one without pictures has no folder');
+  assert.doesNotMatch(readFileSync(path.join(parts, '../c.js'), 'utf8'), /stills\.(png|json)/);
+  assert.deepEqual(files.filter(file => /stills\.(png|json)/.test(readFileSync(path.join(parts, file), 'utf8'))), [fileOf('menu')], 'only the menu asks for them');
 });
 
 test('a companion called like something the script has a part for has its own file all the same, and one that would take a part away stops the build', async t => {
@@ -214,7 +248,7 @@ test('the script has no weather, and something in its place with all the runtime
   const here = await slotFrom(pathToFileURL(path.join(folder, 'weather.mjs'))), real = await slotFrom('../runtime/weather.js');
   assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
   // Without weather to be had they answer the same.
-  for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  for (const [what, ...given] of [['on'], ['options'], ['stops'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
   assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
@@ -227,6 +261,7 @@ test('the script has no weather, and something in its place with all the runtime
     things: ['createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
     strike: ['createStrikes', [all], [['hittable', me], ['reacts', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
     'over-top': ['createOverTop', [], [['watch'], ['remember', {}], ['placeOn', {}], ['level', { anchor: { ledge: { geom: () => ({ y: 5 }) } } }, 7]]],
+    shake: ['createShake', [{ run() {}, settle() {}, here: () => false, mates: () => [] }], [['see'], ['step'], ['carries', 'window'], ['clear', {}], ['clear']]],
     work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
   };
   // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)

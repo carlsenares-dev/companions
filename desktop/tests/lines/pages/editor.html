@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Editor</title>
+<!-- A code editor: files at the left, tabs, code, a terminal under it and a status bar. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:13px/1.5 system-ui,sans-serif;color:#d4d4d8;background:#1f1f24;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button{background:none;border:0;color:inherit;font:inherit}.work{flex:1;display:flex;min-height:0}
+.tools{width:48px;background:#2b2b32;display:flex;flex-direction:column}.tools button{height:48px}
+.files{width:250px;background:#25252b;border-right:1px solid #3a3a42;display:flex;flex-direction:column}.files h2{font-size:11px;font-weight:600;margin:0;padding:10px 16px;text-transform:uppercase;color:#9a9aa4}
+.files [role=treeitem]{height:24px;padding:2px 24px}.files [aria-selected=true]{background:#3a3d52}
+.files section{border-top:1px solid #3a3a42}
+.middle{flex:1;display:flex;flex-direction:column;min-width:0}
+.tabs{height:36px;background:#25252b;display:flex}.tabs [role=tab]{padding:8px 18px;border-right:1px solid #1f1f24;background:#2b2b32;color:#a0a0aa}.tabs [aria-selected=true]{background:#1f1f24;color:#fff}
+.path{height:24px;padding:2px 18px;color:#9a9aa4}
+pre{margin:0;flex:1;font:13px/20px ui-monospace,monospace;padding:4px 0 0 64px;overflow:hidden}
+.under{height:210px;border-top:1px solid #45454f;display:flex;flex-direction:column}.under .tabs{background:none;height:34px}.under .tabs [role=tab]{background:none;border:0}
+.under pre{padding-left:20px;color:#b7c9b0}
+footer{height:24px;background:#3b5bb5;color:#fff;display:flex;gap:4px;font-size:12px}footer button{padding:0 10px}footer span{flex:1}
+.hint{position:absolute;right:26px;bottom:44px;width:380px;background:#2f2f38;border:1px solid #4c4c58;padding:12px 14px}.hint div{display:flex;gap:10px;justify-content:flex-end;margin-top:10px}.hint button{background:#3b5bb5;height:28px;padding:0 14px}
+</style>
+<div class="work"><div class="tools" role="toolbar" aria-label="Views"><button aria-label="Files">▤</button><button aria-label="Find">⌕</button><button aria-label="Changes">⑂</button></div>
+<div class="files"><h2>Files</h2><div role="tree" aria-label="Files" id="tree" style="flex:1"></div><section aria-label="Outline"><h2>Outline</h2></section><section aria-label="Times"><h2>Times</h2></section></div>
+<div class="middle"><div class="tabs" role="tablist" aria-label="Open files"><div role="tab" aria-selected="true" tabindex="0">garden.js</div><div role="tab" aria-selected="false" tabindex="0">bed.js</div><div role="tab" aria-selected="false" tabindex="0">notes.txt</div></div>
+<div class="path" role="navigation" aria-label="Path">plants › garden.js</div><pre role="textbox" aria-multiline="true" aria-label="Code" tabindex="0" id="code"></pre>
+<div class="under" role="region" aria-label="Terminal"><div class="tabs" role="tablist" aria-label="Under"><div role="tab" aria-selected="false" tabindex="0">Problems</div><div role="tab" aria-selected="true" tabindex="0">Terminal</div></div><pre>$ node garden.js
+three beds, seven plants
+$</pre></div></div></div>
+<div class="hint" role="dialog" aria-label="Notice">Two plants need water today.<div><button>Later</button><button>Show</button></div></div>
+<footer role="status" aria-label="State"><button>main</button><button>0 problems</button><span></span><button>Line 12</button><button>Spaces: 2</button><button>JavaScript</button></footer>
+<script>
+tree.innerHTML=['plants','bed.js','garden.js','water.js','tools','rake.js','notes.txt','package.json'].map((n,i)=>`<div role="treeitem" aria-selected="${i===2}" tabindex="-1">${n}</div>`).join('');
+code.textContent=Array.from({length:22},(_,i)=>i%6===5?'':i%6?`  bed.plant('${['bean','leek','kale','chard','peas'][i%5]}', ${i});`:`export function row${i}(bed) {`).join('\n');
+</script></html>

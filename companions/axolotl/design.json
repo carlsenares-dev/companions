@@ -2,6 +2,7 @@
   "id": "axolotl",
   "name": "Lychee",
   "group": "Critters",
+  "kind": "axolotl",
   "about": "Axolotls never grow up: they stay babies all their lives. Now and then Lychee tries to be grown up anyway, with a bowler hat and a moustache, and lasts about three seconds. When one of its feathery gills falls off, it shrugs and grows a new one, and a friend gets the old one as a flower. It sleeps back in its egg.",
   "body": {
     "kind": "art",

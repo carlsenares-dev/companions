@@ -398,6 +398,7 @@ async function tour([nova, zuzu]) {
   app.given = false;
   dispatchEvent(new Event('focus'));
   await until(() => !focusOn('place:apps'), 'the places going away');      // (the widgets need no permission)
+  await visit('App settings, after the permission was taken away', page);   // (what to do about an entry that doesn't count)
 
   // "Make your own"
   config.madeProblems = [{ file: 'my-one.json', problem: 'newer' }, { file: 'my-two.json', problem: 'damaged' }, {}];

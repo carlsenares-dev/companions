@@ -110,6 +110,9 @@ export class BoundsContext {
   }
   clip() { this.clipBox = intersect(this.clipBox, this.path); }
   createLinearGradient() { return { addColorStop() {} }; }
+  createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
+  // (Single pixels, wherever this canvas is turned or cut: all of the box counts.)
+  putImageData({ width, height }, x, y, l = 0, t = 0, w = width, h = height) { this.include([x + l, y + t, x + l + w, y + t + h]); }
   drawImage(canvas, x, y, w = canvas.width, h = canvas.height) {
     if (arguments.length !== 3 && arguments.length !== 5) throw new Error('Unsupported drawImage overload');
     const b = canvas.getContext('2d').bounds;

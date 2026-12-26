@@ -2,7 +2,7 @@
 // shield): their pixels in the companion's skin, drawn turned at any angle (a spear in flight, one
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
-import { env, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
+import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
 import { blit, bounds } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
@@ -32,7 +32,7 @@ export const reachOf = px => Math.max(0, ...px.map(([, r]) => -r));
 const spare = document.createElement('canvas'), spareCtx = spare.getContext('2d');
 export function drawTurned(px, x, y, s, angle, look, now) {
   if (!px.length) return;
-  const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = window.devicePixelRatio || 1;
+  const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
   spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   spareCtx.clearRect(0, 0, w, h);

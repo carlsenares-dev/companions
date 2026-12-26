@@ -76,12 +76,13 @@ const max = (a, b) => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
 // What a companion's drawing depends on, apart from where it is, its blinking and its breath, which the next frame shows.
 // (Letters that a function draws as others or lays over it, as `pose.swap` and `pose.patch` in engine/rig.js can: what it
 // says now.)
-// How far a sleeper is turned and sunk in counts as moving.
+// How far a sleeper is turned and sunk in counts as moving. (`braced`: how it holds on to a window that is dragged quickly, which is only
+// there while it is drawn: runtime/shake.js.)
 function looks(me) {
   const sh = me.shape || {}, { blink, breath, ...pose } = me.pose || {};
   for (const key of ['swap', 'patch']) if (typeof pose[key] === 'function') pose[key] = pose[key]();
   return [JSON.stringify(pose), sh.bw, sh.bh, sh.leg, me.view, me.face, me.sleeping ? '' : `${me.rot} ${me.sink}`, me.alpha, me.chute,
-    me.think, me.typing, me.gaze, me.atHome, me.s].join('|');
+    me.think, me.typing, me.gaze, me.atHome, me.s, me.braced].join('|');
 }
 
 // The angle its limbs turned by from one pose to the next, that of the one that turned most.

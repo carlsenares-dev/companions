@@ -2,6 +2,7 @@
   "id": "ghost",
   "name": "Mallow",
   "group": "Critters",
+  "kind": "ghost",
   "about": "Mallow, a little sheet ghost, soft as a marshmallow and a bit shy: big shiny eyes, pink cheeks and a hem that never stops rippling. It floats with a gentle bob, drifts straight through windows instead of going round them (see-through inside them), comes down like a dropped sheet, swaying, and for a long way waves bye-bye and vanishes, to fade back in over there. It plays peekaboo behind the edge it's on, sneaks up on a friend see-through to say BOO (they jump out of their skin), turns see-through when it gets shy and lights a tiny lantern that draws a moth. It spooks pests so they flee, or swoops right through them, and naps tucked up in a corner, faded to half see-through. Its own outfits: Pumpkin, Ectoplasm, Pastel rainbow and Trick or treat.",
   "body": {
     "kind": "art",

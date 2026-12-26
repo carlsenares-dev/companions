@@ -76,6 +76,8 @@ objc2-core-graphics = "0.3"
 block2 = "0.6"
 # The Accessibility API (AXUIElement): spots inside apps, the permission.
 objc2-application-services = "0.3"
+# Which copy of the app this is to macOS (macos/desktop_pictures.rs). It is in the app anyway, through Tauri.
+objc2-security = "0.3"
 # Thread ids, the thread's CPU time and the uptime clock (overlay/macos.rs).
 libc = "0.2"
 # What an app bundle says of itself, and which of two versions is newer (macos/installing.rs; both

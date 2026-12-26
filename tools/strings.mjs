@@ -2,7 +2,7 @@
 // Every English text the menu and the companions show, each with its key, collected from where it
 // lives: the menu's own (ui/strings.js); the companions' names, descriptions and own skins (their
 // design.json); the catalog's actions, the labels of the abilities they use and of those a companion
-// made in the editor can have (engine/made-moves.js), the shared skins, outfits, parachute patterns,
+// made in the editor can have (engine/made-moves.js), those of each move of an attack, the shared skins, outfits, parachute patterns,
 // behavior levels and sizes (the keys ui/content.js lists); and what companions say
 // (engine/speech.js: the words in say() and speak() calls, in saying() and spoken(), and the desktop
 // app's bubbles). It writes them as i18n/source/en.json, the English the translators work from, in
@@ -318,7 +318,7 @@ export async function collect() {
 
   // What every companion shares.
   const groups = [...new Set([...content.GROUP_ORDER, ...ids.map(id => designs[id].group || 'Others')])];
-  for (const group of groups) put(`group.${group}`, group, 'shared');
+  for (const group of groups) put(`group.${group}`, content.groupInEnglish(group), 'shared');
   for (const [key, { label }] of Object.entries(OWN_LEVELS)) put(`level.${key}`, label, 'shared');
   for (const step of Object.keys(SIZES).map(Number).sort((a, b) => a - b)) put(`size.${step}`, SIZES[step], 'shared');
   for (const [key, { label }] of Object.entries(SKINS)) put(`skin.${key}`, label, 'shared');
@@ -349,10 +349,14 @@ export async function collect() {
   const owner = new Map();
   for (const id of ids) for (const file of closure(abilityNames(designs[id]))) if (!owner.has(file)) owner.set(file, id);
 
-  // Each companion: its name, description, own skins, its abilities' labels and what it says.
+  // The moves an attack is made of: each is a switch of its own.
+  const putMoves = (name, part) => { for (const { id, label, move } of ability(name)?.moves ?? []) put(`attack.${name}.${id}`, label ?? move.label, part); };
+
+  // Each companion: its name, what it is, its description, own skins, its abilities' labels and what it says.
   for (const id of ids) {
     const d = designs[id];
     put(`companion.${id}.name`, d.name, id);
+    if (d.kind) put(`companion.${id}.kind`, d.kind, id);
     put(`companion.${id}.about`, d.about, id);
     for (const [key, label] of Object.entries(d.clothes || {})) put(`clothes.${key}`, label, id);
     for (const key of skinsFor(d).filter(k => !SKINS[k])) put(`skin.${id}.${key}`, lookFor(d, key).label, id);
@@ -360,6 +364,7 @@ export async function collect() {
       const label = ability(name)?.label;
       if (label) put(`ability.${name}`, label, id);
       else if (!entries.has(`ability.${name}`)) problems.push(`engine/abilities/${name}.js: no label (the menu would show "${name}")`);
+      putMoves(name, id);
     }
     for (const s of speech.said.filter(s => owner.get(s.file) === id)) put(`say.${s.text}`, s.text, id);
   }
@@ -369,11 +374,12 @@ export async function collect() {
     for (const [key, label] of Object.entries(adds.clothes || {})) put(`clothes.${key}`, label, 'shared');
     for (const [key, label] of Object.entries(adds.blocks || {})) put(`block.${key}`, label, 'shared');
     for (const name of names) if (!entries.has(`ability.${name}`)) put(`ability.${name}`, ability(name).label, 'shared');
+    for (const name of names) putMoves(name, 'shared');
     for (const file of closure(names)) if (!owner.has(file)) owner.set(file, 'plan');
   }
   for (const s of speech.said.filter(s => owner.get(s.file) === 'plan')) put(`say.${s.text}`, s.text, 'shared');
   // The labels of the moves only a companion made in the editor has, and what it says doing them.
-  for (const name of made) put(`ability.${name}`, ability(name)?.label, 'shared');
+  for (const name of made) { put(`ability.${name}`, ability(name)?.label, 'shared'); putMoves(name, 'shared'); }
   for (const file of closure(made)) if (!owner.has(file)) owner.set(file, 'made');
   for (const s of speech.said.filter(s => owner.get(s.file) === 'made')) put(`say.${s.text}`, s.text, 'shared');
   // Said by the engine for everyone, or by a host. (An ability no companion in the menu uses yet,

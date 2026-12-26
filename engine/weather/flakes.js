@@ -6,13 +6,13 @@
 // windows do, and the sky gets no denser by them. How many of them can be seen does change, from place to place and from one moment to the next
 // (thickAt). No objects are made while they fall, and their numbers are made from the snowfall's own. They move by single pixels of the page, not by whole units: at 15 frames
 // a second that is even, while by units they would stop for a frame now and then and jump aside.
-import { env, hash } from '../core.js';
+import { env, density, hash } from '../core.js';
 import { bring, comesDownAt, fineAt, lotsOf, tallAt, tell, thickAt } from './field.js';
 import { box } from './heaps.js';
 
 const OUT = 0, SEEN = 1, BEHIND = 2, DOWN = 3;             // not falling at all; in the air; behind a window; come down (or not to be seen this time), and falling on unseen
 
-// How wide each look is, in units, and over how many of the snow's fine pixels it lies once it has come down, flat. All are dots, the largest a round one; only a few have a form, a small star.
+// How wide each look is, in units, and over how many halves of a unit it lies once it has come down, flat. All are dots, the largest a round one; only a few have a form, a small star.
 // `plain`: too small for a shadow to be seen beside it, it is bluish itself. (What a frame of snow costs goes by how many boxes are drawn.)
 const LOOKS = { dust: { wide: 0.33 }, grain: { wide: 0.6, lies: 1, plain: true }, dot: { wide: 1, lies: 2 }, round: { wide: 1.6, lies: 3 }, star: { wide: 1.5, lies: 3 } };
 
@@ -92,7 +92,7 @@ export function endFlakes(flakes) { flakes.on = false; flakes.alpha = flakes.fal
 // `dt` ms further. `windows` is the world's windowList(), `sky` where its screen begins (ceiling()): what is above that isn't seen. `blows`: what a gust adds to the wind just now.
 export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) {
   if (!flakes.on && !flakes.falling) return;
-  const { kind: { flakes: { sizes, swing: rhythm, veil, still } }, S, H, near, x, at, y, speed, swing, beat, state, lain, on, comes } = flakes, wind = flakes.wind + blows, seconds = dt / 1000, dots = globalThis.devicePixelRatio || 1, lag = 0.75 / dots;
+  const { kind: { flakes: { sizes, swing: rhythm, veil, still } }, S, H, near, x, at, y, speed, swing, beat, state, lain, on, comes } = flakes, wind = flakes.wind + blows, seconds = dt / 1000, dots = density(), lag = 0.75 / dots;
   if (now < flakes.fadeAt) flakes.alpha = Math.min(1, flakes.alpha + dt / comes);
   else if ((flakes.alpha -= Math.min(dt, now - flakes.fadeAt) / flakes.fades) <= 0) { endFlakes(flakes); return; }
   const floor = field.heaps.get('floor'), bottom = floor && field.edges.includes(floor) ? floor : null, ground = floor ? floor.y : H;      // (a window that begins below the floor is a taskbar)
@@ -144,13 +144,13 @@ export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) 
   if (!on && !falling) endFlakes(flakes);
 }
 
-// It has come down on that heap. Where nothing lies yet it can be seen there for a moment, as a far one can't.
+// It has come down on that heap. Where as good as nothing lies yet it can be seen there for a moment, as a far one can't.
 function comesDown(flakes, field, heap, i, x, now) {
   flakes.state[i] = DOWN;
   if (i < flakes.near) return;
   ends(flakes, field, i, heap, x);
   const { rests: [least, most] } = flakes.kind.flakes, c = Math.floor((x - heap.x0) / field.S);
-  if (heap.show[c] && !tallAt(heap, c)) { flakes.lain[i] = heap; flakes.spot[i] = c + heap.first; flakes.until[i] = now + least + number(flakes, i, 8) * (most - least); }
+  if (heap.show[c] && tallAt(heap, c) < 0.25) { flakes.lain[i] = heap; flakes.spot[i] = c + heap.first; flakes.until[i] = now + least + number(flakes, i, 8) * (most - least); }
 }
 // It has ended its way at x on that heap, or nowhere (null): it tells of as many lots as it is large, side by side. Once each time it falls.
 function ends(flakes, field, i, heap, x) {
@@ -201,13 +201,13 @@ export function drawNear(flakes) {
   ctx.restore();
 }
 // So long on the screen's own pixels, at least one of them.
-function dots(px) { const dpr = globalThis.devicePixelRatio || 1; return Math.max(1, Math.round(px * dpr)) / dpr; }
+function dots(px) { const dpr = density(); return Math.max(1, Math.round(px * dpr)) / dpr; }
 // Those of one size that can be seen, `by` further to the right and down. (They move by the screen's own pixels: a slow one would hop.)
 function each({ S, ends, at, y, state, kind: { flakes: { sizes } } }, k, by) {
-  const { ctx } = env, { look } = sizes[k], star = look === 'star', wide = star ? 3 * dots(LOOKS.star.wide * S / 3) : dots(LOOKS[look].wide * S), cut = star ? wide / 3 : look === 'round' ? dots(wide / 4) : 0, dpr = globalThis.devicePixelRatio || 1;
+  const { ctx } = env, { look } = sizes[k], star = look === 'star', wide = star ? 3 * dots(LOOKS.star.wide * S / 3) : dots(LOOKS[look].wide * S), cut = star ? wide / 3 : look === 'round' ? dots(wide / 4) : 0, dpr = density();
   for (let i = k ? ends[k - 1] : 0; i < ends[k]; i++) {
     if (state[i] !== SEEN) continue;
-    const x = at[i] + by, top = Math.round(y[i] * dpr) / dpr + by;
+    const x = Math.round(at[i] * dpr) / dpr + by, top = Math.round(y[i] * dpr) / dpr + by;     // (`at` too: the canvas can have other pixels since it was set)
     if (cut) { ctx.fillRect(x + cut, top, wide - 2 * cut, wide); ctx.fillRect(x, top + cut, wide, wide - 2 * cut); } else ctx.fillRect(x, top, wide, wide);
   }
 }

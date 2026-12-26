@@ -2,6 +2,7 @@
   "id": "sheep",
   "name": "Nimbus",
   "group": "Critters",
+  "kind": "sheep",
   "about": "A sheep with wool as light as a cloud. For far trips Nimbus turns into a cloud: it puffs up, tucks in its legs and drifts over. It counts everyone to sleep by hopping over a little fence, slower each time, until it nods off itself. With Truffle the pig and Clover the cow around, they line up to hop too.",
   "body": {
     "kind": "art",

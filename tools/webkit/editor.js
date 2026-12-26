@@ -951,7 +951,7 @@ const PARTS = {
         }
         return { heights: [...heights].sort((a, b) => a - b), up, ups, aside, plays: plays.slice(from).join(), on: toggle().getAttribute('aria-checked') };
       };
-      const press = () => me.click('[data-focus="about:squishy"]'), once = seen => seen.plays === 'hop' && seen.ups === 1 && seen.up >= 2 && seen.aside <= 0.5, same = seen => seen.heights.every(now => Math.abs(now - high) < 0.5);   // (between two pixels its edge is drawn soft, and isn't counted)
+      const press = () => me.click('[data-focus="about:squishy"]'), once = seen => seen.plays === 'hop' && seen.ups === 1 && seen.up >= 2 && seen.aside <= 0.5, same = seen => seen.heights.every(now => Math.abs(now - high) * square < Math.min(2.5, square - 0.5));   // (between two pixels its upper and its lower edge are drawn soft, and aren't counted: a pixel each. Squished it's a whole square)
       check(`${kind}: it is squishy from the start, and stands still`, toggle().getAttribute('aria-checked') === 'true' && !me.now().source.firm && Number.isInteger(square), { square, still });
       const off = await watched(press);
       check(`${kind}: switched off it hops once on the spot, always as high as it is`, once(off) && same(off) && off.on === 'false' && me.now().source.firm === true, off);

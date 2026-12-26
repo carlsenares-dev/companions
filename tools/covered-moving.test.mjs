@@ -19,7 +19,7 @@ const meet = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0.01 && Math.mi
 // step(...windows) is a frame with these on the desk. `drawn` is told after each.
 async function desk({ windows = [OWN, COVER], ids = ['bit'], notch = null, layered = true }, job) {
   const live = await startLive({ designs: Object.fromEntries(ids.map(id => [id, design(id)])), options: { gatherings: 'never', alive: false, companions: ids } });
-  const ahead = createAhead(1), me = live.all[ids[0]];
+  const ahead = createAhead(() => 1), me = live.all[ids[0]];
   let now = 0, on = [];
   const show = (...list) => {
     if (list.length) on = list;

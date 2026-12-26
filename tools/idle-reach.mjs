@@ -14,6 +14,7 @@ import { applyPlan } from '../engine/plans.js';
 import { build } from '../maker/plans/player.js';
 import { normalize, readSkin } from '../maker/skin/read.js';
 import { TEST_SKINS } from './skin/test-skins.mjs';
+import { contexts } from './lib/idle-contexts.mjs';
 
 const root = new URL('../', import.meta.url), output = new URL('engine/idle-reach-data.js', root);
 const args = process.argv.slice(2);
@@ -56,22 +57,6 @@ for (const path of files.filter(p => p.startsWith('engine/abilities/'))) {
   const code = await read(path);
   for (const match of code.matchAll(/\.form\s*(?:===?|!==?)\s*['"]([\w-]+)['"]|\bshift\([^,]+,\s*['"]([\w-]+)['"]/g))
     formNames.add(match[1] || match[2]);
-}
-
-// Follow ability helpers too, but stop at the shared engine. These recordings have one cast
-// member and one surface: cross-companion and topology-dependent branches have no finite
-// envelope in that fixture. Fail closed for those contexts, instead of treating a no-op as
-// their reach. This is inferred from code, never a hand-maintained list of move names.
-async function contexts(id, seen = new Set()) {
-  if (seen.has(id)) return { solo: false, local: true };
-  seen.add(id);
-  const code = (await read(`engine/abilities/${id}.js`)).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
-  let solo = /\bcast\b|hooks\.(?:playWith|takeAlong)/.test(code);
-  let local = !/\b(?:chooseSpot|spots|discoverLedges|windowList|hangSpot|writing)\b/.test(code);
-  for (const m of code.matchAll(/from\s+['"]\.\/([^'"]+)\.js['"]/g)) {
-    const c = await contexts(m[1], seen); solo ||= c.solo; local &&= c.local;
-  }
-  return { solo, local };
 }
 
 let recordings = 0;

@@ -8,7 +8,7 @@
 // colors of the companion's outfit (water.js): the coat and tail its deep water, the chest its aqua,
 // the mane its foam, and the fins and the tail's fan its gold.
 
-import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { env, density, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
@@ -55,7 +55,7 @@ export function hippoColors(me) {
 // up when negative facing right), galloping at `phase` (its legs and the sway of its tail). Drawn
 // into a spare canvas and placed turned, so it pitches as one smooth piece.
 export function drawHippocampus(x, y, s, { dir = 1, pitch = 0, phase = 0, colors, now }) {
-  const w = (BOX.r - BOX.l) * s, h = (BOX.b - BOX.t) * s, dpr = window.devicePixelRatio || 1, ctx = env.ctx;
+  const w = (BOX.r - BOX.l) * s, h = (BOX.b - BOX.t) * s, dpr = density(), ctx = env.ctx;
   spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   spareCtx.clearRect(0, 0, w, h);

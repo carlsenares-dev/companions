@@ -50,15 +50,21 @@ const ICONS = {
   games: svg('<ellipse cx="8" cy="6.3" rx="3.8" ry="4.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 10.6 7.2 12h1.6zM8 12.2c-.6 1.2.6 1.6 0 2.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>'),
   dance: svg('<path d="M6 12V3.5l7-1.5V10.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="4.4" cy="12" r="1.8" fill="currentColor"/><circle cx="11.4" cy="10.5" r="1.8" fill="currentColor"/>'),
   places: svg('<path d="M8 14s4.6-4.3 4.6-7.6a4.6 4.6 0 1 0-9.2 0C3.4 9.7 8 14 8 14z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.4" r="1.6" fill="currentColor"/>'),
+  sharp: svg(`<path d="M2.5 13H6V9.5h3.5V6H13V2.5" ${line}/>`),
   system: svg(`<path d="M8 2v5.5M4.6 4.2a5.3 5.3 0 1 0 6.8 0" ${line}/>`),
   weather: svg(`<path d="M8 1.8v12.4M2.6 4.9l10.8 6.2M13.4 4.9 2.6 11.1M6.4 2.9 8 4.5l1.6-1.6M6.4 13.1 8 11.5l1.6 1.6" ${line}/>`),
   appearance: svg('<circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor"/>'),
   language: svg('<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
 };
 // An icon by name; `cls` adds classes. The SVGs above are the menu's own, never page content.
-export function icon(name, cls = '') {
+export const lineIcon = (name, cls = '') => drawn(ICONS[name], cls);
+// The same, but as the menu draws it that is open: it can have icons of its own (drawIcons, { name: what is in its svg }; null: none).
+let own = null;
+export function drawIcons(set) { own = set; }
+export const icon = (name, cls = '') => drawn(own && Object.hasOwn(own, name) ? svg(own[name]) : ICONS[name], cls);
+function drawn(body, cls) {
   const span = h('span', { class: ('ic ' + cls).trim(), 'aria-hidden': 'true' });
-  span.innerHTML = ICONS[name] || '';
+  span.innerHTML = body || '';
   return span;
 }
 
@@ -172,4 +178,8 @@ export function card({ section, icon: iconName, title, extra = [] }, ...body) {
 
 // A line that says what is the matter, with the buttons that help.
 export const note = (text, ...buttons) => h('div', { class: 'note' }, h('p', {}, text), buttons.length ? h('div', { class: 'note-does' }, ...buttons) : null);
+// The same from plain data, for what both menus say (ui/menu/parts.js makes a tree of it): { text, bold, buttons: [{ focus, text, label,
+// sign, kind, title, does(byKey) }] }. bold: words before the text. sign: an icon. byKey: whether it was pressed with the keyboard.
+export const buttonOf = ({ focus, text, label, sign, kind, title, does }) => h('button', { type: 'button', class: kind ? `btn ${kind}` : 'btn', 'data-focus': focus, 'aria-label': label, title, onclick: e => does(e.detail === 0) }, sign ? icon(sign) : null, text);
+export const noteOf = said => said && note(said.bold ? [h('b', {}, said.bold), said.text ? ` ${said.text}` : null] : said.text, ...(said.buttons ?? []).map(buttonOf));
 export const hint = (text, cls = '') => h('p', { class: ('hint ' + cls).trim() }, text);

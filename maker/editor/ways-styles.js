@@ -20,7 +20,7 @@ const rules = String.raw`
 & .ed-way h2 { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 & .ed-way-does { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 & .ed-says { max-width: 44ch; font-size: 14px; line-height: 1.45; text-align: center; }
-& .ed-why { font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+& .ed-why { font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
 
 /* one of our companions: the list, and beside it the one that's picked */
 & .ed-ours { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }

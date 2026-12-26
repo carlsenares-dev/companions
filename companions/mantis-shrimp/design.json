@@ -2,6 +2,7 @@
   "id": "mantis-shrimp",
   "name": "Kapow",
   "group": "Critters",
+  "kind": "mantis shrimp",
   "about": "A mantis shrimp in every color of the rainbow, and its eyes see a few more. They sit on stalks and each looks where it likes. Kapow has the quickest punch there is, so quick that the water flashes, and has never managed a gentle high five.",
   "body": {
     "kind": "art",

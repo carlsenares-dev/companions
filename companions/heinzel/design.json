@@ -2,6 +2,7 @@
   "id": "heinzel",
   "name": "Heinzel",
   "group": "Mythology",
+  "kind": "house gnome",
   "about": "One of the Heinzelmännchen, Cologne's little house gnomes, who did everyone's work at night until somebody looked. Leave your pointer alone and he gets to work: he sweeps, he hammers, and if you stay away he builds the cathedral. The moment you're back he is gone, and only his cap is left. By day he sleeps.",
   "body": {
     "kind": "art",

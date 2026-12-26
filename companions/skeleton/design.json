@@ -2,6 +2,7 @@
   "id": "skeleton",
   "name": "Xylo",
   "group": "Monsters",
+  "kind": "skeleton",
   "about": "Xylo is a skeleton and a born musician: its ribs are a xylophone. It plays itself, and dances with a top hat and a cane. For far trips it hops over bone by bone and puts itself together again, the skull last and the wrong way round. With Mallow or Mortimer around, it plays a midnight dance for them.",
   "body": {
     "kind": "art",

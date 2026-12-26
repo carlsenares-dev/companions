@@ -474,6 +474,16 @@ function withoutStrays({ width: w, height: h, of, groups }, eyes) {
 // A JPEG's noise makes many colors of one: those that are closer than it can be are joined.
 const quiet = (drawing, pitch) => withGroups(drawing, joined(drawing.groups, (a, b) => apart(a.lab, b.lab), (_, cost) => cost > clamp(2.2 / pitch ** 2, 0.02, 0.06)));
 
+// Beside a strong color a JPEG can tint a square of the paper by more than that. A color that only one square has and that is as close
+// to the paper as its pixels may be is the paper's. (One that more squares have can be the figure's own.)
+function untinted(drawing, ground) {
+  if (ground.kind !== 'gone') return drawing;
+  const { groups } = drawing, paper = labOf(...ground.color.map(v => LIGHT[v])), off = groups.map(({ lab }) => apart(lab, paper));
+  const to = off.reduce((best, far, c) => (groups[c].n > 1 && far <= PAPER[0] && (best < 0 || far < off[best]) ? c : best), -1);
+  if (to < 0) return drawing;
+  return { ...drawing, of: drawing.of.map(c => (c >= 0 && groups[c].n === 1 && off[c] <= PAPER[0] ? to : c)) };
+}
+
 // ---------- both together ----------
 // What was seen in a picture: { problem: null or why there's nothing to draw, background: groundOf's kind, ground,
 // grid: null or { across, down: { pitch, from }, exact, others } }. others: the same with squares half, a third or a quarter as large,
@@ -487,7 +497,7 @@ export function readPicture(picture) {
   const ground = groundOf(picture);
   if (!ground.box) return no('empty');
   if (ground.nothing) return no('one-color');
-  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid), { sprite: true, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
+  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid, ground), { sprite: true, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
   const count = Math.max(c - a, d - b) + 1;
   if (count > LARGEST) return { problem: null, grid: null, background: ground.kind, ground };
   const part = ({ pitch, from }, n) => ({ pitch: pitch / n, from }), finer = n => ({ ...grid, across: part(grid.across, n), down: part(grid.down, n), others: [] });
@@ -495,10 +505,10 @@ export function readPicture(picture) {
   const fine = n => [grid.across.pitch, grid.down.pitch].every(pitch => pitch / n >= least || (grid.exact && Number.isInteger(pitch / n)));
   return { problem: null, grid: { ...grid, others: [2, 3, 4].filter(n => n * count <= LARGEST && fine(n)).map(finer) }, background: seen.kind, ground };
 }
-function spriteOf(picture, grid) {
+function spriteOf(picture, grid, ground) {
   const small = squaresOf(picture, grid);
   if (!grid.noisy) return small;
-  const { of, groups } = quiet(colorsIn(small), Math.min(grid.across.pitch, grid.down.pitch));
+  const { of, groups } = untinted(quiet(colorsIn(small), Math.min(grid.across.pitch, grid.down.pitch)), ground);
   of.forEach((c, k) => small.data.set(c < 0 ? [0, 0, 0, 0] : [...rgbOf(groups[c].hex), 255], k * 4));
   return small;
 }
@@ -522,7 +532,7 @@ function knownIn({ width, height }, { across, down, noisy }, ground) {
 //               at a white edge can be painted back
 export function drawingOf(picture, read, { size, colors, background } = {}) {
   if (!read || read.problem) return null;
-  const sprite = read.grid ? spriteOf(picture, read.grid) : null, from = sprite ?? picture, wanted = background === true;
+  const sprite = read.grid ? spriteOf(picture, read.grid, read.ground) : null, from = sprite ?? picture, wanted = background === true;
   let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { sprite: sprite !== null, wanted, known: sprite && knownIn(picture, read.grid, read.ground) }) : read.ground;
   const figure = ground.box;                                   // (before the background is given back)
   if (!figure) return null;

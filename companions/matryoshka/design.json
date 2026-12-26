@@ -2,6 +2,7 @@
   "id": "matryoshka",
   "name": "Matryoshka",
   "group": "Objects",
+  "kind": "nesting doll",
   "about": "A painted doll with a pear on it. Inside is a smaller one with a bite taken out of the pear, inside that one only the core is left, and right in the middle is Pip. They come out, line up and climb back in, though somebody always forgets Pip. When the big one isn't looking they play. When it looks, they are made of wood.",
   "body": {
     "kind": "art",

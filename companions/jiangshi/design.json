@@ -2,6 +2,7 @@
   "id": "jiangshi",
   "name": "Jiangshi",
   "group": "Mythology",
+  "kind": "hopping zombie",
   "about": "The hopping jiangshi of Chinese folklore, as funny as in the old Hong Kong comedies: round hat, blue robe, both arms straight out. He is stiff as a board, so he hops everywhere, and a doorsill is a real problem. The paper slip on his forehead keeps him calm. When it comes off, he gets the zoomies.",
   "body": {
     "kind": "art",

@@ -52,6 +52,7 @@ fn main() {
         // the settings window
         "settings_attach",
         "settings_sent",
+        "settings_look",
         "made_save",
         "made_delete",
         "made_restore",
@@ -62,14 +63,18 @@ fn main() {
         "draft_deleted",
         "save_as_file",
         "set_on_screen",
+        "set_hidden",
         "set_start_with_windows",
         "app_icon",
         "installed_apps",
         "installed_app_icon",
         "open_source",
+        "check_for_updates",
         "show_me",
         "accessibility_state", // macOS only
         "ask_accessibility",   // macOS only
+        "desktop_pictures_state", // macOS only
+        "ask_desktop_pictures",   // macOS only
         // both
         "store_set",
         "debug_log",

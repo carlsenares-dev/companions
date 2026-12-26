@@ -5,7 +5,8 @@
 // counts the presses its windows get, and notes how late one of them comes to its turn. One can have a text
 // that is scrolled. And it reads the system's own window for saving a file above the app's, types into it and presses its
 // buttons. For what becomes of a press over something of the app's (presses.mjs) it types, turns the wheel and presses to the
-// millisecond, says who is in front, and has a palette and a menu.
+// millisecond, says who is in front, and has a palette and a menu. It says what an app is to macOS, hides it and opens it again, and
+// uses its icon in the Dock.
 import AppKit
 
 // The system's own clock, as the app's log has it with each line (`qpc`).
@@ -293,8 +294,36 @@ final class Windows: NSObject, NSWindowDelegate {
         case "who":
             let front = NSWorkspace.shared.frontmostApplication
             answer(["front": Int(front?.processIdentifier ?? 0), "name": front?.localizedName ?? "nobody", "order": onScreen().map { told -> [String: Any] in
-                ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0]
+                let at = told[kCGWindowBounds as String] as? [String: Any] ?? [:]
+                // (With Stage Manager a window can be nowhere for a moment, and its place is infinite then, which JSON has no word for.)
+                let one = { (key: String) -> Double in (at[key] as? NSNumber).map(\.doubleValue).flatMap { $0.isFinite ? $0 : nil } ?? 0 }
+                let frame: [String: Any] = ["x": one("X"), "y": one("Y"), "width": one("Width"), "height": one("Height")]
+                return ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0, "frame": frame]
             }])
+        // What the app with that process is to macOS now.
+        case "app":
+            guard let it = running(c) else { return answer(["error": "no such app"]) }
+            let kind = it.activationPolicy == .regular ? "regular" : it.activationPolicy == .accessory ? "accessory" : "prohibited"
+            answer(["kind": kind, "active": it.isActive, "hidden": it.isHidden,
+                    "menuBar": NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == it.processIdentifier])
+        case "hide":
+            guard let it = running(c) else { return answer(["error": "no such app"]) }
+            it.hide()                            // (it answers no even where the app does go: whether it went is for the test to see)
+            answer([:])
+        // Opened while it runs, as by a double click in the Finder.
+        case "reopen":
+            guard let bundle = running(c)?.bundleURL else { return answer(["error": "no such app"]) }
+            NSWorkspace.shared.openApplication(at: bundle, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                let told: [String: Any] = error.map { ["error": $0.localizedDescription] } ?? [:]
+                DispatchQueue.main.async { answer(told) }
+            }
+        case "dock":
+            guard let bundle = running(c)?.bundleURL else { return answer(["error": "no such app"]) }
+            let what = c["what"] as? String ?? ""
+            DispatchQueue.global(qos: .userInitiated).async {
+                let told = Dock.handle(bundle, what)
+                DispatchQueue.main.async { answer(told) }
+            }
         case "shape":
             answer(["shape": shape()])
         // Types a text with the real keyboard, a letter every so many ms. (The helper does nothing else meanwhile, so it is one of its own.)
@@ -432,6 +461,10 @@ final class Windows: NSObject, NSWindowDelegate {
         default:
             answer(["error": "unknown command"])
         }
+    }
+
+    func running(_ c: [String: Any]) -> NSRunningApplication? {
+        (c["app"] as? NSNumber).flatMap { NSRunningApplication(processIdentifier: $0.int32Value) }
     }
 
     func done(_ why: String?) { fullScreenDone?(why); fullScreenDone = nil }
@@ -657,6 +690,41 @@ enum Savers {
         guard refuse else { return answer }
         guard let no = window.all().first(where: { $0.role == kAXButtonRole && $0.words.hasPrefix("Don") }) else { return answer.merging(["why": "there is no button that says no"]) { a, _ in a } }
         return answer.merging(press(no).map { ["why": $0] } ?? [:]) { a, _ in a }
+    }
+}
+
+// ---------- the Dock ----------
+// Read and pressed through accessibility, too.
+enum Dock {
+    // The icons of the app in that bundle.
+    static func icons(_ bundle: URL) -> [Part] {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return [] }
+        let lists = Part(element: AXUIElementCreateApplication(dock.processIdentifier)).parts(kAXChildrenAttribute)
+        return lists.flatMap { $0.parts(kAXChildrenAttribute) }.filter { icon in
+            (icon.get(kAXURLAttribute) as? URL)?.resolvingSymlinksInPath().path == bundle.resolvingSymlinksInPath().path
+        }
+    }
+
+    // `why`: this computer doesn't let the test look, or can't be read by it. Anything that is missing in the Dock is an error.
+    static func handle(_ bundle: URL, _ what: String) -> [String: Any] {
+        guard AXIsProcessTrusted() else { return ["why": Savers.notAllowed] }
+        if what == "quit", Locale.preferredLanguages.first?.hasPrefix("en") != true { return ["why": "the Dock's menus are not in English"] }
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
+        let there = icons(bundle)
+        guard what != "look" else { return ["icons": there.count] }
+        guard let icon = there.first else { return ["error": "it has no icon in the Dock"] }
+        // (Either can come through and be answered with an error all the same. What comes of it is for the test to see.)
+        AXUIElementPerformAction(icon.element, (what == "click" ? kAXPressAction : kAXShowMenuAction) as CFString)
+        guard what == "quit" else { return ["icons": there.count] }
+        for _ in 0..<30 {
+            usleep(100_000)
+            let items = icon.parts(kAXChildrenAttribute).flatMap { $0.parts(kAXChildrenAttribute) }
+            if let quit = items.first(where: { $0.words == "Quit" }) {
+                AXUIElementPerformAction(quit.element, kAXPressAction as CFString)
+                return ["icons": there.count]
+            }
+        }
+        return ["error": "there is no Quit in its menu in the Dock"]
     }
 }
 

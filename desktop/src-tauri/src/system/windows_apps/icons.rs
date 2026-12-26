@@ -6,7 +6,7 @@ use ::windows::Win32::Foundation::HWND;
 use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
 
 use super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
-use super::super::{AppWindow, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
+use super::super::{AppWindow, Hold, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
 use super::uia::{pid_of, rect, wide, Programs, Uia};
 
 /// Every icon's spot: (the cells that show, the program that draws them).
@@ -52,6 +52,7 @@ pub(super) fn spots_of(cells: &[(i32, Rect)], windows: &[AppWindow], always: boo
                 line: None,
                 stand_only: false,
                 by_hand: false,
+                hold: Hold::No,
                 weight,
                 app: app.0.to_string(),
                 app_name: app.1.to_string(),
@@ -90,7 +91,7 @@ mod tests {
     #[test]
     fn icons_behind_a_window_have_no_spot_and_share_their_weight() {
         let cells: Vec<(i32, Rect)> = (0..4).map(|i| (i, Rect::new(0, 5 + i * 100, 120, 75 + i * 100))).collect();
-        let window = AppWindow { id: 1, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(0, 200, 800, 900), z: 1 };
+        let window = AppWindow { id: 1, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(0, 200, 800, 900), z: 1, in_parts: None };
         let spots = spots_of(&cells, &[window.clone()], false, |_, _| 5.0, ("explorer.exe", "Windows Explorer"));
         // Icons 2 and 3 lie under the window.
         assert_eq!(spots.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["icon0", "icon1"]);

@@ -9,6 +9,7 @@
 //! one after half a second, sometimes a whole one.
 //!
 //! Every window goes this way (`tests/windows.test.mjs`): the settings window, and the overlay of a monitor that is gone.
+//! None goes sooner, not even when another is to take its place: that one waits.
 
 use tauri::WebviewWindow;
 
@@ -34,11 +35,5 @@ pub fn take_down(window: WebviewWindow) {
             return;
         }
     }
-    let _ = window.destroy();
-}
-
-/// A window that is on its way out has to be gone now, because another takes its place: whoever asks for it again
-/// shouldn't wait. Taken down twice is fine, the second time finds nothing.
-pub fn at_once(window: &WebviewWindow) {
     let _ = window.destroy();
 }

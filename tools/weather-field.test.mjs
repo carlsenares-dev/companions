@@ -6,7 +6,7 @@ import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, mayLieAt, comesDownAt } from '../engine/weather/field.js';
+import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
 import { lay } from './lib/snow-lays.mjs';
 import { edgesOf, INSET } from './lib/cut-edges.mjs';
 
@@ -59,6 +59,7 @@ const shown = heap => sum(heap.h.filter((_, c) => heap.show[c]));
 // All the snow the columns can hold, fresh at T0.
 const fill = field => lay(field, { at: T0 });
 const HEIGHTS = SNOW_WEATHER.heights, MOST = HEIGHTS.window, { lots, units: BRINGS } = SNOW_WEATHER.landing;
+const leftAfterShake = h => h * 0.3 < 2 ? 0 : h * 0.3;
 const A = [100, 400, 900, 800], B = [1000, 500, 1500, 900], C = [300, 600, 1300, 950];   // (C in front of both, below their tops)
 const APART = { a: A, b: B, c: C };
 
@@ -303,18 +304,18 @@ test('a clock that is set back lets no time go by', () => {
   assert.equal(shown(heap), 0);
 });
 
-test('its picture is drawn again when a quarter of a unit changed where it shows, else not', () => {
+test('its picture is drawn again when an eighth of a unit changed where it shows, else not', () => {
   const p = page({ a: A, front: [500, 300, 700, 700] }), heap = p.heap('a');
   heap.dirty = false;
   heap.h.fill(1.05); heap.cap.fill(5);
-  bring(p.field, heap, 300, 0.3);
+  bring(p.field, heap, 300, 0.05);
   assert.ok(sum(heap.h) > 1.05 * heap.n && !heap.dirty, 'a little');
   bring(p.field, heap, 300, 2);
   assert.ok(heap.dirty && heap.waits, 'more, and that may wait a moment');
-  heap.h.fill(3.9); heap.got.fill(T0); heap.dirty = false;
-  melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 5 * SECOND);
+  heap.h.fill(3.98); heap.got.fill(T0); heap.dirty = false;
+  melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 3 * SECOND);
   assert.equal(heap.dirty, false);
-  melt(p.field, T0 + 45 * MINUTE + 5 * SECOND, T0 + 48 * MINUTE);
+  melt(p.field, T0 + 45 * MINUTE + 3 * SECOND, T0 + 48 * MINUTE);
   assert.equal(heap.dirty, true);
   // (One that is as high as it can get is so but for the last digit, now a little more and now a little less.)
   heap.h.fill(5); heap.got.fill(T0); heap.dirty = false;
@@ -494,19 +495,18 @@ for (const [name, windows] of [['one window', { a: A }], ['three windows', APART
     fill(p.field);
     const before = heap.h.slice(), y = heap.y;
     let lumps = p.to({ ...windows, a: shift(A, 4, 0) });
-    near(units(lumps), 0.7 * sum(before), 1e-6);
+    near(units(lumps), sum(before) - sum(before.map(leftAfterShake)), 1e-6);
     assert.ok(lumps.length > 5 && lumps.length <= 24, `${lumps.length} lumps`);
     for (const lump of lumps) { assert.equal(lump.y, y); assert.ok(lump.x > A[0] && lump.x < A[2]); assert.equal(lump.got, T0); }
-    same(heap.h, before.map(h => (h * 0.3 < 0.5 ? 0 : h * 0.3)), 'a third stays, and what is too little to see is gone');
+    same(heap.h, before.map(leftAfterShake), 'a third of the hills stays where there is enough of it');
     const rest = heap.h.slice();
-    // Ten more steps of the same drag, with halts shorter than half a second: it goes along.
-    for (let i = 1; i <= 10; i++) assert.equal(p.to({ ...windows, a: shift(A, 4 + i * 9, i * 7) }, { ms: i % 3 ? 16 : 450 }).length, 0, `step ${i}`);
+    // Ten more steps of the same drag: it goes along until it has stood still.
+    for (let i = 1; i <= 10; i++) assert.equal(p.to({ ...windows, a: shift(A, 4 + i * 9, i * 7) }, { ms: i % 3 ? 16 : 240 }).length, 0, `step ${i}`);
     same(heap.h, rest);
     assert.equal(heap.x0, A[0] + INSET + 94); assert.equal(heap.y, A[1] + 70);
-    // Half a second later it has come to rest, and the next drag is a new one.
-    assert.equal(p.wait(500).length, 0);
+    assert.equal(p.wait(SNOW_WEATHER.slips.still).length, 0);
     lumps = p.to({ ...windows, a: shift(A, 94, 80) });
-    near(units(lumps), 0.7 * sum(rest), 1e-6);
+    near(units(lumps), sum(rest) - sum(rest.map(leftAfterShake)), 1e-6);
   });
 
   test(`${name}: a tremble of a pixel shakes nothing, a slow pull does once it has gone further`, () => {
@@ -567,6 +567,50 @@ for (const [name, windows] of [['one window', { a: A }], ['three windows', APART
   });
 }
 
+test('a shaking window sheds the thin layer alongside the hills, with all the visible snow accounted for', () => {
+  const p = page({ a: A }), heap = p.heap('a');
+  heap.h.set(heap.h.map((_, c) => c < 40 ? 0.3 : c < 90 ? 4 : 11));
+  heap.trod[90] = 0.5;
+  const had = sum(heap.h), before = heap.h.slice();
+  assert.equal(p.to({ a: shift(A, 0.5) }).length, 0);
+  same(heap.h, before, 'a nudge leaves even the thin snow alone');
+  const lumps = p.to({ a: shift(A, 20) });
+  assert.ok(lumps.length && heap.h.some(h => h >= 3));
+  assert.ok(heap.h.every(h => h === 0 || h >= SNOW_WEATHER.windows.remainder));
+  near(units(lumps) + sum(heap.h), had);                    // (what feet pressed down isn't counted: it lies as a hollow)
+});
+
+test('a film of snow too thin to be seen is gone with the first drag, and nothing falls for it', () => {
+  const p = page({ a: A }), heap = p.heap('a');
+  heap.h.fill(0.3);
+  assert.equal(p.to({ a: shift(A, 10) }).length, 0);
+  assert.equal(sum(heap.h), 0);
+});
+
+test('snow coming down on a shaken window can lie there again only after it stands still', () => {
+  const p = page({ a: A }), { field } = p, heap = p.heap('a'), { still } = SNOW_WEATHER.slips;
+  heap.h.fill(3);
+  for (let i = 1; i <= 8; i++) {
+    p.to({ a: shift(A, 10 * i) }, { ms: 50 });
+    const x = heap.x0 + 100;
+    assert.equal(comesDownAt(field, x, heap.y - 20, x, heap.y + S).heap, null);
+    for (let n = 0; n < 20; n++) tell(field, heap, x);
+    advance(field, field.at + 1000, ASKED, T0);
+    snowMore(field, MINUTE, false, T0, field.at, true);
+    bring(field, heap, x, 20);
+    land(field, { to: heap.owner, toY: heap.y, x, units: 20, got: field.at });
+    assert.equal(sum(heap.h), 0, `step ${i}`);
+  }
+  p.wait(still - 1);
+  const x = heap.x0 + 100;
+  bring(field, heap, x, 20);
+  assert.equal(sum(heap.h), 0);
+  p.wait(1);
+  assert.equal(comesDownAt(field, x, heap.y - 20, x, heap.y + S).heap, heap);
+  bring(field, heap, x, 20);
+  assert.ok(sum(heap.h) > 0);
+});
+
 test('of another width its snow stays where it is on the screen, whichever ends moved and however far each', () => {
   const [l, t, r, b] = A;
   for (const [what, next, falls = false] of [
@@ -594,7 +638,7 @@ test('moved and of another width at once, it shakes and counts its columns from 
   assert.ok(p.to({ ...APART, a: [20, 300, 500, 800] }).length > 0);
   const { h, cap, x0, n } = p.heap('a');
   assert.equal(x0, 24); assert.equal(n, Math.floor(472 / S));
-  same(h, before.slice(0, n).map((v, c) => Math.min(v * 0.3 < 0.5 ? 0 : v * 0.3, cap[c])));
+  same(h, before.slice(0, n).map((v, c) => Math.min(leftAfterShake(v), cap[c])));
 });
 
 test('put somewhere else at the same height, narrower or wider, it takes its snow along', () => {
@@ -605,7 +649,7 @@ test('put somewhere else at the same height, narrower or wider, it takes its sno
   assert.ok(p.to({ a: next, b: B }).length > 0, 'it shakes');
   let { h, cap, x0 } = p.heap('a');
   assert.equal(x0, 904);
-  same(h, [...h].map((_, c) => { const v = (before[c] ?? 0) * 0.3; return Math.min(v < 0.5 ? 0 : v, cap[c]); }));
+  same(h, [...h].map((_, c) => Math.min(leftAfterShake(before[c] ?? 0), cap[c])));
   // Back from another Space it has all of it, wherever it is now.
   p = page({ a: A });
   fill(p.field);
@@ -642,10 +686,10 @@ test('of a covered part nothing is seen to fall: it is simply gone', () => {
   for (const next of [{ ...windows, a: shift(A, 0, 50) }, { b: B, front }]) {
     const p = page({ a: A, b: B });
     fill(p.field); p.to(windows);
-    const heap = p.heap('a'), seen = shown(heap);
+    const heap = p.heap('a'), seen = shown(heap), stays = sum(heap.h.filter((_, c) => heap.show[c]).map(leftAfterShake));
     assert.ok(seen > 50 && sum(heap.h) - seen > 50);
     const gone = !next.a, lumps = [...p.to(next), ...p.wait(260)];
-    near(units(lumps), seen * (gone ? 1 : 0.7), 1e-6);
+    near(units(lumps), seen - (gone ? 0 : stays), 1e-6);
     for (const lump of lumps) assert.ok(lump.x < front[0]);
     if (gone) assert.equal(p.heap('a'), undefined);
     else heap.h.forEach((h, c) => { if (!heap.show[c]) assert.ok(h < MOST * 0.3 + 1e-6, 'shaken off there, too'); });
@@ -735,6 +779,23 @@ test('two that begin to move at once are being tiled: they keep their snow for a
   assert.ok(p.to({ ...at(180), a: shift(A, 190) }).length > 0, 'moved by itself later it shakes');
 });
 
+test('shaken so much that nobody stays on it, a window loses all that was left there, and only once', () => {
+  const p = page(APART), heap = p.heap('a');
+  fill(p.field);
+  const moved = p.to({ ...APART, a: shift(A, 60) }), left = sum(heap.h);
+  assert.ok(moved.length > 0 && left > 0, 'moved, it keeps some');
+  const shownLeft = shown(heap), lumps = shakenOff(p.field, 'win:a');
+  assert.ok(lumps.length > 0 && lumps.every(lump => lump.y === A[1] && lump.toY > lump.y && lump.to !== 'win:a'), 'the rest comes down somewhere below');
+  near(units(lumps), shownLeft, 0.5, 'all that showed');
+  assert.equal(sum(heap.h), 0);
+  assert.equal(shakenOff(p.field, 'win:a').length, 0);
+  const others = [sum(p.heap('b').h), sum(p.floor.h)];
+  for (const owner of ['floor', 'win:none']) assert.equal(shakenOff(p.field, owner).length, 0, owner);
+  p.to({ a: shift(A, 60), c: C });                           // (b is closed: its snow hangs there for a moment)
+  assert.equal(shakenOff(p.field, 'win:b').length, 0);
+  assert.deepEqual([sum(p.heap('b').h), sum(p.floor.h)], others);
+});
+
 test('after a gap nothing is shaken and nothing falls', () => {
   const { a, b, c } = APART;
   const p = page(APART);
@@ -757,11 +818,11 @@ test('after a gap nothing is shaken and nothing falls', () => {
 test('one back, one gone and one moved in the same step: each gets its own', () => {
   const { a, b, c } = APART, p = page(APART);
   fill(p.field);
-  const before = p.heap('a').h.slice(), snow = shown(p.heap('b')), moving = shown(p.heap('c'));
+  const before = p.heap('a').h.slice(), snow = shown(p.heap('b')), moving = p.heap('c').h.filter((_, c) => p.heap('c').show[c]);
   p.to({ b, c });                                            // (a is gone, its snow hangs)
   const lumps = p.to({ a, c: shift(c, 30, 20) }, { ms: 100 });
   same(p.heap('a').h, before, 'back, so nothing of it falls');
-  near(units(lumps), moving * 0.7, 1e-6, 'the one that moved shakes');
+  near(units(lumps), sum(moving) - sum(moving.map(leftAfterShake)), 1e-6, 'the one that moved shakes');
   assert.notEqual(p.heap('b').goneAt, null, 'the one that is gone is the only one gone');
   assert.equal(p.wait(240).length, 0);
   near(units(p.wait(10)), snow, 1e-6);

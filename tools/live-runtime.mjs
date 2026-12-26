@@ -42,6 +42,7 @@ class PaintedContext {
   rect(...box) { this.path?.push(this.box(...box)); }
   clip() { if (this.path) this.clips = [...this.clips, this.path]; }
   getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; }
+  createImageData(w, h) { return this.getImageData(0, 0, w, h); }
   createLinearGradient() { return { addColorStop() {} }; }
   createRadialGradient() { return { addColorStop() {} }; }
 }

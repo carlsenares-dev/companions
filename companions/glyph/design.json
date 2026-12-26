@@ -2,6 +2,7 @@
   "id": "glyph",
   "name": "Glyph",
   "group": "Originals",
+  "kind": "letter",
   "about": "Glyph, a letter of the app's own pixel font come alive: one of Bit's family, a soft, glowing, chunky A with big eyes, and its letter shows how it feels. Surprised it's an \"!\", puzzled a \"?\" that tilts and thinks, fond a beating heart, sleepy a \"Z\"; now and then it shuffles through its letters like a split-flap board. It scoots along like Bit, and for far trips it's typed over: a caret backspaces it away, clicks over there and types it back in, column by column; it floats down in a speech bubble. It spells little words with friends standing in a row, a letter over each one's head and itself the \"!\" at the end, hides among the words at the end of a line of text, and tries on typefaces. Its \"!\" loses its dot now and then; with Bit on screen, Bit stands in for it. With Byte on screen, Byte shows its letters in binary (A is 65), and Cursor selects it and makes it bold, italic and underlined. Pests are crossed out, get a heavy full stop dropped on them, or are selected and deleted; in a duel it ducks into a full stop. It sleeps as a little \"z\". Its own typefaces: Serif, Blackletter, Handwriting, Neon and Marquee.",
   "body": {
     "kind": "art",

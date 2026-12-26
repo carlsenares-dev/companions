@@ -256,7 +256,8 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       return g ? { x: g.x1 + at, y: g.y - deep * field.S - radius(r) } : null;
     };
     halves.begin({ r, angle, splits, where, lands(sides) {
-      if (sides) for (const side of sides) specks(4, side.x, side.y, 0, r);
+      // (Whoever got out may be far away by now: what comes off them is behind the windows that they are behind themselves.)
+      if (sides) { const both = { behind: thingBehind({ ledge: halvesOn }) }; for (const side of sides) if (!coveredAt(both, side.x, side.y)) specks(4, side.x, side.y, 0, r); }
       givesBack(shell);
       if (!sides || !heap || !isThere(heap)) return;
       upToNow();
@@ -364,7 +365,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       const c = columnAt(field, heap, ball.x);
       if (c < 0 && (heap.owner !== FLOOR || ball.x < 0 || ball.x > field.W) && !(heap.pieces.some(({ x1, x2 }) => ball.x >= x1 && ball.x < x2) && isUnder(on, ball.x, edge))) { goes('fall'); return false; }
       if (c >= 0) on.units = Math.min(on.units, seat(heap, ball.x)); else if (on.units === Infinity) on.units = 0;      // (one that forms where something is in front)
-      if (on.snowy && c >= 0 && !snowUnder(heap, ball.x)) goes('sink');      // (it melted)
+      if (on.snowy && c >= 0 && !snowUnder(heap, ball.x)) { if (heap.shedding) on.snowy = false; else goes('sink'); }      // (shaken off its window, or melted)
     } else {
       const g = on.ledge?.geom();
       if (!g || on.at > g.x2 - g.x1 || !(on.ledge === world.FLOOR || world.showsAt(on.ledge, g.x1 + on.at, g.y + 1) || isUnder(on, g.x1 + on.at, g.y))) { goes('fall'); return false; }

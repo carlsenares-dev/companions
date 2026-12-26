@@ -5,7 +5,7 @@ import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { stream, drops, bezier } from './water.js';
-import { rainbowProp } from './rainbowslide.js';
+import { rainbowProp } from './rainbowarch.js';
 import { trunkTip, WATER } from './slonikparts.js';
 
 export default {

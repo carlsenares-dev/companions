@@ -2,6 +2,7 @@
   "id": "octopus",
   "name": "Noodle",
   "group": "Critters",
+  "kind": "octopus",
   "about": "Noodle, a little octopus with a round soft head, big shiny eyes and rosy cheeks. It never flies or swims through the air: it scuttles along on its curling tentacles, reaches up to grab an edge and pulls itself up, lets itself down on a stretchy tentacle, and for a long way swings from window to window, sticking to the glass where there's nothing to grab. Now and then it changes color to match what's behind it, until only its eyes give it away. It squeezes into a glass jar and peeks out, juggles a pearl, a starfish and a shell, and gives friends a big hug with all its arms. Pests get lost in a cloud of ink, or wrapped up in a tentacle and flung away. It sleeps curled up in its jar, the lid screwed on from the inside. Its own skins: Blue-ringed, Mimic, Dumbo, Glass, Giant red, Violet and Bubblegum.",
   "body": {
     "kind": "art",

@@ -1,11 +1,11 @@
-// Which language 'auto' takes, and what the menu's list of languages says about it (runtime/language.js, ui/app-page.js).
+// Which language 'auto' takes, and what the menu's list of languages says about it (runtime/language.js, ui/languages.js).
 //   node --test tools/language.test.mjs
 import { openPage } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { matchLanguage } from '../engine/i18n.js';
 import { createLanguage } from '../runtime/language.js';
-import { languageList } from '../ui/app-page.js';
+import { languageList } from '../ui/languages.js';
 
 const german = () => ['de-AT', 'en'], from = given => { const { system, systemFrom } = createLanguage({ preferred: german, ...given }); return [system(), systemFrom()]; };
 

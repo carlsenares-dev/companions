@@ -2,6 +2,7 @@
   "id": "cassette",
   "name": "Mixtape",
   "group": "Objects",
+  "kind": "cassette",
   "about": "A mixtape somebody made for somebody, with reels for eyes. It plays its songs, side A for dancing, side B for swaying, and turns itself over at the end. It fast-forwards across the screen, and now and then it rewinds its last trip and does the whole way backwards. When it runs down, clunk, it sleeps in its case.",
   "body": {
     "kind": "art",

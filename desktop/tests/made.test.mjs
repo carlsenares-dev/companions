@@ -346,9 +346,11 @@ test('one that stops goes from its overlay alone; the settings window says so an
   const app = await start({ files, cast: ['bit', id, other] }), overlay = app.windows['overlay-0'];
   const breakIt = async () => {
     const was = app.asked.filter(a => a.command === 'failed').length;
-    // (Once: the pose is still the same when it is tried again.)
-    await overlay.evaluate(`(pose => { pose.swap = () => { pose.swap = null; throw new Error('a broken drawing'); }; })(__companions.runtime.inspect.all['${id}'].pose)`);
+    // (Until it was reported: what decides how soon it is drawn again asks the same function, app/pacing.js, and may come first. Then no more: the
+    // pose is still the same when it is tried again.)
+    await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = () => { throw new Error('a broken drawing'); }`);
     for (const end = Date.now() + 5000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
+    await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = null`);
   };
   await click(app.settings, `roster:${id}`);
   await app.settings.until(`${title} === 'Nova'`, 'its page');
