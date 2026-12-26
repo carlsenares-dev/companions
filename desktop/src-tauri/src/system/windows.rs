@@ -393,7 +393,7 @@ unsafe fn top_level_windows() -> Vec<HWND> {
     list
 }
 
-unsafe fn class_name(hwnd: HWND) -> String {
+pub(super) unsafe fn class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 256];
     let n = GetClassNameW(hwnd, &mut buf).max(0) as usize;
     String::from_utf16_lossy(&buf[..n])

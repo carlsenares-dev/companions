@@ -46,12 +46,13 @@ pub fn whose(class: &str) -> Whose {
 
 /// The window in front (`Snapshot::foreground`), whose page has its places: the one with the focus, or else the one that owns it
 /// (a browser's bubble, a menu with a frame of its own). While the shell has the focus, as somebody clicked the taskbar or opened
-/// Start or Alt+Tab, it is the frontmost one that isn't kept on top of the others: nothing has changed there. `windows` are front
-/// to back, and `on_top` says which are kept on top.
+/// Start or Alt+Tab, or nobody has it (`focus` 0: Windows says so for a moment while it goes from one to the next), it is the
+/// frontmost one that isn't kept on top of the others: nothing has changed there. `windows` are front to back, and `on_top` says
+/// which are kept on top.
 pub fn in_front(windows: &[AppWindow], on_top: &[bool], focus: u64, owner: u64, whose: Whose) -> Option<u64> {
     let there = |id: u64| windows.iter().any(|w| w.id == id).then_some(id);
     let below = || windows.iter().zip(on_top).find(|(_, &on_top)| !on_top).map(|(w, _)| w.id);
-    there(focus).or_else(|| there(owner)).or_else(|| if matches!(whose, Whose::Taskbar | Whose::PopUp) { below() } else { None })
+    there(focus).or_else(|| there(owner)).or_else(|| if focus == 0 || matches!(whose, Whose::Taskbar | Whose::PopUp) { below() } else { None })
 }
 
 /// A window covering the whole monitor is full screen when it has no title bar (a maximized
@@ -160,8 +161,10 @@ mod tests {
         // The taskbar was clicked; Alt+Tab is open.
         assert_eq!(front(90, 90, Whose::Taskbar), Some(2));
         assert_eq!(front(91, 91, Whose::PopUp), Some(2));
-        // The desktop was clicked, nothing has the focus, or something that is left out.
-        for (focus, whose) in [(92, Whose::Desktop), (0, Whose::App), (93, Whose::App)] {
+        // The focus is on its way from one to the next.
+        assert_eq!(front(0, 0, Whose::App), Some(2));
+        // The desktop was clicked, or something that is left out.
+        for (focus, whose) in [(92, Whose::Desktop), (93, Whose::App)] {
             assert_eq!(front(focus, focus, whose), None);
         }
         assert_eq!(in_front(&windows[..1], &on_top, 90, 90, Whose::Taskbar), None);

@@ -24,7 +24,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 
 use super::super::follow::{self, Place, Told};
 use super::super::spots::{AppsControl, Cadence, SpotRules};
-use super::super::windows::{snapshot, survey, watch, DpiScope};
+use super::super::windows::{class_name, snapshot, survey, watch, DpiScope};
 use super::super::{AppParts, On, Rect, Snapshot, SpotKind, WatchOptions};
 use super::uia::Uia;
 use super::{Looker, MIN_PASS};
@@ -289,7 +289,9 @@ fn live_what_windows_opens_over_the_screen() {
             }
             if !behind && snap.foreground != browser {
                 behind = true;
-                wrong.push(format!("{name}: after {} ms the window below is not in front any more, but {:?}", started.elapsed().as_millis(), snap.foreground));
+                // SAFETY: two queries; there may be no such window.
+                let focus = unsafe { let fg = GetForegroundWindow(); if fg.is_invalid() { "nobody".into() } else { class_name(fg) } };
+                wrong.push(format!("{name}: after {} ms the window below is not in front any more, but {:?} ({focus} has the focus)", started.elapsed().as_millis(), snap.foreground));
             }
             thread::sleep(Duration::from_millis(50));
         }
