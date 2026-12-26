@@ -101,10 +101,11 @@ function tongues(x, y, u, n, high, fire, now, wide = 1) {
 function greatBlow(me, foe, fire, size, made, reach) {
   const { u, rows, blade, half, sunk, many } = size, s = me.s;
   const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, landed: null, x: foe.x, angle: 0, floor: floorY() };
+  const ground = () => (foe.meeting ? foe.y : floorY());          // (against another god's big attack it only comes down to that: godsclash.js)
   const age = now => (blow.landed === null ? -1 : now - blow.landed), whole = () => blow.floor / Math.cos(blow.angle);   // (from the ground to the top of the screen, along it)
   // Where it will be: leaning toward where Ares hovers, unless its end or its point would be off the screen then.
   const aim = () => {
-    const floor = blow.floor = floorY(), slant = Math.tan((Math.sign(me.x - foe.x) || -me.face) * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
+    const floor = blow.floor = ground(), slant = Math.tan((Math.sign(me.x - foe.x) || -me.face) * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
     const leans = Math.min(x, end) > half * u && Math.max(x, end) < env.W - half * u;
     blow.x = leans ? x : foe.x; blow.angle = leans ? Math.atan(slant) : 0;
   };
@@ -114,7 +115,7 @@ function greatBlow(me, foe, fire, size, made, reach) {
   const left = () => {
     if (!blow.fall) blow.out = waits();
     const out = blow.out ?? waits();
-    return blow.fall ? lerp(out, -sunk * u, blow.fall ** 2) : lerp(whole() + u, out, blow.peek);
+    return blow.fall ? lerp(out, foe.meeting ? 0 : -sunk * u, blow.fall ** 2) : lerp(whole() + u, out, blow.peek);
   };
   blow.at = q => ({ x: blow.x + Math.sin(blow.angle) * q, y: blow.floor - Math.cos(blow.angle) * q });
   blow.passed = () => blow.at(left()).y >= foe.y || blow.fall >= 1;
@@ -141,7 +142,7 @@ function greatBlow(me, foe, fire, size, made, reach) {
       const it = made.slabs[which], out = easeOut(clamp((t - 30 - i * 40) / 140, 0, 1)) * (1 - blow.sink ** 2);
       if (out > 0) for (const side of [-1, 1]) it.draw(blow.x + side * (half / 2 + off * rows / 90) * u, blow.floor + 2 * u + (1 - out) * it.tall * 1.1, side * tilt, side < 0);
     });
-    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
+    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (foe.meeting && blow.fall === 1 ? 0.014 * Math.sin(now / 21) : t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
     ctx.restore();
     if (t >= 300 && t < 1700) burst(now);                          // (behind the foe by now: it's to be seen going down)
     if (blow.k > 0) {

@@ -58,10 +58,17 @@ When a god with a loaded ultra duels an ordinary opponent, it usually wins. The 
 settles this once at the start and plays out normally until the last exchange. A god that needs
 to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
 ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
-an equal opponent for this rule, as is another god. The rule applies to built-in `fight.god`
+an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
 designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
+
+Two gods whose ultras can meet (`meets` in the ability; also a god and Clawd) fight as equals. Once a duel, when either
+is about to lose or to finish it, or when time is up, both let their ultras loose at the same moment, and these crash
+into each other between the two (`clashOfGods` in `engine/fights.js`, the crash itself in `engine/abilities/godsclash.js`).
+Whoever has more hits left then has won; with as many, whoever landed the last blow; if nobody landed any, it's a draw
+and both bow. The one that lost goes down on one knee, and nobody pops but an evil one that lost, which is itself again.
+Nobody who watches is struck.
 
 Known limits of a duel:
 
