@@ -47,14 +47,17 @@ impl Browser {
         Path::new("/Applications").join(format!("{}.app", self.name)).exists()
     }
 
+    /// (One with arguments is started as the program it is: `open` waited for ever for Chrome's first start on GitHub's Mac. Started
+    /// again it hands the page to the one that runs.)
     fn open(&self, page: &Path) {
-        let mut open = Command::new("/usr/bin/open");
         if self.args.is_empty() {
-            open.args(["-a", self.name]).arg(page);
-        } else {
-            open.args(["-n", "-a", self.name, "--args"]).args(&self.args).arg(format!("file://{}", page.display()));
+            run(Command::new("/usr/bin/open").args(["-a", self.name]).arg(page));
+            return;
         }
-        run(&mut open);
+        let program = Path::new("/Applications").join(format!("{0}.app/Contents/MacOS/{0}", self.name));
+        let mut start = Command::new(program);
+        start.args(&self.args).arg(format!("file://{}", page.display()));
+        start.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().expect("the browser starts");
     }
 }
 
@@ -227,7 +230,11 @@ fn first_window(browser: &Browser) -> (u32, AppWindow) {
             }
             last = now;
         }
-        assert!(start.elapsed().as_secs() < 60, "{} shows no window", browser.name);
+        if start.elapsed().as_secs() >= 60 {
+            // What is on the screen instead (a question of macOS's, say).
+            let there: Vec<_> = list::windows().iter().map(|w| format!("{} {:?} on level {}", w.owner, w.bounds, w.layer)).collect();
+            panic!("{} shows no window; there are {there:#?}", browser.name);
+        }
     }
 }
 
