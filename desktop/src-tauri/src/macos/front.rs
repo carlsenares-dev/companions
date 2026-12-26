@@ -114,8 +114,8 @@ impl Role {
 struct Front {
     role: Role,
     /// The app that was in front last while the settings window was open (its process id), to give the keyboard back
-    /// to when it closes. Kept after that: a click on the icon in the Dock can bring the next window before another app
-    /// was in front.
+    /// to when it closes. Kept until it leaves the Dock: a click on the icon there can bring the next window before
+    /// another app was in front. After that nobody hears any more who was.
     before: Option<libc::pid_t>,
     /// Hears which app comes to the front while the window is open.
     watching: Option<Observers>,
@@ -127,6 +127,15 @@ impl Front {
     /// The app with this process id came to the front. (This one's own doesn't count.)
     fn came(&mut self, pid: libc::pid_t) {
         self.before = other(pid).or(self.before);
+    }
+
+    /// `Role::after_closing`, and what it is to macOS after that.
+    fn leaves(&mut self, now: Instant, active: bool) -> (Next, NSApplicationActivationPolicy) {
+        let next = self.role.after_closing(now, active);
+        if next == Next::MenuBar {
+            self.before = None;
+        }
+        (next, self.role.policy())
     }
 }
 
@@ -207,7 +216,7 @@ fn leave_dock() -> Next {
     let Some(mtm) = MainThreadMarker::new() else { return Next::Stays };
     let app = NSApplication::sharedApplication(mtm);
     let active = app.isActive();
-    let (next, policy) = with(|front| (front.role.after_closing(Instant::now(), active), front.role.policy()));
+    let (next, policy) = with(|front| front.leaves(Instant::now(), active));
     match next {
         Next::Stays | Next::Waits => {}
         Next::LetsGo => app.deactivate(),
@@ -252,11 +261,11 @@ pub fn settings_in_front(app: &AppHandle) {
     if with(|front| std::mem::take(&mut front.no_menu_bar)) && dock_in_front() {
         let app = app.clone();
         let looks = std::thread::Builder::new().name("companions-menu-bar".into()).spawn(move || {
-            for _ in 0..MENU_BAR_LOOKS {
+            for look in 1..=MENU_BAR_LOOKS {
                 std::thread::sleep(MENU_BAR_LOOK);
                 let (tell, told) = mpsc::channel();
                 let asked = app.run_on_main_thread(move || {
-                    let _ = tell.send(takes_menu_bar());
+                    let _ = tell.send(takes_menu_bar(look));
                 });
                 if asked.is_err() || !matches!(told.recv(), Ok(false)) {
                     return;
@@ -278,14 +287,15 @@ fn dock_in_front() -> bool {
 }
 
 /// Active again after the Dock was, and with that the menu bar's app. True when it is, or when that is over: the settings
-/// window closed, or you went to another app meanwhile. Main thread only.
-fn takes_menu_bar() -> bool {
+/// window closed, or you went to another app meanwhile. `look`: which one of its looks this is. Main thread only.
+fn takes_menu_bar(look: u32) -> bool {
     let Some(mtm) = MainThreadMarker::new() else { return true };
     let workspace = NSWorkspace::sharedWorkspace();
     let id = |app: Option<Retained<NSRunningApplication>>| app.map(|a| a.processIdentifier());
     let (front, menu_bar) = (workspace.frontmostApplication(), id(workspace.menuBarOwningApplication()));
     let dock = front.as_deref().is_some_and(is_dock);
-    let step = again(with(|front| front.role.open), id(front).is_some_and(|pid| other(pid).is_none()), dock, menu_bar.is_some_and(|pid| other(pid).is_none()));
+    let ours = |pid: Option<libc::pid_t>| pid.is_some_and(|pid| other(pid).is_none());
+    let step = again(with(|front| front.role.open), ours(id(front)), dock, ours(menu_bar), look);
     if step == Again::Activate {
         activate(mtm);
     }
@@ -296,16 +306,19 @@ fn takes_menu_bar() -> bool {
 #[derive(Debug, PartialEq, Eq)]
 enum Again {
     Activate,
-    /// Nothing yet: it is the active app, and the menu bar is on its way.
+    /// Nothing yet: it is the active app, and the menu bar is on its way, or the Dock is.
     Waits,
     Done,
 }
 
-/// `open`: the settings window is. `ours`, `dock`: who is in front. `menu_bar`: it is this app's.
-fn again(open: bool, ours: bool, dock: bool, menu_bar: bool) -> Again {
+/// `open`: the settings window is. `ours`, `dock`: who is in front. `menu_bar`: it is this app's. `look`: the first one can
+/// come before the Dock, which was only asked to be the active app; and with the last one it is active once more, so that a
+/// Dock that came late doesn't keep the keyboard.
+fn again(open: bool, ours: bool, dock: bool, menu_bar: bool, look: u32) -> Again {
     match (open, ours, dock) {
-        (true, true, _) if !menu_bar => Again::Waits,
-        (true, false, true) => Again::Activate,
+        (true, true, _) if menu_bar && look > 1 => Again::Done,
+        (true, true, _) if look < MENU_BAR_LOOKS => Again::Waits,
+        (true, true, _) | (true, _, true) => Again::Activate,
         _ => Again::Done,
     }
 }
@@ -353,11 +366,26 @@ mod tests {
 
     #[test]
     fn it_steps_back_for_its_menu_bar_only_while_nobody_went_elsewhere() {
-        assert_eq!(again(true, false, true, false), Again::Activate, "the Dock is in front: now this app becomes active");
-        assert_eq!(again(true, true, false, false), Again::Waits, "it is, and the menu bar is still another one's");
-        assert_eq!(again(true, true, false, true), Again::Done);
-        assert_eq!(again(true, false, false, false), Again::Done, "you went to another app: it keeps the keyboard");
-        assert_eq!(again(false, false, true, false), Again::Done, "the window closed meanwhile");
+        assert_eq!(again(true, false, true, false, 1), Again::Activate, "the Dock is in front: now this app becomes active");
+        assert_eq!(again(true, true, false, false, 2), Again::Waits, "it is, and the menu bar is still another one's");
+        assert_eq!(again(true, true, false, true, 2), Again::Done);
+        assert_eq!(again(true, true, false, true, 1), Again::Waits, "the Dock may only be on its way");
+        assert_eq!(again(true, true, false, false, MENU_BAR_LOOKS), Again::Activate, "it never came, or too late");
+        assert_eq!(again(true, false, false, false, 1), Again::Done, "you went to another app: it keeps the keyboard");
+        assert_eq!(again(false, false, true, false, 1), Again::Done, "the window closed meanwhile");
+    }
+
+    #[test]
+    fn who_was_in_front_before_is_forgotten_once_it_left_the_dock() {
+        let start = Instant::now();
+        let mut front = Front { before: Some(1), ..Front::default() };
+        front.role.opens(start);
+        let closed = start + ms(60_000);
+        front.role.closes(closed);
+        assert_eq!(front.leaves(closed + ms(50), true).0, Next::Waits);
+        assert_eq!(front.before, Some(1), "a click on its icon in the Dock can still open it again");
+        assert_eq!(front.leaves(closed + ms(100), false), (Next::MenuBar, MENU_BAR));
+        assert_eq!(front.before, None, "others were in front since, and nobody heard of it");
     }
 
     #[test]

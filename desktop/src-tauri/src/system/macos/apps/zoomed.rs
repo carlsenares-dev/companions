@@ -113,15 +113,17 @@ fn live_places_through_a_zoom() {
     for (round, word) in ["zoom", "zoom", "busy", "busy", "zoom", "zoom"].iter().enumerate() {
         println!("\n{word}, round {round}:");
         writeln!(words, "{word}").and_then(|()| words.flush()).expect("it listens");
-        // (Longer than until the next regular look at a window in front.)
-        let all = watched(9);
+        // (Longer than until the next regular look at a window in front. An app that was busy answers late, and only the look after
+        // that one says whether what it showed is still there.)
+        let seconds = if *word == "busy" { 18 } else { 9 };
+        let all = watched(seconds);
         if all.iter().all(|(_, t)| t.window == all[0].1.window) {
             wrong.push(format!("round {round}: the window didn't change its size"));
         }
         if none(&all) {
             wrong.push(format!("round {round}, {word}: at the end nobody can come down anywhere in it"));
         }
-        for (from, to, y) in stale(&all, 9000) {
+        for (from, to, y) in stale(&all, 1000 * seconds) {
             wrong.push(format!("round {round}, {word}: a place at {y} from {from} to {to} ms that isn't there at the end"));
         }
     }
