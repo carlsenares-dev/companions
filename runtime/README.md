@@ -53,23 +53,13 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
-When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
-10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
-settles this once at the start and plays out normally until the last exchange. A god that needs
-to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
-ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
-an equal opponent for this rule, as is another god. The rule applies to built-in `fight.god`
-designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
-skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
-demonstrations.
-
 Known limits of a duel:
 
-- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
-  without a favored fighter can end in a draw after about 22 seconds there.
-- Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
-  without a shot. Without a favored fighter it's a draw.
-- A line that gets another ID and now begins past a fighter's feet: there is nothing under it any more, it falls, and the duel is over.
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
+  seconds it's a draw.
+- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
+- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
+  below, and the duel is over.
 - A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
   for a moment. On a website where companions ride along with the page the duel can end there.
 - Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
@@ -1043,7 +1033,7 @@ they still decide themselves.
   (`'party.host'`, `'party.join'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
-  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, whoever is
+  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, Clawd, whoever is
   made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
   other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the

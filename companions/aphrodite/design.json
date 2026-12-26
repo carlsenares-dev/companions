@@ -243,7 +243,6 @@
     }
   },
   "fight": {
-    "god": true,
     "tempo": 0.7
   },
   "skins": {

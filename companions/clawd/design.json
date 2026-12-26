@@ -14,7 +14,6 @@
     "body": "#D77757",
     "eye": "#211A16"
   },
-  "fight": { "godmode": true },
   "outfits": [
     "head",
     "body"
@@ -73,6 +72,9 @@
     "travel": [
       "todosteps"
     ]
+  },
+  "fight": {
+    "ultra": "ultracode"
   },
   "does": {
     "jetpack": true,

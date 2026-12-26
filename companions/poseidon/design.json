@@ -209,7 +209,7 @@
     "colors": { "U": "#4E8A93", "T": "#24525E", "t": "#102A33", "W": "#B9CED3", "K": "#050F14", "R": "#FF2A2A" }
   },
   "outfits": ["head"],
-  "fight": { "god": true, "tempo": 0.7 },
+  "fight": { "tempo": 0.7 },
   "moves": {
     "walk": "profile",
     "attack": "sealord",
