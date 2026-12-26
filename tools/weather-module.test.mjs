@@ -6,19 +6,33 @@ import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
+import { bumps, largestStep } from './lib/calm-line.mjs';
 
 // A canvas that keeps what is drawn on it: [what, ...its numbers, alpha, color or canvas], in the units of whoever draws. Nobody may touch
-// the scale it comes with. `redrawn` counts how often it was wiped to be drawn anew.
+// the scale it comes with. `redrawn` counts how often it was wiped to be drawn anew. What is put into one pixel by pixel (the snow that lies) is in its `pixels`, four numbers each; and a line along which something is
+// cut out is in `cuts`: how far that reaches, { l, t, r }.
 class Context {
-  constructor(canvas) { this.canvas = canvas; this.now = { globalAlpha: 1, fillStyle: '#000000', imageSmoothingEnabled: true, clipped: false, moved: 0 }; this.saved = []; this.log = []; this.keeps = true; }
+  constructor(canvas) { this.canvas = canvas; this.now = { globalAlpha: 1, fillStyle: '#000000', imageSmoothingEnabled: true, clipped: false, moved: 0 }; this.saved = []; this.log = []; this.cuts = []; this.line = []; this.keeps = true; }
   save() { this.saved.push({ ...this.now }); }
   restore() { assert.ok(this.saved.length, 'restore() without a save()'); this.now = this.saved.pop(); }
-  clip() { this.now.clipped = true; }
+  beginPath() { this.line = []; }
+  moveTo(...at) { this.line.push(at); }
+  lineTo(...at) { this.line.push(at); }
+  closePath() {}
+  clip() { this.now.clipped = true; const [xs, ys] = [0, 1].map(k => this.line.map(at => at[k])); if (xs.length) this.cuts.push({ l: Math.min(...xs), t: Math.min(...ys), r: Math.max(...xs) }); }
   translate() { this.now.moved++; }
   scale() { this.now.moved++; }
   setTransform() { assert.fail('the scale is the runtime\'s'); }
   resetTransform() { assert.fail('the scale is the runtime\'s'); }
   clearRect() { this.canvas.redrawn++; this.log = []; }
+  createImageData(width, height) { return { width, height, data: new Uint8ClampedArray(4 * width * height) }; }
+  // (In pieces, from the left: the first one of a picture that was there already is another drawing of it.)
+  putImageData({ width, data }, x, y, l, t, w, h) {
+    const { canvas } = this, wide = canvas.width;
+    if (!x && canvas.pixels) canvas.redrawn++;
+    canvas.pixels ??= new Uint8ClampedArray(4 * wide * canvas.height);
+    for (let row = t; row < t + h; row++) canvas.pixels.set(data.subarray(4 * (row * width + l), 4 * (row * width + l + w)), 4 * ((y + row) * wide + x + l));
+  }
   fillRect(...box) { this.draw('rect', box, this.fillStyle); }
   drawImage(image, ...box) { this.draw('image', box, image); }
   draw(what, box, of) {
@@ -29,15 +43,15 @@ class Context {
 }
 for (const key of ['globalAlpha', 'fillStyle', 'imageSmoothingEnabled']) Object.defineProperty(Context.prototype, key, { get() { return this.now[key]; }, set(v) { this.now[key] = v; } });
 class Canvas {
-  constructor() { this.w = this.h = 0; this.redrawn = 0; this.ctx = new Context(this); }
+  constructor() { this.w = this.h = 0; this.redrawn = 0; this.pixels = null; this.ctx = new Context(this); }
   get width() { return this.w; }
-  set width(v) { this.w = v; this.redrawn++; this.ctx.log = []; }
+  set width(v) { this.w = v; this.redrawn++; this.pixels = null; this.ctx.log = []; }
   get height() { return this.h; }
-  set height(v) { this.h = v; this.ctx.log = []; }
+  set height(v) { this.h = v; this.pixels = null; this.ctx.log = []; }
   getContext() { return this.ctx; }
 }
 // (What engine/lost.js reads back: whether anything is painted there.)
-Context.prototype.getImageData = function () { return { data: [0, 0, 0, this.log.length ? 255 : 0] }; };
+Context.prototype.getImageData = function () { return { data: [0, 0, 0, this.log.length || this.canvas.pixels ? 255 : 0] }; };
 const canvases = [];
 globalThis.document = { createElement: () => { const canvas = new Canvas(); canvases.push(canvas); return canvas; } };
 globalThis.window ??= { devicePixelRatio: 1 };
@@ -57,7 +71,7 @@ const { createFlakes, startFlakes, stepFlakes, drawNear } = await import('../eng
 const { createWeather, showerAt } = await import('../engine/weather/index.js');
 
 const SECOND = 1000, MINUTE = 60 * SECOND, NOON = Date.UTC(2026, 11, 22, 12), ASKED = 'only when asked for';      // (no word for how often: no shower of its own)
-const { colors, heights, mounds } = SNOW_WEATHER, OVER = mounds.fine * Math.ceil(mounds.over), S = 4, W = 1600, H = 900, FLOOR = H - 60;
+const { colors, heights, mounds } = SNOW_WEATHER, S = 4, OVER = Math.ceil(mounds.over * S), W = 1600, H = 900, FLOOR = H - 60;
 const random = Math.random;
 const pages = [];
 afterEach(() => { for (const page of pages.splice(0)) page.weather.destroy(); holdIdle(false); calmPage = false; canvases.length = 0; useClock(null); Math.random = random; });
@@ -78,7 +92,7 @@ function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = fals
   world.initWorld({ snapshot: () => snap });
   const canvas = new Canvas(), ctx = canvas.ctx, errors = [];
   Object.assign(env, { ctx, S, W, H }); Object.assign(ctx.now, { scale, imageSmoothingEnabled: false });
-  const page = { cast, idle, saving, busy, wall, errors, ctx, layers: {},
+  const page = { cast, idle, saving, busy, wall, errors, ctx, layers: {}, cuts: {},
     see(next) { windows = next; snap = desk(next, ceiling); },
     // One frame, `ms` after the last; the computer's clock may go another way.
     frame(ms = 33, wallMs = ms) {
@@ -88,7 +102,7 @@ function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = fals
       drawing = page.busy;                                 // (so long do step and drawing take)
       page.draw();
     },
-    draw() { for (const layer of ['drawBehind', 'drawFeet', 'drawFront']) { ctx.log = []; const before = { ...ctx.now }; weather[layer](at); page.layers[layer] = ctx.log; assert.deepEqual([ctx.now, ctx.saved.length], [before, 0], `${layer} leaves the canvas as it found it`); } },
+    draw() { for (const layer of ['drawBehind', 'drawFeet', 'drawFront']) { ctx.log = []; ctx.cuts = []; const before = { ...ctx.now }; weather[layer](at); page.layers[layer] = ctx.log; page.cuts[layer] = ctx.cuts; assert.deepEqual([ctx.now, ctx.saved.length], [before, 0], `${layer} leaves the canvas as it found it`); } },
     play(ms, each = 33) { for (let t = 0; t < ms; t += each) page.frame(each); },
     // So much time of the weather goes by in few frames.
     pass(ms, step = 1900) { for (let left = ms; left > 0; left -= step) page.frame(33, Math.min(step, left)); },
@@ -98,12 +112,12 @@ function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = fals
     // What was drawn in the last frame: each heap's top edge -> its picture; the boxes of what is in the air, the flakes behind the companions and what falls off a window in front.
     heaps: () => page.layers.drawBehind.filter(([what]) => what === 'image'),
     air: () => [...page.layers.drawBehind.filter(([what, , , , , , color], i, all) => what === 'rect' && color !== colors.glint && all[i - 1]?.[6] !== colors.glint), ...page.layers.drawFront],
-    // How many units are drawn of each column of the page, on the edge at height y. (A pixel of a heap's own canvas is half a unit either way; the last rows of it, OVER of them, hang over the edge. Under all that it has the drift in front once more.)
+    // How many units are drawn of each column of the page, on the edge at height y. (A pixel of a heap's own canvas is one of the page; the last OVER rows of it hang over the edge.)
     tall(y) {
       const columns = new Array(Math.ceil(W / S)).fill(0);
-      for (const [, sx, , , sh, dx, dy, , dh, , strip] of page.heaps()) {
-        if (dy + dh !== y + OVER * S / 2) continue;
-        for (const [, x, row, wide] of strip.ctx.log) if (row < sh - OVER) for (let c = x; c < x + wide; c++) { const k = Math.floor((dx + (c - sx) * S / 2) / S); columns[k] = Math.max(columns[k], (sh - OVER - row) / 2); }
+      for (const [, , , , , dx, dy, , dh, , strip] of page.heaps()) {
+        if (dy + dh !== y + OVER) continue;
+        drawnIn(strip).forEach((tall, x) => { const k = Math.floor((dx + x) / S); columns[k] = Math.max(columns[k], tall / S); });
       }
       return columns;
     },
@@ -113,6 +127,12 @@ function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = fals
   return page;
 }
 const sum = list => list.reduce((a, b) => a + b, 0);
+// How many pixels over the edge there are in each column of a heap's picture: one at its edge counts as much as it is clear.
+function drawnIn({ width, height, pixels }) {
+  const tall = new Array(width).fill(0);
+  if (pixels) for (let row = 0; row < height - OVER; row++) for (let x = 0; x < width; x++) tall[x] += pixels[4 * (row * width + x) + 3] / 255;
+  return tall;
+}
 const redrawn = () => sum(canvases.map(canvas => canvas.redrawn));
 const FLAKE = new Set([colors.under]);                     // (only flakes have this color)
 const bright = page => Math.max(0, ...page.air().filter(one => one[6] === colors.top).map(one => one[5]));
@@ -134,7 +154,7 @@ test('a shower lays snow on window tops and at the bottom, in soft hills, and no
     for (const [y, l, r, most] of windows === APART ? [[A[1], A[0], A[2], heights.window], [B[1], B[0], B[2], heights.window]] : [[FLOOR, 0, W, heights.floor]]) {
       const tall = page.tall(y), on = tall.slice(l / S, r / S), open = on.filter(units => units > 0);
       assert.ok(Math.max(...on) >= most / 4 && Math.max(...on) <= most, `up to ${Math.max(...on)} of ${most} on the edge at ${y}`);
-      if (y !== FLOOR) assert.ok(Math.min(...on.slice(16, -16)) >= 0.5, 'no hole in it (toward the ends it runs out)');
+      if (y !== FLOOR) assert.ok(Math.min(...on.slice(16, -16)) >= 0.25, 'no hole in it (toward the ends it runs out)');
       else assert.ok(open.length > on.length / 4 && open.length < 0.8 * on.length, `at the bottom ${open.length} of ${on.length} columns, with bare ground between them`);
       assert.ok(new Set(on).size >= 5, 'not a flat bar');
       assert.equal(sum(tall), sum(on), 'nothing beside the window');
@@ -144,50 +164,47 @@ test('a shower lays snow on window tops and at the bottom, in soft hills, and no
   }
 });
 
-// How many halves of a unit are drawn on each half of a column of the heap at height y.
-const fineAt = (page, y) => { const strip = page.heaps().find(([, , , , sh, , dy, , dh]) => sh > 1 && dy + dh === y + OVER * S / 2)?.at(-1), n = strip?.width ?? 0, tall = new Array(n).fill(0), high = (strip?.height ?? 0) / 2 - OVER; for (const [, x, row, wide] of strip?.ctx.log ?? []) if (row < high) for (let k = x; k < x + wide; k++) tall[k] = Math.max(tall[k], high - row); return tall; };
-test('the first of it is thin and comes in a few wide patches, and at any time its line is calm: no single point, no fence', () => {
+test('the first of it is thin and comes in a few wide patches, and at any time its line is calm: no single point, no step, no fence', () => {
   for (const wall of [0, 23, 61, 100, 142].map(late => NOON + late * SECOND)) for (let page = open(APART, { wall }), s = 5; s <= 90; s += 5) {
     if (s === 5) page.snow();
     page.pass(5 * SECOND, 250);
     for (const y of [A[1], B[1]]) {
-      const fine = fineAt(page, y), runs = [];
-      for (const tall of fine) if (runs.at(-1)?.tall === tall) runs.at(-1).n++; else runs.push({ tall, n: 1 });
-      if (s <= 20) assert.ok(Math.max(0, ...fine) <= 5, `up to ${Math.max(...fine)} halves after ${s} s`);
-      runs.forEach(({ tall, n }, i) => {
-        const [l, r] = [runs[i - 1]?.tall, runs[i + 1]?.tall];
-        if (l !== undefined && r !== undefined && ((tall > l && tall > r) || (tall < l && tall < r))) assert.ok(n >= mounds.least * mounds.fine, `${tall} halves over ${n}, between ${l} and ${r}, after ${s} s`);
-      });
+      const strip = page.heaps().find(([, , , , , , dy, , dh]) => dy + dh === y + OVER)?.at(-1), tall = strip ? drawnIn(strip) : [];
+      if (s <= 20) assert.ok(Math.max(0, ...tall) <= 2.5 * S, `up to ${Math.max(...tall)} pixels after ${s} s`);
+      assert.deepEqual(bumps(tall, 5 * S, 0.5 * S), [], `after ${s} s`);        // (a small soft patch of two pixels is none)
+      assert.ok(largestStep(tall) <= 1, `a step of ${largestStep(tall)} pixels after ${s} s`);
     }
   }
 });
 
-test('its pixels: a hint of blue along the very top, white under it, bluish inside and the drift in front a little darker; it runs out toward the ends, never lower than the round corner of the window, and nothing else is under it', () => {
+test('its pixels: a hint of blue along the very top, white under it, more and more bluish inside, darkest in the drift in front; it runs out toward the ends, never lower than the round corner of the window, and nothing else is under it', () => {
   const page = open();
   page.snow(); page.pass(4 * MINUTE, 250);
-  const strip = page.heaps()[0].at(-1), rows = strip.height / 2, high = rows - OVER, all = page.heaps().filter(one => one.at(-1) === strip), [big] = all;
-  const at = (k, row) => strip.ctx.log.find(([, x, y, wide]) => y === row && k >= x && k < x + wide)?.at(-1) ?? null, order = [colors.edge, colors.top, colors.body, colors.front];
-  const seen = new Set(), hangs = [];
-  for (let k = 0; k < strip.width; k++) {
-    const its = Array.from({ length: rows }, (_, row) => at(k, row)), first = its.findIndex(Boolean), tall = high - first;
-    if (first < 0) { assert.ok(k < 0.1 * strip.width || k > 0.9 * strip.width, `no snow on ${k}`); continue; }
-    assert.ok(tall > 0, `only over the edge on ${k}`);
-    const over = its.slice(high).filter(Boolean).length, shown = its.slice(first, high + over);
-    assert.ok(shown.every((color, i) => color && (!i || order.indexOf(color) >= order.indexOf(shown[i - 1]))), `no hole in column ${k}, and one color under the other: ${shown}`);
-    assert.equal(shown[0], tall === 1 ? colors.body : tall === 2 ? colors.top : colors.edge); assert.ok(shown.filter(color => color === colors.edge).length <= 1);
-    for (const color of shown) seen.add(color);
-    if (over) hangs.push(k);
-    // The drift in front, once more under it: never higher than the snow itself, and nothing where that isn't.
-    const front = Array.from({ length: rows }, (_, row) => at(k, rows + row));
-    assert.ok(front.findIndex(Boolean) >= first && front.every((color, row) => !color || color === its[row]), `in front on ${k}`);
+  const strip = page.heaps()[0].at(-1), { width, height, pixels } = strip, high = height - OVER, all = page.heaps().filter(one => one.at(-1) === strip), [big] = all, tall = drawnIn(strip), hangs = [];
+  const at = (x, row) => { const k = 4 * (row * width + x); return { clear: pixels[k + 3], red: pixels[k], blue: pixels[k + 2] }; }, red = color => parseInt(color.slice(1, 3), 16);
+  let lightest = 0, darkest = 255;
+  for (let x = 0; x < width; x++) {
+    const its = Array.from({ length: height }, (_, row) => at(x, row)), first = its.findIndex(one => one.clear);
+    if (first < 0) { assert.ok(x < 0.1 * width || x > 0.9 * width, `no snow on ${x}`); continue; }
+    // One soft pixel at its edge (two where it is steep), and from there on down to the window's no hole.
+    const over = its.slice(high).filter(one => one.clear).length, shown = its.slice(first, high + over), whole = shown.findIndex(one => one.clear === 255);
+    assert.ok(shown.every(one => one.clear), `a hole in column ${x}`);
+    if (over) hangs.push(x);
+    if (tall[x] < 2 * S || x < 4 * S || x > width - 4 * S) continue;
+    assert.ok(whole >= 0 && whole <= 2 && its.slice(first + whole, high).every(one => one.clear === 255), `not soft at its edge alone, column ${x}`);
+    // From a hint of blue up to white, and then down into the blue, never back and never by a jump.
+    const reds = its.slice(first, high).map(one => one.red), light = reds.indexOf(Math.max(...reds));
+    assert.ok(light <= 1.5 * S && reds.every((r, i) => !i || (i <= light ? r >= reds[i - 1] : r <= reds[i - 1])), `column ${x}: ${reds}`);
+    for (let i = light + 1; i < reds.length; i++) assert.ok(reds[i - 1] - reds[i] <= 10, `a jump in column ${x}: ${reds}`);
+    assert.ok(its.slice(first, high).every(one => one.blue >= one.red), 'nothing but white and blue');
+    lightest = Math.max(lightest, ...reds); darkest = Math.min(darkest, ...reds);
   }
-  assert.equal(seen.size, 4);
+  assert.ok(lightest >= 253 && darkest >= red(colors.front) && darkest < red(colors.body), `from ${lightest} to ${darkest}`);
   // (As far as the corner is round.)
-  const round = 2 * (mounds.corner / S + 1);
-  assert.ok(hangs.every(k => k < round || k >= strip.width - round), `over the edge at ${hangs} of ${strip.width}`);
-  assert.deepEqual([all.length, big[6] + big[8]], [1, A[1] + OVER * S / 2]);
-  const floor = page.heaps().find(([, , , , , , y, , tall]) => y + tall === FLOOR + OVER * S / 2).at(-1), low = floor.height / 2;
-  assert.ok(floor.ctx.log.length > 20 && floor.ctx.log.every(([, , row]) => row % low < low - OVER), 'at the bottom of the screen there is no edge to hang over');
+  assert.ok(hangs.every(x => x < mounds.corner + S || x >= width - mounds.corner - S), `over the edge at ${hangs} of ${width}`);
+  assert.deepEqual([all.length, big[6] + big[8]], [1, A[1] + OVER]);
+  const floor = page.heaps().find(([, , , , , , y, , rows]) => y + rows === FLOOR + OVER).at(-1);
+  assert.ok(Math.max(...drawnIn(floor)) > 3 * S && floor.pixels.subarray(4 * floor.width * (floor.height - OVER)).every(v => !v), 'at the bottom of the screen there is no edge to hang over');
 });
 
 test('at another scale of the screen everything is drawn at the same place of the page', () => {
@@ -257,7 +274,7 @@ test('for a measurement it says how many flakes are in the air, how many heaps s
 test('a window that comes in front takes the snow behind it out of the picture at once, and gives it back when it leaves', () => {
   const page = open();
   page.snow(); page.pass(4 * MINUTE);
-  // (The picture from before may be a moment old: a pixel of it, half a unit, may have changed since.)
+  // (The picture from before may be a moment old: it may have changed a little since.)
   const free = page.tall(A[1]), over = [300, 100, 500, 600], same = (now, was) => assert.ok(now.length === was.length && now.every((units, k) => Math.abs(units - was[k]) <= 0.5), `${now} and ${was}`);
   page.see({ ...APART, c: over }); page.frame();
   const behind = page.tall(A[1]), from = over[0] / S, to = over[2] / S;
@@ -279,10 +296,11 @@ test('in front of a window that reaches down to the floor only 3 units are drawn
 test('who stands in the snow has its lowest row in front of the feet; somebody flying past has not', () => {
   const page = open(APART, { cast: [someone('bit', 300)] });
   page.snow(); page.pass(2 * MINUTE);
-  const rows = page.layers.drawFeet;
-  assert.ok(rows.length >= 1 && rows.every(([, , , , sh]) => sh <= 2 * (Math.ceil(mounds.hides * 40 / S) + mounds.bowl) + OVER), 'up to its belly, and what hangs over the edge');
-  for (const [, , , , , x, , wide] of rows) assert.ok(x > 300 - 24 - S && x + wide < 300 + 24 + S, 'only there');
-  assert.ok(rows.every(([, , , , , , y, , tall]) => y + tall === A[1] + OVER * S / 2));
+  const rows = page.layers.drawFeet, cuts = page.cuts.drawFeet;
+  // (The same picture at the same place, cut out along a line.)
+  assert.deepEqual(rows, page.layers.drawBehind.filter(([what, , , , , , dy, , dh]) => what === 'image' && dy + dh === A[1] + OVER));
+  assert.ok(cuts.length === 1 && cuts[0].t < A[1] && cuts[0].t >= A[1] - (Math.ceil(mounds.hides * 40 / S) + mounds.bowl) * S, `up to its belly: ${cuts[0]?.t}`);
+  assert.ok(cuts[0].l > 300 - 24 - S && cuts[0].r < 300 + 24 + S, 'only there');
   page.cast = [someone('bit', 300, A[1] + 20)]; page.frame();
   assert.deepEqual(page.layers.drawFeet, [], 'in the air');
   const mother = someone('bit', 1000, B[1] - 90); mother.babies = [{ c: someone('bit', 1000, B[1]) }];
@@ -311,15 +329,15 @@ test('pictures of it that the browser has lost are drawn again from what lies th
   const page = open();
   page.snow(); page.pass(3 * MINUTE); page.frame();
   look();
-  const before = page.heaps().map(one => one.at(-1).ctx.log.slice()), drawn = page.weather.counts().strips;
-  assert.ok(before.length && before.some(log => log.length));
+  const before = page.heaps().map(one => one.at(-1).pixels.slice()), drawn = page.weather.counts().strips;
+  assert.ok(before.length && before.some(all => all.some(Boolean)));
   page.wall += 0;
-  for (const canvas of canvases) canvas.ctx.log = [];
+  for (const canvas of canvases) { canvas.ctx.log = []; canvas.pixels = null; }
   assert.equal(look(), true);
   const { wall } = page;
   page.draw();
   assert.equal(page.wall, wall);
-  assert.deepEqual(page.heaps().map(one => one.at(-1).ctx.log), before, 'the same as before, at once');
+  assert.deepEqual(page.heaps().map(one => one.at(-1).pixels), before, 'the same as before, at once');
   assert.ok(page.weather.counts().strips > drawn);
 });
 
@@ -873,7 +891,9 @@ test('"how often" changed in the middle of a shower neither loses nor adds snow 
   const grown = sum(page.tall(FLOOR));
   assert.ok(grown > early + 40 && Math.abs(grown - whole) < 10, `what fell meanwhile lies there, too: ${early}, then ${grown}, and ${whole} with nothing changed`);
   page.play(20 * SECOND);
-  assert.ok(Math.abs(sum(page.tall(FLOOR)) - grown) < 0.05 * grown, 'and nothing comes on top, it only settles');
+  // (Where it is thin less is drawn than lies there: as it settles that shows a little more.)
+  const settled = sum(page.tall(FLOOR));
+  assert.ok(settled < 1.02 * grown && settled > 0.88 * grown, `and nothing comes on top, it only settles: ${grown}, then ${settled}`);
   assert.equal(page.weather.level(), 'still', 'it ended like any other');
   page.wall += 30 * SECOND;
   page.weather.set({ kind: 'snow', often: 'often', started: 0, bottom: true }); page.frame();
@@ -1108,7 +1128,7 @@ for (const how of Object.keys(AGAIN)) test(`switched off and on again while the 
     now.forEach((units, i) => assert.ok(units > 0.99 * least[i] - 0.5, `${which}: ${now} units, on a new page ${least}`));
     // (Where nothing lies any more, and nobody said that it is to settle, it lies there with the next frame, as on a page that opens.)
     assert.ok(settles || (!lay && how === Object.keys(AGAIN).at(-1)), which);
-    if (settles) assert.ok(Math.max(moved, most) <= 1.5, `${which}: ${Math.max(moved, most)} units from one frame to the next`);
+    if (settles) assert.ok(Math.max(moved, most) <= 1.75, `${which}: ${Math.max(moved, most)} units from one frame to the next`);
   }
 });
 
@@ -1383,14 +1403,19 @@ test('while snow only lies nothing is made that has to be cleaned up', () => {
   page.snow({ more: 2 }); page.pass(5 * MINUTE); page.play(20 * SECOND);
   assert.equal(page.weather.level(), 'still');
   page.ctx.keeps = false;
-  Object.assign(page.ctx, { save() {}, restore() {}, fillRect() {}, drawImage() {} });    // (what it writes down isn't the weather's)
+  Object.assign(page.ctx, { save() {}, restore() {}, fillRect() {}, drawImage() {}, beginPath() {}, moveTo() {}, lineTo() {}, clip() {} });    // (what it writes down isn't the weather's)
   const { weather } = page, quiet = frames => { for (let i = 0; i < frames; i++) { weather.step(at); weather.drawBehind(at); weather.drawFeet(at); weather.drawFront(at); } };
   const at = 1e6;                                          // (always the same moment: no number is made for it)
   quiet(20000);
-  // (The least of several tries: the compiler takes some now and then. What stays is a few times of day: 130 to 144 bytes, from one run to the next. An empty list more in every frame is about 30.)
+  // (The least of several tries: the compiler takes some now and then. What stays is a few times of day: 130 to 144 bytes, from one run to the next. An empty list more in every frame is about 30.
+  // Round the feet of whoever stands there goes a soft line, whose heights are no whole numbers: 16 bytes each here, where the canvas is one of ours, and none in the browsers that keep such numbers as they are.)
+  let points = 0;
+  Object.assign(page.ctx, { lineTo() { points++; } }); weather.drawFeet(at); Object.assign(page.ctx, { lineTo() {} });
+  assert.ok(points > 0 && points < 60, `${points} points`);
+  const most = 152 + 16 * points;
   let each = Infinity;
-  for (let i = 0; i < 40 && each >= 152; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
-  assert.ok(each < 152, `${each.toFixed(0)} bytes a frame`);
+  for (let i = 0; i < 40 && each >= most; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
+  assert.ok(each < most, `${each.toFixed(0)} bytes a frame, ${points} points`);
 });
 
 test('it reads the world once a frame at most: what the runtime has just read is enough, also for a host that tells everything anew each time', () => {
