@@ -325,6 +325,70 @@ fn a_window_in_parts_on_a_display_without_a_notch_begins_at_its_top() {
     }
 }
 
+/// A display without a notch, with the Dock at the bottom.
+fn without_notch() -> Display {
+    Display { id: 1, main: true, bounds: xywh(0, 0, 1024, 768), work: xywh(0, 31, 1024, 674), scale: 1.0, notch: None }
+}
+
+/// The menu bar there, so far down.
+fn bar_down(id: u32, down: i32) -> Listed {
+    entry(id, 500, 24, 1.0, xywh(0, down - 30, 1024, 30), "Window Server", "WindowServer")
+}
+
+fn full_on(list: &[Listed], held: &mut Held) -> Snapshot {
+    build(&[without_notch()], list, &auto_hide(), Some(BROWSER), held)
+}
+
+#[test]
+fn without_a_notch_the_parts_of_a_full_screen_window_are_one_all_the_time() {
+    // Chrome in full screen on a Mac of GitHub's (macOS 26): no strip anywhere, and the menu bar's window is gone. With the pointer at the top
+    // it comes back, and all but the page slide down with it.
+    let whole = Rect::new(0, 0, 1024, 768);
+    let chrome = |down| vec![browsers(30, xywh(0, down, 1024, 41)), browsers(29, xywh(0, 41 + down, 1024, 47)), browsers(36, xywh(0, down, 1024, 124)), browsers(28, xywh(0, 88, 1024, 680))];
+    let safari = |down| vec![browsers(81, xywh(0, down, 1024, 52)), browsers(77, whole)];
+    let each: [(&dyn Fn(i32) -> Vec<Listed>, Rect, u64, Vec<u64>); 2] = [(&chrome, xywh(0, 88, 1024, 680), 28, vec![29, 30, 36]), (&safari, whole, 77, vec![81])];
+    for (parts, page, id, others) in each {
+        let mut held = Held::default();
+        for down in [0, 2, 16, 30, 30, 11, 0] {
+            let mut list = parts(down);
+            if down > 0 {
+                list.insert(0, bar_down(43, down));
+            }
+            let s = full_on(&list, &mut held);
+            assert_eq!((windows_of(&s), &s.fullscreen[..], s.foreground), (vec![(id, whole, true)], &["display:1".to_string()][..], Some(id)), "{down} down");
+            assert_eq!(s.windows[0].in_parts, Some(InParts { page, others: others.clone() }), "{down} down");
+        }
+        // Accessibility knows one of them as a window of its own.
+        held.apart.insert(others[0]);
+        assert_eq!(full_on(&parts(0), &mut held).windows.len(), others.len() + 1);
+    }
+}
+
+#[test]
+fn without_a_notch_what_only_looks_like_parts_stays_apart() {
+    // Under a menu bar nothing begins at the very top: two windows one above the other, and one with a palette over it.
+    let (top, whole) = (xywh(0, 31, 1024, 300), Rect::new(0, 31, 1024, 768));
+    for list in [[browsers(1, top), browsers(2, xywh(0, 331, 1024, 437))], [browsers(1, top), browsers(2, whole)]] {
+        let mut list = list.to_vec();
+        list.insert(0, bar_down(16, 30));
+        assert_eq!(full_on(&list, &mut Held::default()).windows.len(), 2, "{list:?}");
+    }
+    // Slid down without having been seen before, with another page, one more, or further down than a menu bar.
+    let parts = |down, page| vec![browsers(30, xywh(0, down, 1024, 41)), browsers(29, xywh(0, 41 + down, 1024, 47)), browsers(page, xywh(0, 88, 1024, 680))];
+    assert_eq!(full_on(&parts(30, 28), &mut Held::default()).windows.len(), 3);
+    let seen = || {
+        let mut held = Held::default();
+        assert_eq!(full_on(&parts(0, 28), &mut held).windows.len(), 1);
+        held
+    };
+    assert_eq!(full_on(&parts(30, 28), &mut seen()).windows.len(), 1);
+    assert_eq!(full_on(&parts(30, 128), &mut seen()).windows.len(), 3);
+    assert_eq!(full_on(&parts(40, 28), &mut seen()).windows.len(), 3);
+    let mut more = parts(30, 28);
+    more.insert(0, browsers(31, xywh(0, 300, 1024, 40)));
+    assert_eq!(full_on(&more, &mut seen()).windows.len(), 4);
+}
+
 #[test]
 fn a_zoomed_window_with_the_dock_hidden_is_not_full_screen() {
     // The same rectangle as the full-screen window, but no title bar strip above the menu bar.

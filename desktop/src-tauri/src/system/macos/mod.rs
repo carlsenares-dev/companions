@@ -31,7 +31,8 @@
 //!   bar items are off screen there. See `covers`.
 //! - Chrome's window comes in parts there, each a window at layer 0 as wide as the screen: the tabs, the
 //!   toolbar and the page, one below the other, and maybe one more over the first two and the page's top. For
-//!   Accessibility it is one window, the page's. See `join_parts`.
+//!   Accessibility it is one window, the page's. Safari's comes in two on a display without a notch, all of it and its toolbar
+//!   over that. Such a display has no title bar strip and no menu bar there until the pointer is at the top. See `join_parts`.
 //! - Layers 1 to 20 are above every app window and below our overlays (21): what an app keeps in
 //!   front, palettes and small players (3), its dialogs (8), helpers (19). See `over`.
 //!
@@ -332,8 +333,11 @@ fn covers(w: &AppWindow, m: &Monitor) -> Cover {
 /// Makes one window of the parts of each that is in native full screen on this monitor (`AppWindow::in_parts`): the page's, as large as
 /// all of them, in the page's place among the others. Parts are windows of one process as wide as the monitor, one below the other from
 /// its top to its bottom edge (`way_down`), and only where that process shows one in a Space of its own (`Held::has_space_of_its_own`):
-/// two real windows one above the other, or a palette over a document, lie in a Space without that. What isn't as wide as the monitor (a
-/// menu, a dialog, one half of a Split View) stays a window as ever.
+/// two real windows one above the other, or a palette over a document, lie in a Space without that. On a display without a notch macOS has
+/// no strip there to tell by, but the menu bar goes away and the parts take the monitor up to its very top, which no window does under a menu
+/// bar. (Where that is hidden on the desktop as well, two real windows can: `stay_apart` tells.) When the pointer brings it back, tabs and
+/// toolbar slide down over the page, which stays where it is: they are parts of it all the time (`Held::joined`). What isn't as wide as the
+/// monitor (a menu, a dialog, one half of a Split View) stays a window as ever.
 fn join_parts(m: &Monitor, windows: &mut Vec<AppWindow>, listed: &[Listed], held: &mut Held) {
     let across = |w: &AppWindow| w.bounds.left <= m.bounds.left && w.bounds.right >= m.bounds.right && w.bounds.intersect(&m.bounds).is_some();
     let mut pids: Vec<u32> = windows.iter().filter(|w| across(w)).map(|w| w.pid).collect();
@@ -345,20 +349,22 @@ fn join_parts(m: &Monitor, windows: &mut Vec<AppWindow>, listed: &[Listed], held
             continue;
         }
         let frames: Vec<Rect> = parts.iter().map(|w| w.bounds).collect();
-        let Some(way) = way_down(&frames, m) else { continue };
-        let (Some(&first), Some(&last)) = (way.first(), way.last()) else { continue };
-        let page = &parts[last];
+        let slid = held.joined.get(&m.id).filter(|j| j.still(&parts, m)).map(|j| (j.page, j.top));
+        let Some((id, top)) = slid.or_else(|| way_down(&frames, m).and_then(|way| Some((parts[*way.last()?].id, frames[*way.first()?].top)))) else { continue };
+        let Some(page) = parts.iter().find(|w| w.id == id) else { continue };
         let mut others: Vec<u64> = parts.iter().map(|w| w.id).filter(|id| *id != page.id).collect();
         others.sort_unstable();
         if others.iter().any(|id| held.apart.contains(id)) {
             continue;
         }
         let whole = AppWindow {
-            bounds: Rect { top: frames[first].top, ..page.bounds },
-            in_parts: Some(InParts { page: page.bounds, others }),
+            bounds: Rect { top, ..page.bounds },
+            in_parts: Some(InParts { page: page.bounds, others: others.clone() }),
             ..page.clone()
         };
-        if !held.has_space_of_its_own(&whole, m, listed) {
+        if matches!(covers(&whole, m), Cover::Whole) {
+            held.joined.insert(m.id.clone(), Joined { page: page.id, bounds: page.bounds, others, top });
+        } else if !held.has_space_of_its_own(&whole, m, listed) {
             continue;
         }
         windows.retain(|w| w.id == whole.id || !parts.iter().any(|p| p.id == w.id));
@@ -438,6 +444,29 @@ struct Held {
     full: HashMap<String, Hold>,
     /// Windows that are no parts of another (`stay_apart`).
     apart: HashSet<u64>,
+    /// The window in parts last seen over all of a monitor, up to its very top, per monitor.
+    joined: HashMap<String, Joined>,
+}
+
+/// The parts of a window that took all of its monitor (`join_parts`): the page's window and its frame, the others, and where the whole began.
+#[derive(Clone, Debug, PartialEq)]
+struct Joined {
+    page: u64,
+    bounds: Rect,
+    others: Vec<u64>,
+    top: i32,
+}
+
+impl Joined {
+    /// Whether these are still the same: every one of them is there and no other, the page is where it was, and what lies above or over it
+    /// slid down no further than the menu bar is high.
+    fn still(&self, parts: &[AppWindow], m: &Monitor) -> bool {
+        let slid = |w: &AppWindow| self.others.contains(&w.id) && w.bounds.top >= m.bounds.top && w.bounds.bottom < m.bounds.bottom;
+        let first = parts.iter().filter(|w| w.id != self.page).map(|w| w.bounds.top).min();
+        parts.len() == self.others.len() + 1
+            && parts.iter().all(|w| if w.id == self.page { w.bounds == self.bounds } else { slid(w) })
+            && first.is_some_and(|top| top <= top_strip(m).bottom)
+    }
 }
 
 impl Held {
