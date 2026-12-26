@@ -4,7 +4,6 @@
 // shortly before it and one after it. All of it once with everybody awake and once at rest. What is noted meanwhile is
 // turned into numbers by snowcost.mjs. The app, the windows and the clock are handed in, so tests/live-snow.test.mjs plays
 // all of it on a made-up desktop.
-import { WEATHER_OFTEN } from '../../../engine/weather-options.js';
 import { nextSnow } from '../../../engine/weather/showers.js';
 import { SNOW_WEATHER } from '../../../engine/weather/snow.js';
 import { mix } from './cast.mjs';
@@ -129,8 +128,8 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
         if (leaves()) break;
         await drive.openSettings();
         if (on !== (kind !== 'off')) {
-          // (How often it snows: off, or as often as in the settings the app started with.)
-          for (const press of ['everyone', 'weather', `weather/${on ? 1 : 2 + WEATHER_OFTEN.indexOf(OFTEN)}`]) await drive.byHand({ do: 'press', on: press });
+          await drive.byHand({ do: 'press', on: 'appentry' });
+          await drive.byHand({ do: 'press', on: 'weather' });
           on = !on;
         }
         await drive.closeSettings();

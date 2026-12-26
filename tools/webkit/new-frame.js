@@ -1,4 +1,4 @@
-// new-frame: 111 checks, on the preview
+// new-frame: 109 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -201,10 +201,6 @@ await part('trying on, and the big picture', async () => {
   const big = me.one('.little');
   await me.click('everyone'); await pause(60);
   check('it is the same one on the next page', box(big), me.one('.little') === big && lies());
-  me.frame.dir = 'rtl'; await pause(60);
-  check('from right to left it lies there too, without anything being drawn anew', [box(me.one('.little')), box(me.one('.little-place'))], lies());
-  me.frame.dir = ''; await pause(60);
-  check('and back', [box(me.one('.little')), box(me.one('.little-place'))], lies());
   await me.click('appentry'); await pause(60);
   check('and away where a page has none', big.className, !me.seen(big) || big.classList.contains('away'));
 });

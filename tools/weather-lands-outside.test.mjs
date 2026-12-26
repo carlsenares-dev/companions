@@ -531,8 +531,8 @@ test('a window that is moved drops its share once and keeps the rest, and one th
   page.now += 50;
   const chunks = page.sync(), fell = total(chunks.map(one => one.units));
   assert.ok(chunks.length > 0 && Math.abs(had - page.sum('a') - fell) < 1e-6 && fell >= moved.shaken * had - 1e-6, `${fell} fell of ${had}, and ${page.sum('a')} are left`);
-  // (What is left of a column under half a unit is gone.)
-  page.on('a').forEach((v, c) => { const left = before[c] * (1 - moved.shaken); assert.ok(Math.abs(v - (left < moved.least ? 0 : left)) < 1e-6, `column ${c}: ${v} of ${before[c]}`); });
+  // (What would be left of a column that is too thin goes, too.)
+  page.on('a').forEach((v, c) => { const left = before[c] * (1 - moved.shaken); assert.ok(Math.abs(v - (left < moved.remainder ? 0 : left)) < 1e-6, `column ${c}: ${v} of ${before[c]}`); });
   const kept = page.sum('a');
   page.see({ a: to.map((v, i) => v + (i % 2 ? 2 : 5)), other }); page.now += 50;
   assert.deepEqual(page.sync(), [], 'dragged on it drops more');

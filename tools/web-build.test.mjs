@@ -16,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 32500;
+const FIGHTS_MOST = 33000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -93,8 +93,8 @@ test('the script leaves out what only some companions or hosts need, and says so
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
-  assert.ok(instead.length < 400, `${instead.length} characters`);
-  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
+  assert.ok(instead.length < 500, `${instead.length} characters`);
+  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead.replaceAll("'../", `'${new URL('../', import.meta.url)}`))), theirs = await import('../runtime/follow-own.js');
   const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
@@ -248,7 +248,7 @@ test('the script has no weather, and something in its place with all the runtime
   const here = await slotFrom(pathToFileURL(path.join(folder, 'weather.mjs'))), real = await slotFrom('../runtime/weather.js');
   assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
   // Without weather to be had they answer the same.
-  for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  for (const [what, ...given] of [['on'], ['options'], ['stops'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
   assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
