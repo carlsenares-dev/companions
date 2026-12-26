@@ -59,6 +59,9 @@ const BLUE_DARK = {
   stage: '#0D1A28', hover: 'rgba(255, 255, 255, .05)', 'sw-off': '#34506D', popover: '#223A52', 'pop-well': '#2C4762',
 };
 
+// What the menu stands on in each of its colors, for a host that colors a window around it.
+export const GROUNDS = { blue: { light: BLUE_LIGHT.frame, dark: BLUE_DARK.frame }, neutral: { light: NEUTRAL_LIGHT.frame, dark: NEUTRAL_DARK.frame } };
+
 const block = (selector, tokens) => `${selector} {\n${Object.entries(tokens)
   .map(([name, value]) => (name === 'scheme' ? `  color-scheme: ${value};` : `  --${name}: ${value};`)).join('\n')}\n}`;
 const T = '.companions-theme';

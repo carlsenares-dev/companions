@@ -16,7 +16,6 @@
 //   node web/build.mjs                      every companion
 //   node web/build.mjs --only clawd,chrome  a smaller build with just these
 //   node web/build.mjs --out <file>         write the script somewhere else (its folder next to it)
-//   node web/build.mjs --menu old           with the settings menu there was before (web/sheet-old.js)
 //
 // Prints the gzip size of the script, of the designs and of each companion's part. Fails on any
 // esbuild warning and when the script or designs are over their budgets.
@@ -49,8 +48,6 @@ const only = arg('--only')?.split(',').map(id => id.trim()).filter(Boolean);
 const unknown = only?.filter(id => !index.includes(id)) || [];
 if (unknown.length) { console.error(`Not in companions/index.json: ${unknown.join(', ')}`); process.exit(1); }
 const ids = only ? index.filter(id => only.includes(id)) : index;
-const menuNow = arg('--menu') ?? 'new';
-if (!['new', 'old'].includes(menuNow)) { console.error(`--menu is new or old, not ${menuNow}.`); process.exit(1); }
 const out = path.resolve(arg('--out') || path.join(WEB, 'dist/companions.min.js'));
 const partsDir = path.join(path.dirname(out), PARTS);
 if (path.basename(out).toLowerCase() === LICENSES.toLowerCase()) {
@@ -107,18 +104,6 @@ function addPart(name, source) {
   entries[name] = source;
 }
 for (const [name, source] of Object.entries(languageEntries)) addPart(name, source);
-
-// What the menu has for other hosts (ui/menu/has.js): companions of one's own, their files, and which of them a click opens it for. The
-// website's sheet has no way to any of it, so its file has these in their place. (One whose name isn't there any more stops the build, and
-// esbuild does when one of these lacks something that is imported.)
-const MENU_WITHOUT = {
-  'ui/made.js': 'export const createMadeMenu = () => null;',
-  'ui/files.js': 'export const takeDrops = () => () => {};',
-  'ui/menu/pages/make.js': 'export const make = () => null;',
-  'ui/menu/css/make.js': "export default '';",
-  'ui/menu/pages/clicks.js': "export const clicks = () => null, clicksSay = () => '';",
-};
-for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 
 addPart('colors', `export * from './${PAINT}';`);
 // The settings sheet and its menu (web/menu.js loads it).
@@ -214,8 +199,6 @@ const partsPlugin = {
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
-    if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));
-    build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
     build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {
       if (a.namespace !== 'file' && a.namespace !== 'entry') return null;
@@ -421,7 +404,7 @@ const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
 console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}), one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
-console.log(`the settings sheet and its menu${menuNow === 'old' ? ' (the one there was before)' : ''} ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
+console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the still pictures of their moves ${kB(stills.reduce((n, size) => n + size, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);

@@ -210,8 +210,7 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 `together` is there unless the host says `together: false`, because it sets that itself (the runtime's `gatherings`). Then Everyone has no
 line for it. What the lists `storesAtOnce` is about are: What is saved, above.
 Without `make` there are no companions of one's own either: no "Yours", no unfinished ones, no files.
-A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says. A host
-whose `showMe` plays on this very page says `playsHere: true` (the website's sheet): there a second press ends it.
+A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says.
 
 What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, and under Size on Everyone:
 `settings.size()`. Each gives a list of plain data, asked at every drawing (`preview/menu-host.js` has some of each).
@@ -231,7 +230,8 @@ resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anyt
 Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
 opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
 `opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
-and the same whenever the same is set, or Undo takes it for a newer choice.
+and the same whenever the same is set, or Undo takes it for a newer choice. That is also what was chosen for a companion that is deleted for
+the moment. `all` and `restore` are done as a whole or not at all: they may give a promise of `false`, once the host has put back what was.
 
 ## Styles, texts, checks
 
@@ -259,7 +259,8 @@ and the same whenever the same is set, or Undo takes it for a newer choice.
 - **Checks:** what can be tried without a browser gets a test in `tools/` (`menu-side.test.mjs` reads trees as plain objects,
   `menu-changes.test.mjs` has the real runtime). The rest goes into `tools/webkit/new-<page>.js`; its first line has the number of checks.
   `node tools/check-menu.mjs new-looks` runs one, and without a name all of them, with those that check what both menus have (`colors`,
-  `made`, `drawing`, `skins`, `apps`). `--menu old` checks the menu before; `made`, `drawing`, `skins` and `apps` go through all that can
+  `made`, `drawing`, `skins`, `apps`) and `texts`, which wants to see every text of the app's window in every language: a text on a new page,
+  or in a new state of one, needs a visit there (`tools/webkit/window-texts.js`). `--menu old` checks the menu before; `made`, `drawing`, `skins` and `apps` go through all that can
   become of what somebody made, so run them on both after a change to it. In a window (`openFresh`) `me.click(key)` clicks where the
   button is seen. In a ShadowRoot, with nothing but a runtime, it's pressed by `node tools/livecheck.mjs 20000 contract`.
 

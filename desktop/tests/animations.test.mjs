@@ -1,5 +1,5 @@
 // Animations somebody makes for a companion of ours, in the app: what the settings window keeps and chooses reaches the overlays at once and
-// after another start, and is kept whichever way the window goes. (There is no page for them yet, so this is what one would call.)
+// after another start, and is kept whichever way the window goes. (What the tab Moves does with them on every host: tools/menu-own-moves.test.mjs.)
 // The pages are the real ones, against an app that answers as src-tauri does (fake-app.mjs).
 //   node --test desktop/tests/animations.test.mjs
 import { colored } from '../../tools/lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
@@ -10,6 +10,7 @@ import { inPlay, inPlayDraft, madeId, moved } from '../../tools/lib/play-windows
 import { writeAnimation, writeSkin } from '../../engine/own-file.js';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
+import { handsOn } from './window-hands.mjs';
 
 const TURN = 'my-000000000050', WALK = madeId(1), SKIN = madeId(2);
 const file = (n, id, as, name) => writeAnimation({ for: 'bit', ...moved(n, id, as, name) });
@@ -32,6 +33,27 @@ async function start(t, kept) {
     } };
   return its;
 }
+
+test('on the tab Moves a new one is begun, used and switched off, and the overlay follows each time', { timeout: 120000 }, async t => {
+  const its = await start(t, { files: new Map(), store: { language: 'en' }, cast: ['bit'] }), { kept, plays } = its;
+  await its.app.openOverlay(0);
+  const hand = await handsOn(await its.app.openSettings());
+  await hand.press('roster:bit', 'tab:moves', 'moves:new:free');
+  await hand.sees('.ed-begin', 40000);                       // (a picture of each: slow where nothing helps with drawing)
+  await hand.press('.ed-begins .ed-begin:first-child');
+  await its.app.windows.settings.until(`document.querySelector('[data-focus="use"]') && !document.querySelector('[data-focus="use"]').hasAttribute('aria-disabled')`, '“Use it” can be pressed', 30000);
+  await hand.press('use');
+  await its.until(() => [...kept.files.keys()].length === 1, 'its file');
+  const [id] = kept.files.keys();
+  await hand.sees(`does:${id}`);
+  await hand.turned(`does:${id}`, true);
+  await plays(0, `idle ${id}`);
+  await hand.press(`does:${id}`);
+  await hand.turned(`does:${id}`, false);
+  await plays(0, `idle ${id} off`);
+  assert.equal(await its.app.closeSettings(), true, 'nothing is unsaved');
+  assert.deepEqual(its.app.errors, []);
+});
 
 test('an animation from its first step to its delete: kept, played on the overlay, and all of it there after another start', { timeout: 120000 }, async t => {
   const its = await start(t, { files: new Map(), store: { language: 'en' }, cast: ['bit'] }), { kept, ask, plays } = its;
