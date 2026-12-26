@@ -25,9 +25,14 @@ async function open(size) {
         await me.frames();
       }
     },
-    // From now on these are new. (What the page had worked out stays as it was, so another page is opened first.)
-    async makeNew(...ids) { me.panel.choose('bit'); me.runtime.setPreference('panel.known', JSON.stringify(me.runtime.getCompanions().filter(id => !ids.includes(id)))); me.panel.refresh(); await pause(40); },
   });
+}
+// These are new, as after a version that brought them: they aren't among those that were kept, and the window opens after that. (One that
+// has seen them doesn't forget them.)
+async function openWithNew(old, ...ids) {
+  old.runtime.setPreference('panel.known', JSON.stringify(old.runtime.getCompanions().filter(id => !ids.includes(id))));
+  old.close();
+  return open();
 }
 
 let me = await open();
@@ -123,7 +128,7 @@ await part('the search', async () => {
 });
 
 await part('new ones', async () => {
-  await me.makeNew('zeus', 'dog', 'tux');
+  me = await openWithNew(me, 'zeus', 'dog', 'tux');
   const says = () => me.on('add').textContent;
   check('the side bar says how many are new', says(), says().includes(words('frame.new', { n: 3 })));
   await me.click('add');

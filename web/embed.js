@@ -345,12 +345,13 @@ function install() {
       overlay.setHidden(motion === 'hidden' && !showing.size);
       pauseFor('hidden', motion === 'hidden' && !showing.size);
     }
-    async function showMe(id, key, { with: partner = null, step } = {}) {
+    // Resolves to { played, reason } (runtime/showme.js): the menu has words for some reasons. A page's script hears only whether it played.
+    async function play(id, key, { with: partner = null, step } = {}) {
       const show = { begun: false }, count = () => { showing.add(show); motionHolds(); };
       const off = runtime.on('showMe', e => { if (e.playing && e.id === id && e.key === key) { show.begun = true; count(); } });
       count();
       try {
-        return await runtime.showMe.run(id, key, { with: partner, puff: motion !== 'moving', step });
+        return await runtime.showMe.play(id, key, { with: partner, puff: motion !== 'moving', step });
       } finally {
         off();
         showing.delete(show);
@@ -360,6 +361,7 @@ function install() {
         }
       }
     }
+    const showMe = async (id, key, options) => (await play(id, key, options)).played;
 
     // The opener shows the first companion on screen (or the first there is). With nobody on screen at
     // the start no design is here yet: the face's comes for it, and its `loaded` change paints it.
@@ -423,7 +425,7 @@ function install() {
       sheetWanted = true;
       menuPart().then(({ createSheet }) => {
         if (gone || !sheetWanted) return;             // closed (or gone) while it loaded
-        sheet ??= createSheet({ root: overlay.root, runtime, nonce: options.nonce, motion: () => motion, setMotion, showMe,
+        sheet ??= createSheet({ root: overlay.root, runtime, nonce: options.nonce, motion: () => motion, setMotion, showMe: play,
           onToggle: open => { sheetWanted = open; emit('settings', { open }); } });
         sheet.open(opener);
       }).catch(e => { sheetWanted = false; console.error('Companions: the settings could not be opened.', e); });

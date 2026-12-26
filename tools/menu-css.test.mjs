@@ -40,7 +40,7 @@ test('a color, a size of letters, a corner or a time stands in look.js and nowhe
 test('every value that is asked for is one the look has, or one the page sets itself', () => {
   const has = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
   // (Set from code, for one element: parts.js, the pages.)
-  const fromCode = new Set(['--at', '--mark', '--n', '--more', '--by']);
+  const fromCode = new Set(['--at', '--mark', '--n', '--more', '--by', '--long']);
   for (const [name, text] of Object.entries({ ...PARTS, picture })) {
     const sets = new Set(declarations(Object.values(PARTS).join('\n')).map(([one]) => one));
     // (With a second value it says itself what holds without it.)
@@ -53,6 +53,37 @@ test('light and dark have the same colors, so none is forgotten in one of them',
   const [light, dark] = [LOOK_CSS.slice(0, LOOK_CSS.indexOf('@media')), LOOK_CSS.slice(LOOK_CSS.indexOf('[data-theme="dark"]'))].map(text => new Map(declarations(text)));
   for (const name of dark.keys()) assert.ok(light.has(name), `${name} is only in the dark`);
   for (const [name, value] of light) if (COLOR.test(value) && name !== '--paper') assert.ok(dark.has(name), `${name} is the same in the dark`);
+});
+
+// What is read against what it stands on, and what is only seen (a switch, a mark, a frame, the keyboard's ring).
+const READ = { sheet: ['ink', 'ink-2', 'ink-3'], ground: ['ink', 'ink-2', 'ink-3', 'plate-ink'], 'hover-on-ground': ['ink', 'ink-2'], 'plate-hover': ['plate-ink'], field: ['ink', 'ink-2', 'ink-3'], 'field-hover': ['ink', 'ink-2', 'ink-3'], hover: ['ink', 'ink-2', 'ink-3'], pop: ['ink', 'ink-3'], set: ['set-ink'], 'set-hover': ['set-ink'], ink: ['sheet'], floor: ['sheet'] };
+const SEEN = { sheet: ['off', 'set', 'ring', 'focus', 'play'], ground: ['off', 'set', 'ring', 'focus', 'check-on-plate', 'play-on-plate'], 'hover-on-ground': ['off'], field: ['play', 'focus'], stage: ['floor'], pop: ['focus'] };
+test('whatever is read stands out from what it stands on, 4.5 to 1, and marks, switches and rings 3 to 1, light and dark', () => {
+  const [light, dark] = [LOOK_CSS.slice(0, LOOK_CSS.indexOf('@media')), LOOK_CSS.slice(LOOK_CSS.indexOf('[data-theme="dark"]'))].map(text => Object.fromEntries(declarations(text))), wrong = [];
+  for (const [mode, values] of Object.entries({ light, dark: { ...light, ...dark } })) {
+    const hex = name => { const value = values[`--${name}`], [, other] = /^var\(--([\w-]+)\)$/.exec(value) ?? []; return other ? hex(other) : value; };
+    const bright = name => [1, 3, 5].map(i => Number.parseInt(hex(name).slice(i, i + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, i) => sum + part * [0.2126, 0.7152, 0.0722][i], 0);
+    for (const [pairs, least] of [[READ, 4.5], [SEEN, 3]]) for (const [ground, names] of Object.entries(pairs)) for (const name of names) {
+      const [high, low] = [bright(ground), bright(name)].sort((a, b) => b - a), much = (high + 0.05) / (low + 0.05);
+      if (!(much >= least)) wrong.push(`${mode}: ${name} on ${ground} ${much.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('no value is left over that nothing asks for', () => {
+  const pages = readdirSync(new URL('../ui/menu/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js')).map(file => readFileSync(new URL(`../ui/menu/${file}`, import.meta.url), 'utf8')).join('\n');
+  const names = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
+  // (The big picture has a list of those it takes along.)
+  assert.deepEqual([...names].filter(name => !pages.includes(`var(${name}`) && !pages.includes(`'${name.slice(2)}'`)), []);
+});
+
+test('the frame with the living picture takes every value that the menu gives it, and has one of its own until then', () => {
+  const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), [, given] = /const TOKENS = \{(.*)\};/.exec(read('ui/menu/picture.js')), [, taken] = /const DRESS = \{(.*)\};/.exec(read('maker/scene.js')), css = read('maker/scene.css');
+  const names = [...given.matchAll(/'([\w-]+)'/g)].map(([, name]) => name);
+  assert.ok(names.includes('stage-squares') && names.length > 8);
+  assert.deepEqual(names.filter(name => !new RegExp(`(?:^|[ '])${name}'?: '`).test(taken)), []);
+  assert.deepEqual(names.filter(name => name !== 'stage-shade' && !css.includes(`--${name}: `)), []);      // (that one is for the canvas)
 });
 
 test('on a touch screen no field somebody writes in has letters so small that an iPhone zooms in, whatever kind of field it is', () => {

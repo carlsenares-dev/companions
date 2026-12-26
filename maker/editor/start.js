@@ -10,7 +10,7 @@ import { addStyles } from '../../ui/styles.js';
 import { build } from '../plans/free.js';
 import { begun, emptySource, KINDS } from '../source.js';
 import { createFromCompanion } from './from-companion.js';
-import { createFromPicture, isSkin } from './from-picture.js';
+import { createFromPicture, isSkin, oneOf } from './from-picture.js';
 import { h, icon } from './kit.js';
 import { WAYS_CSS } from './ways-styles.js';
 
@@ -36,7 +36,8 @@ const begunFrom = new WeakMap();
 //   GO_BACK                                     one page back, when one of the two pages is there. On the question itself it's the host's
 //   DROPPED, detail: { files, otherwise }       files somebody dropped somewhere around it: a picture opens its page. When it's a player
 //                                               skin, otherwise() is called once that is known, and nothing else is done. On the page for a
-//                                               picture every picture is that page's, which asks about a player skin itself
+//                                               picture every picture is that page's, which asks about a player skin itself. Of several files
+//                                               it uses the first picture, and the page names the others
 // One comes from the place the question stood in, once what was chosen is on the grid:
 //   BEGUN, detail: { way }                      which page it began from, "companion" or "picture"; null for a grid or a ready shape
 export const OPEN_PICTURE = 'companions:picture', GO_BACK = 'companions:back', DROPPED = 'companions:dropped', BEGUN = 'companions:begun';
@@ -86,11 +87,12 @@ export function createStart(parent, { t, onStart, kind = 'legs', ways = Object.k
   });
 
   // ---------- the pages of the two other ways ----------
-  // state: as it was left before; file: a picture that is there already, which takes the place of the one in `state` once it's open.
-  function open(way, { state = null, file = null } = {}) {
+  // state: as it was left before; file: a picture that is there already, which takes the place of the one in `state` once it's open;
+  // others: the files that came with it.
+  function open(way, { state = null, file = null, others = [] } = {}) {
     page?.on.destroy();
     const heading = h('h1', {}, t(way === 'companion' ? 'ours.which' : 'picture.which')), title = text => { if (heading.textContent !== text) heading.textContent = text; };
-    const on = WAYS[way]({ t, title, state, file, onSkin, kind: () => kind, onStart(source, about) { begunFrom.set(parent, { way, state: on.state() }); begin(source, about, way); } });
+    const on = WAYS[way]({ t, title, state, file, others, onSkin, kind: () => kind, onStart(source, about) { begunFrom.set(parent, { way, state: on.state() }); begin(source, about, way); } });
     page = { way, on, el: h('section', { class: `card ed-way ed-way-${way}`, 'aria-label': t(`from.${way}`) },
       h('header', { class: 'ed-way-head' }, h('button', { type: 'button', class: 'btn quiet ed-back', 'data-focus': 'start:back', onclick: back }, icon('back'), h('span', {}, t('back'))), heading), on.element) };
     el.classList.add('ed-at-way');
@@ -117,11 +119,11 @@ export function createStart(parent, { t, onStart, kind = 'legs', ways = Object.k
   el.addEventListener(OPEN_PICTURE, e => open('picture', { file: e.detail }));
   el.addEventListener(GO_BACK, e => { if (page) { e.preventDefault(); back(); } });
   el.addEventListener(DROPPED, e => {
-    const { files, otherwise } = e.detail, file = files.find(one => one.type.startsWith('image/'));
-    if (!file || !ways.includes('picture') || (page && page.way !== 'picture')) return;
+    const { files, otherwise } = e.detail, [file, others] = oneOf(files);
+    if (!file?.type.startsWith('image/') || !ways.includes('picture') || (page && page.way !== 'picture')) return;
     e.preventDefault();
-    if (page) { page.on.take(file); return; }
-    isSkin(file).then(is => { if (is) otherwise(); else if (!gone) open('picture', { state: left.picture, file }); });
+    if (page) { page.on.take(file, others); return; }
+    isSkin(file).then(is => { if (is) otherwise(); else if (!gone) open('picture', { state: left.picture, file, others }); });
   });
 
   const focus = () => { if (page) page.on.focus(); else [...tiles.children].find(one => one.dataset.kind === kind).focus(); };

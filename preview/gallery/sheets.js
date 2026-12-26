@@ -44,7 +44,6 @@ import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyl
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
 import wrath from '../../engine/abilities/wrath.js';
-import skybreak from '../../engine/abilities/skybreak.js';
 import { effective } from '../../runtime/own.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
 import { sweethearts } from '../../engine/abilities/sweethearts.js';
@@ -1702,7 +1701,7 @@ async function play(strip, row, onFrame) {
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
   const total = strip.ms ?? await play(strip, row, () => false);
-  const times = strip.times ?? Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
+  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -1986,22 +1985,6 @@ const STRIPS = [
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.ares, label: 'Ares\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Zeus's last resort (abilities/skybreak.js): on his opponent, and on everyone.
-  { ...DUEL, id: 'skybreak', title: 'Skybreaker', S: 2, w: 170, h: 90, whole: true, start: ['floor', 70], cast: ['zeus', 'terminal', 'clawd', 'duck'],
-    about: 'When Zeus is losing a fight he breaks the sky: he hurls his thunderbolt up, it sticks there, and cracks run out from it to above his opponent, or now and then above everyone on screen. He turns away and strokes his beard, and behind him the sky breaks open from top to bottom in the shape of a thunderbolt, with Olympus behind it. Then it closes, and his thunderbolt drops back into his hand.',
-    rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
-      { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'shot-large', title: 'large', S: 4, w: 480, h: 270, whole: true, frames: 6, wrap: 3, times: [2350, 4600, 5290, 6000, 7500, 8050], start: ['floor', 150], cast: ['zeus', 'terminal'], about: '',
-    rows: ds => [{ design: ds.zeus, label: 'one', with: [{ design: ds.terminal, start: ['floor', 330] }] }], run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'shot-all', title: 'all', S: 4, w: 480, h: 270, whole: true, frames: 2, wrap: 2, times: [6200, 8200], start: ['floor', 240], cast: ['zeus', 'terminal', 'clawd', 'duck', 'fox', 'ghost', 'cat', 'bit', 'cerberus'], about: '',
-    rows: ds => [{ design: ds.zeus, label: 'eight', with: [['terminal', 330], ['clawd', 30], ['duck', 90], ['fox', 140], ['ghost', 190], ['cat', 290], ['bit', 390], ['cerberus', 450]].map(([id, at]) => ({ design: ds[id], start: ['floor', at] })) }], run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'shot-small', title: 'small', S: 4, w: 190, h: 120, whole: true, frames: 6, wrap: 3, times: [1100, 2350, 5290, 6000, 7500, 8400], start: ['floor', 60], cast: ['zeus', 'terminal'], about: '',
-    rows: ds => [{ design: ds.zeus, label: 'one', with: [{ design: ds.terminal, start: ['floor', 140] }] }], run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'shot-high', title: 'high', S: 3, w: 320, h: 180, whole: true, frames: 2, wrap: 2, times: [5330, 6500], start: ['floor', 100], blocks: [[180, 310, 125]], cast: ['zeus', 'clawd'], about: '',
-    rows: ds => [{ design: ds.zeus, label: 'high', with: [{ design: ds.clawd, start: [0, 230] }] }], run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  { ...DUEL, id: 'shot-outfits', title: 'outfits', S: 3, w: 160, h: 120, whole: true, frames: 1, wrap: 1, times: [6300], start: ['floor', 50], cast: ['zeus', 'terminal'], about: '',
-    rows: ds => ['jupiter', 'stormking', 'golden', 'young', 'ammon', 'starry', 'evil'].map(key => ({ design: ds.zeus, label: key, setup: me => { if (key === 'evil') me.evil = { until: Infinity }; else me.look = lookFor(me.design, key); }, with: [{ design: ds.terminal, start: ['floor', 110] }] })), run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',

@@ -6,7 +6,7 @@
 import { language } from '../../engine/i18n.js';
 import { createAround } from '../around.js';
 import { companionName } from '../content.js';
-import { nextIn } from '../dom.js';
+import { drawIcons, nextIn } from '../dom.js';
 import { createFocus, scrolls } from '../focus.js';
 import { whenLost } from '../lost.js';
 import { addStyles } from '../styles.js';
@@ -18,6 +18,7 @@ import { css } from './css/index.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
+import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
@@ -48,16 +49,19 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // themeRoot: the host's element around the menu, which gets the same look (css/look.js).
 // notices(): what the host has to say about the whole menu, [{ text, close() }] (without close: for as long as it's listed).
 // showMe(id, key, { with }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
+// playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
 // everyone: { hidden(), hide(on) }: everyone goes for a while, and whether they are gone. hide may be a promise.
 // opens: { of(id), set(id, on), all(on), saved(), restore(saved) }: which companions open this menu when they're clicked.
 // settings: { app, computer, walk, about, size }: the host's rows in Settings and under Size, each a function that gives them as plain data (README.md).
 // scene: createScene (maker/scene-link.js): the big picture lives. Without it a still one is there.
 // snow(): whether snow is something to set, for a host where it has to have snowed once. rows(me): the host's own rows for one of them.
+// together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
+// storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
 // made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
-export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, rows = () => [],
+export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
-  const place = createPlace(), history = createHistory(), known = createKnown(runtime), inPlace = id => Object.hasOwn(all, id);
+  const place = createPlace(), known = createKnown(runtime, { atOnce: storesAtOnce }), history = createHistory({ changed: known.keep }), inPlace = id => Object.hasOwn(all, id);
   const el = (name, ...inside) => { const node = Object.assign(document.createElement('div'), { className: name }); node.append(...inside); return node; };
   const tree = el('tree companions-drawn'), editing = el('editing'), over = el('over companions-drawn'), menu = el('menu', tree, editing, over), container = el('companions-menu', menu);
   // What scrolls on the page with the apps (fillApps): app-list.js has to know it from the start.
@@ -79,11 +83,12 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
     focus.lost(...keys);
   }
+  drawIcons(ICONS);                          // (what the older parts draw has them, too)
   const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
     show: id => choose(id),
-    sees: page => !editor && !isCovered() && page === (place.page === 'one' ? place.id : place.page === 'make' && place.step?.name !== 'apps' ? 'make' : null),
+    sees: page => !editor && !isCovered() && place.isAt(page),
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
-    openMake, openApps,
+    openMake, openApps, leaveApps: goBack,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
@@ -189,7 +194,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   }
   // One that plays on this page's own screen ends, and that companion goes on with its life. (Those of a host's other pages play to
   // their end: there is no way to call them off. And so do all of them when only the page in the menu is left, to be seen on the screen.)
-  function endOnScreen(id) { if (!showMe && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
+  function endOnScreen(id) { if (playsHere && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
   // Another page comes: what belonged to the last one is over.
   function leaving() {
     around.maker?.leave();
@@ -205,9 +210,10 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     begin();
     arrive();
   }
-  // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back.)
+  // It's drawn at once, so that whoever asked finds it. (In a narrow window the keyboard goes from the side bar to its Back, until somebody
+  // says where it belongs: stopgap.)
   function arrive(top = 0) {
-    focus.lost(...(place.isList ? [] : ['back']));
+    lostAround();                            // (also from the Back of the page before: that one was no more than that)
     render();
     const body = bodyOf();
     if (body) body.scrollTop = top;
@@ -264,7 +270,9 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (!made) return;
     around.mine.startOver();
     openMake();
-    if (isStraight) around.maker?.draw();
+    if (!isStraight || !around.maker) return;
+    into('make', { step: { name: 'new' } });
+    around.maker.draw();
   }
 
   // ---------- an editor ----------
@@ -308,13 +316,15 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     isNarrow = container.clientWidth > 0 && container.clientWidth < NARROW;
     container.lang = language();
     dress();
-    has = hasOf({ runtime, made, drawing, apps, appIcons, everyone, opens, settings, scene, snow });
+    has = hasOf({ runtime, made, drawing, apps, appIcons, everyone, opens, settings, scene, snow, together });
     unfinished = wants = null;
     laid = [];
     container.toggleAttribute('data-editing', !!editor);
     editing.hidden = !editor;
-    if (editor) waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
-    else {
+    if (editor) {
+      waits = draw(editing, [h('div', { class: 'above-editor companions-drawn', key: 'above' }, strip(does)), kept('editor', editor)], now);
+      settleApps();
+    } else {
       draw(editing, []);
       leaveGone();
       if (place.step?.name === 'apps') attempt(fillApps);
@@ -507,6 +517,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     picture.destroy();
     sizes.disconnect();
     removeStyles();
+    drawIcons(null);
     container.remove();
   }
 

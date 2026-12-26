@@ -57,9 +57,14 @@ const ICONS = {
   language: svg('<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
 };
 // An icon by name; `cls` adds classes. The SVGs above are the menu's own, never page content.
-export function icon(name, cls = '') {
+export const lineIcon = (name, cls = '') => drawn(ICONS[name], cls);
+// The same, but as the menu draws it that is open: it can have icons of its own (drawIcons, { name: what is in its svg }; null: none).
+let own = null;
+export function drawIcons(set) { own = set; }
+export const icon = (name, cls = '') => drawn(own && Object.hasOwn(own, name) ? svg(own[name]) : ICONS[name], cls);
+function drawn(body, cls) {
   const span = h('span', { class: ('ic ' + cls).trim(), 'aria-hidden': 'true' });
-  span.innerHTML = ICONS[name] || '';
+  span.innerHTML = body || '';
   return span;
 }
 

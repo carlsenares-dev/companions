@@ -1,5 +1,6 @@
 // What the desktop app and the website give the new menu (ui/menu/README.md), as the preview has it: everyone can be hidden for a while,
-// and the rest is made up, so that every page can be looked at and tried here. Nothing of the made-up part is saved.
+// and the rest is made up, so that every page can be looked at and tried here. Nothing of the made-up part is saved. (Whom the menu has
+// known is written at once, as in the app.)
 import { versionRow } from '../ui/menu/host-rows.js';
 
 export function menuHost({ runtime, canvas }) {
@@ -34,5 +35,5 @@ export function menuHost({ runtime, canvas }) {
       ...(now.inside ? [{ key: 'apps', label: 'Choose apps', says: now.off.length ? `Not in ${now.off.join(', ')}` : 'All', rows: () => APPS.map(app) }] : [])],
     about: () => [versionRow({ version: '0.9', look }), { key: 'licenses', label: 'Licenses', text: 'Open', go: () => 'In the app, a window with the licenses opens' }],
   };
-  return { everyone, opens, settings };
+  return { everyone, opens, settings, storesAtOnce: true };
 }
