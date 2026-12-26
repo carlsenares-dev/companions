@@ -68,7 +68,7 @@ export const SNOW_WEATHER = {
   // on it again after `slips.still`. Windows that move together keep their snow and count as moving for `still`. A column under `least` units can't make a lump of its own.
   // The snow of a closed one hangs in the air for `hangs` before it falls. Of windows
   // that are away (another Space, minimized) at most `away` keep their snow. One that comes back has `back` to grow to its size, and shakes nothing off.
-  windows: { nudge: 1, shaken: 0.7, still: 500, back: 1000, remainder: 2, least: 0.5, hangs: 250, away: 40 },
+  windows: { nudge: 1, shaken: 0.7, still: 500, back: 1000, remainder: 1.2, least: 0.5, hangs: 250, away: 40 },
 
   // What falls off a window: at most `most` lumps per heap, each from `wide` columns or more, with `gravity` in units per second squared. One
   // leaves `leaves` of its snow where it lands, spread over the columns around it like this.

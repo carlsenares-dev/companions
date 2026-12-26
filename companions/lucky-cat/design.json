@@ -11,8 +11,8 @@
       "....WHW.....WWW.",
       "....WRWWWWWWWRW.",
       "....HHWWWWWWWWW.",
-      "....HWDWWWWWDWW.",
-      "....WDWDWWWDWDW.",
+      "....HMLWWWWWLMW.",
+      "....WLNLWWWLNLW.",
       "....RWWWWDWWWWR.",
       "...WWRRRRRRRRW..",
       "...WWWWWGGGWWW..",
@@ -33,7 +33,10 @@
       "G": "#F6BF4E",
       "O": "#A2662D",
       "J": "#F4E4C5",
-      "K": "#F4E4C5"
+      "K": "#F4E4C5",
+      "L": "#49333A",
+      "M": "#F4E4C5",
+      "N": "#F4E4C5"
     },
     "main": "W",
     "paint": [
@@ -42,7 +45,9 @@
       "S",
       "T",
       "J",
-      "K"
+      "K",
+      "M",
+      "N"
     ],
     "eyes": {
       "style": "none",
@@ -88,8 +93,8 @@
         "..WRW..WW......",
         "..WWWWWWWW.....",
         ".HWWWWWWWWW....",
-        ".HWWWWWDWWW....",
-        ".HWWWWDWDWWW...",
+        ".HWWWWMLWWW....",
+        ".HWWWWLNLWWW...",
         ".WWWWWWWWWWD...",
         "..RRRRRRRRRW...",
         "..HWWWWGGOWW...",
@@ -150,6 +155,13 @@
       "chair"
     ]
   },
+  "evil": {
+    "colors": {
+      "L": "#FF3030",
+      "M": "#FF3030",
+      "N": "#9E0000"
+    }
+  },
   "skins": {
     "sometsuke": {
       "label": "Blue and white",
@@ -161,7 +173,10 @@
         "S": "#AABDD9",
         "T": "#2E5190",
         "R": "#3C6DB1",
-        "D": "#26385B"
+        "D": "#26385B",
+        "L": "#26385B",
+        "M": "#E6EFF6",
+        "N": "#E6EFF6"
       }
     },
     "tenmoku": {
@@ -174,7 +189,10 @@
         "S": "#81594A",
         "T": "#54444D",
         "R": "#EC815F",
-        "D": "#FFE6B7"
+        "D": "#FFE6B7",
+        "L": "#FFE6B7",
+        "M": "#67443A",
+        "N": "#67443A"
       }
     }
   }

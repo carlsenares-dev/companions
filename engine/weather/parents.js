@@ -19,7 +19,7 @@ const TINY = 1e-6, FOOT = ballsOf({ size: 'big' })[0].across, CHILD = ballsOf({ 
 
 // `men`: snowman.js. handFree(): the person's hand has been off everything for a while. leaves(man, boxes): what is in these leaves that hand what it needs at a snowman of theirs (handroom.js).
 export function createParents({ kind, men, handFree = () => true, leaves = () => true }) {
-  const { beside: { gap, stood: [least, most], own }, sizes, again } = kind.building;
+  const { beside: pairs, sizes, again } = kind.building, { gap, own } = pairs;
   let last = null, begun = null;                         // the clock of the last step; the last one that was begun by itself, of whichever kind: { at, own: whether it was beside one of the person's }
 
   // ---------- what one is like for a child whose pixels are `s` ----------
@@ -43,7 +43,7 @@ export function createParents({ kind, men, handFree = () => true, leaves = () =>
     return man.woke !== null && man.stack.length > 1 && !low.had && !man.gift && !man.company && !man.wobble && man.leaves === null && drawn(low, 1) < own.share && low.waited >= lerp(...own.after, drawn(low, 2)) && !idleIsHeld() && handFree();
   }
   // Whether that one gets one now. (Room and snow for it are building.js's to say.)
-  const isDue = man => man.shown && !man.stage && (man.own ? isOwnDue(man) : !!man.awaits && !man.headless && clockNow() - man.born >= lerp(least, most, hash(Math.round(man.at), 17, 3)));
+  const isDue = man => man.shown && !man.stage && (man.own ? isOwnDue(man) : !!man.awaits && !man.headless && clockNow() - man.born >= lerp(...pairs.stood, hash(Math.round(man.at), 17, 3)));
   // Between two that begin by themselves there is a while, when either is beside one of the person's: for two of them as between all they do together, for one alone after the page's own pace.
   const isTime = (alone, beside) => !begun || !(begun.own || beside) || clockNow() - begun.at > again * (alone ? activity().together : gatherings().wait);
 

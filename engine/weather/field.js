@@ -663,27 +663,23 @@ function survey(field, heap, ledge, world) {
 }
 
 // ---------- what falls ----------
-// `share` of each column's snow comes off, and all of one that would keep too little: what showed as lumps, what was covered is gone from sight.
+// `share` of each column's snow comes off, and all of one that would keep too little: what showed as lumps, what was covered is simply gone. (What is too little for a lump of its own falls with the next one.)
 function lumpsOff({ S, H, kind: { lumps: { most, wide }, windows: { least, remainder } } }, heap, share, shaking = false) {
-  const { n, h, trod, got, show, x0, y } = heap, step = Math.max(wide, Math.ceil(n / most)), lumps = [], shows = x => show[Math.floor((x - x0) / S)] !== 0;
+  const { n, h, got, show, x0, y } = heap, step = Math.max(wide, Math.ceil(n / most)), lumps = [], shows = x => show[Math.floor((x - x0) / S)] !== 0;
   const keeps = c => h[c] * (1 - share) < (shaking ? remainder : least) ? 0 : h[c] * (1 - share);
-  const lump = (c, units, got) => ({ x: x0 + (c + 0.5) * S, y, units, got, to: null, toY: H, shows });
-  let units = 0, peak = -1;
+  let units = 0;
   // (With all of it goes what was sliding over an end just then.)
   if (share === 1 && heap.slides) { for (const { owed } of heap.slides) units += owed; heap.slides = null; }
   heap.swells = null; heap.swell.fill(0);
   for (let from = 0; from < n; from += step) {
     let last = 0, tallest = -1;
     for (let c = from; c < Math.min(n, from + step); c++) if (show[c] && h[c]) {
-      const keep = keeps(c);
-      units += h[c] - keep + (shaking ? trod[c] * (keep ? share : 1) : 0); last = Math.max(last, got[c]);
+      units += h[c] - keeps(c); last = Math.max(last, got[c]);
       if (tallest < 0 || h[c] > h[tallest]) tallest = c;
     }
-    if (tallest >= 0 && (peak < 0 || h[tallest] > h[peak])) peak = tallest;
-    if (tallest >= 0 && h[tallest] >= least) { lumps.push(lump(tallest, units, last)); units = 0; }
+    if (tallest >= 0 && h[tallest] >= least) { lumps.push({ x: x0 + (tallest + 0.5) * S, y, units, got: last, to: null, toY: H, shows }); units = 0; }
   }
   if (lumps.length) lumps.at(-1).units += units;
-  else if (shaking && peak >= 0) lumps.push(lump(peak, units, got[peak]));       // (even a whole edge of crumbs goes visibly)
   for (let c = 0; c < n; c++) setHeight(heap, c, keeps(c), heap.trod[c] * (1 - share));
   staysSo(heap);
   if (heap.dirty) redraw(heap);                            // (what falls isn't seen lying there any more)

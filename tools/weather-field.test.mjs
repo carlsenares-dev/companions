@@ -571,27 +571,25 @@ test('a shaking window sheds the thin layer alongside the hills, with all the vi
   const p = page({ a: A }), heap = p.heap('a');
   heap.h.set(heap.h.map((_, c) => c < 40 ? 0.3 : c < 90 ? 4 : 11));
   heap.trod[90] = 0.5;
-  const had = sum(heap.h) + sum(heap.trod), before = heap.h.slice();
+  const had = sum(heap.h), before = heap.h.slice();
   assert.equal(p.to({ a: shift(A, 0.5) }).length, 0);
   same(heap.h, before, 'a nudge leaves even the thin snow alone');
   const lumps = p.to({ a: shift(A, 20) });
   assert.ok(lumps.length && heap.h.some(h => h >= 3));
-  assert.ok(heap.h.every(h => h === 0 || h >= 2));
-  near(units(lumps) + sum(heap.h) + sum(heap.trod), had);
+  assert.ok(heap.h.every(h => h === 0 || h >= SNOW_WEATHER.windows.remainder));
+  near(units(lumps) + sum(heap.h), had);                    // (what feet pressed down isn't counted: it lies as a hollow)
 });
 
-test('a window with nothing but a film of snow sheds it visibly, too', () => {
+test('a film of snow too thin to be seen is gone with the first drag, and nothing falls for it', () => {
   const p = page({ a: A }), heap = p.heap('a');
   heap.h.fill(0.3);
-  const had = sum(heap.h), lumps = p.to({ a: shift(A, 10) });
-  assert.ok(lumps.length > 0);
-  near(units(lumps), had);
+  assert.equal(p.to({ a: shift(A, 10) }).length, 0);
   assert.equal(sum(heap.h), 0);
 });
 
 test('snow coming down on a shaken window can lie there again only after it stands still', () => {
   const p = page({ a: A }), { field } = p, heap = p.heap('a'), { still } = SNOW_WEATHER.slips;
-  heap.h.fill(4);
+  heap.h.fill(3);
   for (let i = 1; i <= 8; i++) {
     p.to({ a: shift(A, 10 * i) }, { ms: 50 });
     const x = heap.x0 + 100;

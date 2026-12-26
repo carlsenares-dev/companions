@@ -5,6 +5,7 @@ import { makeStage, props, ability, loadAbilities } from './lib/pretend-stage.mj
 import { makeCompanion, rigOf, setShape, snapShape } from '../engine/companion.js';
 import { travelTo } from '../engine/travel.js';
 import { play, pointerInput, resetPointer } from '../engine/pointer.js';
+import { evilLook, lookFor, skinsFor } from '../engine/skins.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
 const design = read('lucky-cat'), midas = read('midas');
@@ -85,4 +86,20 @@ test('a click cuts the pointer beckon before the coin reaches the paw', async ()
     assert.ok(await stage.play(180, () => !cat.busy));
     assert.deepEqual([cat.pose.armL, coins(), stage.errors], ['side', [], []]);
   } finally { resetPointer(); stage.done(); }
+});
+
+test('it keeps its eyes closed in every skin, and as an evil one it opens them, red', () => {
+  const cat = makeCompanion(design, 3);
+  for (const key of skinsFor(design)) for (const view of ['normal', 'side']) for (const face of [1, -1]) {
+    const look = lookFor(design, key), evil = evilLook(design, look);
+    setShape(cat, view, view === 'side' ? 'side' : 'front', face);
+    snapShape(cat);
+    const squares = rigOf(cat, 1000).layers.flatMap(layer => layer.px ?? []), of = letter => squares.filter(([, , tag]) => tag === `@${letter}`);
+    const color = (look, [c, r, tag]) => look.color(tag, c, r, 1000), eyes = view === 'side' ? 1 : 2, where = `${key}, ${view}, ${face}`;
+    assert.deepEqual([of('L').length, of('M').length, of('N').length], [3 * eyes, eyes, eyes], where);
+    if (!look.design) for (const [mine, like] of [['L', 'D'], ['M', 'J'], ['N', 'J']]) for (const square of of(mine)) assert.equal(color(look, square), color(look, [square[0], square[1], `@${like}`]), `${where}: ${mine}`);
+    for (const square of [...of('L'), ...of('M')]) assert.equal(color(evil, square), '#FF3030', where);
+    for (const square of of('N')) assert.equal(color(evil, square), '#9E0000', where);
+    for (const square of of('D')) assert.equal(color(evil, square), color(look, square), `${where}: its nose stays`);
+  }
 });
