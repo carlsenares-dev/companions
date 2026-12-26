@@ -444,6 +444,20 @@ test('a name that is typed is in it; what is unfinished is not, and the card say
   assert.deepEqual([JSON.parse(await made[0].text()).design.name, m.page.files.kept(A).design.name], ['Ada', 'Ada']);
 });
 
+test('one of its skins isn’t finished: its card says the same words as for its own changes, once, and only its card', async t => {
+  const m = await open(t), changed = new Set(), unfinished = new Set(), coloring = { list: () => ({ fresh: [], changed }), problems: () => [], card: () => null };
+  const on = menuOn(t, { made: m.page.made, runtime: m.page.runtime }, coloring, { hasUnfinished: id => unfinished.has(id) });
+  await m.take(file('nova.json', companion(A)), file('skin.png', PNG));
+  const mine = m.page.files.all().find(id => id !== A), often = id => on.card(id).textContent.split(words('made.saveWithout')).length - 1, says = () => [often(A), often(mine)];
+  assert.deepEqual(says(), [0, 0]);
+  unfinished.add(A);
+  assert.deepEqual(says(), [1, 0]);
+  changed.add(A);
+  assert.deepEqual(says(), [1, 0], 'both at once');
+  unfinished.clear();
+  assert.deepEqual(says(), [1, 0]);
+});
+
 test('a host that saves by itself: saved, closed, and why not; nothing waits for its window', async t => {
   const app = keptApp(), window = await app.open(), { made: files } = downloads(t), wait = Promise.withResolvers();
   const m = menuOn(t, window);
