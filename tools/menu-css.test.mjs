@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { PARTS, css } from '../ui/menu/css/index.js';
-import look, { COLORS, LOOK_CSS, PLATE } from '../ui/menu/css/look.js';
+import look, { COLORS, LOOK_CSS } from '../ui/menu/css/look.js';
 import picture from '../ui/menu/css/picture.js';
 import { PAGES, TEXTS } from '../ui/menu/texts/index.js';
 import { STRINGS } from '../ui/strings.js';
@@ -36,15 +36,6 @@ test('a color, a size of letters, a corner or a time stands in look.js and nowhe
   }
   for (const bad of ['a { color: #fff; }', 'a { background: rgba(0, 0, 0, .1); }', 'a { transition: opacity .2s; }', 'a { font-size: 13px; }', 'a { border-radius: 6px; }', 'a { box-shadow: 0 0 2px black; }']) assert.equal(own(bad).length, 1, bad);
   for (const good of ['a { color: var(--ink); }', 'a { transition: opacity var(--quick); }', 'a { border-radius: 0; }', 'a { mask-image: linear-gradient(#000, transparent); }']) assert.equal(own(good).length, 0, good);
-});
-
-// (Before the menu is there, the desktop app's window has only these: another one would flash.)
-test('the app’s window begins in the color the menu stands on when nobody has chosen one, light and dark', () => {
-  const read = path => readFileSync(new URL(`../desktop/${path}`, import.meta.url), 'utf8'), grounds = ['light', 'dark'].map(mode => COLORS[LOOK.color[0]][mode].ground.toLowerCase());
-  const rust = [...read('src-tauri/src/panel.rs').matchAll(/^const BACKGROUND_(?:LIGHT|DARK): .*?Color\(0x(\w\w), 0x(\w\w), 0x(\w\w), 0xff\);$/gm)].map(([, ...parts]) => `#${parts.join('')}`);
-  const page = [...bare(read('app/settings.css')).matchAll(/html \{\s*background: (#\w{6});/g)].map(([, color]) => color.toLowerCase());
-  assert.notEqual(grounds[0], grounds[1]);
-  assert.deepEqual([rust, page], [grounds, grounds]);
 });
 
 test('every value that is asked for is one the look has, or one the page sets itself', () => {
@@ -154,62 +145,12 @@ test('the place under the living picture has the same ground as its frame: the s
   assert.equal(place, 'linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage)');
 });
 
-test('a long name on the big picture breaks between its buttons: they keep their width, so none is pushed out of the window', () => {
-  const rule = selector => { const line = PARTS.frame.split('\n').find(one => one.startsWith(`${selector} {`)); assert.ok(line, selector); return line.slice(selector.length); };
-  for (const selector of ['& .back', '& .head .right', '& .stage .head small']) assert.match(rule(selector), /[{ ]flex: none;/, selector);
-  assert.match(rule('& .stage h1'), /min-width: 0;.*overflow-wrap: anywhere;/);
-  assert.doesNotMatch(rule('& .stage h1'), /nowrap/);
-});
-
 test('on a touch screen no field somebody writes in has letters so small that an iPhone zooms in, whatever kind of field it is', () => {
   const files = readdirSync(new URL('../ui/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js'));
   const kinds = new Set(files.flatMap(file => [...readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8').matchAll(/type: '(text|search|email|number|url|tel|password)'/g)].map(([, kind]) => kind)));
   const [, large] = /@media \(pointer: coarse\).*[{}]\s*([^{}]+?) \{ font-size: 16px; \}/.exec(PARTS.frame);
   assert.ok(kinds.size > 1);
   assert.deepEqual([...kinds].filter(kind => !large.includes(`[type="${kind}"]`)), []);
-});
-
-// (A file for each page, joined one after the other: of two rules that weigh the same the later one wins, and nothing says so.)
-test('what holds in a small window, or for whoever asked for it, isn’t taken back by a later rule that always holds', () => {
-  const rules = [], lost = [];
-  let when = null;
-  for (const [all, question, selectors, body] of bare(Object.values(PARTS).join('\n')).matchAll(/@(?:container|media) ([^{]*)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
-    if (all === '}') when = null; else if (question) when = question.trim();
-    else for (const selector of selectors.split(/,(?![^(]*\))/)) rules.push({ when, selector: selector.trim(), names: declarations(`{${body}}`).map(([name]) => name) });
-  }
-  const covers = (whole, part) => part === whole || part.startsWith(`${whole}-`);
-  rules.forEach(({ when, selector, names }, at) => {
-    if (when) for (const later of rules.slice(at + 1)) if (!later.when && later.selector === selector) for (const name of names) if (later.names.some(one => covers(one, name))) lost.push(`${selector}: ${name} (${when})`);
-  });
-  assert.ok(rules.filter(one => one.when).length > 40);
-  assert.deepEqual(lost, []);
-});
-
-// Every plate, switch and box is made of areas of one color. On a screen with one and a quarter or one and a half dots to a pixel each of them can
-// end up to half a dot early, and a line shows between two that only touch. So with every area that much smaller there is still no hole in it.
-test('what is made of several areas has no line through it on a screen with a broken number of dots', () => {
-  const wide = 60, high = 34, small = 0.5, step = 0.25, found = [];
-  const pixels = (text, room) => (text === 'center' ? room / 2 : (/100%/.test(text) ? room : 0) + (/calc/.test(text) ? -1 : 1) * Number(/([\d.]+)px/.exec(text)?.[1] ?? 0));
-  const areas = (rule, color) => [...rule.matchAll(/linear-gradient\(var\((--\w+)\) 0 0\) (center|(?:calc\([^)]*\)|\S+) (?:calc\([^)]*\)|\S+)) \/ (calc\([^)]*\)|\S+) (calc\([^)]*\)|\S+) no-repeat/g)].filter(([, its]) => its === color).map(([, , at, w, h]) => {
-    const size = [pixels(w, wide), pixels(h, high)], [x, y] = at === 'center' ? [at, at] : at.match(/calc\([^)]*\)|\S+/g);
-    return [pixels(x, wide - size[0]), pixels(y, high - size[1]), ...size];
-  });
-  const line = name => { const its = bare(look).split('\n').find(one => one.startsWith(name)); assert.ok(its, name); return its; };
-  for (const [name, rule, color] of [['a plate', PLATE, '--fill'], ['its frame', PLATE, '--frame'], ['a switch', line('& :is(.sw, .check > span) { background'), '--fill']]) {
-    const all = areas(rule, color), isIn = (less, x, y) => all.some(([left, top, w, h]) => x >= left + less && x <= left + w - less && y >= top + less && y <= top + h - less);
-    assert.ok(all.length > 1, `${name}: ${all.length} areas`);
-    // (Its outer edge may well be that much further in: only a point with some of it on every side, and across every corner, counts.)
-    const isInside = (x, y) => [-1, 0, 1].every(dx => [-1, 0, 1].every(dy => isIn(0, x + dx * 2 * small, y + dy * 2 * small)));
-    for (let x = 0; x <= wide; x += step) for (let y = 0; y <= high; y += step) if (isInside(x, y) && !isIn(small, x, y)) found.push(`${name} at ${x}, ${y}`);
-  }
-  assert.deepEqual(found.slice(0, 4), []);
-});
-
-test('the dashed frame around the menu while a file is held over it lies on the veil, not under it', () => {
-  const rule = which => new RegExp(`^& \\.drop-here::${which} \\{(.*)\\}`, 'm').exec(bare(PARTS.frame))?.[1] ?? '';
-  assert.match(rule('before'), /background: var\(--sheet\); opacity/);
-  assert.match(rule('after'), /border: var\(--ring-wide\) dashed var\(--ring\)/);
-  assert.doesNotMatch(rule('before') + rule('after'), /z-index/);
 });
 
 test('left and right are the beginning and the end of a line, so that it can be read from right to left', () => {

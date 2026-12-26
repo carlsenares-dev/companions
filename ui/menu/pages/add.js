@@ -4,7 +4,7 @@ import { GROUP_ORDER, groupOf } from '../../groups.js';
 import { isIn, search as find } from '../../search.js';
 import { t } from '../../strings.js';
 import { page } from '../page.js';
-import { beside, nobody, search, sw } from '../parts.js';
+import { beside, btn, search, sw } from '../parts.js';
 import { EVEN, moves, pic, stop } from '../pics.js';
 import { h } from '../tree.js';
 
@@ -50,12 +50,12 @@ export function add(place, does) {
     return h('div', { class: 'tile', key: id },
       h('button', { type: 'button', key: 'pick', class: 'tile-pick', 'data-focus': `add:${id}`, 'aria-label': what ? `${name}, ${what}` : name, title: what || null, tabindex, onclick: open,
         onpointerenter: event => hop(event.currentTarget.querySelector('canvas'), me), onpointerleave: calm }, pic(me, EVEN.tile)),
-      h('div', { class: 'tile-foot', key: 'foot' }, h('span', { class: 'name', onclick: open }, name), sw({ focus: `put:${id}`, on, label: `${t('onScreen')}: ${name}`, title: says, tabindex, toggle: next => does.put(id, next) })));
+      h('div', { class: 'tile-foot', key: 'foot' }, h('span', { class: 'name', onclick: open }, name), sw({ focus: `put:${id}`, on, label: says, title: says, tabindex, toggle: next => does.put(id, next) })));
   };
   const part = ({ key, title, ids }) => h('section', { key, 'aria-label': title }, isMixed ? h('h2', {}, title) : null, h('div', { class: 'tiles', onkeydown: does.along }, ids.map(tile)));
   return page(place, does, { title: t('frame.add'), kind: 'pictures', right: search(does, { value: place.query, find: query => does.turn({ query }) }),
     above: beside(does, { class: 'kinds', key: 'kinds', role: 'group', 'aria-label': t('add.kinds') }, kinds.map(({ key, title }) => h('button', { type: 'button', key, 'data-focus': `kind:${key}`, class: key === chosen?.key ? 'on' : null,
       'aria-pressed': String(key === chosen?.key), onclick: () => does.turn({ kind: key, query: '' }) }, title)), kinds.indexOf(chosen)) },
   parts.some(({ ids }) => ids.length) ? parts.map(part)
-    : nobody(does, { kind: 'all', query: '' }));
+    : h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn({ kind: 'all', query: '' }); }, { focus: 'showAll' })));
 }

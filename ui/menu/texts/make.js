@@ -7,6 +7,7 @@ export const make = {
   'make.unfinished': '{what}, unfinished',      // “Skin, unfinished”
   'make.goOn': 'Continue {name}',               // name: of something that isn’t finished
   'make.bin': 'Recently deleted',
+  'make.nothing': 'Nothing yet',
   // What a new companion begins with.
   'make.new': 'New companion',
   'make.scratch': 'From scratch',
