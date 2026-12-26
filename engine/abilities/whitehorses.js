@@ -338,7 +338,7 @@ const SCALES = [{ a: '#FF8A4C', b: '#FFD0A6', t: '#E0602A', K: '#18181D' }, { a:
 
 export default {
   label: 'White horses',
-  meets: { lands: 5730, colors: waterOf, piece: ['..0..', '..0..', '.010.', '01110', '01120', '.120.'], clash },
+  meets: { lands: 5220, colors: waterOf, piece: ['..0..', '..0..', '.010.', '01110', '01120', '.120.'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon));
     const foes = targets.filter(Boolean), foe = foes[0] ?? { x: env.W - me.x, y: me.y }, struck = new Set();

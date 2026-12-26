@@ -16,6 +16,7 @@ await loadAbilities(designs);
 
 const FOUR = ['ares', 'zeus', 'poseidon', 'clawd'], asked = process.argv.find(one => one.startsWith('--pair='))?.slice(7), only = asked?.split(',');
 const PAIRS = FOUR.flatMap((a, i) => FOUR.slice(i + 1).map(b => [a, b]));
+const LEFT = new Set(['cracks', 'shockwave', 'ripple']);        // (marks that fade by themselves in a moment, as after every attack)
 const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b)));
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 520 }];
 const FIELDS = new Set(['x', 'y', 's', 'jump', 'shape', 'meeting']);
@@ -142,7 +143,7 @@ for (const [a, b] of THESE) {
         if (k % 4 === 2) world.screen.surfaces.length = 0;
         if (k % 4 === 3) world.runtime.setOnScreen([a, b][(k >> 3) % 2], false);
         await world.play(120);
-        assert.deepEqual(mine.filter(p => props.has(p) && p.kind !== 'cracks' && p.kind !== 'shockwave').map(p => p.kind), [], `${said}: gone at once`);
+        assert.deepEqual(mine.filter(p => props.has(p) && !LEFT.has(p.kind)).map(p => p.kind), [], `${said}: gone at once`);
         await world.until(() => !duelOn() && [saw.A, saw.B].every(me => me.idle || !world.runtime.inspect.cast.includes(me)), 30000);
         await world.play(4000);
         assert.deepEqual([[...props].map(p => p.kind), world.errors.map(e => e.stack ?? String(e))], [[], []], said);
@@ -189,6 +190,7 @@ general('a blow that would beat one of them, a last stand and the end of the tim
       for (const from = world.now; !D.result && world.now - from < 60000;) {
         await world.frame();
         lowest = Math.min(lowest, ...left());
+        if (lowest <= 0.25) assert.ok(D.gods.due, `${a} and ${b}, ${seed}: the crash is due as soon as one of them would be beaten`);
         const now = [...props].find(p => p.kind === 'crash');
         if (now && now !== crash) { crash = now; burst++; }
       }

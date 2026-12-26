@@ -160,7 +160,7 @@ function burningSpear(me, giant, own, fire) {
 
 export default {
   label: 'Wrath of Ares',
-  meets: { lands: 5290, colors: fireOf, piece: ['..0..', '.010.', '01110', '01210', '.121.', '.232.', '..3..'], clash },
+  meets: { lands: 5470, colors: fireOf, piece: ['..0..', '.010.', '01110', '01210', '.121.', '.232.', '..3..'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), a0 = carryAngle(me);
     const dirTo = t => Math.sign(t.x - me.x) || me.face || 1, foes = targets.filter(Boolean), first = foes.length ? dirTo(foes[0]) : me.face || 1, many = foes.length > 2;

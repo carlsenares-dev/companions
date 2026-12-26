@@ -256,7 +256,7 @@ function crowd(me, foes) {
 
 export default {
   label: 'Ultracode',
-  meets: { lands: 6440, colors: () => ['#FFF1C2', '#FFC36B', '#F0936F', '#D97757', '#A8503A'], piece: ['.22222.', '2242422', '.22222.', '.2.2.2.'], clash },
+  meets: { lands: 6720, colors: () => ['#FFF1C2', '#FFC36B', '#F0936F', '#D97757', '#A8503A'], piece: ['.22222.', '2242422', '.22222.', '.2.2.2.'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, big = 2 * s, p = me.pose, foes = targets.filter(Boolean), first = foes[0], own = me.anchor ? footing(me) : null;
     if (!first) return;

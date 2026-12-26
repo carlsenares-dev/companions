@@ -306,7 +306,7 @@ const breaking = ms => (ms < 0 ? 0 : ms < 140 ? 0.05 + 1.09 * easeOut(ms / 140) 
 
 export default {
   label: 'Skybreaker',
-  meets: { lands: 5170, colors: lightningOf, piece: ['...01', '..01.', '.0122', '..12.', '.12..', '12...'], clash },
+  meets: { lands: 5230, colors: lightningOf, piece: ['...01', '..01.', '.0122', '..12.', '.12..', '12...'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), colors = lightningOf(me), foes = targets.filter(Boolean), n = foes.length;
     const dir = (n && Math.sign(foes[0].x - me.x)) || me.face || 1, u = Math.ceil(Math.max(2 * s, env.H / 135)), head = me.bbox ? me.bbox.t : me.y - 24 * s;
