@@ -3,11 +3,12 @@
 // then with real ones on both hosts. What is seen: tools/check-menu.mjs skins.   node --test tools/skins-menu.test.mjs
 import { A, B, C, NEW, pretendSkins, settle, skinsPage } from './lib/skins-page.mjs';   // (first: it sets up a page without a browser)
 import { colored, inSkin, skinWindows, which } from './lib/skin-windows.mjs';
-import { ID, NAME as PEBBLE, put, small, tinted } from './lib/drawn-skins.mjs';
+import { ID, NAME as PEBBLE, put, skinsIn, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { design } from './live-runtime.mjs';
+import { isTaken } from '../engine/made-file.js';
 import { SKINS } from '../engine/skins.js';
 import { MOST_OF } from '../runtime/made.js';
 import { writeSkin } from '../engine/own-file.js';
@@ -528,7 +529,7 @@ test('a refused Delete says why in its line, which stays; one that is gone alrea
   assert.deepEqual(late.page.words(), ['Fern: Not now.']);
 });
 test('refused while somebody is elsewhere: why stands above the menu with its name, and nothing waits in a line', async t => {
-  const CASES = [['delete', 'remove', 'not-deleted'], ['delete', 'remove', 'no-undo'], ['delete', 'remove', 'gone'], ['forgood', 'removeForGood', 'not-deleted'], ['forgood', 'removeForGood', 'gone'],
+  const CASES = [['delete', 'remove', 'not-deleted'], ['delete', 'remove', 'no-undo'], ['delete', 'remove', 'gone'], ['forgood', 'removeForGood', 'not-deleted'], ['forgood', 'removeForGood', 'changed'], ['forgood', 'removeForGood', 'gone'],
     ['discard', 'discard', 'changed'], ['discard', 'discard', 'gone', 'new'], ['undo', 'restore', 'too-many']];
   for (const where of ['another page', 'an editor']) for (const [press, does, code, isNew] of CASES) {
     const m = start(t, isNew ? { drafts: [begun(A, 'Fern')] } : { skins: [kept(A, 'Fern', { draft: press === 'discard' })] }, { worn: isNew ? null : A }), answer = Promise.withResolvers(), at = `${press}, ${code}, ${where}`;
@@ -625,6 +626,41 @@ test('no room to keep a deleted one: its line asks, and only a yes deletes it fo
   assert.deepEqual([m.did(), m.page.lines(), m.page.focus()], [[`removeForGood bit ${A}`], [{ text: 'Fern was deleted', buttons: [] }], 'skins:make']);
 });
 
+test('asked whether it may go for good, and it’s another one by then: nothing goes, and it asks again, about what is there now', async t => {
+  const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A }), was = [], asks = { text: words('made.skin.forGood.ask', { name: 'Fern' }), buttons: ['Delete for good', 'Cancel'] };
+  m.does.remove = no('no-undo', 'There’s no room.');
+  m.does.removeForGood = (id, skin, its) => { was.push(its); return its === m.is.skins[0] ? (m.is.skins = [], { id: A }) : no('changed', 'It was changed.'); };
+  await m.page.click(`skin:delete:bit:${A}`);
+  const first = m.is.skins[0], next = m.is.skins[0] = kept(A, 'Moss', { draft: true });
+  await m.page.click(`skin:forgood:bit:${A}`);
+  const again = { ...asks, text: `It was changed. ${words('made.skin.forGood.ask', { name: 'Moss' })}` };
+  assert.deepEqual([m.page.lines(), m.page.heard(), m.page.words()], [[again], again.text, []]);
+  await m.page.click(`skin:cancel:bit:${A}`);
+  assert.deepEqual(m.page.lines(), [{ text: `Moss | ${STRINGS['made.unfinishedChanges']}`, buttons: ['Change', 'Discard', 'Delete'] }], 'nothing is left of the question');
+  await m.page.click(`skin:delete:bit:${A}`);
+  await m.page.click(`skin:forgood:bit:${A}`);
+  assert.deepEqual([was[0] === first, was[1] === next, m.page.lines()], [true, true, [{ text: 'Moss was deleted', buttons: [] }]]);
+});
+for (const kind of ['preview', 'app']) test(`one of a companion somebody made is changed in another window while it’s asked whether it may go for good: it stays (${kind})`, async t => {
+  const w = world(kind), window = await w.open(), other = await w.open(), ask = name => words('made.skin.forGood.ask', { name });
+  t.after(() => { for (const one of [...w.windows]) one.close(); });
+  await put(window, withTinted(small(), [A, 11]));
+  window.runtime.setCompanion(ID, { skin: A });
+  await settle();
+  const page = skinsPage(t, window, { chosen: ID });
+  window.hook = (go, what, [, text]) => { if (what === 'made.save' && isTaken(text)) throw refusal('too-many'); return go(); };
+  await quietly(async () => {
+    await page.click(`skin:delete:${ID}:${A}`);
+    assert.deepEqual(page.lines().map(({ text }) => text), [ask('Skin 11')]);
+    assert.equal((await other.skins.rename(ID, A, 'Moss')).refused, undefined);
+    await settle();
+    await page.click(`skin:forgood:${ID}:${A}`);
+    assert.deepEqual([page.lines().map(({ text }) => text), skinsIn(w)], [[`${STRINGS['made.no.changed']} ${ask('Moss')}`], ['1 11']]);
+    await page.click(`skin:forgood:${ID}:${A}`);
+    assert.deepEqual([page.lines(), skinsIn(w)], [[{ text: 'Moss was deleted', buttons: [] }], []]);
+  });
+});
+
 // ---------- discarding ----------
 test('Discard: a new one is gone, of a kept one only the changes, each with an Undo', async t => {
   for (const isNew of [true, false]) {
@@ -703,6 +739,30 @@ for (const kind of ['preview', 'app']) test(`colored, used, changed, taken off, 
   await page.click(`skin:undo:bit:${id}`);
   assert.deepEqual([page.tiles(), page.label(), inSkin(w.made().get(id))], [['Dusk (on)'], 'Dusk', 2]);
   assert.deepEqual([skins.unsent(), page.words()], [[], []]);
+});
+
+for (const kind of ['preview', 'app']) test(`the file of a companion somebody made goes without what isn’t finished of its skins, and it’s known here that there is some (${kind})`, async t => {
+  const w = world(kind), window = await w.open(), says = () => [page.menu.hasUnfinished(ID), skinsIn(w).map(one => one.split(' ')[1])];
+  t.after(() => { for (const one of [...w.windows]) one.close(); });
+  await put(window, withTinted(small(), [A, 11]));
+  window.runtime.setCompanion(ID, { skin: A });
+  await settle();
+  const page = skinsPage(t, window, { chosen: ID });
+  assert.deepEqual(says(), [false, ['11']]);
+  await page.click(`skin:change:${ID}:${A}`);
+  page.editor.color(tinted(small(), 2, A), 'Moss');
+  page.editor.back(); await settle();
+  assert.deepEqual(says(), [true, ['11']], 'changed');
+  await page.click(`skin:discard:${ID}:${A}`);
+  assert.deepEqual(says(), [false, ['11']], 'discarded');
+  await page.click('skins:make');
+  const { id } = page.editor.given;
+  page.editor.color(tinted(small(), 3, id), 'Sunset');
+  page.editor.back(); await settle();
+  assert.deepEqual(says(), [true, ['11']], 'a new one that was never used');
+  await page.click(`skin:continue:${ID}:${id}`);
+  await page.editor.use(); await settle();
+  assert.deepEqual(says(), [false, ['11', '3']], 'used');
 });
 
 for (const kind of ['preview', 'app']) test(`a skin that was colored in one window and deleted in the other: “Use it” makes one of its own (${kind})`, async t => {

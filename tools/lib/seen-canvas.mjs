@@ -75,16 +75,7 @@ class SeenContext {
   createRadialGradient() { return this.createLinearGradient(); }
   measureText(text) { return { width: 6 * String(text).length }; }
   getImageData(x, y, w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
-  createImageData(w, h) { return this.getImageData(0, 0, w, h); }
-  // (Pixel by pixel: another picture as soon as one of them is another.)
-  putImageData({ width, data }, x, y, l = 0, t = 0, w = width, h = data.length / 4 / width) {
-    let sum = 0, any = 0;
-    for (let row = t; row < t + h; row++) for (let k = 4 * (row * width + l); k < 4 * (row * width + l + w); k++) { sum = Math.imul(sum, 31) + data[k] | 0; any |= data[k]; }
-    // (It takes the place of what was there, as nothing else does.)
-    const at = this.corners(x + l, y + t, w, h);
-    this.list = this.list.filter(one => one.what[0] !== 'i' || one.at.some((v, i) => v !== at[i]));
-    if (any) this.put(`i${sum}`, at, [255, 255, 255, 1]);
-  }
+  putImageData() {}
   isContextLost() { return false; }
   // What is on the other canvas goes along, each thing where it comes to lie.
   drawImage(from, x, y, w = from.width, h = from.height) {

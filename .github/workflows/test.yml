@@ -165,6 +165,9 @@ jobs:
       - name: Check the runtime's contract with its hosts
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 20000 contract
+      - name: The same with the settings menu there was before
+        if: ${{ !cancelled() }}
+        run: node tools/livecheck.mjs 20000 contract old
       - name: Check the preview, left alone
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 60000 natural
@@ -288,6 +291,9 @@ jobs:
       - name: The settings menu, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: The settings menu there was before, in the app's own engine
+        if: ${{ !cancelled() }}
+        run: node tools/check-menu.mjs --menu old --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
       - name: Companions somebody made, in Chrome and (macOS) WebKit
         if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
