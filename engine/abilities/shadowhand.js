@@ -1,0 +1,184 @@
+// A hand of shadow, as large as one likes, for the lord of the dead's last resort (handfrombelow.js): black, a little lighter
+// along its rim, and light in his fire's colors only in the cracks between its fingers. Not an ability itself.
+//
+// A hand is worked out in squares, `u` screen pixels big, from where its wrist is, which way it points and how far each of its fingers is
+// closed, and kept in two little pictures, one dot a square, that go on the screen enlarged: one behind the companions and one in front. So it
+// moves without ever being turned or stretched as a picture. A finger has three links that close toward whoever looks: seen from the front it
+// gets shorter first, and then comes down over the palm.
+//
+//   const pictures = handPictures(fire, u)
+//   pictures.begin()                       a new frame
+//   pictures.hand({ x, y, ... })           a whole hand, its wrist there (screen pixels)
+//   pictures.finger({ x, y, ... })         one finger alone, that stands in the ground there
+//   pictures.done()                        and they can be shown: pictures.behind(), pictures.ahead()
+
+import { env, lerp, hash } from '../core.js';
+import { hexToRgb, blendHex } from '../color.js';
+
+// Of the hand, in parts of its size (120 of them from the end of its arm to the tip of its longest finger): each finger from the little one on:
+// how far beside the middle and up from the wrist it begins, how long and how thick it is, and which way it leans when they are spread.
+export const FINGERS = [
+  { at: [-15, 31], long: 31, r: 4.3, lean: -0.24 },
+  { at: [-5.4, 34], long: 41, r: 4.8, lean: -0.08 },
+  { at: [4.6, 34.5], long: 44, r: 4.9, lean: 0.05 },
+  { at: [14.6, 32], long: 39, r: 4.8, lean: 0.2 },
+];
+const LINKS = [0.42, 0.32, 0.26];                              // how long each link of a finger is, of the whole
+const FIST = [1.5, 3.05, 4.1], HOOK = [0.1, 1.55, 2.95];        // how far each link is turned, closed: of a hand toward whoever looks, and of a finger alone to the side
+const THICK = [1, 0.93, 0.9, 0.7];                             // and how thick it is at each joint and at its tip
+const SHADE = ['#0A0812', '#120E1D', '#1C172B', '#2D2645', '#40375F'];
+const PALM = 6, NAIL = 7;                                      // (what a square belongs to: 0 nothing, 1 to 5 a finger, the thumb last, 6 the palm and the arm, 7 a nail)
+
+const dot = (hex, alpha = 255) => { const [r, g, b] = hexToRgb(hex); return ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0; };
+
+// Where the tip of finger i is, from its wrist, for the same numbers as `hand` below (`unit`: how many screen pixels one part of its size is).
+export function tipOf(i, { way = 0, side = 1, closed, wider = 1 }, unit) {
+  const { at: [across, along], long, lean } = FINGERS[i], a = way + side * lean * wider * (1 - 0.8 * closed[i]), far = long * LINKS.reduce((sum, part, n) => sum + part * Math.cos(FIST[n] * closed[i]), 0);
+  return { x: (Math.cos(way) * side * across + Math.sin(way) * along + Math.sin(a) * far) * unit, y: (Math.sin(way) * side * across - Math.cos(way) * along - Math.cos(a) * far) * unit };
+}
+
+export function handPictures(fire, u) {
+  const cols = Math.ceil(env.W / u) + 1, rows = Math.ceil(env.H / u) + 1, size = cols * rows;
+  const picture = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = cols; canvas.height = rows;
+    const ctx = canvas.getContext('2d'), image = ctx.getImageData(0, 0, cols, rows);
+    return { canvas, ctx, image, dots: new Uint32Array(image.data.buffer) };
+  };
+  const back = picture(), front = picture(), part = new Uint8Array(size), near = new Float32Array(size), rim = new Float32Array(size);
+  const glows = fire.map(color => dot(color)), haze = [150, 116, 86, 60, 38, 20].map(alpha => dot(fire[2], alpha));
+  // (The nearer to the ground, the more of the light from down there is on it.)
+  const shades = [0, 0.16, 0.34, 0.55].map(k => SHADE.map((color, i) => dot(blendHex(color, fire[3], k * (i > 2 ? 1 : 0.55)))));
+  const nail = ['#7A6CA0', '#4C4270'].map(color => dot(color));
+  let links = [], wide = 0;
+
+  // A link from a to b ([column, row, how near]), ra thick at one end and rb at the other.
+  const link = (id, a, b, ra, rb) => links.push({ id, a, b, ra, rb });
+  // The links of one finger: from `base` on, toward `way` (0 is up), closed `k` of the way.
+  function digit(id, base, way, long, r, k, turns) {
+    let from = base;
+    const d = [Math.sin(way), -Math.cos(way)];
+    LINKS.forEach((part, i) => {
+      const a = turns[i] * k, far = long * part * Math.cos(a), to = [from[0] + d[0] * far, from[1] + d[1] * far, from[2] + long * part * Math.sin(a)];
+      const thick = (n, z) => r * THICK[n] * (1 + Math.max(0, z) / (long * 5));
+      link(id, from, to, thick(i, from[2]), thick(i + 1, to[2]));
+      from = to;
+    });
+    return from;
+  }
+  // Which square belongs to what: the nearest link to whoever looks.
+  function spread(low) {
+    let [l, r, t, b] = [cols, -1, rows, -1];
+    for (const { a, b: e, ra, rb } of links) {
+      const m = Math.max(ra, rb) + 1;
+      l = Math.min(l, a[0] - m, e[0] - m); r = Math.max(r, a[0] + m, e[0] + m); t = Math.min(t, a[1] - m, e[1] - m); b = Math.max(b, a[1] + m, e[1] + m);
+    }
+    const box = { l: Math.max(0, Math.floor(l) - wide), r: Math.min(cols - 1, Math.ceil(r) + wide), t: Math.max(0, Math.floor(t) - wide), b: Math.min(rows - 1, Math.ceil(b), low) };
+    for (let y = box.t; y <= box.b; y++) part.fill(0, y * cols + box.l, y * cols + box.r + 1);
+    for (const { id, a, b: e, ra, rb } of links) {
+      const m = Math.max(ra, rb) + 1, dx = e[0] - a[0], dy = e[1] - a[1], long = dx * dx + dy * dy;
+      for (let y = Math.max(box.t, Math.floor(Math.min(a[1], e[1]) - m)); y <= Math.min(box.b, Math.max(a[1], e[1]) + m); y++) {
+        for (let x = Math.max(box.l, Math.floor(Math.min(a[0], e[0]) - m)); x <= Math.min(box.r, Math.max(a[0], e[0]) + m); x++) {
+          const px = x + 0.5 - a[0], py = y + 0.5 - a[1], k = long < 0.01 ? 1 : Math.max(0, Math.min(1, (px * dx + py * dy) / long)), r = ra + (rb - ra) * k;
+          const far = Math.hypot(px - dx * k, py - dy * k) / r;
+          if (far > 1) continue;
+          const z = a[2] + (e[2] - a[2]) * k + r * Math.sqrt(1 - far * far) + (id === PALM ? -4 : 0), i = y * cols + x;
+          // (Where two links of one finger meet, it's one rounding, no rim between them.)
+          if (part[i] === id) { rim[i] = Math.min(rim[i], far); near[i] = Math.max(near[i], z); } else if (!part[i] || z > near[i]) { part[i] = id; near[i] = z; rim[i] = far; }
+        }
+      }
+    }
+    return box;
+  }
+  // The colors: dark, its rim a little lighter, and where two fingers meet, or one lies over the palm, the light behind them. `ahead`: its fingers are in front
+  // of the companions. `lit`: how bright the light is (0 to 1), `low`: the row of the ground.
+  function colors(box, { ahead, lit, low, k }, now) {
+    const beat = Math.floor(now / 90), open = Math.round(9 * k);
+    for (let y = box.t; y <= box.b; y++) {
+      const high = (low - y) / k, shade = shades[high < 5 ? 3 : high < 12 ? 2 : high < 22 ? 1 : 0];
+      let last = -1;                                           // (the last square of a finger in this row)
+      for (let x = box.l; x <= box.r; x++) {
+        const i = y * cols + x, id = part[i];
+        if (!id) continue;
+        const to = ahead && id !== PALM ? front.dots : back.dots;
+        let glow = 9;
+        if (lit > 0 && id < PALM) {
+          for (let n = 1; n <= wide && glow === 9; n++) for (const j of [i - n, i + n, i - n * cols, i + n * cols]) {
+            const other = part[j];
+            if (other && other !== id && other !== NAIL && near[j] < near[i] + 2 && (other !== PALM || near[i] - near[j] > 5 * k)) { glow = n + (other === PALM ? 1 : 0); break; }
+          }
+        }
+        if (id === NAIL) to[i] = nail[rim[i] > 0.6 ? 1 : 0];
+        else if (glow < 5) to[i] = glows[Math.min(4, Math.round(glow + (1 - lit) * 3 + (hash(x, y, beat) < 0.25 ? 1 : 0)))];
+        else to[i] = shade[rim[i] > 0.86 ? 4 : rim[i] > 0.68 ? 3 : rim[i] > 0.4 ? 2 : hash(x >> 1, y >> 1, 5) < 0.12 ? 0 : 1];
+        // Between two spread fingers there's a haze of the same light.
+        if (lit > 0 && id !== PALM && last >= 0 && x - last > 1 && x - last <= open && part[y * cols + last] !== id) {
+          const n = Math.min(5, Math.floor(6 * (x - last) / (open + 1)) + (lit < 0.6 ? 1 : 0));
+          for (let c = last + 1; c < x; c++) to[y * cols + c] = haze[n];
+          for (const c of [last, x]) to[y * cols + c] = glows[Math.min(4, 2 + (n > 1 ? 1 : 0) + (n > 3 ? 1 : 0))];
+        }
+        last = id === PALM ? -1 : x;
+      }
+    }
+  }
+  const show = ({ canvas }) => {
+    const { ctx } = env;
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas, 0, 0, cols * u, rows * u);
+    ctx.restore();
+  };
+  let used = false;
+  return {
+    u, cols, rows,
+    begin() { back.dots.fill(0); front.dots.fill(0); used = false; },
+    // A hand: `k`, how many squares one part of its size is; `way`, where it points (0 is up); `side`, -1 with its thumb on the left; `closed`, of each finger and the
+    // thumb (0 to 1), `drops`, how far each still is behind its place (parts), `wider`, how far they are spread; `arm`, how long its arm is, and `bend`, where
+    // that comes from (0: straight up from below, otherwise it goes on the way the hand points); `ground`, below which there's nothing of it to be
+    // seen (screen pixels). Gives where the tips of its fingers are.
+    hand({ x, y, k, way = 0, side = 1, closed, drops = [0, 0, 0, 0, 0], wider = 1, arm = 60, bend = way, ground = Infinity, ahead = false, lit = 1 }, now) {
+      const W = [x / u, y / u], d = [Math.sin(way), -Math.cos(way)], n = [Math.cos(way) * side, Math.sin(way) * side], tips = [];
+      const at = (across, along, z = 0) => [W[0] + (n[0] * across + d[0] * along) * k, W[1] + (n[1] * across + d[1] * along) * k, z * k];
+      links = []; wide = Math.max(1, Math.round(1.3 * k));
+      const wrist = at(0, -6), elbow = [wrist[0] - Math.sin(bend) * (arm - 6) * k, wrist[1] + Math.cos(bend) * (arm - 6) * k, 0];
+      link(PALM, elbow, wrist, 13 * k, 9.5 * k);
+      link(PALM, at(0, -6), at(0, 8), 9.5 * k, 13 * k);
+      link(PALM, at(-9, 12), at(-10, 29), 9.5 * k, 8.5 * k);
+      link(PALM, at(0, 10), at(0, 30), 11 * k, 9 * k);
+      link(PALM, at(9, 12), at(10, 30), 9.5 * k, 8.5 * k);
+      FINGERS.forEach(({ at: [across, along], long, r, lean }, i) => {
+        const tip = digit(i + 1, at(across, along - drops[i]), way + side * lean * wider * (1 - 0.8 * closed[i]), long * k, r * k, closed[i], FIST);
+        tips.push({ x: tip[0] * u, y: tip[1] * u });
+      });
+      // The thumb: out to its side, and closed across the others.
+      const c = closed[4], a = way + side * lerp(0.62 + 0.25 * wider, 0.35, c), b = way + side * lerp(0.2 + 0.25 * wider, -1.45, c), from = at(12, 7 - drops[4], 26 * c);
+      const mid = [from[0] + Math.sin(a) * 17 * k, from[1] - Math.cos(a) * 17 * k * lerp(1, 0.4, c), 34 * c * k], tip = [mid[0] + Math.sin(b) * lerp(16, 21, c) * k, mid[1] - Math.cos(b) * lerp(16, 21, c) * k, 36 * c * k];
+      link(5, from, mid, 6.4 * k, 5.4 * k); link(5, mid, tip, 5.4 * k, 4.2 * k);
+      tips.push({ x: tip[0] * u, y: tip[1] * u });
+      const low = Math.min(rows - 1, Math.floor(ground / u) - 1);
+      used = true;
+      colors(spread(low), { ahead, lit, low, k }, now);
+      return tips;
+    },
+    // One finger alone, `long` parts of it over the ground. It closes to its `side` (1: to the right), over whoever stands there.
+    finger({ x, y, k, side = 1, long, r = 6.4, closed, ground = Infinity, ahead = false, lit = 1 }, now) {
+      let from = [x / u, y / u, 0];
+      links = []; wide = Math.max(1, Math.round(1.3 * k));
+      LINKS.forEach((part, i) => {
+        const a = side * (HOOK[i] * closed + 0.05), far = long * part * k, to = [from[0] + Math.sin(a) * far, from[1] - Math.cos(a) * far, 0], thick = n => r * k * THICK[n];
+        link(1, from, to, thick(i), thick(i + 1));
+        // (Its nail, on the far side of its last link.)
+        if (i === 2) { const out = 0.62 * r * k, on = v => [lerp(from[0], to[0], v) - side * Math.cos(a) * out, lerp(from[1], to[1], v) - side * Math.sin(a) * out, r * k]; link(NAIL, on(0.6), on(1.12), 1.9 * k, 2.1 * k); }
+        from = to;
+      });
+      const low = Math.min(rows - 1, Math.floor(ground / u) - 1);
+      used = true;
+      colors(spread(low), { ahead, lit, low, k }, now);
+      return { x: from[0] * u, y: from[1] * u };
+    },
+    done() { for (const p of [back, front]) p.ctx.putImageData(p.image, 0, 0); },
+    behind() { if (used) show(back); },
+    ahead() { if (used) show(front); },
+    // (What there is of it, for a test.)
+    seen: () => [back.dots, front.dots],
+  };
+}

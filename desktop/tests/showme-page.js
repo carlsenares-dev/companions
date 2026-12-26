@@ -170,20 +170,3 @@ export async function show(d, id, key, { most = 4000, during = null } = {}) {
       kept: settings === JSON.stringify(runtime.getCompanion(id)) && before === JSON.stringify([...d.saved]) };
   } finally { for (const [way, a] of all) a.travel = real.get(way); }
 }
-
-// The settings menu over that desktop, at the moves of `id`, for a host whose companions play elsewhere: showMe(id, key, options) is its
-// answer. click(key): on that Show me. said(): what the menu says then.
-export async function menu(d, id, showMe) {
-  const { mountSettings } = await import('../../ui/menu-new.js'), root = document.createElement('div'), press = selector => root.querySelector(selector).click();
-  document.body.append(root);
-  const menu = mountSettings({ root, runtime: d.runtime, showMe });
-  menu.choose(id);
-  press('[data-focus="tab:moves"]');
-  press('[data-focus="moves:basics"]');      // (the ones everybody has are closed at first)
-  return {
-    click: key => press(`[data-focus^="show:"][data-focus$=":${key}"]`),
-    settle: () => new Promise(resolve => setTimeout(resolve, 50)),
-    said: () => root.querySelector('.told').textContent,
-    close() { menu.destroy(); root.remove(); },
-  };
-}
