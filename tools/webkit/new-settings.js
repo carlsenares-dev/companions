@@ -1,13 +1,13 @@
-// new-settings: 34 checks, on the preview
+// new-settings: 39 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
 // What is in it and what a press does are tools/menu-settings.test.mjs; here is what only a browser knows. What stands around it is
 // new-frame.js. Returns a JSON list of { what, saw, ok }.
-const { STRINGS } = await import('/ui/strings.js');
+const { STRINGS } = await import('/ui/strings.js'), { COLORS } = await import('/ui/menu/css/look.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'icons', 'dock', 'inside', 'apps', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'icons', 'dock', 'inside', 'apps', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -46,6 +46,41 @@ await part('light and dark', async () => {
   await pick(1);
   check('what an older menu saved about colors changes nothing', [blue, ground()], blue === dark && ground() === light);
   await pick(0);
+});
+
+await part('the color', async () => {
+  const names = Object.keys(COLORS), frame = () => me.one('.little iframe').contentDocument, seen = (node, name) => me.w.getComputedStyle(node).getPropertyValue(name).trim(), rgb = hex => `rgb(${[1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  const pick = async i => { await me.click('look:color'); me.all('.pop button')[i].click(); await pause(120); }, theme = async i => { await me.click('look:theme'); me.all('.pop button')[i].click(); await pause(120); };
+  // What is wrong in the menu, and in the frame with the living picture, for one of the ten lists.
+  const wrongIn = (name, mode) => {
+    const list = COLORS[name][mode], lit = me.one('.item.lit'), its = me.w.getComputedStyle(lit), wrong = [], sure = (what, is, should) => { if (is !== should) wrong.push(`${name}, ${mode}: ${what} is ${is}, not ${should}`); };
+    sure('the page', me.w.getComputedStyle(me.one('.page')).backgroundColor, rgb(list.sheet));
+    sure('the side bar', me.w.getComputedStyle(me.one('.list')).backgroundColor, rgb(list.list));
+    sure('the lit row', its.getPropertyValue('--fill').trim(), list.set);
+    sure('its words', its.color, rgb(list['set-ink']));
+    for (const one of ['stage', 'cloud', 'floor', 'stage-window']) sure(`the picture’s ${one}`, frame().documentElement.style.getPropertyValue(`--${one}`), rgb(list[one]));
+    return wrong;
+  };
+  await until(() => frame()?.documentElement.style.getPropertyValue('--stage'), 'the picture has its colors');
+  await theme(1); await me.click('look:color');
+  const patches = me.all('.pop .patch').map(node => me.w.getComputedStyle(node).backgroundColor), items = me.all('.pop button'), [x, y, w, high] = box(me.one('.pop')), [, , width, height] = box(menu(me));
+  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.stage)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
+  me.key('Escape'); await pause(40);
+  const light = [], dark = [];
+  for (const i of names.keys()) { await pick(i); light.push(...wrongIn(names[i], 'light')); }
+  check('a color is on the whole menu at once, on what is lit and in the big picture, and the focus stays', [light, me.focus()], !light.length && me.focus() === 'look:color');
+  await theme(2);
+  dark.push(...wrongIn(names.at(-1), 'dark'));
+  for (const i of names.keys()) { await pick(i); dark.push(...wrongIn(names[i], 'dark')); }
+  check('in the dark, too, also when it gets dark while the menu is open', dark, !dark.length);
+  await me.click('everyone'); await until(() => me.seen(me.one('.little-live')) && !me.one('.little').hasAttribute('data-still'), 'the picture lives');
+  const of = node => { const { backgroundImage, backgroundPosition, backgroundColor } = me.w.getComputedStyle(node); return [backgroundImage, backgroundPosition, backgroundColor]; }, [image, at, color] = of(me.one('.stage')), its = of(frame().body);
+  check('the place under the living picture has the same clouds as the picture', [image.length, its[0].length], its[0].split('linear-gradient').length === 9 && image.endsWith(its[0]) && at.endsWith(its[1]) && color === its[2]);
+  await me.click('appentry'); undo(me); await pause(80);
+  const back = menu(me).dataset.color;
+  me.key('z', { metaKey: true, shiftKey: true }); await pause(80);
+  check('Undo and Redo go through them', [back, menu(me).dataset.color], back === 'rose' && menu(me).dataset.color === 'peach');
+  await pick(0); await theme(0);
 });
 
 await part('the language', async () => {

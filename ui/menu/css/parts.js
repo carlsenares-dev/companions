@@ -51,6 +51,8 @@ export default `
 & .dots { display: grid; place-items: center; width: 28px; height: 28px; color: var(--plate-ink); }
 & .dots:hover, & .dots[aria-expanded="true"] { --fill: var(--hover); }
 & .pop button:is(:hover, :focus) { --fill: var(--hover); outline: none; }
+/* (the system’s own few colors have none for that) */
+@media (forced-colors: active) { & .pop button:focus { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); } }
 
 /* (how large: between a small square and a large one) */
 & .slider { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 252px; }
@@ -125,6 +127,7 @@ export default `
 & .naming { --fill: var(--field); }
 & :is(.tile-pick:hover, .whole:hover > .sign, .whole:hover > .tile-pick, .star:hover) { --fill: var(--plate-hover); }
 & .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--tile-foot); padding-block: 0; padding-inline: 2px var(--space-1); line-height: 1.15; }
+& .tile-foot > .name { min-width: 0; overflow-wrap: anywhere; }
 
 /* a smaller window */
 @container menu (width < 900px) {

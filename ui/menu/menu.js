@@ -49,7 +49,6 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // themeRoot: the host's element around the menu, which gets the same look (css/look.js).
 // notices(): what the host has to say about the whole menu, [{ text, close() }] (without close: for as long as it's listed).
 // showMe(id, key, { with }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
-// playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
 // everyone: { hidden(), hide(on) }: everyone goes for a while, and whether they are gone. hide may be a promise.
 // opens: { of(id), set(id, on), all(on), saved(), restore(saved) }: which companions open this menu when they're clicked.
 // settings: { app, computer, walk, about, size }: the host's rows in Settings and under Size, each a function that gives them as plain data (README.md).
@@ -58,7 +57,7 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
 // storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
 // made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
-export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
+export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
   const place = createPlace(), known = createKnown(runtime, { atOnce: storesAtOnce }), history = createHistory({ changed: known.keep }), inPlace = id => Object.hasOwn(all, id);
@@ -194,7 +193,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   }
   // One that plays on this page's own screen ends, and that companion goes on with its life. (Those of a host's other pages play to
   // their end: there is no way to call them off. And so do all of them when only the page in the menu is left, to be seen on the screen.)
-  function endOnScreen(id) { if (playsHere && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
+  function endOnScreen(id) { if (!showMe && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
   // Another page comes: what belonged to the last one is over.
   function leaving() {
     around.maker?.leave();
@@ -363,7 +362,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const next = readLook(runtime);
     if (isSame(look, next)) return;
     look = next;
-    for (const node of [container, themeRoot]) if (node) { node.classList.add('companions-look'); Object.assign(node.dataset, { theme: look.theme, density: look.density }); }
+    for (const node of [container, themeRoot]) if (node) { node.classList.add('companions-look'); Object.assign(node.dataset, { theme: look.theme, color: look.color, density: look.density }); }
     if (editor) applyTheme(editor, { ...look, colors: 'neutral' });
     picture?.dress();
   }
