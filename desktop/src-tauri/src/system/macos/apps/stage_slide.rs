@@ -1,4 +1,5 @@
-//! Window-list and snapshot timing while two apps exchange places in Stage Manager.
+//! What the window list and a snapshot have while two apps take turns in Stage Manager, and while somebody drags a window out of
+//! its strip.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -10,6 +11,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+use objc2_core_foundation::CGPoint;
+use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButton};
 
 use super::super::super::{AppWindow, Rect, Snapshot};
 use super::super::{build, display, list, skip_reason, stage_frames, Held, NORMAL_LAYER, STAGE_MANAGER};
@@ -216,7 +219,7 @@ impl Desk {
             let rows = listed
                 .iter()
                 .enumerate()
-                .filter_map(|(rank, w)| {
+                .map(|(rank, w)| {
                     let who = if w.pid == self.pids[0] {
                         "A"
                     } else if w.pid == self.pids[1] {
@@ -226,12 +229,10 @@ impl Desk {
                             && *self.manager.entry(w.pid).or_insert_with(|| list::exe_name(w.pid) == STAGE_MANAGER))
                     {
                         "manager"
-                    } else if w.layer == NORMAL_LAYER {
-                        "other"
                     } else {
-                        return None;
+                        "other"
                     };
-                    Some(Row {
+                    Row {
                         id: w.id,
                         who,
                         rank,
@@ -239,7 +240,7 @@ impl Desk {
                         alpha: w.alpha,
                         frame: w.bounds,
                         skip: skip_reason(w, &stage, &snap.monitors),
-                    })
+                    }
                 })
                 .collect();
             Look { at, read, rows, snap, front }
@@ -266,30 +267,70 @@ impl Desk {
         None
     }
 
-    fn switched(&mut self, to: usize) -> (Instant, bool, Duration, Vec<Look>) {
+    /// Looks from a little before this is done until `after` its beginning. It is done beside the looks: bringing an app to the
+    /// front takes a second on GitHub's Mac, and the slide begins meanwhile.
+    fn during<T: Send + 'static>(
+        &mut self,
+        after: Duration,
+        act: impl FnOnce() -> T + Send + 'static,
+    ) -> (Instant, T, Vec<Look>) {
         let due = Instant::now() + BEFORE;
-        let mut switch = None;
-        let mut looks = Vec::new();
+        let (mut act, mut begun, mut looks) = (Some(act), None, Vec::new());
         loop {
-            let now = Instant::now();
-            if switch.is_none() && now >= due {
-                // (Beside the looks: the call takes a second on GitHub's Mac, and the slide begins meanwhile.)
-                let pid = self.pids[to];
-                switch = Some((now, thread::spawn(move || (activate(pid), now.elapsed()))));
+            if Instant::now() >= due {
+                if let Some(act) = act.take() {
+                    begun = Some((Instant::now(), thread::spawn(act)));
+                }
             }
             let look = self.look();
             let at = look.at;
             looks.push(look);
-            let end = switch.as_ref().map_or(due, |(t, _)| *t + AFTER);
-            if switch.is_some() && at >= end {
+            let end = begun.as_ref().map_or(due, |(t, _)| *t + after);
+            if begun.is_some() && at >= end {
                 break;
             }
             thread::sleep((at + STEP).min(end).saturating_duration_since(Instant::now()));
         }
-        let (at, call) = switch.expect("switch time");
-        let (accepted, took) = call.join().expect("the call came back");
-        (at, accepted, took, looks)
+        let (at, call) = begun.expect("it was begun");
+        (at, call.join().expect("it came to its end"), looks)
     }
+
+    /// Where the strip has this app's window: the middle of the small one.
+    fn in_strip(&mut self, i: usize) -> Option<(f64, f64)> {
+        let look = self.look();
+        let row = look.rows.iter().find(|r| r.who == app(i) && r.skip == Some("stage manager thumbnail"))?;
+        Some((f64::from(row.frame.left + row.frame.right) / 2.0, f64::from(row.frame.top + row.frame.bottom) / 2.0))
+    }
+}
+
+/// Drags what is there with the pointer to somewhere else, holds it there for this long, and lets go. When each began.
+fn drag(from: (f64, f64), to: (f64, f64), hold: Duration) -> Vec<(&'static str, Instant)> {
+    let mouse = |kind, (x, y)| {
+        let event = CGEvent::new_mouse_event(None, kind, CGPoint { x, y }, CGMouseButton::Left);
+        CGEvent::post(CGEventTapLocation::HIDEventTap, event.as_deref());
+        thread::sleep(Duration::from_millis(16));
+    };
+    let mut told = vec![("pointer there", Instant::now())];
+    mouse(CGEventType::MouseMoved, from);
+    thread::sleep(Duration::from_millis(400));
+    told.push(("pressed", Instant::now()));
+    mouse(CGEventType::LeftMouseDown, from);
+    thread::sleep(Duration::from_millis(150));
+    told.push(("dragged", Instant::now()));
+    for k in 1..=30 {
+        let part = f64::from(k) / 30.0;
+        mouse(CGEventType::LeftMouseDragged, (from.0 + (to.0 - from.0) * part, from.1 + (to.1 - from.1) * part));
+    }
+    told.push(("held", Instant::now()));
+    let held = Instant::now();
+    while held.elapsed() < hold {
+        // (A hand is never quite still.)
+        let x = to.0 + if held.elapsed().as_millis() / 100 % 2 == 0 { 0.0 } else { 1.0 };
+        mouse(CGEventType::LeftMouseDragged, (x, to.1));
+    }
+    told.push(("let go", Instant::now()));
+    mouse(CGEventType::LeftMouseUp, to);
+    told
 }
 
 fn ms(t: Duration) -> f64 {
@@ -495,13 +536,26 @@ fn live_stage_manager_slides() -> Result<(), Box<dyn std::error::Error>> {
     let (mut changed, mut staged) = (false, false);
     for round in 1..=3 {
         for to in [1, 0] {
-            let (switch, accepted, took, looks) = desk.switched(to);
+            let pid = desk.pids[to];
+            let (switch, (accepted, took), looks) = desk.during(AFTER, move || {
+                let at = Instant::now();
+                (activate(pid), at.elapsed())
+            });
             println!("round {round} {}→{} activate={accepted} ({:.1} ms)", app(1 - to), app(to), ms(took));
             let (moved, off) = report(&looks, switch, to, desk.pids, &originals);
             changed |= moved;
             staged |= off;
         }
     }
+
+    // B comes out of the strip in somebody's hand and is put down beside A.
+    let from = desk.in_strip(1).expect("B is in the strip");
+    let hold = Duration::from_millis(1200);
+    let (began, told, looks) = desk.during(Duration::from_secs(5), move || drag(from, (560.0, 380.0), hold));
+    let told: Vec<_> = told.into_iter().map(|(what, at)| format!("{what} {:+.0}", since(at, began))).collect();
+    println!("B dragged out of the strip, ms: {}", told.join(", "));
+    report(&looks, began, 1, desk.pids, &originals);
+
     assert!(staged, "Stage Manager did not take either test app off the stage");
     assert!(changed, "no test window changed during the switches");
     Ok(())
