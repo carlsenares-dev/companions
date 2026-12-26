@@ -50,6 +50,7 @@ const MEETINGS = {
   dotbit: ['bit', 'glyph', (m, g, o) => m.dotBit(o, g)],
   filefriend: ['explorer', 'clawd', (m, g, o) => m.filed([g, o])],
   foxride: ['fox', 'gingerbread', (m, g, o) => m.ride(o, g)],
+  greatpaw: ['bastet', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
   hitchhike: ['clawd', 'snail', (m, g, o) => m.ride(o, g, at(800))],
   landahoy: ['docker', 'clawd', (m, g, o) => m.voyage([g, o])],
   littlehelpers: ['clawd', 'bit', (m, g, o) => m.sentOut([g, o])],
