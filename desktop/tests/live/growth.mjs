@@ -99,9 +99,10 @@ function linesThatShow(entries, from, to) {
 // round never is compared: everything is loaded for the first time in it. Memory is that of `steady`, the processes that
 // are there in every stretch that is compared; `all` that of all processes. So the page process of a settings window that
 // was closed, which macOS may keep for a while, is in one but not in the other. `kinds`: what the processes of each kind
-// have and use, so that growth has an address. `parts`: what the memory of the pages that are always there is used for, where the
-// system says so (processes.mjs), and `kept`: what those pages themselves say they keep (app/kept.js), with the last line of the stretch.
-export function quietNumbers({ samples, stretches, entries, regulars }) {
+// have and use, so that growth has an address. `parts`: what the memory of the overlays' own pages is used for (overlayPages(); a
+// settings window's page isn't one of them, however long it is there), where the system says so (processes.mjs), and `kept`: what
+// those pages themselves say they keep (app/kept.js), with the last line of the stretch.
+export function quietNumbers({ samples, stretches, entries, regulars, system }) {
   const same = ids => ids.length === regulars.length && regulars.every(id => ids.includes(id));
   const silent = silences(entries);
   const found = stretches.map(({ round, from, to }) => {
@@ -113,11 +114,11 @@ export function quietNumbers({ samples, stretches, entries, regulars }) {
     return { round, from, to, why, shown, own };
   });
   const compared = found.filter(s => !s.why).flatMap(s => s.own), keys = compared.map(s => new Set(s.processes.map(p => p.key)));
-  const steady = p => keys.every(k => k.has(p.key));
+  const steady = p => keys.every(k => k.has(p.key)), overlays = new Set(samples.length ? overlayPages(samples, entries, system).map(p => p.key) : []);
   return found.map(({ own, ...s }) => {
     if (own.length < 2) return s;
     const middle = of => median(own.map(of)), first = own[0], last = own.at(-1), ms = sum(own.slice(1), x => x.frames.ms);
-    const pages = own.map(x => x.processes.filter(p => p.parts && steady(p))).filter(list => list.length), names = new Set(pages.flat().flatMap(p => Object.keys(p.parts)));
+    const pages = own.map(x => x.processes.filter(p => p.parts && overlays.has(p.key))).filter(list => list.length), names = new Set(pages.flat().flatMap(p => Object.keys(p.parts)));
     const parts = Object.fromEntries([...names].map(name => [name, median(pages.map(list => sum(list, p => p.parts[name] ?? 0)))])), kept = keptIn(entries, s.from, s.to);
     const kinds = [...new Set(own.flatMap(x => x.processes.map(p => p.kind)))].map(kind => ({ kind, memory: middle(x => memoryOf(x.processes, p => p.kind === kind)), cpu: loadBetween(first, last, p => p.kind === kind) }));
     return { ...s, memory: middle(x => memoryOf(x.processes, steady)), all: middle(x => memoryOf(x.processes)), processes: middle(x => x.processes.length),
@@ -128,12 +129,12 @@ export function quietNumbers({ samples, stretches, entries, regulars }) {
 }
 
 // What the overlays' pages said last in that time that they keep, all of them together, or null: `counts`, { "canvases": 12, ... },
-// `canvases`, those of each file that made some, { "companion.js": { canvases, bytes }, ... }, and `garbage`, how old the oldest thing
-// is that a page has thrown away and its browser still has, in ms.
+// `canvases`, those of each file that made some, { "companion.js": { canvases, bytes }, ... }, and `marker`, how long ago
+// the oldest marker was thrown away that a page's browser hasn't cleaned up yet, in ms.
 function keptIn(entries, from, to) {
   const last = [...new Map(entries.filter(e => e.kind === 'kept' && e.t >= from && e.t <= to).map(e => [e.overlay, e])).values()];
   const together = (of, add) => Object.fromEntries([...new Set(last.flatMap(e => Object.keys(of(e))))].map(name => [name, add(last.map(e => of(e)[name]).filter(v => v !== undefined))]));
-  return last.length ? { counts: together(e => e.counts, list => sum(list, n => n)), canvases: together(e => e.canvases, list => ({ canvases: sum(list, x => x.canvases), bytes: sum(list, x => x.bytes) })), garbage: Math.max(...last.map(e => e.garbage ?? 0)) } : null;
+  return last.length ? { counts: together(e => e.counts, list => sum(list, n => n)), canvases: together(e => e.canvases, list => ({ canvases: sum(list, x => x.canvases), bytes: sum(list, x => x.bytes) })), marker: Math.max(...last.map(e => e.marker ?? 0)) } : null;
 }
 
 // ---------- everything that is wrong ----------
@@ -191,7 +192,7 @@ function textOf({ entries, text }) {
 //   notes     what is worth knowing but isn't wrong
 export function judge({ samples, stretches, expected, problems, entries, text, rates, regulars, system }) {
   const findings = [...problems], notes = [], find = (t, what) => findings.push({ t, what });
-  const rounds = quietNumbers({ samples, stretches, entries, regulars }), good = rounds.filter(r => !r.why);
+  const rounds = quietNumbers({ samples, stretches, entries, regulars, system }), good = rounds.filter(r => !r.why);
   for (const r of rounds) if (r.why && r.round > 1) notes.push(`The quiet stretch ${at(r.from)} is not compared: ${r.why}.`);
 
   // ---------- growth ----------
@@ -258,7 +259,7 @@ export function report({ title, about, rounds, compared, paused, text, rate, fin
       r.why ? `not compared: ${r.why}` : ''])), '',
     ...(measured.length ? [row(['Memory and % of a core, min', ...kinds]), `|---|${kinds.map(() => '--:|').join('')}`, ...measured.map(r => row([minutes(r), ...kinds.map(kind => of(r, kind))])), ''] : []),
     ...(parts.length ? [row(["What the page's memory is used for, min", ...parts]), `|---|${parts.map(() => '--:|').join('')}`, ...measured.map(r => row([minutes(r), ...parts.map(name => (name in r.parts ? `${one(r.parts[name] / MB)} MB` : '–'))])), ''] : []),
-    ...(kept.length ? [row(['What the page keeps, min', ...kept, 'oldest garbage']), `|---|${kept.map(() => '--:|').join('')}--:|`, ...measured.map(r => row([minutes(r), ...kept.map(name => number(name, r.kept?.counts[name])), r.kept ? `${one(r.kept.garbage / MINUTE)} min` : '–'])), ''] : []),
+    ...(kept.length ? [row(['What the page keeps, min', ...kept, 'oldest marker not cleaned up']), `|---|${kept.map(() => '--:|').join('')}--:|`, ...measured.map(r => row([minutes(r), ...kept.map(name => number(name, r.kept?.counts[name])), r.kept ? `${one(r.kept.marker / MINUTE)} min` : '–'])), ''] : []),
     ...(makers.length ? [`Most of the page's canvases, min ${minutes(last)}, by the file that made them: ${makers.map(([file, x]) => `${file} ${x.canvases} (${one(x.bytes / MB)} MB)`).join(', ')}.`, ''] : [])].join('\n');
 }
 

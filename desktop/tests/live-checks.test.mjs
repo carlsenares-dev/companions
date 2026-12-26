@@ -120,8 +120,89 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
   const shared = await windows(['its page has no process of its own']);
   only(shared.failed); only(shared.open, ENDS);
-  // (All pages of the app are in one there, which stays.)
-  assert.equal((await windows(['closed windows stay'], 'Windows')).one(ENDS), undefined);
+  // (All pages of the app are in one there, which stays: what counts is that it doesn't add up.)
+  const ADDS = 'takes no more memory each time', added = await windows(['closed windows stay'], 'Windows');
+  assert.equal(added.one(ENDS), undefined);
+  only(added.failed, ADDS);
+  assert.match(added.failed[0].detail, /^90 MB for the open window; [89]\d MB more than before after the first time, then each time it closed 1[789]\d, 2[678]\d, 3[567]\d, 4[456]\d, 5[345]\d, and 12\d s later 5[345]\d$/);
+  const late = await windows(['closed windows go late'], 'Windows');
+  only(late.failed);
+  assert.match(late.one(ADDS).detail, /, and [1-9]\d s later -?\d+$/);
+  // Far less each time than an open window takes, but each time.
+  const little = await windows(['each settings window leaves something behind'], 'Windows');
+  only(little.failed, ADDS);
+  assert.match(little.failed[0].detail, / 12\d s later [4-7]\d$/);
+  only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
+});
+
+// ---------- in somebody's hand, and Windows' taskbar ----------
+test('on Windows a window is dragged by its title bar: an ordinary drag keeps everyone on it, a jerked one nobody', async () => {
+  const DRAG = 'an ordinary drag by the title bar', JERK = 'jerked to and fro by its title bar', dragged = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['windows'], system });
+  assert.match((await dragged([])).one(JERK).detail, /^it landed on floor$/);
+  const holds = await dragged('nobody is shaken off');
+  only(holds.failed, JERK);
+  assert.match(holds.failed[0].detail, /it stands on it all the same/);
+  // Falling is not being thrown, and still being on it is not going along with it.
+  const falls = await dragged('a quick drag takes the place from under them');
+  only(falls.failed, JERK);
+  assert.match(falls.failed[0].detail, /it went off it and was not thrown/);
+  const late = await dragged('they come along only once the window is let go');
+  only(late.failed, DRAG);
+  assert.match(late.failed[0].detail, /goes along while the window is in the hand: after 3 s it is at x \d+, /);
+  only((await dragged('any drag throws them off')).failed, DRAG);
+  for (const why of ['a title bar can not be taken', 'the pointer can not be moved']) {
+    const r = await dragged(why);
+    only(r.failed);
+    only(r.open, DRAG, JERK);
+  }
+  assert.equal((await dragged([], 'macOS')).one(DRAG), undefined);
+});
+test("how close they stand to a window and to Windows' taskbar is measured at each scale, and a gap fails", async () => {
+  const CLOSE = 'no more than a pixel below its feet', HIDES = 'a taskbar that hides itself', bar = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['taskbar'], system });
+  const good = await bar([]);
+  only(good.failed); only(good.open);
+  assert.match(good.one(CLOSE).detail, /^100 %: 0 px above the window, 0 px above the taskbar; 125 %: .*; 150 %: .*; 175 %: 0 px above the window, 0 px above the taskbar$/);
+  // One that was asked for and didn't come is no pass, and is named. A gap that was seen before that stays a failure.
+  const two = await bar('only two larger scales');
+  only(two.failed);
+  only(two.open, CLOSE);
+  assert.match(two.open[0].detail, /150 %: 0 px above the window, 0 px above the taskbar; 175 %: asked for it, the screen is at 150 %$/);
+  const none = await bar('the scale stays as it is');
+  only(none.failed);
+  only(none.open, CLOSE);
+  assert.match(none.open[0].detail, /^100 %: 0 px [^;]*; 125 %: asked for it, the screen is at 100 %; 150 %: .*; 175 %: .*; nothing was measured at 125 % or more$/);
+  only((await bar(['only two larger scales', 'a gap at a larger scale'])).failed, CLOSE);
+  const wide = await bar('a gap at a larger scale');
+  only(wide.failed, CLOSE);
+  assert.match(wide.failed[0].detail, /^100 %: 0 px .*; 125 %: 2 px above the window, 2 px above the taskbar;/);
+  only((await bar('a gap above the taskbar')).failed, CLOSE, HIDES);
+  const old = await bar('the app misses another scale');
+  only(old.failed, CLOSE);
+  assert.match(old.failed[0].detail, /the app draws for 125 %: after 15 s its overlay is for 100 %/);
+  const refused = await bar('the scale can not be changed');
+  only(refused.open, CLOSE);
+  assert.match(refused.open[0].detail, /; 125 %: made up; 150 %: made up; 175 %: made up; nothing was measured/);
+  only((await bar('the picture can not tell')).open, CLOSE, HIDES);
+  assert.deepEqual((await bar([], 'macOS')).results, []);
+});
+test('a taskbar that hides itself: the floor has to go down with it, and it is a place while it is out', async () => {
+  const HIDES = 'a taskbar that hides itself', bar = wrong => run([].concat(wrong), { only: ['taskbar'], system: 'Windows' });
+  const stays = await bar('the floor stays where the taskbar was');
+  only(stays.failed, HIDES);
+  assert.match(stays.failed[0].detail, /it is on floor, at y 780$/);
+  const none = await bar('a taskbar that comes out is no place');
+  only(none.failed, HIDES);
+  assert.match(none.failed[0].detail, /the world has none/);
+  only((await bar('the taskbar can not be hidden')).open, HIDES);
+  // Windows is asked where it is: one that never comes out is not the app's fault, and one that does is where Windows has it.
+  assert.match((await bar([])).one(HIDES).detail, /^0 px above the bottom of the screen, 0 px above the taskbar; the taskbar's top is at 798 while it hides and at 780 while it shows$/);
+  const inside = await bar('the taskbar does not come out');
+  only(inside.failed);
+  only(inside.open, HIDES);
+  assert.match(inside.open[0].detail, /its top is at 798$/);
+  const above = await bar('its place is above the taskbar that comes out');
+  only(above.failed, HIDES);
+  assert.match(above.failed[0].detail, /^0 px above the bottom of the screen, 3 px above the taskbar;/);
 });
 
 // ---------- what the app is to macOS ----------

@@ -49,14 +49,17 @@ const hostEvents = new Channel();
 globalThis.fromApp = hostEvents.onmessage = event => { if (onHostEvent) onHostEvent(event); else early.push(event); };
 const config = await invoke('attach', { events: hostEvents });
 const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-const report = error => (debug ? debug({ kind: 'error', message: String(error?.stack || error) }) : console.error(error));
+// (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
+// refused, which is no error: `overlay_index` in overlay/mod.rs.)
+const gone = `${config.label} is not an overlay`;
+const report = error => { if (error !== gone) { if (debug) debug({ kind: 'error', message: String(error?.stack || error) }); else console.error(error); } };
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 // For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
 const timing = debug && config.debug.measure ? createTiming() : null;
 if (config.world) timing?.startsWithWorld();
 // The debug log says once a minute how much there is of what the page keeps to draw with (kept.js, only loaded for that).
-const { countCanvases, thrownAway } = debug ? await import('./kept.js') : {}, canvases = countCanvases?.(), garbage = thrownAway?.();
+const { countCanvases, oldestMarker } = debug ? await import('./kept.js') : {}, canvases = countCanvases?.(), marker = oldestMarker?.();
 debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { ...config, world: undefined } });
 
 // The host makes this page's CSS pixels the monitor's device pixels (its webview draws at scale
@@ -503,7 +506,7 @@ if (debug) {
 if (debug) {
   const tell = () => {
     const { made, there, bytes, by } = canvases();
-    debug({ kind: 'kept', counts: { canvases: there, 'canvas bytes': bytes, 'canvases made': made, things: runtime.inspect.props.size }, canvases: by, garbage: Math.round(garbage()) });
+    debug({ kind: 'kept', counts: { canvases: there, 'canvas bytes': bytes, 'canvases made': made, things: runtime.inspect.props.size }, canvases: by, marker: Math.round(marker()) });
   };
   tell();
   setInterval(tell, 60000);

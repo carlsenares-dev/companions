@@ -284,9 +284,10 @@ test('what grows is found, with the numbers', { timeout: 120000 }, async () => {
 test('the report says what the memory of the overlay\'s page is used for, and what that page says it keeps, where somebody told', { timeout: 120000 }, async () => {
   const { ran, day, text } = await live([], { rounds: 6 }), hour = t => t / 3600000;
   assert.ok(!/What the page/.test(text), 'nobody told');
-  // (A settings window's page has parts too, and is not one of those that are always there.)
+  // (A settings window's page has parts too, and is none of the overlay's: neither one that was closed, nor one that is there from the second sample to the end.)
+  for (const { t, processes } of ran.samples.slice(1)) processes.push({ ...processes.find(p => p.key === 'page'), key: 'settings', memory: 300e6 + 40e6 * hour(t), seconds: 1, exact: 1 });
   for (const { t, processes } of ran.samples) for (const p of processes) if (p.kind === 'page') p.parts = p.key === 'page' ? { 'WebKit malloc': 50e6 + 40e6 * hour(t), 'JS JIT': 9e6, stack: 4e5 } : { 'WebKit malloc': 500e6 };
-  const kept = Array.from({ length: 60 }, (_, i) => ({ t: 60000 * i, overlay: 'overlay-0', kind: 'kept', counts: { canvases: 1000 + i, 'canvas bytes': 2e6 }, canvases: { 'small.js': { canvases: 999 + i, bytes: 5e5 }, 'large.js': { canvases: 1, bytes: 15e5 } }, garbage: 30000 * i }));
+  const kept = Array.from({ length: 60 }, (_, i) => ({ t: 60000 * i, overlay: 'overlay-0', kind: 'kept', counts: { canvases: 1000 + i, 'canvas bytes': 2e6 }, canvases: { 'small.js': { canvases: 999 + i, bytes: 5e5 }, 'large.js': { canvases: 1, bytes: 15e5 } }, marker: 30000 * i }));
   const judged = judge({ ...ran, entries: [...ran.entries, ...kept], regulars: day.cast.regulars, system: 'macOS' }), said = report({ title: 'A day', about: [], ...judged, broke: null });
   const table = name => said.split('\n\n').find(part => part.startsWith(`| ${name}`)).split('\n').filter(Boolean).map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
   const memory = table("What the page's memory is used for"), page = table('What the page keeps');
@@ -294,7 +295,7 @@ test('the report says what the memory of the overlay\'s page is used for, and wh
   assert.ok(memory.slice(2).every(([, , jit]) => jit === '9.0 MB'));
   const [first, last] = [memory[2], memory.at(-1)].map(cells => parseFloat(cells[1]));
   assert.ok(first > 50 && first < 60 && last > 85 && last < 90, `from ${first} to ${last} MB`);
-  assert.deepEqual([page[0].slice(1), page[2].slice(1), page.length], [['canvases', 'canvas bytes', 'oldest garbage'], ['1,010', '2.0 MB', '5.0 min'], 2 + 6]);
+  assert.deepEqual([page[0].slice(1), page[2].slice(1), page.length], [['canvases', 'canvas bytes', 'oldest marker not cleaned up'], ['1,010', '2.0 MB', '5.0 min'], 2 + 6]);
   assert.match(said, /^Most of the page's canvases, min \d+–60, by the file that made them: large\.js 1 \(1\.5 MB\), small\.js 1058 \(0\.5 MB\)\.$/m);
 });
 

@@ -480,6 +480,8 @@ Known limits of what is kept:
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
+  On Windows what the shell opens over the screen (Alt+Tab, Task View, Start: `system/shell.rs`) is
+  neither full screen nor a window: companions stay where they are, below it.
   Hiding everyone wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
@@ -670,7 +672,8 @@ smoothed goes to the screen without that.
 **Over hours** the overlay's page on macOS grows for about two hours and then stays (a run of four hours at GitHub, before its events
 came as data: 85 MB after ten minutes, 153 after 130, 151 to 156 from then on); on Windows the same day showed no growth. Little of it
 is what the page keeps. The same day played quickly in a hidden WebKit view on macOS 26, one run each, with the memory of the page's
-process after WebKit had cleaned up: 117 to 120 MB after ten minutes, 160 after 240, and its canvases together below 1 MB all that time.
+process after WebKit had cleaned up: 117 to 120 MB after ten minutes, 160 after 240, and its canvases together, without the one that
+everything is drawn on, below 1 MB all that time.
 When everything of ours was let go after 80 minutes, 134 of 143 MB stayed: WebKit's own, which grew in step with the scripts it
 had compiled. In Chrome the page's JavaScript memory went from 8.4 to 11.4 MB in those hours, most of it compiled scripts too.
 What the app says to the page added 10 to 20 MB as long as each event was a script (`as_data` in `overlay/mod.rs`).
@@ -801,7 +804,8 @@ Besides window tops and the taskbar, companions find places inside apps:
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
   in a browser's pages, the lines a person sees in the page (What is a place in a page, below), read only while that
-  app's window is the one in front. Its spots go when its window goes behind another, and while it scrolls; they
+  app's window is the one in front. (On Windows it stays that while a bubble of its own, the taskbar, Start or Alt+Tab has the
+  focus: `system/shell.rs`.) Its spots go when its window goes behind another, and while it scrolls; they
   come back once it holds still (a chat showing a new message at its bottom only jumps: its
   spots stay and follow a moment later). A list reports its whole length (only what shows is read), and nobody reaches
   above the page's top (what an app shows above its page, its own menu bar, isn't read). Gaps between a chat's
@@ -1587,13 +1591,15 @@ Environment variables, all off by default:
   that would cost more than what is measured. Without the switch nothing is timed.
   With `log` each page also says once a minute what it keeps to draw with (`app/kept.js`), as `{"kind":"kept"}`: how many
   canvases there are, their bytes (four a pixel), how many it has made since it began and how many things are on the
-  screen (`counts`), which files made the canvases that are there (`canvases`), and how old the oldest thing is that the
-  page has thrown away and the browser still has (`garbage`, in ms). That counts as used memory: while it grows older, memory
-  can go up without anything being kept; it is 0 again once the browser has gone through all of its memory.
+  screen (`counts`), and which files made the canvases that are there (`canvases`; `page` is the one everything is drawn on).
+  Three of the engine's own aren't in it, made before the counting begins; each is as large as the last thing drawn with it.
+  `marker` is the age of a marker, in ms: each of these lines throws one small object away, and this is how long ago
+  the oldest was thrown away that the browser hasn't cleaned up yet. 0 says that all of them are cleaned up, not that nothing
+  else waits for it, nor that memory was given back.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way; for one a person made also its name and
+  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`); for one a person made also its name and
   its looks (a checksum of its drawing and colors). At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
@@ -1678,7 +1684,11 @@ near its top, under a window that covers it and in full screen, that Show me mak
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
 long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
 window has a process of its own, that process has to end within 30 seconds after the window is closed,
-and the check says how much memory it had. It judges positions, never pixels.
+and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed once, and
+after a minute five times more: each of these may leave 5 MB at most, two minutes later. There somebody also has a window by its
+title bar, with the real pointer: an ordinary drag takes whoever stands on it along and throws nobody off, one jerked to and fro throws them off (by
+the log: one that only falls, as its place went, wasn't thrown). It judges positions, never pixels, but
+for the part `taskbar`.
 
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
@@ -1755,6 +1765,12 @@ The part `dock`, on macOS only, is about what the app is to macOS (A menu bar ap
 In every one of these looks the companions' own window has to be on the screen, where the app put it (the log says which it is: `native`
 of the overlay). The Dock is read and pressed through accessibility, which needs the same permission as the pointer below; without it, or
 where the Dock isn't in English, those checks are not tested. An icon or a Quit that is missing there is a failure.
+
+The part `taskbar`, on Windows only, measures in a picture of the screen how many rows of pixels are between a companion's feet and what it
+stands on, a window and the taskbar: one at most, at 100, 125, 150 and 175 % (`live/picture.mjs`,
+`rowsUnder`; the pictures are kept). A scale that Windows doesn't show makes it "not tested", with its name. Then the taskbar hides itself: the floor has to be the bottom of the screen, and the taskbar a place that
+carries whoever is there while the pointer at the screen's edge keeps it out, right on its edge as Windows itself has it. Both are settings of the whole computer, so they are changed
+only on one that GitHub lends out, and back again.
 
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
 somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
@@ -2166,6 +2182,12 @@ is still and in one that keeps changing, which may cost twice as much at most.
 On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
 panel opens and closes by itself, and once more with the panel over it from the start (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
 window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
+Two more are in that file. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
+widgets and the snap layouts over a browser's window and prints each window that comes, with its class: none may count as a window or as full screen
+(`src-tauri/src/system/shell.rs`), and the browser stays the one in front. `live_a_browser_in_full_screen_and_out_of_it` maximizes Chrome and Edge, takes
+them to full screen and back, and prints how many places are on their bars and in the page each time. Each of the two that is installed has to
+have places on both, in full screen only in the page, and just its own monitor in full screen (`src-tauri/src/system/f11.rs`); a step that isn't
+over after a minute and a half ends the test with its name.
 
 ## Layout
 

@@ -6,12 +6,14 @@
 // WebKit "makeSheet@tauri://…/x.js:3:9". The first line is this file's own.
 export const askedBy = stack => String(stack).match(/[^/\s]+\.js(?=:\d+:\d+)/g)?.find(file => file !== 'kept.js') ?? 'unknown';
 
-// Counts the canvases that `doc` makes from now on, for as long as each of them is there: a canvas that nobody holds any more counts
-// until the browser has cleaned it up, as its memory does. `bytes`: four for each pixel. What the browser needs besides isn't in it.
-// `by`: the same for each file that made some that are there, those with the most bytes first.
+// Counts the canvases that are in `doc` (the stage: `page`, for no file asked for it) and those it makes from now on, for as long as
+// each of them is there: a canvas that nobody holds any more counts until the browser has cleaned it up, as its memory does. `bytes`:
+// four for each pixel. What the browser needs besides isn't in it. `by`: the same for each file that made some that are there, those
+// with the most bytes first. Not counted are those that were made before and aren't in `doc`: the few the engine draws one thing at a
+// time into (`off` and `spareLimb` in companion.js, `spare` in stage.js), each as large as the last thing it was used for.
 export function countCanvases(doc = document) {
-  const make = doc.createElement, all = new Map();             // (all: a canvas, held weakly → who asked for it)
-  let made = 0;
+  const make = doc.createElement, all = new Map([...doc.querySelectorAll('canvas')].map(el => [new WeakRef(el), 'page']));   // (all: a canvas, held weakly → who asked for it)
+  let made = all.size;
   doc.createElement = function (tag, ...more) {
     const el = make.call(this, tag, ...more);
     if (String(tag).toLowerCase() === 'canvas') { made++; all.set(new WeakRef(el), askedBy(new Error().stack)); }
@@ -30,10 +32,11 @@ export function countCanvases(doc = document) {
   };
 }
 
-// How old the oldest thing is that the page has thrown away and the browser still has, in ms: what is thrown away counts as used
-// memory until then. Each call throws one small object away, held until the next call: by then the browser takes it for one that
-// stays, and only finds it when it goes through all of its memory, which it does seldom. So right after that it is 0.
-export function thrownAway(now = () => performance.now()) {
+// How long ago the oldest marker was thrown away that the browser hasn't cleaned up yet, in ms. Each call throws one marker away, a
+// small object held until the next call: by then the browser takes it for one that stays, and usually finds it only when it goes
+// through all of its memory, which it does seldom. 0: it has cleaned up all of the markers. That says nothing about anything else the
+// page threw away, nor whether the browser gave memory back.
+export function oldestMarker(now = () => performance.now()) {
   const waiting = [];
   let held = {};
   return () => {
