@@ -93,7 +93,7 @@ test('a skin that is colored in the settings window is kept, however it closes',
   assert.deepEqual(wrong(), []);
   app.fail.made_delete = true;
   await does(`hands.click('skin:delete:${key}')`);
-  await settings.until(`hands.one('.look-body .draft-name').textContent.includes(${JSON.stringify(STRINGS['made.no.not-deleted'])})`, 'that it didn’t work');
+  await settings.until(`hands.one('.page .draft .draft-name').textContent.includes(${JSON.stringify(STRINGS['made.no.not-deleted'])})`, 'that it didn’t work');
   assert.ok(kept.files.has(id));
   app.fail.made_delete = 0;
   await does(`hands.click('skin:delete:${key}')`);
