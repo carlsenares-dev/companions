@@ -91,14 +91,14 @@ Ask when you draw, and keep nothing:
 - `place.still(key, make)`: `make()` once, and the same until the page is left (Back brings it again with the page). **Every order that something on the page can change needs
   it** (those on the screen first, new ones first): whoever is switched on stays under the pointer.
 - `does.known`: `isNew(id)`, `isUsed(id)` (was ever on the screen), from `known.js`, which keeps both lists (What is saved, below).
-- `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `density`, `moves`, `dots`).
+- `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `color`, `density`, `moves`, `dots`).
 - `does.has`: what this host has, see below.
 
 ## What is saved, and when
 
 **Whoever only looks around leaves nothing behind:** opening the menu, going through its pages, searching and trying on save nothing, because
 a website promises its visitors that. What somebody chooses is saved at once, by the runtime. The menu itself keeps, through
-`runtime.setPreference`: `panel.theme`, `panel.density`, `panel.moves` and `panel.dots` (how it looks, each when it's chosen), `panel.known`
+`runtime.setPreference`: `panel.theme`, `panel.color`, `panel.density`, `panel.moves` and `panel.dots` (how it looks, each when it's chosen), `panel.known`
 (the companions that aren't new any more) and `panel.used` (those that were ever on the screen).
 
 Those last two are lists nobody asked for, so they are written along with the first change that Undo knows, as they are by then, and follow
@@ -235,8 +235,12 @@ and the same whenever the same is set, or Undo takes it for a newer choice.
 ## Styles, texts, checks
 
 - **Styles:** in `css/<page>.js`, each selector begins with `&` (the menu's own part). No color, type size, corner or time: they are values
-  of `css/look.js` (`var(--ink)`), and a new one goes there, light and dark. `margin-inline-start`, not `margin-left`. A smaller window is
+  of `css/look.js` (`var(--ink)`), and a new one goes there. `margin-inline-start`, not `margin-left`. A smaller window is
   `@container menu (width < 900px)`, a narrow one `(width < 700px)`.
+- **Five colors, each light and dark** (Settings, Color): ten lists in `COLORS` in `css/look.js`, all with the same names and every value written
+  out. A new value goes into all ten and into `FORCED`; what stands on another ground than before goes into `READ` or `SEEN` in
+  `tools/menu-css.test.mjs`, which measures all ten. A new color is two more lists, its name in `LOOK` in `ui/theme.js` and in
+  `texts/settings.js`. What is set, chosen or lit is filled with `--set`, and what stands on it is `--set-ink`.
 - **It's drawn from whole pixels, two of the screen's wide:** no round corner, and nothing but the quiet lines between rows is thinner. What has a ground of its
   own (a button, a field, a tile, a note) is a plate, its corners taken off in two steps. Its class is in `PLATES` in `css/look.js`, and its
   page says only the colors: `--fill` (the ground), `--frame` (its outermost pixels: `var(--ring)` for what is chosen), `--under` (a button's
@@ -245,8 +249,9 @@ and the same whenever the same is set, or Undo takes it for a newer choice.
   `clip-path` would cut it, so only pictures have one.
 - **Icons** are maps of 8 × 8 pixels in `icons.js` (6 × 6 for the small ones) and stand at 16 or 12 pixels, or twice that. While this menu is
   open the parts it shares with others draw them, too (`drawIcons` in `ui/dom.js`).
-- **The faint squares** (`--stage-squares`) are only behind the big picture, once: the place draws them until the picture lives, then the
-  picture does (`maker/scene.css`), and not under a move that brings a sky. The name on it is as large as fits: `page.js` gives the number of
+- **The clouds** (`--clouds`, in `--cloud`) are only behind the big picture: the place draws them until the picture lives, then the
+  picture does, in the same places (`maker/scene.css`), and not under a move that brings a sky. The picture's frame is a page of its own: it gets
+  the colors named in `TOKENS` in `picture.js`, again whenever they are other ones. The name on it is as large as fits: `page.js` gives the number of
   its letters (`--long`), and `--halo` keeps it readable over whatever plays.
 - **Texts:** in `texts/<page>.js`, each key begins with the page's name (`'looks.none'`), and `t('looks.none')` gives it. A sentence that
   `ui/strings.js` or another page has already is used from there. `tools/menu-css.test.mjs` holds all of that and the styles.

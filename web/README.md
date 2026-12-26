@@ -384,7 +384,7 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
 
   (A few wide ones need up to 5 more for the two smaller sizes.)
 - `heap: false` leaves out the little snow, for a page that has drawn a hill there itself. `heap: { top, edge, body, front }` gives it colors of yours,
-  any of the four: its upper layer, the line along the top, what is below, and the drift in front. With `lies: true` among them the hill doesn't come up softly but lies there whole
+  any of the four: where the light falls, the line along the top, what is below that, and what is far down. With `lies: true` among them the hill doesn't come up softly but lies there whole
   from the first picture, for a page that has drawn [the same hill](#the-hill-of-a-snowman) until then.
 - The promise is `true` once it stands there, whole. It is `false`, and nothing of it stays, when there is no room, when one of the two isn't on the page, is napping,
   in the visitor's hand or in a duel, when one is called away or picked up before the head is on (after that it is finished all the same), when the place goes away, after `destroy()`, or while there is one already.
@@ -402,16 +402,15 @@ The first one loads its code (50.2 kB gzip); a page that never asks loads nothin
 
 #### The hill of a snowman
 
-To draw it yourself: its middle is at `x`, its foot on the edge they stand on. It is made of half squares (2 CSS pixels at size 4), in columns that begin at `x`. A column whose middle is
-`d` squares from `x` is `h(d)` squares high, to the nearest half:
+To draw it yourself: its middle is at `x`, its foot on the edge they stand on. It is one smooth line with a soft edge. `d` squares beside `x` (a square is 4 CSS pixels at size 4) it is `h(d)` squares high:
 
 ```js
 const h = d => (Math.abs(d) < wide / 2 ? high * Math.min(1, 1.06 * Math.cos(d / wide * Math.PI) ** 2) : 0);
 ```
 
-`'big'` is 104 `wide` and 8 `high`, `'small'` 96 and 7, `'tiny'` 60 and 4. (Where the edge ends sooner on one side, half of `wide` is there a square less than it reaches.) From the top down
-the first `1.2 + 0.6 * h(d) + 0.4 * (h(d + 5) - h(d - 5))` half squares have the color `top`, at least one and all but the lowest, the very first of them in columns of more than two `edge`; the rest is `body`.
-With `edge` like `top` that is the hill to within half a square here and there. Say the `size` when you ask, load the file before (`Companions.snowman(false)`), and leave yours there for
+`'big'` is 104 `wide` and 8 `high`, `'small'` 96 and 7, `'tiny'` 60 and 4. (Where the edge ends sooner on one side, half of `wide` is there a square less than it reaches.) Its very edge has the color `edge`,
+which goes over into `top` within the first 0.7 squares. The light goes `0.6 + 0.3 * h(d) + 0.2 * (h(d + 5) - h(d - 5))` squares deep, but at least half a square and at most 0.55 of what lies there. From the top down to there `top` gets a little of `body`,
+below that it is more and more `body`, and far down more and more `front`. With `edge` like `top` that is the hill to within half a square. Say the `size` when you ask, load the file before (`Companions.snowman(false)`), and leave yours there for
 some 50 ms after you have asked: ours is drawn right over it. (After a try that came to nothing, wait for `Companions.snowman(false)` first.)
 
 ## Page hints
@@ -770,11 +769,13 @@ What only the parts use (`engine/plans.js` for player skins, the menu's pictures
 which modules the script holds without them.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 121 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
-the limit after reviewing the size and documenting new headroom here. The designs already weigh
+the limit after reviewing the size and documenting new headroom here. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
+same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
+left out: `LEFT_OUT` in `build.mjs`.) The designs already weigh
 more than the main script; loading them by group is the next step if menu loading becomes slow.
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.

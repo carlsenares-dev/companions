@@ -62,6 +62,7 @@ class PointContext {
   measureText(text) { return { width: 6 * String(text).length }; }
   fillText() {}
   getImageData(x, y, w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) }; }
+  createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
   putImageData() {}
   isContextLost() { return false; }
   colorAt(x, y) { return topOf(this.all, x, y); }
