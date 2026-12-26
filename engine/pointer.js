@@ -43,7 +43,7 @@ const AGAIN = [90, 200];         // seconds between plays at normal activity (th
 
 // ---------- where the pointer is ----------
 const pt = { x: 0, y: 0, here: false, hover: false, pressed: false, seen: false,
-  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity };
+  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity, pressAt: -Infinity, handAt: -Infinity };
 const trail = [];                // { t, x, y }, oldest first: the last HISTORY ms, and where it was before that
 
 // Every input signal the runtime hears: `move` (with `pointerType` and `pressed` when the host
@@ -55,6 +55,7 @@ export function pointerInput(e, now = clockNow()) {
     case 'move': {
       // (Less than a pixel: they round its place each in their own way. A hand that goes on that slowly adds up.)
       const pressed = !!e.pressed, again = pt.seen && pressed === pt.pressed && Math.hypot(e.x - pt.x, e.y - pt.y) < 1;
+      if (pressed && !pt.pressed) pt.pressAt = now;
       Object.assign(pt, { seen: true, hover: e.pointerType !== 'touch', pressed });
       if (pressed) pt.busyAt = pt.heldAt = now;            // dragging something
       if (again && pt.here) return pressed;
@@ -67,9 +68,9 @@ export function pointerInput(e, now = clockNow()) {
       break;
     }
     case 'out': pt.here = false; pt.pressed = false; trail.length = 0; break;
-    case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = now; break;
-    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = now; break;
-    case 'activity': pt.busyAt = pt.heldAt = now; break;     // (a press on something else, too)
+    case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = pt.pressAt = pt.handAt = now; break;
+    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = pt.handAt = now; break;
+    case 'activity': pt.busyAt = pt.heldAt = now; if (!e.wheel) pt.pressAt = pt.handAt = now; break;     // (a press on something else, too)
     case 'key': pt.busyAt = now; break;
     default: break;
   }
@@ -77,7 +78,7 @@ export function pointerInput(e, now = clockNow()) {
 }
 // Forgets it all (a runtime going away, or the gallery starting a recording).
 export function resetPointer() {
-  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity });
+  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity, pressAt: -Infinity, handAt: -Infinity });
   trail.length = 0;
 }
 
@@ -120,6 +121,10 @@ export const travelled = (ms, now = clockNow()) => (pt.here ? way(now - ms) : 0)
 // The person is working with it: typing, clicking, scrolling or dragging just now, or it just
 // moved with purpose.
 export const working = (now = clockNow()) => pt.pressed || now - pt.busyAt < BUSY_AFTER || now - pt.hurryAt < PURPOSE_AFTER;
+// Their hand alone, on whatever it presses, a thing of ours too (runtime/work.js leaves those out): when it last began to press,
+// and for how long it has let go by now (0 while it holds something).
+export const pressBegan = () => pt.pressAt;
+export const sincePress = (now = clockNow()) => (pt.pressed ? 0 : now - pt.handAt);
 // It could be played with now: a pointer that hovers, here, and nobody working with it.
 export const calm = (now = clockNow()) => pt.here && pt.hover && !working(now);
 // How long it has rested where it is (0 while it moves or isn't here).

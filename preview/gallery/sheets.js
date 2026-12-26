@@ -1323,13 +1323,9 @@ async function snowmanPairSheet(designs) {
   }, { a, b }, 'a');
   return sheet;
 }
-// One of the person's own: balls set on one another, with a hand that does it.
-async function snowmanOwnSheet(designs) {
-  const S = 3, w = 92, h = 74, cols = 9, desk = { ...SNOWY, S, w: 260, h: 240, floor: 234, ground: true, ball: true, sparks: true }, { stack, ball: { sits } } = SNOW_WEATHER, x = 150, up = units => desk.floor - units;
-  const rows = ['Set on it', 'Looks', 'A third', 'Its head\ntaken off', 'Too far\nbeside', 'Bit has a\nhat for it', 'Any size', 'It melts'];
-  const sheet = makeSheet({ file: 'weather-snowman-own.png', group: 'Weather', title: 'A snowman of one\'s own', rows: rows.length, cols, cellW: w * S, cellH: h * S, rowLabels: rows,
-    about: 'A snowball set down in the snow stays there, and another one set on it stays on that. Then it comes to life: two eyes, a carrot, buttons and arms. It looks after the pointer, gets a third ball and a new face on that, and is only balls again without its head. Too far beside, a ball rolls off. Somebody who stands about brings it a hat or a scarf, once.' });
-  const own = () => hooks.weather.snowmen().men.filter(man => man.own), shows = (o, r, c) => inCell(sheet.ctx, sheet.open(r, c), ctx => { ctx.translate(-(x - w / 2) * S, -(desk.h - h) * S); o.show(ctx); });
+// A hand that sets balls on one another at x on such a desk (the floor is at `floor`).
+function stacking(desk, x) {
+  const { S } = desk, { stack, ball: { sits } } = SNOW_WEATHER, up = units => desk.floor - units, own = () => hooks.weather.snowmen().men.filter(man => man.own);
   // One of `r` units out of the hill nearest to there, held at (at, high).
   async function takes(o, r, at, high) {
     const hill = o.hills().sort((a, b) => Math.abs(b.x - x) - Math.abs(a.x - x))[0];
@@ -1348,7 +1344,18 @@ async function snowmanOwnSheet(designs) {
     for (const r of rs.slice(1)) { await takes(o, r, x + 20, up(70)); await setsOn(o, own()[0], r); o.drop(); await o.play(400, 16); }
     return own()[0];
   }
-  const scene = (r, does, standing = []) => snowScene(designs, `snowman-own:${rows[r]}`, {}, standing, does, desk), awake = o => o.play(stack.wakes.after + stack.wakes.lasts, 16);
+  // It comes to life.
+  const awake = o => o.play(stack.wakes.after + stack.wakes.lasts, 16);
+  return { own, takes, over, setsOn, begins, awake };
+}
+// One of the person's own: balls set on one another, with a hand that does it.
+async function snowmanOwnSheet(designs) {
+  const S = 3, w = 92, h = 74, cols = 9, desk = { ...SNOWY, S, w: 260, h: 240, floor: 234, ground: true, ball: true, sparks: true }, x = 150, up = units => desk.floor - units;
+  const rows = ['Set on it', 'Looks', 'A third', 'Its head\ntaken off', 'Too far\nbeside', 'Bit has a\nhat for it', 'Any size', 'It melts'];
+  const sheet = makeSheet({ file: 'weather-snowman-own.png', group: 'Weather', title: 'A snowman of one\'s own', rows: rows.length, cols, cellW: w * S, cellH: h * S, rowLabels: rows,
+    about: 'A snowball set down in the snow stays there, and another one set on it stays on that. Then it comes to life: two eyes, a carrot, buttons and arms. It looks after the pointer, gets a third ball and a new face on that, and is only balls again without its head. Too far beside, a ball rolls off. Somebody who stands about brings it a hat or a scarf, once.' });
+  const { own, takes, over, setsOn, begins, awake } = stacking(desk, x), shows = (o, r, c) => inCell(sheet.ctx, sheet.open(r, c), ctx => { ctx.translate(-(x - w / 2) * S, -(desk.h - h) * S); o.show(ctx); });
+  const scene = (r, does, standing = []) => snowScene(designs, `snowman-own:${rows[r]}`, {}, standing, does, desk);
   await scene(0, async o => {
     const man = await begins(o, [11]);
     await takes(o, 8, x + 26, up(64)); shows(o, 0, 0);
@@ -1399,6 +1406,38 @@ async function snowmanOwnSheet(designs) {
     while (own().length) await o.pass(20 * 1000);
     shows(o, 7, 8);
   });
+  return sheet;
+}
+// Somebody keeps it company (engine/weather/company.js, moments.js), and builds a tiny one beside it (parents.js): what, how a row says it, and who.
+const COMPANY = [['greets', 'greets it'], ['hugs', 'hugs it'], ['sits', 'sits down\nbeside it'], ['dances', 'dances']].flatMap(([what, does]) => ['clawd', 'dog', 'jellyfish'].map(id => [what, does, id])).concat(['bit', 'dog', 'snail'].map(id => ['child', 'builds a\ntiny one', id]));
+async function snowmanCompanySheet(designs) {
+  const S = 3, w = 92, h = 62, cols = 12, desk = { ...SNOWY, S, w: 260, h: 240, floor: 234, ground: true, ball: true, sparks: true }, { company, building: { beside } } = SNOW_WEATHER, x = 150, { begins, awake } = stacking(desk, x);
+  const sheet = makeSheet({ file: 'weather-snowman-company.png', group: 'Weather', title: 'Company for a snowman of one\'s own', rows: COMPANY.length, cols, cellW: w * S, cellH: h * S, rowLabels: COMPANY.map(([, does, id]) => `${designs[id].name}\n${does}`),
+    about: 'Now and then somebody keeps a snowman company. It stops beside it and waves or nods, and the snowman winks and looks after it. It hugs it and has snow on its front. It sits down and looks where the snowman looks. Or it dances, and the hat hops along. Two of three snowmen that somebody has stacked also get a tiny one beside them, built by whoever is free.' });
+  const shows = (o, r, c, from) => { const cell = sheet.open(r, c); inCell(sheet.ctx, cell, ctx => { ctx.translate(-(x - w * 0.58) * S, -(desk.h - h) * S); o.show(ctx); }); drawText(sheet.ctx, `${((o.now() - from) / 1000).toFixed(1)}s`, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
+  const names = ['greets', 'hugs', 'sits', 'dances'], often = names.map(name => company[name].often), { every } = company, { share, after } = beside.own;
+  // Only that one is ever due, and at once.
+  const only = what => { Object.assign(beside.own, { share: 1, after: [0, 0] }); company.every = [1, 1]; for (const name of names) company[name].often = name === what ? 1 : 0; };
+  const asEver = () => { Object.assign(beside.own, { share, after }); company.every = every; names.forEach((name, i) => { company[name].often = often[i]; }); };
+  for (const [r, [what, , id]] of COMPANY.entries()) {
+    // Once to see how long it takes, and again for the pictures.
+    let whole = null;
+    only(what);
+    for (const shown of [false, true]) await snowScene(designs, `snowman-company:${what}:${id}`, {}, [[id, 'floor', x - 42]], async o => {
+      const man = await begins(o, [10, 8, 6]); await awake(o);
+      await o.moves(x + 75, desk.floor - 120, 100);
+      man.gets = { what: 'top', color: '#D2483E', at: null }; man.has.add('hat');
+      await o.play(3600);
+      const me = o.stands(id);
+      let script = null, over = false;
+      for (let k = 0; !script; k++) { if (k > 400) throw new Error(`${id} never ${what} it`); script = what === 'child' ? hooks.weather.builds(me, null) : hooks.weather.company().turn?.me === me ? hooks.weather.notice(me) : null; if (!script) await o.play(16, 16); }
+      o.plays(me, async g => { await script(g); over = true; });
+      const from = o.now();
+      if (!shown) { while (!over) { if (o.now() - from > LONGEST) throw new Error(`${id} never ends`); await o.play(16, 16); } whole = o.now() - from; return; }
+      for (let c = 0; c < cols; c++) { while (o.now() - from < whole * c / (cols - 1)) await o.play(16, 16); shows(o, r, c, from); }
+    }, desk);
+  }
+  asEver();
   return sheet;
 }
 // What some do in it that only they do ("weather" in their moves): where it lies as after a shower, and without any, as a Show me plays it there. [about, width of a picture, from where]
@@ -1576,7 +1615,7 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
   // (Who stands on a window that isn't there isn't there either.)
   const who = standing.map(([id, on, dx, size = 0]) => { const me = makeCompanion(designs[id], S); me.size = size; me.s = scaleOf(me); return { me, on, dx }; }), walking = new Set();
   const here = () => who.filter(({ on }) => on === 'floor' || o.windows[on]).map(({ me, on, dx }) => { if (!walking.has(me)) { const [l, t] = o.windows[on] ?? [0, floor]; me.x = Math.round((l + dx) * S); me.y = t * S; } return me; });
-  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; },
+  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, dances: () => ({ dance, BPM }), report: e => { throw e; },
     ...(desk.ball && { things: { add: thing => { hand.things.set(thing.id, thing); }, remove: thing => { hand.things.delete(thing.id); }, open: () => false, lets() {} }, hittable: () => 'yes', hintDue: () => true, resting: () => Infinity,
       // (One on its way stands there then.)
       strike(me, { start }) { if (!me.anchor && me.along) arrive(me, { ledge: me.along, dx: me.x - me.along.geom().x1, rest: 'stand' }); plays(me, g => start(g, { anchor: me.anchor, inAir: !me.anchor })); return true; } }) });
@@ -3803,7 +3842,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };

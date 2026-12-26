@@ -453,7 +453,7 @@ export async function dance(g, P, endBeat = Infinity, only = null) {
   const roomy = !!(geo && a.dx !== undefined && a.dx > 6 * me.s && geo.x2 - geo.x1 - a.dx > 6 * me.s);
   const st = { on: null, off: 0 };
   const light = { kind: 'partyLight', owner: me, of: me, party: P, hue: Math.floor(rand(0, PARTY_COLORS.length)) };
-  props.add(light);
+  if (!P.plain) props.add(light);                            // (no lights where there is no party: beside a snowman)
   // A slowpoke dances in slow motion: its moves go on a beat of its own, that much slower
   // ("danceTempo" in its moves: the sloth's), the host's lights and notes still on the music's.
   const tempo = me.design.moves?.danceTempo ?? 1;

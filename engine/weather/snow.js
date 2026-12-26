@@ -222,7 +222,7 @@ export const SNOW_WEATHER = {
   // try the nearest few (`tries`), and ask so many friends (`asks`). Two stand `apart`: at least, best and at most so many of their pixels; for a snowman `ends` units or more from
   // the end of the edge, and all of them `room` units or more from anybody else. For a snowman whoever is free steps `aside`, all within `clears` units (each of
   // them makes a place so many units worse; that there is only room for an`other` size of it than the one they'd like best, so many), and the two wait for that until `waits`, looking every `looks`. When there was no place for one anywhere, nobody looks for one again before `later`. Nobody goes to where the pointer is within `keeps` units of them, `tall` as they are, or `beside` for the one that brings it a snowball: best `from` so far away.
-  up: { after: 8 * SECOND, slowest: 4, eager: 3, every: 6, tries: 8, asks: 3, apart: [34, 56, 90], ends: 50, room: 20, aside: 30, clears: 28, waits: 6 * SECOND, later: 15 * SECOND, other: 120, looks: 300, keeps: 30, tall: 22, beside: 16, from: 36 },
+  up: { after: 8 * SECOND, slowest: 4, eager: 3, every: 6, tries: 8, asks: 3, apart: [34, 56, 90], ends: 50, room: 20, aside: 30, hides: 120, clears: 28, waits: 6 * SECOND, later: 15 * SECOND, other: 120, looks: 300, keeps: 30, tall: 22, beside: 16, from: 36 },
 
   // A snowball fight (fight.js). `hits` of the throws hit, but a third miss in a row is none, and at the latest the one throw of `most` that has to hits so that somebody loses. After
   // `quick` throws or fewer the loser wants the `last` word so often. Times: they look at each other as it `begins`; each throw is done at its own `pace` (1: as written here), leaning
@@ -370,6 +370,7 @@ export const SNOW_WEATHER = {
   // kind. It stands `clear` units or more from the end of the edge, with `high` of its pixels free above that. The first ball is rolled over `way` units, about as many as somebody `likes`, the others of the same builder over
   // `short` ones (that is for the head, a larger one goes further), through snow that is `deep` units deep on average (little balls need little of it), and in the end they stand `back` of the snowman's pixels from its middle.
   // Every second big one gets a tiny one `beside` it, `gap` of its pixels from it, when it has `stood` there whole for so long (at least and at most): on an edge of `edge` units or more, that share of which stays `free` then.
+  // So does one of the person's `own` (parents.js), but only that `share` of them, when it has been awake for so long (`after`, at least and at most) and the person's hand off everything for `hand`. Nothing else begins by itself within `again` of that.
   // How long each of their movements takes (ms), lengths in their own pixels, turns in radians. They `greet`. One `scoops` snow together, bent down by `bends`, so many times. It pushes its
   // ball for `pushes` (the shortest way, the longest), fast at first and ever slower (`slows`: 1 would be evenly), leaning into it more and more (`leans`, from and to), a step every `steps`;
   // with a last `heave` it is there. It pats it so many times (`pats`), each in `pat`. Lifting: it `crouches`, has it up in `lifts`, a little too far back, and `wobbles` under it,
@@ -389,11 +390,26 @@ export const SNOW_WEATHER = {
       small: { often: 0.25, high: 28, clear: 12, way: [14, 26], likes: 18, short: 8, deep: 1.5, back: 13 },
       tiny: { often: 0.3, high: 16, clear: 7, way: [6, 11], likes: 8, short: 5, deep: 1, back: 8 },
     },
-    beside: { gap: 2, stood: [2 * MINUTE, 3 * MINUTE], edge: 150, free: 0.5 },
+    beside: { gap: 2, stood: [2 * MINUTE, 3 * MINUTE], edge: 150, free: 0.5, own: { share: 2 / 3, after: [40 * SECOND, 90 * SECOND], hand: 3.5 * SECOND } },
     greets: 320, scoops: 2, bends: 0.2, pushes: [1200, 1800], slows: 1.8, leans: [0.07, 0.2], steps: 95, heave: 250, pats: 2, pat: 190,
     crouches: 140, lifts: 380, wobbles: 600, sways: 2, carries: 38, hops: 200, hands: 180, lands: 160, off: 2, oh: 280,
     digs: 2, comes: 220, shows: 90, puts: 320, jumps: 15, pokes: 170, backs: 400, looks: 420, blinks: 110, shoves: 7, shove: 460, bows: 5, lets: 340, tails: 12,
     reaches: 8, tries: 300, shake: 320, slips: 170, breath: 300, reels: 4, light: 0.65, down: 380, bow: 160, strokes: 2, stroke: 260,
+  },
+
+  // One of them keeps a snowman company for a moment (company.js): one at a time on a page, the next so long after the last one began (`every`, from and to, times the page's Activity), when somebody can come then; whoever it is sets out within `waits`, or
+  // nobody does. Of the person's own one is as good as sure of its turn, one of theirs so many times less likely (`own`), and one that has stood there for `long` only `later` as likely; what is left of a turn passes. They come along the edge from within `near` units, with nobody in the way who is no further than
+  // `high` units above or below it. While the person works, or hasn't been still for `free` yet, nobody does so within `keeps` units of the pointer, and never does one begin within `clear` of it. Whoever is in the way of their hand goes `aside`, so many units from it.
+  // How often each moment comes, with lengths in body pixels (`gap` between them, `back` for the step away) and turns in radians. Each first looks for `sees` milliseconds.
+  // One greets it with so many `waves`, each a `wave` long, or `nods`, bowing by `bows`; after a moment the snowman `answers`, its hat up by `hop`, and it `stays` before it goes on, and `looks` back. One that hugs it leans on it by up to `leans`,
+  // comes that close within `comes`, `holds` it, pressing it once more (`gives`), with a heart of that `size` that `rises`, and `lets` go; it `backs` away with a ball's worth of `snow` on it, `looks` down at that and `shakes` it off. One that sits there `settles`, sees what the snowman sees for a few `views`,
+  // each so long, `far` units away, so much `after` that one, and `smiles`. A dance has so many `beats`; it takes `steps` to the side, turned by up to `leans`.
+  company: {
+    every: [45 * SECOND, 120 * SECOND], waits: 4 * SECOND, own: 3, long: 5 * MINUTE, later: 0.5, near: 130, high: 20, back: 7, keeps: 30, free: 3.5 * SECOND, clear: 6, aside: 12, sees: 380,
+    greets: { often: 3, gap: 4, waves: 3, wave: 330, nods: 2, nod: 460, bows: 0.2, answers: 650, hop: 2.4, stays: 420, looks: 700 },
+    hugs: { often: 3, back: 6, leans: 0.15, comes: 480, holds: 1900, gives: 0.22, size: 2, rises: 6, lets: 380, snow: 5, backs: 460, looks: 520, shakes: 560, stays: 500 },
+    sits: { often: 2, gap: 1, settles: 520, views: [2.6 * SECOND, 4 * SECOND], far: 60, after: 420, smiles: 650, backs: 460 },
+    dances: { often: 2, gap: 6, beats: 16, hop: 1.6, steps: 3, leans: 0.14, stays: 500 },
   },
 
   // Snow on a companion that keeps still while it snows (caps.js). `rows`: after how long there the first row of it comes, the second and, asleep, the third; each

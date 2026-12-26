@@ -89,9 +89,9 @@ export async function guardians(gA, gB) {
     sun = sunProp(me, mid().x, mid().y - 4 * me.s);
     await animate(1100, gA, t => {
       const m = mid(), k = easeOut(t);
-      Object.assign(sun, { x: m.x, y: lerp(m.y - 4 * me.s, m.y - 22 * me.s, k), alpha: Math.min(1, t * 2), k });
+      Object.assign(sun, { x: m.x, y: lerp(m.y - 4 * me.s, m.y - 20 * me.s, k), alpha: Math.min(1, t * 2), k });
     });
-    glints(me.x, me.y - 7 * me.s, me.s, 3, 4);
+    glints(me.x, me.y - 6 * me.s, me.s, 3, 4);
     glints(cat.x, cat.y - 8 * cat.s, cat.s, 3, 4);
     // They bask in it a moment, eyes shut.
     p.eyes = 'closed'; cp.eyes = 'closed';
