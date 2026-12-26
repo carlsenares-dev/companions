@@ -40,9 +40,7 @@
 // how quick its attacks are in a duel ("tempo": 0.6 takes 0.6 of the time) and
 // its "ultra": an ability that beats the other at once, and now and then everyone watching too (unleash). It can finish a
 // duel or be a last stand. When a god with an ultra meets an ordinary opponent, the duel picks a favored fighter using the
-// opponent's "daring". Only the god can use an ultra then, as a last stand. Two gods whose ultras can meet (gods) fight as
-// equals: once, before it's decided, both let theirs loose at the same time, and these crash into each other (clashOfGods). Then the one
-// with more hits left has won, and the other goes down on one knee. How heavy a fighter is and whether it flies tell
+// opponent's "daring". Only the god can use an ultra then, as a last stand. How heavy a fighter is and whether it flies tell
 // the rest: how quick it is, how far it's thrown, how it gets out of the way.
 //
 // Evil: its eyes glow red (or as its design says) and it goes after
@@ -115,7 +113,6 @@ YWY
 const SPARK = ['#FFFFFF', '#FFF3A0', '#FFD84A'];
 const AIR = ['#FFFFFF', '#DCE3EA'];
 const GOLD = ['#FFE680', '#FFC93C', '#FFF6CF', '#FFFFFF'];
-const NEXT_TO_NOTHING = 0.01;                             // the hits left to a god who would be beaten, until the two ultras have met
 const DUST = ['#E9E2D8', '#D8CFC2'];
 const EVIL_SMOKE = ['#5A1020', '#8E1B2C', '#2B0A14'];
 const CALM = ['#FFFFFF', '#E6DCFF', '#FFE38A'];          // an evil one being itself again
@@ -315,8 +312,8 @@ function landed(D, A, B, S, fresh) {
   if (!first && f.hp <= 0) return;                                       // (it's decided: what still comes flying does nothing any more)
   f.seen = S;
   if (first || fresh) B.tint = litUp(B, !first ? 110 : S.final || f.hp <= (S.power ?? 1) ? 420 : 260);   // (the later ones of a volley: only a flicker)
-  const favored = D.favor?.winner === B, last = !D.favor && !D.gods && !!f.ultra && f.stands && !D.ultra;
-  const power = S.power ?? 1, decides = first && !last && !favored && !D.gods && f.hp > 0 && f.hp <= power;
+  const favored = D.favor?.winner === B, last = !D.favor && !!f.ultra && f.stands && !D.ultra;
+  const power = S.power ?? 1, decides = first && !last && !favored && f.hp > 0 && f.hp <= power;
   if (first || fresh) {
     const n = decides ? 2 : 1, at = S.at ?? S;                          // (a plain blow says where: on the head, at the feet)
     fx.burst(at.x, at.y, B.s, SPARK, first ? 12 * n : 7, first ? 13 * n : 9, 0, first ? 360 * n : 240);
@@ -333,9 +330,7 @@ function landed(D, A, B, S, fresh) {
         // A cut can reset the leap before the hit reaction begins. Keep the height at impact.
         if (f.act) f.act.savedFeet = B.y - B.jump;
       }
-      // (Between two gods the blow that would decide it leaves next to nothing, less than any other blow does, and then their ultras do.)
-      if (D.gods) { D.gods.last = A; D.gods.due ||= f.hp <= power; }
-      f.hp = Math.max(D.gods ? Math.min(f.hp, NEXT_TO_NOTHING) : last || saved ? 1 : 0, f.hp - power);
+      f.hp = Math.max(last || saved ? 1 : 0, f.hp - power);
     }
     D.calm = clockNow() + rand(...BREATH);
     if (f.hp <= 0) D.decided ??= clockNow();
@@ -405,23 +400,16 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null }, favorGod =
 }
 const fighterOf = (D, me) => D.f.get(me);
 const foeOf = (D, me) => (D.fighters[0] === me ? D.fighters[1] : D.fighters[0]);
-// Two gods (or one, and an equal of theirs) whose ultras can meet ("meets" in the ability): { due: it is time for that, last: who landed the last blow }.
-const meetsOf = me => ((me.design.fight?.god || me.design.fight?.godmode) && ability(me.design.fight.ultra)?.meets) || null;
-const godsIn = D => (D.fighters.every(meetsOf) ? { due: false, last: null } : null);
 // (Out of time, what's begun is still fought out: an attack under way, an ultra, or that of one that's losing and has it to come.)
 const late = D => clockNow() >= D.endAt;
-const fighting = D => D.live() && !D.stop && !D.favor?.lastHit && !D.gods?.due && D.fighters.every(me => fighterOf(D, me).hp > 0) && (!late(D) || !!D.ultra?.on || D.fighters.some(me => fighterOf(D, me).attack || losing(D, me)));
+const fighting = D => D.live() && !D.stop && !D.favor?.lastHit && D.fighters.every(me => fighterOf(D, me).hp > 0) && (!late(D) || !!D.ultra?.on || D.fighters.some(me => fighterOf(D, me).attack || losing(D, me)));
 // 0 as it begins, 1 when it has gone on for long: they tire, and get out of the way less often.
 const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
 // ledges (what to stand on).
-export function duel(gA, gB, opts = {}) {
-  const D = newDuel(gA, gB, opts, !opts.shown);
-  D.gods = godsIn(D);
-  return fightOut(D);
-}
+export const duel = (gA, gB, opts = {}) => fightOut(newDuel(gA, gB, opts, !opts.shown));
 async function fightOut(D) {
   duelBegins(D);
   try {
@@ -481,10 +469,8 @@ async function fighter(D, me) {
   try {
     while (fighting(D)) {
       if (f.heldBy) await inGrip(D, me);
-      else if (D.gods && losing(D, me)) D.gods.due = true;
       else await perform(D, me, ...choose(D, me));
     }
-    if (D.gods) await recoverForReply(D, me, true);                     // (what is still under way counts, and holds are let go of)
     if (D.favor?.lastHit && D.favor.winner === me) await recoverForReply(D, me, true);
     D.stop = true;                                                      // decided, for the other one too: a blow still to land changes the hits, not that
     D.rest ||= f.hp > 0;                                                // (it has done with its last attack)
@@ -795,7 +781,7 @@ async function attackIt(D, g) {
   S.fate = fateOf(D, me, foe, S, quick);
   const deciding = S.fate === 'hit' && !o.calm && foe !== D.favor?.winner, m = pickMove(D, me, foe, null, quick ? 'quick' : deciding && o.hp <= Math.max(...(movesOn(me) ?? [{ own: true }]).map(powerOf)) ? 'big' : null);
   if (deciding && o.hp <= powerOf(m)) S.final = true;
-  if (S.final && !D.favor && f.ultra && !D.ultra && chance(0.4)) { if (!D.gods) return unleash(D, g); D.gods.due = true; return; }
+  if (S.final && !D.favor && f.ultra && !D.ultra && chance(0.4)) return unleash(D, g);
   if (!quick && !S.final && rangeOf(me) === 'near' && rangeOf(foe) === 'near' && !f.flies && !o.flies && o.doing === 'measures' && chance(0.12)) return clash(D, g);
   await strike(D, g, m, S, quick ? 'quick' : S.final ? 'big' : null);
 }
@@ -1550,154 +1536,6 @@ export function ultraOnce(gA, gB, opts = {}) {
   return fightOut(D);
 }
 
-// Two gods' ultras crashing into each other, by themselves, and how it ends (for pictures): A has more hits left.
-export async function clashOnce(gA, gB, opts = {}) {
-  const D = newDuel(gA, gB, { hits: [2, 1], ...opts });
-  Object.assign(D, { gods: godsIn(D), stop: true });
-  duelBegins(D);
-  try { await finish(D); } finally { duelEnds(D); }
-  return D;
-}
-
-// ---------- two gods ----------
-// Both let their ultras loose, aimed at a point between them (godsclash.js), so that both are there in the same frame. They press against
-// each other, and it all goes off at once. Once that covers everything the ultras are cut off, and both are thrown back, land on their feet
-// and get their breath. Then it's settled. Nobody who watches is struck, and nobody lands a blow any more. True once it has come to its end.
-const ROOM = 70;               // so far apart they are for it, if there's room (pixels at screen size)
-const HUNG = 25000;            // ms after which it goes on without the attack that never came
-async function clashOfGods(D) {
-  const [A, B] = D.fighters, G = D.gods, all = fn => both(...D.fighters.map(theirs(me => fn(me, fighterOf(D, me).g))));
-  await all(me => readyToFinish(D, me));
-  if (!D.live()) return false;
-  const left = me => fighterOf(D, me).hp, winner = left(A) === left(B) ? G.last : left(A) > left(B) ? A : B;
-  D.settled = winner ? { winner, loser: foeOf(D, winner), clash: true, ...(foeOf(D, winner).evil && { ko: true }) } : { draw: true, clash: true };
-  await all((me, g) => stepsBack(D, g));
-  const { clash: how } = meetsOf(A), at = how.at(A, B), first = Math.max(...D.fighters.map(me => meetsOf(me).lands)), there = new Set(), struck = me => there.add(me);
-  const looks = new Map(D.fighters.map(me => { const { colors, piece } = meetsOf(me); return [me, { colors: colors(me), piece }]; }));
-  const crash = how.crash(at, A, B, looks, winner);
-  try {
-    const failed = e => { if (!(e instanceof Cancelled)) D.over = true; throw e; };           // (one of them failed: over for the other one, too)
-    await both(
-      ...D.fighters.map(theirs(me => perform(D, me, 'clashes', async g => {
-        await guard(D, g, first - meetsOf(me).lands);
-        setShape(me, 'normal', 'front');
-        await ability(fighterOf(D, me).ultra).ultra(g, [at], () => struck(me));
-      }, true).catch(failed))),
-      (async () => {
-        const { g } = fighterOf(D, A), end = clockNow() + HUNG;
-        while (there.size < 2 && clockNow() < end) await tick(g);
-        G.met = clockNow();
-        crash.press();
-        await animate(how.press, g, () => how.sparks(at, A, B, looks));
-        crash.burst();
-        D.hits++;
-        await wait(crash.covers, g);
-        for (const me of D.fighters) { const { act } = fighterOf(D, me); if (act) Object.assign(act, { savedFeet: me.y - me.jump, cut: true }); }
-      })().catch(failed),
-    );
-    crash.open();
-    await both(all((me, g) => thrownBack(D, g, at, winner && me !== winner)), animate(1500, fighterOf(D, A).g, crash.rain));
-    await all((me, g) => (winner ? me === winner ? honored(D, g) : kneels(D, g) : bows(D, g)));
-  } finally { props.delete(crash); }
-  return D.live();
-}
-
-// Room for it, before it begins: a leap back.
-async function stepsBack(D, g) {
-  const me = g.me, foe = foeOf(D, me), away = Math.sign(me.x - foe.x) || 1, room = Math.min(roomToward(me, away, D), (ROOM * env.S - gapBetween(me, foe)) / 2);
-  if (level(me, foe) && room > 6 * env.S) await backflip(D, g, away * room);
-  face(me, foe);
-}
-
-// Thrown back in a high arc, once round, from wherever it was; down on its feet, and a long slide. Then it gets its breath. (hard: the one who
-// has the worst of it flies further, and sways.)
-async function thrownBack(D, g, at, hard) {
-  const me = g.me, s = me.s, S = env.S, away = Math.sign(me.x - at.x) || -Math.sign(foeOf(D, me).x - at.x) || 1;
-  if (!me.anchor) await drop(D, g);
-  const far = (hard ? 46 : 30) * S, high = (hard ? 17 : 12) * s, j0 = me.jump;
-  let done = 0;
-  const flies = x => { step(D, me, x - done); done = x; };
-  setShape(me, 'normal', 'front'); snapShape(me);
-  Object.assign(me, { rotAround: 'center' });
-  Object.assign(me.pose, { eyes: 'closed', armL: 'up', armR: 'up' });
-  await animate(clamp(700 + j0 / S * 2, 700, 1050), g, t => {
-    flies(away * far * easeOut(t));
-    me.pose.legs = 'spread';
-    me.jump = j0 * (1 - t * t) + 4 * high * t * (1 - t);
-    me.rot = away * 2 * Math.PI * t;
-  });
-  Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
-  Object.assign(me.pose, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'wide' });
-  face(me, foeOf(D, me));
-  pulse(me, me.view === 'side' ? 'sideSquash' : 'squash');
-  dust(me, 1); dust(me, -1);
-  let next = 0;
-  const slid = done;
-  await animate(480, g, t => {
-    flies(slid + away * (hard ? 16 : 11) * S * easeOut(t));
-    me.pose.legs = 'stand'; me.jump = 0;
-    me.rot = away * -0.2 * Math.sin(Math.PI * Math.min(1, 0.3 + 0.7 * t));
-    if (t > next && t < 0.8) { next += 0.1; dust(me, -away); }
-  });
-  me.pose.eyes = 'center';
-  await animate(620, g, t => {
-    face(me, foeOf(D, me));
-    me.bob = Math.floor(t * 620 / 155) % 2 ? Math.max(1, Math.round(s * 0.4)) : 0;      // (out of breath)
-    me.rot = hard ? 0.11 * Math.sin(t * Math.PI * 3) * t : 0;
-    if (hard) me.pose.eyes = t > 0.55 ? 'closed' : 'center';
-  });
-  Object.assign(me, { rot: 0, bob: 0 });
-}
-
-// Beaten by an equal: down on one knee, its weapon in the ground before it and its hand on that, its head low, until the other has bowed to
-// it. One that is evil goes down as ever, afterwards (ending).
-async function kneels(D, g) {
-  const me = g.me, foe = foeOf(D, me), p = me.pose, toward = Math.sign(foe.x - me.x) || 1, armed = sideways(me) && me.design.body.arms?.grip;
-  if (D.settled.ko) return;
-  face(me, foe);
-  await wait(120, g);
-  const knee = meetsOf(me).clash.knee(me, toward, armed);
-  try {
-    me.target = { ...me.shapes[me.view === 'side' ? 'sideSquash' : 'normal'], leg: 0, view: me.view, face: me.face };
-    p.eyes = 'closed'; me.rotAround = 'feet';
-    if (armed) p.grip = 'none';
-    const down = k => { knee.k = k; me.rot = toward * knee.leans * k; me.bob = -Math.round(knee.lift * k * me.s); if (armed) p.armR = 1.25 * k; };
-    await animate(420, g, t => down(t * t));
-    dust(me, toward); dust(me, -toward);
-    for (const t0 = clockNow(); !D.bowed && clockNow() - t0 < 6000;) await tick(g);
-    await wait(500, g);
-    setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.face);
-    p.eyes = 'center';
-    await animate(380, g, t => down(1 - easeOut(t)));
-  } finally { props.delete(knee); }
-  Object.assign(p, { grip: null, armR: 'side' });
-  Object.assign(me, { rot: 0, bob: 0 });
-}
-// The one with more hits left stands there upright, its arms up, before a rainbow and rays of gold. And then it lowers its head to the other.
-async function honored(D, g) {
-  const me = g.me, s = me.s, foe = foeOf(D, me);
-  lookAt(me, foe);
-  if (D.settled.ko) return;
-  await wait(420, g);
-  const glory = meetsOf(me).clash.glory(me);
-  try {
-    setShape(me, 'normal', 'front');
-    pulse(me, 'stretch');
-    Object.assign(me.pose, { armL: 'up', armR: 'up' });
-    let next = 0;
-    await animate(1900, g, t => {
-      glory.k = clamp(Math.min(t * 5, (1 - t) * 8), 0, 1);
-      if (t > next && t < 0.8) { next += 0.09; fx.star(me.x + rand(-20, 20) * s, me.y - rand(12, 32) * s, 560, { color: GOLD[1], core: '#FFFFFF', unit: Math.max(1, Math.round(s * 0.6)) }); }
-    });
-  } finally { props.delete(glory); }
-  Object.assign(me.pose, { armL: 'side', armR: 'side' });
-  face(me, foe);
-  await wait(200, g);
-  await bow(g, foe);
-  D.bowed = true;
-}
-async function bows(D, g) { face(g.me, foeOf(D, g.me)); await wait(200, g); await bow(g, foeOf(D, g.me)); }
-
 // ---------- the end ----------
 // React while the attack plays out, including a hold that began after its first blow.
 async function recoverForReply(D, me, waitForAttack = false) {
@@ -1801,17 +1639,18 @@ async function lastExchange(D) {
 async function finish(D) {
   const [A, B] = D.fighters, left = me => fighterOf(D, me).hp;
   let settled = true;
-  const { winner, lastHit } = D.favor ?? {}, last = D.gods ? clashOfGods : winner && (lastHit || left(winner) <= left(foeOf(D, winner))) ? lastExchange : null;
-  if (D.live() && !D.peace && last) {
-    try { settled = await last(D); }
-    catch (e) {
-      if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
-      settled = false;
+  if (D.live() && !D.peace && D.favor) {
+    const { winner, lastHit } = D.favor;
+    if (lastHit || left(winner) <= left(foeOf(D, winner))) {
+      try { settled = await lastExchange(D); }
+      catch (e) {
+        if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
+        settled = false;
+      }
     }
   }
   const here = D.fighters.filter(me => isCurrent(D.raw.get(me)));
   if (here.length < 2 || !settled) D.result = { off: true };
-  else if (D.settled) D.result = D.settled;
   else if (!left(A) || !left(B)) D.result = { ko: true, loser: left(A) ? B : A, winner: left(A) ? A : B };
   else if (D.peace) D.result = { peace: true, by: D.peace.by };
   else if (left(A) === left(B)) D.result = { draw: true };
@@ -1832,7 +1671,6 @@ async function ending(g, D) {
   resetPose(me);
   if (R.off) { mark(me, HUH); await lookAround(g); }
   else if (R.peace) await befriend(g, D);
-  else if (R.clash && !R.ko) { lookAt(me, foeOf(D, me)); await wait(500, g); me.pose.eyes = 'center'; }
   else if (me === R.winner) await victory(g, D);
   else if (R.draw) { lookAt(me, foeOf(D, me)); await wait(300, g); await happyHop(g, 1); }
   else { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }

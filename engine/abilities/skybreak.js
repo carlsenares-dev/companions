@@ -29,7 +29,6 @@ import { EMPTY, weaponOf, itemPx, reachOf, holdAt, carryAngle, fist, drawTurned 
 import { lightningOf, drawLightning, jagged, crackle, flash, zap, scorch } from './lightning.js';
 import { boltTip } from './thunderbolt.js';
 import { slam } from './warleap.js';
-import { inStep, clash } from './godsclash.js';
 
 const BACK = [0.34, 0.66], ZIG = 0.42;  // how far down it a rift jumps back, twice, and how far (of its width): a thunderbolt's zigzag
 const EDGE = 2;                         // how thick the sky is where it's broken, in cells
@@ -223,12 +222,12 @@ function skyOver(me, foes, dir, at, u) {
       from = i + 1;
     }
   }
-  const sky = { kind: 'sky', owner: me, alpha: 1, u, at, rifts, dim: 0, shade: foes[0]?.meeting ? 0.5 : 1, heal: 0, sunk: 0, lit: 0, heaven: null, bolt: null, shards: [],
+  const sky = { kind: 'sky', owner: me, alpha: 1, u, at, rifts, dim: 0, heal: 0, sunk: 0, lit: 0, heaven: null, bolt: null, shards: [],
     draw(now) {
       const ctx = env.ctx, a = ctx.globalAlpha, open = rifts.filter(q => q.open > 0);
       const fill = (color, alpha) => { ctx.globalAlpha = a * alpha; ctx.fillStyle = color; ctx.fill(); };
-      if (sky.dim > 0) { ctx.globalAlpha = a * 0.32 * sky.shade * sky.dim; ctx.fillStyle = night; ctx.fillRect(0, 0, env.W, env.H); }
-      if (sky.lit > 0) { ctx.globalAlpha = a * 0.12 * sky.shade * sky.lit; ctx.fillStyle = white; ctx.fillRect(0, 0, env.W, env.H); }
+      if (sky.dim > 0) { ctx.globalAlpha = a * 0.32 * sky.dim; ctx.fillStyle = night; ctx.fillRect(0, 0, env.W, env.H); }
+      if (sky.lit > 0) { ctx.globalAlpha = a * 0.12 * sky.lit; ctx.fillStyle = white; ctx.fillRect(0, 0, env.W, env.H); }
       if (web[0].n && sky.heal < 1) { ctx.globalAlpha = a * (1 - sky.heal) * (0.92 + 0.08 * Math.sin(now / 90)); cracks.draw(u); }
       for (const q of open) q.cut(now);
       const holes = open.filter(q => q.to > 0);
@@ -306,13 +305,11 @@ const breaking = ms => (ms < 0 ? 0 : ms < 140 ? 0.05 + 1.09 * easeOut(ms / 140) 
 
 export default {
   label: 'Skybreaker',
-  meets: { lands: 5230, colors: lightningOf, piece: ['...01', '..01.', '.0122', '..12.', '.12..', '12...'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), colors = lightningOf(me), foes = targets.filter(Boolean), n = foes.length;
     const dir = (n && Math.sign(foes[0].x - me.x)) || me.face || 1, u = Math.ceil(Math.max(2 * s, env.H / 135)), head = me.bbox ? me.bbox.t : me.y - 24 * s;
     const hit = { x: clamp(me.x + dir * 4 * s, 8 * s, Math.max(8 * s, env.W - 8 * s)), y: clamp(head - 14 * s, 3 * u, Math.max(3 * u, env.H * 0.15)) };
     const sky = skyOver(me, foes, dir, [Math.round(hit.x / u), Math.round(hit.y / u)], u), { rifts } = sky;
-    const meeting = foes[0]?.meeting;             // (another god's big attack, coming the other way: godsclash.js)
     let charge = null;
     try {
       // Its thunderbolt raised, crackling brighter and brighter, and it gets dark.
@@ -361,7 +358,6 @@ export default {
       Object.assign(p, { eyes: 'closed', wrist: 0, armR: 'side' });
       const stroke = ms => { p.armR = lerp(STROKE[0], STROKE[1], 0.5 - 0.5 * Math.cos(ms / 330)); };
       await animate(860, g, t => { sky.dim = lerp(0.6, 1, t); sky.heaven?.paint(4); if (t > 0.35) stroke((t - 0.35) * 860); else p.armR = lerp(0, STROKE[0], t / 0.35); });
-      if (meeting) { const t0 = clockNow(); await inStep(foes[0], 0, g, () => stroke(560 + clockNow() - t0)); strike(foes[0]); }
       // And the sky breaks open.
       const each = n > 1 ? Math.min(150, 800 / n) : 0, all = each * Math.max(0, n - 1) + 1800;
       await animate(all, g, t => {
@@ -372,9 +368,10 @@ export default {
             const { foe } = q, y = foe.y - (foe.shape.bh + foe.shape.leg) * foe.s / 2;
             q.aim(); q.broken = now;
             sky.shatter(q, Math.max(5, Math.round(28 / n)));
-            if (!meeting) { slam(me, foe.x, foe.y, n > 2 ? 1.1 : 1.7); scorch(me, foe.x, foe.y, { wide: 6, life: 2600 }); }
+            slam(me, foe.x, foe.y, n > 2 ? 1.1 : 1.7);
+            scorch(me, foe.x, foe.y, { wide: 6, life: 2600 });
             fx.burst(foe.x, y, s, colors.slice(0, 4), 22, 26, 10, 640);
-            if (!meeting) strike(foe);
+            strike(foe);
           }
           q.open = q.broken ? breaking(ms - each * i) : 0;
           if (q.open && chance(0.16)) { const r = Math.floor(rand(0.05, 0.9) * q.to); fx.star(lerp(q.l[r], q.r[r], rand(0.2, 0.8)) * u, r * u, 520, { color: colors[2], core: colors[0], unit: s }); }

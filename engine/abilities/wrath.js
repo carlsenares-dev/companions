@@ -26,7 +26,6 @@ import { EMPTY, weaponOf, itemPx, reachOf, gripAngle, holdAt, carryAngle, fist, 
 import { fireOf, flame, ballPx } from './fire.js';
 import { slam } from './warleap.js';
 import { skySpears, bit, bell, ASH } from './skyspear.js';
-import { inStep, holds, clash } from './godsclash.js';
 
 const RISE = 36;                       // how high it rises, its pixels (less under the top of the screen)
 const GIANT = 3;                       // how much bigger its war god form is, and the squares of the great spears, their fire and the rocks
@@ -82,7 +81,7 @@ function bank(puffs, fire, hot = () => 2) {
 // ceiling over it and banks on both sides, red lightning flickering through them, ash drifting
 // down and embers rising. Its war god form (giant) stands among them, rising out of the low banks
 // in front of it. Drawn behind the companions; a strike makes the sky flash (flash = now).
-function storm(me, x, y, fire, shade) {
+function storm(me, x, y, fire) {
   const s = me.s, u = CLOUD * s, puffs = [], low = [];
   for (let i = 0; i < 17; i++) puffs.push([lerp(-48, 48, i / 16) + rand(-2, 2), -18 + 3 * Math.abs(lerp(-1, 1, i / 16)) + rand(-1.5, 1.5), rand(4, 6.5)]);   // the ceiling
   for (const side of [-1, 1]) for (let i = 0; i < 4; i++) puffs.push([side * lerp(34, 44, i / 3) + rand(-1.5, 1.5), lerp(-13, -2, i / 3), rand(4, 5.5)]);   // hanging down either side
@@ -91,7 +90,7 @@ function storm(me, x, y, fire, shade) {
   const sky = { kind: 'storm', owner: me, alpha: 1, k: 0, giant: null, bolt: null, nextBolt: 0, flash: -Infinity, torn: null, blows: [], draw(now) {
     const ctx = env.ctx, a = ctx.globalAlpha, k = sky.k, lit = Math.max(0, 1 - (now - sky.flash) / 160);
     if (k <= 0) return;
-    ctx.globalAlpha = a * 0.32 * shade * k;                        // the sky darkens... (half as much where another one's does, too)
+    ctx.globalAlpha = a * 0.32 * k;                                // the sky darkens...
     ctx.fillStyle = '#1A0608';
     ctx.fillRect(0, 0, env.W, env.H);
     if (lit > 0) { ctx.globalAlpha = a * 0.16 * lit; ctx.fillStyle = fire[0]; ctx.fillRect(0, 0, env.W, env.H); }   // ...and flashes at a strike
@@ -160,17 +159,15 @@ function burningSpear(me, giant, own, fire) {
 
 export default {
   label: 'Wrath of Ares',
-  meets: { lands: 5470, colors: fireOf, piece: ['..0..', '.010.', '01110', '01210', '.121.', '.232.', '..3..'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), a0 = carryAngle(me);
     const dirTo = t => Math.sign(t.x - me.x) || me.face || 1, foes = targets.filter(Boolean), first = foes.length ? dirTo(foes[0]) : me.face || 1, many = foes.length > 2;
     foes.sort((a, b) => first * (dirTo(b) - dirTo(a)) || Math.abs(a.x - me.x) - Math.abs(b.x - me.x));   // (one side after the other, outward)
     let dir = first;
-    const meeting = foes[0]?.meeting;                              // (another god's big attack, coming the other way: godsclash.js)
     setShape(me, 'side', 'side', dir);
     await wait(160, g);
     const high = clamp((me.bbox ? me.bbox.t : me.y - 24 * s) - 6 * s, 10 * s, RISE * s);
-    const sky = storm(me, me.x, me.y - high - 10 * s, fire, meeting ? 0.5 : 1), own = itemPx(me, weapon);
+    const sky = storm(me, me.x, me.y - high - 10 * s, fire), own = itemPx(me, weapon);
     const hung = [];                                               // (the spears)
     let thrown = null;
     try {
@@ -255,9 +252,9 @@ export default {
         }
       });
       // Down they come, one right after the other, as he brings his arm down on them, and the giant its fist.
-      const apart = Math.min(APART, 1100 / foes.length), all = meeting ? await inStep(foes[0], FALL, g, hover) : FALL + apart * (foes.length - 1) + 20, fall = meeting ? all : FALL;
+      const apart = Math.min(APART, 1100 / foes.length), all = FALL + apart * (foes.length - 1) + 20;
       if (foes.length) await animate(all, g, t => {
-        const ms = t * all, foe = foes[Math.min(foes.length - 1, Math.floor(ms / apart))], swing = Math.min(1, ms / fall) ** 2, hand = fist(me);
+        const ms = t * all, foe = foes[Math.min(foes.length - 1, Math.floor(ms / apart))], swing = Math.min(1, ms / FALL) ** 2, hand = fist(me);
         hover();
         dir = dirTo(foe);
         if (dir !== me.face) setShape(me, 'side', 'side', dir);
@@ -266,15 +263,13 @@ export default {
         holdAt(giant, lerp(2.9, 0.7, swing), 0);
         holdAt(me, lerp(2.9, clamp(Math.PI - at, 0.4, 2), swing), lerp(0, at, swing));
         blows.forEach((blow, i) => {
-          blow.fall = clamp((ms - i * apart) / fall, 0, 1);
-          if (meeting) { if (t === 1) strike(foes[i]); return; }
+          blow.fall = clamp((ms - i * apart) / FALL, 0, 1);
           if (blow.fall && !blow.struck && blow.passed()) { blow.struck = true; strike(foes[i]); }
           if (blow.fall < 1 || blow.landed !== null) return;
           blow.land();
           if (clockNow() - sky.flash > 450) sky.flash = clockNow();
         });
       });
-      if (meeting) await holds(g, () => { hover(); for (const blow of blows) blow.smolder(1); });
       // There they stand, trembling, in their fire.
       await animate(STAND, g, () => { hover(); for (const blow of blows) blow.smolder(many ? 0.4 : 1); });
       // They burn away to embers from the end down, the storm clears and the giant fades; it floats back down.
