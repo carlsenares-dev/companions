@@ -70,8 +70,8 @@ const CARE = 'engine/careful.js';
 // What no website has, and the script something in its place that answers the runtime.
 const LEFT_OUT = {
   // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for.
-  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, more: 0, piles: 'slowly', balls: true, bottom: false }),
-  set() {}, begins: () => 0, adds: () => null, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
+  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false }),
+  set() {}, begins: () => 0, adds: () => null, stops: () => null, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
 export const WEATHER_GONE = {};`,
   'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, wheel() {}, any: () => false });',
   'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', reacts: () => false, strike: () => false, putBack() {} });`,

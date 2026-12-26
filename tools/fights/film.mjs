@@ -5,9 +5,7 @@
 // A film shows the whole desk, or with --close 1100 the part around the two, at least so wide.
 // Without --out they are printed, as text, between "@@ name" and "@@": for a computer whose only way back is its log.
 // Which two, and from where they begin: PAIRS, or --on browser:0.2,writer:0.5 (a window, and how far along its top).
-// --every 300 (ms between two pictures), --from 0, --until 60000 (ms). --ultra 1: only the big attack of the first one. --clash 1: only two gods' big attacks, against each other. --bitrate 5000000: a smaller film.
-// --front 1: in front of all windows.
-// A film needs a frame round its H.264 to be played: ffmpeg -framerate 60 -i x.h264 -c copy x.mp4
+// --every 300 (ms between two pictures), --from 0, --until 60000 (ms).
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { serve, launchBrowser, openTarget, sleep } from '../../web/test/harness.mjs';
@@ -16,12 +14,13 @@ const PAIRS = { 'ares,artemis': 'browser:0.16,browser:0.8', 'bit,chrome': 'write
   'snowman,jack-o-lantern': 'browser:0.6,writer:0.5', 'bee,dino': 'writer:0.4,browser:0.5' };
 const [what, ids, seeds, ...rest] = process.argv.slice(2), options = {};
 for (let i = 0; i < rest.length; i += 2) options[rest[i].replace(/^--/, '')] = rest[i + 1];
-const on = options.on ?? PAIRS[ids] ?? 'browser:0.3,browser:0.75', size = { cols: 4, rows: 6, w: 480, h: 270, every: Number(options.every ?? 300), from: Number(options.from ?? 0), until: Number(options.until ?? 60000) };
+const on = options.on ?? PAIRS[ids] ?? 'browser:0.3,browser:0.75', size = { cols: 4, rows: 6, w: 400, h: 224, every: Number(options.every ?? 300), from: Number(options.from ?? 0), until: Number(options.until ?? 60000) };
 if (options.out) await mkdir(options.out, { recursive: true });
 async function put(name, data) {
   if (options.out) { await writeFile(path.join(options.out, name), Buffer.from(data, 'base64')); console.log(name); return; }
-  console.log(`PICTURE ${name}`);
-  for (let i = 0; i < data.length; i += 2000) console.log(`P:${data.slice(i, i + 2000)}`);
+  console.log(`@@ ${name}`);
+  for (let i = 0; i < data.length; i += 4000) console.log(data.slice(i, i + 4000));
+  console.log('@@');
 }
 
 const server = await serve({ csp: "default-src 'self' data: blob:; style-src 'self' 'unsafe-inline'" });
@@ -35,7 +34,7 @@ try {
       return r.result.value;
     };
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}${options.ultra ? '&ultra=1' : ''}${options.clash ? '&clash=1' : ''}${options.front ? '&front=1' : ''}` });
+    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}` });
     for (let i = 0; !(await call('return window.ready === true;')); i++) {
       if (i > 300) throw new Error(`The desk never got ready: ${page.logs.map(l => l.text).join(' ')}`);
       await sleep(100);
@@ -49,7 +48,7 @@ try {
         await put(`${ids.replace(',', '-')}-moves-${fate}.jpg`, picture.slice(picture.indexOf(',') + 1));
       }
     } else if (what === 'film') {
-      const { data: film, ...told } = await call(`return desk.film({ close: ${Number(options.close ?? 0)}, bitrate: ${Number(options.bitrate ?? 9e6)} });`);
+      const { data: film, ...told } = await call(`return desk.film({ close: ${Number(options.close ?? 0)} });`);
       console.log(name, JSON.stringify(told));
       await put(`${name}.h264`, film);
     } else for (const letter of 'abcdefgh') {
