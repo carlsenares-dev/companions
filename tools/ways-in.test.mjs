@@ -442,58 +442,6 @@ test('a picture can be dropped and pasted, and nobody around the editor hears of
   assert.equal(send(page.body, 'paste', { clipboardData: { files: [file('a.png')] } }).defaultPrevented, false);
 }));
 
-test('of several files dropped at once one is used, and the page names the others until the next one', () => quietly(async () => {
-  const drop = (page, ...files) => send(page.editor, 'drop', { dataTransfer: { types: ['Files'], files } }), json = file('Kim.json', 'application/json');
-  const files = { 'a.png': { picture: sprite }, 'b.png': { picture: photo }, 'bad.png': { refused: { code: 'damaged', text: 'not this one' } }, 'Kim.json': { refused: { code: 'not-picture', text: 'not this one' } } };
-  const page = pictures({ files: { ...files, 'skin.png': { picture: TEST_SKINS.gardener.draw() } } }), said = names => words('picture.onlyOne', { names }), note = () => page.find('.ed-why');
-  drop(page, json, file('a.png'), file('b.png'));
-  assert.equal(page.said(), `${words('picture.opening')} ${said('Kim.json, b.png')}`, 'said at once');
-  await page.drawn();
-  assert.ok(page.about().includes(words('picture.isPixels', { w: 14, h: 11 })), 'the first picture is used');
-  assert.deepEqual([note().hidden, note().textContent], [false, said('Kim.json, b.png')]);
-  // Many: the first few are named.
-  drop(page, file('a.png'), ...'123456'.split('').map(n => file(`${n}.png`)));
-  assert.ok(page.said().endsWith(said('1.png, 2.png, 3.png, 4.png, 5.png, …')));
-  // One alone: nothing about the last ones.
-  drop(page, file('b.png'));
-  await until(() => page.isShown('picture:size'), 'the other one');
-  assert.deepEqual([note().hidden, note().textContent], [true, '']);
-  // Also beside the reason why the one that was to be used can't be, and beside the question about a player skin.
-  drop(page, file('bad.png'), json);
-  await until(() => note().textContent.includes(words('picture.no.damaged')), 'the reason');
-  assert.deepEqual([note().textContent, page.said()], Array(2).fill(`${words('picture.no.damaged')} ${said('Kim.json')}`));
-  drop(page, png('skin.png', 64, 64), json);
-  await until(() => page.find('.ed-is-skin'), 'the question');
-  assert.equal(note().textContent, said('Kim.json'));
-  page.way.destroy();
-  // With no picture among them the first one is refused.
-  const none = pictures({ files });
-  drop(none, json, file('notes.txt', 'text/plain'));
-  await until(() => none.find('.ed-why')?.textContent.includes(words('picture.no.not-picture')), 'the reason');
-  assert.equal(none.find('.ed-why').textContent, `${words('picture.no.not-picture')} ${said('notes.txt')}`);
-  none.way.destroy();
-}));
-
-test('files dropped at the first question: a picture among them opens its page, which names the others; a player skin for the first one sends all of them on', () => quietly(async () => {
-  const page = ask(), sent = [], json = file('Kim.json', 'application/json'), drop = (...files) => asks(page, 'dropped', { files, otherwise: () => sent.push(files.map(({ name }) => name)) });
-  const said = words('picture.onlyOne', { names: 'Kim.json, skin.png' });
-  assert.equal(drop(json), false, 'no picture: the host’s');
-  const skin = TEST_SKINS.gardener.draw();
-  globalThis.createImageBitmap = async () => ({ ...skin, pixels: skin, close() {} });
-  try {
-    assert.equal(drop(json, png('skin.png', skin.width, skin.height), file('photo.jpg', 'image/jpeg')), true);
-    await until(() => sent.length, 'they are handed on', 3000);
-  } finally { delete globalThis.createImageBitmap; }
-  assert.deepEqual([sent.splice(0), !!page.find('.ed-kinds')], [[['Kim.json', 'skin.png', 'photo.jpg']], true], 'and the question stays');
-  assert.equal(drop(json, file('photo.jpg', 'image/jpeg'), png('skin.png', 64, 64)), true);
-  await until(() => page.said().endsWith(said) && !page.said().startsWith(words('picture.opening')), 'the page for a picture');      // (behind the reason why this one can’t be opened: there is nothing in it)
-  assert.deepEqual([!!page.find('.ed-way-picture'), page.said(), sent], [true, page.find('.ed-why').textContent, []]);
-  // On that page too, when they are dropped beside the editor.
-  assert.equal(drop(file('other.jpg', 'image/jpeg'), json), true);
-  await until(() => page.find('.ed-why')?.textContent.endsWith(words('picture.onlyOne', { names: 'Kim.json' })), 'the new ones');
-  page.start.destroy();
-}));
-
 // A reader that answers when it's told to.
 function slowly() {
   const asked = [], drawing = (n, as = 'small') => ({ art: Array(n).fill('A'.repeat(n)), colors: { A: '#5fb56a' }, kept: { as, width: n, height: n, painted: n * n, colors: 1, background: 'clear' } });

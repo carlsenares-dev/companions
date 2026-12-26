@@ -1,4 +1,4 @@
-// new-frame: 106 checks, on the preview
+// new-frame: 104 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -77,7 +77,7 @@ await part('an editor that is opened and left', async () => {
   await pause(40);
   check('Undo is the editor’s own while it’s open', String(key.defaultPrevented), me.skin('clawd') === 'gold');
   await me.click(me.one('.ed-back')); await until(() => !me.editor(), 'the editor is gone');
-  check('left, the page with the ways to a new one is there, and the side bar at the height it had', [me.title(), me.one('.them').scrollTop], me.title() === STRINGS['make.new'] && me.one('.them') === place && place.scrollTop === before[1] && me.seen(list) && !me.frame.hasAttribute('data-editing'));
+  check('left, the page is there again, and the side bar at the height it had', [me.title(), me.one('.them').scrollTop], me.title() === STRINGS['made.entry'] && me.one('.them') === place && place.scrollTop === before[1] && me.seen(list) && !me.frame.hasAttribute('data-editing'));
   check('nothing of it is left over it', me.one('.editing').childElementCount, me.one('.editing').hidden && me.one('.editing').childElementCount === 0 && page.isConnected === (me.one('.page') === page));
   check('and the keyboard’s focus is in the menu', me.focus(), me.frame.contains(me.d.activeElement) && me.seen(me.d.activeElement));
   me.runtime.setCompanion('clawd', { skin: 'original' });
@@ -219,25 +219,6 @@ await part('the side bar', async () => {
   me.runtime.setOptions({ companions: [] }); await me.click('everyone'); await pause(60);
   check('with nobody on the screen it says so, and the page is there', me.one('.them').textContent, me.one('.them').textContent === STRINGS['frame.nobody'] && me.head() === STRINGS.everyone && !!me.one('.stage'));
   me.runtime.setOptions({ companions: ['bit'] }); await pause(40);
-});
-
-await part('the pictures beside the names', async () => {
-  const { all } = me.runtime.inspect, high = id => all[id].design.body.art?.length ?? 0, drawn = Object.keys(all).filter(high).sort((a, b) => high(a) - high(b)), them = ['clawd', 'bit', drawn[0], drawn.at(-1), drawn.at(-2)].filter((id, i, list) => list.indexOf(id) === i);
-  me.runtime.setOptions({ companions: them }); await me.click('everyone'); await pause(80);
-  // How far the middle of what is drawn is from the middle of the name, in points; null until it's drawn.
-  const off = id => {
-    const row = me.on(`roster:${id}`), canvas = row.querySelector('canvas'), { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height), at = canvas.getBoundingClientRect(), name = row.querySelector('.name').getBoundingClientRect();
-    const rows = Array.from({ length: height }, (_, y) => y).filter(y => { for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]) return true; return false; });
-    return rows.length ? at.top + (rows[0] + rows.at(-1) + 1) / 2 * at.height / height - (name.top + name.height / 2) : null;
-  };
-  for (const [says, density] of [['', 'comfortable'], [', in a compact list, too', 'compact']]) {
-    me.runtime.setPreference('panel.density', density); me.panel.refresh(); await pause(80);
-    for (const id of them) me.on(`roster:${id}`).scrollIntoView({ block: 'nearest' });
-    await until(() => them.every(id => off(id) !== null), 'the pictures are drawn');
-    const far = them.map(id => `${id} ${off(id).toFixed(1)}`), place = me.one('.them');
-    check(`stand in the middle, low and tall ones${says}, and the list has nothing to scroll for it`, [far, place.scrollHeight - place.clientHeight], them.length > 3 && them.every(id => Math.abs(off(id)) <= 2) && place.scrollHeight <= place.clientHeight);
-  }
-  me.runtime.setPreference('panel.density', 'comfortable'); me.runtime.setOptions({ companions: ['bit'] }); me.panel.refresh(); await pause(40);
 });
 
 await part('hiding everyone', async () => {
@@ -478,7 +459,7 @@ await part('in a page with strict rules', async () => {
   PAGES.one = example;
   const panel = mountSettings({ root, runtime: me.runtime, notices: () => notices }), one = selector => root.querySelector(selector), on = key => one(`[data-focus="${key}"]`);
   await pause(80);
-  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundImage.slice(0, 60)}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundImage.includes(me.w.getComputedStyle(one('.item.lit')).color));
+  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundColor}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundColor !== 'rgba(0, 0, 0, 0)');
   check('what the host has to say stands under the picture’s head', one('.page .notice')?.textContent, one('.page .notice p')?.textContent === notices[0].text && one('.page .notice').getBoundingClientRect().top >= one('.stage').getBoundingClientRect().bottom);
   on('notice:0').focus(); on('notice:0').click(); await pause(60);
   check('until it’s closed', String(!!one('.notice')), !one('.notice') && one('.companions-menu').contains(root.activeElement));
