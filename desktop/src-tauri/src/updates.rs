@@ -126,6 +126,10 @@ pub trait Outside {
     fn may_replace(&self, offer: &Offer) -> bool;
     /// Whether installing would ask for an administrator's password.
     fn needs_password(&self) -> bool;
+    /// Whether all changes have reached disk. Automatic installs can wait for another try.
+    fn saved(&self, when: When) -> bool;
+    /// Ask an open settings window to finish editing for the tray's "Install update".
+    fn finish_panel(&self) -> bool;
     /// Installs it, and lets the app start again if `when` says so. Whether it worked; on Windows the
     /// app has ended by then.
     fn install(&self, update: &Self::Update, bytes: &[u8], when: When) -> bool;
@@ -353,12 +357,27 @@ impl<O: Outside> Updates<O> {
         installed
     }
 
-    /// For somebody who holds `work`. An update that couldn't be installed is dropped: the next look finds
-    /// it again. One that needs a password waits on: it wasn't given, and may be the next time.
+    /// For somebody who holds `work`. While changes are unsaved the download waits. A failed
+    /// installation drops it unless it needs a password that may be given next time.
     fn install(&self, when: When) -> bool {
+        match when {
+            When::Quiet | When::Quit if !self.outside.saved(when) => return false,
+            When::Tray if !self.outside.finish_panel() || !self.is_fresh() => return false,
+            // Repair runs before anything could have changed. An explicit install, like
+            // Quit itself, gives the disk its bounded wait on the way out.
+            _ => {}
+        }
         let Some(ready) = self.ready().take() else { return false };
         if when.starts_again() {
             self.outside.show(Shown::Nothing);
+        }
+        // Changing the tray can wait for the UI thread. Someone may have opened the
+        // settings or made a change in the meantime.
+        if when == When::Quiet && !self.outside.saved(when) {
+            let version = ready.offer.version.clone();
+            *self.ready() = Some(ready);
+            self.outside.show(Shown::Waits(version));
+            return false;
         }
         let installed = self.outside.install(&ready.update, &ready.bytes, when);
         if !installed && !self.installs_alone() {
@@ -375,6 +394,9 @@ mod tests {
 
     /// A feed, an installer, a tray and a clock that do as the test says and tell what was asked of them.
     struct Made {
+        settings: Option<crate::Settings>,
+        panel_stays: bool,
+        edit_on_withdraw: bool,
         feed: Mutex<Feed<&'static str>>,
         /// Every download comes with these bytes; none fails.
         bytes: Mutex<Option<&'static str>>,
@@ -445,18 +467,30 @@ mod tests {
         fn needs_password(&self) -> bool {
             *self.password.lock().unwrap()
         }
+        fn saved(&self, _: When) -> bool {
+            self.settings.as_ref().is_none_or(crate::Settings::saved)
+        }
+        fn finish_panel(&self) -> bool {
+            !self.panel_stays
+        }
         fn install(&self, update: &String, bytes: &[u8], when: When) -> bool {
             assert_eq!(bytes, format!("bytes {update}").as_bytes(), "the bytes are those of this update");
             self.did(format!("install {update} {when:?}"));
             *self.installs.lock().unwrap()
         }
         fn show(&self, shown: Shown) {
+            if self.edit_on_withdraw && shown == Shown::Nothing {
+                self.settings.as_ref().unwrap().set("language", "de").unwrap();
+            }
             self.did(format!("tray {shown:?}"));
         }
     }
 
     fn made() -> Updates<Made> {
         Updates::new(Made {
+            settings: None,
+            panel_stays: false,
+            edit_on_withdraw: false,
             feed: Mutex::new(Feed::Nothing),
             bytes: Mutex::new(Some("bytes")),
             installs: Mutex::new(true),
@@ -480,6 +514,60 @@ mod tests {
     }
 
     const DAY: u64 = 24 * 60 * 60;
+
+    #[test]
+    fn an_automatic_install_waits_for_the_retry_to_reach_disk() {
+        use crate::settings::{Settings, Timing};
+        use std::{fs, sync::Arc};
+
+        let dir = Folder::new("update-saving");
+        let later = Duration::from_secs(3600);
+        let timing = Timing { quiet: later, at_most: later, retry: later };
+        let mut updates = waiting_for(10);
+        updates.outside.settings = Some(Settings::open(&dir.0, timing, Arc::new(|_| {})).settings);
+        let settings = updates.outside.settings.as_ref().unwrap();
+        settings.set("activity", "calm").unwrap();
+        updates.install_quietly();
+        assert!(updates.outside.all().is_empty(), "the edit is still pending");
+
+        let blocked = dir.0.join("settings.json.tmp");
+        fs::create_dir(&blocked).unwrap();
+        assert!(settings.flush().is_err());
+        updates.install_quietly();
+        updates.install_at_quit();
+        assert!(updates.outside.all().is_empty(), "the failed save is due for another try");
+        assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
+
+        fs::remove_dir(blocked).unwrap();
+        settings.flush().unwrap();
+        updates.outside.edit_on_withdraw = true;
+        updates.install_quietly();
+        assert!(updates.outside.done().is_empty(), "a change arrived while the tray was being updated");
+        assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
+        updates.outside.edit_on_withdraw = false;
+        settings.flush().unwrap();
+        updates.install_quietly();
+        assert_eq!(updates.outside.done(), ["install 0.2.0 Quiet"]);
+        settings.close();
+    }
+
+    #[test]
+    fn a_page_that_stays_open_holds_the_tray_update() {
+        let dir = Folder::new("tray-saving");
+        let mut updates = waiting_for(10);
+        let settings = crate::Settings::open(&dir.0, crate::settings::Timing::default(), std::sync::Arc::new(|_| {})).settings;
+        std::fs::create_dir(dir.0.join("settings.json.tmp")).unwrap();
+        settings.set("activity", "calm").unwrap();
+        assert!(settings.flush().is_err());
+        updates.outside.settings = Some(settings);
+        updates.outside.panel_stays = true;
+        updates.install_from_tray();
+        assert!(updates.outside.done().is_empty());
+        updates.outside.panel_stays = false;
+        updates.install_from_tray();
+        assert_eq!(updates.outside.done(), ["install 0.2.0 Tray"], "the explicit install may go ahead despite a failed write");
+        updates.outside.settings.unwrap().close();
+    }
 
     #[test]
     fn a_fresh_download_installs_without_asking_again() {

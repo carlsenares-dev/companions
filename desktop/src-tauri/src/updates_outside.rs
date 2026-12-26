@@ -178,6 +178,14 @@ impl Outside for World {
         self.state().password
     }
 
+    fn saved(&self, _: When) -> bool {
+        true
+    }
+
+    fn finish_panel(&self) -> bool {
+        true
+    }
+
     fn install(&self, update: &Offer, bytes: &[u8], when: When) -> bool {
         let mut state = self.state();
         let worked = !state.install_fails && (!state.password || when == When::Tray);

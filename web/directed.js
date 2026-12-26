@@ -6,7 +6,7 @@ import { keepsStill } from '../engine/activity.js';
 import { can, ownTravel } from '../engine/catalog.js';
 import { clockNow } from '../engine/clock.js';
 import { freeBeside } from '../engine/apart.js';
-import { arrive, bodyAt, cast, fits, marginOn, onScreen, pulse, snapShape, spotPoint, spotScale } from '../engine/companion.js';
+import { arrive, bodyAt, cast, fits, marginOn, restOnScreen, pulse, snapShape, spotPoint, spotScale } from '../engine/companion.js';
 import { clamp, env } from '../engine/core.js';
 import { duelOn } from '../engine/duel.js';
 import * as fx from '../engine/particles.js';
@@ -35,7 +35,7 @@ function spotAt(page, me, { el, x, rest }) {
     const ledge = ledges.find(l => l.id === id), g = ledge?.geom();
     if (!g || !fits(me, ledge) || g.y > env.H) continue;
     const spot = { ledge, dx: at - g.x1, rest }, s = spotScale(me, spot), half = marginOn(me, g, s);
-    const [lo, hi] = onScreen(me, s, g.x1 + half, g.x2 - half);
+    const [lo, hi] = restOnScreen(me, s, g.x1 + half, g.x2 - half, half);
     if (g.x2 - g.x1 < 2 * half || at < lo - 0.5 || at > hi + 0.5 || busyIn(bodyAt(me, at, g.y, s)) || !visibleOn(ledge, at, g.y, s)) continue;
     if (freeBeside(me)(at, at, g.y, s).length) return spot;
   }

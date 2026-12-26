@@ -225,6 +225,21 @@ impl Outside for Real {
         false
     }
 
+    fn saved(&self, when: When) -> bool {
+        // Never block the main thread at Quit or start a second save while the first
+        // is stuck. The writer retries failures and the quiet check comes round again.
+        let app = &self.app;
+        (when != When::Quiet || app.get_webview_window(panel::LABEL).is_none())
+            && !app.state::<crate::Made>().busy()
+            && !app.state::<crate::Drafts>().busy()
+            && !app.state::<crate::SaveAs>().busy()
+            && app.state::<crate::Settings>().saved()
+    }
+
+    fn finish_panel(&self) -> bool {
+        panel::finish_for_update(&self.app)
+    }
+
     /// On Windows a successful start of the installer ends the app here (the plugin saves the settings
     /// first and exits). On macOS the new bundle is in place when the plugin returns; unless quitting,
     /// the app then asks to restart, which ends it through `RunEvent::Exit` (the settings are saved) and

@@ -28,7 +28,8 @@ import { coat } from './paintover.js';
 import { sized } from './crabparts.js';
 import { footing, holding } from './footing.js';
 import { slam } from './warleap.js';
-import { inStep, holds, clash } from './godsclash.js';
+import { before, clash } from './godsclash.js';
+import { tumbles, strikesThrough } from './crabfist.js';
 import { RAINBOW, LIGHT, GOLD, BACK, EDGE, INK, DONE, hueOf, crewSheet, DRESSED, PLAIN, thingColor, codeLines, windowPicture, WINDOW, sparkOf, OPEN, GOING, SPARKS, giantOf, GIANT } from './ultraparts.js';
 
 const WORD = 'ULTRACODE';                      // (the same in every language: it's what one types)
@@ -39,7 +40,7 @@ const JUGGLE = 2080, BOUNCE = 250;             // ms from the first hit to the l
 const EARLY = 780, BUILD = 1150;               // ms the giant begins before the last hit, and takes to stand there
 const SWING = 170, DOWN = 110, APART = 36;     // ms of its blow, of the way down, and at most from one who is struck to the next
 const CRUMBLE = 520, HOME = 400;               // ms it takes to fall apart, and one takes back into Clawd
-const LUNGE = 190;                             // ms they take to get at another god's big attack (godsclash.js)
+const FIRST = 90;                              // ms the first of them is ahead of the others at another god (godsclash.js)
 const REST = -2.55, RAISED = -0.2, BACKWARD = -0.5, SALUTE = 0.86;       // the giant's arm, from straight up toward its other side (radians)
 const KINDS = ['under', 'side', 'hammer', 'throw', 'head'];              // what they do, one wave after the other
 const BRACKETS = [['.##', '.#.', '#..', '.#.', '.##'], ['##.', '.#.', '..#', '.#.', '##.']], HAMMER = ['####', '####', '.w..', '.w..', '.w..'];
@@ -100,11 +101,11 @@ function stageFor(me, foes) {
 
 // ---------- all of it together ----------
 function crowd(me, foes) {
-  const meeting = foes[0].meeting, stage = stageFor(me, foes), { W, H, s, base, ink, big, G, middle, shoulder, list: hold } = stage, now0 = clockNow();
+  const meeting = !!foes[0].before, stage = stageFor(me, foes), { W, H, s, base, ink, big, G, middle, shoulder, list: hold } = stage, now0 = clockNow();
   const u = Math.max(1, Math.round(0.75 * s)), put = crewSheet(me, now0), strip = typing(me, ink, put), code = codeLines(), frame = windowPicture(), thin = Math.max(1, Math.round(H / 160));
   const giant = meeting ? null : giantOf(me, put, G, now0), spark = sparkOf(11 * big), burst = sparkOf(Math.min(0.3 * H, 75 * s) * Math.max(0.55, hold.length ** -0.4), true);
   const S = { kind: 'ultracode', owner: me, alpha: 1, strip, hold, crew: [], windows: [], giant, stage, u, dark: 0, light: 0, flow: 0, speed: 0, turn: REST, front: false, shake: 0, buildAt: Infinity, fullAt: Infinity,
-    swingAt: Infinity, fallAt: Infinity, homeAt: Infinity, closeAt: Infinity, press: 0, late: null };
+    swingAt: Infinity, fallAt: Infinity, homeAt: Infinity, closeAt: Infinity, late: null };
   const heart = () => ({ x: me.x, y: me.y - me.jump + me.bob - heightOf(me) / 2 });
   const ahead = [giant && (() => { S.disc = discOf(Math.max(...hold.map(({ wide, high }) => Math.max(wide, high / 2))) + 5 * s); }), ...Array.from({ length: SPARKS }, () => burst.ahead)].filter(Boolean);
 
@@ -123,7 +124,7 @@ function crowd(me, foes) {
     const first = S.fullAt + FLY + 20, add = one => { const win = S.windows[S.crew.length % S.windows.length]; S.crew.push({ n: S.crew.length, row: S.crew.length % DRESSED, win, ...one }); };
     if (meeting) {
       const side = Math.sign(me.x - foes[0].x) || 1;
-      for (let i = 0; i < 36; i++) add({ kind: 'meet', at: first + i * 14, dx: side * (13 + 6.5 * (i % 6)) * 1.4 * u, dy: ((i % 7) - 3) * 9 * u + (i % 2) * 4 * u, beat: hash(i, 5, 22) });
+      for (let i = 0; i < 36; i++) add({ kind: 'meet', at: first + (i && FIRST + i * 12), dx: i && side * (11 + 6.5 * (i % 6)) * 1.4 * u, dy: i && ((i % 7) - 3) * 9 * u + (i % 2) * 4 * u, beat: hash(i, 5, 22) });
     } else {
       const each = hold.length === 1 ? 30 : Math.max(5, Math.round((hold.length < 4 ? 36 : 40) / hold.length)), stay = hold.length === 1 ? 3 : hold.length < 4 ? 2 : 1;
       for (const [q, one] of hold.entries()) {
@@ -180,7 +181,7 @@ function crowd(me, foes) {
     const lead = k.kind === 'throw' ? 240 : 0, start = k.at - lead - FLY;
     if (now < start || k.gone) return null;
     const from = { x: k.win.x, y: k.win.y + 5 * v }, goal = () => {
-      if (k.kind === 'meet') { const q = foes[0], on = S.press * (0.5 + 0.5 * Math.sin(now / 70 + 6.3 * k.beat)); return { x: q.x + k.dx * (1 - 0.8 * on), y: q.y + k.dy * (1 - 0.7 * on) + 2 * u * Math.sin(now / 130 + 9 * k.beat) }; }
+      if (k.kind === 'meet') { const q = foes[0]; return { x: q.x + k.dx, y: q.y + k.dy + 2 * u * Math.sin(now / 130 + 9 * k.beat) }; }          // (one flies ahead)
       if (k.kind !== 'keep') return spot(k);
       const { x, y } = k.one.at, away = 9 * u * Math.abs(Math.sin(Math.PI * (now - k.at) / (3 * BOUNCE)));
       return { x: x + k.j * k.one.wide * 1.3, y: y + 5 * u + away };
@@ -189,7 +190,7 @@ function crowd(me, foes) {
       const t = (now - start) / FLY, e = easeInOut(t), q = goal();
       return { x: curve(from.x, lerp(from.x, q.x, 0.4), q.x, e), y: curve(from.y, Math.min(from.y, q.y) - 14 * u, q.y, e), u: Math.round(lerp(v, u, Math.min(1, t * 1.5))), pose: t < 0.75 ? 'laugh' : k.kind === 'side' ? 'ram' : 'fly', front: true };
     }
-    if (k.kind === 'meet') return { ...goal(), u, pose: S.press ? 'ram' : 'fly', front: true };
+    if (k.kind === 'meet') return { ...goal(), u, pose: 'fly', front: true };
     const leaves = k.kind === 'keep' ? S.swingAt - 60 : k.at + TOUCH;
     if (now < leaves) return { ...goal(), u, front: true, pose: k.kind === 'head' ? 'cheer' : k.kind === 'side' || ((k.kind === 'hammer' || k.kind === 'throw') && now >= k.at - 60) ? 'ram' : 'fly' };
     k.off ??= goal();
@@ -271,7 +272,7 @@ function crowd(me, foes) {
   };
   const behind = now => {
     const ctx = env.ctx, a = ctx.globalAlpha, c = heart();
-    if (S.dark > 0) { ctx.globalAlpha = a * (meeting ? 0.14 : 0.3) * S.dark; ctx.fillStyle = '#17122B'; ctx.fillRect(0, 0, W, H); }
+    if (S.dark > 0) { ctx.globalAlpha = a * 0.3 * S.dark; ctx.fillStyle = '#17122B'; ctx.fillRect(0, 0, W, H); }
     if (S.dark > 0 && S.flow > 0) { ctx.globalAlpha = a * S.dark * (now < S.fullAt ? 0.8 : 0.3); code(S.flow, thin); }
     ctx.globalAlpha = a;
     S.windows.forEach((one, i) => drawWindow(one, i, now));
@@ -325,7 +326,7 @@ function crowd(me, foes) {
     strip.draw(now);
   };
   const sharp = fn => now => { const ctx = env.ctx, smooth = ctx.imageSmoothingEnabled, a = ctx.globalAlpha; ctx.imageSmoothingEnabled = false; fn(now); ctx.imageSmoothingEnabled = smooth; ctx.globalAlpha = a; };
-  return Object.assign(S, { heart, head: meeting ? null : { x: middle, y: stage.top }, big, ahead: () => ahead.shift()?.(), draw: sharp(now => { behind(now); if (S.late?.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u); }), drawFront: sharp(before) });
+  return Object.assign(S, { put, heart, head: meeting ? null : { x: middle, y: stage.top }, big, ahead: () => ahead.shift()?.(), draw: sharp(now => { behind(now); if (S.late?.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u); }), drawFront: sharp(before) });
 }
 // The lines somebody leaves in the air on the way straight down: where (of half its width), how long (of the way), and the color.
 const STREAKS = [[-0.85, 0.5, GOLD], [-0.45, 0.8, LIGHT], [0, 1, '#FFFFFF'], [0.45, 0.7, LIGHT], [0.85, 0.42, GOLD]];
@@ -403,148 +404,163 @@ function drops(S, fighters) {
   }
 }
 
+// All of it. `hold`: the first one of these foes is another god, whose own big attack goes through this one before it lands (godsclash.js). There is no
+// giant then: they fly at that one straight out of their windows.
+async function ultracode(g, targets, strike, hold = null) {
+  const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), first = foes[0], fighters = duelOn()?.fighters ?? [];
+  if (!first) return;
+  const toward = () => (first.x < me.x ? 'left' : 'right'), home = footing(me).at;
+  setShape(me, 'normal', 'front');
+  const S = crowd(me, foes), { strip, big, stage } = S;
+  let aloft = false;                                         // (it ends up in the air, for whoever goes on from there)
+  let paint = null, up = 0, last = clockNow(), stands = false;
+  // Where Clawd is, from the ground (up: 0) to over everything (1); and what goes on around it.
+  const to = S.head ?? { x: null, y: Math.max(16 * s, Math.min(me.y - 10 * s, 0.47 * env.H + 2.5 * big)) };
+  const hover = () => {
+    const now = clockNow(), q = home();
+    me.s = Math.round(lerp(s, big, clamp(up * 1.5 - 0.25, 0, 1)));
+    me.x = lerp(q.x, to.x ?? q.x, up) + (up === 1 ? S.shake : 0); me.y = q.y;
+    me.jump = up ? q.y - lerp(q.y, to.y, up) + (stands ? 0 : Math.sin(now / 260) * s * up) : 0;
+    S.flow += S.speed * (now - last); last = now;
+  };
+  const until = async (time, fn = () => {}) => { while (clockNow() < time) { await tick(g); hover(); fn(clockNow()); } };
+  props.add(S);
+  try {
+    p.eyes = toward();
+    await wait(110, g);
+    // It types, a claw at a time. The whole word. And Enter.
+    p.eyes = 'down';
+    for (let i = 1; i <= WORD.length; i++) {
+      strip.typed = i;
+      p.armL = i % 2 ? 'down' : 'hold'; p.armR = i % 2 ? 'hold' : 'down';
+      me.bob = i % 2 ? 0 : -Math.round(s / 3);
+      await wait(56, g);
+    }
+    me.bob = 0; p.armL = 'side'; p.armR = 'up'; p.eyes = 'center';
+    await wait(190, g);
+    p.armR = 'down';
+    pulse(me, 'squash');
+    strip.sent = clockNow();
+    fx.burst(me.x, me.y - heightOf(me), s, RAINBOW, 24, 22, 0, 520);
+    S.speed = env.W / 2600;
+    await wait(100, g);
+    // The screen is its terminal. Off the ground it goes, in all colors, and its sunglasses drop onto its face.
+    paint = coat(me, 'rainbow', 12000);
+    me.moving = true;
+    p.eyes = 'closed'; p.armL = p.armR = 'up'; p.legs = 'none';
+    sized(me, 12, 4, 0);
+    await animate(800, g, t => {
+      up = easeInOut(t); paint.progress = Math.min(1, t * 1.8); S.dark = Math.min(1, t * 1.6); S.light = clamp(t * 2 - 1, 0, 0.99); S.speed = lerp(env.W / 2600, env.W / 620, t);
+      me.rot = 0.04 * Math.sin(t * 50) * t;
+      hover();
+      if (Math.random() < 0.7) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - me.jump + rand(0, 3) * s, vy: rand(6, 16) * s, life: rand(300, 520), size: rand(0.5, 0.9), color: RAINBOW[hueOf(rand(0, RAINBOW.length))], shrink: true, fade: 1 });
+    });
+    me.rot = 0; up = 1; S.light = 1;
+    p.glasses = true;
+    fx.star(me.x + 1.3 * big, S.heart().y - big, 420, { color: '#FFFFFF' });
+    // Windows, all over the screen, quicker and quicker.
+    S.plan(clockNow());
+    let shown = 0;
+    await until(S.fullAt, now => {
+      const n = S.windows.filter(one => one.popAt <= now).length, count = 4 ** Math.floor(5 * (n - 1) / (S.windows.length - 1));
+      if (n !== shown) { shown = n; p.armL = n % 2 ? 'reach' : 'up'; p.armR = n % 2 ? 'up' : 'reach'; }
+      if (n && count !== strip.count) { strip.count = count; strip.countAt = now; }
+      S.ahead();
+    });
+    // All done. Out they come.
+    pulse(me, 'stretch');
+    const arm = toward() === 'left' ? 'armL' : 'armR';
+    p.armL = p.armR = 'side'; p[arm] = 'hold';
+    S.speed = env.W / 5200;
+    // Another god's attack goes through them: everything on the screen is gone, and they are thrown everywhere. He is as small as ever again, up there.
+    if (hold) {
+      const [ahead] = S.crew;
+      await until(ahead.at);
+      await hold.until(g, () => ({ x: (ahead.seen ?? first).x, y: (ahead.seen ?? first).y - 2 * S.u }), () => {
+        hold.leaves(tumbles(me, S.crew.filter(({ seen }) => seen).map(({ seen, row }) => ({ ...seen, row })), S.put, first.x - 0.9 * env.H, first.x + 0.9 * env.H));
+        props.delete(S);
+      }, hover);
+      const t0 = clockNow();
+      Object.assign(p, { eyes: 'wide', glasses: false, armL: 'up', armR: 'up' });
+      paint.fadeFrom = t0;
+      await hold.struck(g, () => { hover(); me.s = Math.round(lerp(big, s, part(clockNow(), t0, 240))); });
+      aloft = true;
+      return;
+    }
+    const all = now => juggle(S, me, now, strike);
+    await until(S.buildAt, all);
+    // Behind them the others climb onto each other, until Clawd stands on the head of a much larger one.
+    p.eyes = 'down';
+    await until(S.standsAt, now => { all(now); S.giant.grow(part(now, S.buildAt, BUILD)); });
+    S.giant.grow(1);
+    stands = true; S.light = 0;
+    p.legs = 'stand'; p.armL = p.armR = 'side';
+    sized(me, 12, 4, 1);
+    pulse(me, 'squash');
+    // It opens its eyes. It lifts its arm.
+    const opens = S.standsAt + 40;
+    await until(S.swingAt - 370, now => { all(now); S.giant.look(part(now, opens, 170)); });
+    p.armL = p.armR = 'up';
+    await until(S.swingAt, now => { all(now); const t = part(now, S.swingAt - 370, 290); S.turn = t < 1 ? lerp(REST, RAISED, easeInOut(t)) : lerp(RAISED, BACKWARD, part(now, S.swingAt - 80, 80)); });
+    // One blow.
+    S.front = true;
+    p.armL = p.armR = 'down'; p[arm] = 'hold';
+    await until(S.struckAt, now => { all(now); S.turn = S.armAt(part(now, S.swingAt, SWING)); S.shake = S.hold.some(one => one.landed) ? Math.round(rand(-1, 1) * s) : 0; });
+    const t0 = clockNow(), low = S.turn;
+    await until(t0 + 280, now => { S.shake = Math.round(rand(-1, 1) * s * (1 - part(now, t0, 260))); });
+    S.shake = 0;
+    // Done. The giant salutes, and so does Clawd.
+    strip.done = clockNow();
+    p.armL = 'side'; p.armR = 'head';
+    S.closeAt = t0 + 380;
+    await until(t0 + 760, now => { S.turn = lerp(low, SALUTE, easeInOut(part(now, t0 + 280, 220))); });
+    // It falls apart into little ones, and down comes Clawd.
+    S.crumble(clockNow());
+    S.homeAt = S.fallAt + 780;
+    paint.fadeFrom = S.fallAt - 300;
+    stands = false;
+    p.legs = 'none'; p.armL = p.armR = 'up';
+    sized(me, 12, 4, 0);
+    await until(S.homeAt + 260 + HOME, now => {
+      S.giant.crumble(part(now, S.fallAt, CRUMBLE));
+      up = 1 - easeInOut(part(now, S.fallAt + 60, 1180)); S.dark = 1 - part(now, S.fallAt, 900);
+      if (now > S.homeAt) { p.armL = p.armR = 'reach'; if (Math.random() < 0.3) fx.star(me.x + rand(-7, 7) * s, S.heart().y + rand(-4, 4) * s, 380, { color: GOLD }); }
+    });
+    Object.assign(me, { x: home().x, s, jump: 0, moving: false });
+    Object.assign(p, { legs: 'stand', armL: 'side', armR: 'side' });
+    setShape(me, 'normal', 'front');
+    pulse(me, 'squash');
+    fx.puff(me.x, me.y, s);
+    strip.gone = clockNow() + 60;
+    await wait(150, g);
+    p.glasses = false; p.eyes = toward();
+    // One is late. It comes down onto Clawd's head, and salutes.
+    const side = toward() === 'left' ? -1 : 1, head = () => me.y - heightOf(me);
+    await animate(370, g, t => { S.late = { pose: 'fly', x: me.x + side * 34 * s * (1 - t), y: head() - 30 * s * (1 - t) * (1 - t) - 5 * s * Math.sin(Math.PI * t) }; });
+    pulse(me, 'squash');
+    p.eyes = 'up';
+    S.late.pose = 'salute';
+    await animate(380, g, () => { S.late.y = head(); });
+    S.late.behind = true;                                  // (and in it goes)
+    await animate(150, g, t => { S.late.y = head() + t * 4 * S.u; });
+    S.late = null;
+    p.eyes = 'closed';
+    fx.star(me.x, head(), 420, { color: GOLD });
+    await wait(110, g);
+  } finally {
+    props.delete(S);
+    if (paint) takeOff(me, paint);
+    if (!hold) drops(S, fighters);
+    Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'center', glasses: false });
+    Object.assign(me, { s, rot: 0, jump: aloft ? me.jump : 0, bob: 0, moving: false });      // (x is where it was up there: a fighter falls from there)
+  }
+  setShape(me, 'normal', 'front');
+}
+
 export default {
   label: 'Ultracode',
-  meets: { lands: 4610, colors: () => ['#FFF1C2', '#FFC36B', '#F0936F', '#D97757', '#A8503A'], piece: ['.22222.', '2242422', '.22222.', '.2.2.2.'], clash },
-  async ultra(g, targets, strike) {
-    const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), first = foes[0], fighters = duelOn()?.fighters ?? [];
-    if (!first) return;
-    const toward = () => (first.x < me.x ? 'left' : 'right'), home = footing(me).at;
-    setShape(me, 'normal', 'front');
-    const S = crowd(me, foes), { strip, big, stage } = S;
-    let paint = null, up = 0, last = clockNow(), stands = false;
-    // Where Clawd is, from the ground (up: 0) to over everything (1); and what goes on around it.
-    const to = S.head ?? { x: null, y: Math.max(16 * s, Math.min(me.y - 10 * s, 0.47 * env.H + 2.5 * big)) };
-    const hover = () => {
-      const now = clockNow(), q = home();
-      me.s = Math.round(lerp(s, big, clamp(up * 1.5 - 0.25, 0, 1)));
-      me.x = lerp(q.x, to.x ?? q.x, up) + (up === 1 ? S.shake : 0); me.y = q.y;
-      me.jump = up ? q.y - lerp(q.y, to.y, up) + (stands ? 0 : Math.sin(now / 260) * s * up) : 0;
-      S.flow += S.speed * (now - last); last = now;
-    };
-    const until = async (time, fn = () => {}) => { while (clockNow() < time) { await tick(g); hover(); fn(clockNow()); } };
-    props.add(S);
-    try {
-      p.eyes = toward();
-      await wait(110, g);
-      // It types, a claw at a time. The whole word. And Enter.
-      p.eyes = 'down';
-      for (let i = 1; i <= WORD.length; i++) {
-        strip.typed = i;
-        p.armL = i % 2 ? 'down' : 'hold'; p.armR = i % 2 ? 'hold' : 'down';
-        me.bob = i % 2 ? 0 : -Math.round(s / 3);
-        await wait(56, g);
-      }
-      me.bob = 0; p.armL = 'side'; p.armR = 'up'; p.eyes = 'center';
-      await wait(190, g);
-      p.armR = 'down';
-      pulse(me, 'squash');
-      strip.sent = clockNow();
-      fx.burst(me.x, me.y - heightOf(me), s, RAINBOW, 24, 22, 0, 520);
-      S.speed = env.W / 2600;
-      await wait(100, g);
-      // The screen is its terminal. Off the ground it goes, in all colors, and its sunglasses drop onto its face.
-      paint = coat(me, 'rainbow', 12000);
-      me.moving = true;
-      p.eyes = 'closed'; p.armL = p.armR = 'up'; p.legs = 'none';
-      sized(me, 12, 4, 0);
-      await animate(800, g, t => {
-        up = easeInOut(t); paint.progress = Math.min(1, t * 1.8); S.dark = Math.min(1, t * 1.6); S.light = clamp(t * 2 - 1, 0, 0.99); S.speed = lerp(env.W / 2600, env.W / 620, t);
-        me.rot = 0.04 * Math.sin(t * 50) * t;
-        hover();
-        if (Math.random() < 0.7) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - me.jump + rand(0, 3) * s, vy: rand(6, 16) * s, life: rand(300, 520), size: rand(0.5, 0.9), color: RAINBOW[hueOf(rand(0, RAINBOW.length))], shrink: true, fade: 1 });
-      });
-      me.rot = 0; up = 1; S.light = 1;
-      p.glasses = true;
-      fx.star(me.x + 1.3 * big, S.heart().y - big, 420, { color: '#FFFFFF' });
-      // Windows, all over the screen, quicker and quicker.
-      S.plan(clockNow());
-      let shown = 0;
-      await until(S.fullAt, now => {
-        const n = S.windows.filter(one => one.popAt <= now).length, count = 4 ** Math.floor(5 * (n - 1) / (S.windows.length - 1));
-        if (n !== shown) { shown = n; p.armL = n % 2 ? 'reach' : 'up'; p.armR = n % 2 ? 'up' : 'reach'; }
-        if (n && count !== strip.count) { strip.count = count; strip.countAt = now; }
-        S.ahead();
-      });
-      // All done. Out they come.
-      pulse(me, 'stretch');
-      const arm = toward() === 'left' ? 'armL' : 'armR';
-      p.armL = p.armR = 'side'; p[arm] = 'hold';
-      S.speed = env.W / 5200;
-      // Against another god's big attack: at it, all of them.
-      if (first.meeting) {
-        await until(Math.max(...S.crew.map(({ at }) => at)));
-        await animate(await inStep(first, LUNGE, g, hover), g, t => { hover(); S.press = t * t; });
-        strike(first);
-        await holds(g, hover);
-      }
-      const all = now => juggle(S, me, now, strike);
-      await until(S.buildAt, all);
-      // Behind them the others climb onto each other, until Clawd stands on the head of a much larger one.
-      p.eyes = 'down';
-      await until(S.standsAt, now => { all(now); S.giant.grow(part(now, S.buildAt, BUILD)); });
-      S.giant.grow(1);
-      stands = true; S.light = 0;
-      p.legs = 'stand'; p.armL = p.armR = 'side';
-      sized(me, 12, 4, 1);
-      pulse(me, 'squash');
-      // It opens its eyes. It lifts its arm.
-      const opens = S.standsAt + 40;
-      await until(S.swingAt - 370, now => { all(now); S.giant.look(part(now, opens, 170)); });
-      p.armL = p.armR = 'up';
-      await until(S.swingAt, now => { all(now); const t = part(now, S.swingAt - 370, 290); S.turn = t < 1 ? lerp(REST, RAISED, easeInOut(t)) : lerp(RAISED, BACKWARD, part(now, S.swingAt - 80, 80)); });
-      // One blow.
-      S.front = true;
-      p.armL = p.armR = 'down'; p[arm] = 'hold';
-      await until(S.struckAt, now => { all(now); S.turn = S.armAt(part(now, S.swingAt, SWING)); S.shake = S.hold.some(one => one.landed) ? Math.round(rand(-1, 1) * s) : 0; });
-      const t0 = clockNow(), low = S.turn;
-      await until(t0 + 280, now => { S.shake = Math.round(rand(-1, 1) * s * (1 - part(now, t0, 260))); });
-      S.shake = 0;
-      // Done. The giant salutes, and so does Clawd.
-      strip.done = clockNow();
-      p.armL = 'side'; p.armR = 'head';
-      S.closeAt = t0 + 380;
-      await until(t0 + 760, now => { S.turn = lerp(low, SALUTE, easeInOut(part(now, t0 + 280, 220))); });
-      // It falls apart into little ones, and down comes Clawd.
-      S.crumble(clockNow());
-      S.homeAt = S.fallAt + 780;
-      paint.fadeFrom = S.fallAt - 300;
-      stands = false;
-      p.legs = 'none'; p.armL = p.armR = 'up';
-      sized(me, 12, 4, 0);
-      await until(S.homeAt + 260 + HOME, now => {
-        S.giant.crumble(part(now, S.fallAt, CRUMBLE));
-        up = 1 - easeInOut(part(now, S.fallAt + 60, 1180)); S.dark = 1 - part(now, S.fallAt, 900);
-        if (now > S.homeAt) { p.armL = p.armR = 'reach'; if (Math.random() < 0.3) fx.star(me.x + rand(-7, 7) * s, S.heart().y + rand(-4, 4) * s, 380, { color: GOLD }); }
-      });
-      Object.assign(me, { x: home().x, s, jump: 0, moving: false });
-      Object.assign(p, { legs: 'stand', armL: 'side', armR: 'side' });
-      setShape(me, 'normal', 'front');
-      pulse(me, 'squash');
-      fx.puff(me.x, me.y, s);
-      strip.gone = clockNow() + 60;
-      await wait(150, g);
-      p.glasses = false; p.eyes = toward();
-      // One is late. It comes down onto Clawd's head, and salutes.
-      const side = toward() === 'left' ? -1 : 1, head = () => me.y - heightOf(me);
-      await animate(370, g, t => { S.late = { pose: 'fly', x: me.x + side * 34 * s * (1 - t), y: head() - 30 * s * (1 - t) * (1 - t) - 5 * s * Math.sin(Math.PI * t) }; });
-      pulse(me, 'squash');
-      p.eyes = 'up';
-      S.late.pose = 'salute';
-      await animate(380, g, () => { S.late.y = head(); });
-      S.late.behind = true;                                  // (and in it goes)
-      await animate(150, g, t => { S.late.y = head() + t * 4 * S.u; });
-      S.late = null;
-      p.eyes = 'closed';
-      fx.star(me.x, head(), 420, { color: GOLD });
-      await wait(110, g);
-    } finally {
-      props.delete(S);
-      if (paint) takeOff(me, paint);
-      if (!first.meeting) drops(S, fighters);
-      Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'center', glasses: false });
-      Object.assign(me, { s, rot: 0, jump: 0, bob: 0, moving: false });      // (x is where it was up there: a fighter falls from there)
-    }
-    setShape(me, 'normal', 'front');
-  },
+  meets: { lands: 3930, clash },
+  ultra: (g, targets, strike) => ultracode(g, targets, strike),
+  comes: (g, foe, hold) => ultracode(g, [before(foe, g.me)], null, hold),
+  through: strikesThrough,
 };

@@ -45,8 +45,14 @@ for (const type of ['contextmenu', 'selectstart', 'dragstart']) document.addEven
 let onHostEvent = null;
 const early = [];
 const hostEvents = new Channel();
-// (On a Mac the app calls `fromApp` with each of them, elsewhere they come through the channel: `as_data` in overlay/mod.rs.)
-globalThis.fromApp = hostEvents.onmessage = event => { if (onHostEvent) onHostEvent(event); else early.push(event); };
+// The channel brings a plain event. On a Mac a script can outlive its page, so fromApp gets [page, event]
+// (as_data in overlay/mod.rs). Check even the ones that came before attach answered, when we know our number.
+function receive(message) {
+  if (!onHostEvent) early.push(message);
+  else if (!Array.isArray(message)) onHostEvent(message);
+  else if (message[0] === config.page) onHostEvent(message[1]);
+}
+globalThis.fromApp = hostEvents.onmessage = receive;
 const config = await invoke('attach', { events: hostEvents });
 const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
 // (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
@@ -520,7 +526,7 @@ if (timing) {
     if (!waiting.size) { off(); debug({ kind: 'everyone' }); }
   });
 }
-for (const event of early.splice(0)) onHostEvent(event);
+for (const message of early.splice(0)) receive(message);
 update();
 if (config.hint) hintOnce(config.hint);
 if (config.offer) offerOnce(config.offer);

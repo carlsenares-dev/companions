@@ -69,10 +69,12 @@ apps switched off, a JSON list of program names in lower case), `desktop.apps.pa
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
 companions have been in, and apps that show web content once their window was in front, `{ "app",
 "name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
-What companions stand on). A damaged file is kept as `settings.corrupt.json` (one from a
-newer version as `settings.v<N>.json`) and the app starts from the defaults. One that is there but
-can't be read, since another program holds it for example, is tried again for 0.6 s and then left
-alone: the app runs with the defaults and saves nothing until it is started again and reads the file.
+What companions stand on). A damaged file is kept as `settings.corrupt.json` and the app starts
+from the defaults. A file with a higher `version` or too large to read stays in place, even when
+opening an older copy that starts the one in Applications. The older app uses defaults and loses
+any settings changed in it on exit. The settings window warns that changes can't be saved.
+If a file is there but can't be read, for example because another program holds it, the app tries
+again for 0.6 seconds. Then it uses defaults and saves nothing until it starts again and reads the file.
 The same holds for a damaged file that can't be kept. (A file that can never be read, since its rights
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 Delete the file to start over (the first-start hint shows again).
@@ -148,9 +150,9 @@ Known limits of what is kept:
   it can be changed, and a file dropped on it then is not taken.
 - Closed twice in a row, before its page has answered, the settings window counts that as once: if something
   can't be saved then, it takes a third time to close it.
-- Only closing the settings window and Quit save what is still being typed there, and a stroke that is still held in
-  the editor (every finished one is sent after 0.8 seconds at the latest, and when the window is hidden). The end of a Windows session,
-  logging out of macOS and installing an update from the tray don't ask the page, and nothing holds them.
+- Closing the settings window, Quit and "Install update" ask the page for what is still being typed and
+  for a stroke still held in the editor. A finished stroke is sent within 0.8 seconds and when the window
+  is hidden. Ending a Windows session or logging out of macOS doesn't ask the page.
 - On a disk that stalls, a Quit that isn't held (no settings window is open, or it's the second one) loses what isn't written
   when its time is over (Closing the settings window, below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
   "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
@@ -259,8 +261,9 @@ Known limits of what is kept:
   (`QUIT_WAIT` in `panel.rs`). Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 
-  Quit in the Dock's menu is the same Quit. Logging out, the end of a Windows session and an update from the tray are never
-  held, and don't ask the page.
+  Quit in the Dock's menu is the same Quit. Logging out and the end of a Windows session don't ask the page.
+  "Install update" in the tray asks the page to close first, with the same time as at Quit. If the page
+  stays open to say what couldn't be saved, the update stays in the tray too.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
   back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on, which }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
@@ -467,7 +470,12 @@ Known limits of what is kept:
   not from a copy left on the disk image (it would point at nothing once the image is ejected).
 - **One instance.** Launching the app again opens (or brings forward) the settings window of the
   one that runs, and the second process exits. On macOS opening the app again (Finder,
-  Spotlight) does the same.
+  Spotlight) does the same. Before counting a start or reading settings, the app takes an exclusive
+  system lock on `settings.lock` in that folder. The file stays, and the system releases the lock
+  when the process ends, even after a crash. If the folder can't be locked the app exits.
+  Two launches that both get past the single-instance plugin still have only one writer. The other
+  retries for 0.6 seconds in case of a restart, then leaves a `show-settings` request for the
+  running app's next tick. With `COMPANIONS_DEBUG_CONFIG` only the folder decides which app to ask.
 - **First start.** With no settings file yet, Bit says once "Click me for settings" (a few
   seconds after it appears), and that is remembered. If no one on screen has the switch on, a
   companion says where the tray icon is instead ("Find me by the clock, under ^"). On macOS a
@@ -1352,9 +1360,13 @@ location, Apple events to other apps).
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
   there, the settings window is closed, nobody has hidden everyone, not locked), at Quit (the app
-  then stays closed), or from the tray's "Install update", shown while one waits. The installer
-  runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
-  saved first and kept, Start with Windows too, and the next start removes the downloaded
+  then stays closed), or from the tray's "Install update", shown while one waits.
+  At a quiet moment the update waits while settings can't be saved, a change is pending (including
+  a failed save due for another try), or a companion, draft or exported file is being written. The app checks again every
+  ten seconds. At Quit it skips the install if a save is still outstanding after the usual wait.
+  Choosing "Install update" by hand can go ahead after that wait even if a save failed.
+  The Windows installer runs in passive mode (a progress bar, no questions) and starts the app
+  again except at Quit. Start with Windows is kept, and the next start removes the downloaded
   installer from the temporary folder. Failures (offline, nothing published, a 404) go to the
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
@@ -1407,7 +1419,6 @@ Known limits of installing and updating:
   original can't open beside it: end the one that hangs, and open the original again.
 - A copy in Applications that is damaged but has the same version isn't replaced by a move: delete it first.
 - A Windows app folder that was copied somewhere else updates the installed app, not itself.
-- An update from the tray doesn't look whether the settings are open. A name half typed there is lost.
 - An update that installs on its own looks whether the companions are hidden before it begins, not once more while it does.
   Hidden in that very moment, they are back when the app has started again.
 - Whoever hides everyone in the settings and clicks the same in the tray before its menu has the new words (an instant)
@@ -1416,9 +1427,6 @@ Known limits of installing and updating:
   it, which asks once; a broken page that asked hundreds of times could hold up saving for the 20 seconds an answer may take.
 - A download has no size limit, only a time limit. What isn't signed with the release key is never
   installed, however big it is.
-- On a Mac with two people logged in at once, both with Companions open, the second one's app runs
-  without its single-instance lock: opened again there, it can run twice, with two sets of companions,
-  until one is quit.
 - Moving to Applications can't tell that an older Companions there is opened in the very moment it is
   swapped. That one goes on running from the Bin until it is quit.
 
