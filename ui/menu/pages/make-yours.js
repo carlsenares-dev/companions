@@ -23,7 +23,7 @@ export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves } })
 
 export function yours(place, does) {
   const { rows, lines } = theirsOf(place, does), seen = place.still('seen', () => new Map());
-  return page(place, does, { title: t('looks.yours'), kind: 'making', notes: lines }, rows.length ? h('div', { class: 'tiles five', key: 'yours' }, rows.map(row => (row.gone ? away(row, seen) : thing(row, seen, { place, does })))) : h('p', { key: 'nothing' }, t('editor.shape.empty')));
+  return page(place, does, { title: t('looks.yours'), kind: 'making', notes: lines }, rows.length ? h('div', { class: 'tiles five', key: 'yours' }, rows.map(row => (row.gone ? away(row, seen) : thing(row, seen, { place, does })))) : h('p', { key: 'nothing' }, t('make.nothing')));
 }
 // (One that was deleted is still seen, pale, as it was.)
 function pictureOf(row, { all }) {

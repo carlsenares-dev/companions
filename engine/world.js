@@ -152,6 +152,8 @@ export function sameLine(ledge, x, y) {
 export const surfacesNow = () => ({ surfaces: (current.surfaces || []).filter(s => s.id !== 'floor' && !s.riding && !s.byHand), floor: FLOOR.geom() });
 // Whether the host's windows really lie over each other (`layered`), so that they cover who is behind them: cover.js.
 export const layered = () => !!current.layered;
+// ... and whether a big attack in a duel is in front of all of them: yes, unless the host says no.
+export const attacksInFront = () => current.attacksInFront !== false;
 // Who is on what just now, { me, ledge } each, as cover.js finds it every frame: that is under its feet also while a window covers it.
 let stands = [];
 export const standing = list => { stands = list; };

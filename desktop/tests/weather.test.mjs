@@ -14,7 +14,7 @@ test.after(() => browser.close());
 // The app with Bit on one monitor and Clippy on the other, both resting.
 async function start(t, text, store = {}, more = {}) {
   const server = await servePages({ instead: { [MODULE]: text } });
-  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { ...store }, cast: ['bit', 'clippy'] }, ...more });
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', ...store }, cast: ['bit', 'clippy'] }, ...more });
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
@@ -94,8 +94,7 @@ test('weather saved from the last time begins by itself, on a page with somebody
     await level(win, 'active');
     assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false }]]);
   }
-  // (But for whom somebody has seen and used by now, which the menu keeps for itself: ui/menu/known.js.)
-  assert.deepEqual(app.asked.filter(a => a.command === 'store_set' && !['panel.known', 'panel.used'].includes(a.args.key)), [], 'nothing is saved again');
+  assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
 });
 
 // Snow lies on one window and behind another. A frame that comes late, at the pace of a page where all rest, shows it in front of that one.
