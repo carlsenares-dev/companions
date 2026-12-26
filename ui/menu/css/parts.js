@@ -41,7 +41,7 @@ export default `
 & .value .ic { color: var(--ink-3); }
 & .pop { position: absolute; z-index: 8; min-width: 160px; padding: var(--space-1); background: var(--pop); box-shadow: var(--pop-shadow); }
 & .pop button { display: grid; grid-template-columns: 16px minmax(74px, auto) 1fr; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--control-high); padding-block: 0; padding-inline: var(--space-2) var(--space-4); text-align: start; white-space: nowrap; }
-& .pop.words button { grid-template-columns: 16px minmax(88px, auto) 1fr; }
+& .pop.words button { grid-template-columns: 16px 88px 1fr; }
 & .pop b { font-weight: 400; }
 & .pop .on b { font-weight: var(--heavy); }
 & .pop button > span:last-child { color: var(--ink-3); font-size: var(--text-mid); }
@@ -127,7 +127,6 @@ export default `
 & .naming { --fill: var(--field); }
 & :is(.tile-pick:hover, .whole:hover > .sign, .whole:hover > .tile-pick, .star:hover) { --fill: var(--plate-hover); }
 & .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--tile-foot); padding-block: 0; padding-inline: 2px var(--space-1); line-height: 1.15; }
-& .tile-foot > .name { min-width: 0; overflow-wrap: anywhere; }
 
 /* a smaller window */
 @container menu (width < 900px) {

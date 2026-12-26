@@ -83,12 +83,11 @@ export default `
 & .box > .grouprow > .name { width: auto; }
 & .box > .grouprow > .what { text-align: end; }
 & .box > .grouprow:hover .ic { color: var(--ink); }
-& .inside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-6); padding-block: 0 var(--space-3); padding-inline: var(--indent) var(--space-2); }
+& .inside { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-6); padding-block: 0 var(--space-3); padding-inline: var(--indent) var(--space-2); }
 & .move { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--line-low); }
 & .move.special { grid-column: 1 / -1; }
 & .inside .new { justify-self: start; align-self: center; margin-inline-start: 0; }
 & .inside .yours { grid-column: 1 / -1; }
-& .inside .play .name { min-width: 0; overflow-wrap: anywhere; }
 & .inside .naming { flex: 1; min-width: 0; margin: 0; text-align: start; }
 & .move-does { flex: none; display: flex; align-items: center; gap: var(--space-1); }
 @container menu (width < 700px) { & .inside { grid-template-columns: minmax(0, 1fr); } }

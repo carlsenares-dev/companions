@@ -236,21 +236,25 @@ test('Show me: every way to travel, on any desktop', { timeout: 600000 }, async 
     assert.deepEqual(r, [['first', { played: false, reason: 'replaced' }], ['next', { played: true, reason: null }]]);
   });
 
-  await t.test('the menu says why, and says nothing about one that plays', async () => {
+  await t.test("the menu's row says why, until the next one is played", async () => {
     const { way, id } = ways[0];
     const r = await inPage(async (P, way, id) => {
-      const { t } = await import('/ui/strings.js'), d = await P.open('only the floor', [id]), said = [];
+      const [{ mountSettings }, { t }] = await Promise.all([import('/ui/panel.js'), import('/ui/strings.js')]);
+      const d = await P.open('only the floor', [id]), root = document.createElement('div');
+      let answer;
+      document.body.append(root);
+      const panel = mountSettings({ root, runtime: d.runtime, showMe: async () => answer });
       try {
-        // (The words stay for a while. So each answer has a menu of its own.)
-        for (const answer of [{ played: false, reason: 'room' }, { played: true, reason: null }, { played: false, reason: 'paused' }, false, true, { played: false, reason: 'nothing' }]) {
-          const menu = await P.menu(d, id, async () => answer);
-          menu.click(way);
-          await menu.settle();
-          said.push(menu.said());
-          menu.close();
+        panel.choose(id);
+        const said = [];
+        for (answer of [{ played: false, reason: 'room' }, { played: true, reason: null }, { played: false, reason: 'paused' }, false, true, { played: false, reason: 'nothing' }]) {
+          root.querySelector(`[data-focus$=":${way}"].show`).click();
+          await new Promise(resolve => setTimeout(resolve, 50));
+          const notes = [...root.querySelectorAll('.why')];
+          said.push(notes.map(n => (n.closest('.act').querySelector(`[data-focus$=":${way}"].show`) ? n.textContent : 'in another row')).join(' | '));
         }
         return { said, texts: [t('reason.room'), '', t('reason.paused'), t('showFailed'), '', t('showFailed')] };
-      } finally { await d.close(); }
+      } finally { panel.destroy(); root.remove(); await d.close(); }
     }, way, id);
     assert.deepEqual(r.said, r.texts);
     assert.ok(r.texts[0] && r.texts[2] && r.texts[3]);
@@ -259,25 +263,30 @@ test('Show me: every way to travel, on any desktop', { timeout: 600000 }, async 
   await t.test('the menu goes by the answer to the latest click', async () => {
     const [{ way, id }] = ways;
     const r = await inPage(async (P, way, id) => {
-      const { t } = await import('/ui/strings.js'), d = await P.open('only the floor', [id]), answers = [];
-      const menu = await P.menu(d, id, () => new Promise(resolve => answers.push(resolve))), { click, settle, said } = menu;
+      const [{ mountSettings }, { t }] = await Promise.all([import('/ui/panel.js'), import('/ui/strings.js')]);
+      const d = await P.open('only the floor', [id]), root = document.createElement('div'), answers = [];
+      document.body.append(root);
+      const panel = mountSettings({ root, runtime: d.runtime, showMe: () => new Promise(resolve => answers.push(resolve)) });
+      const settle = () => new Promise(resolve => setTimeout(resolve, 50)), said = () => [...root.querySelectorAll('.why')].map(n => n.textContent);
+      const click = key => root.querySelector(`[data-focus$=":${key}"].show`).click();
       try {
-        click(way); click('near');
+        panel.choose(id);
+        click(way); click('far');
         answers[0]({ played: false, reason: 'replaced' });
         await settle();
         const early = said();
         answers[1]({ played: false, reason: 'room' });
         await settle();
         const latest = said();
-        click(way); click('near');
+        click(way); click('far');
         answers[3]({ played: false, reason: 'room' });
         await settle();
         answers[2]({ played: false, reason: 'paused' });
         await settle();
         return { early, latest, late: said(), room: t('reason.room') };
-      } finally { menu.close(); await d.close(); }
+      } finally { panel.destroy(); root.remove(); await d.close(); }
     }, way, id);
-    assert.deepEqual({ early: r.early, latest: r.latest, late: r.late }, { early: '', latest: r.room, late: r.room });
+    assert.deepEqual({ early: r.early, latest: r.latest, late: r.late }, { early: [], latest: [r.room], late: [r.room] });
   });
 
   assert.deepEqual(page.logs.filter(l => l.level === 'error'), []);

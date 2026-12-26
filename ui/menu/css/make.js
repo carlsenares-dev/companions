@@ -45,7 +45,7 @@ export default `
 & .small-print { margin-top: var(--space-4); color: var(--ink-3); }
 & .naming { width: 100%; margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); border: 0; text-align: center; }
 & .gone { align-items: stretch; gap: var(--space-1); text-align: center; }
-& .gone > .btn.undo { align-self: center; justify-content: center; min-width: 72px; max-width: 100%; padding-inline: var(--space-1); }
+& .gone > .btn { align-self: center; }
 & .gone .sign .pic { opacity: var(--off-pale); }
 
 /* ---------- which app: ../../app-list.js and ../../app-icons.js fill this page themselves ---------- */

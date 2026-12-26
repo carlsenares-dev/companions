@@ -1319,9 +1319,9 @@ try {
       const both = open('both', 120, 300), mark = document.createElement('i'), seen = []; mark.style.cssText = 'position: fixed; left: 260px; top: 300px'; document.body.append(mark); document.querySelector('#win').remove();
       const answer = Companions.showMe('bit', 'snowman', { with: 'clawd', place: { on: both, x: 150 }, foot: { on: mark, x: 10 }, heap: { lies: true } });
       for (let i = 0; i < 100 && !${THERE}; i++) await wait(10);
-      // (Where its snow is drawn, in every frame.)
+      // (Where its snow is drawn, in every frame: its left side and what it stands on. Its picture is as high as the hill is just then, which gets lower as the balls grow.)
       const [one] = ${THERE.replace('.length', '')}, draw = one?.draw;
-      if (one) one.draw = now => { const at = []; env.ctx.drawImage = function (...how) { at.push(how.at(-4), how.at(-3)); return Object.getPrototypeOf(this).drawImage.apply(this, how); }; try { draw(now); } finally { delete env.ctx.drawImage; } if (at.length) seen.push(at.slice(0, 2).join()); };
+      if (one) one.draw = now => { const at = []; env.ctx.drawImage = function (...how) { at.push(how.at(-4), how.at(-3) + how.at(-1)); return Object.getPrototypeOf(this).drawImage.apply(this, how); }; try { draw(now); } finally { delete env.ctx.drawImage; } if (at.length) seen.push(at.slice(0, 2).join()); };
       const stood = await answer; both.remove(); await wait(2500);
       const places = [...new Set(seen)], there = ${THERE}; seen.length = 0; mark.style.top = '340px'; await wait(300);
       const next = seen.at(-1); mark.style.display = 'none';
