@@ -3,8 +3,7 @@
 import { ACTIONS } from '../../../engine/catalog.js';
 import { env } from '../../../engine/core.js';
 import { language } from '../../../engine/i18n.js';
-import { WEATHER_OFTEN, WEATHER_PILES } from '../../../engine/weather-options.js';
-import { snowToStop } from '../../../engine/weather/showers.js';
+import { SHOWER_AGO, WEATHER_OFTEN, WEATHER_PILES, oneMore } from '../../../engine/weather-options.js';
 import { SCREEN_LEVELS, actionName, companionName, levelName } from '../../content.js';
 import { nextSize } from '../../size.js';
 import { t } from '../../strings.js';
@@ -44,17 +43,7 @@ const named = (name, says, title = null) => h('span', { class: 'name', key: 'nam
 // ---------- the weather ----------
 const SEEN = 12000;                          // ms it snows in the picture, to see what was chosen
 function weather(place, does) {
-  const { runtime, around } = does, choice = runtime.getOptions().weather, { kind, often, piles, bottom, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
-  const { canStop, changesAt } = snowToStop(choice, Date.now());
-  again(place, does, changesAt);
-  const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits), locked = somebody ? null : t('weather.nobody');
-  const now = btn(t(canStop ? 'weather.more' : 'everyone.snowNow'), () => {
-    if (canStop) runtime.commands.moreSnow(); else runtime.commands.startShower();
-    look(place, does, true);
-  }, { focus: 'weather.now', locked, ...(!locked && { title: t(canStop ? 'weather.moreAbout' : 'weather.power') }) });
-  const stop = canStop ? btn(t('weather.stop'), () => {
-    if (runtime.commands.stopSnow()) { look(place, does, false); does.goTo('weather'); }
-  }, { focus: 'weather.stop', locked, ...(!locked && { title: t('weather.stopAbout') }) }) : null;
+  const { runtime } = does, { kind, often, piles, bottom, balls } = runtime.getOptions().weather, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
   function pick(key) {
     // (Switched off, it keeps the time of its last shower: taken back, that goes on, and no new one begins.)
     set(key === 'off' ? { kind: 'off', started: runtime.getOptions().weather.started } : { kind: 'snow', often: key }, t('everyone.snow'));
@@ -68,10 +57,9 @@ function weather(place, does) {
   const turned = (key, is, about, says = null) => line(named(t(`weather.${key}`), says, about), sw({ focus: `weather.${key}`, on: is, label: t(`weather.${key}`), toggle: to => set({ [key]: to }, t(`weather.${key}`)) }), { key, kind: 'inner' });
   return group(t('weather.title'),
     line(named(t('everyone.snow'), null, t('weather.about')), value(does, { focus: 'weather', label: t('everyone.snow'), now: on ? often : 'off', options: [['off', t('everyone.off')], ...WEATHER_OFTEN.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)])], pick }), { key: 'snow' }),
-    canStop ? h('div', { class: 'line', key: 'snow-now', 'data-line': 'snow-now', 'data-else': 'weather' }, stop, now) : null,
     on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), value(does, { focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
-      turned('bottom', bottom, t('weather.bottomAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs')), canStop ? null : h('div', { class: 'line inner', key: 'now' }, now)] : null] : null);
+      turned('bottom', bottom, t('weather.bottomAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs')), h('div', { class: 'line inner', key: 'now' }, snowNow(place, does))] : null] : null);
 }
 // It snows in the picture for a while, or not any more.
 function look(place, does, on) {
@@ -80,12 +68,21 @@ function look(place, does, on) {
   does.snow(on);
   if (on) now.timer = setTimeout(() => does.snow(false), SEEN);
 }
-// The clock can change what can be done with the snow even while the menu stays open.
+// A shower now; while it's falling, more of it, as much as there is room for.
+function snowNow(place, does) {
+  const { runtime, around } = does, { started, more } = runtime.getOptions().weather, next = oneMore({ started, more }, Date.now()), falls = !next?.started;
+  if (falls) again(place, does, started + SHOWER_AGO);
+  const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits);
+  const locked = !somebody ? t('weather.nobody') : !next ? t('weather.full') : null;
+  return btn(t(falls ? 'weather.more' : 'everyone.snowNow'), () => { if (falls) runtime.commands.moreSnow(); else runtime.commands.startShower(); look(place, does, true); },
+    { focus: 'weather.now', locked, ...(!locked && { title: t(falls ? 'weather.moreAbout' : 'weather.power') }) });
+}
+// Nothing tells the menu that a shower is over, so it's drawn again by then.
 function again(place, does, at) {
   const now = place.still('everyone:again', () => ({ at: 0, timer: 0 }));
   if (now.at === at) return;
   clearTimeout(now.timer);
-  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.max(0, at - Date.now())) });
+  Object.assign(now, { at, timer: setTimeout(does.redraw, at - Date.now() + 1) });
 }
 
 // ---------- what happens now and then ----------

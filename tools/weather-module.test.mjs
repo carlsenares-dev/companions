@@ -209,7 +209,7 @@ test('its pixels: a hint of blue along the very top, white under it, more and mo
 
 test('at another scale of the screen everything is drawn at the same place of the page', () => {
   const seen = [1, 1.25, 2].map(scale => {
-    const page = open(APART, { scale, cast: [someone('bit', 1100, B[1])] });     // (on the one that stays put: the other is shaken bare)
+    const page = open(APART, { scale, cast: [someone('bit')] });
     page.snow(); page.pass(2 * MINUTE);
     page.see({ a: [140, 300, 740, 700], b: B }); page.play(200);         // (and some of it falls)
     assert.equal(page.ctx.now.scale, scale);
@@ -920,33 +920,6 @@ test('switched off with nothing lying it is over at once, also before the first 
   assert.equal(page.weather.over(), true); assert.equal(page.weather.level(), 'still');
 });
 
-test('a stopped big snowfall clears on its own clock and is gone from a late page', () => {
-  const page = open(APART, { wall: BIG });
-  page.snow({ more: 8 });
-  page.play(500);
-  assert.equal(page.weather.counts().big, true);
-  page.pass(4 * MINUTE);
-  assert.ok(page.heaps().length);
-  const ended = page.wall;
-  page.weather.set({ kind: 'off', often: ASKED, started: BIG, ended, more: 0, bottom: true });
-  page.play(SECOND + 33);
-  assert.equal(page.weather.counts().flakes, 0);
-  page.play(9 * SECOND);
-  assert.deepEqual([page.weather.over(), page.heaps().length], [true, 0]);
-  page.snow({ started: BIG, ended, more: 8, piles: 'fast' });
-  page.frame();
-  assert.deepEqual([hooks.weather.snows(), page.heaps().length], [false, 0]);
-  page.weather.destroy();
-  const late = open(APART, { wall: ended + 20 * SECOND });
-  late.snow({ started: BIG, ended, more: 8 });
-  late.frame();
-  assert.deepEqual([hooks.weather.snows(), late.heaps().length], [false, 0]);
-  late.snow({ ended, started: late.wall });
-  late.play(2 * SECOND);
-  assert.equal(hooks.weather.snows(), true);
-  late.weather.destroy();
-});
-
 test('switched on again while it is cleared away, it goes on with what still lies', () => {
   const page = open();
   page.snow(); page.pass(4 * MINUTE); page.play(SECOND);
@@ -1125,20 +1098,6 @@ test('switched off in the middle of that it is cleared away like any snow, and w
   // On again, it begins with nothing.
   page.snow({ started: page.wall }); page.play(500);
   assert.ok(sum(lies()) < 40); assert.equal(page.weather.level(), 'drift');
-});
-
-test('stopping while the start is still settling clears the snow that has arrived', () => {
-  const page = open(), started = page.wall - AGO;
-  asIfSince(page, started);
-  page.play(700);
-  assert.ok(page.heaps().length);
-  const ended = page.wall;
-  page.weather.set({ kind: 'off', often: ASKED, started, ended, bottom: true });
-  page.play(11 * SECOND);
-  page.snow({ started, ended });
-  page.frame();
-  assert.deepEqual([hooks.weather.snows(), page.heaps().length], [false, 0]);
-  page.weather.destroy();
 });
 
 // Switched off and, while the snow still goes, on again. How many units lie on each of the three edges.

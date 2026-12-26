@@ -1511,10 +1511,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
     function startShower({ ago = 0 } = {}) { if (weather.on()) setOptions({ weather: { started: weather.begins(ago) } }); }
-    // "More snow now": as much more as two minutes of it, on every page, as often as somebody asks. Whether weather is on.
+    // "More snow now": as much more as two minutes of it, on every page. Whether there is any more to be had.
     function moreSnow() { const next = weather.adds(); if (next) setOptions({ weather: next }); return next !== null; }
-    // "Stop snow": clear this snowfall on every page, leaving the choice to snow again as it is.
-    function stopSnow() { const next = weather.stops(); if (next) setOptions({ weather: next }); return next !== null; }
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
@@ -1523,7 +1521,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil), bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow, stopSnow },
+      commands: { run, runPair, runGroup, startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil), bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.

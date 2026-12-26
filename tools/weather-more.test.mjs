@@ -7,7 +7,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { snowballDesk } from './lib/snowball-desk.mjs';
 import { holdIdle } from '../engine/companion.js';
 
-const { showers: { asked }, settling: { lasts }, more: { helping }, melting: { replay }, playing } = SNOW;
+const { showers: { asked }, settling: { lasts }, more: { helping }, melting: { replay }, playing } = SNOW, MOST = 8;
 const TWO = { a: [60, 150, 360, 260], b: [380, 100, 590, 300] }, PLACES = ['a', 'b', 'floor'];
 const sum = list => list.reduce((all, v) => all + v, 0), furthest = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
 // What lies there at this very moment, column by column, in one list. (Chosen once more it brings the field up to now.)
@@ -44,8 +44,7 @@ test('told of one more, an open page shows it settling, at the full pace, and th
     assert.ok(all > 100, `${all} units`);
     assert.ok(steps[3] - before < 0.35 * all && steps[8] - before > 0.2 * all && steps[8] - before < 0.8 * all, `${steps.map(v => Math.round(v - before))}`);
     steps.reduce((was, v) => { assert.ok(v >= was - 0.01); return v; }, before);
-    // (On a narrow window there isn't room for all of it: that lies there for a moment, too, and sinks.)
-    for (let ms = lasts; ms < lasts + 5 * SECOND && a.weather.level() === 'active'; ms += 100) a.frame(100);
+    a.frame(100);
     assert.equal(a.weather.level(), calm);
     const then = sum(lies(a, { ...on, more: 1 }));
     a.play(3 * SECOND, 50);
@@ -110,11 +109,8 @@ test('a page that begins later, or slept, has the same snow as one that was ther
       await closing([begins], () => { begins.frame(33, 0); same('begins', lies(begins, all)); });
       // It hears of it before its next frame; and only after that.
       sleeps.wall = wall; sleeps.set(all); sleeps.frame(33, 0); same('slept', lies(sleeps, all));
-      wakes.wall = wall; wakes.frame(33, 0); wakes.set(all); wakes.frame(33, 0); wakes.play(lasts + 6 * SECOND, 100);
-      // (What there is no room for lies there for a moment longer than the rest settles.)
-      open.play(wakes.wall - open.wall, 100);
-      const apart = furthest(lies(open, all), lies(wakes, all));
-      assert.ok(apart < 0.5, `hears of it a frame after it woke, ${n} times, ${later / SECOND} s later: ${apart} units apart`);
+      wakes.wall = wall; wakes.frame(33, 0); wakes.set(all); wakes.frame(33, 0); wakes.play(lasts + 100, 33);
+      assert.ok(furthest(its, lies(wakes, all)) < 0.5, `hears of it a frame after it woke, ${n} times, ${later / SECOND} s later: ${furthest(its, lies(wakes, all))} units apart`);
     });
   }
   // Longer ago than any of it can lie there.
@@ -172,16 +168,11 @@ test('a press that begins another shower: the same snow whichever of the two wor
   assert.ok(furthest(...seen) < 0.05, `${furthest(...seen)} units apart`);
 });
 
-test('there can be any number of them, laid in one go with no more work than one; and what is no number is none', async () => {
+test('eight for one shower at most, whatever is asked for; and what is no number is none', async () => {
   const at = beginning(7), after = async more => { const a = await page({ started: at, more }, { at }); return closing([a], () => { a.frame(33); a.play(SECOND, 100); return lies(a, { started: at, more }); }); };
-  const [none, some, many, most] = [await after(0), await after(3), await after(9), await after(5000)];
-  assert.ok(sum(some) > sum(none) + 300 && sum(many) > sum(some) + 50 && sum(most) > sum(many), `${[none, some, many, most].map(sum)}`);
-  for (const more of [1e6, 1e300, Infinity]) assert.ok(furthest(await after(more), most) < 0.01, String(more));
-  // (Counted in how often one of the sums is worked out that each step takes. The first page takes some for good.)
-  const works = async more => { const a = await page({ started: at, more }, { at }), { exp } = Math; let n = 0; return closing([a], () => { Math.exp = v => { n++; return exp(v); }; try { a.frame(33); } finally { Math.exp = exp; } return n; }); };
-  await works(1);
-  const one = await works(1);
-  assert.ok(one > 0); assert.equal(await works(1e6), one);
+  const most = await after(MOST), none = await after(0);
+  assert.ok(sum(most) > sum(none) + 300);
+  for (const more of [9, 5000, Infinity]) assert.deepEqual(await after(more), most, String(more));
   for (const more of [undefined, null, NaN, -3, 0.9, 'a lot']) assert.deepEqual(await after(more), none, String(more));
   assert.deepEqual(await after(2.7), await after(2));
 });
@@ -272,8 +263,7 @@ test('in front of a wide window the bottom of the screen gets of it, too, in hil
         assert.ok(sum(front(a)) < 0.15 * (to - from), `${what}: ${sum(front(a))} units fell there`);      // (only at the rims of the window)
         for (const one of [a, b]) { one.set(all); one.play(2 * SECOND, 50); one.set(all); }
         there += sum(front(a)); open += sum(front(b));
-        // It lies in hills, over the whole of it, and none of that goes while it snows on. (But for what there was no room for: that sinks again within a few seconds.)
-        for (let ms = 0; ms < 5 * SECOND && a.weather.level() === 'active'; ms += 50) a.frame(50);
+        // It lies in hills, over the whole of it, and none of that goes while it snows on.
         const lay = front(a), long = lay.reduce((most, units, c) => { most.now = units > 0.1 ? 0 : most.now + 1; most.all = Math.max(most.all, most.now); return most; }, { now: 0, all: 0 }).all;
         assert.ok(Math.max(...lay) > 2 && long < 0.75 * lay.length, `${what}, seed ${seed}: bare for ${long} of ${lay.length} columns, ${Math.max(...lay)} high`);
         a.play(2 * MINUTE, 500); a.set(all);

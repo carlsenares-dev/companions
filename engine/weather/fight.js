@@ -49,7 +49,7 @@ export const snowFight = (gA, gB, game = drawFight()) => whileAllSeen(gs => asFi
 async function goesOn(gA, gB, game) {
   for (const { me } of [gA, gB]) standHere(me);
   if (!sameSurface(gA.me, gB.me)) return;
-  const weather = hooks.weather, ledge = baseOf(gA.me.anchor), tokens = asLongAs([gA, gB], () => !!weather && hooks.weather === weather && weather.on?.() !== false && sameSurface(gA.me, gB.me));
+  const ledge = baseOf(gA.me.anchor), tokens = asLongAs([gA, gB], () => !!hooks.weather && hooks.weather.on?.() !== false && sameSurface(gA.me, gB.me));
   const both = tokens.map((g, i) => ({ g, me: g.me, dir: Math.sign(tokens[1 - i].me.x - g.me.x) || (i ? -1 : 1), bare: handless(g.me), marks: null }));
   const yard = yardOn(ledge);
   try {

@@ -2,7 +2,7 @@
 // for, and what fell in a stretch of time against asking moment by moment. node --test tools/weather-showers.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beganAt, gustAt, nextSnow, showerAt, snowedBetween, snowsUntil, snowToStop, strengthAt } from '../engine/weather/showers.js';
+import { gustAt, showerAt, snowedBetween, strengthAt } from '../engine/weather/showers.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, SLOT = 20 * MINUTE;
@@ -112,49 +112,6 @@ test('two that overlap count once, and nothing fell where it stayed dry', () => 
 });
 
 test('how often it comes has a number for each of the three words', () => assert.deepEqual(Object.keys(SNOW_WEATHER.showers.share), Object.keys(OFTEN)));
-
-test('a stop takes whole showers out of every clock query, including the ones that overlap or touch', () => {
-  const { asked, builds } = SNOW_WEATHER.showers;
-  for (const [slot, own] of wet) {
-    const often = 'often', from = (slot - 1) * SLOT, to = (slot + 2) * SLOT;
-    for (const started of [0, own.start - asked, own.start - 1, own.start, own.start + 1, own.end, own.end + 1]) {
-      const request = started ? showerAt(started, 'never', started) : null;
-      const natural = [slot - 1, slot, slot + 1].map(n => inSlot(n, often)).filter(Boolean);
-      for (const ended of [0, own.start - 1, own.start, own.start + 1, own.end - 1, own.end, own.end + 1]) {
-        const all = [request, ...natural].filter(s => s && s.start > ended), spans = [];
-        for (const { start, end } of all.toSorted((a, b) => a.start - b.start)) {
-          const last = spans.at(-1);
-          if (last && last.end >= start) last.end = Math.max(last.end, end); else spans.push({ start, end });
-        }
-        const moments = new Set([from, to - 1]);
-        for (const at of [ended, started, started + asked, ...natural.flatMap(s => [s.start, s.start + builds, s.end - builds, s.end])]) {
-          for (const t of [at - 1, at, at + 1]) if (t >= from && t < to) moments.add(t);
-        }
-        for (const t of moments) {
-          const here = spans.find(s => s.start <= t && t < s.end), before = spans.find(s => s.start <= t && t <= s.end);
-          const active = all.filter(s => s.start <= t && t < s.end), why = `${t}, requested at ${started}, stopped at ${ended}`;
-          assert.deepEqual(showerAt(t, often, started, ended), active[0] ?? null, why);
-          assert.equal(strengthAt(t, often, started, ended), Math.max(0, ...active.filter(s => s.heavy).map(s => Math.min(1, (t - s.start) / builds, (s.end - t) / builds))), why);
-          assert.equal(snowsUntil(t, often, started, ended), here?.end ?? t, why);
-          assert.equal(beganAt(t, often, started, ended), before?.start ?? t, why);
-          assert.equal(nextSnow(t, to, often, started, ended), here ? t : spans.find(s => s.start > t)?.start ?? to, why);
-          const parts = spans.filter(s => s.end > t).map(s => ({ start: Math.max(t, s.start), end: s.end }));
-          assert.deepEqual(snowedBetween(t, to, often, started, ended), { parts, seconds: parts.reduce((sum, s) => sum + (s.end - s.start) / SECOND, 0), last: parts.at(-1)?.end ?? null }, why);
-        }
-      }
-    }
-  }
-});
-
-test('the clock calls snow stoppable from its first millisecond until the last of it can melt', () => {
-  const started = dry[0] * SLOT + 100, end = started + SNOW_WEATHER.showers.asked, { lies, melts } = SNOW_WEATHER.melting;
-  const choice = { kind: 'snow', often: 'never', started, ended: 0 };
-  assert.deepEqual(snowToStop(choice, started - 1), { canStop: false, changesAt: started });
-  assert.equal(snowToStop(choice, started).canStop, true);
-  assert.deepEqual(snowToStop(choice, end + 1), { canStop: true, changesAt: end + lies + melts });
-  assert.equal(snowToStop(choice, end + lies + melts).canStop, false);
-  assert.equal(snowToStop({ ...choice, ended: started }, started + 1).canStop, false);
-});
 
 // ---------- big snowfalls ----------
 const YEAR = Math.round(365 * 24 * 60 / 20);
